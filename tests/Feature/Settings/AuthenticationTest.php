@@ -40,12 +40,13 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Eve', 'email' => $user->email, 'is_admin' => true]);
+        $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Eve', 'email' => $user->email, 'is_admin' => true, 'approved_at' => now()]);
         $this->post(route('logout'));
-        $this->post(route('register.store'), ['name' => 'Eve', 'email' => 'eve@example.com', 'password' => 'a-long-password-1A!', 'password_confirmation' => 'a-long-password-1A!', 'is_admin' => true]);
+        $this->post(route('register.store'), ['name' => 'Eve', 'email' => 'eve@example.com', 'password' => 'a-long-password-1A!', 'password_confirmation' => 'a-long-password-1A!', 'is_admin' => true, 'approved_at' => now()]);
 
         $this->assertSame(0, User::query()->where('is_admin', true)->count());
         $this->assertSame(2, User::query()->count());
+        $this->assertFalse(User::query()->where('email', 'eve@example.com')->sole()->isApproved());
     }
 
     public function test_the_console_command_makes_an_administrator(): void
@@ -53,9 +54,33 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create();
 
         $this->artisan('narvi:admin', ['email' => 'nobody@example.com'])->assertExitCode(1);
-        $this->artisan('narvi:admin', ['email' => $user->email])->assertExitCode(0);
 
+        $this->artisan('narvi:admin', ['email' => $user->email])
+            ->expectsConfirmation('Make this user an administrator?', 'no')
+            ->assertExitCode(1);
+        $this->assertFalse($user->refresh()->is_admin);
+
+        $this->artisan('narvi:admin', ['email' => $user->email])
+            ->expectsConfirmation('Make this user an administrator?', 'yes')
+            ->assertExitCode(0);
         $this->assertTrue($user->refresh()->is_admin);
+    }
+
+    public function test_the_console_command_refuses_an_unverified_account_unless_told_to_vouch_for_it(): void
+    {
+        $user = User::factory()->unverified()->unapproved()->create();
+
+        $this->artisan('narvi:admin', ['email' => $user->email])->assertExitCode(1);
+        $this->assertFalse($user->refresh()->is_admin);
+
+        $this->artisan('narvi:admin', ['email' => $user->email, '--mark-verified' => true])
+            ->expectsConfirmation('Make this user an administrator?', 'yes')
+            ->assertExitCode(0);
+
+        $user->refresh();
+        $this->assertTrue($user->is_admin);
+        $this->assertTrue($user->isApproved());
+        $this->assertTrue($user->hasVerifiedEmail());
     }
 
     public function test_a_provider_can_be_configured_and_its_secret_never_comes_back(): void

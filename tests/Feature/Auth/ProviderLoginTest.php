@@ -50,7 +50,7 @@ class ProviderLoginTest extends TestCase
     public function test_a_new_person_from_an_allowed_domain_gets_a_verified_account(): void
     {
         $this->provider('google');
-        $this->fake('google', ['email' => 'Ada@Acme.com', 'name' => 'Ada Lovelace', 'email_verified' => true]);
+        $this->fake('google', ['email' => 'Ada@Acme.com', 'name' => 'Ada Lovelace', 'email_verified' => true, 'hd' => 'acme.com']);
 
         $this->get(route('auth.provider.callback', 'google'))->assertRedirect(route('dashboard'));
 
@@ -60,6 +60,7 @@ class ProviderLoginTest extends TestCase
         $this->assertSame('Ada Lovelace', $user->name);
         $this->assertTrue($user->hasVerifiedEmail());
         $this->assertFalse($user->refresh()->is_admin, 'Signing in with a provider never grants administration.');
+        $this->assertFalse($user->isApproved(), 'A new account waits for an administrator.');
     }
 
     public function test_an_existing_user_is_signed_in_without_a_duplicate(): void
@@ -81,7 +82,7 @@ class ProviderLoginTest extends TestCase
         $this->provider('google');
 
         foreach (['ada@other.com', 'ada@mail.acme.com', 'ada@acme.com.evil.org', ''] as $email) {
-            $this->fake('google', ['email' => $email, 'email_verified' => true]);
+            $this->fake('google', ['email' => $email, 'email_verified' => true, 'hd' => str($email)->afterLast('@')->toString()]);
 
             $this->get(route('auth.provider.callback', 'google'))
                 ->assertRedirect(route('login'))
@@ -97,13 +98,98 @@ class ProviderLoginTest extends TestCase
         $this->provider('google');
 
         foreach ([['email_verified' => false], ['email_verified' => 'true'], []] as $claim) {
-            $this->fake('google', ['email' => 'ada@acme.com', ...$claim]);
+            $this->fake('google', ['email' => 'ada@acme.com', 'hd' => 'acme.com', ...$claim]);
 
             $this->get(route('auth.provider.callback', 'google'))->assertRedirect(route('login'));
         }
 
         $this->assertGuest();
         $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_google_must_state_that_it_manages_the_domain(): void
+    {
+        $this->provider('google');
+
+        foreach ([[], ['hd' => 'other.com']] as $claim) {
+            $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true, ...$claim]);
+
+            $this->get(route('auth.provider.callback', 'google'))->assertRedirect(route('login'));
+        }
+
+        $this->assertGuest();
+        $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_personal_gmail_addresses_need_no_hosted_domain(): void
+    {
+        $this->provider('google', ['allowed_domains' => ['gmail.com']]);
+        $this->fake('google', ['email' => 'ada@gmail.com', 'email_verified' => true]);
+
+        $this->get(route('auth.provider.callback', 'google'))->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_sign_in_follows_the_provider_account_not_the_address(): void
+    {
+        $this->provider('github');
+
+        $this->fake('github', ['id' => 'gh-1', 'email' => 'ada@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+        $ada = User::query()->sole();
+        $this->post(route('logout'));
+
+        // The same GitHub account, after changing its address, is still Ada.
+        $this->fake('github', ['id' => 'gh-1', 'email' => 'ada.lovelace@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+        $this->assertAuthenticatedAs($ada);
+        $this->assertSame('ada@acme.com', $ada->refresh()->email);
+        $this->post(route('logout'));
+
+        // A different GitHub account that now holds Ada's old address is not Ada.
+        $this->fake('github', ['id' => 'gh-2', 'email' => 'ada@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertSame(1, User::query()->count());
+    }
+
+    public function test_reclaiming_an_account_cuts_off_the_provider_accounts_of_whoever_held_it(): void
+    {
+        $this->provider('github');
+        $this->provider('google');
+
+        // Mallory signs in with GitHub, is made an administrator, then points the account at Ada's address.
+        $this->fake('github', ['id' => 'gh-mallory', 'email' => 'mallory@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+        $account = User::query()->sole();
+        $account->forceFill(['email' => 'ada@acme.com', 'email_verified_at' => null, 'is_admin' => true, 'approved_at' => now()])->save();
+        $this->post(route('logout'));
+
+        // Ada, the owner of that address, signs in with Google and gets the account.
+        $this->fake('google', ['id' => 'g-ada', 'email' => 'ada@acme.com', 'email_verified' => true, 'hd' => 'acme.com']);
+        $this->get(route('auth.provider.callback', 'google'));
+        $this->assertAuthenticatedAs($account);
+        $account->refresh();
+        $this->assertFalse($account->is_admin);
+        $this->assertFalse($account->isApproved());
+        $this->assertSame(['google'], $account->identities()->pluck('driver')->all());
+        $this->post(route('logout'));
+
+        // Mallory's GitHub account no longer opens it.
+        $this->fake('github', ['id' => 'gh-mallory', 'email' => 'mallory@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+        $this->assertNotSame($account->id, auth()->id());
+    }
+
+    public function test_a_provider_account_without_an_id_is_refused(): void
+    {
+        $this->provider('github');
+        $this->fake('github', ['id' => '', 'email' => 'ada@acme.com']);
+
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'));
+
+        $this->assertGuest();
     }
 
     public function test_a_failed_exchange_with_the_provider_is_refused(): void
@@ -122,7 +208,7 @@ class ProviderLoginTest extends TestCase
     {
         $this->provider('google');
         $user = User::factory()->withTwoFactor()->create(['email' => 'ada@acme.com']);
-        $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true]);
+        $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true, 'hd' => 'acme.com']);
 
         $this->get(route('auth.provider.callback', 'google'))
             ->assertRedirect(route('two-factor.login'))
@@ -136,7 +222,7 @@ class ProviderLoginTest extends TestCase
         $this->provider('google');
         $squatted = User::factory()->unverified()->withTwoFactor()->create(['email' => 'ada@acme.com', 'remember_token' => 'known-token']);
         $squatted->passkeys()->forceCreate(['name' => 'Squatter key', 'credential_id' => 'abc', 'credential' => []]);
-        $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true]);
+        $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true, 'hd' => 'acme.com']);
 
         // Signed in directly: the squatter's second factor must not stand in the owner's way.
         $this->get(route('auth.provider.callback', 'google'))->assertRedirect(route('dashboard'));

@@ -27,8 +27,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
-        // Deciding who may sign in is deciding who the administrators are.
-        Gate::define('manage-authentication', fn (User $user): bool => $user->is_admin === true);
+        // One gate for now: who signs in and who is let in are both the administrators' call.
+        Gate::define('administer', fn (User $user): bool => $user->is_admin === true);
     }
 
     /**

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuthIdentity;
 use App\Models\AuthProvider;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\AbstractUser as ProviderUser;
 use Laravel\Socialite\Contracts\Provider;
@@ -41,11 +43,18 @@ class ProviderLoginController extends Controller
 
         $email = Str::lower((string) $account->getEmail());
 
-        if (! $account instanceof ProviderUser || $email === '' || ! $this->emailIsVerified($driver, $account) || ! $provider->allows($email)) {
+        $subject = (string) $account->getId();
+
+        if (! $account instanceof ProviderUser || $email === '' || $subject === ''
+            || ! $this->providerVouchesFor($driver, $account, $email) || ! $provider->allows($email)) {
             return $this->refuse();
         }
 
-        $user = $this->userFor($email, $account);
+        $user = $this->userFor($driver, $subject, $email, $account);
+
+        if ($user === null) {
+            return $this->refuse();
+        }
 
         if ($user->hasEnabledTwoFactorAuthentication()) {
             // Same hand-off Fortify uses after a password login, so the second factor still applies.
@@ -73,20 +82,53 @@ class ProviderLoginController extends Controller
         return Socialite::driver($driver);
     }
 
-    private function emailIsVerified(string $driver, ProviderUser $account): bool
+    /**
+     * Whether the provider itself stands behind this address belonging to this person.
+     */
+    private function providerVouchesFor(string $driver, ProviderUser $account, string $email): bool
     {
+        $raw = $account->getRaw();
+        $domain = Str::afterLast($email, '@');
+
         return match ($driver) {
-            'google' => ($account->getRaw()['email_verified'] ?? false) === true,
+            // "hd" is Google's own statement that the account is managed by that domain. Without it the
+            // address was only checked once, when the account was made, and may have changed hands since.
+            'google' => ($raw['email_verified'] ?? false) === true
+                && (in_array($domain, ['gmail.com', 'googlemail.com'], true) || ($raw['hd'] ?? null) === $domain),
             // Socialite's GitHub driver only ever returns the primary address when GitHub has verified it.
             'github' => true,
             default => false,
         };
     }
 
-    private function userFor(string $email, ProviderUser $account): User
+    /**
+     * The user this provider account signs in, or null when the address belongs to another account.
+     */
+    private function userFor(string $driver, string $subject, string $email, ProviderUser $account): ?User
     {
+        $identity = AuthIdentity::query()->where('driver', $driver)->where('subject', $subject)->first();
+
+        if ($identity !== null) {
+            return $identity->user;
+        }
+
         $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
 
+        if ($user?->identities()->where('driver', $driver)->exists()) {
+            // The address is already tied to a different account at this provider.
+            return null;
+        }
+
+        return DB::transaction(function () use ($user, $driver, $subject, $email, $account): User {
+            return $this->link($user, $driver, $subject, $email, $account);
+        });
+    }
+
+    /**
+     * Tie the provider account to the user with this address, creating or reclaiming the user first.
+     */
+    private function link(?User $user, string $driver, string $subject, string $email, ProviderUser $account): User
+    {
         if ($user === null) {
             $user = User::create([
                 'name' => $account->getName() ?: Str::before($email, '@'),
@@ -95,9 +137,12 @@ class ProviderLoginController extends Controller
             ]);
         } elseif ($user->email_verified_at === null) {
             // Nobody proved they own this address yet, so whoever registered it may not be its owner:
-            // revoke every way in they may have set up before handing the account to the person
-            // the provider vouches for. Their open sessions end with the password change.
+            // revoke every way in they may have set up, and every right they were given, before handing
+            // the account to the person the provider vouches for. Their open sessions end with the
+            // password change.
             $user->forceFill([
+                'approved_at' => null,
+                'is_admin' => false,
                 'password' => Str::password(64),
                 'remember_token' => Str::random(60),
                 'two_factor_secret' => null,
@@ -105,11 +150,14 @@ class ProviderLoginController extends Controller
                 'two_factor_confirmed_at' => null,
             ]);
             $user->passkeys()->delete();
+            $user->identities()->delete();
         }
 
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();
         }
+
+        $user->identities()->create(['driver' => $driver, 'subject' => $subject]);
 
         return $user;
     }

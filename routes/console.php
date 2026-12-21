@@ -8,7 +8,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('narvi:admin {email : Email address of an existing user}', function (string $email) {
+Artisan::command('narvi:admin {email : Email address of an existing user} {--mark-verified : Vouch for the email address yourself}', function (string $email) {
     $user = User::query()->where('email', $email)->first();
 
     if ($user === null) {
@@ -17,8 +17,26 @@ Artisan::command('narvi:admin {email : Email address of an existing user}', func
         return 1;
     }
 
-    // Not mass assignable on purpose: no request may ever set it.
-    $user->forceFill(['is_admin' => true])->save();
+    // An unverified account may belong to whoever typed the address first, not to its owner.
+    if (! $user->hasVerifiedEmail() && ! $this->option('mark-verified')) {
+        $this->error("[$email] has not verified their email address. Pass --mark-verified if you know the account is theirs.");
+
+        return 1;
+    }
+
+    $this->table(['Id', 'Name', 'Email', 'Registered'], [[$user->id, $user->name, $user->email, $user->created_at]]);
+
+    if (! $this->confirm('Make this user an administrator?', true)) {
+        return 1;
+    }
+
+    // Not mass assignable on purpose: no request may ever set these.
+    $user->forceFill([
+        'is_admin' => true,
+        'approved_at' => $user->approved_at ?? $user->freshTimestamp(),
+        'email_verified_at' => $user->email_verified_at ?? $user->freshTimestamp(),
+    ])->save();
+
     $this->info("[$email] is now an administrator.");
 
     return 0;

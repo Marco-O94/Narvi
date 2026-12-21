@@ -18,6 +18,7 @@ import { request } from '@/routes/password';
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    canRegister: boolean;
     providers: { driver: string; label: string }[];
 };
 
@@ -26,7 +27,12 @@ const labelClass =
 const fieldIconClass =
     'pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary';
 
-export default function Login({ status, canResetPassword, providers }: Props) {
+export default function Login({
+    status,
+    canResetPassword,
+    canRegister,
+    providers,
+}: Props) {
     return (
         <>
             <Head title="Log in" />
@@ -142,10 +148,12 @@ export default function Login({ status, canResetPassword, providers }: Props) {
                 </>
             )}
 
-            <div className="mt-6 text-center text-sm text-muted-foreground">
-                Don't have an account?{' '}
-                <TextLink href={register()}>Sign up</TextLink>
-            </div>
+            {canRegister && (
+                <div className="mt-6 text-center text-sm text-muted-foreground">
+                    Don't have an account?{' '}
+                    <TextLink href={register()}>Sign up</TextLink>
+                </div>
+            )}
         </>
     );
 }

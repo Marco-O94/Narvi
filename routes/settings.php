@@ -4,11 +4,12 @@ use App\Http\Controllers\Auth\ProviderLoginController;
 use App\Http\Controllers\Settings\AuthenticationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\UsersController;
 use App\Models\AuthProvider;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'approved'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -18,7 +19,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('profile.update');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'approved'])->group(function () {
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
@@ -32,7 +33,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
     // Changing who may sign in is as sensitive as changing a password.
-    Route::middleware(['can:manage-authentication', RequirePassword::class])->group(function () {
+    Route::middleware(['can:administer', RequirePassword::class])->group(function () {
+        Route::get('settings/users', [UsersController::class, 'index'])->name('users.index');
+        Route::put('settings/users/registration', [UsersController::class, 'registration'])->name('users.registration');
+        Route::put('settings/users/{user}/approval', [UsersController::class, 'approve'])->name('users.approve');
+        Route::delete('settings/users/{user}/approval', [UsersController::class, 'revoke'])->name('users.revoke');
+
         Route::get('settings/authentication', [AuthenticationController::class, 'edit'])
             ->name('authentication.edit');
 

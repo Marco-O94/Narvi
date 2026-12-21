@@ -9,6 +9,7 @@ import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editAuthentication } from '@/routes/authentication';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { index as usersIndex } from '@/routes/users';
 import type { Auth, NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
@@ -30,6 +31,11 @@ const sidebarNavItems: NavItem[] = [
 ];
 
 const adminNavItems: NavItem[] = [
+    {
+        title: 'Users',
+        href: usersIndex(),
+        icon: null,
+    },
     {
         title: 'Authentication',
         href: editAuthentication(),
