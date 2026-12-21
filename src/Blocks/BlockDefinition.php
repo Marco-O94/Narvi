@@ -15,6 +15,7 @@ final readonly class BlockDefinition
      * @param  list<string>  $children  accepted child types; ['*'] accepts any
      * @param  list<stdClass>  $fixtures
      * @param  stdClass|null  $tree  only for composite blocks
+     * @param  bool  $installed  installed at runtime, instead of shipped with the code
      */
     public function __construct(
         public string $type,
@@ -27,5 +28,14 @@ final readonly class BlockDefinition
         public array $fixtures,
         public ?stdClass $tree,
         public string $directory,
+        public bool $installed = false,
     ) {}
+
+    /**
+     * @return 'shipped'|'installed'
+     */
+    public function source(): string
+    {
+        return $this->installed ? 'installed' : 'shipped';
+    }
 }

@@ -24,10 +24,11 @@ final class BlockLoader
 
     /**
      * @param  string|null  $namespace  when given, the block's type must be in it ("core" for "core/heading")
+     * @param  bool  $installed  the block is installed at runtime, which narrows what it may be
      *
      * @throws InvalidBlock
      */
-    public function load(string $directory, ?string $namespace = null): BlockDefinition
+    public function load(string $directory, ?string $namespace = null, bool $installed = false): BlockDefinition
     {
         [$manifest, $violations] = $this->read($directory, self::MANIFEST, 'block.json');
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
@@ -35,6 +36,11 @@ final class BlockLoader
         $violations = [...$violations, ...$fixtureViolations];
 
         // The checks below read fields the schemas guarantee, so they need both files valid.
+        if ($violations === [] && $installed) {
+            /** @var stdClass $manifest */
+            $violations = $this->checkInstallable($manifest);
+        }
+
         if ($violations === []) {
             /** @var stdClass $manifest */
             /** @var list<stdClass> $fixtures */
@@ -68,6 +74,7 @@ final class BlockLoader
             fixtures: $fixtures,
             tree: $manifest->tree ?? null,
             directory: $directory,
+            installed: $installed,
         );
     }
 
@@ -92,6 +99,11 @@ final class BlockLoader
             return [null, [new Violation($file, '', 'json', 'The file is not valid JSON: '.$exception->getMessage())]];
         }
 
+        // JSON such as 1e999 decodes to infinity, and nothing that shows the block could encode it again.
+        if (json_encode($data) === false) {
+            return [null, [new Violation($file, '', 'json', 'The file cannot be written as JSON again: '.json_last_error_msg().'.')]];
+        }
+
         return [$data, $this->schemas->check($data, SchemaValidator::SCHEMA_PREFIX.$schema, $file)];
     }
 
@@ -107,6 +119,26 @@ final class BlockLoader
         }
 
         return [new Violation(self::MANIFEST, '/type', 'namespace', "The type must be in the \"$namespace\" namespace.", $manifest->type)];
+    }
+
+    /**
+     * A block installed at runtime is configuration: code enters only through the repository.
+     *
+     * @return list<Violation>
+     */
+    private function checkInstallable(stdClass $manifest): array
+    {
+        $violations = [];
+
+        if ($manifest->kind !== 'composite') {
+            $violations[] = new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind);
+        }
+
+        if (str_starts_with($manifest->type, 'core/')) {
+            $violations[] = new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type);
+        }
+
+        return $violations;
     }
 
     /**

@@ -1,0 +1,144 @@
+[
+    {
+        "name": "minimal",
+        "props": {}
+    },
+    {
+        "name": "two",
+        "props": {
+            "count": 2,
+            "gap": "lg"
+        },
+        "children": [
+            {
+                "id": "photo",
+                "type": "core/image",
+                "version": 1,
+                "props": {
+                    "src": "/images/workshop.jpg",
+                    "alt": "Two carpenters planing an oak board"
+                },
+                "children": []
+            },
+            {
+                "id": "story",
+                "type": "core/section",
+                "version": 1,
+                "props": {
+                    "padding": "none"
+                },
+                "children": [
+                    {
+                        "id": "title",
+                        "type": "core/heading",
+                        "version": 1,
+                        "props": {
+                            "text": "Our workshop",
+                            "level": 2
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "body",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Open since 1987."
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "three",
+        "props": {
+            "count": 3,
+            "gap": "md"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Tables"
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Chairs"
+                },
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Shelves"
+                },
+                "children": []
+            },
+            {
+                "id": "d",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Repairs"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "four",
+        "props": {
+            "count": 4,
+            "gap": "sm"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Oak"
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Ash"
+                },
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Walnut"
+                },
+                "children": []
+            },
+            {
+                "id": "d",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Cherry"
+                },
+                "children": []
+            }
+        ]
+    }
+]

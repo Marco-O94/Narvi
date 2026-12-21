@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use App\Site;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -24,38 +25,50 @@ class PageController extends Controller
             ->whereNotNull('published_at')
             ->first();
 
-        if ($page === null) {
-            abort_unless($request->routeIs('home'), 404);
+        abort_unless($page !== null || $request->routeIs('home'), 404);
 
-            return Inertia::render('welcome');
+        $site = Site::current();
+
+        if ($page === null) {
+            return Inertia::render('site/placeholder', [
+                'title' => $site->name,
+                'canOpenPanel' => $request->user()?->isApproved() === true,
+            ])->withViewData(['title' => $site->name, 'language' => $site->language]);
         }
 
-        $meta = ['title' => $page->title, 'description' => $page->description];
+        $meta = [
+            'title' => $page->path === '/' && $page->title === $site->name ? $site->name : "$page->title · $site->name",
+            'description' => in_array($page->description, [null, ''], true) ? $site->description : $page->description,
+        ];
 
         return Inertia::render('site/page', [
             ...$meta,
-            'blocks' => array_map($registry->expand(...), $this->validBlocks($page, $validator)),
-        ])->withViewData($meta);
+            'header' => array_map($registry->expand(...), $this->validBlocks('header', $site->header, $validator)),
+            'blocks' => array_map($registry->expand(...), $this->validBlocks("page $page->path", $page->blocks, $validator)),
+            'footer' => array_map($registry->expand(...), $this->validBlocks('footer', $site->footer, $validator)),
+        ])->withViewData([...$meta, 'language' => $site->language]);
     }
 
     /**
-     * The blocks that are still valid: one may have been changed or removed since the page was saved,
+     * The blocks that are still valid: one may have been changed or removed since they were saved,
      * and losing one block is better for a visitor than losing the page.
      *
+     * @param  string  $owner  where the blocks are stored, for the log
+     * @param  list<stdClass>  $blocks
      * @return list<stdClass>
      */
-    private function validBlocks(Page $page, PageValidator $validator): array
+    private function validBlocks(string $owner, array $blocks, PageValidator $validator): array
     {
-        $violations = $validator->check($page->blocks);
+        $violations = $validator->check($blocks);
 
         if ($violations === []) {
-            return $page->blocks;
+            return $blocks;
         }
 
-        Log::error("Page [$page->path] has blocks that are not valid, left out of the public site.", ['violations' => $violations]);
+        Log::error("The $owner has blocks that are not valid, left out of the public site.", ['violations' => $violations]);
 
         return array_values(array_filter(
-            $page->blocks,
+            $blocks,
             fn (int $index): bool => ! array_any(
                 $violations,
                 fn ($violation): bool => $violation->path === '' || str_starts_with($violation->path.'/', "/$index/"),

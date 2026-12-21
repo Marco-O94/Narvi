@@ -8,10 +8,18 @@ import type { BlockNode } from '@/blocks/render';
 type Props = {
     title: string;
     description: string | null;
+    header: BlockNode[];
     blocks: BlockNode[];
+    footer: BlockNode[];
 };
 
-export default function Page({ title, description, blocks }: Props) {
+export default function Page({
+    title,
+    description,
+    header,
+    blocks,
+    footer,
+}: Props) {
     return (
         <>
             <Head title={title}>
@@ -23,17 +31,31 @@ export default function Page({ title, description, blocks }: Props) {
                     />
                 )}
             </Head>
+            {header.length > 0 && (
+                <header>
+                    <Blocks blocks={header} />
+                </header>
+            )}
             <main>
-                {blocks.map((block, index) => (
-                    // The blocks come from the server and never reorder here.
-                    // eslint-disable-next-line react/no-array-index-key
-                    <BlockBoundary key={index}>
-                        <RenderBlock node={block} components={components} />
-                    </BlockBoundary>
-                ))}
+                <Blocks blocks={blocks} />
             </main>
+            {footer.length > 0 && (
+                <footer>
+                    <Blocks blocks={footer} />
+                </footer>
+            )}
         </>
     );
+}
+
+function Blocks({ blocks }: { blocks: BlockNode[] }) {
+    return blocks.map((block, index) => (
+        // The blocks come from the server and never reorder here.
+        // eslint-disable-next-line react/no-array-index-key
+        <BlockBoundary key={index}>
+            <RenderBlock node={block} components={components} />
+        </BlockBoundary>
+    ));
 }
 
 /** Leaves out a block that fails to render, instead of the whole page. React logs the error to the console. */

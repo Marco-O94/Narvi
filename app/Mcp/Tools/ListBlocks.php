@@ -14,7 +14,7 @@ use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 
 #[Name('list_blocks')]
-#[Description('List every installed block: type, version, kind, title, when to use it, and the child types it accepts ("*" is any block, an empty list is none). Start here, then call get_block for the props of the ones you need.')]
+#[Description('List every installed block: type, version, kind, title, when to use it, the child types it accepts ("*" is any block, an empty list is none), and its source: "shipped" with the code, or "installed" at runtime. Start here, then call get_block for the props of the ones you need.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -30,6 +30,7 @@ class ListBlocks extends NarviTool
             'type' => $block->type,
             'version' => $block->version,
             'kind' => $block->kind,
+            'source' => $block->source(),
             'title' => $block->title,
             'description' => $block->description,
             'children' => $block->children,

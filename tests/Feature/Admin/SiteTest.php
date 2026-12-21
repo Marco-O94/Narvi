@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Setting;
+use App\Models\User;
+use App\Site;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Blocks\BlockRegistry;
+use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
+use Tests\TestCase;
+
+class SiteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_administrators_reach_the_site_settings(): void
+    {
+        $this->get(route('admin.site.edit'))->assertRedirect(route('login'));
+        $this->putJson(route('admin.site.update'), self::site())->assertUnauthorized();
+
+        $refused = [
+            [User::factory()->admin()->unverified()->create(), fn ($response) => $response->assertRedirect(route('verification.notice'))],
+            [User::factory()->admin()->unapproved()->create(), fn ($response) => $response->assertRedirect(route('approval.pending'))],
+            [User::factory()->create(), fn ($response) => $response->assertForbidden()],
+        ];
+
+        foreach ($refused as [$user, $assertRefused]) {
+            $this->actingAs($user);
+            $assertRefused($this->get(route('admin.site.edit')));
+            $assertRefused($this->put(route('admin.site.update'), self::site()));
+        }
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    public function test_the_editor_receives_the_settings_and_the_catalogue(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/site')
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'header' => [], 'footer' => []])
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks)));
+
+        Site::save(['header' => [self::node('a', 'core/section')]]);
+
+        // The browser must receive an object, not a list.
+        $this->assertStringContainsString('"props":{}', (string) $this->get(route('admin.site.edit'))->getContent());
+    }
+
+    public function test_the_settings_are_stored_with_their_blocks_untouched(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Setting::write(Setting::REGISTRATION_OPEN, false);
+        $header = [self::node('a', 'core/section', children: [self::node('b', 'core/image', ['src' => '/logo.png', 'alt' => ''])])];
+        $footer = [self::node('a', 'core/text', ['text' => " Kept as typed \n"])];
+
+        $this->putJson(route('admin.site.update'), self::site(['header' => $header, 'footer' => $footer]))
+            ->assertRedirect(route('admin.site.edit'));
+
+        $site = Site::current();
+        $this->assertSame(['Oak & Co', 'Handmade furniture.', 'pt-BR'], [$site->name, $site->description, $site->language]);
+        $this->assertEquals([$header, $footer], [$site->header, $site->footer]);
+        $this->assertFalse(Setting::registrationIsOpen());
+
+        $this->putJson(route('admin.site.update'), self::site(['description' => '']))->assertRedirect();
+        $this->assertNull(Site::current()->description);
+        $this->assertSame([], Site::current()->header);
+    }
+
+    public function test_invalid_blocks_are_refused_with_the_list_and_the_path_of_each_violation(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->putJson(route('admin.site.update'), self::site([
+            'header' => [self::node('a', 'core/section', children: [self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9])])],
+            'footer' => [self::node('a', 'core/removed')],
+        ]))->assertUnprocessable()->assertOnlyJsonValidationErrors(['header/0/children/0/props/level', 'footer/0/type']);
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @param  list<string>  $errors
+     */
+    #[DataProvider('refusedSettings')]
+    public function test_settings_that_are_not_valid_are_refused(array $fields, array $errors): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->putJson(route('admin.site.update'), self::site($fields))->assertUnprocessable()->assertOnlyJsonValidationErrors($errors);
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function refusedSettings(): array
+    {
+        return [
+            'nothing' => [['name' => ' ', 'description' => null, 'language' => '', 'header' => null, 'footer' => null], ['name', 'language', 'header', 'footer']],
+            'too long' => [['name' => str_repeat('a', 256), 'description' => str_repeat('a', 501)], ['name', 'description']],
+            'NUL' => [['name' => "a\0b", 'description' => "a\0b", 'language' => "e\0n"], ['name', 'description', 'language']],
+            'not text' => [['name' => ['a'], 'description' => ['a'], 'language' => ['en']], ['name', 'description', 'language']],
+            'locale' => [['language' => 'en_US'], ['language']],
+            'markup' => [['language' => 'en"><script>'], ['language']],
+            'language name' => [['language' => 'English language'], ['language']],
+            'one letter' => [['language' => 'e'], ['language']],
+            'long tag' => [['language' => 'en-x-'.str_repeat('abcdefgh-', 4).'a'], ['language']],
+        ];
+    }
+
+    public function test_language_tags_of_every_shape_are_accepted(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        foreach (['en', 'it-IT', 'zh-Hant-TW', 'es-419', 'de-CH-1996', 'zh-yue', 'en-u-ca-gregory', 'en-x-shop'] as $language) {
+            $this->putJson(route('admin.site.update'), self::site(['language' => $language]))->assertRedirect();
+            $this->assertSame($language, Site::current()->language);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    private static function site(array $fields = []): array
+    {
+        return ['name' => 'Oak & Co', 'description' => 'Handmade furniture.', 'language' => 'pt-BR', 'header' => [], 'footer' => [], ...$fields];
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @param  list<stdClass>  $children
+     */
+    private static function node(string $id, string $type, array $props = [], array $children = []): stdClass
+    {
+        return (object) ['id' => $id, 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => $children];
+    }
+}

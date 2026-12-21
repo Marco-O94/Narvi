@@ -7,6 +7,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\ArrayType;
 use Illuminate\JsonSchema\Types\BooleanType;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -40,7 +41,7 @@ abstract class NarviTool extends Tool
             report($exception);
 
             return $this->refuse([
-                new Violation('server', '', 'internal', 'The server could not complete the call, and the log of the application says why. Check that the database is running and migrated, then try again.'),
+                new Violation('server', '', 'internal', 'The server could not complete the call, and the log of the application says why. The usual causes are a database that is stopped or not migrated, and a storage directory that cannot be written.'),
             ]);
         }
     }
@@ -76,6 +77,21 @@ abstract class NarviTool extends Tool
         }
 
         return $violations;
+    }
+
+    /**
+     * Trim text as the middleware does for the admin panel. NUL stays, to be refused: trim() would drop it.
+     *
+     * @param  list<string>  $names
+     */
+    protected function trim(Request $request, array $names): void
+    {
+        foreach ($names as $name) {
+            if (is_string($value = $request->get($name)) && ! str_contains($value, "\0")) {
+                $value = Str::trim($value);
+                $request->merge([$name => $name === 'description' && $value === '' ? null : $value]);
+            }
+        }
     }
 
     /**
@@ -118,7 +134,7 @@ abstract class NarviTool extends Tool
             ->max(200)
             ->items($schema->object([
                 'id' => $schema->string()->required()->pattern('^[A-Za-z0-9_-]{1,64}$')
-                    ->description('Unique in the whole page, at any depth. Keep it when you edit or move the block.'),
+                    ->description('Unique in the whole list, at any depth. Keep it when you edit or move the block.'),
                 'type' => $schema->string()->required()
                     ->description('A type from list_blocks, such as "core/section".'),
                 'version' => $schema->integer()->required()

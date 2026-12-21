@@ -1,0 +1,27 @@
+{
+    "contract": 1,
+    "type": "core/columns",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Columns",
+    "description": "Places its child blocks side by side in columns of equal width, on more rows when there are more children than columns. Small screens show fewer columns, down to one. Put it inside a core/section. To stack several blocks in one column, group them in a core/section with padding \"none\".",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "count": {
+                "type": "integer",
+                "enum": [2, 3, 4],
+                "default": 2,
+                "description": "Columns on a large screen. Use 2 for an image next to text, 3 for a set of short items, 4 only for very short ones."
+            },
+            "gap": {
+                "type": "string",
+                "enum": ["sm", "md", "lg"],
+                "default": "md",
+                "description": "Space between the columns and between the rows. Use \"md\" in most places, \"lg\" around large images or long text, \"sm\" for small items."
+            }
+        }
+    },
+    "children": ["*"]
+}

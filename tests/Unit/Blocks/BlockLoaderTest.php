@@ -49,6 +49,20 @@ class BlockLoaderTest extends TestCase
         $this->assertSame('core/heading', $block->tree->type);
     }
 
+    public function test_a_prop_can_be_marked_as_an_image(): void
+    {
+        $this->write(
+            ['props' => self::props(['type' => 'string', 'format' => 'image', 'pattern' => '^/'])],
+            [['name' => 'default', 'props' => ['text' => '/storage/media/a.jpg']]],
+        );
+
+        $this->assertSame('image', (new BlockLoader)->load($this->directory)->props->properties->text->format);
+
+        // The format only marks the prop: the pattern is what checks the value.
+        $this->write(fixtures: [['name' => 'default', 'props' => ['text' => 'a.jpg']]], manifest: ['props' => self::props(['type' => 'string', 'format' => 'image', 'pattern' => '^/'])]);
+        $this->assertViolation('fixtures.json', '/0/props/text', 'pattern');
+    }
+
     public function test_children_in_fixtures_are_accepted_when_the_block_allows_them(): void
     {
         $this->write(
@@ -92,6 +106,7 @@ class BlockLoaderTest extends TestCase
             'open props schema' => ['block.json', '/props/additionalProperties', 'const', ['props' => ['type' => 'object', 'properties' => [], 'additionalProperties' => true]]],
             'prop without description' => ['block.json', '/props/properties/text', 'required', ['props' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['text' => ['type' => 'string']]]]],
             'unknown prop type' => ['block.json', '/props/properties/text/type', 'enum', ['props' => self::props(['type' => 'nope'])]],
+            'unknown format' => ['block.json', '/props/properties/text/format', 'enum', ['props' => self::props(['type' => 'string', 'format' => 'picture'])]],
             'missing contract version' => ['block.json', '', 'required', ['contract' => null]],
             'unknown contract version' => ['block.json', '/contract', 'const', ['contract' => 2]],
             'version too large for an integer' => ['block.json', '/version', 'maximum', ['version' => 1e100]],

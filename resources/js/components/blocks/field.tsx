@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { ImageInput } from '@/components/blocks/image-input';
 import { initialValue, isBlank, schemaType } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
@@ -69,14 +70,23 @@ export function ObjectFields({
                           }
                         : errors
                 }
-                onChange={(next) => {
+                onChange={(next, alt) => {
                     const { [name]: _, ...others } = value;
+
+                    if (
+                        alt &&
+                        !value.alt &&
+                        schema.properties?.alt &&
+                        schemaType(schema.properties.alt) === 'string'
+                    ) {
+                        others.alt = alt;
+                    }
 
                     onChange(
                         next === undefined ||
                             (!required && isBlank(property, next))
                             ? others
-                            : { ...value, [name]: next },
+                            : { ...value, ...others, [name]: next },
                     );
                 }}
             />
@@ -91,7 +101,8 @@ type FieldProps = {
     required: boolean;
     path: string;
     errors: BlockErrors;
-    onChange: (value: unknown) => void;
+    /** alt is the alternative text of an image chosen from the library. */
+    onChange: (value: unknown, alt?: string | null) => void;
 };
 
 function Field(props: FieldProps) {
@@ -269,7 +280,9 @@ function Field(props: FieldProps) {
         };
 
         input =
-            schema.format || (schema.maxLength ?? Infinity) <= 200 ? (
+            schema.format === 'image' ? (
+                <ImageInput {...props} label={label} onPick={onChange} />
+            ) : schema.format || (schema.maxLength ?? Infinity) <= 200 ? (
                 <Input
                     {...props}
                     type={inputTypes[schema.format ?? ''] ?? 'text'}

@@ -1,10 +1,8 @@
 import { Head, useForm } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
-import { BlockSettings } from '@/components/blocks/block-settings';
-import { BlockTree } from '@/components/blocks/block-tree';
+import { BlockEditor } from '@/components/blocks/block-editor';
 import { Preview, usePreview } from '@/components/blocks/preview';
-import { append, remove, trail } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -33,11 +31,8 @@ export default function Edit({ page, catalogue }: Props) {
         description: page?.description ?? '',
     });
     const [blocks, setBlocks] = useState(page?.blocks ?? []);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const contentHeading = useRef<HTMLHeadingElement>(null);
     const preview = usePreview(blocks);
 
-    const selected = selectedId && trail(blocks, selectedId).at(-1);
     const heading = page ? 'Edit page' : 'New page';
 
     const save = () => {
@@ -187,44 +182,13 @@ export default function Edit({ page, catalogue }: Props) {
                         />
                     </div>
 
-                    <section aria-labelledby="content" className="space-y-3">
-                        <h2
-                            id="content"
-                            ref={contentHeading}
-                            tabIndex={-1}
-                            className="text-base font-medium outline-none"
-                        >
-                            Content
-                        </h2>
-                        <InputError message={preview.pageError} />
-                        <BlockTree
-                            blocks={blocks}
-                            catalogue={catalogue}
-                            errors={preview.errors}
-                            selectedId={selectedId}
-                            onSelect={setSelectedId}
-                            onAdd={(parentId, block) => {
-                                setBlocks(append(blocks, parentId, block));
-                                setSelectedId(block.id);
-                            }}
-                        />
-                    </section>
-
-                    {selected && (
-                        <BlockSettings
-                            key={selected.id}
-                            blocks={blocks}
-                            block={selected}
-                            catalogue={catalogue}
-                            errors={preview.errors[selected.id] ?? {}}
-                            onChange={setBlocks}
-                            onRemove={() => {
-                                setBlocks(remove(blocks, selected.id));
-                                setSelectedId(null);
-                                contentHeading.current?.focus();
-                            }}
-                        />
-                    )}
+                    <BlockEditor
+                        title="Content"
+                        blocks={blocks}
+                        catalogue={catalogue}
+                        preview={preview}
+                        onChange={setBlocks}
+                    />
                 </form>
 
                 <div className="min-w-0 lg:sticky lg:top-4">

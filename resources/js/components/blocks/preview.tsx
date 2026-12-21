@@ -7,6 +7,7 @@ import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
 import { errorsByBlock } from '@/components/blocks/tree';
 import type { BlockInstance } from '@/components/blocks/tree';
+import { cn } from '@/lib/utils';
 
 /** Have the server check and expand the blocks shortly after each change. */
 export function usePreview(blocks: BlockInstance[]) {
@@ -61,10 +62,14 @@ export function usePreview(blocks: BlockInstance[]) {
 }
 
 export function Preview({
+    title = 'Preview',
     tree,
     failed,
     invalid,
-}: Pick<ReturnType<typeof usePreview>, 'tree' | 'failed' | 'invalid'>) {
+}: { title?: string } & Pick<
+    ReturnType<typeof usePreview>,
+    'tree' | 'failed' | 'invalid'
+>) {
     const status = failed
         ? 'The preview could not be updated. Check your connection and that you are still signed in.'
         : invalid
@@ -72,46 +77,62 @@ export function Preview({
           : '';
 
     return (
-        <section aria-label="Preview" className="min-w-0 space-y-2">
+        <section aria-label={title} className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-3">
-                <h2 className="text-base font-medium">Preview</h2>
+                <h2 className="text-base font-medium">{title}</h2>
                 <p role="status" className="text-sm text-muted-foreground">
                     {status}
                 </p>
             </div>
-            <div
-                className="max-h-[calc(100svh-8rem)] overflow-auto rounded-lg border bg-background text-foreground"
-                // Following a link would leave the editor and lose what is not saved.
-                onClickCapture={(event) => {
-                    if ((event.target as Element).closest('a')) {
-                        event.preventDefault();
-                    }
-                }}
-            >
-                {!tree?.length && (
-                    <p className="p-6 text-sm text-muted-foreground">
-                        Nothing to show yet.
-                    </p>
-                )}
-                <PreviewBoundary tree={tree}>
-                    {tree?.map((node, index) => (
-                        // The expanded tree carries no ids.
-                        // eslint-disable-next-line react/no-array-index-key
-                        <RenderBlock
-                            key={index}
-                            node={node}
-                            components={components}
-                        />
-                    ))}
-                </PreviewBoundary>
-            </div>
+            <PreviewFrame tree={tree} className="max-h-[calc(100svh-8rem)]" />
         </section>
+    );
+}
+
+/** Blocks as the public site shows them. */
+export function PreviewFrame({
+    tree,
+    className,
+}: {
+    tree: BlockNode[] | null;
+    className: string;
+}) {
+    return (
+        <div
+            className={cn(
+                'overflow-auto rounded-lg border bg-background text-foreground',
+                className,
+            )}
+            // Following a link would leave the panel and lose what is not saved.
+            onClickCapture={(event) => {
+                if ((event.target as Element).closest('a')) {
+                    event.preventDefault();
+                }
+            }}
+        >
+            {!tree?.length && (
+                <p className="p-6 text-sm text-muted-foreground">
+                    Nothing to show yet.
+                </p>
+            )}
+            <PreviewBoundary tree={tree}>
+                {tree?.map((node, index) => (
+                    // The expanded tree carries no ids.
+                    // eslint-disable-next-line react/no-array-index-key
+                    <RenderBlock
+                        key={index}
+                        node={node}
+                        components={components}
+                    />
+                ))}
+            </PreviewBoundary>
+        </div>
     );
 }
 
 type BoundaryState = { tree: BlockNode[] | null; error: string | null };
 
-/** Keeps the editor, and what is not saved, when a block fails to render. */
+/** Keeps the page around it, and what is not saved, when a block fails to render. */
 class PreviewBoundary extends Component<
     { tree: BlockNode[] | null; children: ReactNode },
     BoundaryState

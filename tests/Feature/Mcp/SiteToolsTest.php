@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature\Mcp;
+
+use App\Mcp\Servers\NarviServer;
+use App\Mcp\Tools\GetSite;
+use App\Mcp\Tools\SaveSite;
+use App\Site;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Mcp\Server\Transport\FakeTransporter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class SiteToolsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_the_keys_sent_change(): void
+    {
+        NarviServer::tool(SaveSite::class, ['name' => ' Oak ', 'description' => 'Furniture.', 'language' => 'it', 'footer' => [self::heading()]])
+            ->assertOk()
+            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer']]);
+
+        NarviServer::tool(SaveSite::class, ['header' => [self::heading()], 'description' => null])->assertOk();
+
+        NarviServer::tool(GetSite::class)->assertOk()->assertStructuredContentPaths([
+            'name' => 'Oak',
+            'description' => null,
+            'language' => 'it',
+            'header.0.type' => 'core/heading',
+            'footer.0.type' => 'core/heading',
+        ]);
+    }
+
+    public function test_a_description_of_zero_is_a_description(): void
+    {
+        NarviServer::tool(SaveSite::class, ['description' => '0'])->assertOk();
+
+        NarviServer::tool(GetSite::class)->assertOk()->assertStructuredContentPath('description', '0');
+    }
+
+    public function test_empty_objects_reach_the_validator_as_they_were_sent(): void
+    {
+        // Through the raw message, because the helpers of the package skip its decoding of {} into [].
+        $transport = new class extends FakeTransporter
+        {
+            public string $sent = '';
+
+            public function send(string $message): void
+            {
+                $this->sent = $message;
+            }
+        };
+
+        (new NarviServer($transport))->handle('{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "save_site", "arguments": {
+            "header": [{"id": "a", "type": "core/section", "version": 1, "props": {}, "children": []}],
+            "footer": [{"id": "a", "type": "core/section", "version": 1, "props": {}, "children": []}]
+        }}}');
+
+        $this->assertTrue(json_decode($transport->sent)->result->structuredContent->ok);
+        $this->assertEquals((object) [], Site::current()->header[0]->props);
+    }
+
+    public function test_a_dry_run_writes_nothing(): void
+    {
+        NarviServer::tool(SaveSite::class, ['name' => 'Oak', 'dry_run' => true])
+            ->assertOk()
+            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name']]);
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     */
+    #[DataProvider('refusedArguments')]
+    public function test_a_bad_argument_writes_nothing(array $arguments, string $file, string $path, string $rule): void
+    {
+        NarviServer::tool(SaveSite::class, $arguments)
+            ->assertHasErrors()
+            ->assertStructuredContentCount(1, 'violations')
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.file' => $file, 'violations.0.path' => $path, 'violations.0.rule' => $rule]);
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string, string, string}>
+     */
+    public static function refusedArguments(): array
+    {
+        return [
+            'nothing to change' => [['dry_run' => false], 'arguments', '', 'argument'],
+            'misspelt' => [['name' => 'Oak', 'dryRun' => true], 'arguments', '/dryRun', 'argument'],
+            'no name' => [['name' => null], 'arguments', '/name', 'argument'],
+            'language' => [['name' => 'Oak', 'language' => 'en_US'], 'arguments', '/language', 'argument'],
+            'NUL' => [['description' => "a\0"], 'arguments', '/description', 'argument'],
+            'header' => [['name' => 'Oak', 'header' => [self::heading(9)]], 'header', '/0/props/level', 'enum'],
+            'footer' => [['footer' => null], 'footer', '', 'type'],
+        ];
+    }
+
+    private static function heading(int $level = 2): object
+    {
+        return (object) ['id' => 'title', 'type' => 'core/heading', 'version' => 1, 'props' => (object) ['text' => 'Oak', 'level' => $level], 'children' => []];
+    }
+}

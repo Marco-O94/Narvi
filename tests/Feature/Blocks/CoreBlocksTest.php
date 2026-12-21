@@ -11,7 +11,10 @@ class CoreBlocksTest extends TestCase
     {
         $report = (new Verifier(base_path()))->verify(base_path('blocks'));
 
-        $this->assertNotSame([], $report->blocks);
+        $this->assertSame(
+            ['button', 'columns', 'heading', 'image', 'nav', 'section', 'text'],
+            array_map(basename(...), $report->blocks),
+        );
         $this->assertSame([], $report->violations);
         $this->assertSame([], $report->skipped);
     }

@@ -6,7 +6,6 @@ use App\Models\Page;
 use App\Rules\PagePath;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -52,13 +51,7 @@ class SavePage extends NarviTool
             return $this->refuseMissingPage('id', $id);
         }
 
-        // As the middleware does for the admin panel. NUL stays, to be refused below: trim() would drop it.
-        foreach (['title', 'description'] as $name) {
-            if (is_string($value = $request->get($name)) && ! str_contains($value, "\0")) {
-                $value = Str::trim($value);
-                $request->merge([$name => $name === 'description' && $value === '' ? null : $value]);
-            }
-        }
+        $this->trim($request, ['title', 'description']);
 
         $violations = $this->check($request, [
             'id' => ['nullable', 'integer:strict'],

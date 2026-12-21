@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use App\Models\Media;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('list_media')]
+#[Description('List the images uploaded to the site, newest first: id, src, alt, width, height and mime_type. Use src as it is in a prop with "format": "image", such as "src" of core/image. alt is the default alternative text, or null when nobody wrote one. Images are uploaded in the admin panel only.')]
+#[IsReadOnly]
+#[IsIdempotent]
+#[IsOpenWorld(false)]
+class ListMedia extends NarviTool
+{
+    public function run(Request $request): ResponseFactory
+    {
+        if (($violations = $this->check($request, [])) !== []) {
+            return $this->refuse($violations);
+        }
+
+        return Response::structured(['media' => Media::query()->latest('id')->get()->map(fn (Media $media): array => [
+            'id' => $media->id,
+            'src' => $media->src(),
+            'alt' => $media->alt,
+            'width' => $media->width,
+            'height' => $media->height,
+            'mime_type' => $media->mime_type,
+        ])->all()]);
+    }
+}

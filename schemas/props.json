@@ -62,7 +62,8 @@
                         "date-time",
                         "email",
                         "uri",
-                        "uuid"
+                        "uuid",
+                        "image"
                     ]
                 },
                 "items": { "$ref": "#/$defs/schema" },

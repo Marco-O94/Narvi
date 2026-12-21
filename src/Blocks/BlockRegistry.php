@@ -13,6 +13,9 @@ final readonly class BlockRegistry
     /** How many blocks an instance, or all those of a page together, may become once composites are expanded. */
     public const int MAX_BLOCKS = 5000;
 
+    /** How much JSON the props of those blocks may be: a composite can repeat one long text many times. */
+    public const int MAX_BYTES = 1_048_576;
+
     /** How deep blocks may nest once composites are expanded. */
     public const int MAX_DEPTH = 64;
 
@@ -28,19 +31,31 @@ final readonly class BlockRegistry
      * The blocks installed in a directory, one per <namespace>/<name>/.
      *
      * An invalid block is logged and left out, so it cannot take down the pages that do not use it.
+     *
+     * @param  string|null  $installed  a second directory, of the blocks installed at runtime
      */
-    public static function fromDirectory(string $directory, LoggerInterface $log): self
+    public static function fromDirectory(string $directory, LoggerInterface $log, ?string $installed = null): self
     {
         $loader = new BlockLoader;
         $blocks = [];
 
-        foreach (glob($directory.'/*/*', GLOB_ONLYDIR) ?: [] as $path) {
+        $shipped = glob($directory.'/*/*', GLOB_ONLYDIR) ?: [];
+        $added = $installed === null ? [] : (glob($installed.'/*/*', GLOB_ONLYDIR) ?: []);
+
+        foreach ([...$shipped, ...$added] as $index => $path) {
             $namespace = basename(dirname($path));
+            $type = $namespace.'/'.basename($path);
+            $isInstalled = $index >= count($shipped);
 
             try {
-                $block = $loader->load($path, $namespace);
+                // The directory and not the loaded block: a shipped block that is broken is not up for replacement.
+                if ($isInstalled && is_dir("$directory/$type")) {
+                    throw new InvalidBlock($path, [new Violation(BlockLoader::MANIFEST, '/type', 'shipped', 'A block of this type ships with the code.', $type)]);
+                }
 
-                if ($block->type !== $namespace.'/'.basename($path)) {
+                $block = $loader->load($path, $namespace, $isInstalled);
+
+                if ($block->type !== $type) {
                     throw new InvalidBlock($path, [new Violation(BlockLoader::MANIFEST, '/type', 'directory', 'The type does not match the directory.', $block->type)]);
                 }
 
@@ -54,22 +69,41 @@ final readonly class BlockRegistry
     }
 
     /**
+     * What the block editor of the admin panel needs to know about each block.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function catalogue(): array
+    {
+        return array_map(fn (BlockDefinition $block): array => [
+            'type' => $block->type,
+            'version' => $block->version,
+            'kind' => $block->kind,
+            'title' => $block->title,
+            'description' => $block->description,
+            'props' => $block->props,
+            'children' => $block->children,
+        ], array_values($this->blocks));
+    }
+
+    /**
      * Check a block instance and everything under it, composites expanded, against the installed blocks.
      *
      * @param  int  $budget  how many blocks are left: pass the same variable for instances that share one limit
+     * @param  int  $bytes  how many bytes of props are left, shared the same way
      * @return list<Violation>
      */
-    public function check(stdClass $node, string $file, string $path, int &$budget = self::MAX_BLOCKS): array
+    public function check(stdClass $node, string $file, string $path, int &$budget = self::MAX_BLOCKS, int &$bytes = self::MAX_BYTES): array
     {
         $stopped = false;
 
-        return $this->checkNode($node, $file, $path, $budget, $stopped, 0);
+        return $this->checkNode($node, $file, $path, $budget, $bytes, $stopped, 0);
     }
 
     /**
      * @return list<Violation>
      */
-    private function checkNode(stdClass $node, string $file, string $path, int &$budget, bool &$stopped, int $depth): array
+    private function checkNode(stdClass $node, string $file, string $path, int &$budget, int &$bytes, bool &$stopped, int $depth): array
     {
         if ($stopped) {
             return [];
@@ -92,6 +126,16 @@ final readonly class BlockRegistry
             return [new Violation($file, $path.'/type', 'reference', 'No block of this type is installed.', $node->type)];
         }
 
+        // Only primitives stay once expanded, so only their props reach the browser.
+        if ($block->tree === null && ($bytes -= strlen((string) json_encode($node->props))) < 0) {
+            $stopped = true;
+
+            return [new Violation($file, $path, 'size', sprintf(
+                'Once composites are expanded the props are more than %d bytes of JSON up to here. A composite repeats a prop each time its tree binds it.',
+                self::MAX_BYTES,
+            ))];
+        }
+
         $violations = $this->schemas->check($node->props, $block->props, $file, $path.'/props');
 
         // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
@@ -110,12 +154,12 @@ final readonly class BlockRegistry
                 );
             }
 
-            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $stopped, $depth + 1));
+            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $bytes, $stopped, $depth + 1));
         }
 
         // A composite is only as valid as the tree these props turn it into.
         if ($block->tree !== null && $violations === []) {
-            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $stopped, $depth + 1) as $inner) {
+            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
                 $violations[] = new Violation($file, $path, $inner->rule, "Once \"$block->type\" is expanded, at $inner->path: $inner->message", $inner->found);
             }
         }
@@ -133,6 +177,16 @@ final readonly class BlockRegistry
         $seen = [];
 
         return $this->route($type, $type, $seen) ?? [];
+    }
+
+    /**
+     * Whether a composite contains a block of the other type, directly or through other composites.
+     */
+    public function uses(string $type, string $other): bool
+    {
+        $seen = [];
+
+        return $this->route($type, $other, $seen) !== null;
     }
 
     /**

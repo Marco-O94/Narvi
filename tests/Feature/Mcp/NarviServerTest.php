@@ -7,10 +7,12 @@ use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\ListBlocks;
+use App\Mcp\Tools\ListMedia;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\ValidatePage;
+use App\Models\Media;
 use App\Models\Page;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,12 +40,17 @@ class NarviServerTest extends TestCase
         $expected = [
             'list_blocks' => $readOnly,
             'get_block' => $readOnly,
+            'install_block' => $write,
+            'remove_block' => $write,
+            'list_media' => $readOnly,
             'validate_page' => $readOnly,
             'list_pages' => $readOnly,
             'get_page' => $readOnly,
             'save_page' => $write,
             'publish_page' => ['destructiveHint' => false] + $write,
             'delete_page' => $write,
+            'get_site' => $readOnly,
+            'save_site' => $write,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');
@@ -139,6 +146,18 @@ class NarviServerTest extends TestCase
                 'violations.0.rule' => 'enum',
                 'violations.0.found' => 9,
             ]);
+    }
+
+    public function test_list_media_gives_the_address_a_block_stores(): void
+    {
+        $file = ['name' => 'a.jpg', 'mime_type' => 'image/jpeg', 'size' => 9, 'width' => 40, 'height' => 30];
+        $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', ...$file]);
+        $new = Media::query()->create(['path' => 'media/new.jpg', ...$file]);
+
+        NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
+            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+        ]]);
     }
 
     public function test_list_pages_includes_drafts(): void
@@ -304,6 +323,7 @@ class NarviServerTest extends TestCase
         yield [GetPage::class, ['id' => ' ', 'path' => '/about'], '/id'];
         yield [ListPages::class, ['dry_run' => true], '/dry_run'];
         yield [ListBlocks::class, ['dry_run' => true], '/dry_run'];
+        yield [ListMedia::class, ['dry_run' => true], '/dry_run'];
 
         foreach ([SavePage::class, PublishPage::class, DeletePage::class] as $tool) {
             foreach (['', ' ', 'true', 'false', 0, 1, null, []] as $value) {
@@ -345,6 +365,8 @@ class NarviServerTest extends TestCase
         $this->assertEqualsCanonicalizing(['id', 'published'], $tools['publish_page']['required']);
         $this->assertSame(['id'], $tools['delete_page']['required']);
         $this->assertSame(['type'], $tools['get_block']['required']);
+        $this->assertEqualsCanonicalizing(['block', 'fixtures'], $tools['install_block']['required']);
+        $this->assertSame(['type'], $tools['remove_block']['required']);
         $this->assertSame(['blocks'], $tools['validate_page']['required']);
     }
 
@@ -390,6 +412,7 @@ class NarviServerTest extends TestCase
         return [
             [ListBlocks::class, []],
             [GetBlock::class, ['type' => 'core/heading']],
+            [ListMedia::class, []],
             [ValidatePage::class, ['blocks' => []]],
             [ListPages::class, []],
             [GetPage::class, ['id' => 1]],

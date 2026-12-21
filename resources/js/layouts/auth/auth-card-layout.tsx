@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import { Card, CardContent } from '@/components/ui/card';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
@@ -18,7 +17,8 @@ export default function AuthCardLayout({
             <div className="relative w-full max-w-[440px] animate-in duration-200 fade-in-0 zoom-in-95 motion-reduce:animate-none">
                 <Card className="shadow-xl">
                     <CardContent className="flex flex-col items-center px-8 pt-6 pb-4">
-                        <Link href={home()} className="mb-6">
+                        {/* Not <Link>: only a full load changes <html lang> to the language of the site. */}
+                        <a href={home.url()} className="mb-6">
                             <img
                                 src="/images/logo-on-light.png"
                                 alt="Narvi"
@@ -29,7 +29,7 @@ export default function AuthCardLayout({
                                 alt="Narvi"
                                 className="hidden h-32 w-auto dark:block"
                             />
-                        </Link>
+                        </a>
 
                         <div className="mb-8 text-center">
                             <h1 className="mb-2 text-2xl font-bold tracking-tight">

@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\BlockController;
+use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PagePreviewController;
+use App\Http\Controllers\Admin\SiteController;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admin.')->group(function () {
@@ -13,5 +17,31 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::resource('pages', PageController::class)->except('show');
         Route::put('pages/{page}/publication', [PageController::class, 'publish'])->name('pages.publish');
         Route::delete('pages/{page}/publication', [PageController::class, 'unpublish'])->name('pages.unpublish');
+    });
+
+    Route::get('media', [MediaController::class, 'index'])->name('media.index');
+    Route::get('media/library', [MediaController::class, 'library'])->name('media.library');
+    Route::post('media', [MediaController::class, 'store'])->name('media.store');
+
+    // Up to 18 digits: a longer id does not fit the column.
+    Route::where(['media' => '[0-9]{1,18}'])->group(function () {
+        Route::put('media/{media}', [MediaController::class, 'update'])->name('media.update');
+        Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
+    });
+
+    Route::get('blocks', [BlockController::class, 'index'])->name('blocks.index');
+    Route::get('blocks/package', [BlockController::class, 'downloadAll'])->name('blocks.download-all');
+    Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
+
+    // The header and the footer are shown to every visitor, on every page.
+    Route::middleware('can:administer')->group(function () {
+        Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
+        Route::put('site', [SiteController::class, 'update'])->name('site.update');
+    });
+
+    // A block is shown to every visitor, on every page that uses it.
+    Route::middleware(['can:administer', RequirePassword::class])->group(function () {
+        Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
+        Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
     });
 });

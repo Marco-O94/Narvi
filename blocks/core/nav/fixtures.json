@@ -1,0 +1,109 @@
+[
+    {
+        "name": "minimal",
+        "props": {
+            "label": "Main",
+            "links": [
+                {
+                    "label": "Home",
+                    "href": "/"
+                },
+                {
+                    "label": "About",
+                    "href": "/about"
+                },
+                {
+                    "label": "Contact",
+                    "href": "/contact"
+                }
+            ]
+        }
+    },
+    {
+        "name": "one-link",
+        "props": {
+            "label": "Home",
+            "links": [
+                {
+                    "label": "Home",
+                    "href": "/"
+                }
+            ],
+            "layout": "horizontal"
+        }
+    },
+    {
+        "name": "vertical",
+        "props": {
+            "label": "Legal",
+            "links": [
+                {
+                    "label": "Privacy",
+                    "href": "/legal#privacy"
+                },
+                {
+                    "label": "Register of companies",
+                    "href": "https://example.com/companies?id=1"
+                }
+            ],
+            "layout": "vertical"
+        }
+    },
+    {
+        "name": "full",
+        "props": {
+            "label": "Every page of the site, with the longest name that fits here",
+            "links": [
+                {
+                    "label": "Page number 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/1"
+                },
+                {
+                    "label": "Page number 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/2"
+                },
+                {
+                    "label": "Page number 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/3"
+                },
+                {
+                    "label": "Page number 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/4"
+                },
+                {
+                    "label": "Page number 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/5"
+                },
+                {
+                    "label": "Page number 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/6"
+                },
+                {
+                    "label": "Page number 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/7"
+                },
+                {
+                    "label": "Page number 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/8"
+                },
+                {
+                    "label": "Page number 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/9"
+                },
+                {
+                    "label": "Page number 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/10"
+                },
+                {
+                    "label": "Page number 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/11"
+                },
+                {
+                    "label": "Page number 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "href": "/pages/12"
+                }
+            ],
+            "layout": "horizontal"
+        }
+    }
+]

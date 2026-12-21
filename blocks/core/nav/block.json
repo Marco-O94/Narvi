@@ -1,0 +1,53 @@
+{
+    "contract": 1,
+    "type": "core/nav",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Navigation",
+    "description": "A list of links to the main pages of the site or of one part of it. Use it in the header and the footer of the site. For one action inside a page use core/button.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "links"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The name of this navigation for screen readers, not shown and not blank, such as \"Main\" or \"Legal\". Leave out the word \"navigation\", and give each navigation of a page a different name, header and footer included."
+            },
+            "links": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "uniqueItems": true,
+                "description": "The links, most important first. Three to six in a header.",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["label", "href"],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 60,
+                            "description": "The visible text, not blank: one or two words that name the page, such as \"About\"."
+                        },
+                        "href": {
+                            "type": "string",
+                            "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                            "description": "Where the link goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
+                        }
+                    }
+                }
+            },
+            "layout": {
+                "type": "string",
+                "enum": ["horizontal", "vertical"],
+                "default": "horizontal",
+                "description": "Use \"horizontal\" for one row, which wraps on a small screen, as in a header. Use \"vertical\" for a list, as in a column of a footer."
+            }
+        }
+    },
+    "children": []
+}

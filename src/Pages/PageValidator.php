@@ -8,7 +8,8 @@ use Narvi\Core\Blocks\Violation;
 use stdClass;
 
 /**
- * The single gate for page content: whoever writes the blocks of a page checks them here first.
+ * The single gate for page content: whoever writes the blocks of a page, or of the header or footer of the site,
+ * checks them here first.
  */
 final readonly class PageValidator
 {
@@ -40,12 +41,13 @@ final readonly class PageValidator
 
         $ids = [];
         $budget = BlockRegistry::MAX_BLOCKS;
+        $bytes = BlockRegistry::MAX_BYTES;
 
         foreach ($blocks as $index => $block) {
             array_push(
                 $violations,
                 ...$this->checkIds($block, "/$index", $ids),
-                ...$this->registry->check($block, 'page', "/$index", $budget),
+                ...$this->registry->check($block, 'page', "/$index", $budget, $bytes),
             );
         }
 
@@ -61,7 +63,7 @@ final readonly class PageValidator
         $violations = [];
 
         if (isset($ids[$node->id])) {
-            $violations[] = new Violation('page', $path.'/id', 'unique', 'Another block of this page has the same id.', $node->id);
+            $violations[] = new Violation('page', $path.'/id', 'unique', 'Another block in this list has the same id.', $node->id);
         }
 
         $ids[$node->id] = true;

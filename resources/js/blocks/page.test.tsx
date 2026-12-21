@@ -7,9 +7,16 @@ import Page from '@/pages/site/page';
 vi.mock('@inertiajs/react', () => ({ Head: () => null }));
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
+const missing = { type: 'site/missing', props: {}, children: [] };
+const heading = (text: string) => ({
+    type: 'core/heading',
+    props: { text, level: 1 },
+    children: [],
+});
+
 afterEach(() => vi.restoreAllMocks());
 
-test('a block that fails to render leaves the others on the page', () => {
+test('a block that fails to render leaves the others on the page, between header and footer', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.createElement('div');
 
@@ -18,18 +25,19 @@ test('a block that fails to render leaves the others on the page', () => {
             <Page
                 title="About"
                 description={null}
-                blocks={[
-                    { type: 'site/missing', props: {}, children: [] },
-                    {
-                        type: 'core/heading',
-                        props: { text: 'Still here', level: 1 },
-                        children: [],
-                    },
-                ]}
+                header={[missing, heading('Header')]}
+                blocks={[missing, heading('Content')]}
+                footer={[missing, heading('Footer')]}
             />,
         ),
     );
 
-    expect(container.textContent).toBe('Still here');
+    expect(
+        [...container.children].map((part) => [part.tagName, part.textContent]),
+    ).toEqual([
+        ['HEADER', 'Header'],
+        ['MAIN', 'Content'],
+        ['FOOTER', 'Footer'],
+    ]);
     expect(log.mock.calls.flat().map(String).join()).toContain('site/missing');
 });

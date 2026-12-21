@@ -130,6 +130,27 @@ class PageValidatorTest extends TestCase
         ));
     }
 
+    public function test_a_text_repeated_by_a_composite_counts_each_time(): void
+    {
+        $title = ['type' => 'demo/title', 'version' => 1, 'props' => ['text' => ['$bind' => 'text']], 'children' => []];
+        $this->block('demo/echo', ['text' => ['type' => 'string']], tree: [
+            'type' => 'demo/box', 'version' => 1, 'props' => (object) [], 'children' => array_fill(0, 20, $title),
+        ]);
+        $this->registry = BlockRegistry::fromDirectory($this->directory, $this->log);
+        $page = [
+            self::node('a', 'demo/echo', ['text' => str_repeat('a', 50_000)]),
+            self::node('b', 'demo/title', ['text' => 'Hello']),
+            self::node('c', 'demo/title', ['text' => str_repeat('a', 50_000)]),
+            self::node('d', 'demo/title', ['text' => 'Hello']),
+        ];
+
+        $this->assertSame([], $this->check(array_slice($page, 0, 2)));
+        $this->assertSame([['/2', 'size'], ['/3', 'size']], array_map(
+            fn (Violation $violation): array => [$violation->path, $violation->rule],
+            $this->check($page),
+        ));
+    }
+
     public function test_a_block_nested_too_deep_does_not_hide_the_ones_after_it(): void
     {
         $deep = self::node('d', 'demo/box');

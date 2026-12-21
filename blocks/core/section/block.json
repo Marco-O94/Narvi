@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Section",
-    "description": "A horizontal band that stacks other blocks from top to bottom with even spacing. Use one for each part of a page, to set its width, padding and background. Do not use it for columns or side-by-side content, and do not nest one only to add space.",
+    "description": "A horizontal band that stacks other blocks from top to bottom with even spacing. Use one for each part of a page, to set its width, padding and background. For side-by-side content put a core/columns inside it, and do not nest one only to add space.",
     "props": {
         "type": "object",
         "additionalProperties": false,

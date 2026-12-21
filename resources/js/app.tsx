@@ -9,10 +9,17 @@ import SettingsLayout from '@/layouts/settings/layout';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title, page) => {
+        // The server composes the titles of the public site, with the name of the site.
+        if (page.component.startsWith('site/')) {
+            return title;
+        }
+
+        return title ? `${title} - ${appName}` : appName;
+    },
     layout: (name) => {
         switch (true) {
-            case name === 'welcome' || name.startsWith('site/'):
+            case name.startsWith('site/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

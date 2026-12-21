@@ -38,8 +38,9 @@ final class Verifier
     /**
      * @param  string  $directory  holds one directory per namespace, each holding one directory per block
      * @param  bool  $execute  run the checks that execute component code (needs Node)
+     * @param  BlockRegistry|null  $current  check the directory as blocks to install at runtime next to these
      */
-    public function verify(string $directory, bool $execute = true): VerificationReport
+    public function verify(string $directory, bool $execute = true, ?BlockRegistry $current = null): VerificationReport
     {
         $violations = [];
         $definitions = [];
@@ -55,7 +56,7 @@ final class Verifier
             $directories[$expected] = $this->relative($path);
 
             try {
-                $definition = $this->loader->load($path, $namespace);
+                $definition = $this->loader->load($path, $namespace, installed: $current !== null);
             } catch (InvalidBlock $exception) {
                 array_push($violations, ...$this->within($directories[$expected], $exception->violations));
 
@@ -71,9 +72,18 @@ final class Verifier
             $definitions[$expected] = $definition;
         }
 
-        $registry = new BlockRegistry($definitions);
+        $existing = $current->blocks ?? [];
+        $registry = new BlockRegistry([...$existing, ...$definitions]);
 
-        foreach ($definitions as $type => $definition) {
+        // Replacing a block can break the composites that use it.
+        $dependents = array_filter($existing, fn (BlockDefinition $block): bool => ! isset($definitions[$block->type])
+            && array_any(array_keys($definitions), fn (string $type): bool => isset($existing[$type]) && $registry->uses($block->type, $type)));
+
+        foreach ($dependents as $type => $dependent) {
+            $directories[$type] = $type;
+        }
+
+        foreach ([...$definitions, ...$dependents] as $type => $definition) {
             array_push($violations, ...$this->within($directories[$type], [
                 // A block that failed its own checks is already reported: not also as missing.
                 ...array_filter(

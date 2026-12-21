@@ -3,6 +3,9 @@
 A block is a directory. `Narvi\Core\Blocks\BlockLoader::load($directory, $namespace)` is the only way in:
 it returns a `BlockDefinition` or throws `InvalidBlock` with every violation found.
 
+Blocks come from two places: `blocks/`, shipped with the code, and `storage/app/blocks/`, installed at runtime. See
+[Installing blocks at runtime](#installing-blocks-at-runtime).
+
 The loader is a trust boundary: an uploaded block goes through the same checks as a local one.
 The directory may hold only the files below. Anything else, and any symlink, is refused.
 
@@ -65,6 +68,10 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       `properties`, `required`, `additionalProperties`;
     - not allowed: `$ref`, `$id`, `$defs`, `allOf`/`anyOf`/`oneOf`/`not`, `patternProperties`,
       and any other keyword;
+    - `"format": "image"` marks a string that holds the address of an image, and the page editor shows a picker for it.
+      It does not check the value: the block's own `pattern` does. An image chosen from the library also fills an empty
+      string prop named `alt` in the same object. The other formats are `date`, `time`, `date-time`, `email`, `uri`
+      and `uuid`;
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
@@ -201,7 +208,7 @@ Checks that only read files run first, on every block:
 | `cycle`            | A composite contains itself, directly or through other composites.                                                                    |
 | `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`. |
 | `forbidden`        | A component uses raw HTML, `eval`, network calls, dynamic imports or browser storage.                                                 |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or nests deeper than 64 levels.                                    |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                  |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -218,7 +225,7 @@ Checks that run the components come last, only when everything above passed, and
 Rules about an element's parent (a list item must be in a list) are not applied to the outermost
 element of a block: its own fixture renders it alone. They apply when it is rendered inside a parent.
 
-`--no-execute` skips them. That is the mode for an uploaded package: nothing in it is ever run.
+`--no-execute` skips them. A block installed at runtime is checked the same way: nothing in it is ever run.
 
 A component receives its props, plus `children` when the block accepts child blocks:
 
@@ -242,6 +249,70 @@ Known limits:
 - Rendering stops after 180 seconds in total.
 - The checks that run components need a POSIX system.
 - The source rules match text. They catch mistakes, not a determined author: code still needs review.
+
+## Installing blocks at runtime
+
+A composite is JSON, so a site can install one without a build and without touching the repository. A primitive is
+code: it enters only through the repository.
+
+There are two ways in, and both go through `Narvi\Core\Blocks\Installer`:
+
+- the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
+  catalogue and downloads installed blocks. Only an administrator installs and removes, after confirming their password;
+- the `install_block` and `remove_block` tools of the [MCP server](mcp.md).
+
+An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the
+backups and share it between the servers of the site. The user of the web server and the one that runs `artisan` must
+both be able to write there. Pages, the editor and the validator see it at the next request.
+
+### The gate
+
+The candidate is checked together with the blocks already there, with the rules of `narvi:verify --no-execute`. These
+rules are added:
+
+| Rule        | Meaning                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | The block is not a composite.                                                                                                 |
+| `namespace` | The block is in the `core` namespace, or not in the one of its directory.                                                     |
+| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                               |
+| `pattern`   | The type is not `namespace/name`.                                                                                             |
+| `in_use`    | On removal only: a stored page, drafts included, the header or footer of the site, or another block uses it. `path` is where. |
+| `exists`    | On removal only: no block of that type was installed at runtime.                                                              |
+
+`file` is `<namespace>/<name>/block.json` or `fixtures.json`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
+`header` or `footer` for those of the site.
+
+- A package is installed whole or not at all.
+- Installing a type that is already installed replaces it, and the pages that use it change at once. It is refused when
+  another block, a stored page, or the header or footer of the site, that was valid would no longer be: the version is still `1`, so what is stored must
+  keep working.
+- Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows
+  their previews up to 5000 blocks and 1 MB of props for the whole page, and the rest without one.
+- If a later release of the code ships a block with the type of an installed one, the shipped one is used.
+
+### Packages
+
+A package is a `.zip` that holds, for each block, exactly `<namespace>/<name>/block.json` and
+`<namespace>/<name>/fixtures.json`. Any other entry is refused, also one for a directory:
+
+```sh
+zip -r -D blocks.zip site/intro site/hero   # -D leaves out the directories
+```
+
+| Limit                       | Value  |
+| --------------------------- | ------ |
+| The `.zip` itself           | 2 MB   |
+| Blocks in one package       | 50     |
+| One file, uncompressed      | 256 KB |
+| All the files, uncompressed | 5 MB   |
+| Compression of one file     | 100:1  |
+
+`Narvi\Core\Blocks\BlockPackage` reads it: symbolic links, encrypted entries and entries that lie about their size are
+refused, and nothing is extracted to the disk. The rules are `zip`, `entry` and `size`. PHP must also accept the upload:
+see `upload_max_filesize` and `post_max_size`.
+
+The catalogue downloads one installed block, or all of them, as a package that another site can install. A set over the
+limits above can be downloaded, but must be split before it is uploaded.
 
 ## Version changes
 

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Pages;
 
 use App\Models\Page;
+use App\Models\User;
+use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -40,7 +42,7 @@ class PublicPageTest extends TestCase
 
         $response = $this->get('/about/team')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('site/page')
-            ->where('title', 'Our team')
+            ->where('title', 'Our team · '.config('app.name'))
             ->where('description', 'Who we are.')
             ->where('blocks', [[
                 'type' => 'core/section',
@@ -57,7 +59,7 @@ class PublicPageTest extends TestCase
         Page::factory()->create(['path' => '/about', 'title' => '</title><script>x', 'description' => '"><script>y']);
 
         $this->get('/about')
-            ->assertSee('<title>&lt;/title&gt;&lt;script&gt;x - '.config('app.name').'</title>', false)
+            ->assertSee('<title>&lt;/title&gt;&lt;script&gt;x · '.config('app.name').'</title>', false)
             ->assertSee('<meta name="description" content="&quot;&gt;&lt;script&gt;y"', false)
             ->assertDontSee('<script>x', false)
             ->assertDontSee('<script>y', false);
@@ -72,6 +74,55 @@ class PublicPageTest extends TestCase
         Page::query()->update(['description' => '']);
 
         $this->get('/about')->assertOk()->assertDontSee('<meta name="description"', false);
+    }
+
+    public function test_a_page_described_as_zero_does_not_take_the_description_of_the_site(): void
+    {
+        Site::save(['description' => 'Tables.']);
+        Page::factory()->create(['path' => '/about', 'description' => '0']);
+
+        $this->get('/about')->assertSee('<meta name="description" content="0"', false);
+    }
+
+    public function test_the_header_and_the_footer_surround_the_page(): void
+    {
+        Log::spy();
+        Page::factory()->create(['path' => '/about']);
+        Site::save([
+            'header' => [
+                self::node('a', 'core/removed'),
+                self::node('b', 'core/nav', ['label' => 'Main', 'links' => [(object) ['label' => 'Home', 'href' => '/']]]),
+            ],
+            'footer' => [self::node('a', 'core/text', ['text' => 'Closed in August.']), self::node('b', 'core/removed')],
+        ]);
+
+        $this->get('/about')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('header', 1)
+            ->where('header.0.props.links.0.href', '/')
+            ->where('blocks.0.type', 'core/heading')
+            ->where('footer', [['type' => 'core/text', 'props' => ['text' => 'Closed in August.'], 'children' => []]]));
+
+        // The blocks that are no longer installed are left out.
+        Log::shouldHaveReceived('error')->twice();
+    }
+
+    public function test_the_html_head_uses_the_settings_of_the_site(): void
+    {
+        Site::save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);
+        Page::factory()->create(['path' => '/', 'title' => 'Oak & <b>', 'description' => null]);
+        Page::factory()->create(['path' => '/about', 'title' => 'Oak & <b>', 'description' => 'Who we are.']);
+
+        $this->get('/')
+            ->assertSee('<html lang="pt-BR"', false)
+            ->assertSee('<title>Oak &amp; &lt;b&gt;</title>', false)
+            ->assertSee('<meta name="description" content="Tables &amp; &quot;chairs&quot;."', false);
+
+        $this->get('/about')
+            ->assertSee('<title>Oak &amp; &lt;b&gt; · Oak &amp; &lt;b&gt;</title>', false)
+            ->assertSee('<meta name="description" content="Who we are."', false);
+
+        // The panel is not written in the language of the site.
+        $this->get('/login')->assertSee('<html lang="en"', false)->assertSee('<title>'.config('app.name').'</title>', false);
     }
 
     public function test_draft_and_unknown_pages_are_not_found(): void
@@ -89,11 +140,24 @@ class PublicPageTest extends TestCase
         $this->get('/login')->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/login'));
     }
 
-    public function test_the_home_page_falls_back_to_the_welcome_page(): void
+    public function test_a_site_without_a_home_page_shows_a_placeholder(): void
     {
         $page = Page::factory()->draft()->create(['path' => '/']);
 
-        $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('welcome'));
+        Site::save(['name' => 'Oak', 'language' => 'it']);
+        $placeholder = fn (bool $canOpenPanel) => $this->get('/')->assertOk()
+            ->assertSee('<html lang="it"', false)
+            ->assertSee('<title>Oak</title>', false)
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('site/placeholder')
+                ->where('title', 'Oak')
+                ->where('canOpenPanel', $canOpenPanel));
+
+        $placeholder(false);
+        $this->actingAs(User::factory()->unapproved()->create());
+        $placeholder(false);
+        $this->actingAs(User::factory()->create());
+        $placeholder(true);
 
         $page->update(['published_at' => now()]);
 

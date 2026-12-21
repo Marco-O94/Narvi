@@ -9,15 +9,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 class PageController extends Controller
 {
-    public function __construct(private readonly BlockRegistry $registry) {}
-
     /**
      * List every page, drafts included.
      */
@@ -38,9 +35,9 @@ class PageController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(BlockRegistry $registry): Response
     {
-        return $this->editor(null);
+        return $this->editor(null, $registry);
     }
 
     public function store(PageRequest $request): RedirectResponse
@@ -52,9 +49,9 @@ class PageController extends Controller
         return redirect()->route('admin.pages.edit', $page);
     }
 
-    public function edit(Page $page): Response
+    public function edit(Page $page, BlockRegistry $registry): Response
     {
-        return $this->editor($page);
+        return $this->editor($page, $registry);
     }
 
     public function update(PageRequest $request, Page $page): RedirectResponse
@@ -107,7 +104,7 @@ class PageController extends Controller
         return back();
     }
 
-    private function editor(?Page $page): Response
+    private function editor(?Page $page, BlockRegistry $registry): Response
     {
         return Inertia::render('admin/pages/edit', [
             'page' => $page === null ? null : [
@@ -118,15 +115,7 @@ class PageController extends Controller
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
             ],
-            'catalogue' => array_map(fn (BlockDefinition $block): array => [
-                'type' => $block->type,
-                'version' => $block->version,
-                'kind' => $block->kind,
-                'title' => $block->title,
-                'description' => $block->description,
-                'props' => $block->props,
-                'children' => $block->children,
-            ], array_values($this->registry->blocks)),
+            'catalogue' => $registry->catalogue(),
         ]);
     }
 }

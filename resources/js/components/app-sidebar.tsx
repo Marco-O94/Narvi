@@ -1,5 +1,12 @@
-import { Link } from '@inertiajs/react';
-import { FileText, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    Blocks,
+    FileText,
+    FolderGit2,
+    Globe,
+    Images,
+    LayoutGrid,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,7 +21,10 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as blocks } from '@/routes/admin/blocks';
+import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
+import { edit as site } from '@/routes/admin/site';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -28,6 +38,24 @@ const mainNavItems: NavItem[] = [
         href: pages(),
         icon: FileText,
     },
+    {
+        title: 'Media',
+        href: media(),
+        icon: Images,
+    },
+    {
+        title: 'Blocks',
+        href: blocks(),
+        icon: Blocks,
+    },
+];
+
+const adminNavItems: NavItem[] = [
+    {
+        title: 'Site',
+        href: site(),
+        icon: Globe,
+    },
 ];
 
 const footerNavItems: NavItem[] = [
@@ -39,6 +67,8 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const { auth } = usePage().props;
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -54,7 +84,13 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain
+                    items={
+                        auth.user.is_admin
+                            ? [...mainNavItems, ...adminNavItems]
+                            : mainNavItems
+                    }
+                />
             </SidebarContent>
 
             <SidebarFooter>

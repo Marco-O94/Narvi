@@ -1,6 +1,6 @@
 ---
 name: narvi-build-page
-description: Build, change, publish or delete a page of a Narvi site through the tools of its MCP server. Use when asked to create or edit a page or its content on a Narvi site.
+description: Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site.
 ---
 
 # Build a Narvi page
@@ -11,7 +11,7 @@ database another way: that skips the checks.**
 
 ## Build a page
 
-1. **See what exists.** Call `list_pages`, so that you do not build a page twice, and `list_blocks`.
+1. **See what exists.** Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
 2. **Read the blocks you need** with `get_block`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
 3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
@@ -35,10 +35,16 @@ database another way: that skips the checks.**
     ```
 
     - `id` is unique in the whole page, at any depth: letters, digits, `-` and `_`.
-    - Limits: 200 blocks in one list, 64 levels, and 5000 blocks in the page once its composites are expanded.
+    - Limits: 200 blocks in one list, 64 levels, and 5000 blocks and 1 MB of props in the page once its composites are expanded.
     - `version` is the one `list_blocks` gives.
     - Use a child only where the parent accepts its type: see `children` in `list_blocks`.
     - The `title` of a page is not printed on it. Add one `core/heading` with level 1.
+    - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
+      `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
+      image: if none fits, ask the user to add it in the admin panel, under Media.
+    - Do not repeat the header or the footer of the site: every page already shows them. See
+      [below](#the-header-and-the-footer).
+    - For blocks side by side use a `core/columns` inside a `core/section`.
     - Write real content. If you miss a fact, such as a price or an address, ask: do not invent it.
 
 4. **Call `validate_page`** and fix every violation, until `ok` is `true`.
@@ -48,6 +54,20 @@ database another way: that skips the checks.**
 
 Say what you built, its path, and whether it is a draft or public. Links and image addresses are not checked: name
 the ones that point to something you have not seen.
+
+## The header and the footer
+
+They belong to the site, not to a page: set them **once** with `save_site`, and every page shows them. The rules are in
+[docs/site.md](../../../docs/site.md).
+
+1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
+   `description` and `language`: ask the user when you do not know them.
+2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
+   different `label`, and use no level 1 heading. Link only to published pages.
+3. Call `save_site` with only what changes and `dry_run: true`, and fix every violation. There is no draft: without
+   `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
+
+When you publish a page that visitors should find, ask whether to add it to the navigation of the header.
 
 ## Change a page
 
@@ -77,7 +97,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 }
 ```
 
-- `file` is `page` for your blocks, `arguments` for the other arguments of the call, such as `/title`, or `server`
+- `file` is `page` for the blocks of a page, `header` or `footer` for those of the site, `arguments` for the other arguments of the call, such as `/title`, or `server`
   when the server itself failed.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
   block.
@@ -89,15 +109,16 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `version`             | Use the version from `list_blocks`                                                                                                                      |
 | `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                        |
 | `unique`              | Two blocks have the same `id`. Change the second one                                                                                                    |
-| `size`                | Over 5000 blocks once expanded, or over 64 levels. Use fewer or flatter blocks                                                                          |
+| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                        |
 | `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                     |
 | `storage`             | Remove NUL characters and numbers too large to represent                                                                                                |
 | `exists`              | No page has that `id` or `path`. Call `list_pages`                                                                                                      |
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                      |
-| `internal`            | Not your data. Tell the user to check the database and the log of the application                                                                       |
+| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/` can be written                                       |
 | any other, on `props` | Compare the value with the schema from `get_block`                                                                                                      |
 | any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_` |
 
 Fix all of them, then validate again: fixing one can reveal another. If no installed block can show what the user
-wants, say so. Do not force it into a block made for something else.
+wants, say so. A group of
+existing blocks that repeats can become one block: see the `narvi-create-block` skill. Do not force it into a block made for something else.

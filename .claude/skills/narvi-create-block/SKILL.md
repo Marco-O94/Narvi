@@ -11,12 +11,23 @@ The contract is in `docs/blocks.md`, and the schemas in `schemas/` enforce it. R
 
 Read `title`, `description` and `props` in every `blocks/*/*/block.json`. Start with
 `blocks/core/`.
-If a block already does the job, stop and use it.
+If a block already does the job, stop and use it. On a running site also call `list_blocks` of the `narvi` MCP server:
+it includes the blocks installed at runtime.
 
 ## 2. Choose the kind
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
-- **primitive** only when new markup or behaviour is needed.
+- **primitive** only when new markup or behaviour is needed. It is code: it needs this repository and a build.
+
+**A composite for one site does not need the repository.** Write its `block.json` and `fixtures.json` as steps 4 to 6
+say, then install them with the MCP tool `install_block` (`block` and `fixtures` are the content of the two files):
+
+1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
+2. Call it without `dry_run`. Pages can use the block at once.
+
+Skip steps 3 and 7. The type cannot be in `core` or be one that ships in `blocks/`, and every block in the tree must be
+installed already. To change the block, install the same type again: that is refused when a stored page, or the
+header or footer of the site, would no longer be valid. `remove_block` removes it, unless it is in use. Use the repository when the block should ship with the code.
 
 A composite accepts no children. A block that must hold arbitrary child blocks is a primitive.
 
@@ -50,6 +61,9 @@ Replace the generated content in the steps below. Add no other file: the directo
 - Style choices are enums with a meaning (`"enum": ["sm", "md", "lg"]`), never CSS classes or raw CSS values.
 - Every object, nested ones included, has `properties` and `"additionalProperties": false`.
 - Every array has `items` and `maxItems`, 1000 at most. Choose the largest number that still looks right.
+- For the address of an image use `"format": "image"`, so that the page editor shows the picker of the media library.
+  Copy the `pattern` of `src` in `blocks/core/image/block.json`: the format does not check the value. Name the
+  alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
 - Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props.
 - List in `required` only what the block cannot render without. For the rest, declare a valid `default`
   and use the same value in the component: validation never writes the default into the data.
@@ -170,7 +184,72 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
 
 ### Composite example
 
-It has a `tree` and no `index.tsx`. This one fixes the title and the size of the checklist above.
+It has a `tree` and no `index.tsx`. This one uses only core blocks, so `install_block` accepts it on a running site:
+
+```json
+{
+    "block": {
+        "contract": 1,
+        "type": "site/intro",
+        "version": 1,
+        "kind": "composite",
+        "title": "Intro",
+        "description": "The opening of a page: its main title and one sentence below it.",
+        "props": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "lead"],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The main title of the page."
+                },
+                "lead": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One sentence that says what the page is about."
+                }
+            }
+        },
+        "children": [],
+        "tree": {
+            "type": "core/section",
+            "version": 1,
+            "props": { "width": "narrow" },
+            "children": [
+                {
+                    "type": "core/heading",
+                    "version": 1,
+                    "props": { "text": { "$bind": "title" }, "level": 1 },
+                    "children": []
+                },
+                {
+                    "type": "core/text",
+                    "version": 1,
+                    "props": { "text": { "$bind": "lead" }, "size": "lg" },
+                    "children": []
+                }
+            ]
+        }
+    },
+    "fixtures": [
+        {
+            "name": "default",
+            "props": {
+                "title": "Handmade furniture",
+                "lead": "Tables, chairs and shelves that last."
+            }
+        }
+    ],
+    "dry_run": true
+}
+```
+
+The next one fixes the title and the size of the checklist above. It needs that primitive, so it belongs in the
+repository: `install_block` refuses it on a site that does not ship `acme/checklist`.
 
 `blocks/acme/package-contents/block.json`
 
@@ -243,3 +322,15 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | `import`               | A component imports a package outside the allowed list           | Use an allowed module or plain markup                                  |
 | `types`                | The component's props are narrower than the schema               | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
 | `a11y`                 | An image without `alt`, a button or a link without a name        | Fix the markup. If the text must come from data, add a prop for it     |
+| `size`                 | Too many blocks or too much text once the tree is expanded       | Use fewer blocks, or bind a long prop fewer times                      |
+
+`install_block` and `remove_block` add these:
+
+| Rule        | Usual cause                                             | Fix                                                       |
+| ----------- | ------------------------------------------------------- | --------------------------------------------------------- |
+| `kind`      | The block is a primitive                                | Write a composite, or add the primitive to the repository |
+| `namespace` | The type is in `core`                                   | Use `site`                                                |
+| `shipped`   | A block of that type ships in `blocks/`                 | Choose another type                                       |
+| `pattern`   | The type is not `namespace/name` in lowercase           | Fix the type                                              |
+| `in_use`    | A page, the header, the footer or another block uses it | Take it out of every place named, then remove it          |
+| `exists`    | No block of that type was installed at runtime          | Check `source` in `list_blocks`                           |

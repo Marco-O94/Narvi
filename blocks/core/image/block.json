@@ -15,6 +15,7 @@
         "properties": {
             "src": {
                 "type": "string",
+                "format": "image",
                 "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
                 "description": "Address of the image file: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
             },

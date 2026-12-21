@@ -32,23 +32,28 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 
 ## Where things live
 
-| Path                          | What it holds                                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `docs/pages.md`               | What a page holds, how it is validated, its path and how it is published. Read it before writing one                     |
-| `docs/mcp.md`                 | The MCP server through which an agent manages pages: how to connect it, its tools, an example                            |
-| `docs/blocks.md`              | The block contract. Read it before touching a block                                                                      |
-| `schemas/`                    | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, and `page.json` for page content |
-| `src/Blocks/`                 | Loader, registry and verifier, in the `Narvi\Core\Blocks` namespace                                                      |
-| `src/Pages/`                  | `PageValidator`, the single gate for page content                                                                        |
-| `app/Rules/PagePath.php`      | Which paths a page may take                                                                                              |
-| `blocks/<namespace>/<name>/`  | The blocks. `blocks/core/` holds Narvi's own                                                                             |
-| `resources/js/pages/site/`    | The public site. It uses no panel layout                                                                                 |
-| `routes/admin.php`            | The panel routes that manage content, under `/admin`                                                                     |
-| `resources/js/blocks/`        | React renderer of a block tree, the components of the build, and the test that `narvi:verify` runs                       |
-| `app/Mcp/`, `routes/ai.php`   | The MCP server and its tools                                                                                             |
-| `app/Console/Commands/`       | The artisan commands                                                                                                     |
-| `resources/js/`               | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                              |
-| `tests/Unit`, `tests/Feature` | The PHP tests                                                                                                            |
+| Path                          | What it holds                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/pages.md`               | What a page holds, how it is validated, its path and how it is published. Read it before writing one                                  |
+| `docs/site.md`                | What every page shares: site name, description, language, header and footer                                                           |
+| `docs/mcp.md`                 | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it, its tools, an example |
+| `docs/media.md`               | The media library: what is accepted, how it is stored and served, what is not built                                                   |
+| `docs/blocks.md`              | The block contract. Read it before touching a block                                                                                   |
+| `schemas/`                    | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, and `page.json` for page content              |
+| `src/Blocks/`                 | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace    |
+| `src/Pages/`                  | `PageValidator`, the single gate for page content, header and footer                                                                  |
+| `app/Site.php`                | The site settings, header and footer: how to read, check and store them                                                               |
+| `app/Rules/PagePath.php`      | Which paths a page may take                                                                                                           |
+| `blocks/<namespace>/<name>/`  | The blocks. `blocks/core/` holds Narvi's own                                                                                          |
+| `storage/app/blocks/`         | The composites installed at runtime. Not in the repository: only `Installer` writes there                                             |
+| `storage/app/public/media/`   | The uploaded images, served at `/storage/media/`. Not in the repository: only `MediaController` writes there                          |
+| `resources/js/pages/site/`    | The public site. It uses no panel layout                                                                                              |
+| `routes/admin.php`            | The panel routes that manage content, under `/admin`                                                                                  |
+| `resources/js/blocks/`        | React renderer of a block tree, the components of the build, and the test that `narvi:verify` runs                                    |
+| `app/Mcp/`, `routes/ai.php`   | The MCP server and its tools                                                                                                          |
+| `app/Console/Commands/`       | The artisan commands                                                                                                                  |
+| `resources/js/`               | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                                           |
+| `tests/Unit`, `tests/Feature` | The PHP tests                                                                                                                         |
 
 `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder` are generated: do not edit them.
 
@@ -62,6 +67,8 @@ Use the skills: [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md)
 - A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
 - The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
   which live in this repository; a site's own blocks use the `site` namespace.
+- Only a composite can be installed at runtime, without a build. Every way in goes through
+  `Narvi\Core\Blocks\Installer`: never write to `storage/app/blocks/` another way.
 - `contract` and `version` are both `1`: no other value is accepted yet.
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.

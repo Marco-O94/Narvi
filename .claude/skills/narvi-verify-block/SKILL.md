@@ -18,8 +18,8 @@ php artisan narvi:verify --json
 - It checks every block under `blocks/`. To check another directory that holds
   `<namespace>/<name>/` blocks, pass it as the argument: `php artisan narvi:verify <directory> --json`.
 - It exits with 1 when there is a violation.
-- `--no-execute` skips the checks that run components. It is the mode for an uploaded package, whose code
-  must not run. It does not prove that a block of this repository works.
+- `--no-execute` skips the checks that run components. Blocks installed at runtime are checked the
+  same way, by `install_block` and by the upload in the admin panel, not by this command. It does not prove that a block of this repository works.
 - The execution checks need the Node dependencies (`npm install`) and a POSIX system.
 
 ## Read the report
@@ -112,13 +112,13 @@ A message that ends with `(with fixture "...")` names the fixture whose props we
 bound prop required in the composite.
 `Once "..." is expanded` means that the props given to that composite are not valid for the blocks inside it.
 
-| Rule        | Meaning                                                                        | Fix                                                                                |
-| ----------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `reference` | A type in a `tree` or in fixture `children` is not installed                   | Correct the type, or create that block                                             |
-| `version`   | An instance names a version other than the installed one                       | Use the installed version, `1` today                                               |
-| `children`  | A block sits under a parent that does not accept it                            | Move it, or add its type to the parent's `children` when the parent should hold it |
-| `cycle`     | A composite contains itself, directly or through others                        | Break the loop named in the message                                                |
-| `size`      | Once expanded, an instance is over 5000 blocks or nested deeper than 64 levels | Use fewer or flatter blocks                                                        |
+| Rule        | Meaning                                                                                          | Fix                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `reference` | A type in a `tree` or in fixture `children` is not installed                                     | Correct the type, or create that block                                             |
+| `version`   | An instance names a version other than the installed one                                         | Use the installed version, `1` today                                               |
+| `children`  | A block sits under a parent that does not accept it                                              | Move it, or add its type to the parent's `children` when the parent should hold it |
+| `cycle`     | A composite contains itself, directly or through others                                          | Break the loop named in the message                                                |
+| `size`      | Once expanded, an instance is over 5000 blocks or 1 MB of props, or nested deeper than 64 levels | Use fewer or flatter blocks                                                        |
 
 ### Component source
 

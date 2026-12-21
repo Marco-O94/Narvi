@@ -27,7 +27,8 @@ class Setting extends Model
      */
     protected function casts(): array
     {
-        return ['value' => 'json'];
+        // Not "json": it would turn the empty props {} of a block into [], which no block accepts.
+        return ['value' => 'object'];
     }
 
     public static function read(string $key, mixed $default = null): mixed
