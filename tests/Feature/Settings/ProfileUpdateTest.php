@@ -91,6 +91,23 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
     }
 
+    public function test_password_guesses_on_email_change_are_rate_limited()
+    {
+        $user = User::factory()->create();
+
+        $attempt = fn () => $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => 'Test User',
+            'email' => 'attacker@example.com',
+            'current_password' => 'wrong-password',
+        ]);
+
+        for ($i = 0; $i < 6; $i++) {
+            $attempt()->assertSessionHasErrors('current_password');
+        }
+
+        $attempt()->assertTooManyRequests();
+    }
+
     public function test_changing_the_password_logs_out_other_sessions()
     {
         $user = User::factory()->create();

@@ -9,7 +9,10 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // Throttled because an email change checks the current password.
+    Route::patch('settings/profile', [ProfileController::class, 'update'])
+        ->middleware('throttle:6,1')
+        ->name('profile.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
