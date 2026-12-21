@@ -6,6 +6,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Narvi\Core\Blocks\Verifier;
+use Symfony\Component\Console\Output\OutputInterface;
 
 #[Signature('narvi:verify
     {directory=blocks : Directory holding the blocks, as namespace/name}
@@ -22,7 +23,8 @@ class VerifyBlocks extends Command
         $report = (new Verifier(base_path()))->verify($directory, ! $this->option('no-execute'));
 
         if ($this->option('json')) {
-            $this->line((string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+            // Raw: the console would otherwise read "<...>" in the report as a style tag and drop it.
+            $this->output->writeln((string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
 
             return $report->passed() ? self::SUCCESS : self::FAILURE;
         }

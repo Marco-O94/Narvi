@@ -162,6 +162,21 @@ models each area as its own child block and restricts `children` to those types:
 { "type": "core/card", "children": ["core/card-header", "core/card-body"] }
 ```
 
+## Creating a block
+
+```sh
+php artisan narvi:make:block core/quote --title="Quote" --description="A quotation and who said it."
+php artisan narvi:make:block site/intro --kind=composite
+php artisan narvi:make:block core/quote --json     # the same result, for an agent
+```
+
+It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
+wrapper around the first valid primitive in the directory, with every prop bound, so create a primitive
+first. `--directory` works on a directory other than `blocks/`.
+
+An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
+where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
+
 ## Verifying blocks
 
 ```sh

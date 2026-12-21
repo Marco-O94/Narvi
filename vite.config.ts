@@ -64,6 +64,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // Written by narvi:make:block and by agents; narvi:verify is their check.
+            'blocks/**/*.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],
