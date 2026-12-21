@@ -68,6 +68,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
+    - a top-level prop cannot be named `key`, `ref` or `children`: React keeps those names;
     - a `default` must itself be valid. It documents the value a component falls back to;
       validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
@@ -161,11 +162,71 @@ models each area as its own child block and restricts `children` to those types:
 { "type": "core/card", "children": ["core/card-header", "core/card-body"] }
 ```
 
-## Not checked yet
+## Verifying blocks
 
-- That the types used in a composite `tree` or in fixture `children` exist, and that their props validate. This needs the block registry.
-- That the component matches the `props` schema, renders every fixture, and is accessible. This is `narvi:verify`.
-- Cycles between composites.
+```sh
+php artisan narvi:verify            # every block under blocks/
+php artisan narvi:verify --json     # the same report, for an agent
+php artisan narvi:verify --no-execute
+```
+
+It exits with 1 when a block is not valid. The JSON report is
+`{ "ok", "blocks", "violations", "skipped" }`, and each violation has the shape described above,
+with `file` relative to the project.
+
+Checks that only read files run first, on every block:
+
+| Rule               | Meaning                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| the contract rules | Everything in this document, per block.                                                                                               |
+| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                        |
+| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                          |
+| `version`          | An instance names a version other than the installed one.                                                                             |
+| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                |
+| `cycle`            | A composite contains itself, directly or through other composites.                                                                    |
+| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`. |
+| `forbidden`        | A component uses raw HTML, `eval`, network calls, dynamic imports or browser storage.                                                 |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or nests deeper than 64 levels.                                    |
+
+A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
+more per fixture with every optional prop left out. Wherever a composite is used, in another tree
+or in fixture children, it is expanded and checked again with the props given there.
+
+Checks that run the components come last, only when everything above passed, and need Node:
+
+| Rule     | Meaning                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types`  | The component does not accept the props its schema declares, takes a prop the schema lacks, has no `children` prop although the block accepts children, or is not the default export. |
+| `render` | A fixture throws when rendered.                                                                                                                                                       |
+| `a11y`   | A rendered fixture breaks an [axe](https://github.com/dequelabs/axe-core) rule.                                                                                                       |
+
+Rules about an element's parent (a list item must be in a list) are not applied to the outermost
+element of a block: its own fixture renders it alone. They apply when it is rendered inside a parent.
+
+`--no-execute` skips them. That is the mode for an uploaded package: nothing in it is ever run.
+
+A component receives its props, plus `children` when the block accepts child blocks:
+
+```tsx
+import type { ReactNode } from 'react';
+
+type Props = { text: string; level?: 1 | 2 | 3; children?: ReactNode };
+
+export default function Heading({ text, level = 2 }: Props) {
+    const Tag = `h${level}` as const;
+
+    return <Tag>{text}</Tag>;
+}
+```
+
+Known limits:
+
+- Colour contrast is not checked: it needs a real browser.
+- `types` proves the component accepts every value the schema allows. It does not prove the
+  component uses every prop.
+- Rendering stops after 180 seconds in total.
+- The checks that run components need a POSIX system.
+- The source rules match text. They catch mistakes, not a determined author: code still needs review.
 
 ## Version changes
 

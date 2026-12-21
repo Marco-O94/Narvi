@@ -48,7 +48,7 @@
             "maxLength": 500
         },
         "props": {
-            "description": "Schema of the block's props, in the subset defined by props.json. It must be an object, and every prop needs a description.",
+            "description": "Schema of the block's props, in the subset defined by props.json. It must be an object, and every prop needs a description. A prop cannot be named key, ref or children: React keeps those names.",
             "allOf": [
                 {
                     "$ref": "props.json"
@@ -65,6 +65,11 @@
                             "additionalProperties": {
                                 "type": "object",
                                 "required": ["description"]
+                            },
+                            "propertyNames": {
+                                "not": {
+                                    "enum": ["key", "ref", "children"]
+                                }
                             }
                         }
                     }

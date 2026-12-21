@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Narvi\Core\Blocks\Verifier;
+
+#[Signature('narvi:verify
+    {directory=blocks : Directory holding the blocks, as namespace/name}
+    {--json : Print the report as JSON}
+    {--no-execute : Skip the checks that run component code (types, render, accessibility)}')]
+#[Description('Check every block against the block contract')]
+class VerifyBlocks extends Command
+{
+    public function handle(): int
+    {
+        $directory = (string) $this->argument('directory');
+        $directory = str_starts_with($directory, '/') ? $directory : base_path($directory);
+
+        $report = (new Verifier(base_path()))->verify($directory, ! $this->option('no-execute'));
+
+        if ($this->option('json')) {
+            $this->line((string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+
+            return $report->passed() ? self::SUCCESS : self::FAILURE;
+        }
+
+        foreach ($report->violations as $violation) {
+            $this->line("<fg=red>$violation->file</> $violation->path <fg=yellow>[$violation->rule]</>");
+            $this->line('  '.$violation->message.($violation->found === null ? '' : ' Found: '.json_encode($violation->found, JSON_UNESCAPED_SLASHES)));
+        }
+
+        foreach ($report->skipped as $skipped) {
+            $this->warn('Skipped. '.$skipped);
+        }
+
+        $blocks = count($report->blocks);
+
+        if (! $report->passed()) {
+            $this->error(count($report->violations)." violation(s) in $blocks block(s).");
+
+            return self::FAILURE;
+        }
+
+        $this->info($blocks === 0 ? 'No blocks found.' : "$blocks block(s) verified.");
+
+        return self::SUCCESS;
+    }
+}
