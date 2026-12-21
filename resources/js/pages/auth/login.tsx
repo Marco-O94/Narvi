@@ -1,6 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
+import { ArrowRight, Lock, Mail } from 'lucide-react';
 import InputError from '@/components/input-error';
+import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
+import ProviderIcon from '@/components/provider-icon';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,110 +11,146 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
+import { redirect } from '@/routes/auth/provider';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    providers: { driver: string; label: string }[];
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+const labelClass =
+    'text-[11px] font-bold tracking-widest text-muted-foreground uppercase';
+const fieldIconClass =
+    'pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary';
+
+export default function Login({ status, canResetPassword, providers }: Props) {
     return (
         <>
             <Head title="Log in" />
 
             <PasskeyVerify />
 
+            {status && (
+                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                    {status}
+                </div>
+            )}
+
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
+                className="flex flex-col gap-5"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
+                        <div className="grid gap-2">
+                            <Label htmlFor="email" className={labelClass}>
+                                Email
+                            </Label>
+                            <div className="group relative">
+                                <Mail className={fieldIconClass} />
                                 <Input
                                     id="email"
                                     type="email"
                                     name="email"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="email"
                                     placeholder="email@example.com"
+                                    className="h-12 pl-11"
                                 />
-                                <InputError message={errors.email} />
                             </div>
+                            <InputError message={errors.email} />
+                        </div>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            Forgot your password?
-                                        </TextLink>
-                                    )}
-                                </div>
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label
+                                    htmlFor="password"
+                                    className={labelClass}
+                                >
+                                    Password
+                                </Label>
+                                {canResetPassword && (
+                                    <TextLink
+                                        href={request()}
+                                        className="text-xs"
+                                    >
+                                        Forgot your password?
+                                    </TextLink>
+                                )}
+                            </div>
+                            <div className="group relative">
+                                <Lock className={fieldIconClass} />
                                 <PasswordInput
                                     id="password"
                                     name="password"
                                     required
-                                    tabIndex={2}
                                     autoComplete="current-password"
                                     placeholder="Password"
+                                    className="h-12 pl-11"
                                 />
-                                <InputError message={errors.password} />
                             </div>
-
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">Remember me</Label>
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-4 w-full"
-                                tabIndex={4}
-                                disabled={processing}
-                                data-test="login-button"
-                            >
-                                {processing && <Spinner />}
-                                Log in
-                            </Button>
+                            <InputError message={errors.password} />
                         </div>
 
-                        <div className="text-center text-sm text-muted-foreground">
-                            Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
-                                Sign up
-                            </TextLink>
+                        <div className="flex items-center gap-3">
+                            <Checkbox id="remember" name="remember" />
+                            <Label htmlFor="remember">Remember me</Label>
                         </div>
+
+                        <Button
+                            type="submit"
+                            className="h-12 w-full font-bold"
+                            disabled={processing}
+                            data-test="login-button"
+                        >
+                            {processing ? <Spinner /> : <ArrowRight />}
+                            Log in
+                        </Button>
                     </>
                 )}
             </Form>
 
-            {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    {status}
-                </div>
+            {providers.length > 0 && (
+                <>
+                    <div className="my-5 flex items-center gap-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+                        <span className="h-px flex-1 bg-border" />
+                        or
+                        <span className="h-px flex-1 bg-border" />
+                    </div>
+
+                    <div className="grid gap-3">
+                        {providers.map((provider) => (
+                            <Button
+                                key={provider.driver}
+                                variant="outline"
+                                className="h-12 w-full font-semibold"
+                                asChild
+                            >
+                                {/* A full page load: the provider's consent screen is another site. */}
+                                <a href={redirect.url(provider.driver)}>
+                                    <ProviderIcon driver={provider.driver} />
+                                    Continue with {provider.label}
+                                </a>
+                            </Button>
+                        ))}
+                    </div>
+                </>
             )}
+
+            <div className="mt-6 text-center text-sm text-muted-foreground">
+                Don't have an account?{' '}
+                <TextLink href={register()}>Sign up</TextLink>
+            </div>
         </>
     );
 }
 
 Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
+    title: 'Log in to Narvi',
+    description: 'Enter your credentials to continue',
 };

@@ -1,47 +1,48 @@
 import { Link } from '@inertiajs/react';
-import type { PropsWithChildren } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { home } from '@/routes';
+import type { AuthLayoutProps } from '@/types';
 
 export default function AuthCardLayout({
     children,
     title,
     description,
-}: PropsWithChildren<{
-    name?: string;
-    title?: string;
-    description?: string;
-}>) {
+}: AuthLayoutProps) {
     return (
-        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
-            <div className="flex w-full max-w-md flex-col gap-6">
-                <Link
-                    href={home()}
-                    className="flex items-center gap-2 self-center font-medium"
-                >
-                    <div className="flex h-9 w-9 items-center justify-center">
-                        <AppLogoIcon className="size-9 fill-current text-black dark:text-white" />
-                    </div>
-                </Link>
+        <div className="relative flex min-h-svh items-center justify-center bg-background p-4">
+            <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)] [background-size:22px_22px]"
+            />
 
-                <div className="flex flex-col gap-6">
-                    <Card className="rounded-xl">
-                        <CardHeader className="px-10 pt-8 pb-0 text-center">
-                            <CardTitle className="text-xl">{title}</CardTitle>
-                            <CardDescription>{description}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="px-10 py-8">
-                            {children}
-                        </CardContent>
-                    </Card>
-                </div>
+            <div className="relative w-full max-w-[440px] animate-in duration-200 fade-in-0 zoom-in-95 motion-reduce:animate-none">
+                <Card className="shadow-xl">
+                    <CardContent className="flex flex-col items-center px-8 pt-6 pb-4">
+                        <Link href={home()} className="mb-6">
+                            <img
+                                src="/images/logo-on-light.png"
+                                alt="Narvi"
+                                className="h-32 w-auto dark:hidden"
+                            />
+                            <img
+                                src="/images/logo-on-dark.png"
+                                alt="Narvi"
+                                className="hidden h-32 w-auto dark:block"
+                            />
+                        </Link>
+
+                        <div className="mb-8 text-center">
+                            <h1 className="mb-2 text-2xl font-bold tracking-tight">
+                                {title}
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                                {description}
+                            </p>
+                        </div>
+
+                        <div className="w-full">{children}</div>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     );

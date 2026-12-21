@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/images/logo-on-dark.png">
+    <img src="public/images/logo-on-light.png" alt="Narvi" width="280">
+  </picture>
+</p>
+
 # Narvi
 
 An open source CMS for Laravel that an AI agent can build and operate.
@@ -18,6 +25,7 @@ The agent writes configuration, never code, and every write is validated.
 docker compose up -d --wait   # PostgreSQL on 127.0.0.1:5434
 composer setup                # install, .env, key, migrate, build assets
 composer dev                  # app server, queue, logs, Vite
+php artisan narvi:admin you@example.com   # make a registered user an administrator
 composer test                 # lint, static analysis, tests
 ```
 
