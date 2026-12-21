@@ -1,0 +1,32 @@
+[
+    {
+        "name": "minimal",
+        "props": { "text": "We design and build furniture to order." }
+    },
+    {
+        "name": "paragraphs",
+        "props": {
+            "text": "Every piece starts with a conversation.\n\nWe then draw it, choose the wood with you and build it in our workshop.",
+            "size": "md",
+            "align": "start",
+            "tone": "default"
+        }
+    },
+    {
+        "name": "introduction",
+        "props": {
+            "text": "Tables, chairs and shelves that last.",
+            "size": "lg",
+            "align": "center",
+            "tone": "muted"
+        }
+    },
+    {
+        "name": "note",
+        "props": {
+            "text": "Prices include delivery.",
+            "size": "sm",
+            "align": "end"
+        }
+    }
+]

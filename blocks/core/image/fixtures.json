@@ -1,0 +1,53 @@
+[
+    {
+        "name": "minimal",
+        "props": {
+            "src": "/images/workshop.jpg",
+            "alt": "Two carpenters planing an oak board"
+        }
+    },
+    {
+        "name": "caption",
+        "props": {
+            "src": "https://example.com/images/table.jpg?w=1200",
+            "alt": "A round oak table set for four",
+            "caption": "The Langa table, 2025.",
+            "aspect": "landscape",
+            "rounded": "md"
+        }
+    },
+    {
+        "name": "avatar",
+        "props": {
+            "src": "/images/anna.jpg",
+            "alt": "Anna Rossi, founder",
+            "aspect": "square",
+            "rounded": "full"
+        }
+    },
+    {
+        "name": "decorative",
+        "props": {
+            "src": "/images/grain.jpg",
+            "alt": "",
+            "aspect": "wide",
+            "rounded": "none"
+        }
+    },
+    {
+        "name": "portrait",
+        "props": {
+            "src": "/images/chair.jpg",
+            "alt": "A tall ash chair",
+            "aspect": "portrait"
+        }
+    },
+    {
+        "name": "original",
+        "props": {
+            "src": "/images/joint.svg",
+            "alt": "Diagram of a mortise and tenon joint",
+            "aspect": "original"
+        }
+    }
+]

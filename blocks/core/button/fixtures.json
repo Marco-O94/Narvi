@@ -1,0 +1,43 @@
+[
+    {
+        "name": "minimal",
+        "props": { "label": "Book a visit", "href": "/contact" }
+    },
+    {
+        "name": "primary-large",
+        "props": {
+            "label": "See our prices",
+            "href": "/prices#tables",
+            "variant": "primary",
+            "size": "lg",
+            "newTab": false
+        }
+    },
+    {
+        "name": "secondary",
+        "props": {
+            "label": "Meet the team",
+            "href": "/about",
+            "variant": "secondary",
+            "size": "md"
+        }
+    },
+    {
+        "name": "outline-small",
+        "props": {
+            "label": "Back to home",
+            "href": "/",
+            "variant": "outline",
+            "size": "sm"
+        }
+    },
+    {
+        "name": "link-new-tab",
+        "props": {
+            "label": "Read the report (new tab)",
+            "href": "https://example.com/report?year=2025",
+            "variant": "link",
+            "newTab": true
+        }
+    }
+]

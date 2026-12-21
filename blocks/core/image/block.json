@@ -1,0 +1,56 @@
+{
+    "contract": 1,
+    "type": "core/image",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Image",
+    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. Do not use it for an image that is mostly text (write the text in core/text), or as a background behind other blocks.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "src",
+            "alt"
+        ],
+        "properties": {
+            "src": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Address of the image file: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
+            },
+            "alt": {
+                "type": "string",
+                "description": "What the image shows or means, for people who cannot see it, in the language of the page. Do not start with \"Image of\". For a purely decorative image use an empty string, so screen readers skip it. Spaces alone are not accepted.",
+                "pattern": "^$|\\S"
+            },
+            "caption": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Plain text shown under the image, such as a credit or context. Do not repeat the alt text. Leave the prop out for no caption."
+            },
+            "aspect": {
+                "type": "string",
+                "enum": [
+                    "wide",
+                    "landscape",
+                    "square",
+                    "portrait",
+                    "original"
+                ],
+                "default": "wide",
+                "description": "Shape of the frame: wide 16:9, landscape 4:3, square 1:1, portrait 3:4. These fill the width, crop the edges, and reserve their space so the page does not jump. \"original\" never crops or enlarges: use it only where cropping loses meaning (logos, diagrams, screenshots), because content below moves when it loads."
+            },
+            "rounded": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "md",
+                    "full"
+                ],
+                "default": "none",
+                "description": "Corner shape. Use \"none\" for edge-to-edge images, \"md\" for images inside content, and \"full\" with aspect \"square\" for a circular portrait."
+            }
+        }
+    },
+    "children": []
+}

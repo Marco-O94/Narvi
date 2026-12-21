@@ -1,0 +1,43 @@
+{
+    "contract": 1,
+    "type": "core/button",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Button",
+    "description": "A link that looks like a button and takes the visitor to another page. Use it for the main action of a section, such as \"Book a visit\". It only navigates: it cannot submit a form or run an action. Avoid more than two next to each other.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "href"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "The visible text, not blank. Two to four words that say what happens, such as \"See our prices\". Avoid \"Click here\"."
+            },
+            "href": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the link goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
+            },
+            "variant": {
+                "type": "string",
+                "enum": ["primary", "secondary", "outline", "link"],
+                "default": "primary",
+                "description": "Emphasis, from strongest to weakest. Use \"primary\" once per section, for its main action, and a weaker one for the alternative. A fill disappears on a section background of the same colour: do not use \"primary\" on \"primary\", or \"secondary\" on \"muted\"."
+            },
+            "size": {
+                "type": "string",
+                "enum": ["sm", "md", "lg"],
+                "default": "md",
+                "description": "Button size. Use \"md\" in most places, \"lg\" for the main action at the top of a page, \"sm\" in tight spaces."
+            },
+            "newTab": {
+                "type": "boolean",
+                "default": false,
+                "description": "Open the link in a new tab. Leave false unless the visitor would lose their place, and only for other sites. When true, say so in the label, such as \"Read the report (new tab)\"."
+            }
+        }
+    },
+    "children": []
+}

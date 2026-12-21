@@ -1,0 +1,39 @@
+{
+    "contract": 1,
+    "type": "core/text",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Text",
+    "description": "One or more paragraphs of plain text. Use it for body copy, introductions and small notes. Do not use it for titles (core/heading) or links (core/button). HTML and Markdown are shown as typed, not interpreted.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "The plain text, not blank. A blank line (\"\\n\\n\") starts a new paragraph; a single line break is shown as a space. No HTML or Markdown."
+            },
+            "size": {
+                "type": "string",
+                "enum": ["sm", "md", "lg"],
+                "default": "md",
+                "description": "Text size. Use \"md\" for body copy, \"lg\" for a short introduction under a title, \"sm\" for notes and legal text."
+            },
+            "align": {
+                "type": "string",
+                "enum": ["start", "center", "end"],
+                "default": "start",
+                "description": "Horizontal alignment. Match the heading above it. Use \"center\" only for two or three lines: longer text is hard to read."
+            },
+            "tone": {
+                "type": "string",
+                "enum": ["default", "muted"],
+                "default": "default",
+                "description": "Emphasis. Use \"muted\" for secondary information, such as a subtitle or a note."
+            }
+        }
+    },
+    "children": []
+}

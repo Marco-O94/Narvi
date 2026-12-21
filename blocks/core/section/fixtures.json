@@ -1,0 +1,98 @@
+[
+    { "name": "minimal", "props": {} },
+    {
+        "name": "introduction",
+        "props": { "width": "narrow", "padding": "lg", "background": "none" },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Handmade furniture", "level": 1 },
+                "children": []
+            },
+            {
+                "id": "lead",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Tables, chairs and shelves that last.",
+                    "size": "lg",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "action",
+                "type": "core/button",
+                "version": 1,
+                "props": { "label": "Book a visit", "href": "/contact" },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "call-to-action",
+        "props": { "width": "wide", "padding": "md", "background": "primary" },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Come and see the workshop", "level": 2 },
+                "children": []
+            },
+            {
+                "id": "action",
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": "Get directions",
+                    "href": "/directions",
+                    "variant": "secondary"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "edge-to-edge-image",
+        "props": { "width": "full", "padding": "none" },
+        "children": [
+            {
+                "id": "photo",
+                "type": "core/image",
+                "version": 1,
+                "props": {
+                    "src": "/images/workshop.jpg",
+                    "alt": "Two carpenters planing an oak board"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "nested",
+        "props": { "padding": "sm", "background": "muted" },
+        "children": [
+            {
+                "id": "inner",
+                "type": "core/section",
+                "version": 1,
+                "props": { "width": "narrow", "padding": "none" },
+                "children": [
+                    {
+                        "id": "note",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Closed in August.",
+                            "size": "sm"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    }
+]

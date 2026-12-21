@@ -1,0 +1,44 @@
+const aspects = {
+    wide: 'aspect-video w-full object-cover',
+    landscape: 'aspect-4/3 w-full object-cover',
+    square: 'aspect-square w-full object-cover',
+    portrait: 'aspect-3/4 w-full object-cover',
+    original: 'h-auto max-w-full',
+};
+
+const corners = {
+    none: '',
+    md: 'rounded-md',
+    full: 'rounded-full',
+};
+
+type Props = {
+    src: string;
+    alt: string;
+    caption?: string;
+    aspect?: keyof typeof aspects;
+    rounded?: keyof typeof corners;
+};
+
+export default function Image({
+    src,
+    alt,
+    caption,
+    aspect = 'wide',
+    rounded = 'none',
+}: Props) {
+    return (
+        <figure>
+            <img
+                src={src}
+                alt={alt}
+                className={`${aspects[aspect]} ${corners[rounded]}`}
+            />
+            {caption && (
+                <figcaption className="mt-2 text-sm text-current/80">
+                    {caption}
+                </figcaption>
+            )}
+        </figure>
+    );
+}

@@ -1,0 +1,33 @@
+{
+    "contract": 1,
+    "type": "core/section",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Section",
+    "description": "A horizontal band that stacks other blocks from top to bottom with even spacing. Use one for each part of a page, to set its width, padding and background. Do not use it for columns or side-by-side content, and do not nest one only to add space.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "width": {
+                "type": "string",
+                "enum": ["narrow", "wide", "full"],
+                "default": "wide",
+                "description": "Widest the content can get; the background always fills the whole band. Use \"narrow\" for reading text, \"wide\" for most sections, \"full\" for edge-to-edge images."
+            },
+            "padding": {
+                "type": "string",
+                "enum": ["none", "sm", "md", "lg"],
+                "default": "md",
+                "description": "Space around the content. Use \"md\" for most sections, \"lg\" for the top of a page, \"sm\" for a thin band. \"none\" also removes the side margins: use it for edge-to-edge images or a section inside another."
+            },
+            "background": {
+                "type": "string",
+                "enum": ["none", "muted", "primary"],
+                "default": "none",
+                "description": "Background colour, which also sets a readable text colour. Use \"none\" for most sections, \"muted\" to set one apart, \"primary\" (the brand colour) at most once per page, for a call to action. On \"primary\" use core/button variant \"secondary\" or \"outline\"; on \"muted\" use \"primary\" or \"outline\"."
+            }
+        }
+    },
+    "children": ["*"]
+}
