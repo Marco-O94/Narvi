@@ -11,13 +11,20 @@ An open source CMS for Laravel that an AI agent can build and operate.
 A site is assembled from modules and blocks, each described by a JSON Schema.
 The agent writes configuration, never code, and every write is validated.
 
-> Status: early scaffold. Nothing below the "Local development" section exists yet.
+> Status: early. Blocks, their contract and `narvi:verify` exist; see "Design" for what does not yet.
 
 ## Requirements
 
 - PHP 8.5+
 - PostgreSQL (pages are stored as JSONB; no other database is supported)
 - Node.js, only to build assets or to enable server-side rendering
+
+## Working with AI agents
+
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Two skills cover blocks:
+
+- [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
+- [narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
 ## Local development
 
@@ -29,7 +36,10 @@ php artisan narvi:admin you@example.com   # make a registered user an administra
 composer test                 # lint, static analysis, tests
 ```
 
-## Planned design
+## Design
+
+Built: primitive and composite blocks, the block contract, `narvi:verify`, `narvi:make:block`.
+Not built yet: modules, stored pages, the MCP server, block upload.
 
 - **Modules** are Composer packages with a `module.json` manifest.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.

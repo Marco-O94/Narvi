@@ -1,0 +1,245 @@
+---
+name: narvi-create-block
+description: Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block.
+---
+
+# Create a Narvi block
+
+The contract is in `docs/blocks.md`, and the schemas in `schemas/` enforce it. Read `docs/blocks.md` first.
+
+## 1. Look at what exists
+
+Read `title`, `description` and `props` in every `blocks/*/*/block.json`. Start with
+`blocks/core/`.
+If a block already does the job, stop and use it.
+
+## 2. Choose the kind
+
+- **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
+- **primitive** only when new markup or behaviour is needed.
+
+A composite accepts no children. A block that must hold arbitrary child blocks is a primitive.
+
+## 3. Generate it
+
+```sh
+php artisan narvi:make:block acme/checklist --kind=primitive --title="Checklist" --description="A titled list of short points, each with a check mark." --json
+```
+
+```
+php artisan narvi:make:block <type> [--kind=primitive|composite] [--title=] [--description=] [--directory=blocks] [--json]
+```
+
+- It creates `<directory>/<namespace>/<name>/` with `block.json`, `fixtures.json` and, for a primitive,
+  `index.tsx`. The result already passes `narvi:verify`.
+- `--json` prints `{"ok", "type", "directory", "files", "next"}`, or `{"ok": false, "error"}` with exit code 1.
+- A composite starts as a wrapper around an existing primitive in the directory, so there must be one.
+- It refuses to overwrite an existing block.
+- `<type>` is `namespace/name`, each part matching `[a-z][a-z0-9-]*`. Use `core` for a block shipped with
+  Narvi itself, in this repository, and `site` for a block that belongs to one site.
+
+Replace the generated content in the steps below. Add no other file: the directory may not hold any.
+
+## 4. Design the props
+
+`props` accepts a subset of JSON Schema, defined in `schemas/props.json`.
+
+- Every schema has a `type`. Every top-level prop also has a `description`.
+- Write descriptions for the agent that will fill the prop: what goes in it and when to use each value.
+  The block's own `description` (10 to 500 characters) is how an agent chooses the block.
+- Style choices are enums with a meaning (`"enum": ["sm", "md", "lg"]`), never CSS classes or raw CSS values.
+- Every object, nested ones included, has `properties` and `"additionalProperties": false`.
+- Every array has `items` and `maxItems`, 1000 at most. Choose the largest number that still looks right.
+- Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props.
+- List in `required` only what the block cannot render without. For the rest, declare a valid `default`
+  and use the same value in the component: validation never writes the default into the data.
+- `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not` and `patternProperties` are refused.
+
+`children` lists the child types the block accepts: `[]` for none, `["*"]` for any. For a block with
+several areas, make each area its own child block and accept only those types.
+
+Keep `contract` and `version` at `1`.
+
+## 5. Write the fixtures
+
+`fixtures.json` holds 1 to 50 examples, each with a unique lowercase `name`, `props` and, optionally, `children`.
+Each one is validated, rendered and audited for accessibility, so cover:
+
+- a realistic default;
+- only the required props;
+- every enum value that changes the markup;
+- the longest text and the fullest array you allow. For a composite this matters most: its tree is
+  checked only with the values in its fixtures.
+
+A fixture child is a full instance: `id`, `type`, `version`, `props` and `children`, all required.
+
+## 6. Write the content
+
+### Primitive example
+
+`blocks/acme/checklist/block.json`
+
+```json
+{
+    "contract": 1,
+    "type": "acme/checklist",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Checklist",
+    "description": "A titled list of short points, each with a check mark. Use it for features or inclusions, not for ordered steps.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "items"],
+        "properties": {
+            "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "Heading above the list, without final punctuation."
+            },
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "description": "The points, one short phrase each."
+            },
+            "size": {
+                "type": "string",
+                "enum": ["sm", "md"],
+                "default": "md",
+                "description": "Text size. Use sm in narrow areas."
+            }
+        }
+    },
+    "children": []
+}
+```
+
+`blocks/acme/checklist/fixtures.json`
+
+```json
+[
+    {
+        "name": "default",
+        "props": {
+            "title": "What you get",
+            "items": ["Free delivery", "Two-year warranty"]
+        }
+    },
+    {
+        "name": "small",
+        "props": { "title": "Included", "items": ["Setup"], "size": "sm" }
+    }
+]
+```
+
+`blocks/acme/checklist/index.tsx`
+
+```tsx
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+type Props = { title: string; items: string[]; size?: 'sm' | 'md' };
+
+export default function Checklist({ title, items, size = 'md' }: Props) {
+    return (
+        <section className={cn(size === 'sm' ? 'text-sm' : 'text-base')}>
+            <h2 className="font-semibold">{title}</h2>
+            <ul className="mt-2 space-y-1">
+                {items.map((item) => (
+                    <li key={item} className="flex gap-2">
+                        <Check aria-hidden="true" className="size-4 shrink-0" />
+                        {item}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+```
+
+- The component is the default export, and its props match the schema: a prop missing from `required` is
+  optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
+- Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
+- Import only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
+- No raw HTML, `eval`, network calls, dynamic imports or browser storage.
+- Class names live in the component. Map an enum value to classes there.
+
+### Composite example
+
+It has a `tree` and no `index.tsx`. This one fixes the title and the size of the checklist above.
+
+`blocks/acme/package-contents/block.json`
+
+```json
+{
+    "contract": 1,
+    "type": "acme/package-contents",
+    "version": 1,
+    "kind": "composite",
+    "title": "Package contents",
+    "description": "What is in the box, always under the same title. Use it on product pages.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items"],
+        "properties": {
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "description": "The objects in the box, one per item."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "acme/checklist",
+        "version": 1,
+        "props": {
+            "title": "In the box",
+            "items": { "$bind": "items" },
+            "size": "sm"
+        },
+        "children": []
+    }
+}
+```
+
+`blocks/acme/package-contents/fixtures.json`
+
+```json
+[{ "name": "default", "props": { "items": ["Lamp", "Power cable"] } }]
+```
+
+- `{"$bind": "items"}` replaces one whole value with the composite's own prop. There is no text
+  interpolation, and every other key starting with `$` is reserved.
+- Give a bound prop limits at least as strict as those of the prop it feeds.
+- The tree is fixed: a node cannot be left out depending on a prop. A variant with and without a child
+  block is two composites.
+- An optional prop that the instance omits is removed from the tree. If the target requires it, make it
+  required in the composite too.
+- Every node of the tree has `type`, `version`, `props` and `children`, and no `id`.
+
+## 7. Verify
+
+Follow the `narvi-verify-block` skill until `php artisan narvi:verify --json` reports `"ok": true` and an
+empty `skipped`. For a primitive, also run `npm run check` and `npm run types:check`.
+
+## Common violations
+
+| Rule                   | Usual cause                                                      | Fix                                                                    |
+| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `required`             | A prop without `description`, or an array without `maxItems`     | Add what the message names                                             |
+| `additionalProperties` | A keyword outside the subset, or a fixture prop the schema lacks | Remove it, or declare the prop                                         |
+| `file`                 | An extra file in the directory, or `index.tsx` in a composite    | Remove it                                                              |
+| `bind`                 | `$bind` names an undeclared prop, or has other keys beside it    | Use exactly `{"$bind": "<declared prop>"}`                             |
+| `reference`            | The tree or a fixture child uses a type that is not installed    | Use an installed type, or create that block first                      |
+| `import`               | A component imports a package outside the allowed list           | Use an allowed module or plain markup                                  |
+| `types`                | The component's props are narrower than the schema               | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
+| `a11y`                 | An image without `alt`, a button or a link without a name        | Fix the markup. If the text must come from data, add a prop for it     |

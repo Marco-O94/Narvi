@@ -1,0 +1,80 @@
+# Working on Narvi
+
+Narvi is an open source CMS for Laravel, assembled by AI from prefabricated blocks. A page is a tree
+of blocks, and a JSON Schema describes the props of each block. It is early work:
+the "Design" section of [README.md](README.md) says what is built and what is not.
+
+**The principle: AI writes configuration, never code at runtime.** Code written by AI enters only
+through this repository, behind review and `php artisan narvi:verify`.
+
+## Stack
+
+Laravel 13 on PHP 8.5, PostgreSQL, Inertia 3 with React 19 and Tailwind 4, built with vite-plus (`vp`).
+
+## Commands
+
+First run: `docker compose up -d --wait`, then `composer setup`.
+
+| Command                               | What it does                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `php artisan narvi:verify`            | Checks every block under `blocks/`. Add `--json` for a machine-readable report |
+| `php artisan narvi:make:block <type>` | Creates a block that already passes `narvi:verify`: edit it from there         |
+| `composer test`                       | Pint, PHPStan, then the PHP tests. Needs PostgreSQL running                    |
+| `npm run check`                       | Formatting and lint of the frontend. `npm run check:fix` applies the fixes     |
+| `npm run types:check`                 | TypeScript                                                                     |
+| `npm run build`                       | Builds the assets                                                              |
+| `php artisan test --filter=<Class>`   | One test class                                                                 |
+
+Before you call a change done, run the checks that cover it. `composer ci:check` is what CI runs:
+`npm run check`, `npm run types:check` and `composer test`. Run
+`narvi:verify` directly after any change to a block, to `src/Blocks/`, to `schemas/` or to `resources/js/blocks/`.
+
+## Where things live
+
+| Path                          | What it holds                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `docs/blocks.md`              | The block contract. Read it before touching a block                                    |
+| `schemas/`                    | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json` |
+| `src/Blocks/`                 | Loader, registry and verifier, in the `Narvi\Core\Blocks` namespace                    |
+| `blocks/<namespace>/<name>/`  | The blocks. `blocks/core/` holds Narvi's own                                           |
+| `resources/js/blocks/`        | React renderer of a block tree, and the test that `narvi:verify` runs                  |
+| `app/Console/Commands/`       | The artisan commands                                                                   |
+| `resources/js/`               | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                            |
+| `tests/Unit`, `tests/Feature` | The PHP tests                                                                          |
+
+`resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder` are generated: do not edit them.
+
+## Blocks
+
+Use the skills: [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md) to create one,
+[narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md) to check and fix one.
+
+- Use a **composite** (a JSON tree of other blocks, no code) whenever existing blocks can express it.
+  Use a **primitive** (a React component) only when new markup or behaviour is needed.
+- A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
+- The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
+  which live in this repository; a site's own blocks use the `site` namespace.
+- `contract` and `version` are both `1`: no other value is accepted yet.
+- `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
+  every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
+- Style choices are enums. A block never takes CSS classes as data.
+- A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It imports
+  only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
+
+[docs/blocks.md](docs/blocks.md) has the rest.
+
+## Conventions
+
+- Everything in the repository is in English: code, comments, documentation, commit messages.
+- PostgreSQL is the only supported database.
+- PHPStan runs at level 7, Pint with the `laravel` preset, and the PHP tests run with Pest but are
+  written as PHPUnit classes extending `Tests\TestCase`: follow that style.
+- Comments explain a "why" that the code cannot show.
+- Write the least code that solves the task: no option or abstraction that nobody asked for.
+
+## Never
+
+- Push, or write to a production repository or database.
+- Weaken, skip or bypass `narvi:verify`. When it fails, fix the block, not the verifier.
+- Add a feature that lets AI write or run code at runtime.
+- Add AI or tool credit lines to code, commits or pull requests.
