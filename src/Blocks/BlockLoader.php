@@ -1,0 +1,292 @@
+<?php
+
+namespace Narvi\Core\Blocks;
+
+use JsonException;
+use stdClass;
+
+/**
+ * Reads a block directory and enforces the block contract.
+ *
+ * This is the trust boundary for blocks: local ones and uploaded ones go through it.
+ */
+final class BlockLoader
+{
+    public const string MANIFEST = 'block.json';
+
+    public const string FIXTURES = 'fixtures.json';
+
+    public const string COMPONENT = 'index.tsx';
+
+    private const int MAX_BYTES = 262_144;
+
+    public function __construct(private readonly SchemaValidator $schemas = new SchemaValidator) {}
+
+    /**
+     * @param  string|null  $namespace  when given, the block's type must be in it ("core" for "core/heading")
+     *
+     * @throws InvalidBlock
+     */
+    public function load(string $directory, ?string $namespace = null): BlockDefinition
+    {
+        [$manifest, $violations] = $this->read($directory, self::MANIFEST, 'block.json');
+        [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
+
+        $violations = [...$violations, ...$fixtureViolations];
+
+        // The checks below read fields the schemas guarantee, so they need both files valid.
+        if ($violations === []) {
+            /** @var stdClass $manifest */
+            /** @var list<stdClass> $fixtures */
+            $violations = [
+                ...$this->checkNamespace($manifest, $namespace),
+                ...$this->checkPropsSchema($manifest->props, '/props'),
+                ...$this->checkBindings($manifest),
+                ...$this->checkFiles($manifest, $directory),
+            ];
+
+            // Fixtures are only worth validating against a props schema known to be sound.
+            if ($violations === []) {
+                $violations = $this->checkFixtures($manifest, $fixtures);
+            }
+        }
+
+        if ($violations !== []) {
+            throw new InvalidBlock($directory, $violations);
+        }
+
+        /** @var stdClass $manifest */
+        /** @var list<stdClass> $fixtures */
+        return new BlockDefinition(
+            type: $manifest->type,
+            version: $manifest->version,
+            kind: $manifest->kind,
+            title: $manifest->title,
+            description: $manifest->description,
+            props: $manifest->props,
+            children: $manifest->children,
+            fixtures: $fixtures,
+            tree: $manifest->tree ?? null,
+            directory: $directory,
+        );
+    }
+
+    /**
+     * @return array{mixed, list<Violation>}
+     */
+    private function read(string $directory, string $file, string $schema): array
+    {
+        $path = $directory.'/'.$file;
+
+        if (is_link($path) || ! is_file($path)) {
+            return [null, [new Violation($file, '', 'file', 'The file is missing or is not a regular file.')]];
+        }
+
+        if (filesize($path) > self::MAX_BYTES) {
+            return [null, [new Violation($file, '', 'file', sprintf('The file is larger than %d bytes.', self::MAX_BYTES))]];
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($path), flags: JSON_THROW_ON_ERROR, depth: 64);
+        } catch (JsonException $exception) {
+            return [null, [new Violation($file, '', 'json', 'The file is not valid JSON: '.$exception->getMessage())]];
+        }
+
+        return [$data, $this->schemas->check($data, SchemaValidator::SCHEMA_PREFIX.$schema, $file)];
+    }
+
+    /**
+     * Stops a package from claiming a type it does not own, such as an upload replacing "core/heading".
+     *
+     * @return list<Violation>
+     */
+    private function checkNamespace(stdClass $manifest, ?string $namespace): array
+    {
+        if ($namespace === null || str_starts_with($manifest->type, $namespace.'/')) {
+            return [];
+        }
+
+        return [new Violation(self::MANIFEST, '/type', 'namespace', "The type must be in the \"$namespace\" namespace.", $manifest->type)];
+    }
+
+    /**
+     * What props.json cannot express: every pattern compiles and every default is itself valid.
+     *
+     * @return list<Violation>
+     */
+    private function checkPropsSchema(stdClass $schema, string $path): array
+    {
+        $violations = [];
+
+        if (isset($schema->pattern) && @preg_match('~'.str_replace('~', '\~', $schema->pattern).'~u', '') === false) {
+            $violations[] = new Violation(self::MANIFEST, $path.'/pattern', 'pattern', 'The pattern is not a valid regular expression.', $schema->pattern);
+        }
+
+        if (property_exists($schema, 'default')) {
+            $withoutDefault = clone $schema;
+            unset($withoutDefault->default);
+
+            array_push($violations, ...$this->schemas->check($schema->default, $withoutDefault, self::MANIFEST, $path.'/default'));
+        }
+
+        foreach (get_object_vars($schema->properties ?? new stdClass) as $name => $property) {
+            array_push($violations, ...$this->checkPropsSchema($property, $path.'/properties'.SchemaValidator::pointer($name)));
+        }
+
+        if (isset($schema->items)) {
+            array_push($violations, ...$this->checkPropsSchema($schema->items, $path.'/items'));
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @param  list<stdClass>  $fixtures
+     * @return list<Violation>
+     */
+    private function checkFixtures(stdClass $manifest, array $fixtures): array
+    {
+        $violations = [];
+        $names = [];
+
+        foreach ($fixtures as $index => $fixture) {
+            if (in_array($fixture->name, $names, true)) {
+                $violations[] = new Violation(self::FIXTURES, "/$index/name", 'unique', 'Fixture names must be unique.', $fixture->name);
+            }
+
+            $names[] = $fixture->name;
+
+            array_push($violations, ...$this->schemas->check($fixture->props, $manifest->props, self::FIXTURES, "/$index/props"));
+
+            foreach ($fixture->children ?? [] as $childIndex => $child) {
+                if (! in_array('*', $manifest->children, true) && ! in_array($child->type, $manifest->children, true)) {
+                    $violations[] = new Violation(
+                        self::FIXTURES,
+                        "/$index/children/$childIndex/type",
+                        'children',
+                        'This block does not accept that child type. Accepted: '.json_encode($manifest->children).'.',
+                        $child->type,
+                    );
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * In a composite tree, a prop value of {"$bind": "name"} takes the composite's own prop "name".
+     * Every other key starting with "$" is reserved, so a typo cannot pass as literal data.
+     *
+     * @return list<Violation>
+     */
+    private function checkBindings(stdClass $manifest): array
+    {
+        if (! isset($manifest->tree)) {
+            return [];
+        }
+
+        $declared = array_keys(get_object_vars($manifest->props->properties));
+
+        return $this->checkNodeBindings($manifest->tree, '/tree', $declared);
+    }
+
+    /**
+     * @param  list<string>  $declared
+     * @return list<Violation>
+     */
+    private function checkNodeBindings(stdClass $node, string $path, array $declared): array
+    {
+        $violations = [];
+
+        foreach (get_object_vars($node->props) as $name => $value) {
+            $propPath = $path.'/props'.SchemaValidator::pointer($name);
+
+            if (str_starts_with((string) $name, '$')) {
+                // {"props": {"$bind": "x"}} would replace the whole props object with one value.
+                $violations[] = new Violation(self::MANIFEST, $propPath, 'bind', 'A prop name cannot start with "$". Bind a prop value, not the props object.', $name);
+
+                continue;
+            }
+
+            array_push($violations, ...$this->checkValueBindings($value, $propPath, $declared));
+        }
+
+        foreach ($node->children as $index => $child) {
+            array_push($violations, ...$this->checkNodeBindings($child, "$path/children/$index", $declared));
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @param  list<string>  $declared
+     * @return list<Violation>
+     */
+    private function checkValueBindings(mixed $value, string $path, array $declared): array
+    {
+        if (is_array($value)) {
+            return array_merge([], ...array_map(
+                fn (mixed $item, int $index): array => $this->checkValueBindings($item, "$path/$index", $declared),
+                $value,
+                array_keys($value),
+            ));
+        }
+
+        if (! $value instanceof stdClass) {
+            return [];
+        }
+
+        $keys = array_map(strval(...), array_keys(get_object_vars($value)));
+
+        if (array_filter($keys, fn (string $key): bool => str_starts_with($key, '$')) === []) {
+            return array_merge([], ...array_map(
+                fn (string $key): array => $this->checkValueBindings($value->{$key}, $path.SchemaValidator::pointer($key), $declared),
+                $keys,
+            ));
+        }
+
+        if ($keys === ['$bind'] && in_array($value->{'$bind'}, $declared, true)) {
+            return [];
+        }
+
+        return [new Violation(
+            self::MANIFEST,
+            $path,
+            'bind',
+            'Keys starting with "$" are reserved. A binding must be exactly {"$bind": "<prop>"} naming a declared prop. Declared: '.json_encode($declared).'.',
+            $value,
+        )];
+    }
+
+    /**
+     * A block directory holds its known files and nothing else, so nothing unchecked can ride along.
+     *
+     * @return list<Violation>
+     */
+    private function checkFiles(stdClass $manifest, string $directory): array
+    {
+        $expected = [self::MANIFEST, self::FIXTURES, ...($manifest->kind === 'primitive' ? [self::COMPONENT] : [])];
+        $violations = [];
+
+        foreach (array_diff(scandir($directory) ?: [], ['.', '..']) as $entry) {
+            $path = $directory.'/'.$entry;
+
+            if (! in_array($entry, $expected, true)) {
+                $violations[] = new Violation($entry, '', 'file', $entry === self::COMPONENT
+                    ? 'A composite block has no code: remove index.tsx.'
+                    : 'Unexpected entry. A block directory holds only: '.implode(', ', $expected).'.');
+            } elseif (is_link($path) || ! is_file($path)) {
+                $violations[] = new Violation($entry, '', 'file', 'The file is missing or is not a regular file.');
+            } elseif (filesize($path) > self::MAX_BYTES) {
+                $violations[] = new Violation($entry, '', 'file', sprintf('The file is larger than %d bytes.', self::MAX_BYTES));
+            }
+        }
+
+        if ($manifest->kind === 'primitive' && ! file_exists($directory.'/'.self::COMPONENT)) {
+            $violations[] = new Violation(self::COMPONENT, '', 'file', 'A primitive block needs an index.tsx component.');
+        }
+
+        return $violations;
+    }
+}

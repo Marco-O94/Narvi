@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "narvi://schemas/fixtures.json",
+    "title": "Narvi block fixtures",
+    "description": "The fixtures.json file: valid examples of one block, used as tests, previews and usage examples.",
+    "type": "array",
+    "minItems": 1,
+    "items": {
+        "type": "object",
+        "required": ["name", "props"],
+        "additionalProperties": false,
+        "properties": {
+            "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60
+            },
+            "props": {
+                "type": "object"
+            },
+            "children": {
+                "type": "array",
+                "items": {
+                    "$ref": "node.json#/$defs/instance"
+                }
+            }
+        }
+    },
+    "maxItems": 50
+}

@@ -1,0 +1,128 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "narvi://schemas/props.json",
+    "title": "Narvi prop schema",
+    "description": "The subset of JSON Schema a block may use to describe its props. It is an allowlist: no references, no composition, no vendor keywords. Every object is closed and every array is bounded, so a prop schema can be checked quickly and means the same thing in PHP and in JavaScript.",
+    "$ref": "#/$defs/schema",
+    "$defs": {
+        "typeName": {
+            "enum": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "object",
+                "array",
+                "null"
+            ]
+        },
+        "schema": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+                "type": {
+                    "anyOf": [
+                        { "$ref": "#/$defs/typeName" },
+                        {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/typeName" },
+                            "minItems": 1,
+                            "maxItems": 7,
+                            "uniqueItems": true
+                        }
+                    ]
+                },
+                "title": { "type": "string", "maxLength": 100 },
+                "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                },
+                "default": {},
+                "const": {},
+                "enum": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                },
+                "minimum": { "type": "number" },
+                "maximum": { "type": "number" },
+                "exclusiveMinimum": { "type": "number" },
+                "exclusiveMaximum": { "type": "number" },
+                "multipleOf": { "type": "number", "exclusiveMinimum": 0 },
+                "minLength": { "type": "integer", "minimum": 0 },
+                "maxLength": { "type": "integer", "minimum": 0 },
+                "pattern": { "type": "string", "maxLength": 200 },
+                "format": {
+                    "enum": [
+                        "date",
+                        "time",
+                        "date-time",
+                        "email",
+                        "uri",
+                        "uuid"
+                    ]
+                },
+                "items": { "$ref": "#/$defs/schema" },
+                "minItems": { "type": "integer", "minimum": 0 },
+                "maxItems": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                },
+                "uniqueItems": { "type": "boolean" },
+                "properties": {
+                    "type": "object",
+                    "maxProperties": 50,
+                    "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]*$" },
+                    "additionalProperties": { "$ref": "#/$defs/schema" }
+                },
+                "required": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": { "type": "string" }
+                },
+                "additionalProperties": { "const": false }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "anyOf": [
+                            { "properties": { "type": { "const": "object" } } },
+                            {
+                                "properties": {
+                                    "type": {
+                                        "type": "array",
+                                        "contains": { "const": "object" }
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "then": {
+                        "required": ["properties", "additionalProperties"]
+                    }
+                },
+                {
+                    "if": {
+                        "anyOf": [
+                            { "properties": { "type": { "const": "array" } } },
+                            {
+                                "properties": {
+                                    "type": {
+                                        "type": "array",
+                                        "contains": { "const": "array" }
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "then": { "required": ["items", "maxItems"] }
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,96 @@
+<?php
+
+namespace Narvi\Core\Blocks;
+
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
+use Opis\JsonSchema\Parsers\SchemaParser;
+use Opis\JsonSchema\Resolvers\SchemaResolver;
+use Opis\JsonSchema\SchemaLoader;
+use Opis\JsonSchema\Validator;
+use stdClass;
+use Throwable;
+
+final class SchemaValidator
+{
+    public const string SCHEMA_PREFIX = 'narvi://schemas/';
+
+    private Validator $validator;
+
+    private ErrorFormatter $formatter;
+
+    public function __construct(?string $schemaDirectory = null)
+    {
+        // Plain JSON Schema only. The library's extensions would let a schema rewrite the data it
+        // validates (defaults, casts, filters) and would not mean the same thing in JavaScript.
+        $resolver = (new SchemaResolver)->registerPrefix(
+            self::SCHEMA_PREFIX,
+            $schemaDirectory ?? dirname(__DIR__, 2).'/schemas',
+        );
+
+        $this->validator = new Validator(new SchemaLoader(new SchemaParser(options: [
+            'allowDefaults' => false,
+            'allowPragmas' => false,
+            'allowFilters' => false,
+            'allowMappers' => false,
+            'allowTemplates' => false,
+            'allowGlobals' => false,
+            'allowSlots' => false,
+            'allowDataKeyword' => false,
+        ]), $resolver));
+        $this->validator->setMaxErrors(50);
+
+        $this->formatter = new ErrorFormatter;
+    }
+
+    /**
+     * Validate decoded JSON (objects as stdClass) against a schema.
+     *
+     * @param  string|stdClass  $schema  a narvi://schemas/ id, or an inline schema
+     * @param  string  $file  the file the data came from, reported in each violation
+     * @param  string  $pathPrefix  JSON pointer of the data inside that file
+     * @return list<Violation>
+     */
+    public function check(mixed $data, string|stdClass $schema, string $file, string $pathPrefix = ''): array
+    {
+        try {
+            $error = $this->validator->validate($data, $schema)->error();
+        } catch (Throwable $exception) {
+            // The schema itself is broken. Untrusted schemas reach this point, so nothing may escape.
+            return [new Violation($file, $pathPrefix, 'schema', $exception->getMessage())];
+        }
+
+        return $error === null ? [] : $this->leaves($error, $file, $pathPrefix);
+    }
+
+    /**
+     * One JSON Pointer segment, escaped.
+     */
+    public static function pointer(int|string $segment): string
+    {
+        return '/'.str_replace(['~', '/'], ['~0', '~1'], (string) $segment);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function leaves(ValidationError $error, string $file, string $pathPrefix): array
+    {
+        if ($error->subErrors() !== []) {
+            return array_merge(...array_map(
+                fn (ValidationError $sub): array => $this->leaves($sub, $file, $pathPrefix),
+                array_values($error->subErrors()),
+            ));
+        }
+
+        $path = implode('', array_map(self::pointer(...), $error->data()->fullPath()));
+
+        return [new Violation(
+            $file,
+            $pathPrefix.$path,
+            $error->keyword(),
+            $this->formatter->formatErrorMessage($error),
+            $error->data()->value(),
+        )];
+    }
+}

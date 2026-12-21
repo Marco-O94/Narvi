@@ -1,0 +1,67 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "narvi://schemas/node.json",
+    "title": "Narvi block tree nodes",
+    "$defs": {
+        "type": {
+            "description": "Block type, written as namespace/name.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$",
+            "maxLength": 100
+        },
+        "instance": {
+            "description": "A block as it is stored in a page.",
+            "type": "object",
+            "required": ["id", "type", "version", "props", "children"],
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "type": {
+                    "$ref": "#/$defs/type"
+                },
+                "version": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "props": {
+                    "type": "object"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/instance"
+                    },
+                    "maxItems": 200
+                }
+            }
+        },
+        "template": {
+            "description": "A node of a composite block. A prop value may be {\"$bind\": \"name\"} to take the value of one of the composite's own props.",
+            "type": "object",
+            "required": ["type", "version", "props", "children"],
+            "additionalProperties": false,
+            "properties": {
+                "type": {
+                    "$ref": "#/$defs/type"
+                },
+                "version": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "props": {
+                    "type": "object"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/template"
+                    },
+                    "maxItems": 200
+                }
+            }
+        }
+    }
+}
