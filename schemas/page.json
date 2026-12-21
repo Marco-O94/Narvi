@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "narvi://schemas/page.json",
+    "title": "Narvi page content",
+    "description": "The blocks of a page, from top to bottom. Whether each block is installed and accepts its props is checked apart.",
+    "type": "array",
+    "items": {
+        "$ref": "node.json#/$defs/instance"
+    },
+    "maxItems": 200
+}

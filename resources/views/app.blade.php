@@ -38,7 +38,11 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            {{-- Same markup as <Head> in the browser, which replaces these: crawlers may not run JavaScript. --}}
+            <title>{{ isset($title) ? $title.' - ' : '' }}{{ config('app.name', 'Laravel') }}</title>
+            @if (($description ?? '') !== '')
+                <meta name="description" content="{{ $description }}" data-inertia="description">
+            @endif
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

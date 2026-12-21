@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\Site\PageController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', PageController::class)->name('home');
 
 Route::middleware(['auth', 'verified', 'approved'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
@@ -17,3 +18,7 @@ Route::get('account/pending', fn (Request $request) => $request->user()->isAppro
 )->middleware('auth')->name('approval.pending');
 
 require __DIR__.'/settings.php';
+require __DIR__.'/admin.php';
+
+// Every path no other route answers may be a page of the site.
+Route::fallback(PageController::class)->name('site.page');

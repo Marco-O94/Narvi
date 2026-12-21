@@ -22,25 +22,33 @@ First run: `docker compose up -d --wait`, then `composer setup`.
 | `composer test`                       | Pint, PHPStan, then the PHP tests. Needs PostgreSQL running                    |
 | `npm run check`                       | Formatting and lint of the frontend. `npm run check:fix` applies the fixes     |
 | `npm run types:check`                 | TypeScript                                                                     |
+| `npm test`                            | The frontend tests, `*.test.tsx` next to the code. They need no database       |
 | `npm run build`                       | Builds the assets                                                              |
 | `php artisan test --filter=<Class>`   | One test class                                                                 |
 
 Before you call a change done, run the checks that cover it. `composer ci:check` is what CI runs:
-`npm run check`, `npm run types:check` and `composer test`. Run
+`npm run check`, `npm run types:check`, `npm test` and `composer test`. Run
 `narvi:verify` directly after any change to a block, to `src/Blocks/`, to `schemas/` or to `resources/js/blocks/`.
 
 ## Where things live
 
-| Path                          | What it holds                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| `docs/blocks.md`              | The block contract. Read it before touching a block                                    |
-| `schemas/`                    | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json` |
-| `src/Blocks/`                 | Loader, registry and verifier, in the `Narvi\Core\Blocks` namespace                    |
-| `blocks/<namespace>/<name>/`  | The blocks. `blocks/core/` holds Narvi's own                                           |
-| `resources/js/blocks/`        | React renderer of a block tree, and the test that `narvi:verify` runs                  |
-| `app/Console/Commands/`       | The artisan commands                                                                   |
-| `resources/js/`               | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                            |
-| `tests/Unit`, `tests/Feature` | The PHP tests                                                                          |
+| Path                          | What it holds                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `docs/pages.md`               | What a page holds, how it is validated, its path and how it is published. Read it before writing one                     |
+| `docs/mcp.md`                 | The MCP server through which an agent manages pages: how to connect it, its tools, an example                            |
+| `docs/blocks.md`              | The block contract. Read it before touching a block                                                                      |
+| `schemas/`                    | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, and `page.json` for page content |
+| `src/Blocks/`                 | Loader, registry and verifier, in the `Narvi\Core\Blocks` namespace                                                      |
+| `src/Pages/`                  | `PageValidator`, the single gate for page content                                                                        |
+| `app/Rules/PagePath.php`      | Which paths a page may take                                                                                              |
+| `blocks/<namespace>/<name>/`  | The blocks. `blocks/core/` holds Narvi's own                                                                             |
+| `resources/js/pages/site/`    | The public site. It uses no panel layout                                                                                 |
+| `routes/admin.php`            | The panel routes that manage content, under `/admin`                                                                     |
+| `resources/js/blocks/`        | React renderer of a block tree, the components of the build, and the test that `narvi:verify` runs                       |
+| `app/Mcp/`, `routes/ai.php`   | The MCP server and its tools                                                                                             |
+| `app/Console/Commands/`       | The artisan commands                                                                                                     |
+| `resources/js/`               | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                              |
+| `tests/Unit`, `tests/Feature` | The PHP tests                                                                                                            |
 
 `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder` are generated: do not edit them.
 

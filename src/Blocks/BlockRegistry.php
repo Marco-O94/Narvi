@@ -2,6 +2,7 @@
 
 namespace Narvi\Core\Blocks;
 
+use Psr\Log\LoggerInterface;
 use stdClass;
 
 /**
@@ -9,7 +10,7 @@ use stdClass;
  */
 final readonly class BlockRegistry
 {
-    /** How many blocks one instance may become once its composites are expanded. */
+    /** How many blocks an instance, or all those of a page together, may become once composites are expanded. */
     public const int MAX_BLOCKS = 5000;
 
     /** How deep blocks may nest once composites are expanded. */
@@ -24,32 +25,65 @@ final readonly class BlockRegistry
     ) {}
 
     /**
+     * The blocks installed in a directory, one per <namespace>/<name>/.
+     *
+     * An invalid block is logged and left out, so it cannot take down the pages that do not use it.
+     */
+    public static function fromDirectory(string $directory, LoggerInterface $log): self
+    {
+        $loader = new BlockLoader;
+        $blocks = [];
+
+        foreach (glob($directory.'/*/*', GLOB_ONLYDIR) ?: [] as $path) {
+            $namespace = basename(dirname($path));
+
+            try {
+                $block = $loader->load($path, $namespace);
+
+                if ($block->type !== $namespace.'/'.basename($path)) {
+                    throw new InvalidBlock($path, [new Violation(BlockLoader::MANIFEST, '/type', 'directory', 'The type does not match the directory.', $block->type)]);
+                }
+
+                $blocks[$block->type] = $block;
+            } catch (InvalidBlock $exception) {
+                $log->error($exception->getMessage(), ['violations' => $exception->violations]);
+            }
+        }
+
+        return new self($blocks);
+    }
+
+    /**
      * Check a block instance and everything under it, composites expanded, against the installed blocks.
      *
+     * @param  int  $budget  how many blocks are left: pass the same variable for instances that share one limit
      * @return list<Violation>
      */
-    public function check(stdClass $node, string $file, string $path): array
+    public function check(stdClass $node, string $file, string $path, int &$budget = self::MAX_BLOCKS): array
     {
-        $budget = self::MAX_BLOCKS;
+        $stopped = false;
 
-        return $this->checkNode($node, $file, $path, $budget, 0);
+        return $this->checkNode($node, $file, $path, $budget, $stopped, 0);
     }
 
     /**
      * @return list<Violation>
      */
-    private function checkNode(stdClass $node, string $file, string $path, int &$budget, int $depth): array
+    private function checkNode(stdClass $node, string $file, string $path, int &$budget, bool &$stopped, int $depth): array
     {
+        if ($stopped) {
+            return [];
+        }
+
         if ($budget-- <= 0 || $depth > self::MAX_DEPTH) {
             // Reported once: everything still to visit would say the same.
-            $first = $budget > PHP_INT_MIN;
-            $budget = PHP_INT_MIN;
+            $stopped = true;
 
-            return $first ? [new Violation($file, $path, 'size', sprintf(
-                'Once composites are expanded this is more than %d blocks, or nested deeper than %d levels. A composite that contains itself also ends here.',
+            return [new Violation($file, $path, 'size', sprintf(
+                'Once composites are expanded there are more than %d blocks up to here, or they are nested deeper than %d levels. A composite that contains itself also ends here.',
                 self::MAX_BLOCKS,
                 self::MAX_DEPTH,
-            ))] : [];
+            ))];
         }
 
         $block = $this->blocks[$node->type] ?? null;
@@ -60,7 +94,8 @@ final readonly class BlockRegistry
 
         $violations = $this->schemas->check($node->props, $block->props, $file, $path.'/props');
 
-        if ($node->version !== $block->version) {
+        // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
+        if ($node->version != $block->version) {
             $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
         }
 
@@ -75,12 +110,12 @@ final readonly class BlockRegistry
                 );
             }
 
-            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $depth + 1));
+            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $stopped, $depth + 1));
         }
 
         // A composite is only as valid as the tree these props turn it into.
         if ($block->tree !== null && $violations === []) {
-            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $depth + 1) as $inner) {
+            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $stopped, $depth + 1) as $inner) {
                 $violations[] = new Violation($file, $path, $inner->rule, "Once \"$block->type\" is expanded, at $inner->path: $inner->message", $inner->found);
             }
         }

@@ -1,0 +1,75 @@
+<?php
+
+namespace Narvi\Core\Pages;
+
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\SchemaValidator;
+use Narvi\Core\Blocks\Violation;
+use stdClass;
+
+/**
+ * The single gate for page content: whoever writes the blocks of a page checks them here first.
+ */
+final readonly class PageValidator
+{
+    public function __construct(
+        private BlockRegistry $registry,
+        private SchemaValidator $schemas = new SchemaValidator,
+    ) {}
+
+    /**
+     * Check the blocks of a page. An empty list means they can be stored and rendered.
+     *
+     * @param  mixed  $blocks  decoded JSON, with objects as stdClass: an associative array cannot tell {} from []
+     * @return list<Violation> with "page" as the file, and JSON Pointers into the list of blocks
+     */
+    public function check(mixed $blocks): array
+    {
+        // Valid JSON that json_encode or PostgreSQL refuses: numbers that overflow, such as 1e999, and "\u0000".
+        $json = json_encode($blocks);
+
+        // Without the escaped backslashes, "\u0000" can only be a NUL and not the text of one.
+        if ($json === false || str_contains(str_replace('\\\\', '', $json), '\u0000')) {
+            return [new Violation('page', '', 'storage', 'The blocks cannot be stored. Remove NUL characters and numbers too large to represent.')];
+        }
+
+        // The checks below read fields the schema guarantees.
+        if (($violations = $this->schemas->check($blocks, SchemaValidator::SCHEMA_PREFIX.'page.json', 'page')) !== []) {
+            return $violations;
+        }
+
+        $ids = [];
+        $budget = BlockRegistry::MAX_BLOCKS;
+
+        foreach ($blocks as $index => $block) {
+            array_push(
+                $violations,
+                ...$this->checkIds($block, "/$index", $ids),
+                ...$this->registry->check($block, 'page', "/$index", $budget),
+            );
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @param  array<array-key, true>  $ids  the ids already used in the page
+     * @return list<Violation>
+     */
+    private function checkIds(stdClass $node, string $path, array &$ids): array
+    {
+        $violations = [];
+
+        if (isset($ids[$node->id])) {
+            $violations[] = new Violation('page', $path.'/id', 'unique', 'Another block of this page has the same id.', $node->id);
+        }
+
+        $ids[$node->id] = true;
+
+        foreach ($node->children as $index => $child) {
+            array_push($violations, ...$this->checkIds($child, "$path/children/$index", $ids));
+        }
+
+        return $violations;
+    }
+}

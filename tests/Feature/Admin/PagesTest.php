@@ -1,0 +1,304 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Page;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Blocks\BlockDefinition;
+use Narvi\Core\Blocks\BlockRegistry;
+use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
+use Tests\TestCase;
+
+class PagesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_are_sent_to_the_login_page(): void
+    {
+        $this->assertNoRouteAnswers(route('login'));
+    }
+
+    public function test_unverified_accounts_cannot_reach_any_page_route(): void
+    {
+        $this->actingAs(User::factory()->unverified()->create());
+
+        $this->assertNoRouteAnswers(route('verification.notice'));
+    }
+
+    public function test_unapproved_accounts_cannot_reach_any_page_route(): void
+    {
+        $this->actingAs(User::factory()->unapproved()->create());
+
+        $this->assertNoRouteAnswers(route('approval.pending'));
+    }
+
+    public function test_the_list_shows_drafts_and_published_pages(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Page::factory()->create(['path' => '/b', 'title' => 'B']);
+        Page::factory()->draft()->create(['path' => '/a', 'title' => 'A']);
+
+        $this->get('/admin')->assertRedirect(route('admin.pages.index'));
+        $this->get(route('admin.pages.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/pages/index')
+            ->has('pages', 2)
+            ->where('pages.0.path', '/a')
+            ->where('pages.0.published', false)
+            ->where('pages.1.title', 'B')
+            ->where('pages.1.published', true)
+            ->has('pages.1.updatedAt')
+            ->missing('pages.0.blocks'));
+    }
+
+    public function test_the_editor_receives_the_page_and_the_catalogue(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['blocks' => [self::node('a', 'core/section')]]);
+
+        $this->get(route('admin.pages.create'))->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
+            ->component('admin/pages/edit')
+            ->where('page', null));
+
+        $response = $this->get(route('admin.pages.edit', $page))->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
+            ->component('admin/pages/edit')
+            ->where('page.id', $page->id)
+            ->where('page.blocks.0.type', 'core/section')
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->has('catalogue.0', fn (Assert $block) => $block
+                ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children'])));
+
+        // The browser must receive an object, not a list.
+        $this->assertStringContainsString('"props":{}', (string) $response->getContent());
+        $this->get('/admin/pages/nope/edit')->assertNotFound();
+    }
+
+    public function test_a_page_is_created_as_a_draft_with_its_blocks_untouched(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $blocks = [
+            self::node('a', 'core/section', children: [
+                self::node('b', 'core/image', ['src' => '/photo.jpg', 'alt' => '']),
+                self::node('c', 'core/text', ['text' => " Kept as typed \n"]),
+            ]),
+        ];
+
+        $response = $this->postJson(route('admin.pages.store'), self::page(['blocks' => $blocks, 'published_at' => now()]));
+
+        $page = Page::query()->sole();
+        $response->assertRedirect(route('admin.pages.edit', $page));
+        $this->assertSame(['About', '/about', 'Who we are.'], [$page->title, $page->path, $page->description]);
+        $this->assertNull($page->published_at);
+        $this->assertEquals($blocks, $page->blocks);
+    }
+
+    public function test_a_page_is_updated_and_stays_published(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['path' => '/about']);
+
+        $this->putJson(route('admin.pages.update', $page), self::page(['title' => 'New title', 'description' => '', 'blocks' => []]))
+            ->assertRedirect(route('admin.pages.edit', $page));
+
+        $page->refresh();
+        $this->assertSame('New title', $page->title);
+        $this->assertNull($page->description);
+        $this->assertSame([], $page->blocks);
+        $this->assertNotNull($page->published_at);
+    }
+
+    public function test_a_page_is_deleted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create();
+
+        $this->delete(route('admin.pages.destroy', $page))->assertRedirect(route('admin.pages.index'));
+
+        $this->assertModelMissing($page);
+    }
+
+    public function test_a_page_is_published_and_unpublished(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->draft()->create(['path' => '/about']);
+
+        $this->put(route('admin.pages.publish', $page))->assertRedirect();
+        $this->get('/about')->assertOk();
+
+        $this->delete(route('admin.pages.unpublish', $page))->assertRedirect();
+        $this->get('/about')->assertNotFound();
+    }
+
+    public function test_a_saved_page_that_is_no_longer_valid_is_not_published(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->draft()->create(['path' => '/login', 'blocks' => [
+            self::node('a', 'core/removed'),
+            self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9]),
+        ]]);
+
+        $this->from(route('admin.pages.index'))
+            ->put(route('admin.pages.publish', $page))
+            ->assertRedirect(route('admin.pages.index'))
+            ->assertSessionHasErrors(['path', 'blocks/0/type', 'blocks/1/props/level']);
+
+        $this->assertNull($page->refresh()->published_at);
+    }
+
+    public function test_an_id_too_large_for_the_database_is_not_found(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $url = '/admin/pages/99999999999999999999';
+
+        $this->get("$url/edit")->assertNotFound();
+        $this->putJson($url, self::page())->assertNotFound();
+        $this->delete($url)->assertNotFound();
+        $this->put("$url/publication")->assertNotFound();
+        $this->delete("$url/publication")->assertNotFound();
+    }
+
+    public function test_invalid_blocks_are_refused_with_the_path_of_each_violation(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['path' => '/about', 'title' => 'Before']);
+        $blocks = [self::node('a', 'core/section', children: [
+            self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9]),
+            self::node('b', 'core/removed'),
+        ])];
+        $paths = ['blocks/0/children/0/props/level', 'blocks/0/children/1/id', 'blocks/0/children/1/type'];
+
+        // As Inertia sends it: the errors come back to the editor as page props.
+        $this->from(route('admin.pages.edit', $page))
+            ->withHeader('X-Inertia', 'true')
+            ->call('PUT', route('admin.pages.update', $page), server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(self::page(['blocks' => $blocks])))
+            ->assertRedirect(route('admin.pages.edit', $page))
+            ->assertSessionHasErrors($paths);
+
+        $this->flushHeaders()->postJson(route('admin.pages.store'), self::page(['path' => '/new', 'blocks' => $blocks]))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors($paths);
+
+        $this->assertSame('Before', Page::query()->sole()->title);
+    }
+
+    public function test_missing_blocks_are_refused(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson(route('admin.pages.store'), ['title' => 'About', 'path' => '/about'])
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['blocks']);
+
+        $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_text_the_database_cannot_store_is_refused(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson(route('admin.pages.store'), self::page(['title' => "a\0b", 'description' => "a\0b", 'path' => ['/about']]))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['title', 'description', 'path']);
+    }
+
+    #[DataProvider('refusedPaths')]
+    public function test_a_path_that_cannot_be_used_is_refused(string $path): void
+    {
+        $this->actingAs(User::factory()->create());
+        Page::factory()->create(['path' => '/taken']);
+
+        $this->postJson(route('admin.pages.store'), self::page(['path' => $path]))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['path']);
+
+        $this->assertDatabaseCount('pages', 1);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function refusedPaths(): array
+    {
+        return [
+            'used by another page' => ['/taken'],
+            'used by the application' => ['/login'],
+            'used by the panel' => ['/admin'],
+            'malformed' => ['About us'],
+        ];
+    }
+
+    public function test_the_preview_expands_composites_without_storing_anything(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $installed = $this->app->make(BlockRegistry::class)->blocks;
+        $this->app->instance(BlockRegistry::class, new BlockRegistry([...$installed, 'site/title' => new BlockDefinition(
+            type: 'site/title',
+            version: 1,
+            kind: 'composite',
+            title: 'Title',
+            description: 'The title of a page.',
+            props: json_decode('{"type": "object", "additionalProperties": false, "properties": {"text": {"type": "string"}}}'),
+            children: [],
+            fixtures: [],
+            tree: json_decode('{"type": "core/heading", "version": 1, "props": {"text": {"$bind": "text"}, "level": 1}, "children": []}'),
+            directory: '',
+        )]));
+
+        $this->postJson(route('admin.pages.preview'), ['blocks' => [
+            self::node('a', 'core/section', children: [self::node('b', 'site/title', ['text' => 'Team'])]),
+        ]])->assertOk()->assertExactJson(['blocks' => [[
+            'type' => 'core/section',
+            'props' => [],
+            'children' => [['type' => 'core/heading', 'props' => ['text' => 'Team', 'level' => 1], 'children' => []]],
+        ]]]);
+
+        $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_the_preview_returns_the_violations_of_invalid_blocks(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson(route('admin.pages.preview'), ['blocks' => [self::node('a', 'core/heading', ['text' => 'Hello', 'level' => 9])]])
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['blocks/0/props/level' => 'enum']);
+    }
+
+    private function assertNoRouteAnswers(string $redirect): void
+    {
+        $page = Page::factory()->draft()->create(['path' => '/about', 'title' => 'Before']);
+
+        $this->get(route('admin.pages.index'))->assertRedirect($redirect);
+        $this->get(route('admin.pages.create'))->assertRedirect($redirect);
+        $this->get(route('admin.pages.edit', $page))->assertRedirect($redirect);
+        $this->post(route('admin.pages.store'), self::page())->assertRedirect($redirect);
+        $this->put(route('admin.pages.update', $page), self::page())->assertRedirect($redirect);
+        $this->put(route('admin.pages.publish', $page))->assertRedirect($redirect);
+        $this->delete(route('admin.pages.unpublish', $page))->assertRedirect($redirect);
+        $this->post(route('admin.pages.preview'), ['blocks' => []])->assertRedirect($redirect);
+        $this->delete(route('admin.pages.destroy', $page))->assertRedirect($redirect);
+
+        $this->assertSame('Before', Page::query()->sole()->title);
+        $this->assertNull($page->refresh()->published_at);
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    private static function page(array $fields = []): array
+    {
+        return ['title' => 'About', 'path' => '/about', 'description' => 'Who we are.', 'blocks' => [], ...$fields];
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @param  list<stdClass>  $children
+     */
+    private static function node(string $id, string $type, array $props = [], array $children = []): stdClass
+    {
+        return (object) ['id' => $id, 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => $children];
+    }
+}

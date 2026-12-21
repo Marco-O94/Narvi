@@ -166,7 +166,10 @@ class AuthenticationTest extends TestCase
     {
         $this->admin();
 
-        $this->put('/settings/authentication/facebook', $this->payload())->assertNotFound();
+        // Not 404: the fallback route makes any unknown path a possible page of the site, which only answers GET.
+        $this->put('/settings/authentication/facebook', $this->payload())->assertMethodNotAllowed();
+
+        $this->assertSame(0, AuthProvider::query()->count());
     }
 
     private function admin(): void

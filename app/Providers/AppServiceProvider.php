@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Narvi\Core\Blocks\BlockRegistry;
+use Psr\Log\LoggerInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,7 +19,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // shortcut: every block is read and checked again on each request that uses them, about 14 ms for
+        // the five core blocks. Cache the definitions when a site has many blocks.
+        $this->app->singleton(BlockRegistry::class, fn (): BlockRegistry => BlockRegistry::fromDirectory(
+            base_path('blocks'),
+            $this->app->make(LoggerInterface::class),
+        ));
     }
 
     /**

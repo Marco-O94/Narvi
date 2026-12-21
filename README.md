@@ -11,7 +11,7 @@ An open source CMS for Laravel that an AI agent can build and operate.
 A site is assembled from modules and blocks, each described by a JSON Schema.
 The agent writes configuration, never code, and every write is validated.
 
-> Status: early. Blocks, their contract and `narvi:verify` exist; see "Design" for what does not yet.
+> Status: early. Blocks, pages, the page editor and a local MCP server exist; see "Design" for what does not yet.
 
 ## Requirements
 
@@ -21,8 +21,10 @@ The agent writes configuration, never code, and every write is validated.
 
 ## Working with AI agents
 
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Two skills cover blocks:
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. [docs/pages.md](docs/pages.md)
+describes pages, [docs/mcp.md](docs/mcp.md) the MCP server that manages them, and three skills cover the work:
 
+- [narvi-build-page](.claude/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
 - [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
 - [narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
@@ -38,8 +40,10 @@ composer test                 # lint, static analysis, tests
 
 ## Design
 
-Built: primitive and composite blocks, the block contract, `narvi:verify`, `narvi:make:block`.
-Not built yet: modules, stored pages, the MCP server, block upload.
+Built: primitive and composite blocks, the block contract, `narvi:verify`, `narvi:make:block`,
+[stored pages](docs/pages.md), the public site that shows them, the page editor of the admin panel and the local
+[MCP server](docs/mcp.md).
+Not built yet: modules, block upload, MCP over HTTP.
 
 - **Modules** are Composer packages with a `module.json` manifest.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.
