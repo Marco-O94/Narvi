@@ -1,0 +1,27 @@
+# Local development database only. Credentials here are not secrets.
+services:
+    postgres:
+        image: postgres:19-alpine
+        environment:
+            POSTGRES_DB: narvi
+            POSTGRES_USER: narvi
+            POSTGRES_PASSWORD: narvi
+        ports:
+            - '127.0.0.1:5434:5432'
+        volumes:
+            - narvi-postgres:/var/lib/postgresql
+        configs:
+            - source: testing-db
+              target: /docker-entrypoint-initdb.d/testing.sql
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U narvi -d narvi']
+            interval: 2s
+            timeout: 2s
+            retries: 30
+
+configs:
+    testing-db:
+        content: CREATE DATABASE narvi_testing;
+
+volumes:
+    narvi-postgres:
