@@ -79,6 +79,16 @@ class UsersTest extends TestCase
         $this->assertFalse($user->refresh()->isApproved());
     }
 
+    public function test_an_account_with_an_unverified_email_cannot_be_approved(): void
+    {
+        $this->admin();
+        $user = User::factory()->unverified()->unapproved()->create();
+
+        $this->put(route('users.approve', $user))->assertUnprocessable();
+
+        $this->assertFalse($user->refresh()->isApproved());
+    }
+
     public function test_an_administrator_cannot_be_revoked(): void
     {
         $admin = $this->admin();

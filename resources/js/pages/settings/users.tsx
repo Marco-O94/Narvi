@@ -96,33 +96,36 @@ export default function Users({
                                 </p>
                             </div>
 
-                            {!user.isAdmin && (
-                                <Form
-                                    {...(user.approved
-                                        ? UsersController.revoke.form(user.id)
-                                        : UsersController.approve.form(
-                                              user.id,
-                                          ))}
-                                    options={{ preserveScroll: true }}
-                                >
-                                    {({ processing }) => (
-                                        <Button
-                                            disabled={processing}
-                                            size="sm"
-                                            variant={
-                                                user.approved
-                                                    ? 'outline'
-                                                    : 'default'
-                                            }
-                                            aria-label={`${user.approved ? 'Revoke' : 'Approve'} ${user.name}`}
-                                        >
-                                            {user.approved
-                                                ? 'Revoke'
-                                                : 'Approve'}
-                                        </Button>
-                                    )}
-                                </Form>
-                            )}
+                            {!user.isAdmin &&
+                                (user.approved || user.verified) && (
+                                    <Form
+                                        {...(user.approved
+                                            ? UsersController.revoke.form(
+                                                  user.id,
+                                              )
+                                            : UsersController.approve.form(
+                                                  user.id,
+                                              ))}
+                                        options={{ preserveScroll: true }}
+                                    >
+                                        {({ processing }) => (
+                                            <Button
+                                                disabled={processing}
+                                                size="sm"
+                                                variant={
+                                                    user.approved
+                                                        ? 'outline'
+                                                        : 'default'
+                                                }
+                                                aria-label={`${user.approved ? 'Revoke' : 'Approve'} ${user.name}`}
+                                            >
+                                                {user.approved
+                                                    ? 'Revoke'
+                                                    : 'Approve'}
+                                            </Button>
+                                        )}
+                                    </Form>
+                                )}
                         </li>
                     ))}
                 </ul>

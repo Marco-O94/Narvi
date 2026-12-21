@@ -114,8 +114,9 @@ class ProviderLoginController extends Controller
 
         $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
 
-        if ($user?->identities()->where('driver', $driver)->exists()) {
-            // The address is already tied to a different account at this provider.
+        if ($user !== null && $user->hasVerifiedEmail() && $user->identities()->where('driver', $driver)->exists()) {
+            // The address is already tied to a different account at this provider. An unverified
+            // user is not protected by this: whoever holds it may not own the address.
             return null;
         }
 

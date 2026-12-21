@@ -41,6 +41,9 @@ class UsersController extends Controller
      */
     public function approve(User $user): RedirectResponse
     {
+        // Until the address is proven, the account may belong to whoever typed it first.
+        abort_unless($user->hasVerifiedEmail(), 422, __('This account has not verified its email address.'));
+
         $user->forceFill(['approved_at' => $user->freshTimestamp()])->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name can now use the panel.', ['name' => $user->name])]);

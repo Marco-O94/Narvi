@@ -182,6 +182,19 @@ class ProviderLoginTest extends TestCase
         $this->assertNotSame($account->id, auth()->id());
     }
 
+    public function test_an_unverified_account_cannot_keep_the_owner_out_with_the_same_provider(): void
+    {
+        $this->provider('github');
+        $squatted = User::factory()->unverified()->create(['email' => 'ada@acme.com']);
+        $squatted->identities()->create(['driver' => 'github', 'subject' => 'gh-mallory']);
+
+        $this->fake('github', ['id' => 'gh-ada', 'email' => 'ada@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+
+        $this->assertAuthenticatedAs($squatted);
+        $this->assertSame(['gh-ada'], $squatted->identities()->pluck('subject')->all());
+    }
+
     public function test_a_provider_account_without_an_id_is_refused(): void
     {
         $this->provider('github');
