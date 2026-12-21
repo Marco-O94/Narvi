@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockDefinition;
+use Narvi\Core\Blocks\BlockRegistry;
+
+#[Name('list_blocks')]
+#[Description('List every installed block: type, version, kind, title, when to use it, and the child types it accepts ("*" is any block, an empty list is none). Start here, then call get_block for the props of the ones you need.')]
+#[IsReadOnly]
+#[IsIdempotent]
+#[IsOpenWorld(false)]
+class ListBlocks extends NarviTool
+{
+    public function run(Request $request, BlockRegistry $registry): ResponseFactory
+    {
+        if (($violations = $this->check($request, [])) !== []) {
+            return $this->refuse($violations);
+        }
+
+        return Response::structured(['blocks' => array_map(fn (BlockDefinition $block): array => [
+            'type' => $block->type,
+            'version' => $block->version,
+            'kind' => $block->kind,
+            'title' => $block->title,
+            'description' => $block->description,
+            'children' => $block->children,
+        ], array_values($registry->blocks))]);
+    }
+}

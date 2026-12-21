@@ -1,0 +1,549 @@
+<?php
+
+namespace Tests\Feature\Mcp;
+
+use App\Mcp\Servers\NarviServer;
+use App\Mcp\Tools\DeletePage;
+use App\Mcp\Tools\GetBlock;
+use App\Mcp\Tools\GetPage;
+use App\Mcp\Tools\ListBlocks;
+use App\Mcp\Tools\ListPages;
+use App\Mcp\Tools\PublishPage;
+use App\Mcp\Tools\SavePage;
+use App\Mcp\Tools\ValidatePage;
+use App\Models\Page;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Transport\FakeTransporter;
+use Laravel\Mcp\Server\Transport\StdioTransport;
+use Narvi\Core\Blocks\BlockDefinition;
+use Narvi\Core\Blocks\BlockRegistry;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use stdClass;
+use Tests\TestCase;
+
+class NarviServerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_it_lists_its_tools_with_their_annotations(): void
+    {
+        $readOnly = ['readOnlyHint' => true, 'idempotentHint' => true, 'openWorldHint' => false];
+        $write = ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false];
+
+        $expected = [
+            'list_blocks' => $readOnly,
+            'get_block' => $readOnly,
+            'validate_page' => $readOnly,
+            'list_pages' => $readOnly,
+            'get_page' => $readOnly,
+            'save_page' => $write,
+            'publish_page' => ['destructiveHint' => false] + $write,
+            'delete_page' => $write,
+        ];
+
+        $tools = array_column($this->send('tools/list')['tools'], null, 'name');
+
+        $this->assertSame(array_keys($expected), array_keys($tools));
+
+        foreach ($expected as $name => $annotations) {
+            $actual = $tools[$name]['annotations'];
+            unset($actual['title']);
+            $this->assertEquals($annotations, $actual, $name);
+            $this->assertFalse($tools[$name]['inputSchema']['additionalProperties']);
+        }
+    }
+
+    public function test_blocks_reach_the_validator_as_they_were_sent(): void
+    {
+        // Through the raw message, because the helpers of the package skip its decoding of {} into [].
+        $call = fn (string $props): array => $this->send('tools/call', '{"name": "validate_page", "arguments": {"blocks": [
+            {"id": "a", "type": "core/section", "version": 1, "props": '.$props.', "children": []}
+        ]}}')['structuredContent'];
+
+        $this->assertSame(['ok' => true, 'violations' => []], $call('{}'));
+        $this->assertSame('/0/props', $call('[]')['violations'][0]['path']);
+    }
+
+    public function test_blocks_installed_while_the_server_runs_are_seen(): void
+    {
+        $this->app->instance(BlockRegistry::class, new BlockRegistry([]));
+
+        $this->assertNotEmpty($this->send('tools/call', '{"name": "list_blocks"}')['structuredContent']['blocks']);
+    }
+
+    public function test_list_blocks_describes_every_installed_block(): void
+    {
+        NarviServer::tool(ListBlocks::class)
+            ->assertOk()
+            ->assertStructuredContentCount(count(app(BlockRegistry::class)->blocks), 'blocks')
+            ->assertStructuredContentFragment(['type' => 'core/section', 'version' => 1, 'kind' => 'primitive', 'title' => 'Section', 'children' => ['*']]);
+    }
+
+    public function test_get_block_returns_the_full_definition(): void
+    {
+        NarviServer::tool(GetBlock::class, ['type' => 'core/heading'])
+            ->assertOk()
+            ->assertStructuredContentPaths([
+                'type' => 'core/heading',
+                'props.required' => ['text', 'level'],
+                'children' => [],
+                'fixtures.0.props.level' => fn (mixed $level): bool => is_int($level),
+            ])
+            ->assertStructuredContentMissingPath('tree');
+    }
+
+    public function test_get_block_returns_the_tree_of_a_composite(): void
+    {
+        $tree = json_decode('{"type": "core/heading", "version": 1, "props": {"text": "Hi", "level": 1}, "children": []}');
+
+        $this->app->instance(BlockRegistry::class, new BlockRegistry(['site/title' => new BlockDefinition(
+            type: 'site/title',
+            version: 1,
+            kind: 'composite',
+            title: 'Title',
+            description: 'The title of a page.',
+            props: json_decode('{"type": "object", "additionalProperties": false}'),
+            children: [],
+            fixtures: [],
+            tree: $tree,
+            directory: '',
+        )]));
+
+        NarviServer::tool(GetBlock::class, ['type' => 'site/title'])
+            ->assertOk()
+            ->assertStructuredContentPath('tree.type', 'core/heading');
+    }
+
+    public function test_get_block_refuses_an_unknown_type(): void
+    {
+        NarviServer::tool(GetBlock::class, ['type' => 'core/carousel'])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.rule' => 'reference', 'violations.0.found' => 'core/carousel'])
+            ->assertSee('core/heading');
+    }
+
+    public function test_validate_page_returns_violations(): void
+    {
+        NarviServer::tool(ValidatePage::class, ['blocks' => [self::heading(level: 9)]])
+            ->assertOk()
+            ->assertStructuredContentCount(1, 'violations')
+            ->assertStructuredContentPaths([
+                'ok' => false,
+                'violations.0.file' => 'page',
+                'violations.0.path' => '/0/props/level',
+                'violations.0.rule' => 'enum',
+                'violations.0.found' => 9,
+            ]);
+    }
+
+    public function test_list_pages_includes_drafts(): void
+    {
+        Page::factory()->draft()->create(['path' => '/b']);
+        Page::factory()->published()->create(['path' => '/a']);
+
+        NarviServer::tool(ListPages::class)
+            ->assertOk()
+            ->assertStructuredContentCount(2, 'pages')
+            ->assertStructuredContentPaths([
+                'pages.0.path' => '/a',
+                'pages.0.status' => 'published',
+                'pages.1.path' => '/b',
+                'pages.1.status' => 'draft',
+            ]);
+    }
+
+    public function test_get_page_reads_a_page_by_id_or_path(): void
+    {
+        $page = Page::factory()->create(['path' => '/about', 'blocks' => [self::heading()]]);
+
+        foreach ([['id' => $page->id], ['path' => '/about']] as $arguments) {
+            NarviServer::tool(GetPage::class, $arguments)
+                ->assertOk()
+                ->assertStructuredContentPaths([
+                    'id' => $page->id,
+                    'description' => $page->description,
+                    'blocks.0.type' => 'core/heading',
+                ]);
+        }
+    }
+
+    /**
+     * @param  class-string<Tool>  $tool
+     * @param  array<string, mixed>  $arguments
+     */
+    #[DataProvider('refusedLookups')]
+    public function test_a_page_that_cannot_be_found_is_refused(string $tool, array $arguments, string $rule): void
+    {
+        NarviServer::tool($tool, $arguments)
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.file' => 'arguments', 'violations.0.rule' => $rule]);
+    }
+
+    /**
+     * @return list<array{class-string<Tool>, array<string, mixed>, string}>
+     */
+    public static function refusedLookups(): array
+    {
+        return [
+            [GetPage::class, ['id' => 999], 'exists'],
+            [GetPage::class, ['path' => '/nope'], 'exists'],
+            [GetPage::class, ['path' => "/\0"], 'argument'],
+            [GetPage::class, [], 'argument'],
+            [GetPage::class, ['id' => 1, 'path' => '/'], 'argument'],
+            [SavePage::class, ['id' => 999, 'path' => '/a', 'title' => 'A', 'blocks' => []], 'exists'],
+            [PublishPage::class, ['id' => 999, 'published' => true], 'exists'],
+            [PublishPage::class, ['id' => 'abc', 'published' => true], 'argument'],
+            [DeletePage::class, ['id' => 999], 'exists'],
+            [DeletePage::class, [], 'argument'],
+        ];
+    }
+
+    public function test_save_page_creates_a_draft(): void
+    {
+        NarviServer::tool(SavePage::class, ['path' => '/about', 'title' => 'About', 'blocks' => [self::heading()]])
+            ->assertOk()
+            ->assertStructuredContentPaths(['ok' => true, 'dry_run' => false, 'action' => 'create', 'page.status' => 'draft']);
+
+        $page = Page::sole();
+        $this->assertSame('/about', $page->path);
+        $this->assertNull($page->published_at);
+        $this->assertEquals([self::heading()], $page->blocks);
+    }
+
+    public function test_save_page_updates_a_published_page_and_keeps_it_published(): void
+    {
+        $page = Page::factory()->published()->create(['path' => '/about', 'description' => 'Old.']);
+        $arguments = ['id' => $page->id, 'path' => '/about', 'title' => 'New', 'blocks' => []];
+
+        NarviServer::tool(SavePage::class, $arguments)
+            ->assertOk()
+            ->assertStructuredContentPaths(['action' => 'update', 'page.id' => $page->id, 'page.status' => 'published']);
+
+        $page->refresh();
+        $this->assertSame(['New', 'Old.', []], [$page->title, $page->description, $page->blocks]);
+        $this->assertNotNull($page->published_at);
+
+        NarviServer::tool(SavePage::class, [...$arguments, 'description' => null])->assertOk();
+        $this->assertNull($page->refresh()->description);
+    }
+
+    public function test_save_page_returns_every_violation_and_writes_nothing(): void
+    {
+        NarviServer::tool(SavePage::class, ['path' => '/login', 'title' => '', 'blocks' => [self::heading(level: 9)]])
+            ->assertHasErrors()
+            ->assertStructuredContentCount(3, 'violations')
+            ->assertStructuredContentPaths([
+                'ok' => false,
+                'violations.0.path' => '/path',
+                'violations.1.path' => '/title',
+                'violations.2.file' => 'page',
+                'violations.2.path' => '/0/props/level',
+            ]);
+
+        $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_save_page_refuses_the_path_of_another_page(): void
+    {
+        Page::factory()->create(['path' => '/about']);
+
+        NarviServer::tool(SavePage::class, ['path' => '/about', 'title' => 'About', 'blocks' => []])
+            ->assertHasErrors()
+            ->assertStructuredContentPath('violations.0.path', '/path');
+
+        $this->assertDatabaseCount('pages', 1);
+    }
+
+    /**
+     * @param  class-string<Tool>  $tool
+     * @param  array<string, mixed>  $arguments
+     */
+    #[DataProvider('refusedArguments')]
+    public function test_a_bad_argument_is_refused_and_never_ignored(string $tool, array $arguments, string $path): void
+    {
+        $page = Page::factory()->draft()->create(['path' => '/about']);
+        $before = $page->refresh()->getRawOriginal();
+        $valid = match ($tool) {
+            SavePage::class => ['path' => '/a', 'title' => 'A', 'blocks' => []],
+            PublishPage::class => ['id' => $page->id, 'published' => true],
+            DeletePage::class => ['id' => $page->id],
+            default => [],
+        };
+
+        NarviServer::tool($tool, [...$valid, ...$arguments])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.path' => $path, 'violations.0.found' => null]);
+
+        $this->assertSame($before, Page::sole()->getRawOriginal());
+    }
+
+    /**
+     * @return iterable<array{class-string<Tool>, array<string, mixed>, string}>
+     */
+    public static function refusedArguments(): iterable
+    {
+        yield [SavePage::class, ['dryRun' => true], '/dryRun'];
+        yield [SavePage::class, ['title' => "A\0"], '/title'];
+        yield [SavePage::class, ['title' => ' '], '/title'];
+        yield [SavePage::class, ['title' => str_repeat('a', 256)], '/title'];
+        yield [SavePage::class, ['description' => "A\0"], '/description'];
+        yield [SavePage::class, ['description' => "\0"], '/description'];
+        yield [SavePage::class, ['path' => "/a\0"], '/path'];
+        yield [SavePage::class, ['path' => ' '], '/path'];
+        yield [SavePage::class, ['blocks' => null], ''];
+        yield [SavePage::class, ['blocks' => ''], '/blocks'];
+        yield [ValidatePage::class, ['blocks' => ' '], '/blocks'];
+        yield [GetBlock::class, ['type' => ' '], '/type'];
+        yield [GetPage::class, ['path' => ''], '/id'];
+        yield [GetPage::class, ['id' => '', 'path' => '/about'], '/id'];
+        yield [GetPage::class, ['id' => ' ', 'path' => '/about'], '/id'];
+        yield [ListPages::class, ['dry_run' => true], '/dry_run'];
+        yield [ListBlocks::class, ['dry_run' => true], '/dry_run'];
+
+        foreach ([SavePage::class, PublishPage::class, DeletePage::class] as $tool) {
+            foreach (['', ' ', 'true', 'false', 0, 1, null, []] as $value) {
+                yield [$tool, ['dry_run' => $value], '/dry_run'];
+            }
+
+            foreach (['', ' ', '1', 1.5, []] as $value) {
+                yield [$tool, ['id' => $value], '/id'];
+            }
+        }
+
+        foreach (['', ' ', 'true', 1, null] as $value) {
+            yield [PublishPage::class, ['published' => $value], '/published'];
+        }
+    }
+
+    public function test_a_numeric_string_is_not_the_id_of_the_page_it_names(): void
+    {
+        $page = Page::factory()->draft()->create();
+
+        NarviServer::tool(PublishPage::class, ['id' => (string) $page->id, 'published' => true])->assertHasErrors();
+        NarviServer::tool(DeletePage::class, ['id' => (string) $page->id])->assertHasErrors();
+
+        $this->assertNull(Page::sole()->published_at);
+    }
+
+    public function test_a_tool_without_arguments_says_so(): void
+    {
+        NarviServer::tool(ListPages::class, ['page' => 2])
+            ->assertHasErrors()
+            ->assertStructuredContentPath('violations.0.message', 'Unknown argument. This tool takes none.');
+    }
+
+    public function test_the_required_arguments_are_advertised(): void
+    {
+        $tools = array_column($this->send('tools/list')['tools'], 'inputSchema', 'name');
+
+        $this->assertEqualsCanonicalizing(['path', 'title', 'blocks'], $tools['save_page']['required']);
+        $this->assertEqualsCanonicalizing(['id', 'published'], $tools['publish_page']['required']);
+        $this->assertSame(['id'], $tools['delete_page']['required']);
+        $this->assertSame(['type'], $tools['get_block']['required']);
+        $this->assertSame(['blocks'], $tools['validate_page']['required']);
+    }
+
+    public function test_save_page_cleans_the_title_and_description_as_the_admin_panel_does(): void
+    {
+        $arguments = ['path' => '/a', 'title' => '  A  ', 'blocks' => []];
+
+        NarviServer::tool(SavePage::class, [...$arguments, 'description' => " Who we are.\n"])->assertOk();
+        $page = Page::sole();
+        $this->assertSame(['A', 'Who we are.'], [$page->title, $page->description]);
+
+        NarviServer::tool(SavePage::class, ['id' => $page->id, ...$arguments, 'description' => '  '])->assertOk();
+        $this->assertNull($page->refresh()->description);
+    }
+
+    /**
+     * @param  class-string<Tool>  $tool
+     * @param  array<string, mixed>  $arguments
+     */
+    #[DataProvider('validCalls')]
+    public function test_an_unexpected_failure_is_a_refusal_without_its_details(string $tool, array $arguments): void
+    {
+        config(['app.debug' => true]);
+        Exceptions::fake();
+        $fail = fn () => throw new RuntimeException('SQLSTATE[08006] Host: 127.0.0.1');
+        DB::beforeExecuting($fail);
+        $this->app->bind(BlockRegistry::class, $fail);
+
+        NarviServer::tool($tool, $arguments)
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.file' => 'server', 'violations.0.path' => '', 'violations.0.rule' => 'internal'])
+            ->assertDontSee('SQLSTATE')
+            ->assertDontSee('127.0.0.1');
+
+        Exceptions::assertReported(RuntimeException::class);
+    }
+
+    /**
+     * @return list<array{class-string<Tool>, array<string, mixed>}>
+     */
+    public static function validCalls(): array
+    {
+        return [
+            [ListBlocks::class, []],
+            [GetBlock::class, ['type' => 'core/heading']],
+            [ValidatePage::class, ['blocks' => []]],
+            [ListPages::class, []],
+            [GetPage::class, ['id' => 1]],
+            [SavePage::class, ['path' => '/a', 'title' => 'A', 'blocks' => []]],
+            [PublishPage::class, ['id' => 1, 'published' => true]],
+            [DeletePage::class, ['id' => 1]],
+        ];
+    }
+
+    public function test_a_path_taken_between_the_check_and_the_write_is_refused(): void
+    {
+        Page::saving(fn () => throw new UniqueConstraintViolationException('pgsql', 'insert into "pages"', [], new RuntimeException('SQLSTATE[23505]')));
+
+        NarviServer::tool(SavePage::class, ['path' => '/a', 'title' => 'A', 'blocks' => []])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths([
+                'violations.0.path' => '/path',
+                'violations.0.rule' => 'argument',
+                'violations.0.message' => 'The path has already been taken.',
+            ]);
+    }
+
+    public function test_a_message_read_in_parts_is_handled_once_and_whole(): void
+    {
+        $transport = new class extends StdioTransport
+        {
+            /** @var list<string> */
+            public array $sent = [];
+
+            public function send(string $message): void
+            {
+                $this->sent[] = $message;
+            }
+
+            public function receive(string $part): void
+            {
+                ($this->handler)($part);
+            }
+        };
+        (new NarviServer($transport))->start();
+
+        foreach (['{"jsonrpc": "2.0", "id": 1, ', "\"method\": \"ping\"}\n", "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\n"] as $part) {
+            $transport->receive($part);
+        }
+
+        $this->assertSame([1, 2], array_map(fn (string $sent): mixed => json_decode($sent)->id, $transport->sent));
+        $this->assertStringNotContainsString('error', implode($transport->sent));
+    }
+
+    public function test_a_dry_run_writes_nothing(): void
+    {
+        $page = Page::factory()->draft()->create(['path' => '/about', 'title' => 'About']);
+        $before = $page->refresh()->getRawOriginal();
+        $dry = ['dry_run' => true];
+
+        NarviServer::tool(SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [], ...$dry])
+            ->assertOk()
+            ->assertStructuredContentPaths(['dry_run' => true, 'action' => 'create', 'page.id' => null, 'page.path' => '/new']);
+        NarviServer::tool(SavePage::class, ['id' => $page->id, 'path' => '/moved', 'title' => 'New', 'blocks' => [], ...$dry])
+            ->assertOk()
+            ->assertStructuredContentPaths(['action' => 'update', 'page.path' => '/moved']);
+        NarviServer::tool(SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [self::heading(level: 9)], ...$dry])
+            ->assertHasErrors();
+        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true, ...$dry])
+            ->assertOk()
+            ->assertStructuredContentPath('page.status', 'published');
+        NarviServer::tool(DeletePage::class, ['id' => $page->id, ...$dry])
+            ->assertOk()
+            ->assertStructuredContentPaths(['dry_run' => true, 'action' => 'delete', 'page.path' => '/about']);
+
+        $this->assertSame($before, Page::sole()->getRawOriginal());
+    }
+
+    public function test_publish_page_publishes_and_unpublishes(): void
+    {
+        $page = Page::factory()->draft()->create();
+        $publish = fn (bool $published) => NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => $published])->assertOk();
+
+        $publish(true)->assertStructuredContentPaths(['action' => 'publish', 'page.status' => 'published']);
+        $since = $page->refresh()->published_at;
+        $this->assertNotNull($since);
+
+        $this->travel(1)->hour();
+        $publish(true);
+        $this->assertEquals($since, $page->refresh()->published_at);
+
+        $publish(false)->assertStructuredContentPaths(['action' => 'unpublish', 'page.status' => 'draft']);
+        $this->assertNull($page->refresh()->published_at);
+    }
+
+    public function test_a_page_whose_blocks_are_no_longer_valid_is_not_published(): void
+    {
+        $page = Page::factory()->draft()->create(['blocks' => [self::heading(level: 9)]]);
+
+        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true])
+            ->assertHasErrors()
+            ->assertStructuredContentPath('violations.0.path', '/0/props/level');
+
+        $this->assertNull($page->refresh()->published_at);
+    }
+
+    public function test_a_page_whose_path_the_application_now_uses_is_not_published(): void
+    {
+        $page = Page::factory()->draft()->create(['path' => '/login']);
+
+        foreach ([true, false] as $dryRun) {
+            NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true, 'dry_run' => $dryRun])
+                ->assertHasErrors()
+                ->assertStructuredContentPaths(['violations.0.rule' => 'path', 'violations.0.found' => '/login']);
+        }
+
+        $this->assertNull($page->refresh()->published_at);
+    }
+
+    public function test_delete_page_deletes_the_page(): void
+    {
+        $page = Page::factory()->create();
+        $other = Page::factory()->create();
+
+        NarviServer::tool(DeletePage::class, ['id' => $page->id])
+            ->assertOk()
+            ->assertStructuredContentPaths(['ok' => true, 'action' => 'delete', 'page.id' => $page->id]);
+
+        $this->assertTrue(Page::sole()->is($other));
+    }
+
+    /**
+     * @return array<string, mixed> the result of a JSON-RPC request sent as text, as a client does
+     */
+    private function send(string $method, string $params = '{}'): array
+    {
+        $transport = new class extends FakeTransporter
+        {
+            public string $sent = '';
+
+            public function send(string $message): void
+            {
+                $this->sent = $message;
+            }
+        };
+
+        (new NarviServer($transport))->handle('{"jsonrpc": "2.0", "id": 1, "method": "'.$method.'", "params": '.$params.'}');
+
+        return json_decode($transport->sent, true)['result'];
+    }
+
+    private static function heading(int $level = 1): stdClass
+    {
+        return (object) [
+            'id' => 'title',
+            'type' => 'core/heading',
+            'version' => 1,
+            'props' => (object) ['text' => 'About', 'level' => $level],
+            'children' => [],
+        ];
+    }
+}

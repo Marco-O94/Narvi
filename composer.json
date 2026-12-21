@@ -17,6 +17,7 @@
         "laravel/chisel": "^0.1.0",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.17",
+        "laravel/mcp": "^1.4",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
@@ -71,6 +72,7 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
+            "npm test",
             "@test"
         ],
         "types:check": [
