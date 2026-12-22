@@ -26,6 +26,8 @@ return [
     'fetch declared as if it were local' => ['syntax:1', '<p />', 'fetch (text);', 'declare const fetch: (url: string) => void;'],
     'fetch named like a type import' => ['global:3', '<p />', 'fetch (text);', "import type { ReactNode as fetch } from 'react';"],
     'XMLHttpRequest from document' => ['global:3', '<p />', "new (document.defaultView as any)['XMLHttp' + 'Request']();"],
+    'a constant object changed through Error' => ['global:3', '<p />', 'const TAGS = { a: 1 }; Error.captureStackTrace(TAGS);'],
+    'undefined declared twice' => ['global:4', '<a href={undefined}>x</a>', 'var undefined: any = text; var undefined: any;'],
     'WebSocket' => ['global:3', '<p />', "new (self as any)['Web' + 'Socket'](text);"],
     'EventSource' => ['global:3', '<p />', "new (self as any)['Event' + 'Source'](text);"],
     'sendBeacon' => ['global:3', '<p />', "(navigator as any)['send' + 'Beacon'](text);"],

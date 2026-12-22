@@ -30,7 +30,7 @@ const modules = [
 
 /** The only names from outside the file. None reaches the page, the network or the code of the block. */
 const globals = new Set(
-    'undefined NaN Infinity Array Boolean Date Error Intl Map Math Number RegExp Set String decodeURIComponent encodeURIComponent isFinite isNaN parseFloat parseInt'.split(
+    'undefined NaN Infinity Array Boolean Date Intl Map Math Number RegExp Set String decodeURIComponent encodeURIComponent isFinite isNaN parseFloat parseInt'.split(
         ' ',
     ),
 );
@@ -216,18 +216,24 @@ function check(path, program) {
     return violations;
 
     /** The declaration in this file of what a name stands for, unless it exists only as a type. */
-    function declaration(id) {
+    function declarations(id) {
         const symbol = ts.isShorthandPropertyAssignment(id.parent)
             ? checker.getShorthandAssignmentValueSymbol(id.parent)
             : ts.isExportSpecifier(id.parent)
               ? checker.getExportSpecifierLocalTargetSymbol(id.parent)
               : checker.getSymbolAtLocation(id);
-        const found = (symbol?.declarations ?? []).filter(
+
+        return (symbol?.declarations ?? []).filter(
             (node) =>
                 node.getSourceFile() === file &&
                 !ts.isTypeAliasDeclaration(node) &&
                 !ts.isInterfaceDeclaration(node),
         );
+    }
+
+    /** The declaration in this file of what a name stands for, unless it exists only as a type. */
+    function declaration(id) {
+        const found = declarations(id);
         const [node] = found;
 
         return found.length !== 1 ||
@@ -625,11 +631,24 @@ function check(path, program) {
 
         const source = declaration(node);
 
-        if (!source) {
+        // Declared twice, a name would pass for the global of the same name.
+        if (declarations(node).length > 1) {
+            refuse(
+                node,
+                'global',
+                `"${node.text}" is declared more than once in this file. Declare it once.`,
+            );
+        } else if (!source) {
             const parent = node.parent;
 
             if (
                 !globals.has(node.text) &&
+                // Error.captureStackTrace writes to any object, so only the constructor is allowed.
+                !(
+                    node.text === 'Error' &&
+                    ts.isNewExpression(parent) &&
+                    parent.expression === node
+                ) &&
                 !(
                     ts.isPropertyAccessExpression(parent) &&
                     globalMembers.test(`${node.text}.${parent.name.text}`)
