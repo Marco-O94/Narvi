@@ -1,6 +1,9 @@
 ---
 name: narvi-build-page
-description: Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site.
+description: "Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site."
+license: MIT
+metadata:
+  author: narvi
 ---
 
 # Build a Narvi page

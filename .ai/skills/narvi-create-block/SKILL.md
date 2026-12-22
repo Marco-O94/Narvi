@@ -1,6 +1,9 @@
 ---
 name: narvi-create-block
-description: Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block.
+description: "Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block."
+license: MIT
+metadata:
+  author: narvi
 ---
 
 # Create a Narvi block

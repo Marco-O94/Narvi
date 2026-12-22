@@ -1,6 +1,9 @@
 ---
 name: narvi-verify-block
-description: Run narvi:verify on Narvi blocks, read its JSON report and fix every violation. Use after creating or changing a block, or when narvi:verify fails.
+description: "Run narvi:verify on Narvi blocks, read its JSON report and fix every violation. Use after creating or changing a block, or when narvi:verify fails."
+license: MIT
+metadata:
+  author: narvi
 ---
 
 # Verify Narvi blocks

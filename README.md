@@ -83,9 +83,9 @@ steps, updates, backups, server-side rendering and troubleshooting.
 
 [AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Three skills cover the work:
 
-- [narvi-build-page](.claude/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
-- [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
-- [narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
+- [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
+- [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
+- [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
 ## Design
 
