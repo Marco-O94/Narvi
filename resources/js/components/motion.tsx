@@ -36,7 +36,11 @@ export function AnimatedList({
     useEffect(
         () => () => {
             setTimeout(() => {
-                if (document.activeElement === document.body) {
+                // A test can end, and take the document away, before this runs.
+                if (
+                    typeof document !== 'undefined' &&
+                    document.activeElement === document.body
+                ) {
                     document
                         .querySelector<HTMLElement>('main[tabindex]')
                         ?.focus({ preventScroll: true });
@@ -60,7 +64,11 @@ export function AnimatedList({
                     // The button that removed the item is gone with it: without this the keyboard starts again from the
                     // top of the page. Later, because the dialog also moves the focus when it closes.
                     setTimeout(() => {
-                        if (document.activeElement === document.body) {
+                        // A test can end, and take the document away, before this runs.
+                        if (
+                            typeof document !== 'undefined' &&
+                            document.activeElement === document.body
+                        ) {
                             list.current?.focus({ preventScroll: true });
                         }
                     }, 50);
