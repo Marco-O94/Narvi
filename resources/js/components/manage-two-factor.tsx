@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import Heading from '@/components/heading';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { SectionCard } from '@/components/section-card';
+import { StatusBadge } from '@/components/status-badge';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
@@ -30,11 +31,16 @@ export default function ManageTwoFactor(props: Props) {
         errors,
     } = useTwoFactorAuth();
     const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
+    const actions = useRef<HTMLDivElement>(null);
     const prevTwoFactorEnabled = useRef(twoFactorEnabled);
 
     useEffect(() => {
         if (prevTwoFactorEnabled.current && !twoFactorEnabled) {
             clearTwoFactorAuthData();
+            // "Turn off" is gone, and the focus with it. The next frame has the button that stays.
+            requestAnimationFrame(() =>
+                actions.current?.querySelector('button')?.focus(),
+            );
         }
 
         prevTwoFactorEnabled.current = twoFactorEnabled;
@@ -45,74 +51,70 @@ export default function ManageTwoFactor(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
-            <Heading
-                variant="small"
-                title="Two-factor authentication"
-                description="Manage your two-factor authentication settings"
-            />
-            {twoFactorEnabled ? (
-                <div className="flex flex-col items-start justify-start space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                        You will be prompted for a secure, random pin during
-                        login, which you can retrieve from the TOTP-supported
-                        application on your phone.
-                    </p>
-
-                    <div className="relative inline">
-                        <Form {...disable.form()}>
-                            {({ processing }) => (
+        <SectionCard
+            title="Two-factor authentication"
+            action={
+                <StatusBadge tone={twoFactorEnabled ? 'positive' : 'neutral'}>
+                    {twoFactorEnabled ? 'On' : 'Off'}
+                </StatusBadge>
+            }
+        >
+            <p className="mb-4 max-w-prose text-sm/6 text-muted-foreground">
+                Logging in also asks for a code from an app on your phone, so a
+                stolen password is not enough.
+            </p>
+            <div ref={actions}>
+                {twoFactorEnabled ? (
+                    <div className="flex flex-wrap gap-2">
+                        <TwoFactorRecoveryCodes
+                            recoveryCodesList={recoveryCodesList}
+                            fetchRecoveryCodes={fetchRecoveryCodes}
+                            errors={errors}
+                        />
+                        <ConfirmDialog
+                            trigger={
                                 <Button
-                                    variant="destructive"
-                                    type="submit"
-                                    disabled={processing}
+                                    variant="ghost"
+                                    className="text-danger hover:bg-danger-soft hover:text-danger"
                                 >
-                                    Disable 2FA
+                                    Turn off
                                 </Button>
-                            )}
-                        </Form>
+                            }
+                            title="Turn off two-factor authentication?"
+                            description="Your password alone is then enough to log in. The recovery codes stop working."
+                            confirmLabel="Turn off"
+                            form={disable.form()}
+                        />
                     </div>
-
-                    <TwoFactorRecoveryCodes
-                        recoveryCodesList={recoveryCodesList}
-                        fetchRecoveryCodes={fetchRecoveryCodes}
-                        errors={errors}
-                    />
-                </div>
-            ) : (
-                <div className="flex flex-col items-start justify-start space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                        When you enable two-factor authentication, you will be
-                        prompted for a secure pin during login. This pin can be
-                        retrieved from a TOTP-supported application on your
-                        phone.
-                    </p>
-
-                    <div>
-                        {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
-                                <ShieldCheck />
-                                Continue setup
+                ) : hasSetupData ? (
+                    <Button
+                        variant="outline"
+                        onClick={() => setShowSetupModal(true)}
+                    >
+                        Continue setup
+                    </Button>
+                ) : (
+                    <Form
+                        {...enable.form()}
+                        options={{ preserveScroll: true }}
+                        onSuccess={() => setShowSetupModal(true)}
+                    >
+                        {({ processing }) => (
+                            <Button variant="outline" disabled={processing}>
+                                Turn on
                             </Button>
-                        ) : (
-                            <Form
-                                {...enable.form()}
-                                onSuccess={() => setShowSetupModal(true)}
-                            >
-                                {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
-                                        Enable 2FA
-                                    </Button>
-                                )}
-                            </Form>
                         )}
-                    </div>
-                </div>
-            )}
+                    </Form>
+                )}
+            </div>
 
             <TwoFactorSetupModal
                 isOpen={showSetupModal}
                 onClose={() => setShowSetupModal(false)}
+                // The button that opened it is replaced by another one.
+                onClosed={() =>
+                    actions.current?.querySelector('button')?.focus()
+                }
                 requiresConfirmation={requiresConfirmation}
                 twoFactorEnabled={twoFactorEnabled}
                 qrCodeSvg={qrCodeSvg}
@@ -121,6 +123,6 @@ export default function ManageTwoFactor(props: Props) {
                 fetchSetupData={fetchSetupData}
                 errors={errors}
             />
-        </div>
+        </SectionCard>
     );
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Site;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -46,7 +47,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            // Only the panel shows it.
+            'name' => $user === null ? config('app.name') : Site::current()->name,
             'auth' => [
                 'user' => $user,
             ],

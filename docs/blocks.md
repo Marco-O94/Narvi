@@ -91,6 +91,9 @@ At least one example. Each is validated against `props`, so a fixture is also a 
 
 A fixture may have `children`: full block instances, each of a type the block accepts.
 
+The first fixture is the cover of the block in the catalogue of the panel. Put the example that shows the block best there, with
+text that a real page could have, and the smallest and the longest ones after it.
+
 ## Composite blocks
 
 A composite has a `tree` instead of a component. A prop value of `{"$bind": "name"}` takes the
@@ -244,6 +247,22 @@ export default function Heading({ text, level = 2 }: Props) {
     return <Tag>{text}</Tag>;
 }
 ```
+
+## How a block looks
+
+- **It follows the width of the page around it, not of the window.** The public site and the previews of the panel set a
+  [container](https://tailwindcss.com/docs/responsive-design#container-queries), and a preview can be narrower than the window. Use
+  `@2xl:` (from 42rem) and `@5xl:` (from 64rem), never `sm:`, `md:` or `lg:`, and no `@container` in a block.
+- **It uses the colours of `resources/css/app.css` by name**, such as `bg-card`, `text-muted-foreground` or `border`, so it works in the
+  light and in the dark theme. `bg-primary` is for what a visitor presses. It is not readable as text on a light background.
+- **The `primary` background of `core/section` and `core/card` is the class `band`**: the navy of the brand, in both themes. It gives
+  the colours other values for everything inside it. A block that uses them by name needs nothing more there: a button in
+  `bg-primary` stays visible, and a field or an error message stays readable.
+- **For quieter text use `text-current/80`**, which follows the colour around it.
+- **Corners are `rounded-md` for what is pressed or filled in, and `rounded-lg` for a surface**, such as a card or an image.
+- **The space between blocks comes from what holds them.** `core/section` and `core/card` set it. A block that must stand further from the
+  one before adds `not-first:mt-*`, which `core/columns` removes from the blocks that it puts side by side.
+- **Movement is only a CSS transition**, which is off for people who ask for less motion.
 
 ## Source rules
 
@@ -401,7 +420,8 @@ code: it enters only through the repository.
 There are two ways in, and both go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
-  catalogue and downloads installed blocks. Only an administrator installs and removes, after confirming their password;
+  catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
+  its examples, its settings and where it is used. Only an administrator installs and removes, after confirming their password;
 - the `install_block` and `remove_block` tools of the [MCP server](mcp.md).
 
 An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the

@@ -29,7 +29,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     });
 
     Route::get('media', [MediaController::class, 'index'])->name('media.index');
-    Route::get('media/library', [MediaController::class, 'library'])->name('media.library');
+    Route::get('media/library', [MediaController::class, 'library'])->middleware(LeaveSessionUnchanged::class)->name('media.library');
     Route::post('media', [MediaController::class, 'store'])->name('media.store');
 
     // Up to 18 digits: a longer id does not fit the column.
@@ -40,6 +40,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     Route::get('blocks', [BlockController::class, 'index'])->name('blocks.index');
     Route::get('blocks/package', [BlockController::class, 'downloadAll'])->name('blocks.download-all');
+    Route::get('blocks/{namespace}/{name}', [BlockController::class, 'show'])->name('blocks.show');
     Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
 
     // The header and the footer are shown to every visitor, on every page.

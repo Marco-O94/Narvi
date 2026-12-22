@@ -1,9 +1,18 @@
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
-import InputError from '@/components/input-error';
+import { FieldRow } from '@/components/field-row';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
     onSuccess: () => void;
@@ -32,77 +41,73 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
         return [browser, os].filter(Boolean).join(' on ') || '';
     });
 
-    const [showForm, setShowForm] = useState(false);
+    const [open, setOpen] = useState(false);
     const { register, isLoading, error, isSupported } = usePasskeyRegister({
         onSuccess: () => {
-            setName('');
-            setShowForm(false);
+            setOpen(false);
             onSuccess();
         },
     });
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (!name.trim()) {
-            return;
-        }
-
-        await register(name);
-    };
-
-    const handleCancel = () => {
-        setShowForm(false);
-        setName('');
-    };
-
     if (!isSupported) {
         return (
-            <div className="text-sm text-muted-foreground">
-                Passkeys are not supported in this browser.
-            </div>
-        );
-    }
-
-    if (!showForm) {
-        return (
-            <Button variant="outline" onClick={() => setShowForm(true)}>
-                Add passkey
-            </Button>
+            <p className="text-sm/6 text-muted-foreground">
+                This browser has no passkeys.
+            </p>
         );
     }
 
     return (
-        <form
-            onSubmit={handleSubmit}
-            className="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
-        >
-            <div className="grid gap-2">
-                <Label htmlFor="passkey-name">Passkey name</Label>
-                <Input
-                    id="passkey-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., MacBook Pro, iPhone"
-                    className="mt-1 block w-full border-foreground/20"
-                    autoFocus
-                />
-                <p className="text-xs text-muted-foreground">
-                    A name helps you identify this passkey later.
-                </p>
-            </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline">Add passkey</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogTitle>Add a passkey</DialogTitle>
+                <DialogDescription>
+                    Your browser asks for your fingerprint, your face or the
+                    lock of this device.
+                </DialogDescription>
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
 
-            {error && <InputError message={error} />}
-
-            <div className="flex gap-2">
-                <Button type="submit" disabled={isLoading || !name.trim()}>
-                    {isLoading ? 'Registering...' : 'Register passkey'}
-                </Button>
-                <Button type="button" variant="ghost" onClick={handleCancel}>
-                    Cancel
-                </Button>
-            </div>
-        </form>
+                        if (name.trim() && !isLoading) {
+                            void register(name);
+                        }
+                    }}
+                    className="space-y-5"
+                >
+                    <FieldRow
+                        id="passkey-name"
+                        label="Name"
+                        required
+                        hint="To tell it from the others later."
+                        error={error ?? undefined}
+                    >
+                        {(control) => (
+                            <Input
+                                {...control}
+                                value={name}
+                                onChange={(event) =>
+                                    setName(event.target.value)
+                                }
+                            />
+                        )}
+                    </FieldRow>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button disabled={isLoading || !name.trim()}>
+                            {isLoading && <Spinner />}
+                            Add passkey
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

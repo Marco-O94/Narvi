@@ -2,17 +2,18 @@ import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
 
 const variants = {
-    primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-    outline:
-        'bg-background text-foreground inset-ring inset-ring-input hover:bg-accent hover:text-accent-foreground',
-    link: 'underline underline-offset-4 hover:no-underline',
+    primary:
+        'bg-primary text-primary-foreground hover:bg-primary-hover active:translate-y-px',
+    secondary:
+        'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:translate-y-px',
+    outline: 'inset-ring inset-ring-current/40 hover:bg-current/10',
+    link: 'px-0! underline decoration-1 underline-offset-4 hover:decoration-2',
 };
 
 const sizes = {
-    sm: 'px-3 py-1.5 text-sm',
-    md: 'px-4 py-2 text-base',
-    lg: 'px-6 py-3 text-lg',
+    sm: 'min-h-9 px-4 py-1.5 text-sm',
+    md: 'min-h-11 px-5 py-2 text-base',
+    lg: 'min-h-13 px-7 py-3 text-lg',
 };
 
 type Props = {
@@ -36,9 +37,9 @@ export default function Button({
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noopener noreferrer' : undefined}
             // The focus outline is inside the button, where its text colour always contrasts.
-            className={`inline-block max-w-full self-start rounded-md text-center font-medium wrap-break-word transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${own(variants, variant)} ${own(sizes, size)}`}
+            className={`inline-flex w-fit max-w-full items-center justify-center rounded-md text-center font-semibold transition-colors not-first:mt-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${own(variants, variant)} ${own(sizes, size)}`}
         >
-            {label}
+            <span className="min-w-0 wrap-break-word">{label}</span>
         </a>
     );
 }

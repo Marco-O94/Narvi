@@ -1,16 +1,17 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { MailWarning } from 'lucide-react';
 import { useState } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
+import { FieldRow } from '@/components/field-row';
+import PasswordInput from '@/components/password-input';
+import { SectionCard } from '@/components/section-card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
-import type { Auth } from '@/types';
 import { send } from '@/routes/verification';
+import type { Auth } from '@/types';
 
 type PageProps = {
     auth: Auth;
@@ -28,136 +29,109 @@ export default function Profile({
 
     return (
         <>
-            <Head title="Profile settings" />
+            <Head title="Profile" />
 
-            <h1 className="sr-only">Profile settings</h1>
+            {mustVerifyEmail && auth.user.email_verified_at === null && (
+                <Alert variant="warning">
+                    <MailWarning aria-hidden="true" />
+                    <AlertTitle>Your email address is not confirmed</AlertTitle>
+                    <AlertDescription>
+                        <p role="status">
+                            {status === 'verification-link-sent'
+                                ? 'A new link was sent to your email address.'
+                                : 'Open the link in the message we sent you.'}
+                        </p>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-1"
+                            asChild
+                        >
+                            <Link href={send()} as="button">
+                                Send the link again
+                            </Link>
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Profile"
-                    description="Update your name and email address"
-                />
+            <Form
+                {...ProfileController.update.form()}
+                options={{
+                    preserveScroll: true,
+                }}
+            >
+                {({ processing, errors }) => (
+                    <SectionCard
+                        title="Your details"
+                        footer={
+                            <Button
+                                disabled={processing}
+                                data-test="update-profile-button"
+                            >
+                                Save
+                            </Button>
+                        }
+                    >
+                        <div className="space-y-5">
+                            <FieldRow
+                                id="name"
+                                label="Name"
+                                required
+                                error={errors.name}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        name="name"
+                                        defaultValue={auth.user.name}
+                                        autoComplete="name"
+                                    />
+                                )}
+                            </FieldRow>
 
-                <Form
-                    {...ProfileController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    className="space-y-6"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-
-                                <Input
-                                    id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    className="mt-1 block w-full"
-                                    value={email}
-                                    onChange={(event) =>
-                                        setEmail(event.target.value)
-                                    }
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder="Email address"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
-                                />
-                            </div>
+                            <FieldRow
+                                id="email"
+                                label="Email address"
+                                required
+                                error={errors.email}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        type="email"
+                                        name="email"
+                                        value={email}
+                                        onChange={(event) =>
+                                            setEmail(event.target.value)
+                                        }
+                                        autoComplete="username"
+                                    />
+                                )}
+                            </FieldRow>
 
                             {(email !== auth.user.email ||
                                 errors.current_password) && (
-                                <div className="grid gap-2">
-                                    <Label htmlFor="current_password">
-                                        Current password
-                                    </Label>
-
-                                    <Input
-                                        id="current_password"
-                                        type="password"
-                                        className="mt-1 block w-full"
-                                        name="current_password"
-                                        required
-                                        autoComplete="current-password"
-                                        aria-describedby="current_password_hint"
-                                    />
-
-                                    <p
-                                        id="current_password_hint"
-                                        className="text-sm text-muted-foreground"
-                                    >
-                                        Required to change your email address.
-                                    </p>
-
-                                    <InputError
-                                        className="mt-2"
-                                        message={errors.current_password}
-                                    />
-                                </div>
-                            )}
-
-                            {mustVerifyEmail &&
-                                auth.user.email_verified_at === null && (
-                                    <div>
-                                        <p className="-mt-4 text-sm text-muted-foreground">
-                                            Your email address is unverified.{' '}
-                                            <Link
-                                                href={send()}
-                                                as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                            >
-                                                Click here to re-send the
-                                                verification email.
-                                            </Link>
-                                        </p>
-
-                                        {status ===
-                                            'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
-                                                A new verification link has been
-                                                sent to your email address.
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-profile-button"
+                                <FieldRow
+                                    id="current_password"
+                                    label="Current password"
+                                    required
+                                    hint="Needed to change your email address."
+                                    error={errors.current_password}
                                 >
-                                    Save
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
+                                    {(control) => (
+                                        <PasswordInput
+                                            {...control}
+                                            name="current_password"
+                                            autoComplete="current-password"
+                                        />
+                                    )}
+                                </FieldRow>
+                            )}
+                        </div>
+                    </SectionCard>
+                )}
+            </Form>
 
             <DeleteUser />
         </>
@@ -167,7 +141,7 @@ export default function Profile({
 Profile.layout = {
     breadcrumbs: [
         {
-            title: 'Profile settings',
+            title: 'Your account',
             href: edit(),
         },
     ],

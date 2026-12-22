@@ -8,17 +8,23 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * For what an editor asks for in the background. A request writes back the whole session it read at its start, so one that
+ * For what the panel asks for in the background. A request writes back the whole session it read at its start, so one that
  * runs next to a save would remove the errors or the message that the save left for the next screen.
  */
 class LeaveSessionUnchanged
 {
     /**
      * @param  Closure(Request): Response  $next
+     * @param  string|null  $only  "prefetch" on routes that people also open: only what the panel loads ahead of a click
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $only = null): Response
     {
         $response = $next($request);
+
+        // A redirect, such as the one to the password, leaves in the session the address to come back to.
+        if ($only === 'prefetch' && (! $request->prefetch() || $response->isRedirection())) {
+            return $response;
+        }
 
         // Set after the checks of the request, which it would change. StartSession then writes nothing.
         $request->attributes->set('precognitive', true);

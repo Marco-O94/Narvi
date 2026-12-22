@@ -242,7 +242,6 @@ test('the button that removes a passkey says which one', () => {
                 created_at_diff: 'today',
                 last_used_at_diff: null,
             }}
-            onDelete={() => {}}
         />,
     );
 

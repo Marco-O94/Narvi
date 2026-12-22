@@ -96,8 +96,10 @@ A header:
 - **An agent** uses `get_site` and `save_site` of the [MCP server](mcp.md). Only the keys sent change, and `header` and
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
-- **An administrator** uses `/admin/site`, with the same block editor and preview as a page. The errors of a refused save
-  are keyed by the list and the path, such as `header/0/children/0/props/links`.
+- **An administrator** uses `/admin/site`. It has six sections: Identity, Header, Footer, Search and sharing, Redirects and
+  History. The first four are one form with one **Save**, whichever of them is open. Header and Footer use the same block editor
+  and preview as a page. The errors of a refused save are keyed by the list and the path, such as
+  `header/0/children/0/props/links`, and the screen opens the first section that has one.
 - **Code** checks the text with `Site::rules()` and the lists with `Site::violations()`, compares the revision, then calls
   `Site::current()->save()` with only the keys to change.
 

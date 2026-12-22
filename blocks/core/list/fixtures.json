@@ -1,5 +1,17 @@
 [
     {
+        "name": "check",
+        "props": {
+            "items": [
+                "A drawing before you decide",
+                "Oak, ash or walnut from the Alps",
+                "Delivery included",
+                "Two-year warranty"
+            ],
+            "style": "check"
+        }
+    },
+    {
         "name": "minimal",
         "props": {
             "items": [
@@ -13,7 +25,9 @@
         "name": "unordered",
         "props": {
             "items": [
-                "Oak from the Alps, dried for two years"
+                "Oak from the Alps, dried for two years",
+                "Oil and wax, never varnish",
+                "Joints cut by hand"
             ],
             "style": "unordered"
         }
@@ -27,16 +41,6 @@
                 "We build it in our workshop"
             ],
             "style": "ordered"
-        }
-    },
-    {
-        "name": "check",
-        "props": {
-            "items": [
-                "Delivery included",
-                "Two-year warranty"
-            ],
-            "style": "check"
         }
     },
     {

@@ -1,31 +1,28 @@
-import { Form, Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, useForm } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
-import { BlockEditor } from '@/components/blocks/block-editor';
-import { Preview, usePreview } from '@/components/blocks/preview';
+import { BlockWorkspace } from '@/components/blocks/block-workspace';
+import { usePreview } from '@/components/blocks/preview';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { CheckboxField } from '@/components/checkbox-field';
+import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
-import InputError from '@/components/input-error';
-import { AnimatedItem, AnimatedList } from '@/components/motion';
-import { ListSearch, Pagination } from '@/components/pagination';
+import { Appear } from '@/components/motion';
+import { Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
+import { SectionCard } from '@/components/section-card';
+import { SectionNav } from '@/components/section-nav';
 import { ShareImageField } from '@/components/share-image-field';
+import { LinkPreview } from '@/components/site/link-preview';
+import { Redirects } from '@/components/site/redirects';
+import type { Redirect } from '@/components/site/redirects';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { edit as editPage } from '@/routes/admin/pages';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { edit } from '@/routes/admin/site';
 import type { Paginated } from '@/types';
-
-type Redirect = {
-    id: number;
-    path: string;
-    page: { id: number; path: string; title: string };
-    published: boolean;
-};
 
 type Props = {
     site: {
@@ -43,6 +40,27 @@ type Props = {
     catalogue: BlockType[];
 };
 
+/** The sections of the screen, with the settings each one holds. The last two save on their own. */
+const sections = [
+    { id: 'identity', title: 'Identity', settings: ['name', 'language'] },
+    { id: 'header', title: 'Header', settings: ['header'] },
+    { id: 'footer', title: 'Footer', settings: ['footer'] },
+    {
+        id: 'search',
+        title: 'Search and sharing',
+        settings: ['description', 'share_image', 'discourage_search'],
+    },
+    { id: 'redirects', title: 'Redirects', settings: [] },
+    { id: 'history', title: 'History', settings: [] },
+];
+
+const holdsErrorOf = (
+    { settings }: (typeof sections)[number],
+    errors: Record<string, string>,
+) =>
+    // The error of a block is at header/0/props/links.
+    Object.keys(errors).some((key) => settings.includes(key.split('/')[0]));
+
 export default function Site({ site, redirects, history, catalogue }: Props) {
     const form = useForm({
         name: site.name,
@@ -56,25 +74,58 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
     const header = useBlocks('header', site.header);
     const footer = useBlocks('footer', site.footer);
 
+    const values = {
+        ...form.data,
+        header: header.blocks,
+        footer: footer.blocks,
+    };
+    const [saved, setSaved] = useState(values);
+    const dirty = JSON.stringify(values) !== JSON.stringify(saved);
+    useUnsavedChanges(dirty);
+
+    const [section, setSection] = useSection();
+    const savesOnItsOwn = section === 'redirects' || section === 'history';
+
     const save = () => {
         if (form.processing) {
             return;
         }
 
-        form.transform((data) => ({
-            ...data,
-            header: header.blocks,
-            footer: footer.blocks,
-            revision,
-        }));
+        form.transform(() => ({ ...values, revision }));
         form.submit(SiteController.update(), {
             preserveScroll: true,
-            // Another tab may have taken the answer: without a revision every later save would be refused.
-            onSuccess: ({ flash }) =>
-                setRevision((current) => (flash.revision as number) ?? current),
+            onSuccess: ({ flash }) => {
+                // Another request of this browser may have taken the answer, which may have been a refusal: then nothing
+                // here counts as saved, and the next save tells.
+                if (flash.revision === undefined) {
+                    return;
+                }
+
+                setRevision(flash.revision as number);
+                // What was sent, not what is open now: it may have changed since.
+                setSaved(values);
+
+                if (savesOnItsOwn) {
+                    // The button goes away, and the focus would go with it.
+                    document
+                        .querySelector<HTMLElement>('main[tabindex]')
+                        ?.focus({ preventScroll: true });
+                }
+            },
             onError: (errors) => {
                 header.report(errors);
                 footer.report(errors);
+
+                const first = sections.find((section) =>
+                    holdsErrorOf(section, errors),
+                );
+
+                if (first) {
+                    setSection(first.id);
+                }
+
+                // Where it says why.
+                window.scrollTo({ top: 0 });
             },
         });
     };
@@ -83,145 +134,277 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
         <>
             <Head title="Site" />
 
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    save();
-                }}
-                className="space-y-8 p-4"
-            >
-                <div className="max-w-[26rem] space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h1 className="text-xl font-semibold tracking-tight">
-                            Site
-                        </h1>
-                        {/* Disabled, it would lose the focus. */}
-                        <Button
-                            aria-disabled={form.processing}
-                            className="aria-disabled:opacity-50"
+            <Page wide>
+                <PageHeader
+                    sticky
+                    title="Site"
+                    description="What every page shares."
+                    actions={
+                        <>
+                            <p
+                                role="status"
+                                // As high as the button, which is not always there.
+                                className="flex items-center text-sm/6 text-muted-foreground max-md:min-h-10"
+                            >
+                                {dirty && (
+                                    // On a phone there is no room for both words beside the button.
+                                    <span>
+                                        Unsaved
+                                        <span className="max-sm:sr-only">
+                                            {' '}
+                                            changes
+                                        </span>
+                                    </span>
+                                )}
+                            </p>
+                            {(dirty || !savesOnItsOwn) && (
+                                <Button form="site" disabled={form.processing}>
+                                    Save
+                                </Button>
+                            )}
+                        </>
+                    }
+                />
+
+                <SaveErrors errors={form.errors} />
+
+                <SectionNav
+                    label="Sections of the site settings"
+                    items={sections.map((section) => ({
+                        id: section.id,
+                        title: section.title,
+                        invalid:
+                            section.id === 'header'
+                                ? header.preview.invalid
+                                : section.id === 'footer'
+                                  ? footer.preview.invalid
+                                  : holdsErrorOf(section, form.errors),
+                    }))}
+                    value={section}
+                    onSelect={setSection}
+                />
+
+                <Appear
+                    key={section}
+                    // The sections are above the preview too, so it has less of the window.
+                    className="[--above-preview:16.25rem]"
+                >
+                    {/* The button is outside, because other sections and their dialogs hold forms of their own. */}
+                    <form
+                        id="site"
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            save();
+                        }}
+                    >
+                        {section === 'identity' && (
+                            <div className="max-w-2xl">
+                                <SectionCard
+                                    title="Identity"
+                                    footer={
+                                        <p className="mr-auto text-sm/6 text-muted-foreground">
+                                            Saving changes the public site at
+                                            once.
+                                        </p>
+                                    }
+                                >
+                                    <div className="space-y-5">
+                                        <FieldRow
+                                            id="name"
+                                            label="Name"
+                                            hint="Shown in the browser tab after the title of each page."
+                                            error={form.errors.name}
+                                            required
+                                        >
+                                            {(control) => (
+                                                <Input
+                                                    {...control}
+                                                    maxLength={255}
+                                                    value={form.data.name}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'name',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FieldRow>
+                                        <FieldRow
+                                            id="language"
+                                            label="Language"
+                                            hint="The language of the content, as a tag such as en, it or pt-BR."
+                                            error={form.errors.language}
+                                            required
+                                        >
+                                            {(control) => (
+                                                <Input
+                                                    {...control}
+                                                    maxLength={35}
+                                                    autoCapitalize="none"
+                                                    spellCheck={false}
+                                                    value={form.data.language}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'language',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FieldRow>
+                                    </div>
+                                </SectionCard>
+                            </div>
+                        )}
+
+                        {section === 'search' && (
+                            <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,42rem)_minmax(0,28rem)]">
+                                <div className="max-w-2xl min-w-0">
+                                    <SectionCard
+                                        title="Search and sharing"
+                                        description="For the pages that have no description or share image of their own."
+                                    >
+                                        <div className="space-y-5">
+                                            <FieldRow
+                                                id="description"
+                                                label="Description"
+                                                hint="One or two sentences about the site, for search engines and shared links."
+                                                error={form.errors.description}
+                                            >
+                                                {(control) => (
+                                                    <Textarea
+                                                        {...control}
+                                                        rows={3}
+                                                        maxLength={500}
+                                                        value={
+                                                            form.data
+                                                                .description
+                                                        }
+                                                        onChange={(event) =>
+                                                            form.setData(
+                                                                'description',
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </FieldRow>
+                                            <ShareImageField
+                                                value={form.data.share_image}
+                                                hint="Used by the pages that have none of their own."
+                                                error={form.errors.share_image}
+                                                onChange={(src) =>
+                                                    form.setData(
+                                                        'share_image',
+                                                        src,
+                                                    )
+                                                }
+                                            />
+                                            <CheckboxField
+                                                label="Hide the whole site from search engines"
+                                                hint="Asks them to leave every page out of their results: for a site that is not ready. Visitors still see it."
+                                                checked={
+                                                    form.data.discourage_search
+                                                }
+                                                onChange={(checked) =>
+                                                    form.setData(
+                                                        'discourage_search',
+                                                        checked,
+                                                    )
+                                                }
+                                            />
+                                        </div>
+                                    </SectionCard>
+                                </div>
+                                <div className="max-w-md min-w-0 xl:sticky xl:top-40">
+                                    <LinkPreview
+                                        name={form.data.name}
+                                        description={form.data.description}
+                                        image={form.data.share_image}
+                                        hidden={form.data.discourage_search}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </form>
+
+                    {section === 'header' && (
+                        <BlockWorkspace
+                            title="Header"
+                            blocks={header.blocks}
+                            catalogue={catalogue}
+                            preview={header.preview}
+                            onChange={header.setBlocks}
+                        />
+                    )}
+                    {section === 'footer' && (
+                        <BlockWorkspace
+                            title="Footer"
+                            blocks={footer.blocks}
+                            catalogue={catalogue}
+                            preview={footer.preview}
+                            onChange={footer.setBlocks}
+                        />
+                    )}
+                    {section === 'redirects' && (
+                        <Redirects redirects={redirects} />
+                    )}
+                    {section === 'history' && (
+                        <section
+                            aria-labelledby="history-title"
+                            className="max-w-5xl space-y-4"
                         >
-                            Save
-                        </Button>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                        What every page shares. Saving changes the public site
-                        at once.
-                    </p>
-
-                    <SaveErrors errors={form.errors} />
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Name</Label>
-                        <Input
-                            id="name"
-                            required
-                            maxLength={255}
-                            value={form.data.name}
-                            onChange={(event) =>
-                                form.setData('name', event.target.value)
-                            }
-                            aria-invalid={Boolean(form.errors.name)}
-                            aria-describedby="name-hint name-error"
-                        />
-                        <p
-                            id="name-hint"
-                            className="text-xs text-muted-foreground"
-                        >
-                            Shown in the browser tab after the title of each
-                            page.
-                        </p>
-                        <InputError
-                            id="name-error"
-                            message={form.errors.name}
-                        />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="description">Description</Label>
-                        <Textarea
-                            id="description"
-                            maxLength={500}
-                            value={form.data.description}
-                            onChange={(event) =>
-                                form.setData('description', event.target.value)
-                            }
-                            aria-invalid={Boolean(form.errors.description)}
-                            aria-describedby="description-hint description-error"
-                        />
-                        <p
-                            id="description-hint"
-                            className="text-xs text-muted-foreground"
-                        >
-                            For search engines, on the pages that have no
-                            description of their own.
-                        </p>
-                        <InputError
-                            id="description-error"
-                            message={form.errors.description}
-                        />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="language">Language</Label>
-                        <Input
-                            id="language"
-                            required
-                            maxLength={35}
-                            autoCapitalize="none"
-                            spellCheck={false}
-                            value={form.data.language}
-                            onChange={(event) =>
-                                form.setData('language', event.target.value)
-                            }
-                            aria-invalid={Boolean(form.errors.language)}
-                            aria-describedby="language-hint language-error"
-                        />
-                        <p
-                            id="language-hint"
-                            className="text-xs text-muted-foreground"
-                        >
-                            The language of the content, as a tag such as en, it
-                            or pt-BR.
-                        </p>
-                        <InputError
-                            id="language-error"
-                            message={form.errors.language}
-                        />
-                    </div>
-
-                    <ShareImageField
-                        value={form.data.share_image}
-                        hint="Used by the pages that have none of their own."
-                        error={form.errors.share_image}
-                        onChange={(src) => form.setData('share_image', src)}
-                    />
-
-                    <CheckboxField
-                        label="Discourage search engines"
-                        hint="Asks them to leave every page out of their results: for a site that is not ready. Visitors still see it."
-                        checked={form.data.discourage_search}
-                        onChange={(checked) =>
-                            form.setData('discourage_search', checked)
-                        }
-                    />
-                </div>
-            </form>
-
-            <div className="space-y-8 p-4 pt-0">
-                <BlockList title="Header" list={header} catalogue={catalogue} />
-                <BlockList title="Footer" list={footer} catalogue={catalogue} />
-                <Redirects redirects={redirects} />
-                <div className="max-w-[26rem] border-t pt-6">
-                    <History
-                        entries={history}
-                        revision={revision}
-                        restore={(restore) => SiteController.restore(restore)}
-                    />
-                </div>
-            </div>
+                            <div className="space-y-1">
+                                <h2
+                                    id="history-title"
+                                    className="text-base/6 font-semibold"
+                                >
+                                    History
+                                </h2>
+                                <p className="max-w-prose text-sm/6 text-muted-foreground">
+                                    The last changes of these settings, with the
+                                    header and the footer. Redirects have none.
+                                </p>
+                            </div>
+                            <History
+                                entries={history}
+                                revision={revision}
+                                restore={(restore) =>
+                                    SiteController.restore(restore)
+                                }
+                            />
+                        </section>
+                    )}
+                </Appear>
+            </Page>
         </>
     );
+}
+
+/** The section on screen, kept in the address so that a reload or a link opens it again. */
+function useSection() {
+    const [chosen, setChosen] = useState<string>();
+
+    // Not the first state: the server does not get this part of the address.
+    useEffect(() => {
+        const id = window.location.hash.slice(1);
+
+        if (sections.some((section) => section.id === id)) {
+            setChosen(id);
+        }
+    }, []);
+
+    // After every render: a visit of this screen, such as a save or a search, takes it out of the address.
+    useEffect(() => {
+        if (chosen && window.location.hash !== `#${chosen}`) {
+            window.history.replaceState(window.history.state, '', `#${chosen}`);
+        }
+    });
+
+    return [chosen ?? sections[0].id, setChosen] as const;
 }
 
 /** One list of blocks of the site, with the check and the preview the page editor uses. */
@@ -248,173 +431,6 @@ function useBlocks(name: 'header' | 'footer', initial: BlockInstance[]) {
                 ),
             }),
     };
-}
-
-function BlockList({
-    title,
-    list,
-    catalogue,
-}: {
-    title: string;
-    list: ReturnType<typeof useBlocks>;
-    catalogue: BlockType[];
-}) {
-    return (
-        <div className="grid items-start gap-6 border-t pt-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-6">
-                <BlockEditor
-                    title={title}
-                    blocks={list.blocks}
-                    catalogue={catalogue}
-                    preview={list.preview}
-                    onChange={list.setBlocks}
-                />
-            </div>
-            <Preview
-                title={`${title} preview`}
-                tree={list.preview.tree}
-                failed={list.preview.failed}
-                invalid={list.preview.invalid}
-            />
-        </div>
-    );
-}
-
-/** The paths that send visitors to a page. A page adds one when its path changes. */
-function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
-    return (
-        <section
-            aria-labelledby="redirects"
-            className="max-w-2xl space-y-3 border-t pt-6"
-        >
-            <h2 id="redirects" className="text-base font-medium">
-                Redirects
-            </h2>
-            <p className="text-sm text-muted-foreground">
-                Paths that send visitors to a page, wherever it moves. Changing
-                the path of a published page adds one, and so can you.
-            </p>
-            <Form
-                {...SiteController.storeRedirect.form()}
-                options={{ preserveScroll: true }}
-                resetOnSuccess
-                className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-2">
-                            <Label htmlFor="redirect-path">From</Label>
-                            <Input
-                                id="redirect-path"
-                                name="path"
-                                required
-                                maxLength={255}
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                placeholder="/old-offer"
-                                aria-invalid={Boolean(errors.path)}
-                                aria-describedby="redirect-path-error"
-                            />
-                            <InputError
-                                id="redirect-path-error"
-                                message={errors.path}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="redirect-target">
-                                To the page at
-                            </Label>
-                            <Input
-                                id="redirect-target"
-                                name="target"
-                                required
-                                maxLength={255}
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                placeholder="/offers"
-                                aria-invalid={Boolean(errors.target)}
-                                aria-describedby="redirect-target-error"
-                            />
-                            <InputError
-                                id="redirect-target-error"
-                                message={errors.target}
-                            />
-                        </div>
-                        <Button
-                            variant="outline"
-                            disabled={processing}
-                            className="sm:mt-[1.375rem]"
-                        >
-                            Add redirect
-                        </Button>
-                    </>
-                )}
-            </Form>
-            <ListSearch
-                list={redirects}
-                label="Search redirects by path"
-                name="redirects_search"
-            />
-            {redirects.data.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                    {redirects.search
-                        ? 'No redirect matches the search.'
-                        : 'No redirects.'}
-                </p>
-            ) : (
-                <AnimatedList className="divide-y rounded-lg border">
-                    {redirects.data.map(({ id, path, page, published }) => (
-                        <AnimatedItem
-                            key={id}
-                            className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
-                        >
-                            <div className="min-w-0 wrap-anywhere">
-                                <p className="font-medium">{path}</p>
-                                <p className="text-muted-foreground">
-                                    to{' '}
-                                    <Link
-                                        href={editPage(page.id)}
-                                        className="underline underline-offset-4"
-                                    >
-                                        {page.path}
-                                    </Link>
-                                    {!published &&
-                                        ', a draft: visitors get “not found”'}
-                                </p>
-                            </div>
-                            <Form
-                                {...SiteController.destroyRedirect.form(id)}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing }) => (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={processing}
-                                        aria-label={`Delete the redirect from ${path}`}
-                                    >
-                                        Delete
-                                    </Button>
-                                )}
-                            </Form>
-                        </AnimatedItem>
-                    ))}
-                </AnimatedList>
-            )}
-            <Pagination
-                list={redirects}
-                label="Redirects"
-                // Not links: they would discard what is not saved in the form above.
-                onSelect={(url) =>
-                    router.get(
-                        url,
-                        {},
-                        { preserveScroll: true, preserveState: true },
-                    )
-                }
-            />
-        </section>
-    );
 }
 
 Site.layout = {

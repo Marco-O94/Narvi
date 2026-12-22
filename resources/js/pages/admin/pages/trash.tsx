@@ -1,18 +1,17 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { ArrowLeft, SearchX, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
-import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataList, DataRow } from '@/components/data-list';
+import { EmptyState } from '@/components/empty-state';
+import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
+import { Refusal } from '@/components/refusal';
+import { RelativeTime } from '@/components/relative-time';
+import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
-import { Violations } from '@/components/violations';
 import { index, trash } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 
@@ -25,6 +24,9 @@ type DeletedPage = {
     deletedAt: string;
 };
 
+const after = (date: string, days: number) =>
+    new Date(new Date(date).getTime() + days * 86_400_000).toISOString();
+
 export default function Trash({
     pages,
     days,
@@ -33,147 +35,151 @@ export default function Trash({
     days: number;
 }) {
     const { auth } = usePage().props;
+    const [refused, setRefused] = useState<ComponentProps<
+        typeof Refusal
+    > | null>(null);
 
     return (
         <>
             <Head title="Trash" />
 
-            <div className="space-y-6 p-4">
-                <div className="space-y-2">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        Trash
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                        Visitors cannot see these pages, and another page can
-                        take their path. Each is removed for good {days} days
-                        after it was deleted.
-                    </p>
-                </div>
+            <Page>
+                <PageHeader
+                    title="Trash"
+                    description={`Visitors cannot see these pages, and another page can take their path. Each is removed for good ${days} days after it was deleted.`}
+                    actions={
+                        <Button variant="ghost" asChild>
+                            <Link href={index()}>
+                                <ArrowLeft aria-hidden="true" />
+                                Back to pages
+                            </Link>
+                        </Button>
+                    }
+                />
 
-                <ListSearch list={pages} label="Search by title or path" />
+                <div className="space-y-4">
+                    <Toolbar>
+                        <ListSearch
+                            list={pages}
+                            label="Search by title or path"
+                        />
+                    </Toolbar>
 
-                {pages.data.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        {pages.search
-                            ? 'No page matches the search.'
-                            : 'The trash is empty.'}
-                    </p>
-                ) : (
-                    <AnimatedList className="divide-y rounded-lg border">
-                        {pages.data.map((page) => (
-                            <AnimatedItem
-                                key={page.id}
-                                className="flex flex-wrap items-center justify-between gap-3 p-4"
-                            >
-                                <div className="min-w-0">
-                                    <p className="truncate font-medium">
-                                        {page.title}
-                                    </p>
-                                    <p className="truncate text-sm text-muted-foreground">
-                                        {page.path}, deleted{' '}
-                                        <time dateTime={page.deletedAt}>
-                                            {new Date(
-                                                page.deletedAt,
-                                            ).toLocaleString()}
-                                        </time>
-                                        {page.published &&
-                                            ', public again when restored'}
-                                    </p>
-                                </div>
+                    {refused && <Refusal {...refused} />}
 
-                                <div className="flex flex-wrap gap-2">
-                                    <Form
-                                        {...PageController.recover.form(
-                                            page.id,
-                                        )}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing, errors }) => (
-                                            <>
-                                                <input
-                                                    type="hidden"
-                                                    name="revision"
-                                                    value={page.revision}
+                    {pages.data.length > 0 ? (
+                        <DataList>
+                            {pages.data.map((page) => (
+                                <DataRow
+                                    key={page.id}
+                                    title={page.title}
+                                    meta={
+                                        <span className="block wrap-anywhere whitespace-normal">
+                                            {page.path}, deleted{' '}
+                                            <RelativeTime
+                                                date={page.deletedAt}
+                                            />
+                                            , removed{' '}
+                                            <RelativeTime
+                                                date={after(
+                                                    page.deletedAt,
+                                                    days,
+                                                )}
+                                            />
+                                            {page.published &&
+                                                ', public again when restored'}
+                                        </span>
+                                    }
+                                    actions={
+                                        // Both have a name on a phone too, one above the other.
+                                        <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-end">
+                                            <Form
+                                                {...PageController.recover.form(
+                                                    page.id,
+                                                )}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                                onSuccess={() =>
+                                                    setRefused(null)
+                                                }
+                                                onError={(errors) =>
+                                                    setRefused({
+                                                        title: `“${page.title}” is still in the trash`,
+                                                        errors,
+                                                    })
+                                                }
+                                            >
+                                                {({ processing }) => (
+                                                    <>
+                                                        <input
+                                                            type="hidden"
+                                                            name="revision"
+                                                            value={
+                                                                page.revision
+                                                            }
+                                                        />
+                                                        <Button
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                            size="sm"
+                                                            variant="outline"
+                                                            aria-label={`Restore ${page.title}`}
+                                                        >
+                                                            Restore
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </Form>
+                                            {auth.user.is_admin && (
+                                                <ConfirmDialog
+                                                    trigger={
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            className="text-danger hover:bg-danger-soft hover:text-danger"
+                                                            aria-label={`Delete for good: ${page.title}`}
+                                                        >
+                                                            Delete for good
+                                                        </Button>
+                                                    }
+                                                    title={`Delete “${page.title}” for good?`}
+                                                    description={`The page that was at ${page.path}, its content, its history and the redirects to it are removed. Nobody can bring them back.`}
+                                                    confirmLabel="Delete for good"
+                                                    form={PageController.purge.form(
+                                                        page.id,
+                                                    )}
+                                                    data={{
+                                                        revision: page.revision,
+                                                    }}
                                                 />
-                                                <Button
-                                                    disabled={processing}
-                                                    size="sm"
-                                                    variant="outline"
-                                                    aria-label={`Restore ${page.title}`}
-                                                >
-                                                    Restore
-                                                </Button>
-                                                <Violations
-                                                    title="Not restored."
-                                                    errors={errors}
-                                                />
-                                            </>
-                                        )}
-                                    </Form>
-                                    {auth.user.is_admin && (
-                                        <PurgePage page={page} />
-                                    )}
-                                </div>
-                            </AnimatedItem>
-                        ))}
-                    </AnimatedList>
-                )}
-
-                <Pagination list={pages} label="Deleted pages" />
-            </div>
-        </>
-    );
-}
-
-function PurgePage({ page }: { page: DeletedPage }) {
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete for good: ${page.title}`}
-                >
-                    Delete for good
-                </Button>
-            </DialogTrigger>
-            <DialogContent>
-                <DialogTitle>Delete “{page.title}” for good?</DialogTitle>
-                <DialogDescription>
-                    The page that was at {page.path}, its content, its history
-                    and the redirects to it are removed. Nobody can bring them
-                    back.
-                </DialogDescription>
-                <Form
-                    {...PageController.purge.form(page.id)}
-                    options={{ preserveScroll: true }}
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <input
-                                type="hidden"
-                                name="revision"
-                                value={page.revision}
-                            />
-                            <Violations title="Not deleted." errors={errors} />
-                            <DialogFooter className="mt-4 gap-2">
-                                <DialogClose asChild>
-                                    <Button type="button" variant="secondary">
-                                        Cancel
-                                    </Button>
-                                </DialogClose>
-                                <Button
-                                    variant="destructive"
-                                    disabled={processing}
-                                >
-                                    Delete for good
+                                            )}
+                                        </div>
+                                    }
+                                />
+                            ))}
+                        </DataList>
+                    ) : pages.search ? (
+                        <EmptyState
+                            icon={SearchX}
+                            title="No page matches the search"
+                            action={
+                                <Button variant="outline" asChild>
+                                    <Link href={trash()}>Clear search</Link>
                                 </Button>
-                            </DialogFooter>
-                        </>
+                            }
+                        />
+                    ) : (
+                        <EmptyState icon={Trash2} title="The trash is empty">
+                            A deleted page waits here for {days} days.
+                        </EmptyState>
                     )}
-                </Form>
-            </DialogContent>
-        </Dialog>
+
+                    <Pagination list={pages} label="Deleted pages" />
+                </div>
+            </Page>
+        </>
     );
 }
 

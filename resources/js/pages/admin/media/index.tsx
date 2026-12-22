@@ -1,26 +1,21 @@
-import { Form, Head, router } from '@inertiajs/react';
-import { useState } from 'react';
-import type { ChangeEvent } from 'react';
-import { toast } from 'sonner';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { ImageUp, SearchX } from 'lucide-react';
+import { useRef, useState } from 'react';
+import type { DragEvent } from 'react';
 import MediaController from '@/actions/App/Http/Controllers/Admin/MediaController';
-import InputError from '@/components/input-error';
-import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { CopyField } from '@/components/copy-field';
+import { DetailSheet } from '@/components/detail-sheet';
+import { EmptyState } from '@/components/empty-state';
+import { FieldRow } from '@/components/field-row';
+import { AnimatedItem, AnimatedList, Appear } from '@/components/motion';
+import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
+import { Refusal } from '@/components/refusal';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
+import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Violations } from '@/components/violations';
-import { useClipboard } from '@/hooks/use-clipboard';
+import { Textarea } from '@/components/ui/textarea';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
 
@@ -28,6 +23,9 @@ const size = (bytes: number) =>
     bytes < 1024 * 1024
         ? `${Math.ceil(bytes / 1024)} KB`
         : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+const holdsFiles = (event: DragEvent) =>
+    event.dataTransfer.types.includes('Files');
 
 export default function MediaLibrary({
     media,
@@ -38,57 +36,167 @@ export default function MediaLibrary({
     linked: boolean;
     maxBytes: number;
 }) {
+    const input = useRef<HTMLInputElement>(null);
+    const [dragging, setDragging] = useState(false);
+    const { status, uploading, errors, upload } = useUpload(maxBytes);
+
+    const notice = `JPEG, PNG, WebP, GIF or AVIF, ${size(maxBytes)} at most each. Anyone with the address can see an image, with the information the camera stored in it, such as the place.`;
+    const isEmpty = media.data.length === 0 && media.search === '';
+    const choose = () => input.current?.click();
+
     return (
-        <>
+        <div
+            className="relative"
+            onDragOver={(event) => {
+                if (holdsFiles(event)) {
+                    // Without it the browser opens the file in place of the panel.
+                    event.preventDefault();
+                    setDragging(!uploading);
+                }
+            }}
+            onDragLeave={(event) => {
+                if (
+                    !event.currentTarget.contains(event.relatedTarget as Node)
+                ) {
+                    setDragging(false);
+                }
+            }}
+            onDrop={(event) => {
+                if (holdsFiles(event)) {
+                    event.preventDefault();
+                    setDragging(false);
+
+                    if (!uploading) {
+                        void upload([...event.dataTransfer.files]);
+                    }
+                }
+            }}
+        >
             <Head title="Media" />
 
-            <div className="space-y-6 p-4">
-                <h1 className="text-xl font-semibold tracking-tight">Media</h1>
+            <Page>
+                <PageHeader
+                    title="Media"
+                    description={
+                        isEmpty
+                            ? 'The images of your pages.'
+                            : `${media.total} ${media.total === 1 ? 'image' : 'images'}${media.search && ' found'}`
+                    }
+                    actions={
+                        <>
+                            <input
+                                ref={input}
+                                type="file"
+                                multiple
+                                hidden
+                                aria-label="Images to upload"
+                                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                                onChange={({ target }) => {
+                                    const files = [...(target.files ?? [])];
+                                    target.value = '';
+                                    void upload(files);
+                                }}
+                            />
+                            <Button
+                                disabled={uploading}
+                                aria-describedby="upload-notice"
+                                onClick={choose}
+                            >
+                                <ImageUp aria-hidden="true" />
+                                Upload images
+                            </Button>
+                        </>
+                    }
+                />
 
                 {!linked && <StorageLinkAlert />}
 
-                <Upload maxBytes={maxBytes} />
+                <div className="space-y-4">
+                    <Toolbar>
+                        <ListSearch
+                            list={media}
+                            label="Search by file name or alternative text"
+                        />
+                    </Toolbar>
 
-                <ListSearch
-                    list={media}
-                    label="Search by file name or alternative text"
-                />
-
-                {media.data.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        {media.search
-                            ? 'No image matches the search.'
-                            : 'No images yet.'}
+                    <p role="status" className="text-sm/6 empty:sr-only">
+                        {status}
                     </p>
-                ) : (
-                    <AnimatedList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {media.data.map((item) => (
-                            <AnimatedItem key={item.id} className="min-w-0">
-                                <MediaCard item={item} />
-                            </AnimatedItem>
-                        ))}
-                    </AnimatedList>
-                )}
+                    <Refusal title="Not uploaded" errors={errors} />
 
-                <Pagination list={media} label="Images" />
-            </div>
-        </>
+                    {media.data.length > 0 ? (
+                        <>
+                            <p
+                                id="upload-notice"
+                                className="max-w-prose text-xs/5 text-muted-foreground"
+                            >
+                                {notice}
+                            </p>
+                            <AnimatedList className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                                {media.data.map((item) => (
+                                    <AnimatedItem
+                                        key={item.id}
+                                        className="min-w-0"
+                                    >
+                                        <MediaTile item={item} />
+                                    </AnimatedItem>
+                                ))}
+                            </AnimatedList>
+                        </>
+                    ) : media.search ? (
+                        <EmptyState
+                            icon={SearchX}
+                            title="No image matches the search"
+                            action={
+                                <Button variant="outline" asChild>
+                                    <Link href={index()}>Clear search</Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={ImageUp}
+                            title="Drop images here"
+                            action={
+                                <Button
+                                    variant="outline"
+                                    disabled={uploading}
+                                    onClick={choose}
+                                >
+                                    Add your first image
+                                </Button>
+                            }
+                        >
+                            <p id="upload-notice">{notice}</p>
+                        </EmptyState>
+                    )}
+
+                    <Pagination list={media} label="Images" />
+                </div>
+            </Page>
+
+            {dragging && (
+                <Appear className="pointer-events-none absolute inset-2 z-10 rounded-lg border-2 border-dashed border-foreground bg-background/85">
+                    <p className="sticky top-1/2 py-12 text-center text-base/6 font-semibold">
+                        Drop the images to upload them
+                    </p>
+                </Appear>
+            )}
+        </div>
     );
 }
 
-function Upload({ maxBytes }: { maxBytes: number }) {
+function useUpload(maxBytes: number) {
     const [status, setStatus] = useState('');
     const [uploading, setUploading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     /** One request per file: a refused file does not stop the others, and PHP limits the size of a request. */
-    const upload = async ({ target }: ChangeEvent<HTMLInputElement>) => {
-        const files = [...(target.files ?? [])];
+    const upload = async (files: File[]) => {
         const refused: Record<string, string> = {};
         let uploaded = 0;
         let stopped = false;
 
-        target.value = '';
         setErrors({});
         setUploading(true);
 
@@ -147,161 +255,98 @@ function Upload({ maxBytes }: { maxBytes: number }) {
         setStatus(`${uploaded} of ${files.length} uploaded.`);
     };
 
-    return (
-        <div className="space-y-3 rounded-lg border p-4">
-            <Label htmlFor="files">Upload images</Label>
-            <Input
-                id="files"
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                disabled={uploading}
-                onChange={(event) => void upload(event)}
-                className="max-w-sm"
-                aria-describedby="files-hint files-errors"
-            />
-            <p id="files-hint" className="text-sm text-muted-foreground">
-                JPEG, PNG, WebP, GIF or AVIF, {size(maxBytes)} at most each.
-                Anyone with the address can see an image, with the information
-                the camera stored in it, such as the place.
-            </p>
-            <p role="status" className="text-sm">
-                {status}
-            </p>
-            <Violations
-                id="files-errors"
-                title="Not uploaded:"
-                errors={errors}
-            />
-        </div>
-    );
+    return { status, uploading, errors, upload };
 }
 
-function MediaCard({ item }: { item: MediaItem }) {
-    const [, copy] = useClipboard();
-    const field = `alt-${item.id}`;
+function MediaTile({ item }: { item: MediaItem }) {
+    const [open, setOpen] = useState(false);
 
     return (
-        <article
-            aria-label={item.name}
-            className="space-y-3 rounded-lg border p-3"
+        <DetailSheet
+            open={open}
+            onOpenChange={setOpen}
+            title={item.name}
+            description={`${item.width} × ${item.height} pixels, ${size(item.size)}`}
+            trigger={
+                <button
+                    type="button"
+                    className="group w-full rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    <img
+                        src={item.thumbnail}
+                        alt=""
+                        loading="lazy"
+                        className="aspect-[4/3] w-full rounded-lg border bg-muted object-contain transition-[border-color,box-shadow] group-hover:border-foreground/25 group-hover:shadow-raised"
+                    />
+                    <span className="mt-2 block truncate text-sm/5 font-medium">
+                        {item.name}
+                    </span>
+                    <span className="block text-xs/5 text-muted-foreground">
+                        {item.width} × {item.height}
+                    </span>
+                    {!item.alt && (
+                        <span className="block text-xs/5 text-warning">
+                            No alternative text
+                        </span>
+                    )}
+                </button>
+            }
+            footer={
+                <ConfirmDialog
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            className="text-danger hover:bg-danger-soft hover:text-danger"
+                        >
+                            Delete image
+                        </Button>
+                    }
+                    title={`Delete “${item.name}”?`}
+                    description="The file is deleted for good. An image that is in use is not deleted."
+                    confirmLabel="Delete image"
+                    form={{
+                        ...MediaController.destroy.form(item.id),
+                        onSuccess: () => setOpen(false),
+                    }}
+                />
+            }
         >
             <img
-                src={item.thumbnail}
+                src={item.src}
                 alt={item.alt ?? ''}
-                loading="lazy"
-                className="aspect-video w-full rounded-md bg-muted object-contain"
+                className="max-h-72 w-full rounded-lg border bg-muted object-contain"
             />
-            <div>
-                <h2 className="truncate text-sm font-medium" title={item.name}>
-                    {item.name}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                    {item.width} × {item.height}, {size(item.size)}
-                </p>
-            </div>
 
             <Form
                 {...MediaController.update.form(item.id)}
                 options={{ preserveScroll: true }}
-                className="grid gap-2"
+                className="space-y-3"
             >
                 {({ processing, errors }) => (
                     <>
-                        <Label htmlFor={field}>Alternative text</Label>
-                        <div className="flex gap-2">
-                            <Input
-                                id={field}
-                                name="alt"
-                                defaultValue={item.alt ?? ''}
-                                maxLength={1000}
-                                aria-invalid={Boolean(errors.alt)}
-                                aria-describedby={`${field}-error`}
-                            />
-                            <Button
-                                variant="outline"
-                                disabled={processing}
-                                aria-label={`Save the alternative text of ${item.name}`}
-                            >
-                                Save
-                            </Button>
-                        </div>
-                        <InputError
-                            id={`${field}-error`}
-                            message={errors.alt}
-                        />
+                        <FieldRow
+                            id="alt"
+                            label="Alternative text"
+                            hint="What the image shows, for people who cannot see it. A page can say something else."
+                            error={errors.alt}
+                        >
+                            {(control) => (
+                                <Textarea
+                                    {...control}
+                                    name="alt"
+                                    rows={3}
+                                    maxLength={1000}
+                                    defaultValue={item.alt ?? ''}
+                                />
+                            )}
+                        </FieldRow>
+                        <Button disabled={processing}>Save</Button>
                     </>
                 )}
             </Form>
 
-            <div className="flex flex-wrap gap-2">
-                <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Copy path of ${item.name}`}
-                    onClick={async () => {
-                        if (await copy(item.src)) {
-                            toast.success('Path copied.');
-                        } else {
-                            // The clipboard needs HTTPS.
-                            toast.error(`Could not copy. Path: ${item.src}`);
-                        }
-                    }}
-                >
-                    Copy path
-                </Button>
-                <DeleteMedia item={item} />
-            </div>
-        </article>
-    );
-}
-
-function DeleteMedia({ item }: { item: MediaItem }) {
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete ${item.name}`}
-                >
-                    Delete
-                </Button>
-            </DialogTrigger>
-            <DialogContent>
-                <DialogTitle className="wrap-anywhere">
-                    Delete “{item.name}”?
-                </DialogTitle>
-                <DialogDescription>
-                    The file is deleted for good. An image that is in use is not
-                    deleted.
-                </DialogDescription>
-                <Form
-                    {...MediaController.destroy.form(item.id)}
-                    options={{ preserveScroll: true }}
-                    className="space-y-4"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <Violations title="Not deleted." errors={errors} />
-                            <DialogFooter className="gap-2">
-                                <DialogClose asChild>
-                                    <Button type="button" variant="secondary">
-                                        Cancel
-                                    </Button>
-                                </DialogClose>
-                                <Button
-                                    variant="destructive"
-                                    disabled={processing}
-                                >
-                                    Delete image
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
+            <CopyField label="Path" value={item.src} />
+        </DetailSheet>
     );
 }
 

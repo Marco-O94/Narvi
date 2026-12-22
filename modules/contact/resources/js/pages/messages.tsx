@@ -1,17 +1,16 @@
-import { Form, Head } from '@inertiajs/react';
-import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { Form, Head, Link } from '@inertiajs/react';
+import { Inbox, SearchX } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataList, DataRow } from '@/components/data-list';
+import { DetailSheet } from '@/components/detail-sheet';
+import { EmptyState } from '@/components/empty-state';
+import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
-import { Badge } from '@/components/ui/badge';
+import { RelativeTime } from '@/components/relative-time';
+import { StatusBadge } from '@/components/status-badge';
+import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import type { Paginated } from '@/types';
 
 type Message = {
@@ -25,6 +24,12 @@ type Message = {
     deleteUrl: string;
 };
 
+const address = '/admin/contact/messages';
+
+/** A visitor wrote the address, and one with a "?" could add recipients. */
+const mailto = (email: string) =>
+    `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
+
 export default function Messages({
     messages,
 }: {
@@ -34,118 +39,148 @@ export default function Messages({
         <>
             <Head title="Messages" />
 
-            <div className="space-y-6 p-4">
-                <h1 className="text-xl font-semibold tracking-tight">
-                    Messages
-                </h1>
-
-                <ListSearch
-                    list={messages}
-                    label="Search by name, email or text"
+            <Page>
+                <PageHeader
+                    title="Messages"
+                    description="What visitors sent with the contact form."
                 />
 
-                {messages.data.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        {messages.search
-                            ? 'No message matches the search.'
-                            : 'No messages yet. They come from pages with the “Contact form” block.'}
-                    </p>
-                ) : (
-                    <AnimatedList className="divide-y rounded-lg border">
-                        {messages.data.map((message) => (
-                            <AnimatedItem
-                                key={message.id}
-                                className="space-y-3 p-4"
-                            >
-                                <div>
-                                    <h2 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                                        {message.name}
-                                        {!message.read && <Badge>Unread</Badge>}
-                                    </h2>
-                                    <p className="text-sm wrap-anywhere text-muted-foreground">
-                                        {message.email},{' '}
-                                        <time dateTime={message.receivedAt}>
-                                            {new Date(
-                                                message.receivedAt,
-                                            ).toLocaleString()}
-                                        </time>
-                                    </p>
-                                </div>
-                                <p className="text-sm wrap-anywhere whitespace-pre-line">
-                                    {message.message}
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    {!message.read && (
-                                        <Form
-                                            action={message.readUrl}
-                                            method="put"
-                                            options={{ preserveScroll: true }}
-                                        >
-                                            {({ processing }) => (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    disabled={processing}
-                                                    aria-label={`Mark as read: the message of ${message.name}`}
-                                                >
-                                                    Mark as read
-                                                </Button>
-                                            )}
-                                        </Form>
-                                    )}
-                                    <DeleteMessage message={message} />
-                                </div>
-                            </AnimatedItem>
-                        ))}
-                    </AnimatedList>
-                )}
+                <div className="space-y-4">
+                    <Toolbar>
+                        <ListSearch
+                            list={messages}
+                            label="Search by name, email or text"
+                        />
+                    </Toolbar>
 
-                <Pagination list={messages} label="Messages" />
-            </div>
+                    {messages.data.length > 0 ? (
+                        <DataList>
+                            {messages.data.map((message) => (
+                                <MessageRow
+                                    key={message.id}
+                                    message={message}
+                                />
+                            ))}
+                        </DataList>
+                    ) : messages.search ? (
+                        <EmptyState
+                            icon={SearchX}
+                            title="No message matches the search"
+                            action={
+                                <Button variant="outline" asChild>
+                                    <Link href={address}>Clear search</Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <EmptyState icon={Inbox} title="No messages yet">
+                            They come from pages with the Contact form block.
+                        </EmptyState>
+                    )}
+
+                    <Pagination list={messages} label="Messages" />
+                </div>
+            </Page>
         </>
     );
 }
 
-function DeleteMessage({ message }: { message: Message }) {
+function MessageRow({ message }: { message: Message }) {
+    const [open, setOpen] = useState(false);
+
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete the message of ${message.name}`}
-                >
-                    Delete
-                </Button>
-            </DialogTrigger>
-            <DialogContent>
-                <DialogTitle className="wrap-anywhere">
-                    Delete the message of {message.name}?
-                </DialogTitle>
-                <DialogDescription>It is deleted for good.</DialogDescription>
-                <Form
-                    action={message.deleteUrl}
-                    method="delete"
-                    options={{ preserveScroll: true }}
-                >
-                    {({ processing }) => (
-                        <DialogFooter className="gap-2">
-                            <DialogClose asChild>
-                                <Button type="button" variant="secondary">
-                                    Cancel
-                                </Button>
-                            </DialogClose>
-                            <Button variant="destructive" disabled={processing}>
-                                Delete message
+        <DataRow
+            title={
+                <DetailSheet
+                    open={open}
+                    onOpenChange={setOpen}
+                    title={message.name}
+                    description={
+                        <>
+                            {message.email}
+                            <br />
+                            <time dateTime={message.receivedAt}>
+                                {new Date(message.receivedAt).toLocaleString(
+                                    'en',
+                                    { dateStyle: 'long', timeStyle: 'short' },
+                                )}
+                            </time>
+                        </>
+                    }
+                    trigger={
+                        <button
+                            type="button"
+                            className={message.read ? '' : 'font-semibold'}
+                        >
+                            {message.name}
+                        </button>
+                    }
+                    footer={
+                        <>
+                            <Button asChild>
+                                <a href={mailto(message.email)}>
+                                    Reply by email
+                                </a>
                             </Button>
-                        </DialogFooter>
+                            {!message.read && (
+                                <Form
+                                    action={message.readUrl}
+                                    method="put"
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Mark as read
+                                        </Button>
+                                    )}
+                                </Form>
+                            )}
+                            <div className="ml-auto">
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button
+                                            variant="ghost"
+                                            className="text-danger hover:bg-danger-soft hover:text-danger"
+                                        >
+                                            Delete
+                                        </Button>
+                                    }
+                                    title={`Delete the message of ${message.name}?`}
+                                    description="It is deleted for good."
+                                    confirmLabel="Delete message"
+                                    form={{
+                                        action: message.deleteUrl,
+                                        method: 'delete',
+                                        onSuccess: () => setOpen(false),
+                                    }}
+                                />
+                            </div>
+                        </>
+                    }
+                >
+                    <p className="max-w-prose text-sm/6 wrap-anywhere whitespace-pre-line">
+                        {message.message}
+                    </p>
+                </DetailSheet>
+            }
+            meta={message.message}
+            actions={
+                <span className="pointer-events-none flex items-center gap-3 text-sm text-muted-foreground">
+                    {!message.read && (
+                        <StatusBadge tone="warning">Unread</StatusBadge>
                     )}
-                </Form>
-            </DialogContent>
-        </Dialog>
+                    <span className="max-sm:hidden">
+                        <RelativeTime date={message.receivedAt} />
+                    </span>
+                </span>
+            }
+        />
     );
 }
 
 Messages.layout = {
-    breadcrumbs: [{ title: 'Messages', href: '/admin/contact/messages' }],
+    breadcrumbs: [{ title: 'Messages', href: address }],
 };

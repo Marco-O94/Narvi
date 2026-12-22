@@ -1,23 +1,19 @@
 import { Head } from '@inertiajs/react';
 import AppearanceTabs from '@/components/appearance-tabs';
-import Heading from '@/components/heading';
-import { edit as editAppearance } from '@/routes/appearance';
+import { SectionCard } from '@/components/section-card';
+import { edit } from '@/routes/profile';
 
 export default function Appearance() {
     return (
         <>
-            <Head title="Appearance settings" />
+            <Head title="Appearance" />
 
-            <h1 className="sr-only">Appearance settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Appearance settings"
-                    description="Update the appearance settings for your account"
-                />
+            <SectionCard
+                title="Theme"
+                description="Applies to this browser. System follows the setting of your device."
+            >
                 <AppearanceTabs />
-            </div>
+            </SectionCard>
         </>
     );
 }
@@ -25,8 +21,8 @@ export default function Appearance() {
 Appearance.layout = {
     breadcrumbs: [
         {
-            title: 'Appearance settings',
-            href: editAppearance(),
+            title: 'Your account',
+            href: edit(),
         },
     ],
 };

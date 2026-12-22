@@ -27,6 +27,28 @@
         "children": []
     },
     {
+        "id": "words",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow",
+            "background": "muted"
+        },
+        "children": [
+            {
+                "id": "words-quote",
+                "type": "core/quote",
+                "version": 1,
+                "props": {
+                    "text": "Put here what a customer said about you, in their own words.",
+                    "author": "Name of the customer",
+                    "role": "What they do, and where"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
         "id": "action",
         "type": "core/call-to-action",
         "version": 1,

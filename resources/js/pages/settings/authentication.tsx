@@ -1,9 +1,15 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import AuthenticationController from '@/actions/App/Http/Controllers/Settings/AuthenticationController';
-import Heading from '@/components/heading';
+import { CopyField } from '@/components/copy-field';
+import { DataList, DataRow } from '@/components/data-list';
+import { DetailSheet } from '@/components/detail-sheet';
+import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
+import { Page, PageHeader } from '@/components/page';
 import PasswordInput from '@/components/password-input';
 import ProviderIcon from '@/components/provider-icon';
+import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -27,125 +33,173 @@ export default function Authentication({
 }) {
     return (
         <>
-            <Head title="Authentication settings" />
+            <Head title="Sign-in" />
 
-            <h1 className="sr-only">Authentication settings</h1>
+            <Page>
+                <PageHeader
+                    title="Sign-in"
+                    description="Let people log in with an account they already have elsewhere. Only email addresses from the domains you allow get in, and a new address gets an account the first time."
+                />
 
-            <Heading
-                variant="small"
-                title="Sign-in providers"
-                description="Let people sign in with an external account. Only email addresses from the allowed domains get in, and a new address gets an account on first sign-in."
-            />
-
-            {providers.map((provider) => (
-                <ProviderForm key={provider.driver} provider={provider} />
-            ))}
+                <div className="max-w-5xl">
+                    <DataList>
+                        {providers.map((provider) => (
+                            <ProviderRow
+                                key={provider.driver}
+                                provider={provider}
+                            />
+                        ))}
+                    </DataList>
+                </div>
+            </Page>
         </>
     );
 }
 
-function ProviderForm({ provider }: { provider: Provider }) {
-    const id = (field: string) => `${provider.driver}-${field}`;
+function ProviderRow({ provider }: { provider: Provider }) {
+    const [open, setOpen] = useState(false);
+    const isSetUp = provider.clientId !== null;
 
+    return (
+        <DataRow
+            leading={<ProviderIcon driver={provider.driver} />}
+            title={
+                <span className="flex items-center gap-2">
+                    {provider.label}
+                    <StatusBadge
+                        tone={provider.enabled ? 'positive' : 'neutral'}
+                    >
+                        {provider.enabled ? 'On' : 'Off'}
+                    </StatusBadge>
+                </span>
+            }
+            meta={
+                isSetUp
+                    ? provider.allowedDomains.length > 0
+                        ? `For ${provider.allowedDomains.join(', ')}`
+                        : 'No domain is allowed yet'
+                    : 'Not set up'
+            }
+            actions={
+                <DetailSheet
+                    open={open}
+                    onOpenChange={setOpen}
+                    title={`Log in with ${provider.label}`}
+                    description={`Register this site as an application at ${provider.label}, then copy here what it gives you.`}
+                    trigger={
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`${isSetUp ? 'Edit' : 'Set up'} ${provider.label}`}
+                        >
+                            {isSetUp ? 'Edit' : 'Set up'}
+                        </Button>
+                    }
+                >
+                    <ProviderForm
+                        provider={provider}
+                        onSaved={() => setOpen(false)}
+                    />
+                </DetailSheet>
+            }
+        />
+    );
+}
+
+/** In the order of the work: first what the provider asks for, then what it gives. */
+function ProviderForm({
+    provider,
+    onSaved,
+}: {
+    provider: Provider;
+    onSaved: () => void;
+}) {
     return (
         <Form
             {...AuthenticationController.update.form(provider.driver)}
             options={{ preserveScroll: true }}
-            resetOnSuccess={['client_secret']}
-            className="space-y-5 rounded-lg border p-5"
+            onSuccess={onSaved}
+            className="space-y-5"
         >
             {({ processing, errors }) => (
                 <>
-                    <h2 className="flex items-center gap-2 font-medium">
-                        <ProviderIcon driver={provider.driver} />
-                        {provider.label}
-                    </h2>
+                    <CopyField
+                        label="Callback address"
+                        value={provider.callbackUrl}
+                    />
 
-                    <div className="grid gap-2">
-                        <Label htmlFor={id('callback')}>Callback URL</Label>
-                        <Input
-                            id={id('callback')}
-                            value={provider.callbackUrl}
-                            readOnly
-                            aria-describedby={id('callback-hint')}
-                        />
-                        <p
-                            id={id('callback-hint')}
-                            className="text-sm text-muted-foreground"
-                        >
-                            Register this address as the redirect URI in{' '}
-                            {provider.label}.
-                        </p>
-                    </div>
+                    <FieldRow
+                        id="client_id"
+                        label="Client ID"
+                        error={errors.client_id}
+                    >
+                        {(control) => (
+                            <Input
+                                {...control}
+                                name="client_id"
+                                defaultValue={provider.clientId ?? ''}
+                                autoComplete="off"
+                            />
+                        )}
+                    </FieldRow>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor={id('client_id')}>Client ID</Label>
-                        <Input
-                            id={id('client_id')}
-                            name="client_id"
-                            defaultValue={provider.clientId ?? ''}
-                            autoComplete="off"
-                        />
-                        <InputError message={errors.client_id} />
-                    </div>
+                    <FieldRow
+                        id="client_secret"
+                        label="Client secret"
+                        hint={
+                            provider.hasSecret
+                                ? 'Saved. Leave it empty to keep it.'
+                                : undefined
+                        }
+                        error={errors.client_secret}
+                    >
+                        {(control) => (
+                            <PasswordInput
+                                {...control}
+                                name="client_secret"
+                                autoComplete="off"
+                            />
+                        )}
+                    </FieldRow>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor={id('client_secret')}>
-                            Client secret
-                        </Label>
-                        <PasswordInput
-                            id={id('client_secret')}
-                            name="client_secret"
-                            autoComplete="off"
-                            placeholder={
-                                provider.hasSecret
-                                    ? 'Saved. Leave empty to keep it.'
-                                    : undefined
-                            }
-                        />
-                        <InputError message={errors.client_secret} />
-                    </div>
+                    <FieldRow
+                        id="allowed_domains"
+                        label="Allowed email domains"
+                        hint="Such as example.com, example.org. Subdomains are not included."
+                        error={
+                            errors.allowed_domains ??
+                            Object.entries(errors).find(([key]) =>
+                                key.startsWith('allowed_domains.'),
+                            )?.[1]
+                        }
+                    >
+                        {(control) => (
+                            <Input
+                                {...control}
+                                name="allowed_domains"
+                                defaultValue={provider.allowedDomains.join(
+                                    ', ',
+                                )}
+                                autoComplete="off"
+                            />
+                        )}
+                    </FieldRow>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor={id('allowed_domains')}>
-                            Allowed email domains
-                        </Label>
-                        <Input
-                            id={id('allowed_domains')}
-                            name="allowed_domains"
-                            defaultValue={provider.allowedDomains.join(', ')}
-                            placeholder="example.com, example.org"
-                            autoComplete="off"
-                            aria-describedby={id('allowed_domains-hint')}
-                        />
-                        <p
-                            id={id('allowed_domains-hint')}
-                            className="text-sm text-muted-foreground"
-                        >
-                            Separated by commas. Subdomains are not included.
-                        </p>
-                        <InputError
-                            message={
-                                errors.allowed_domains ??
-                                Object.entries(errors).find(([key]) =>
-                                    key.startsWith('allowed_domains.'),
-                                )?.[1]
-                            }
-                        />
+                    <div className="space-y-2">
+                        <div className="flex items-start gap-3">
+                            <Checkbox
+                                id="enabled"
+                                name="enabled"
+                                defaultChecked={provider.enabled}
+                                className="mt-0.5"
+                            />
+                            <Label htmlFor="enabled">
+                                Show “Continue with {provider.label}” on the
+                                login page
+                            </Label>
+                        </div>
+                        <InputError message={errors.enabled} />
                     </div>
-
-                    <div className="flex items-center gap-3">
-                        <Checkbox
-                            id={id('enabled')}
-                            name="enabled"
-                            defaultChecked={provider.enabled}
-                        />
-                        <Label htmlFor={id('enabled')}>
-                            Show “Continue with {provider.label}” on the login
-                            page
-                        </Label>
-                    </div>
-                    <InputError message={errors.enabled} />
 
                     <Button disabled={processing}>Save</Button>
                 </>
@@ -157,7 +211,7 @@ function ProviderForm({ provider }: { provider: Provider }) {
 Authentication.layout = {
     breadcrumbs: [
         {
-            title: 'Authentication settings',
+            title: 'Sign-in',
             href: edit(),
         },
     ],

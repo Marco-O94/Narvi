@@ -1,19 +1,19 @@
 [
     {
-        "name": "minimal",
-        "props": {
-            "src": "/images/example.svg",
-            "alt": "Two carpenters planing an oak board"
-        }
-    },
-    {
         "name": "caption",
         "props": {
             "src": "/images/example.svg?w=1200",
             "alt": "A round oak table set for four",
             "caption": "The Langa table, 2025.",
-            "aspect": "landscape",
+            "aspect": "wide",
             "rounded": "md"
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "src": "/images/example.svg",
+            "alt": "A round oak table with two chairs under a lamp"
         }
     },
     {
@@ -30,7 +30,7 @@
         "props": {
             "src": "/images/example.svg",
             "alt": "",
-            "aspect": "wide",
+            "aspect": "landscape",
             "rounded": "none"
         }
     },

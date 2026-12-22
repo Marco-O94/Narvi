@@ -1,9 +1,5 @@
 [
     {
-        "name": "minimal",
-        "props": { "label": "Book a visit", "href": "/contact" }
-    },
-    {
         "name": "primary-large",
         "props": {
             "label": "See our prices",
@@ -11,6 +7,13 @@
             "variant": "primary",
             "size": "lg",
             "newTab": false
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "label": "Book a visit",
+            "href": "/contact"
         }
     },
     {

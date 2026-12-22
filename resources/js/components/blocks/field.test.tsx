@@ -134,6 +134,42 @@ test('a list shows its default and can be emptied', () => {
     expect(editor.value()).toEqual({ tags: [] });
 });
 
+test('an item with fields shows its text and is closed, and a new one is open', () => {
+    const editor = edit(
+        {
+            links: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    required: ['label'],
+                    properties: { label: { type: 'string', maxLength: 20 } },
+                },
+            },
+        },
+        { links: [{ label: 'About' }] },
+    );
+    expect(editor.container.querySelector('input')).toBeNull();
+
+    editor.click('About');
+    expect(editor.container.querySelector('input')!.value).toBe('About');
+
+    editor.click('About');
+    editor.click(' Add item');
+    expect(editor.container.querySelectorAll('input')).toHaveLength(1);
+    expect(editor.container.querySelector('input')!.value).toBe('');
+});
+
+test('the names of HTML are said in plain words, and an address has one line', () => {
+    const editor = edit({
+        buttonHref: { type: 'string', pattern: '^/[a-z]*$' },
+        text: { type: 'string', pattern: '\\S' },
+    });
+
+    expect(editor.container.textContent).toContain('Button link');
+    expect(editor.container.querySelectorAll('input')).toHaveLength(1);
+    expect(editor.container.querySelectorAll('textarea')).toHaveLength(1);
+});
+
 test('removing the last item of a list moves the focus to the button that adds one', () => {
     const editor = edit(
         { tags: { type: 'array', items: { type: 'string' }, maxItems: 1 } },
@@ -153,7 +189,7 @@ const image: Record<string, PropSchema> = {
 
 /** Open the picker and choose the image with this alternative text or name. */
 async function pick(editor: ReturnType<typeof edit>, name: string) {
-    editor.click('Choose Src from the library');
+    editor.click('Choose Image from the library');
     // The library answers in a later task.
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     act(() =>
@@ -188,7 +224,7 @@ test('an image without a sibling for its alternative text sets only itself', asy
 
 test('the picker searches and opens the other pages of the library', async () => {
     const editor = edit({ src: image.src });
-    editor.click('Choose Src from the library');
+    editor.click('Choose Image from the library');
     const settle = () =>
         act(() => new Promise((resolve) => setTimeout(resolve)));
     await settle();

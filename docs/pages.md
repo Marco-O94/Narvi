@@ -184,8 +184,10 @@ In code: `$page->delete()`, `$page->restore()` after `publicationViolations()`, 
 ## Editing pages in the admin panel
 
 Any signed-in, verified and approved user edits pages at `/admin/pages`, 50 on each screen, searched by title or path. A new page is a draft: publish it from the
-list. Saving a published page changes the public site at once. **History**, below the form, lists the last
-changes, each with a button that restores the state before it.
+editor, once its changes are saved, or from the list. Unpublish it from the list. Saving a published page changes the public site at once.
+
+The editor has three sections, with one Save for the first two: **Content**, the blocks, **Settings**, the title, the path and what search engines get, and **History**,
+the last changes, each with a button that restores the state before it. A preview of what is open, saved or not, stays beside them.
 
 The editor builds the form of a block from its `props` schema:
 

@@ -10,6 +10,7 @@ export type PropSchema = {
     maximum?: number;
     multipleOf?: number;
     maxLength?: number;
+    pattern?: string;
     format?: string;
     items?: PropSchema;
     maxItems?: number;
@@ -70,3 +71,15 @@ export function isBlank(schema: PropSchema, value: unknown): boolean {
 
     return value === undefined || value === '';
 }
+
+/** The first text an author typed, to tell apart two blocks, or two items of a list, of the same kind. */
+export const firstText = (
+    schema: PropSchema,
+    value: Props,
+): string | undefined =>
+    Object.entries(schema.properties ?? {})
+        .filter(([, property]) => !property.enum)
+        .map(([name]) => value[name])
+        .find((text) => typeof text === 'string' && text !== '') as
+        | string
+        | undefined;

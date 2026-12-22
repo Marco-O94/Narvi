@@ -2,17 +2,20 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Blocks,
     FileText,
-    FolderGit2,
+    ExternalLink,
     Globe,
     Images,
+    Inbox,
+    KeyRound,
     LayoutGrid,
     Puzzle,
+    Users,
 } from 'lucide-react';
 import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { Button } from '@/components/ui/button';
 import {
     Sidebar,
     SidebarContent,
@@ -23,50 +26,34 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { dashboard, home } from '@/routes';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
 import { edit as site } from '@/routes/admin/site';
+import { edit as signIn } from '@/routes/authentication';
+import { index as users } from '@/routes/users';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Pages',
-        href: pages(),
-        icon: FileText,
-    },
-    {
-        title: 'Media',
-        href: media(),
-        icon: Images,
-    },
-    {
-        title: 'Blocks',
-        href: blocks(),
-        icon: Blocks,
-    },
+const contentNavItems: NavItem[] = [
+    { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+    { title: 'Pages', href: pages(), icon: FileText },
+    { title: 'Media', href: media(), icon: Images },
+];
+
+const buildNavItems: NavItem[] = [
+    { title: 'Blocks', href: blocks(), icon: Blocks },
 ];
 
 const adminNavItems: NavItem[] = [
-    {
-        title: 'Site',
-        href: site(),
-        icon: Globe,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/Marco-O94/Narvi',
-        icon: FolderGit2,
-    },
+    { title: 'Site', href: site(), icon: Globe },
+    { title: 'Users', href: users(), icon: Users },
+    { title: 'Sign-in', href: signIn(), icon: KeyRound },
 ];
 
 export function AppSidebar() {
@@ -81,7 +68,7 @@ export function AppSidebar() {
 
     const moduleNavItems: NavItem[] = moduleNavigation.map((item) => ({
         ...item,
-        icon: Puzzle,
+        icon: item.href.endsWith('/messages') ? Inbox : Puzzle,
     }));
 
     return (
@@ -89,28 +76,47 @@ export function AppSidebar() {
             <nav aria-label="Admin panel" className="contents">
                 <SidebarHeader>
                     <SidebarMenu>
-                        <SidebarMenuItem>
+                        <SidebarMenuItem className="flex items-center gap-1">
                             <SidebarMenuButton size="lg" asChild>
                                 <Link href={dashboard()} prefetch>
                                     <AppLogo />
                                 </Link>
                             </SidebarMenuButton>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-muted-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                                        asChild
+                                    >
+                                        {/* Not <Link>: only a full load changes <html lang> to the language of the site. */}
+                                        <a
+                                            href={home.url()}
+                                            aria-label="View site"
+                                        >
+                                            <ExternalLink />
+                                        </a>
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>View site</TooltipContent>
+                            </Tooltip>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarHeader>
 
                 <SidebarContent>
                     <NavMain
-                        items={[
-                            ...mainNavItems,
-                            ...moduleNavItems,
-                            ...(auth.user.is_admin ? adminNavItems : []),
-                        ]}
+                        label="Content"
+                        items={[...contentNavItems, ...moduleNavItems]}
                     />
+                    <NavMain label="Build" items={buildNavItems} />
+                    {auth.user.is_admin && (
+                        <NavMain label="Administration" items={adminNavItems} />
+                    )}
                 </SidebarContent>
 
                 <SidebarFooter>
-                    <NavFooter items={footerNavItems} className="mt-auto" />
                     <NavUser />
                 </SidebarFooter>
             </nav>

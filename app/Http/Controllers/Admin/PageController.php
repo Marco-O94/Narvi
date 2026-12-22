@@ -96,6 +96,8 @@ class PageController extends Controller
 
         $page->update(['published_at' => $page->published_at ?? now()]);
 
+        // The editor stays open here too.
+        Inertia::flash('revision', $page->revision);
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':title is now public.', ['title' => $page->title])]);
 
         return back();

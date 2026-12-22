@@ -1,5 +1,90 @@
 [
     {
+        "name": "three",
+        "props": {
+            "count": 3,
+            "gap": "md"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Tables"
+                },
+                "children": [
+                    {
+                        "id": "a-text",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Round or square, for two people or for twelve."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "b",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Chairs"
+                },
+                "children": [
+                    {
+                        "id": "b-text",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Light enough to move, strong enough for every day."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Shelves"
+                },
+                "children": [
+                    {
+                        "id": "c-text",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Drawn for your wall and for your books."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "d",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Repairs"
+                },
+                "children": [
+                    {
+                        "id": "d-text",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "New life for old furniture of solid wood."
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "name": "minimal",
         "props": {}
     },
@@ -16,7 +101,7 @@
                 "version": 1,
                 "props": {
                     "src": "/images/example.svg",
-                    "alt": "Two carpenters planing an oak board"
+                    "alt": "A round oak table with two chairs under a lamp"
                 },
                 "children": []
             },
@@ -43,56 +128,11 @@
                         "type": "core/text",
                         "version": 1,
                         "props": {
-                            "text": "Open since 1987."
+                            "text": "Open since 1987. Every table is drawn, cut and finished in the same room, by the same four people."
                         },
                         "children": []
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "name": "three",
-        "props": {
-            "count": 3,
-            "gap": "md"
-        },
-        "children": [
-            {
-                "id": "a",
-                "type": "core/text",
-                "version": 1,
-                "props": {
-                    "text": "Tables"
-                },
-                "children": []
-            },
-            {
-                "id": "b",
-                "type": "core/text",
-                "version": 1,
-                "props": {
-                    "text": "Chairs"
-                },
-                "children": []
-            },
-            {
-                "id": "c",
-                "type": "core/text",
-                "version": 1,
-                "props": {
-                    "text": "Shelves"
-                },
-                "children": []
-            },
-            {
-                "id": "d",
-                "type": "core/text",
-                "version": 1,
-                "props": {
-                    "text": "Repairs"
-                },
-                "children": []
             }
         ]
     },

@@ -1,18 +1,18 @@
 import { own } from '@/lib/own';
 
 const sizes = {
-    1: 'text-4xl font-semibold tracking-tight sm:text-5xl',
-    2: 'text-3xl font-semibold tracking-tight',
-    3: 'text-2xl font-semibold',
-    4: 'text-xl font-semibold',
-    5: 'text-lg font-semibold',
-    6: 'text-base font-semibold',
+    1: 'max-w-[20ch] text-4xl/[1.1] tracking-[-0.03em] @2xl:text-5xl/[1.08] @5xl:text-6xl/[1.05]',
+    2: 'max-w-[28ch] text-3xl/[1.15] tracking-tight @5xl:text-4xl/[1.15]',
+    3: 'text-xl/7',
+    4: 'text-lg/7',
+    5: 'text-base/6',
+    6: 'text-base/6',
 };
 
 const aligns = {
     start: 'text-start',
-    center: 'text-center',
-    end: 'text-end',
+    center: 'mx-auto text-center',
+    end: 'ms-auto text-end',
 };
 
 type Props = {
@@ -26,7 +26,7 @@ export default function Heading({ text, level, align = 'start' }: Props) {
 
     return (
         <Tag
-            className={`text-balance wrap-break-word ${own(sizes, level)} ${own(aligns, align)}`}
+            className={`w-full font-semibold text-balance wrap-break-word not-first:mt-6 ${own(sizes, level)} ${own(aligns, align)}`}
         >
             {text}
         </Tag>

@@ -1,0 +1,131 @@
+import { Form } from '@inertiajs/react';
+import { useRef, useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Violations } from '@/components/violations';
+
+/** The button in use, or the one of the menu whose item is in use: the item is gone when the dialog closes. */
+const opener = () => {
+    const menu = document.activeElement
+        ?.closest('[role="menu"]')
+        ?.getAttribute('aria-labelledby');
+
+    return menu
+        ? document.getElementById(menu)
+        : (document.activeElement as HTMLElement | null);
+};
+
+const explained = (
+    { revision, ...others }: Record<string, string>,
+    hint: string | undefined,
+) =>
+    revision
+        ? { revision: [revision, hint].filter(Boolean).join(' '), ...others }
+        : others;
+
+/**
+ * Asks before it sends a form. Give it a trigger, or open and onOpenChange when a RowMenu opens it: then render it
+ * outside the menu, which takes its items with it when it closes.
+ */
+export function ConfirmDialog({
+    trigger,
+    open,
+    onOpenChange,
+    title,
+    description,
+    confirmLabel,
+    form,
+    tone = 'danger',
+    data,
+    conflictHint,
+    children,
+}: {
+    trigger?: ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    title: string;
+    description: ReactNode;
+    confirmLabel: string;
+    /** The props of the form, such as PageController.destroy.form(id). */
+    form: Omit<ComponentProps<typeof Form>, 'children' | 'transform'>;
+    tone?: 'danger' | 'default';
+    /** Sent with the form, such as the revision. */
+    data?: Record<string, string | number | boolean>;
+    /** Added to the error about the revision: what to do when something else changed it. */
+    conflictHint?: string;
+    /** Between the description and the buttons, inside the form. As a function it shows the errors itself. */
+    children?: ReactNode | ((errors: Record<string, string>) => ReactNode);
+}) {
+    const [ownOpen, setOwnOpen] = useState(false);
+    const returnTo = useRef<HTMLElement | null>(null);
+    const setOpen = onOpenChange ?? setOwnOpen;
+
+    return (
+        <Dialog open={open ?? ownOpen} onOpenChange={setOpen}>
+            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+            <DialogContent
+                onOpenAutoFocus={() => {
+                    returnTo.current = opener();
+                }}
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    returnTo.current?.focus();
+                }}
+            >
+                <DialogTitle>{title}</DialogTitle>
+                <DialogDescription>{description}</DialogDescription>
+                <Form
+                    {...form}
+                    options={{ preserveScroll: true, ...form.options }}
+                    transform={(fields) => ({ ...fields, ...data })}
+                    onSuccess={(page) => {
+                        setOpen(false);
+                        form.onSuccess?.(page);
+                    }}
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            {typeof children === 'function' ? (
+                                children(errors)
+                            ) : (
+                                <>
+                                    {children}
+                                    <Violations
+                                        errors={explained(errors, conflictHint)}
+                                    />
+                                </>
+                            )}
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    variant={
+                                        tone === 'danger'
+                                            ? 'destructive'
+                                            : 'default'
+                                    }
+                                    disabled={processing}
+                                >
+                                    {confirmLabel}
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}

@@ -1,68 +1,80 @@
 [
     {
-        "id": "intro",
+        "id": "contact",
         "type": "core/section",
         "version": 1,
         "props": {
-            "width": "narrow",
             "padding": "lg"
         },
         "children": [
             {
-                "id": "intro-title",
-                "type": "core/heading",
+                "id": "contact-row",
+                "type": "core/columns",
                 "version": 1,
                 "props": {
-                    "text": "Contact us",
-                    "level": 1
-                },
-                "children": []
-            },
-            {
-                "id": "intro-details",
-                "type": "core/card",
-                "version": 1,
-                "props": {
-                    "tone": "muted"
+                    "count": 2,
+                    "gap": "lg"
                 },
                 "children": [
                     {
-                        "id": "intro-text",
-                        "type": "core/text",
+                        "id": "intro",
+                        "type": "core/section",
                         "version": 1,
                         "props": {
-                            "text": "Write here how to reach you: email address, phone number, street address and opening hours."
+                            "padding": "none"
                         },
-                        "children": []
+                        "children": [
+                            {
+                                "id": "intro-title",
+                                "type": "core/heading",
+                                "version": 1,
+                                "props": {
+                                    "text": "Contact us",
+                                    "level": 1
+                                },
+                                "children": []
+                            },
+                            {
+                                "id": "intro-text",
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": "Write here how to reach you: email address, phone number, street address and opening hours.",
+                                    "size": "lg",
+                                    "tone": "muted"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "id": "form",
+                        "type": "core/card",
+                        "version": 1,
+                        "props": {
+                            "padding": "lg"
+                        },
+                        "children": [
+                            {
+                                "id": "form-title",
+                                "type": "core/heading",
+                                "version": 1,
+                                "props": {
+                                    "text": "Write to us",
+                                    "level": 2
+                                },
+                                "children": []
+                            },
+                            {
+                                "id": "form-fields",
+                                "type": "contact/form",
+                                "version": 1,
+                                "props": {},
+                                "children": []
+                            }
+                        ]
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "id": "form",
-        "type": "core/section",
-        "version": 1,
-        "props": {
-            "width": "narrow"
-        },
-        "children": [
-            {
-                "id": "form-title",
-                "type": "core/heading",
-                "version": 1,
-                "props": {
-                    "text": "Write to us",
-                    "level": 2
-                },
-                "children": []
-            },
-            {
-                "id": "form-fields",
-                "type": "contact/form",
-                "version": 1,
-                "props": {},
-                "children": []
             }
         ]
     },

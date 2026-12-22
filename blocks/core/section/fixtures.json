@@ -1,14 +1,20 @@
 [
-    { "name": "minimal", "props": {} },
     {
         "name": "introduction",
-        "props": { "width": "narrow", "padding": "lg", "background": "none" },
+        "props": {
+            "width": "narrow",
+            "padding": "lg",
+            "background": "none"
+        },
         "children": [
             {
                 "id": "title",
                 "type": "core/heading",
                 "version": 1,
-                "props": { "text": "Handmade furniture", "level": 1 },
+                "props": {
+                    "text": "Handmade furniture",
+                    "level": 1
+                },
                 "children": []
             },
             {
@@ -26,20 +32,34 @@
                 "id": "action",
                 "type": "core/button",
                 "version": 1,
-                "props": { "label": "Book a visit", "href": "/contact" },
+                "props": {
+                    "label": "Book a visit",
+                    "href": "/contact"
+                },
                 "children": []
             }
         ]
     },
     {
+        "name": "minimal",
+        "props": {}
+    },
+    {
         "name": "call-to-action",
-        "props": { "width": "wide", "padding": "md", "background": "primary" },
+        "props": {
+            "width": "wide",
+            "padding": "md",
+            "background": "primary"
+        },
         "children": [
             {
                 "id": "title",
                 "type": "core/heading",
                 "version": 1,
-                "props": { "text": "Come and see the workshop", "level": 2 },
+                "props": {
+                    "text": "Come and see the workshop",
+                    "level": 2
+                },
                 "children": []
             },
             {
@@ -57,7 +77,10 @@
     },
     {
         "name": "edge-to-edge-image",
-        "props": { "width": "full", "padding": "none" },
+        "props": {
+            "width": "full",
+            "padding": "none"
+        },
         "children": [
             {
                 "id": "photo",
@@ -65,7 +88,7 @@
                 "version": 1,
                 "props": {
                     "src": "/images/example.svg",
-                    "alt": "Two carpenters planing an oak board"
+                    "alt": "A round oak table with two chairs under a lamp"
                 },
                 "children": []
             }
@@ -73,13 +96,19 @@
     },
     {
         "name": "nested",
-        "props": { "padding": "sm", "background": "muted" },
+        "props": {
+            "padding": "sm",
+            "background": "muted"
+        },
         "children": [
             {
                 "id": "inner",
                 "type": "core/section",
                 "version": 1,
-                "props": { "width": "narrow", "padding": "none" },
+                "props": {
+                    "width": "narrow",
+                    "padding": "none"
+                },
                 "children": [
                     {
                         "id": "note",

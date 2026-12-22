@@ -68,6 +68,9 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
+            // Written by boost:update.
+            '.claude/skills/**',
+            'AGENTS.md',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',

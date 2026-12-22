@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAccountIsApproved;
 use App\Http\Middleware\EnsureRegistrationIsOpen;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LeaveSessionUnchanged;
 use App\Http\PanelErrorPage;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['approved' => EnsureAccountIsApproved::class]);
 
         $middleware->web(append: [
+            LeaveSessionUnchanged::class.':prefetch',
             EnsureRegistrationIsOpen::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,

@@ -38,13 +38,23 @@ export default function Video({ provider, videoId, title }: Props) {
             <button
                 type="button"
                 onClick={() => setPlaying(true)}
-                className="flex aspect-video w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md border bg-muted p-4 text-center text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
+                className="group flex aspect-video w-full cursor-pointer flex-col gap-3 rounded-lg border bg-muted p-5 text-start text-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
             >
-                <Play aria-hidden="true" className="size-12" />
-                <span className="max-w-full font-medium wrap-break-word">
-                    {title}
+                <span className="grid w-full flex-1 place-items-center">
+                    <span className="grid size-18 place-items-center rounded-full bg-primary text-primary-foreground transition-colors group-hover:bg-primary-hover">
+                        <Play
+                            aria-hidden="true"
+                            // The triangle looks centred only a little to the right.
+                            className="size-7 translate-x-0.5 fill-current"
+                        />
+                    </span>
                 </span>
-                <span className="text-sm text-current/80">{name}</span>
+                <span className="block w-full wrap-break-word">
+                    <span className="block font-medium">{title}</span>
+                    <span className="block text-sm text-current/80">
+                        {name}
+                    </span>
+                </span>
             </button>
         );
     }
@@ -58,7 +68,7 @@ export default function Video({ provider, videoId, title }: Props) {
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
             // YouTube refuses to play when it does not know which site shows the video.
             referrerPolicy="strict-origin-when-cross-origin"
-            className="aspect-video w-full rounded-md bg-muted"
+            className="aspect-video w-full rounded-lg bg-muted"
         />
     );
 }

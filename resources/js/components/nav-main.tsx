@@ -11,12 +11,13 @@ import { toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-export function NavMain({ items }: { items: NavItem[] }) {
+/** One group of the menu. */
+export function NavMain({ label, items }: { label: string; items: NavItem[] }) {
     const { isCurrentUrl } = useCurrentUrl();
 
     return (
         <SidebarGroup className="px-2 py-0">
-            <SidebarGroupLabel>Platform</SidebarGroupLabel>
+            <SidebarGroupLabel>{label}</SidebarGroupLabel>
             <SidebarMenu>
                 {items.map((item) => {
                     // The address of every section starts with that of the dashboard.
@@ -32,6 +33,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
                                 asChild
                                 isActive={isActive}
                                 tooltip={{ children: item.title }}
+                                className="relative before:absolute before:left-0 before:hidden before:h-4 before:w-[3px] before:rounded-full before:bg-primary data-[active=true]:before:block [&>svg]:text-muted-foreground data-[active=true]:[&>svg]:text-sidebar-accent-foreground"
                             >
                                 <Link
                                     href={item.href}
