@@ -53,10 +53,13 @@ class MediaController extends Controller
         $mimeType = (string) $file->getMimeType();
         [$width, $height] = $file->dimensions() ?? throw new RuntimeException('Could not read the dimensions of a validated image.');
 
-        $path = $file->storeAs('media', Str::random(40).'.'.Media::EXTENSIONS[$mimeType], 'public');
+        $path = 'media/'.Str::random(40).'.'.Media::EXTENSIONS[$mimeType];
 
-        if ($path === false) {
-            throw ValidationException::withMessages(['file' => 'The image could not be stored. Check that storage/app/public is writable.']);
+        if ($file->storeAs('', $path, 'public') === false) {
+            // A disk that fills up keeps the part that was written.
+            Storage::disk('public')->delete($path);
+
+            throw ValidationException::withMessages(['file' => 'The image could not be stored. Check that storage/app/public is writable and that the disk is not full.']);
         }
 
         try {

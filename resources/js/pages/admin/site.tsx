@@ -69,7 +69,9 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
         }));
         form.submit(SiteController.update(), {
             preserveScroll: true,
-            onSuccess: ({ flash }) => setRevision(flash.revision as number),
+            // Another tab may have taken the answer: without a revision every later save would be refused.
+            onSuccess: ({ flash }) =>
+                setRevision((current) => (flash.revision as number) ?? current),
             onError: (errors) => {
                 header.report(errors);
                 footer.report(errors);

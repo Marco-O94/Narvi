@@ -114,7 +114,7 @@ Each call over HTTP of a tool that writes, dry runs and refused calls included, 
 `target` holds the `id` and `path` of a page, the `type` of a block, or the names of the `settings` sent. The log never
 holds a token, or the content of a page or a setting. Each call is one line: a line break in a value is written as `\n`.
 
-**No line, no write.** When the log cannot be written, a call that would write is refused with the rule `internal` and nothing changes. Calls that only read, dry runs and calls that the
+**No line, no write.** When the log cannot be written, or its disk has less than 1 MB left, a call that would write is refused with the rule `internal` and nothing changes. Calls that only read, dry runs and calls that the
 scope does not allow go on, because they write nothing. The log of the application, or the one of PHP, holds the error, and `narvi:doctor` finds the usual cause.
 
 The server first checks that it can open the file, then runs the tool and writes the line in one transaction of the database. Two cases are left. The files of a block are not in

@@ -15,7 +15,7 @@
                 "type": "core/image",
                 "version": 1,
                 "props": {
-                    "src": "/images/workshop.jpg",
+                    "src": "/images/example.svg",
                     "alt": "Two carpenters planing an oak board"
                 },
                 "children": []

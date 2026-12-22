@@ -17,7 +17,8 @@ const modules = [
     [/^class-variance-authority$/, /^(cva|cx)$/, 'cva and cx'],
     // The sidebar writes a cookie and listens to the window.
     [
-        /^@\/components\/ui\/(?!sidebar$)[\w-]+$/,
+        // Lowercase only: "Sidebar" is the same file on macOS.
+        /^@\/components\/ui\/(?!sidebar$)[a-z-]+$/,
         /^[A-Z]|Variants$/,
         'the components and their variants',
     ],
@@ -37,9 +38,12 @@ const globals = new Set(
 /** The others could copy an object or hand out what is inside a component. */
 const globalMembers = /^(Object\.(entries|hasOwn|keys|values)|JSON\.parse)$/;
 
-/** Names that lead from any value to Function, change an object, or lead from an element to the page. */
+/**
+ * Names that lead from any value to Function, change an object, or lead from an element to the page. React writes to an
+ * object with "then" when it renders it.
+ */
 const members =
-    /^(constructor|prototype|__\w+__|\$\$typeof|call|apply|bind|assign|define(Property|Properties)|getOwnPropert\w+|[gs]etPrototypeOf|fromEntries|dangerouslySetInnerHTML|(inner|outer)HTML|insertAdjacent\w+|ownerDocument|defaultView|content(Window|Document)|nativeEvent|_owner)$/;
+    /^(constructor|then|prototype|__\w+__|\$\$typeof|call|apply|bind|assign|define(Property|Properties)|getOwnPropert\w+|[gs]etPrototypeOf|fromEntries|dangerouslySetInnerHTML|(inner|outer)HTML|insertAdjacent\w+|ownerDocument|defaultView|content(Window|Document)|nativeEvent|_owner)$/;
 
 /** Read from an element or an icon, these are the function behind it, which could be called with props that nobody checked. */
 const componentMembers = /^(type|render)$/;
@@ -145,9 +149,12 @@ const nodes = new Set([
 const fixedUrl = /^(https:\/\/[\w.-]+([/?#]|$)|\/([\w.?#-]|$)|#|mailto:|tel:)/;
 const fixedSite = /^https:\/\/[\w.-]+\//;
 
-const addresses = /^(href|src|cite|poster|data|background|xlinkHref)$/i;
+const addresses = /^(href|src|cite|poster|data|background|xlinkHref)$/;
+/** The same attributes written in a way that React does not know, so the browser could read both: "SRC", "xlink:href". */
+const otherSpelling = /:|^(href|src|cite|poster|data|background|xlinkHref)$/i;
 const refusedProps =
-    /^(action|formAction|srcSet|imageSrcSet|srcDoc|ping|iconNode)$/i;
+    /^(action|formAction|srcSet|imageSrcSet|srcDoc|ping|attributionSrc|iconNode)$/i;
+const targets = /^_(blank|self|parent|top)$/;
 /** Handlers of the interface components that receive a value and not an event. */
 const valueHandlers = /^on(Open|Value|Checked|Pressed)Change$/;
 const eventMembers =
@@ -203,12 +210,18 @@ function check(path, program) {
         return violations;
     }
 
-    for (const { index } of file.text.matchAll(/@jsx/g)) {
+    for (const { index } of file.text.matchAll(/@jsx/gi)) {
         refuse(
             index,
             'import',
             'A comment must not choose another JSX runtime.',
         );
+    }
+
+    for (const { index } of file.text.matchAll(
+        /@ts-(ignore|nocheck|expect-error)/gi,
+    )) {
+        refuse(index, 'syntax', 'A comment must not turn off the type check.');
     }
 
     ts.forEachChild(file, visit);
@@ -311,7 +324,7 @@ function check(path, program) {
             return member(node.expression, node.name.text, budget) ?? [node];
         }
 
-        if (isCallTo(node, 'own')) {
+        if (isCallTo(node, 'own', budget)) {
             return member(node.arguments[0], undefined, budget) ?? [node];
         }
 
@@ -437,7 +450,7 @@ function check(path, program) {
 
     function element(node) {
         const { tagName: tag, attributes } = node;
-        const targets =
+        const tags =
             ts.isIdentifier(tag) && /^[a-z]/.test(tag.text)
                 ? [tag.text]
                 : values(tag);
@@ -445,7 +458,7 @@ function check(path, program) {
         let frame = false;
         let imported;
 
-        for (const target of targets) {
+        for (const target of tags) {
             const name =
                 typeof target === 'string'
                     ? target
@@ -506,8 +519,29 @@ function check(path, program) {
                     'prop',
                     `"${name}" is not allowed. Send data with BlockForm from "@/lib/block-form", and show an image with BlockImage from "@/lib/block-image".`,
                 );
+            } else if (otherSpelling.test(name) && !addresses.test(name)) {
+                refuse(
+                    at,
+                    'url',
+                    `Write "${name}" as React does: href, src, xlinkHref.`,
+                );
             } else if (!value) {
                 // <button disabled>
+            } else if (/^(form)?target$/i.test(name)) {
+                if (
+                    !values(value).every(
+                        (target) =>
+                            isNothing(target) ||
+                            (ts.isStringLiteralLike(target) &&
+                                targets.test(target.text)),
+                    )
+                ) {
+                    refuse(
+                        at,
+                        'prop',
+                        'A link opens in "_blank", "_self", "_parent" or "_top", written in the code: another name could be the one of an iframe.',
+                    );
+                }
             } else if (name === 'ref') {
                 handler(
                     at,
@@ -540,6 +574,18 @@ function check(path, program) {
             )
         ) {
             refuse(tag, 'prop', 'BlockForm needs an action.');
+        }
+
+        // Without its own, an iframe takes the one of a parent with "asChild".
+        if (
+            frame &&
+            !attributes.properties.some(
+                (attribute) =>
+                    ts.isJsxAttribute(attribute) &&
+                    attribute.name.text === 'src',
+            )
+        ) {
+            refuse(tag, 'url', 'Write the src of the iframe on its tag.');
         }
 
         for (const attribute of attributes.properties) {
@@ -659,6 +705,17 @@ function check(path, program) {
                     'global',
                     `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.`,
                 );
+            } else if (
+                node.text === 'Array' &&
+                !isCalled(node) &&
+                !(ts.isPropertyAccessExpression(parent) && isCalled(parent))
+            ) {
+                // Given away, Array.of and Array.from write to what they are called on.
+                refuse(
+                    node,
+                    'member',
+                    'Call Array or one of its functions directly: Array.from(list), new Array(3).',
+                );
             }
         } else if (
             ts.isImportSpecifier(source) &&
@@ -738,6 +795,20 @@ function check(path, program) {
             refuse(node, 'syntax', 'A function needs a body.');
         }
 
+        // With these two a name can stand for something else than TypeScript, and so these rules, think.
+        if (ts.isFunctionDeclaration(node) && node.parent !== file) {
+            refuse(
+                node,
+                'syntax',
+                'Declare the function at the top level of the file, or as a constant: const submit = () => {}.',
+            );
+        } else if (
+            ts.isVariableDeclarationList(node) &&
+            !(node.flags & ts.NodeFlags.BlockScoped)
+        ) {
+            refuse(node, 'syntax', 'Declare with const or let, not with var.');
+        }
+
         if (isName(node) && members.test(node.text)) {
             refuse(
                 node,
@@ -791,11 +862,9 @@ function check(path, program) {
             }
         } else if (isWrite(node)) {
             const target = node.left ?? node.operand;
+            const source = ts.isIdentifier(target) && declaration(target);
 
-            if (
-                !ts.isIdentifier(target) ||
-                ts.isFunctionDeclaration(declaration(target) ?? target)
-            ) {
+            if (!source || ts.isFunctionDeclaration(source)) {
                 refuse(
                     node,
                     'member',
@@ -863,10 +932,10 @@ function check(path, program) {
         );
     }
 
-    function isCallTo(node, name) {
+    function isCallTo(node, name, budget) {
         return (
             ts.isCallExpression(node) &&
-            values(node.expression).every(
+            values(node.expression, budget).every(
                 (called) =>
                     ts.isImportSpecifier(called) &&
                     (called.propertyName ?? called.name).text === name,
@@ -943,6 +1012,13 @@ function isTag(node) {
         (ts.isJsxOpeningLikeElement(node.parent) ||
             ts.isJsxClosingElement(node.parent)) &&
         node.parent.tagName === node
+    );
+}
+
+function isCalled(node) {
+    return (
+        (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent)) &&
+        node.parent.expression === node
     );
 }
 

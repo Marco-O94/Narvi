@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery;
 use Narvi\Core\Blocks\Installer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -260,6 +261,24 @@ class MediaTest extends TestCase
             ->assertSessionHasErrors(['usages/0' => 'The block "site/banner" uses this image.']);
 
         $this->assertModelExists($media);
+    }
+
+    public function test_an_upload_that_does_not_fit_on_the_disk_leaves_no_file(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $disk = Storage::disk('public');
+        $full = Mockery::mock($disk)->makePartial();
+        $full->shouldReceive('putFileAs')->once()->andReturnUsing(function (string $directory, mixed $file, string $name) use ($disk): false {
+            $disk->put(ltrim("$directory/$name", '/'), 'the part that fitted');
+
+            return false;
+        });
+        Storage::set('public', $full);
+
+        $this->upload(self::image('png'))->assertSessionHasErrors('file');
+
+        $this->assertSame([], $disk->allFiles());
+        $this->assertDatabaseEmpty('media');
     }
 
     public function test_an_upload_that_cannot_be_recorded_leaves_no_file(): void

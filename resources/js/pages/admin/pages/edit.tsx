@@ -67,7 +67,11 @@ export default function Edit({ page, history, catalogue }: Props) {
             page ? PageController.update(page.id) : PageController.store(),
             {
                 preserveScroll: true,
-                onSuccess: ({ flash }) => setRevision(flash.revision as number),
+                // Another tab may have taken the answer: without a revision every later save would be refused.
+                onSuccess: ({ flash }) =>
+                    setRevision(
+                        (current) => (flash.revision as number) ?? current,
+                    ),
                 onError: (errors) =>
                     preview.report({
                         blocks,

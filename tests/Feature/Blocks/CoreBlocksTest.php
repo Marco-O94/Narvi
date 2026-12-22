@@ -25,6 +25,17 @@ class CoreBlocksTest extends TestCase
         $this->assertSame([], $report->skipped);
     }
 
+    public function test_the_example_images_exist(): void
+    {
+        preg_match_all('~"([^"?]+\.(?:jpe?g|png|svg|webp))[?"]~', implode(array_map(file_get_contents(...), (array) glob(base_path('blocks/core/*/fixtures.json')))), $images);
+
+        $this->assertNotSame([], $images[1]);
+
+        foreach ($images[1] as $image) {
+            $this->assertFileExists(public_path($image));
+        }
+    }
+
     /** The component writes the id into the address of the player as it is. */
     #[TestWith(['aqz-KE-bpKQ', true])]
     #[TestWith(['76979871', true])]

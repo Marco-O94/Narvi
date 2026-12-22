@@ -453,6 +453,19 @@ class NarviServerTest extends TestCase
         Exceptions::assertReported(RuntimeException::class);
     }
 
+    public function test_a_failure_that_cannot_be_logged_is_a_refusal_too(): void
+    {
+        config(['logging.default' => 'single', 'logging.channels.single.path' => '/dev/null/laravel.log']);
+        $this->app->bind(BlockRegistry::class, fn () => throw new RuntimeException('Broken.'));
+        $log = ini_set('error_log', '/dev/null');
+
+        try {
+            NarviServer::tool(ListBlocks::class)->assertStructuredContentPaths(['violations.0.rule' => 'internal']);
+        } finally {
+            ini_set('error_log', (string) $log);
+        }
+    }
+
     /**
      * @return list<array{class-string<Tool>, array<string, mixed>}>
      */

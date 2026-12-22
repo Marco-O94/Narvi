@@ -6,7 +6,7 @@
             "text": "Tables, chairs and shelves that last, built to order.",
             "buttonLabel": "Book a visit",
             "buttonHref": "/contact",
-            "src": "/images/workshop.jpg",
+            "src": "/images/example.svg",
             "alt": "Two carpenters planing an oak board"
         }
     },
@@ -17,7 +17,7 @@
             "text": "A long sentence xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "buttonLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "buttonHref": "https://example.com/visit?from=home",
-            "src": "https://example.com/images/grain.jpg?w=1200",
+            "src": "/images/example.svg?w=1200",
             "alt": ""
         }
     }

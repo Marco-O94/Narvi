@@ -157,9 +157,25 @@ final readonly class Checks
             $refused = array_filter($inside, fn (string $path): bool => ! is_writable($path));
         }
 
+        $full = array_filter([storage_path('app'), storage_path('framework'), storage_path('logs')], self::diskIsFull(...));
+
+        if ($refused === [] && $full !== []) {
+            return new Check('storage', 'failed', 'The disk is full: '.implode(', ', $full).'.', 'Free some space on the disk that holds them.');
+        }
+
         return $refused === []
             ? new Check('storage', 'ok', 'The storage directories and the logs are writable by this user.')
             : new Check('storage', 'failed', 'Missing or not writable: '.implode(', ', $refused).'.', 'Create them and give them to the user that runs PHP for the web server, then run this command as that user.');
+    }
+
+    /**
+     * Less than 1 MB: not enough for a block with its lines in the logs. A host may not say how much is left.
+     */
+    public static function diskIsFull(string $directory): bool
+    {
+        $free = rescue(fn (): float|false => disk_free_space($directory), false, report: false);
+
+        return $free !== false && $free < 1024 * 1024;
     }
 
     private function database(): Check

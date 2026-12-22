@@ -49,7 +49,7 @@ extension of PHP, or with Imagick for the types that GD cannot read.
 
 The size in the header is checked before anything is decoded: over 8192 pixels on a side the image is refused. They are made
 once the upload is answered, by the same PHP process, so no queue worker is needed: about 0.3 seconds for a photo of 12 megapixels and 0.6 for the largest image on a
-recent laptop, up to 4 with Imagick. Until then a page shows the original. With PHP-FPM and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
+recent laptop, up to 4 with Imagick. Until then a page shows the original. With PHP-FPM, FrankenPHP and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
 and nothing else changes. A process killed in the middle leaves the image without copies: `narvi:media:variants` makes them.
 For a large image GD may raise `memory_limit` for that process, up to about 420 MB. If the server does not allow it, the
 image gets no copies.

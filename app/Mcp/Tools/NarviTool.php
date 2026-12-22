@@ -59,12 +59,20 @@ abstract class NarviTool extends Tool
             // Another page took the path between the checks and the write.
             return $this->refuse($this->argumentViolations($exception->errors()));
         } catch (Throwable $exception) {
-            report($exception);
+            self::reportLost($exception);
 
             return $this->refuse([
                 new Violation('server', '', 'internal', 'The server could not complete the call, and the log of the application says why. The usual causes are a database that is stopped or not migrated, and a storage directory that cannot be written.'),
             ]);
         }
+    }
+
+    /**
+     * The log of the application is often as unwritable as what failed, and then the log of PHP is what is left.
+     */
+    public static function reportLost(Throwable $exception): void
+    {
+        rescue(fn () => report($exception), fn () => error_log($exception->getMessage()), report: false);
     }
 
     /**

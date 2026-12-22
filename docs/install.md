@@ -12,7 +12,7 @@ There is no front end to deploy on its own. For a machine to develop on, start f
   then download the originals, and `narvi:install` and `narvi:doctor` report the check `images` as failed.
 - PostgreSQL. No other database works.
 - Composer.
-- Node.js 22.13 or later, only on the machine that builds the assets, and on the server only for
+- Node.js 22.22.2 or later (of version 24, 24.15 or later), only on the machine that builds the assets, runs `narvi:verify` or the tests, and on the server only for
   [server-side rendering](#server-side-rendering).
 - A web server whose root is `public/`. Never serve the directory above it: it holds `.env`.
 
@@ -22,8 +22,11 @@ There is no front end to deploy on its own. For a machine to develop on, start f
 No queue worker is needed. Run `php artisan schedule:run` every minute from cron, as the user that runs PHP for the web server:
 
 ```text
-* * * * * cd /path/to/narvi && php artisan schedule:run > /dev/null 2>&1
+* * * * * cd /path/to/narvi && /usr/bin/php artisan schedule:run > /dev/null 2>&1
 ```
+
+Write the path that `command -v php` prints: cron looks for programs in few directories, and with this line nobody sees that it did not find PHP. Run the line once by hand,
+from `cd` to `schedule:run`, to see what it says.
 
 Once a day it removes for good the pages that have been in the [trash](pages.md#the-trash) for 30 days, and from the lists the access tokens that
 expired. Without it the site works, but the trash is never emptied. Expired tokens are refused in any case.
@@ -213,7 +216,7 @@ counts calls by user. On Laravel Cloud, Forge domains and Vapor the framework tr
 
 ## Update
 
-Back up the database, `.env` and `storage/app/` first.
+[Back up](#backup-and-restore) first.
 
 ```sh
 php artisan down --render="errors::503" --retry=60
@@ -225,6 +228,7 @@ php artisan migrate --force
 php artisan narvi:media:variants   # as the user of the web server
 php artisan optimize           # optional, see Caches
 php artisan narvi:doctor
+sudo systemctl reload php8.5-fpm   # with PHP-FPM: see below
 php artisan up
 ```
 
@@ -233,11 +237,45 @@ php artisan up
 `narvi:media:variants` makes the [smaller copies](media.md#smaller-copies) of the images uploaded before they existed. It does nothing when
 none is missing.
 
-When PHP does not look for changed files (`opcache.validate_timestamps=0`), reload PHP-FPM before `up`.
+**The reload** is what makes PHP run the new code when it does not look for changed files (`opcache.validate_timestamps=0`). Without it the old
+code runs with the new assets and blocks, and nothing says so. In the default configuration of PHP it is not needed, and does no harm. The name of the service depends on the system, and the
+command needs the rights of an administrator of the server. Where there is no systemd, such as in a container, send `USR2` to the main process of PHP-FPM: `kill -USR2 <pid>`.
+With Apache and `mod_php`, reload Apache. With FrankenPHP, restart it.
 
 When the update changes a [module](modules.md) installed from outside this repository, run `php artisan narvi:modules:publish` before the build.
 
 With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer.
+
+## Backup and restore
+
+Three things hold a site: the database, `.env` with its `APP_KEY`, and `storage/app/`, with the uploaded images and the blocks installed at runtime. The rest comes from the
+repository. Keep the backup away from the server and from the public: it holds every secret of the site. To make one, as the user of the web server:
+
+```sh
+umask 077
+pg_dump --format=custom --no-owner --file=/backup/narvi.dump "postgresql://USER@HOST:PORT/DATABASE"
+tar -czf /backup/narvi-files.tar.gz .env storage/app
+git rev-parse HEAD > /backup/narvi-version
+```
+
+`pg_dump` asks for the password, or reads it from `~/.pgpass`. It must be at least as new as the server. A page saved or an image uploaded between the first two commands is in only one of them:
+run `php artisan down` before and `php artisan up` after when that matters.
+
+To restore, on a server that meets the [requirements](#requirements), with an empty database and an empty directory:
+
+```sh
+git clone https://github.com/Marco-O94/Narvi.git narvi
+cd narvi
+git checkout "$(cat /backup/narvi-version)"
+composer install --no-dev
+tar -xzf /backup/narvi-files.tar.gz        # .env and storage/app
+pg_restore --no-owner --exit-on-error --dbname="postgresql://USER@HOST:PORT/DATABASE" /backup/narvi.dump
+npm ci && npm run build                    # or copy the public/build of this version
+php artisan narvi:install --no-interaction # makes the link to the images and checks the site
+```
+
+When the address or the database changed, correct `.env` before the last two lines. Then point the web server at `public/` as in [Install](#install), and set up [cron](#requirements) again.
+Accounts, passwords, access tokens, pages, their history, images and blocks are as they were. Try it once before you need it.
 
 ## Error pages
 
@@ -315,7 +353,8 @@ By the name of the check that failed in `narvi:doctor`:
 - **`app_key`**: with no key, run `narvi:install`. When there is a key and it is not valid, restore it from a backup: it is
   never replaced for you. If `.env` has the key and the check still fails, run `php artisan config:clear`.
 - **`storage`**: create the directories it names, and give `storage/` and `bootstrap/cache/`, with all they hold, to the user of
-  the web server. It also names the directories and logs inside them that another user made.
+  the web server. It also names the directories and logs inside them that another user made. When it says
+  that the disk is full, less than 1 MB is left: free some space.
 - **`database`**: the message is the one of PostgreSQL. `Connection refused` is a wrong host or port, or a server that is
   not running. `could not find driver` is the missing extension `pdo_pgsql`. The database must exist: nothing creates it.
 - **`migrations`**: the code is newer than the database. Run `php artisan migrate --force`.

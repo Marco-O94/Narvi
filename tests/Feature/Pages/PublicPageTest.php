@@ -69,6 +69,8 @@ class PublicPageTest extends TestCase
 
         $again = $this->get('/about', ['If-None-Match' => $tag])->assertStatus(304)->assertHeader('ETag', $tag);
         $this->assertSame('', $again->getContent());
+        // As Apache gives it back when it compresses the page.
+        $this->get('/about', ['If-None-Match' => substr($tag, 0, -1).'-gzip"'])->assertStatus(304);
         $this->assertStringContainsString('X-Inertia', (string) $again->headers->get('Vary'));
 
         // The same address answers a visit of Inertia with JSON.

@@ -79,6 +79,8 @@ class PageController extends Controller
         // as the errors of a form.
         if ($request->user() === null) {
             $response->setCache(['private' => true, 'no_cache' => true, 'etag' => hash('xxh128', (string) $response->getContent())]);
+            // Apache adds "-gzip" to the tag of a page it compresses, and does not take it off again.
+            $request->headers->set('If-None-Match', preg_replace('/-(gzip|br)"/', '"', (string) $request->headers->get('If-None-Match')));
             $response->isNotModified($request);
         }
 

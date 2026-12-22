@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\Page;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
@@ -255,6 +256,28 @@ class PagesTest extends TestCase
         ]]]);
 
         $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_a_preview_does_not_take_what_a_save_left_for_the_next_screen(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->actingAs(User::factory()->create())->withCredentials();
+        $page = Page::factory()->create();
+
+        $refused = $this->put(route('admin.pages.update', $page), ['title' => 'A', 'path' => '/a', 'blocks' => 'none', 'revision' => 1])->assertRedirect();
+        $id = (string) $refused->getCookie(config('session.cookie'))?->getValue();
+        $this->withCookie(config('session.cookie'), $id);
+        DB::table('sessions')->where('id', $id)->update(['last_activity' => $before = now()->subHour()->getTimestamp()]);
+        $payload = DB::table('sessions')->where('id', $id)->value('payload');
+
+        $this->postJson(route('admin.pages.preview'), ['blocks' => []])->assertOk();
+        $this->postJson(route('admin.pages.preview'), ['blocks' => 'none'])->assertUnprocessable();
+
+        $session = DB::table('sessions')->where('id', $id)->sole();
+        $this->assertSame($payload, $session->payload);
+        $this->assertGreaterThan($before, $session->last_activity);
+
+        $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $page) => $page->has('errors.blocks'));
     }
 
     public function test_the_preview_returns_the_violations_of_invalid_blocks(): void

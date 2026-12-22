@@ -64,7 +64,7 @@ export default function PasskeyItem({ passkey, onDelete }: Props) {
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                         <Trash2 className="h-4 w-4" />
-                        <span className="sr-only">Remove</span>
+                        <span className="sr-only">Remove {passkey.name}</span>
                     </Button>
                 </DialogTrigger>
                 <DialogContent>

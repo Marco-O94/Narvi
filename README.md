@@ -18,7 +18,7 @@ The agent writes configuration, never code, and every write is validated.
 - PHP 8.5+
 - The PHP extension GD or Imagick, to make smaller copies of the images
 - PostgreSQL (pages are stored as JSONB; no other database is supported)
-- Node.js 22.13+, only to build assets or to enable server-side rendering
+- Node.js 22.22.2+, or 24.15+ of version 24, only to build assets or to enable server-side rendering
 
 ## Installing a site
 

@@ -6,6 +6,8 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 use Monolog\Handler\TestHandler;
 
+require_once __DIR__.'/disk.php';
+
 abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void

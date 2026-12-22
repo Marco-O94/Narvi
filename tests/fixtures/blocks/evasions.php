@@ -115,4 +115,33 @@ return [
     'an iframe of data' => ['url:4', '<iframe src="data:text/html,x" title="x" />'],
     'an iframe from a prop' => ['url:4', '<iframe src={safeUrl(text)} title="x" />', '', "import { safeUrl } from '@/lib/safe-url';"],
     'an svg link' => ['url:4', '<a xlinkHref={text}>x</a>'],
+
+    // Names that JavaScript and TypeScript read in a different way.
+    'a tag declared as a function and as a var' => ['syntax:3', '<Tag src={text} />', "function Tag(): any { return null; } var Tag: any = 'script';"],
+    'a function declared inside a component' => ['syntax:3', '<Tag />', 'function Tag(): any { return null; }'],
+    'a handler declared as a function and as a var' => ['syntax:3', '<button onClick={go}>x</button>', 'function go() {} var go: any = (event: any) => event.view.open(text);'],
+    'a tag declared again by a loop' => ['syntax:3', '<Tag src={text} />', "function Tag(): any { return null; } for (var Tag of ['script'] as any) {}"],
+    'a tag in a default, before the function of the same name' => ['syntax:1', '<Inner text={text} />', '', "const Tag: any = 'script'; function Inner({ text, shown = <Tag src={text} /> }: any) { function Tag(): any { return null; } return shown; }"],
+    'the type check turned off' => ['syntax:1', '<p />', '', '// @ts-nocheck'],
+    'the type check turned off for a line' => ['syntax:3', '<p />', "/* @ts-ignore */ const size: number = 'a';"],
+    'a tag that calls itself without end' => ['element:4', '<Tag />', 'const Tag: any = f()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()();', 'const f: any = () => f()();'],
+
+    // What a global or React does to an object of the file.
+    'a global replaced for the whole page' => ['member:3', '<p />', "String = ((value: any) => 'patched') as any;"],
+    'a global counted up' => ['member:3', '<p />', 'Math++;'],
+    'undefined replaced' => ['member:3', '<p />', 'undefined = text;'],
+    'a constant object changed through Array.of' => ['member:3', '<Tag title={text}>x</Tag>', "['script'].forEach(Array.of as any, function () { return tags; } as any); const Tag = own(tags, 0);", "import { own } from '@/lib/own'; const tags: any = { 0: 'p' };"],
+    'a constant object changed through Array.from' => ['member:3', '<p />', "Array.from(['script'], Array.of as any, function () { return tags; });", "const tags: any = { 0: 'p' };"],
+    'a function taken out of Array' => ['member:3', '<p />', 'const { of } = Array;'],
+    'Array under another name' => ['member:3', '<p />', 'const A = Array;'],
+    'a constant object changed by React' => ['member:3', '<div>{at}<Late /></div>', "const at: any = { then: (ok: any) => ok(text), value: 'https://a.example/' }; const Late = () => <iframe title=\"x\" src={at.value} />;"],
+
+    // Attributes that end up on another element, or that the browser reads under another name.
+    'an iframe that takes the address of its parent' => ['url:4', '<Button asChild {...{ src: safeUrl(text) }}><iframe title="x" /></Button>', '', "import { Button } from '@/components/ui/button'; import { safeUrl } from '@/lib/safe-url';"],
+    'an iframe with a second address in uppercase' => ['url:4', '<Button asChild {...{ SRC: safeUrl(text) }}><iframe title="x" src="https://a.example/" /></Button>', '', "import { Button } from '@/components/ui/button'; import { safeUrl } from '@/lib/safe-url';"],
+    'an svg link with a colon' => ['url:4', "<svg><Button asChild {...{ 'xlink:href': text }}><a><text>x</text></a></Button></svg>", '', "import { Button } from '@/components/ui/button';"],
+    'a link that opens in an iframe' => ['prop:4', '<><iframe name="f" title="x" src="https://a.example/" /><a target="f" href={safeUrl(text)}>x</a></>', '', "import { safeUrl } from '@/lib/safe-url';"],
+    'a link that opens where a prop says' => ['prop:4', '<a target={text} href="/a">x</a>'],
+    'a link that sends a request on its own' => ['prop:4', '<a href="/a" attributionsrc={text}>x</a>'],
+    'the sidebar in uppercase' => ['import:1', '<SidebarProvider />', '', "import { SidebarProvider } from '@/components/ui/Sidebar';"],
 ];

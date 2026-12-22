@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -37,6 +38,15 @@ class SecurityTest extends TestCase
                 ->where('canManageTwoFactor', true)
                 ->where('twoFactorEnabled', false),
             );
+    }
+
+    public function test_an_authenticator_app_shows_the_name_of_the_site(): void
+    {
+        Setting::query()->create(['key' => 'site.name', 'value' => 'Joinery']);
+        $user = User::factory()->create();
+        $user->forceFill(['two_factor_secret' => encrypt('SECRET')])->save();
+
+        $this->assertStringStartsWith('otpauth://totp/Joinery:', $user->twoFactorQrCodeUrl());
     }
 
     public function test_security_page_requires_password_confirmation_when_enabled()

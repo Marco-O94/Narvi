@@ -198,8 +198,23 @@ class InstallTest extends TestCase
         $this->artisan('narvi:doctor')->expectsOutputToContain('Fix: Run "npm ci"')->assertExitCode(1);
     }
 
+    public function test_a_full_disk_is_reported(): void
+    {
+        config(['testing.free_bytes' => 4096]);
+        $this->assertSame('failed', $this->report('narvi:doctor', exitCode: 1)['storage']);
+        $this->assertStringContainsString("The disk is full: $this->site/storage/app", json_decode($this->output, true)['checks'][2]['message']);
+
+        // A host that does not say how much is left.
+        config(['testing.free_bytes' => false]);
+        $this->assertSame('ok', $this->report('narvi:doctor', exitCode: 1)['storage']);
+    }
+
     public function test_what_another_user_made_in_the_storage_directories_is_reported(): void
     {
+        if (posix_geteuid() === 0) {
+            $this->markTestSkipped('Root can write everywhere.');
+        }
+
         $storage = "$this->site/storage";
         File::ensureDirectoryExists("$storage/app/public/media");
         File::ensureDirectoryExists("$storage/app/blocks/site");

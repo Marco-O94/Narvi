@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Installation\Checks;
 use App\Mcp\Administration;
 use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\DeletePage;
@@ -17,6 +18,7 @@ use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\ListRedirects;
 use App\Mcp\Tools\ListSiteRevisions;
+use App\Mcp\Tools\NarviTool;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\PurgeDeletedPage;
 use App\Mcp\Tools\RemoveBlock;
@@ -210,7 +212,7 @@ class NarviServer extends Server
                 $this->audit($tool, $request, $response);
             } catch (Throwable $exception) {
                 // Nothing was written, so nothing goes unrecorded.
-                $this->reportLost($exception);
+                NarviTool::reportLost($exception);
             }
         }
 
@@ -221,14 +223,14 @@ class NarviServer extends Server
      * A write that leaves no line in the audit log does not happen.
      *
      * shortcut: the files of a block are not part of the transaction, so a log that fails after canAudit(), such as on a disk
-     * that fills up in between, leaves the block changed. Record before and after when that matters.
+     * that fills up in between or a quota of the user, leaves the block changed. Record before and after when that matters.
      *
      * @return iterable<JsonRpcResponse>|JsonRpcResponse
      */
     private function callRecorded(Tool $tool, JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
     {
         if (! $this->canAudit()) {
-            return $this->refuseUnrecorded($request, new RuntimeException('The audit log of the MCP server cannot be opened.'));
+            return $this->refuseUnrecorded($request, new RuntimeException('The audit log of the MCP server cannot be opened, or its disk is full.'));
         }
 
         DB::beginTransaction();
@@ -280,6 +282,11 @@ class NarviServer extends Server
             }
 
             fclose($stream);
+
+            // A file opens on a full disk too, and the line would only fail once the block has changed.
+            if (Checks::diskIsFull(dirname($file))) {
+                return false;
+            }
         }
 
         return true;
@@ -287,17 +294,9 @@ class NarviServer extends Server
 
     private function refuseUnrecorded(JsonRpcRequest $request, Throwable $exception): JsonRpcResponse
     {
-        $this->reportLost($exception);
+        NarviTool::reportLost($exception);
 
         return $this->refuse($request, self::violation('internal', 'The audit log cannot be written, so nothing was changed. The usual causes are a storage/logs directory that PHP cannot write and a full disk: "php artisan narvi:doctor" says more.'));
-    }
-
-    /**
-     * The log of the application is often as unwritable as the audit log, and then the log of PHP is what is left.
-     */
-    private function reportLost(Throwable $exception): void
-    {
-        rescue(fn () => report($exception), fn () => error_log($exception->getMessage()), report: false);
     }
 
     private static function isDryRun(JsonRpcRequest $request): bool

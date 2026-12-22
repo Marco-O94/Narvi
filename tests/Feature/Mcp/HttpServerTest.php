@@ -263,6 +263,32 @@ class HttpServerTest extends TestCase
         $this->assertSame([], $this->installedFiles());
     }
 
+    public function test_no_block_changes_while_the_disk_of_the_log_is_full(): void
+    {
+        $log = storage_path('framework/testing/mcp-full.log');
+        config(['logging.channels.mcp' => ['driver' => 'single', 'path' => $log]]);
+        $token = User::factory()->admin()->create()->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken;
+        $files = self::composite('site/title');
+        $install = ['name' => 'install_block', 'arguments' => ['block' => json_decode($files['block.json']), 'fixtures' => json_decode($files['fixtures.json'])]];
+        $remove = ['name' => 'remove_block', 'arguments' => ['type' => 'site/title']];
+
+        try {
+            config(['testing.free_bytes' => 4096]);
+            $this->rpc($token, 'tools/call', $install)->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
+            $this->assertSame([], $this->installedFiles());
+
+            config(['testing.free_bytes' => null]);
+            $this->rpc($token, 'tools/call', $install)->assertJsonPath('result.structuredContent.ok', true);
+            $this->assertNotSame([], $installed = $this->installedFiles());
+
+            config(['testing.free_bytes' => 4096]);
+            $this->rpc($token, 'tools/call', $remove)->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
+            $this->assertSame($installed, $this->installedFiles());
+        } finally {
+            File::delete($log);
+        }
+    }
+
     public function test_the_calls_of_a_user_are_limited_across_tokens(): void
     {
         $user = User::factory()->create();

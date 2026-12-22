@@ -5,11 +5,12 @@ use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PagePreviewController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Middleware\LeaveSessionUnchanged;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admin.')->group(function () {
-    Route::post('pages/preview', PagePreviewController::class)->name('pages.preview');
+    Route::post('pages/preview', PagePreviewController::class)->middleware(LeaveSessionUnchanged::class)->name('pages.preview');
 
     Route::whereNumber('page')->group(function () {
         Route::resource('pages', PageController::class)->except('show');

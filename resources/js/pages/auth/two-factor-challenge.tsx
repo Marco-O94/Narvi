@@ -1,6 +1,6 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import { store } from '@/routes/two-factor/login';
 export default function TwoFactorChallenge() {
     const [showRecoveryInput, setShowRecoveryInput] = useState<boolean>(false);
     const [code, setCode] = useState<string>('');
+    const field = useRef<HTMLInputElement>(null);
 
     const authConfigContent = useMemo<{
         title: string;
@@ -58,6 +59,10 @@ export default function TwoFactorChallenge() {
                     {...store.form()}
                     className="space-y-4"
                     resetOnError
+                    onError={() => {
+                        setCode('');
+                        field.current?.focus();
+                    }}
                     resetOnSuccess={!showRecoveryInput}
                 >
                     {({ errors, processing, clearErrors }) => (
@@ -80,12 +85,12 @@ export default function TwoFactorChallenge() {
                                 <div className="flex flex-col items-center justify-center space-y-3 text-center">
                                     <div className="flex w-full items-center justify-center">
                                         <InputOTP
+                                            ref={field}
                                             name="code"
                                             aria-label="Authentication code"
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
                                             onChange={(value) => setCode(value)}
-                                            disabled={processing}
                                             pattern={REGEXP_ONLY_DIGITS}
                                             autoFocus
                                         >

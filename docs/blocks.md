@@ -250,15 +250,15 @@ export default function Heading({ text, level = 2 }: Props) {
 `resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
 component may use, and refuses the rest:
 
-| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `own` and `safeUrl` of their modules in `@/lib/`. With `import type`, any type of these modules                           |
-| `syntax`  | Functions, constants, conditions, loops and JSX. No `import()`, classes, `this`, `async` or `declare`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                                                                                       |
-| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                               |
-| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
-| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                            |
-| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `BlockForm` is written as in [Sending data](#sending-data)                              |
-| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second                                                                                                                                                                                                                                 |
+| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `own` and `safeUrl` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                                                                    |
+| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
+| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
+| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
+| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                     |
+| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                              |
+| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                          |
 
 `safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
 Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong.
@@ -291,16 +291,36 @@ expression. When they cannot tell where a tag, a handler, an address or a spread
 ### What this does not guarantee
 
 This is static analysis of code that enters through the repository. **It is not a sandbox**: once built, a component runs with the
-same rights as the rest of the page. The rules were tested against the evasions in `tests/fixtures/blocks/evasions.php`, and one
-that nobody thought of may exist. A primitive still needs a reviewer, who must look at:
+same rights as the rest of the page.
+
+What the rules do guarantee is about the text of one `index.tsx`: it holds only the syntax, the globals, the imports and the elements of the
+table above, and none of the members and attributes that they refuse by name. Each tag, handler and spread was followed to a value that is
+written in the file, and each address to one or to `safeUrl`. Every
+evasion in `tests/fixtures/blocks/evasions.php` is refused. That the component is therefore harmless is a conclusion, and rests on
+what the rules cannot see:
+
+- **What others do with it.** React, Radix, the other packages and the browser receive the objects and the attributes that the rules accept. That
+  `asChild` moves an attribute to another element, or that React writes to an object with `then`, is known only because somebody
+  looked. An upgrade can add another case.
+- **What a value is when it runs.** The rules follow names and texts. A type such as `any` can hide the rest from `tsc` too.
+- **What is new.** Members, attributes and addresses that do harm are listed by name. A new one of the language, of React or of the
+  browser is accepted until it is added. Imports, globals, elements and syntax are the other way round: only what is listed is accepted.
+- **How the build reads the file.** The rules use the TypeScript compiler, and the build uses another one. Where the two are known to
+  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused.
+
+So a primitive still needs a reviewer, who must look at:
 
 - every change outside `index.tsx`: the rules trust `@/components/ui/*`, `@/lib/*`, the npm packages, and the rules themselves;
 - the sites written in the code, above all of an `<iframe>`, which can show and track anything, and the `action` of a `BlockForm`
   with the route behind it;
-- CSS: `className` and `style` can load a file from another site with `url(...)`, cover the page, or hide text;
+- CSS: `className` and `style` can load a file from another site with `url(...)`, cover the page, or hide text. So can the attributes of SVG that
+  take a `url(...)`, such as `fill`, `mask`, `filter` and `clipPath`, also with a text from a prop;
+- the attributes of an `<iframe>` that say what it may do, such as `allow` and `sandbox`;
 - the `pattern` of the props that hold addresses: `safeUrl` and `BlockImage` accept every `https://` site;
 - what the block says and asks for: a field for a password passes every rule;
-- code that never ends or is slow after a click: only the first render is run.
+- code that never ends or is slow after a click: only the first render is run;
+- what differs between the server and the browser, such as `Date` and `Math.random()`: with server-side rendering React reports it, and the
+  rules do not.
 
 ## Showing an image
 

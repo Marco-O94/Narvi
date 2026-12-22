@@ -3,17 +3,21 @@ import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, test, vi } from 'vite-plus/test';
+import type { Root } from 'react-dom/client';
+import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { components } from '@/blocks/components';
 import { RenderBlock } from '@/blocks/render';
 import { AppSidebar } from '@/components/app-sidebar';
+import InputError from '@/components/input-error';
+import PasskeyItem from '@/components/passkey-item';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
+import { Button } from '@/components/ui/button';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import Trash from '@/pages/admin/pages/trash';
 import TwoFactorChallenge from '@/pages/auth/two-factor-challenge';
 
-const { listeners } = vi.hoisted(() => {
+const { listeners, form } = vi.hoisted(() => {
     // Read when use-mobile.tsx is imported: a phone.
     vi.stubGlobal('matchMedia', () => ({
         matches: true,
@@ -33,7 +37,10 @@ const { listeners } = vi.hoisted(() => {
     // Asked for by input-otp, and missing in jsdom.
     document.elementFromPoint = () => null;
 
-    return { listeners: {} as Record<string, () => void> };
+    return {
+        listeners: {} as Record<string, () => void>,
+        form: { processing: false, onError: () => {} },
+    };
 });
 
 vi.mock('@inertiajs/react', () => ({
@@ -43,12 +50,21 @@ vi.mock('@inertiajs/react', () => ({
     ),
     Form: ({
         children,
+        onError = () => {},
     }: {
         children: ReactNode | ((slot: object) => ReactNode);
-    }) =>
-        typeof children === 'function'
-            ? children({ processing: false, errors: {}, clearErrors: () => {} })
-            : children,
+        onError?: () => void;
+    }) => {
+        form.onError = onError;
+
+        return typeof children === 'function'
+            ? children({
+                  processing: form.processing,
+                  errors: {},
+                  clearErrors: () => {},
+              })
+            : children;
+    },
     router: {
         on: (name: string, listener: () => void) => {
             listeners[name] = listener;
@@ -66,12 +82,22 @@ vi.mock('@inertiajs/react', () => ({
     }),
 }));
 
+const roots: Root[] = [];
+
 function show(element: ReactElement) {
     const container = document.body.appendChild(document.createElement('div'));
-    act(() => createRoot(container).render(element));
+    const root = createRoot(container);
+    roots.push(root);
+    act(() => root.render(element));
 
     return container;
 }
+
+// input-otp has a timer, which would run on after jsdom is gone.
+afterEach(() => {
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
+    document.body.replaceChildren();
+});
 
 const press = (selector: string) =>
     act(() => document.querySelector<HTMLElement>(selector)!.click());
@@ -135,6 +161,9 @@ test('the QR code keeps its colours in dark mode, and the field after it has a n
     );
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelector('[style*="invert"]')).toBeNull();
+    expect(dialog.querySelector('[role="img"]')!.ariaLabel).toBe(
+        'QR code of the setup key',
+    );
 
     act(() =>
         [...dialog.querySelectorAll('button')]
@@ -145,6 +174,124 @@ test('the QR code keeps its colours in dark mode, and the field after it has a n
         'Authentication code',
     );
     await settle();
+});
+
+const type = (input: HTMLInputElement, value: string) =>
+    act(() => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            'value',
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+test('after a wrong code the field is empty and has the focus, so the right one can be typed', async () => {
+    const setup = (
+        <TwoFactorSetupModal
+            isOpen
+            onClose={() => {}}
+            requiresConfirmation
+            twoFactorEnabled={false}
+            qrCodeSvg="<svg></svg>"
+            manualSetupKey="KEY"
+            clearSetupData={() => {}}
+            fetchSetupData={() => Promise.resolve()}
+            errors={[]}
+        />
+    );
+    // Off while it sends, the field would lose the focus.
+    form.processing = true;
+
+    for (const element of [<TwoFactorChallenge />, setup]) {
+        show(element);
+
+        if (element === setup) {
+            act(() =>
+                [...document.querySelectorAll('button')]
+                    .find(({ textContent }) => textContent === 'Continue')!
+                    .click(),
+            );
+        }
+
+        const field = document.querySelector<HTMLInputElement>(
+            '[aria-label="Authentication code"]',
+        )!;
+        expect(field.disabled).toBe(false);
+        type(field, '111111');
+        expect(field.value).toBe('111111');
+
+        act(() => field.blur());
+        act(() => form.onError());
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+
+        await settle();
+        act(() => roots.pop()!.unmount());
+    }
+
+    form.processing = false;
+});
+
+test('the button that removes a passkey says which one', () => {
+    const container = show(
+        <PasskeyItem
+            passkey={{
+                id: 1,
+                name: 'Laptop',
+                authenticator: null,
+                created_at_diff: 'today',
+                last_used_at_diff: null,
+            }}
+            onDelete={() => {}}
+        />,
+    );
+
+    expect(container.querySelector('button')!.textContent).toBe(
+        'Remove Laptop',
+    );
+});
+
+test('an error that no field names as its description is read out', () => {
+    const container = show(
+        <>
+            <InputError message="Alone" />
+            <InputError id="title-error" message="Of a field" />
+            <InputError />
+        </>,
+    );
+
+    expect(
+        [...container.querySelectorAll('[role="alert"]')].map(
+            ({ textContent }) => textContent,
+        ),
+    ).toEqual(['Alone']);
+});
+
+test('a button that is off keeps the focus and does nothing', () => {
+    const sent = vi.fn((event: { preventDefault: () => void }) =>
+        event.preventDefault(),
+    );
+    const pressed = vi.fn();
+    const button = (disabled: boolean) => (
+        <form onSubmit={sent}>
+            <Button disabled={disabled} onClick={pressed}>
+                Publish
+            </Button>
+        </form>
+    );
+    const container = show(button(true));
+    const element = container.querySelector('button')!;
+
+    expect(element.disabled).toBe(false);
+    expect(element.ariaDisabled).toBe('true');
+    act(() => element.click());
+    expect(sent).not.toHaveBeenCalled();
+    expect(pressed).not.toHaveBeenCalled();
+
+    act(() => roots[0].render(button(false)));
+    act(() => element.click());
+    expect(sent).toHaveBeenCalledOnce();
+    expect(pressed).toHaveBeenCalledOnce();
 });
 
 test('the name of a button starts with the text on it', () => {

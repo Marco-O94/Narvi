@@ -15,7 +15,10 @@ vi.stubGlobal(
 );
 
 const sent = vi.fn();
-const state = vi.hoisted(() => ({ processing: false }));
+const state = vi.hoisted(() => ({
+    processing: false,
+    flash: {} as { revision?: number },
+}));
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -35,7 +38,13 @@ vi.mock('@inertiajs/react', () => ({
             transform: (callback: typeof transform) => {
                 transform = callback;
             },
-            submit: () => sent(transform(data)),
+            submit: (
+                _: unknown,
+                { onSuccess }: { onSuccess: (page: object) => void },
+            ) => {
+                sent(transform(data));
+                onSuccess({ flash: state.flash });
+            },
         };
     },
 }));
@@ -112,6 +121,17 @@ test('moving a published page offers to redirect its old path', () => {
         keep_redirect: true,
         revision: 3,
     });
+});
+
+test('a save is based on the last answer, also when another tab took it', () => {
+    const page = open(false);
+    expect(page.save().revision).toBe(3);
+    expect(page.save().revision).toBe(3);
+
+    state.flash = { revision: 4 };
+    page.save();
+    expect(page.save().revision).toBe(4);
+    state.flash = {};
 });
 
 test('moving a draft offers nothing: visitors never saw it', () => {

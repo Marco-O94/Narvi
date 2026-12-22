@@ -75,6 +75,8 @@ function TwoFactorSetupStep({
                             <div className="z-10 flex h-full w-full items-center justify-center p-5">
                                 {qrCodeSvg ? (
                                     <div
+                                        role="img"
+                                        aria-label="QR code of the setup key"
                                         className="aspect-square w-full rounded-lg bg-white p-2 [&_svg]:size-full"
                                         dangerouslySetInnerHTML={{
                                             __html: qrCodeSvg,
@@ -153,6 +155,10 @@ function TwoFactorVerificationStep({
         <Form
             {...confirm.form()}
             onSuccess={() => onClose()}
+            onError={() => {
+                setCode('');
+                pinInputContainerRef.current?.querySelector('input')?.focus();
+            }}
             resetOnError
             resetOnSuccess
         >
@@ -174,8 +180,8 @@ function TwoFactorVerificationStep({
                                 name="code"
                                 aria-label="Authentication code"
                                 maxLength={OTP_MAX_LENGTH}
+                                value={code}
                                 onChange={setCode}
-                                disabled={processing}
                                 pattern={REGEXP_ONLY_DIGITS}
                                 autoFocus
                             >
