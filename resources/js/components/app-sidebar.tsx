@@ -6,6 +6,7 @@ import {
     Globe,
     Images,
     LayoutGrid,
+    Puzzle,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -67,7 +68,11 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { auth } = usePage().props;
+    const { auth, moduleNavigation } = usePage().props;
+    const moduleNavItems: NavItem[] = moduleNavigation.map((item) => ({
+        ...item,
+        icon: Puzzle,
+    }));
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -85,11 +90,11 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain
-                    items={
-                        auth.user.is_admin
-                            ? [...mainNavItems, ...adminNavItems]
-                            : mainNavItems
-                    }
+                    items={[
+                        ...mainNavItems,
+                        ...moduleNavItems,
+                        ...(auth.user.is_admin ? adminNavItems : []),
+                    ]}
                 />
             </SidebarContent>
 

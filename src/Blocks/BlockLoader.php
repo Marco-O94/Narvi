@@ -20,7 +20,13 @@ final class BlockLoader
 
     private const int MAX_BYTES = 262_144;
 
-    public function __construct(private readonly SchemaValidator $schemas = new SchemaValidator) {}
+    /**
+     * @param  list<string>  $reserved  the namespaces, next to "core", in which no block can be installed at runtime
+     */
+    public function __construct(
+        private readonly SchemaValidator $schemas = new SchemaValidator,
+        private readonly array $reserved = [],
+    ) {}
 
     /**
      * @param  string|null  $namespace  when given, the block's type must be in it ("core" for "core/heading")
@@ -134,8 +140,12 @@ final class BlockLoader
             $violations[] = new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind);
         }
 
-        if (str_starts_with($manifest->type, 'core/')) {
+        $namespace = strstr($manifest->type, '/', before_needle: true);
+
+        if ($namespace === 'core') {
             $violations[] = new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type);
+        } elseif (in_array($namespace, $this->reserved, true)) {
+            $violations[] = new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type);
         }
 
         return $violations;

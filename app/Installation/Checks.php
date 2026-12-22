@@ -1,0 +1,200 @@
+<?php
+
+namespace App\Installation;
+
+use App\Models\User;
+use Closure;
+use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\Finder\Finder;
+use Throwable;
+
+/**
+ * What a site needs in order to work. narvi:doctor only looks, narvi:install also repairs.
+ */
+final readonly class Checks
+{
+    public function __construct(private Migrator $migrator) {}
+
+    /**
+     * Run every check. One that needs another that did not pass is skipped.
+     *
+     * @param  array<string, Closure(): string>  $repairs  by the name of the check: called when it fails, returns what it did
+     * @return list<Check>
+     */
+    public function run(array $repairs = []): array
+    {
+        $run = fn (string $name, Closure $check): Check => $this->check($name, $check, $repairs[$name] ?? null);
+
+        $database = $run('database', $this->database(...));
+        $migrations = $database->status === 'ok'
+            ? $run('migrations', $this->migrations(...))
+            : new Check('migrations', 'skipped', 'Needs "database", which did not pass.');
+
+        return [
+            $run('php', $this->php(...)),
+            $run('app_key', $this->appKey(...)),
+            $run('storage', $this->storage(...)),
+            $database,
+            $migrations,
+            $run('storage_link', $this->storageLink(...)),
+            $run('assets', $this->assets(...)),
+            $migrations->status === 'ok'
+                ? $run('administrator', $this->administrator(...))
+                : new Check('administrator', 'skipped', 'Needs "migrations", which did not pass.'),
+        ];
+    }
+
+    /**
+     * Whether the web server can serve the uploaded files.
+     */
+    public static function storageIsLinked(): bool
+    {
+        // Not only is_dir(): a link copied from another checkout can lead to the files of that one.
+        // From the configuration, because asking the disk creates its directory.
+        return is_dir(public_path('storage'))
+            && realpath(public_path('storage')) === realpath(config('filesystems.disks.public.root'));
+    }
+
+    /**
+     * @param  Closure(): Check  $check
+     * @param  (Closure(): string)|null  $repair
+     */
+    private function check(string $name, Closure $check, ?Closure $repair): Check
+    {
+        $result = null;
+
+        try {
+            $result = $check();
+
+            if ($result->status !== 'failed' || $repair === null) {
+                return $result;
+            }
+
+            $done = $repair();
+            $result = $check();
+
+            return $result->status === 'ok' ? new Check($name, 'ok', $done) : $result;
+        } catch (Throwable $exception) {
+            return new Check($name, 'failed', match (true) {
+                $exception instanceof ValidationException => implode(' ', $exception->validator->errors()->all()),
+                // Its own message holds the values of the query, such as the hash of a password.
+                $exception instanceof QueryException => (string) $exception->getPrevious()?->getMessage(),
+                default => $exception->getMessage(),
+            }, $result->fix ?? 'Fix the error, then run the command again.');
+        }
+    }
+
+    private function php(): Check
+    {
+        $require = json_decode((string) file_get_contents(base_path('composer.json')), true)['require'];
+        $version = ltrim($require['php'], '^');
+
+        if (version_compare(PHP_VERSION, $version, '<')) {
+            return new Check('php', 'failed', 'PHP is '.PHP_VERSION.'.', "Install PHP $version or later, for the command line and for the web server.");
+        }
+
+        $missing = array_filter(
+            array_keys($require),
+            fn (int|string $package): bool => str_starts_with("$package", 'ext-') && ! extension_loaded(substr("$package", 4)),
+        );
+
+        return $missing === []
+            ? new Check('php', 'ok', 'PHP '.PHP_VERSION.' with every required extension.')
+            : new Check('php', 'failed', 'Missing PHP extensions: '.implode(', ', $missing).'.', 'Install and enable them, for the command line and for the web server.');
+    }
+
+    private function appKey(): Check
+    {
+        if (blank(config('app.key'))) {
+            return new Check('app_key', 'failed', 'APP_KEY is not set.', 'Copy .env.example to .env if there is no .env, run "php artisan config:clear", then "php artisan key:generate".');
+        }
+
+        try {
+            app('encrypter');
+        } catch (Throwable $exception) {
+            return new Check('app_key', 'failed', $exception->getMessage(), 'Restore the APP_KEY of this site. A new one makes what was encrypted with the old one unreadable.');
+        }
+
+        return new Check('app_key', 'ok', 'APP_KEY is set.');
+    }
+
+    private function storage(): Check
+    {
+        $directories = [
+            storage_path('app'),
+            storage_path('app/public'),
+            storage_path('framework/cache'),
+            storage_path('framework/sessions'),
+            storage_path('framework/views'),
+            storage_path('logs'),
+            app()->bootstrapPath('cache'),
+        ];
+
+        $refused = array_filter($directories, fn (string $directory): bool => ! is_dir($directory) || ! is_writable($directory));
+
+        if ($refused === []) {
+            // What another user, such as root, made later inside them.
+            $finder = fn (string ...$directories): Finder => Finder::create()->ignoreUnreadableDirs()->in(array_map(storage_path(...), $directories));
+            $inside = [
+                ...array_keys(iterator_to_array($finder('app', 'framework')->directories())),
+                ...array_keys(iterator_to_array($finder('logs')->files()->name('*.log'))),
+            ];
+            $refused = array_filter($inside, fn (string $path): bool => ! is_writable($path));
+        }
+
+        return $refused === []
+            ? new Check('storage', 'ok', 'The storage directories and the logs are writable by this user.')
+            : new Check('storage', 'failed', 'Missing or not writable: '.implode(', ', $refused).'.', 'Create them and give them to the user that runs PHP for the web server, then run this command as that user.');
+    }
+
+    private function database(): Check
+    {
+        $driver = DB::connection()->getDriverName();
+
+        if ($driver !== 'pgsql') {
+            return new Check('database', 'failed', "The database driver is \"$driver\".", 'Narvi needs PostgreSQL: set DB_CONNECTION=pgsql, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.');
+        }
+
+        try {
+            DB::connection()->getPdo();
+        } catch (Throwable $exception) {
+            return new Check('database', 'failed', 'PostgreSQL cannot be reached: '.$exception->getMessage(), 'Check that PostgreSQL runs, that the database exists, and DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.');
+        }
+
+        return new Check('database', 'ok', 'PostgreSQL answers.');
+    }
+
+    private function migrations(): Check
+    {
+        $files = array_keys($this->migrator->getMigrationFiles([database_path('migrations'), ...$this->migrator->paths()]));
+        $pending = count(array_diff($files, $this->migrator->repositoryExists() ? $this->migrator->getRepository()->getRan() : []));
+
+        return $pending === 0
+            ? new Check('migrations', 'ok', 'The database is up to date.')
+            : new Check('migrations', 'failed', "Migrations to run: $pending.", 'Run "php artisan migrate --force".');
+    }
+
+    private function storageLink(): Check
+    {
+        return self::storageIsLinked()
+            ? new Check('storage_link', 'ok', 'public/storage leads to the uploaded files.')
+            : new Check('storage_link', 'failed', 'public/storage does not lead to the uploaded files, so images are not shown.', 'Run "php artisan storage:link --force". If public/storage is a directory and not a link, move it away first.');
+    }
+
+    private function assets(): Check
+    {
+        return is_file(public_path('build/manifest.json'))
+            ? new Check('assets', 'ok', 'The front-end assets are built.')
+            : new Check('assets', 'failed', 'public/build/manifest.json is missing, so no page can be shown.', 'Run "npm ci" and "npm run build", or copy a public/build made elsewhere from the same version of the code.');
+    }
+
+    private function administrator(): Check
+    {
+        return User::query()->where('is_admin', true)->exists()
+            ? new Check('administrator', 'ok', 'There is an administrator.')
+            : new Check('administrator', 'failed', 'There is no administrator.', 'Run "php artisan narvi:install" with --email, --name and --password, or in a terminal to be asked for them. For an account that exists, run "php artisan narvi:admin <email>".');
+    }
+}

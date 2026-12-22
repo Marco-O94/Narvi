@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MediaUploadRequest;
+use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
 use App\Site;
@@ -114,7 +115,7 @@ class MediaController extends Controller
     private function media(): array
     {
         return [
-            'linked' => is_dir(public_path('storage')),
+            'linked' => Checks::storageIsLinked(),
             // shortcut: every image on one screen, paginate when a site has hundreds
             'media' => Media::query()->latest('id')->get()->map(fn (Media $media): array => [
                 'id' => $media->id,

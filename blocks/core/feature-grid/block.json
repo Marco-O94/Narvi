@@ -1,0 +1,156 @@
+{
+    "contract": 1,
+    "type": "core/feature-grid",
+    "version": 1,
+    "kind": "composite",
+    "title": "Feature grid",
+    "description": "A section with a title and three cards side by side, each with a short title and a sentence. Use it for three services, reasons or steps of equal weight. For another number put core/card blocks in a core/columns.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "title",
+            "firstTitle",
+            "firstText",
+            "secondTitle",
+            "secondText",
+            "thirdTitle",
+            "thirdText"
+        ],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The title of the section, at level 2, not blank. Say what the three cards have in common."
+            },
+            "firstTitle": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "The title of the first card: one to four words."
+            },
+            "firstText": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One or two sentences under the title of the first card. Keep the three about as long as each other."
+            },
+            "secondTitle": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "The title of the second card: one to four words."
+            },
+            "secondText": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One or two sentences under the title of the second card. Keep the three about as long as each other."
+            },
+            "thirdTitle": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "The title of the third card: one to four words."
+            },
+            "thirdText": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One or two sentences under the title of the third card. Keep the three about as long as each other."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {},
+        "children": [
+            {
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "title"
+                    },
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "type": "core/columns",
+                "version": 1,
+                "props": {
+                    "count": 3
+                },
+                "children": [
+                    {
+                        "type": "core/card",
+                        "version": 1,
+                        "props": {
+                            "title": {
+                                "$bind": "firstTitle"
+                            }
+                        },
+                        "children": [
+                            {
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "firstText"
+                                    }
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/card",
+                        "version": 1,
+                        "props": {
+                            "title": {
+                                "$bind": "secondTitle"
+                            }
+                        },
+                        "children": [
+                            {
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "secondText"
+                                    }
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/card",
+                        "version": 1,
+                        "props": {
+                            "title": {
+                                "$bind": "thirdTitle"
+                            }
+                        },
+                        "children": [
+                            {
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "thirdText"
+                                    }
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

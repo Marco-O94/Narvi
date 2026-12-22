@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\AuthProvider;
-use App\Models\Setting;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,6 +14,7 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Narvi\Core\Modules\AccountPolicy;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -53,7 +53,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
-            'canRegister' => Setting::registrationIsOpen(),
+            'canRegister' => app(AccountPolicy::class)->allowsRegistration(),
             'providers' => AuthProvider::query()->where('enabled', true)->get()
                 ->filter(fn (AuthProvider $provider): bool => $provider->isComplete())
                 ->map(fn (AuthProvider $provider): array => ['driver' => $provider->driver, 'label' => $provider->label()])

@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { index } from '@/routes/admin/pages';
+import { dashboard } from '@/routes';
 
 /** What "/" shows until a home page is published. */
 export default function Placeholder({
@@ -20,7 +20,7 @@ export default function Placeholder({
                 {canOpenPanel && (
                     // Not <Link>: the panel is in another language, and only a full load changes <html lang>.
                     <a
-                        href={index.url()}
+                        href={dashboard.url()}
                         className="underline underline-offset-4 hover:no-underline"
                     >
                         Open the admin panel

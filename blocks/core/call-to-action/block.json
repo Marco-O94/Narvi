@@ -1,0 +1,90 @@
+{
+    "contract": 1,
+    "type": "core/call-to-action",
+    "version": 1,
+    "kind": "composite",
+    "title": "Call to action",
+    "description": "A band in the brand colour with a title, a sentence and a button. Use it once per page, near the end, for the one thing the visitor should do next.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "title",
+            "text",
+            "buttonLabel",
+            "buttonHref"
+        ],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The title of the band, at level 2, not blank. An invitation, such as \"Come and see the workshop\"."
+            },
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One sentence that removes a doubt or says what happens next."
+            },
+            "buttonLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "Text of the button, not blank. Two to four words that say what happens, such as \"Get directions\"."
+            },
+            "buttonHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\" or bare \"#anchor\". Encode spaces as %20."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "background": "primary"
+        },
+        "children": [
+            {
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "title"
+                    },
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "text"
+                    },
+                    "size": "lg"
+                },
+                "children": []
+            },
+            {
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": {
+                        "$bind": "buttonLabel"
+                    },
+                    "href": {
+                        "$bind": "buttonHref"
+                    },
+                    "variant": "secondary",
+                    "size": "lg"
+                },
+                "children": []
+            }
+        ]
+    }
+}

@@ -25,7 +25,7 @@ say, then install them with the MCP tool `install_block` (`block` and `fixtures`
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
 2. Call it without `dry_run`. Pages can use the block at once.
 
-Skip steps 3 and 7. The type cannot be in `core` or be one that ships in `blocks/`, and every block in the tree must be
+Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module, or be one that ships in `blocks/`, and every block in the tree must be
 installed already. To change the block, install the same type again: that is refused when a stored page, or the
 header or footer of the site, would no longer be valid. `remove_block` removes it, unless it is in use. Use the repository when the block should ship with the code.
 
@@ -44,10 +44,12 @@ php artisan narvi:make:block <type> [--kind=primitive|composite] [--title=] [--d
 - It creates `<directory>/<namespace>/<name>/` with `block.json`, `fixtures.json` and, for a primitive,
   `index.tsx`. The result already passes `narvi:verify`.
 - `--json` prints `{"ok", "type", "directory", "files", "next"}`, or `{"ok": false, "error"}` with exit code 1.
-- A composite starts as a wrapper around an existing primitive in the directory, so there must be one.
+- A composite starts as a wrapper around an existing primitive in the directory, so there must be one. Replace its
+  `props`, its `tree` and its fixture: the wrapper only shows the shape.
 - It refuses to overwrite an existing block.
 - `<type>` is `namespace/name`, each part matching `[a-z][a-z0-9-]*`. Use `core` for a block shipped with
-  Narvi itself, in this repository, and `site` for a block that belongs to one site.
+  Narvi itself, in this repository, and `site` for a block that belongs to one site. The name of a module is for its
+  blocks: create one with `--directory=modules/<module>/blocks`, then run `php artisan narvi:modules:publish`.
 
 Replace the generated content in the steps below. Add no other file: the directory may not hold any.
 
@@ -179,7 +181,8 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
-- No raw HTML, `eval`, network calls, dynamic imports or browser storage.
+- No raw HTML, `eval`, network calls, dynamic imports or browser storage. A block that must send a form uses `BlockForm`
+  from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
 - Class names live in the component. Map an enum value to classes there.
 
 ### Composite example
@@ -329,7 +332,7 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | Rule        | Usual cause                                             | Fix                                                       |
 | ----------- | ------------------------------------------------------- | --------------------------------------------------------- |
 | `kind`      | The block is a primitive                                | Write a composite, or add the primitive to the repository |
-| `namespace` | The type is in `core`                                   | Use `site`                                                |
+| `namespace` | The type is in `core`, or in the namespace of a module  | Use `site`                                                |
 | `shipped`   | A block of that type ships in `blocks/`                 | Choose another type                                       |
 | `pattern`   | The type is not `namespace/name` in lowercase           | Fix the type                                              |
 | `in_use`    | A page, the header, the footer or another block uses it | Take it out of every place named, then remove it          |

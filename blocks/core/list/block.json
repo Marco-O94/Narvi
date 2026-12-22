@@ -1,0 +1,41 @@
+{
+    "contract": 1,
+    "type": "core/list",
+    "version": 1,
+    "kind": "primitive",
+    "title": "List",
+    "description": "A list of short points, one line or two each. Use it for features, inclusions or steps. For questions with answers use core/faq, and for links core/nav.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "items"
+        ],
+        "properties": {
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true,
+                "description": "The points, in order. Three to seven read best. Write them all in the same form, such as all short phrases.",
+                "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 300,
+                    "description": "One point, as plain text, not blank. No HTML or Markdown, and no dash or number at the start: the block adds the marker."
+                }
+            },
+            "style": {
+                "type": "string",
+                "enum": [
+                    "unordered",
+                    "ordered",
+                    "check"
+                ],
+                "default": "unordered",
+                "description": "The marker of each point. Use \"unordered\" (dots) for points in any order, \"ordered\" (numbers) for steps or a ranking, \"check\" (check marks) for what is included or done."
+            }
+        }
+    },
+    "children": []
+}

@@ -11,9 +11,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
+use Narvi\Core\Modules\AccountPolicy;
 
 /**
  * @property int $id
@@ -23,6 +27,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $password
  * @property bool $is_admin
  * @property Carbon|null $approved_at
+ * @property bool $needs_approval
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -31,11 +36,23 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'tokens'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected static function booted(): void
+    {
+        // Here and not where people register: a module may create accounts too.
+        // Not an arrow function: returning false would cancel the creation.
+        static::creating(function (User $user): void {
+            $user->needs_approval ??= app(AccountPolicy::class)->needsApproval();
+        });
+
+        // The table of Sanctum has no foreign key to do it.
+        static::deleted(fn (User $user) => $user->tokens()->delete());
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -49,6 +66,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'approved_at' => 'datetime',
+            'needs_approval' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
@@ -59,6 +77,36 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isApproved(): bool
     {
         return $this->approved_at !== null;
+    }
+
+    /**
+     * Give this account every right. Only a command may call it: no request may ever set these.
+     */
+    public function makeAdministrator(): void
+    {
+        $this->forceFill([
+            'is_admin' => true,
+            'approved_at' => $this->approved_at ?? $this->freshTimestamp(),
+            'email_verified_at' => $this->email_verified_at ?? $this->freshTimestamp(),
+        ])->save();
+    }
+
+    /**
+     * The access tokens as the panel lists them, newest first.
+     *
+     * @return Collection<int, array{id: int, name: string, scope: string, lastUsedAt: string|null, expiresAt: string|null, expired: bool}>
+     */
+    public function tokenList(): Collection
+    {
+        return $this->tokens->sortByDesc('id')->values()->map(fn (PersonalAccessToken $token): array => [
+            'id' => $token->id,
+            'name' => $token->name,
+            // Each scope includes the ones before it: see TokenRequest::SCOPES.
+            'scope' => (string) array_last($token->abilities),
+            'lastUsedAt' => $token->last_used_at?->diffForHumans(),
+            'expiresAt' => $token->expires_at?->toDateString(),
+            'expired' => $token->expires_at?->isPast() ?? false,
+        ]);
     }
 
     /**

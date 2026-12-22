@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -79,6 +80,17 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => 3,
             'replace_placeholders' => true,
+        ],
+
+        // Who changed what through the MCP server over HTTP. Its level does not follow LOG_LEVEL, which could silence it.
+        'mcp' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mcp.log'),
+            'level' => 'info',
+            'max_files' => 90,
+            // The default one breaks the line at each "\n" in a value, so a client could forge lines.
+            'formatter' => LineFormatter::class,
+            'formatter_with' => ['dateFormat' => 'Y-m-d H:i:s', 'ignoreEmptyContextAndExtra' => true],
         ],
 
         'slack' => [

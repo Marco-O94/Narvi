@@ -84,7 +84,7 @@ goes over a limit is reported. A text counts each time the tree of a composite r
 
 Fixing one violation can reveal another, so check again after a fix. A violation on the path of a composite may come from the tree it expands to: the message says where.
 
-`Narvi\Core\Blocks\BlockRegistry` holds the blocks, shipped and installed at runtime: `app(BlockRegistry::class)->blocks`, a list of
+`Narvi\Core\Blocks\BlockRegistry` holds the blocks, shipped, of modules and installed at runtime: `app(BlockRegistry::class)->blocks`, a list of
 `BlockDefinition` by type. A block directory that is not valid is logged and left out: when a
 block you expect is reported as `reference`, read the log, or run `php artisan narvi:verify` for one in `blocks/`.
 

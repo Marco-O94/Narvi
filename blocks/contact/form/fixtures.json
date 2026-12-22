@@ -1,0 +1,13 @@
+[
+    { "name": "default", "props": {} },
+    {
+        "name": "italian",
+        "props": {
+            "nameLabel": "Nome",
+            "emailLabel": "Indirizzo email",
+            "messageLabel": "Di cosa hai bisogno?",
+            "submitLabel": "Invia",
+            "successMessage": "Grazie. Ti rispondiamo entro due giorni lavorativi."
+        }
+    }
+]

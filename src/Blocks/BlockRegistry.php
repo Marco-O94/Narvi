@@ -33,23 +33,25 @@ final readonly class BlockRegistry
      * An invalid block is logged and left out, so it cannot take down the pages that do not use it.
      *
      * @param  string|null  $installed  a second directory, of the blocks installed at runtime
+     * @param  array<string, list<string>>  $modules  the directories of the composites of each module, by its namespace
      */
-    public static function fromDirectory(string $directory, LoggerInterface $log, ?string $installed = null): self
+    public static function fromDirectory(string $directory, LoggerInterface $log, ?string $installed = null, array $modules = []): self
     {
-        $loader = new BlockLoader;
+        $loader = new BlockLoader(reserved: array_keys($modules));
         $blocks = [];
 
         $shipped = glob($directory.'/*/*', GLOB_ONLYDIR) ?: [];
+        $fromModules = array_merge([], ...array_values($modules));
         $added = $installed === null ? [] : (glob($installed.'/*/*', GLOB_ONLYDIR) ?: []);
 
-        foreach ([...$shipped, ...$added] as $index => $path) {
+        foreach ([...$shipped, ...$fromModules, ...$added] as $index => $path) {
             $namespace = basename(dirname($path));
             $type = $namespace.'/'.basename($path);
-            $isInstalled = $index >= count($shipped);
+            $isInstalled = $index >= count($shipped) + count($fromModules);
 
             try {
                 // The directory and not the loaded block: a shipped block that is broken is not up for replacement.
-                if ($isInstalled && is_dir("$directory/$type")) {
+                if ($index >= count($shipped) && is_dir("$directory/$type")) {
                     throw new InvalidBlock($path, [new Violation(BlockLoader::MANIFEST, '/type', 'shipped', 'A block of this type ships with the code.', $type)]);
                 }
 

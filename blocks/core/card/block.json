@@ -1,0 +1,43 @@
+{
+    "contract": 1,
+    "type": "core/card",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Card",
+    "description": "A box that groups other blocks and sets them apart from what is around it. Use it for items of the same kind side by side, inside a core/columns. For a whole band of a page use core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "A short title at the top of the card, at heading level 3: use it under a level 2 heading. For another level leave it out and put a core/heading first in the children. Leave it out for no title."
+            },
+            "tone": {
+                "type": "string",
+                "enum": [
+                    "default",
+                    "muted",
+                    "primary"
+                ],
+                "default": "default",
+                "description": "Background. Use \"default\" (a border on the colour of the page) for most cards, \"muted\" for a quieter box without a border, \"primary\" (the brand colour) for at most one card of a group, to recommend it. A \"muted\" card disappears on a \"muted\" section, and a \"primary\" one on a \"primary\" section. In a \"primary\" card use core/button variant \"secondary\" or \"outline\"."
+            },
+            "padding": {
+                "type": "string",
+                "enum": [
+                    "sm",
+                    "md",
+                    "lg"
+                ],
+                "default": "md",
+                "description": "Space between the border and the content. Use \"md\" for most cards, \"sm\" for small ones, four in a row, \"lg\" for one that stands alone."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

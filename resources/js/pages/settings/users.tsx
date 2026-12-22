@@ -1,11 +1,13 @@
 import { Form, Head } from '@inertiajs/react';
 import UsersController from '@/actions/App/Http/Controllers/Settings/UsersController';
 import Heading from '@/components/heading';
+import TokenList from '@/components/token-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { index } from '@/routes/users';
+import type { Token } from '@/types/auth';
 
 type UserRow = {
     id: number;
@@ -13,14 +15,17 @@ type UserRow = {
     email: string;
     isAdmin: boolean;
     approved: boolean;
+    needsApproval: boolean;
     verified: boolean;
+    tokens: Token[];
 };
 
 export default function Users({
     registrationOpen,
     users,
 }: {
-    registrationOpen: boolean;
+    /** Null when a module decides who may register. */
+    registrationOpen: boolean | null;
     users: UserRow[];
 }) {
     return (
@@ -33,39 +38,45 @@ export default function Users({
                 <Heading
                     variant="small"
                     title="Registration"
-                    description="Anyone can create an account while registration is open. A new account cannot open the admin panel until you approve it."
+                    description={
+                        registrationOpen === null
+                            ? 'A module decides who can create an account. A new account cannot open the admin panel until you approve it.'
+                            : 'Anyone can create an account while registration is open. A new account cannot open the admin panel until you approve it.'
+                    }
                 />
 
-                <Form
-                    {...UsersController.registration.form()}
-                    options={{ preserveScroll: true }}
-                    className="flex flex-wrap items-center gap-4"
-                >
-                    {({ processing }) => (
-                        <>
-                            <div className="flex items-center gap-3">
-                                <Checkbox
-                                    id="registration-open"
-                                    name="open"
-                                    defaultChecked={registrationOpen}
-                                />
-                                <Label htmlFor="registration-open">
-                                    Allow new registrations
-                                </Label>
-                            </div>
-                            <Button disabled={processing} variant="outline">
-                                Save
-                            </Button>
-                        </>
-                    )}
-                </Form>
+                {registrationOpen !== null && (
+                    <Form
+                        {...UsersController.registration.form()}
+                        options={{ preserveScroll: true }}
+                        className="flex flex-wrap items-center gap-4"
+                    >
+                        {({ processing }) => (
+                            <>
+                                <div className="flex items-center gap-3">
+                                    <Checkbox
+                                        id="registration-open"
+                                        name="open"
+                                        defaultChecked={registrationOpen}
+                                    />
+                                    <Label htmlFor="registration-open">
+                                        Allow new registrations
+                                    </Label>
+                                </div>
+                                <Button disabled={processing} variant="outline">
+                                    Save
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                )}
             </div>
 
             <div className="space-y-6">
                 <Heading
                     variant="small"
                     title="Accounts"
-                    description="Approve an account to let it into the admin panel."
+                    description="Approve an account to let it into the admin panel. While an account is not approved, its access tokens do not work."
                 />
 
                 <ul className="divide-y rounded-lg border">
@@ -82,7 +93,9 @@ export default function Users({
                                     {user.isAdmin && <Badge>Admin</Badge>}
                                     {!user.approved && (
                                         <Badge variant="secondary">
-                                            Pending
+                                            {user.needsApproval
+                                                ? 'Pending'
+                                                : 'Not for the panel'}
                                         </Badge>
                                     )}
                                     {!user.verified && (
@@ -126,6 +139,18 @@ export default function Users({
                                         )}
                                     </Form>
                                 )}
+
+                            {user.tokens.length > 0 && (
+                                <section
+                                    className="w-full"
+                                    aria-label={`Access tokens of ${user.name}`}
+                                >
+                                    <TokenList
+                                        tokens={user.tokens}
+                                        revoke={UsersController.revokeToken}
+                                    />
+                                </section>
+                            )}
                         </li>
                     ))}
                 </ul>

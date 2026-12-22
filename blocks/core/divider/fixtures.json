@@ -1,0 +1,24 @@
+[
+    {
+        "name": "minimal",
+        "props": {}
+    },
+    {
+        "name": "small",
+        "props": {
+            "spacing": "sm"
+        }
+    },
+    {
+        "name": "medium",
+        "props": {
+            "spacing": "md"
+        }
+    },
+    {
+        "name": "large",
+        "props": {
+            "spacing": "lg"
+        }
+    }
+]

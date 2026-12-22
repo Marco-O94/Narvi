@@ -1,0 +1,41 @@
+[
+    {
+        "id": "hero",
+        "type": "core/hero",
+        "version": 1,
+        "props": {
+            "title": "Say what you do in one short sentence",
+            "text": "Then say for whom, and what makes you different. A visitor decides here whether to read on.",
+            "buttonLabel": "Contact us",
+            "buttonHref": "/contact"
+        },
+        "children": []
+    },
+    {
+        "id": "features",
+        "type": "core/feature-grid",
+        "version": 1,
+        "props": {
+            "title": "What you offer",
+            "firstTitle": "First service",
+            "firstText": "Say what the customer gets, in one or two sentences.",
+            "secondTitle": "Second service",
+            "secondText": "Name a result, not a list of what it includes.",
+            "thirdTitle": "Third service",
+            "thirdText": "Keep the three texts about as long as each other."
+        },
+        "children": []
+    },
+    {
+        "id": "action",
+        "type": "core/call-to-action",
+        "version": 1,
+        "props": {
+            "title": "Invite the visitor to take the next step",
+            "text": "Say what happens after they contact you, and how soon you answer.",
+            "buttonLabel": "Contact us",
+            "buttonHref": "/contact"
+        },
+        "children": []
+    }
+]

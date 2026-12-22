@@ -1,0 +1,110 @@
+[
+    {
+        "name": "minimal",
+        "props": {}
+    },
+    {
+        "name": "default",
+        "props": {
+            "title": "Tables",
+            "tone": "default",
+            "padding": "md"
+        },
+        "children": [
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Round or square, for two people or for twelve."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "muted-small",
+        "props": {
+            "title": "Repairs",
+            "tone": "muted",
+            "padding": "sm"
+        },
+        "children": [
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "We also repair old furniture.",
+                    "size": "sm"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "primary-large",
+        "props": {
+            "title": "Made to order",
+            "tone": "primary",
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "id": "points",
+                "type": "core/list",
+                "version": 1,
+                "props": {
+                    "items": [
+                        "A drawing before you decide",
+                        "Delivery included"
+                    ],
+                    "style": "check"
+                },
+                "children": []
+            },
+            {
+                "id": "action",
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": "Ask for a price",
+                    "href": "/contact",
+                    "variant": "secondary"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "own-heading",
+        "props": {},
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Opening hours",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Monday to Friday, from 9 to 18."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "longest-title",
+        "props": {
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+    }
+]

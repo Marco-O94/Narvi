@@ -41,7 +41,6 @@ class PagesTest extends TestCase
         Page::factory()->create(['path' => '/b', 'title' => 'B']);
         Page::factory()->draft()->create(['path' => '/a', 'title' => 'A']);
 
-        $this->get('/admin')->assertRedirect(route('admin.pages.index'));
         $this->get(route('admin.pages.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/pages/index')
             ->has('pages', 2)

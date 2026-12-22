@@ -9,8 +9,8 @@ export function StorageLinkAlert() {
             <AlertDescription>
                 <p>
                     The link from public/storage to the uploaded files is
-                    missing. Run <code>php artisan storage:link</code> on the
-                    server.
+                    missing or wrong. Run{' '}
+                    <code>php artisan storage:link --force</code> on the server.
                 </p>
             </AlertDescription>
         </Alert>

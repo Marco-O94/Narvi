@@ -38,6 +38,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
+          extensions: ctype, curl, dom, fileinfo, iconv, mbstring, openssl, pdo_pgsql, session, tokenizer, xml, zip
           tools: composer:v2
           coverage: none
 
@@ -51,8 +52,24 @@ jobs:
         env:
           PGPASSWORD: narvi
 
-      - name: Setup Application
-        run: composer setup
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Create environment file
+        run: cp .env.example .env
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # Also generates the TypeScript routes that the checks read.
+      - name: Build assets
+        run: npm run build
+
+      - name: Install the site
+        run: php artisan narvi:install --json --email=ci@example.com --name=CI --password=not-a-secret
+
+      - name: Verify blocks
+        run: php artisan narvi:verify
 
       - name: Run CI Checks
         run: composer ci:check

@@ -1,0 +1,78 @@
+[
+    {
+        "id": "intro",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow",
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "id": "intro-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "About us",
+                    "level": 1
+                },
+                "children": []
+            },
+            {
+                "id": "intro-lead",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Say who you are, where you work and since when.",
+                    "size": "lg",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "intro-story",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Tell how it started, in a few sentences.\n\nThen say what you care about in your work, with an example."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "id": "method",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow",
+            "background": "muted"
+        },
+        "children": [
+            {
+                "id": "method-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "How we work",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "method-steps",
+                "type": "core/list",
+                "version": 1,
+                "props": {
+                    "style": "ordered",
+                    "items": [
+                        "What the customer does first",
+                        "What you prepare for them",
+                        "What they receive at the end"
+                    ]
+                },
+                "children": []
+            }
+        ]
+    }
+]

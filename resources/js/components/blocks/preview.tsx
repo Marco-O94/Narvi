@@ -103,11 +103,15 @@ export function PreviewFrame({
                 'overflow-auto rounded-lg border bg-background text-foreground',
                 className,
             )}
-            // Following a link would leave the panel and lose what is not saved.
+            // Following a link or sending a form would leave the panel and lose what is not saved.
             onClickCapture={(event) => {
                 if ((event.target as Element).closest('a')) {
                     event.preventDefault();
                 }
+            }}
+            onSubmitCapture={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
             }}
         >
             {!tree?.length && (

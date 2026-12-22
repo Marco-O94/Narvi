@@ -6,12 +6,21 @@ description: Build, change, publish or delete a page of a Narvi site, or its sha
 # Build a Narvi page
 
 A page is a list of blocks, written as JSON. You never write HTML, CSS or code. Use the tools of the `narvi` MCP
-server. If you do not have them, connect it as [docs/mcp.md](../../../docs/mcp.md) says. **Do not write to the
+server. If you do not have them, connect it in one of two ways, as [docs/mcp.md](../../../docs/mcp.md) says:
+
+- **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
+- **Over HTTP**, when you only have the address: `https://<site>/mcp` with an access token, which the user creates in the
+  admin panel, under Settings, Tokens. The scope `read` only reads and validates, `write` also saves, publishes and deletes
+  pages, and `admin` also changes the header, the footer, the settings and the blocks. Never write the token in a file that
+  is committed, in a page or in your answers.
+
+**Do not write to the
 database another way: that skips the checks.**
 
 ## Build a page
 
 1. **See what exists.** Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
+   Drafts that tell you what to write come from `narvi:starter`: change them instead of adding pages.
 2. **Read the blocks you need** with `get_block`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
 3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
@@ -38,13 +47,16 @@ database another way: that skips the checks.**
     - Limits: 200 blocks in one list, 64 levels, and 5000 blocks and 1 MB of props in the page once its composites are expanded.
     - `version` is the one `list_blocks` gives.
     - Use a child only where the parent accepts its type: see `children` in `list_blocks`.
-    - The `title` of a page is not printed on it. Add one `core/heading` with level 1.
+    - The `title` of a page is not printed on it. Add one `core/heading` with level 1, unless a
+      hero opens the page: it has one.
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
       image: if none fits, ask the user to add it in the admin panel, under Media.
     - Do not repeat the header or the footer of the site: every page already shows them. See
       [below](#the-header-and-the-footer).
-    - For blocks side by side use a `core/columns` inside a `core/section`.
+    - Start from the ready-made sections: `core/hero` or `core/hero-with-image`, `core/feature-grid` and `core/call-to-action`. They
+      are sections already, so put them at the top level of the page. Use single blocks for the rest.
+    - For blocks side by side use a `core/columns` inside a `core/section`, with a `core/card` for each group.
     - Write real content. If you miss a fact, such as a price or an address, ask: do not invent it.
 
 4. **Call `validate_page`** and fix every violation, until `ok` is `true`.
@@ -98,7 +110,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 ```
 
 - `file` is `page` for the blocks of a page, `header` or `footer` for those of the site, `arguments` for the other arguments of the call, such as `/title`, or `server`
-  when the server itself failed.
+  when the server itself failed or the access token does not allow the tool.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
   block.
 - `found` is the value there, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
@@ -115,6 +127,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `exists`              | No page has that `id` or `path`. Call `list_pages`                                                                                                      |
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                      |
+| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                 |
 | `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/` can be written                                       |
 | any other, on `props` | Compare the value with the schema from `get_block`                                                                                                      |
 | any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_` |

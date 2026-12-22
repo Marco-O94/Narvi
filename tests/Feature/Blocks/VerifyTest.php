@@ -205,6 +205,48 @@ class VerifyTest extends TestCase
         $this->assertEqualsCanonicalizing(['axios', './style.css'], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
     }
 
+    public function test_a_block_sends_data_only_with_the_helper(): void
+    {
+        $component = fn (string $form): string => <<<TSX
+            import { BlockForm } from '@/lib/block-form';
+
+            type Props = { text: string; level?: 1 | 2 | 3 };
+
+            export default function Heading({ text }: Props) {
+                return $form;
+            }
+            TSX;
+
+        $this->heading($component('<BlockForm action="/contact/messages">{() => <button>{text}</button>}</BlockForm>'));
+        $this->assertSame([], $this->verify(execute: true)['violations']);
+
+        $this->heading($component('<BlockForm action="/contact/messages" className={["a", `b ${text}`].join(" ")}>{() => <button>{text}</button>}</BlockForm>'));
+        $this->assertSame([], $this->verify()['violations']);
+
+        $file = $this->path('core/heading/index.tsx');
+
+        foreach ([
+            'action="//example.com/collect"',
+            'action="/\\example.com/collect"',
+            'action="https://example.com"',
+            'action={`/${text}`}',
+            'action={text}',
+            'action="/contact/messages" {...{ action: text }}',
+            '{...{ action: text }}',
+        ] as $attributes) {
+            $this->heading($component("<BlockForm $attributes>{() => <button>{text}</button>}</BlockForm>"));
+            $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()), $attributes);
+        }
+
+        $this->heading(str_replace('{ BlockForm }', '{ BlockForm as Send }', $component('<Send action={`/${text}`}>{() => <button>{text}</button>}</Send>')));
+        $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()));
+
+        foreach (['<form action="https://example.com"><button>{text}</button></form>', '<button formAction="https://example.com">{text}</button>'] as $form) {
+            $this->heading($component($form));
+            $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()));
+        }
+    }
+
     public function test_source_rules_ignore_prose(): void
     {
         $this->heading(<<<'TSX'

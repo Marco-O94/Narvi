@@ -1,0 +1,35 @@
+[
+    {
+        "id": "header",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "padding": "sm"
+        },
+        "children": [
+            {
+                "id": "main-nav",
+                "type": "core/nav",
+                "version": 1,
+                "props": {
+                    "label": "Main",
+                    "links": [
+                        {
+                            "label": "Home",
+                            "href": "/"
+                        },
+                        {
+                            "label": "About",
+                            "href": "/about"
+                        },
+                        {
+                            "label": "Contact",
+                            "href": "/contact"
+                        }
+                    ]
+                },
+                "children": []
+            }
+        ]
+    }
+]

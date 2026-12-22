@@ -12,6 +12,7 @@ use Narvi\Core\Blocks\BlockLoader;
 use Narvi\Core\Blocks\InvalidBlock;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use RuntimeException;
 use stdClass;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -38,10 +39,10 @@ class MakeBlock extends Command
 
         TSX;
 
-    public function handle(): int
+    public function handle(Modules $modules): int
     {
         try {
-            $result = ['ok' => true, ...$this->create()];
+            $result = ['ok' => true, ...$this->create($modules)];
         } catch (Throwable $exception) {
             // Whatever goes wrong, an agent reading --json must get JSON.
             $result = ['ok' => false, 'error' => $exception->getMessage()];
@@ -66,7 +67,7 @@ class MakeBlock extends Command
     /**
      * @return array{type: string, directory: string, files: list<string>, next: list<string>}
      */
-    private function create(): array
+    private function create(Modules $modules): array
     {
         $type = (string) $this->argument('type');
         $kind = (string) $this->option('kind');
@@ -87,6 +88,10 @@ class MakeBlock extends Command
 
         if (! in_array($kind, ['primitive', 'composite'], true)) {
             throw new RuntimeException("Unknown kind \"$kind\". Use primitive or composite.");
+        }
+
+        if (realpath($root) === realpath(base_path('blocks')) && in_array(Str::before($type, '/'), $modules->names(), true)) {
+            throw new RuntimeException('That namespace belongs to a module. Create the block in the blocks/ directory of the module, or choose another namespace.');
         }
 
         [$content, $props] = $kind === 'primitive' ? $this->primitive() : $this->composite($root, $blocks);
@@ -203,7 +208,11 @@ class MakeBlock extends Command
             ? array_map(fn (string $entry): string => "$path/$entry", array_diff(scandir($path) ?: [], ['.', '..']))
             : [];
 
-        foreach (array_merge([], ...array_map($directories, $directories($root))) as $path) {
+        // The blocks of Narvi first: a block that wraps one of a module fails once the module is removed.
+        $namespaces = $directories($root);
+        usort($namespaces, fn (string $a, string $b): int => (basename($b) === 'core') <=> (basename($a) === 'core'));
+
+        foreach (array_merge([], ...array_map($directories, $namespaces)) as $path) {
             if (! is_dir($path)) {
                 continue;
             }

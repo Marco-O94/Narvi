@@ -140,6 +140,7 @@ class MediaTest extends TestCase
         $public = storage_path('public');
         File::ensureDirectoryExists($public);
         $this->app->usePublicPath($public);
+        config(['filesystems.disks.public.root' => Storage::disk('public')->path('')]);
         $this->actingAs(User::factory()->create());
 
         $this->get(route('admin.media.index'))->assertOk()->assertInertia(fn (Assert $page) => $page

@@ -11,16 +11,39 @@
         "blocks"
     ],
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "modules/*",
+            "options": {
+                "reference": "none"
+            }
+        }
+    ],
     "require": {
         "php": "^8.5",
+        "ext-ctype": "*",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-fileinfo": "*",
+        "ext-iconv": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-session": "*",
+        "ext-tokenizer": "*",
+        "ext-xml": "*",
+        "ext-zip": "*",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/chisel": "^0.1.0",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.17",
         "laravel/mcp": "^1.4",
+        "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "narvi/contact": "^0.1",
         "opis/json-schema": "^2.6"
     },
     "require-dev": {
@@ -51,13 +74,12 @@
     },
     "scripts": {
         "setup": [
+            "Composer\\Config::disableProcessTimeout",
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
-            "@php artisan key:generate",
-            "@php artisan migrate --force",
-            "@php artisan storage:link --force",
             "npm install",
-            "npm run build"
+            "npm run build",
+            "@php artisan narvi:install"
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",

@@ -1,0 +1,47 @@
+{
+    "contract": 1,
+    "type": "core/faq",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Questions and answers",
+    "description": "A list of questions, each one opening to show its answer. Use it for what visitors often ask, near the end of a page. Do not hide in it what every visitor must read, such as a price.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "items"
+        ],
+        "properties": {
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true,
+                "description": "The questions with their answers, the most asked first. Four to eight read best.",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "question",
+                        "answer"
+                    ],
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 200,
+                            "description": "The question as a visitor would ask it, ending with a question mark. It stays visible."
+                        },
+                        "answer": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 2000,
+                            "description": "The answer, as plain text, not blank. Answer in the first sentence. A line break is shown as a space. No HTML, Markdown or links."
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "children": []
+}

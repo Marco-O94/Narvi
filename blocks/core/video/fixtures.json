@@ -1,0 +1,26 @@
+[
+    {
+        "name": "youtube",
+        "props": {
+            "provider": "youtube",
+            "videoId": "aqz-KE-bpKQ",
+            "title": "Big Buck Bunny, an animated short film"
+        }
+    },
+    {
+        "name": "vimeo",
+        "props": {
+            "provider": "vimeo",
+            "videoId": "76979871",
+            "title": "The new Vimeo player"
+        }
+    },
+    {
+        "name": "longest-title",
+        "props": {
+            "provider": "vimeo",
+            "videoId": "12345678901",
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+    }
+]

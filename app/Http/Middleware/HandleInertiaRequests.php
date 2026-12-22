@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Narvi\Core\Modules\Modules;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -35,13 +37,36 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
+            'moduleNavigation' => $user?->isApproved() === true ? $this->moduleNavigation($user) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * The menu entries of the modules that this user may see.
+     *
+     * @return list<array{title: string, href: string}>
+     */
+    private function moduleNavigation(User $user): array
+    {
+        $items = [];
+
+        foreach (app(Modules::class)->navigation as $entries) {
+            foreach ($entries as $entry) {
+                if ($entry['gate'] === null || $user->can($entry['gate'])) {
+                    $items[] = ['title' => $entry['title'], 'href' => route($entry['route'], absolute: false)];
+                }
+            }
+        }
+
+        return $items;
     }
 }

@@ -66,6 +66,7 @@ export default defineConfig({
             'resources/views/mail/*',
             // Written by narvi:make:block and by agents; narvi:verify is their check.
             'blocks/**/*.json',
+            'modules/*/blocks/**/*.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

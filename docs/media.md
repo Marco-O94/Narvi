@@ -6,11 +6,7 @@ The images that pages can use. Any signed-in, verified and approved user uploads
 
 ## Setup
 
-```sh
-php artisan storage:link
-```
-
-It links `public/storage` to `storage/app/public`. `composer setup` runs it. Without the link uploads work but images
+[`php artisan narvi:install`](install.md) links `public/storage` to `storage/app/public`. Without the link uploads work but images
 are not shown, and the Media page and the picker say so.
 
 - PHP must accept the files: raise `upload_max_filesize` (2 MB by default) and `post_max_size` (8 MB by default) to

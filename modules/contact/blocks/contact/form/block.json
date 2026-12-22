@@ -1,0 +1,50 @@
+{
+    "contract": 1,
+    "type": "contact/form",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Contact form",
+    "description": "A form with the name, the email address and a message of the visitor. What is sent appears under Messages in the admin panel: no email is sent. Put it in a section, after a heading. One per page is enough.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "nameLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "default": "Name",
+                "description": "Label of the name field. Write every label in the language of the site."
+            },
+            "emailLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "default": "Email",
+                "description": "Label of the email field."
+            },
+            "messageLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "default": "Message",
+                "description": "Label of the message field. It can say what to write, such as \"What do you need?\"."
+            },
+            "submitLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "default": "Send message",
+                "description": "Text of the button. One to three words."
+            },
+            "successMessage": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "default": "Thank you. Your message was sent.",
+                "description": "Shown once the message is sent. Say when to expect an answer, if you know."
+            }
+        }
+    },
+    "children": []
+}

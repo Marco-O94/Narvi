@@ -1,0 +1,25 @@
+{
+    "contract": 1,
+    "type": "core/divider",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Divider",
+    "description": "A thin horizontal line between two blocks. Use it where the subject changes inside one section. Do not put it between two sections: their padding and background already separate them.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "spacing": {
+                "type": "string",
+                "enum": [
+                    "sm",
+                    "md",
+                    "lg"
+                ],
+                "default": "md",
+                "description": "Space above and below the line, added to that of the section. Use \"md\" in most places, \"sm\" inside a core/card, \"lg\" between long texts."
+            }
+        }
+    },
+    "children": []
+}

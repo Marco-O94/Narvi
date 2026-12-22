@@ -114,6 +114,15 @@ class MakeBlockTest extends TestCase
         $this->assertVerified(3);
     }
 
+    public function test_a_composite_wraps_a_core_block_rather_than_one_of_another_namespace(): void
+    {
+        $this->make('acme/first');
+        $this->make('core/text');
+        $this->make('site/intro', ['--kind' => 'composite']);
+
+        $this->assertSame('core/text', $this->manifest('site/intro')['tree']['type']);
+    }
+
     public function test_a_composite_needs_an_existing_block(): void
     {
         [$exit, $result] = $this->make('site/intro', ['--kind' => 'composite']);

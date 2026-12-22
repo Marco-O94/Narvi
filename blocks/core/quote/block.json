@@ -1,0 +1,36 @@
+{
+    "contract": 1,
+    "type": "core/quote",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Quote",
+    "description": "The words of someone else, with who said them. Use it for a testimonial or a quotation, only with real words. Do not use it to make your own text stand out.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "text"
+        ],
+        "properties": {
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 1000,
+                "description": "The words, exactly as they were said or written, as plain text without quotation marks around them. One to three sentences read best."
+            },
+            "author": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 100,
+                "description": "Who said it, such as \"Anna Rossi\". Leave it out only when the source is unknown or asked not to be named."
+            },
+            "role": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 100,
+                "description": "Who the author is, such as \"Owner of a restaurant in Turin\". Shown after the author, and not shown without one."
+            }
+        }
+    },
+    "children": []
+}

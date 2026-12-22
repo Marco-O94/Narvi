@@ -1,0 +1,39 @@
+{
+    "contract": 1,
+    "type": "core/video",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Video",
+    "description": "A video hosted on YouTube or Vimeo, in a 16:9 frame that fills the width. It loads from there only when the visitor plays it. You need the id of a public video that exists: ask for it, never invent one. Files and other sites are not accepted.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "provider",
+            "videoId",
+            "title"
+        ],
+        "properties": {
+            "provider": {
+                "type": "string",
+                "enum": [
+                    "youtube",
+                    "vimeo"
+                ],
+                "description": "The site that hosts the video. No other is accepted."
+            },
+            "videoId": {
+                "type": "string",
+                "pattern": "^([A-Za-z0-9_-]{11}|[0-9]{1,11})$",
+                "description": "The id alone, never an address. YouTube: the 11 characters after \"watch?v=\" or \"youtu.be/\", such as \"aqz-KE-bpKQ\". Vimeo: the number after \"vimeo.com/\", such as \"76979871\". An id of the other provider shows an error in place of the video."
+            },
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 150,
+                "description": "What the video shows, in the language of the page. It is visible in the frame until the visitor plays the video, and names the player for screen readers."
+            }
+        }
+    },
+    "children": []
+}

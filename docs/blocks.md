@@ -3,8 +3,8 @@
 A block is a directory. `Narvi\Core\Blocks\BlockLoader::load($directory, $namespace)` is the only way in:
 it returns a `BlockDefinition` or throws `InvalidBlock` with every violation found.
 
-Blocks come from two places: `blocks/`, shipped with the code, and `storage/app/blocks/`, installed at runtime. See
-[Installing blocks at runtime](#installing-blocks-at-runtime).
+Blocks come from three places: `blocks/`, shipped with the code, the package of a [module](modules.md), for its composites,
+and `storage/app/blocks/`, installed at runtime. See [Installing blocks at runtime](#installing-blocks-at-runtime).
 
 The loader is a trust boundary: an uploaded block goes through the same checks as a local one.
 The directory may hold only the files below. Anything else, and any symlink, is refused.
@@ -58,8 +58,8 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 ```
 
 - `contract` is the version of this document the block was written for. Today it is `1`.
-- `type` is `namespace/name`, lowercase. `core` is reserved for Narvi's own blocks: pass the namespace
-  a package is allowed to use as the second argument of `load()`.
+- `type` is `namespace/name`, lowercase. `core` is reserved for Narvi's own blocks, and the name of
+  an installed [module](modules.md) for the blocks of that module.
 - `version` is an integer, `1` for now. See [Version changes](#version-changes).
 - `description` is what an agent reads to choose the block. 10 to 500 characters.
 - `props` describes the block's props in a subset of JSON Schema, defined by `schemas/props.json`:
@@ -162,24 +162,25 @@ Each one says where and why:
 
 ## Slots
 
-A block has one list of children. A block with several areas (a card with a header and a body)
+A block has one list of children. A block with several areas (a panel with a header and a body)
 models each area as its own child block and restricts `children` to those types:
 
 ```json
-{ "type": "core/card", "children": ["core/card-header", "core/card-body"] }
+{ "type": "site/panel", "children": ["site/panel-header", "site/panel-body"] }
 ```
 
 ## Creating a block
 
 ```sh
-php artisan narvi:make:block core/quote --title="Quote" --description="A quotation and who said it."
+php artisan narvi:make:block site/timeline --title="Timeline" --description="Dated events, from first to last."
 php artisan narvi:make:block site/intro --kind=composite
-php artisan narvi:make:block core/quote --json     # the same result, for an agent
+php artisan narvi:make:block site/timeline --json  # the same result, for an agent
 ```
 
 It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
-wrapper around the first valid primitive in the directory, with every prop bound, so create a primitive
-first. `--directory` works on a directory other than `blocks/`.
+wrapper around the first valid primitive in the directory, one of `core` when there is one, with every prop bound, so create a primitive
+first. `--directory` works on a directory other than `blocks/`, such as `modules/contact/blocks`. In `blocks/` the namespace
+of an installed module is refused.
 
 An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
 where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
@@ -187,7 +188,7 @@ where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 
 ## Verifying blocks
 
 ```sh
-php artisan narvi:verify            # every block under blocks/
+php artisan narvi:verify            # every block under blocks/, and the composites of the modules
 php artisan narvi:verify --json     # the same report, for an agent
 php artisan narvi:verify --no-execute
 ```
@@ -198,17 +199,18 @@ with `file` relative to the project.
 
 Checks that only read files run first, on every block:
 
-| Rule               | Meaning                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| the contract rules | Everything in this document, per block.                                                                                               |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                        |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                          |
-| `version`          | An instance names a version other than the installed one.                                                                             |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                    |
-| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`. |
-| `forbidden`        | A component uses raw HTML, `eval`, network calls, dynamic imports or browser storage.                                                 |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                  |
+| Rule               | Meaning                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the contract rules | Everything in this document, per block.                                                                                                                                                                       |
+| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                                                |
+| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                                                 |
+| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                                                  |
+| `version`          | An instance names a version other than the installed one.                                                                                                                                                     |
+| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                                                                        |
+| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                                                            |
+| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`.                                                                         |
+| `forbidden`        | A component uses raw HTML, `eval`, network calls, a `<form>` of its own, a `BlockForm` whose `action` is not a plain path of the site, dynamic imports or browser storage. See [Sending data](#sending-data). |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                                                          |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -241,12 +243,46 @@ export default function Heading({ text, level = 2 }: Props) {
 }
 ```
 
-Known limits:
+## Sending data
+
+A block renders its props. It never loads data, and there is one way to send some: a form made with `BlockForm`, from
+`@/lib/block-form`. This is `contact/form`, shortened:
+
+```tsx
+import { BlockForm } from '@/lib/block-form';
+
+<BlockForm action="/contact/messages" className="space-y-4">
+    {({ processing, sent, errors }) => (
+        <>
+            <Label htmlFor={`${id}-name`}>{nameLabel}</Label>
+            <Input id={`${id}-name`} name="name" required />
+            {errors.name && <p role="alert">{errors.name}</p>}
+            <Button disabled={processing}>{submitLabel}</Button>
+            <p role="status">{sent && successMessage}</p>
+        </>
+    )}
+</BlockForm>;
+```
+
+- It sends the named fields with `POST`, protected against requests forged by other sites, without reloading the page. The
+  fields are emptied when the server accepts them, and kept when it does not.
+- `errors` holds the first message of the server for each field it refused, and `sent` says that the last try was accepted.
+- `action` is a path of this site, written in the component. Never take it from a prop: whoever edits a page would choose
+  where the data of visitors goes. `narvi:verify` accepts only the form above: `action` first, as plain text that starts with
+  one `/`, then `className` if there is one, and no other attribute, spread or alias.
+- The route belongs to a [module](modules.md), or to the site. It is public: it must validate every field, limit the rate
+  with `throttle`, and answer with `back()`. `modules/contact/src/MessageController.php` is an example.
+- `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>` and `formAction`.
+- In the previews of the admin panel a form sends nothing.
+
+## Limits of the checks
 
 - Colour contrast is not checked: it needs a real browser.
 - `types` proves the component accepts every value the schema allows. It does not prove the
   component uses every prop.
-- Rendering stops after 180 seconds in total.
+- An `<iframe>` in the first render stops the accessibility check, which cannot look inside it. Show the frame only once the
+  visitor asks for it, as `core/video` does, which also keeps the other site from tracking everyone. What appears after a click
+  is not checked: test it in `resources/js/blocks/`, as `video.test.tsx` does.
 - The checks that run components need a POSIX system.
 - The source rules match text. They catch mistakes, not a determined author: code still needs review.
 
@@ -273,7 +309,7 @@ rules are added:
 | Rule        | Meaning                                                                                                                       |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `kind`      | The block is not a composite.                                                                                                 |
-| `namespace` | The block is in the `core` namespace, or not in the one of its directory.                                                     |
+| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.       |
 | `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                               |
 | `pattern`   | The type is not `namespace/name`.                                                                                             |
 | `in_use`    | On removal only: a stored page, drafts included, the header or footer of the site, or another block uses it. `path` is where. |
@@ -288,7 +324,8 @@ rules are added:
   keep working.
 - Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows
   their previews up to 5000 blocks and 1 MB of props for the whole page, and the rest without one.
-- If a later release of the code ships a block with the type of an installed one, the shipped one is used.
+- If a later release of the code ships a block with the type of an installed one, the shipped one is used. If a module is
+  added later, the blocks installed in its namespace are no longer used, and can be removed.
 
 ### Packages
 

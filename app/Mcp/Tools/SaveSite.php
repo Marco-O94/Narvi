@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Mcp\Administration;
 use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -22,7 +23,7 @@ use Narvi\Core\Pages\PageValidator;
 #[IsDestructive]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
-class SaveSite extends NarviTool
+class SaveSite extends NarviTool implements Administration
 {
     public function schema(JsonSchema $schema): array
     {

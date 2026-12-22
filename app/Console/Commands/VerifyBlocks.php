@@ -6,21 +6,26 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Narvi\Core\Blocks\Verifier;
+use Narvi\Core\Modules\Modules;
 use Symfony\Component\Console\Output\OutputInterface;
 
 #[Signature('narvi:verify
     {directory=blocks : Directory holding the blocks, as namespace/name}
     {--json : Print the report as JSON}
     {--no-execute : Skip the checks that run component code (types, render, accessibility)}')]
-#[Description('Check every block against the block contract')]
+#[Description('Check every block of the site, and the composites of its modules, against the block contract')]
 class VerifyBlocks extends Command
 {
-    public function handle(): int
+    public function handle(Modules $modules): int
     {
         $directory = (string) $this->argument('directory');
         $directory = str_starts_with($directory, '/') ? $directory : base_path($directory);
 
-        $report = (new Verifier(base_path()))->verify($directory, ! $this->option('no-execute'));
+        $report = (new Verifier(base_path()))->verify(
+            $directory,
+            ! $this->option('no-execute'),
+            composites: realpath($directory) === realpath(base_path('blocks')) ? array_merge([], ...array_values($modules->composites())) : [],
+        );
 
         if ($this->option('json')) {
             // Raw: the console would otherwise read "<...>" in the report as a style tag and drop it.

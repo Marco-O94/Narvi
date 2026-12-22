@@ -116,6 +116,7 @@
         "resources/js/**/*.ts",
         "resources/js/**/*.d.ts",
         "resources/js/**/*.tsx",
-        "blocks/**/*.tsx"
+        "blocks/**/*.tsx",
+        "modules/**/*.tsx"
     ]
 }

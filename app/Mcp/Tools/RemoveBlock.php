@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Mcp\Administration;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -20,7 +21,7 @@ use Narvi\Core\Blocks\Installer;
 #[IsDestructive]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
-class RemoveBlock extends NarviTool
+class RemoveBlock extends NarviTool implements Administration
 {
     public function schema(JsonSchema $schema): array
     {

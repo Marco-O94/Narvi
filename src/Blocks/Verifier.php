@@ -23,7 +23,10 @@ final class Verifier
     private const array FORBIDDEN = [
         '~dangerouslySetInnerHTML|\b(inner|outer)HTML\b|\binsertAdjacentHTML\b~' => 'Raw HTML bypasses escaping. Render text and elements instead.',
         '~\beval\(|\bnew\s+Function\b~' => 'Running code from strings is not allowed.',
-        '~\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b~' => 'A block renders its props. It does not load or send data.',
+        '~\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b~' => 'A block renders its props. It does not load data, and sends only a form, with BlockForm from "@/lib/block-form".',
+        '~<form\b|\bformAction\b|createElement\(\s*[\'"]form\b~' => 'Send data with BlockForm from "@/lib/block-form".',
+        // Whole tags only, so that no expression, spread or alias can choose where the data of visitors goes.
+        '~(?:import\s*\{\s*BlockForm\s*\}|</BlockForm\s*>|<BlockForm\s+action="/[\w-][\w./-]*"(?:\s+className=(?:"[^"]*"|(\{(?:[^{}]++|(?1))*+\})))?\s*>)(*SKIP)(*FAIL)|<?\bBlockForm\b[^>\n]*~' => 'Write BlockForm as <BlockForm action="/path"> or <BlockForm action="/path" className=...>, with the path of a route of this site as plain text: never a prop, an expression or another site.',
         '~\bimport\(|\brequire\(~' => 'Import statically, at the top of the file. For a type, use "import type".',
         '~\b(local|session)Storage\b|\bindexedDB\b|\bdocument\.cookie\b~' => 'A block does not read or write browser storage.',
     ];
@@ -39,8 +42,9 @@ final class Verifier
      * @param  string  $directory  holds one directory per namespace, each holding one directory per block
      * @param  bool  $execute  run the checks that execute component code (needs Node)
      * @param  BlockRegistry|null  $current  check the directory as blocks to install at runtime next to these
+     * @param  list<string>  $composites  more block directories to check with it: those that modules keep in their package
      */
-    public function verify(string $directory, bool $execute = true, ?BlockRegistry $current = null): VerificationReport
+    public function verify(string $directory, bool $execute = true, ?BlockRegistry $current = null, array $composites = []): VerificationReport
     {
         $violations = [];
         $definitions = [];
@@ -50,9 +54,16 @@ final class Verifier
             return new VerificationReport([], [new Violation($directory, '', 'directory', 'The directory does not exist.')]);
         }
 
-        foreach ($this->blockDirectories($directory, $violations) as $path) {
+        foreach ([...$this->blockDirectories($directory, $violations), ...$composites] as $path) {
             $namespace = basename(dirname($path));
             $expected = $namespace.'/'.basename($path);
+
+            if (isset($directories[$expected])) {
+                $violations[] = new Violation($this->relative($path), '', 'shipped', "The same block is in {$directories[$expected]}, which hides this one. Remove one of the two.", $expected);
+
+                continue;
+            }
+
             $directories[$expected] = $this->relative($path);
 
             try {

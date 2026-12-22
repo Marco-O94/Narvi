@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\ProviderLoginController;
 use App\Http\Controllers\Settings\AuthenticationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TokensController;
 use App\Http\Controllers\Settings\UsersController;
 use App\Models\AuthProvider;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -32,12 +33,25 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
+    Route::middleware(RequirePassword::class)->group(function () {
+        Route::get('settings/tokens', [TokensController::class, 'index'])->name('tokens.index');
+        Route::post('settings/tokens', [TokensController::class, 'store'])->name('tokens.store');
+    });
+
+    // Revoking only takes rights away, so it does not wait for the password.
+    Route::delete('settings/tokens/{token}', [TokensController::class, 'destroy'])
+        ->where('token', '[0-9]{1,18}')
+        ->name('tokens.destroy');
+
     // Changing who may sign in is as sensitive as changing a password.
     Route::middleware(['can:administer', RequirePassword::class])->group(function () {
         Route::get('settings/users', [UsersController::class, 'index'])->name('users.index');
         Route::put('settings/users/registration', [UsersController::class, 'registration'])->name('users.registration');
         Route::put('settings/users/{user}/approval', [UsersController::class, 'approve'])->name('users.approve');
         Route::delete('settings/users/{user}/approval', [UsersController::class, 'revoke'])->name('users.revoke');
+        Route::delete('settings/users/tokens/{token}', [UsersController::class, 'revokeToken'])
+            ->where('token', '[0-9]{1,18}')
+            ->name('users.tokens.revoke');
 
         Route::get('settings/authentication', [AuthenticationController::class, 'edit'])
             ->name('authentication.edit');

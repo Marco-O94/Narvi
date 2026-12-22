@@ -19,7 +19,7 @@ class EnsureAccountIsApproved
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user()?->isApproved() === false) {
-            return redirect()->route('approval.pending');
+            return redirect()->route($request->user()->needs_approval ? 'approval.pending' : 'home');
         }
 
         return $next($request);

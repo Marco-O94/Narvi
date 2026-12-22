@@ -1,0 +1,90 @@
+{
+    "contract": 1,
+    "type": "core/hero",
+    "version": 1,
+    "kind": "composite",
+    "title": "Hero",
+    "description": "The opening of a page: its main title, a sentence below it and a button. Use it once, first on the page, and add no other level 1 heading. When you have a good image use core/hero-with-image.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "title",
+            "text",
+            "buttonLabel",
+            "buttonHref"
+        ],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The main title of the page, not blank. Say what the site offers, in ten words or fewer."
+            },
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One or two sentences under the title that say for whom it is, or why it matters."
+            },
+            "buttonLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "Text of the button, not blank. Two to four words that say what happens, such as \"Book a visit\"."
+            },
+            "buttonHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\" or bare \"#anchor\". Encode spaces as %20."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "title"
+                    },
+                    "level": 1
+                },
+                "children": []
+            },
+            {
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "text"
+                    },
+                    "size": "lg",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": {
+                        "$bind": "buttonLabel"
+                    },
+                    "href": {
+                        "$bind": "buttonHref"
+                    },
+                    "size": "lg"
+                },
+                "children": []
+            }
+        ]
+    }
+}

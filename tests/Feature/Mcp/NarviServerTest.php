@@ -23,6 +23,7 @@ use Laravel\Mcp\Server\Transport\FakeTransporter;
 use Laravel\Mcp\Server\Transport\StdioTransport;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Modules\Modules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use stdClass;
@@ -31,6 +32,14 @@ use Tests\TestCase;
 class NarviServerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The tools of the core. Each module tests its own.
+        $this->app->instance(Modules::class, new Modules);
+    }
 
     public function test_it_lists_its_tools_with_their_annotations(): void
     {

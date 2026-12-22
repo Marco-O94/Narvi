@@ -3,10 +3,14 @@
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// An expired token is refused either way: this only removes it from the lists, a day later.
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 Artisan::command('narvi:admin {email : Email address of an existing user} {--mark-verified : Vouch for the email address yourself}', function (string $email) {
     $user = User::query()->where('email', $email)->first();
@@ -30,12 +34,7 @@ Artisan::command('narvi:admin {email : Email address of an existing user} {--mar
         return 1;
     }
 
-    // Not mass assignable on purpose: no request may ever set these.
-    $user->forceFill([
-        'is_admin' => true,
-        'approved_at' => $user->approved_at ?? $user->freshTimestamp(),
-        'email_verified_at' => $user->email_verified_at ?? $user->freshTimestamp(),
-    ])->save();
+    $user->makeAdministrator();
 
     $this->info("[$email] is now an administrator.");
 

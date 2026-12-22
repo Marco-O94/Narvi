@@ -20,8 +20,8 @@ There is no draft and no history: a change is public at once, on every page.
 - The title is `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
 - The meta description is the one of the page, or that of the site. With neither, there is no tag.
 - `<html lang>` is the language of the site. The admin panel and the sign-in pages stay in the language of the application.
-- All of this is in the HTML that the server sends, so it needs no JavaScript. The blocks need it, unless server-side
-  rendering is on.
+- All of this is in the HTML that the server sends, so it needs no JavaScript. The blocks need it, unless [server-side
+  rendering](install.md#server-side-rendering) is on.
 - With no published page at `/`, a placeholder with the name of the site says that there is no home page yet. It shows
   neither the header nor the footer, and links to the admin panel only for a signed-in, approved user.
 
@@ -69,6 +69,7 @@ A header:
 
 - **An agent** uses `get_site` and `save_site` of the [MCP server](mcp.md). Only the keys sent change, and `header` and
   `footer` are each replaced as a whole.
+- **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`, with the same block editor and preview as a page. The errors of a refused save
   are keyed by the list and the path, such as `header/0/children/0/props/links`.
 - **Code** checks the text with `Site::rules()` and each list with `PageValidator`, then calls `Site::save()` with only

@@ -22,6 +22,7 @@ final readonly class Installer
      * @param  string  $installed  the directory of the blocks installed at runtime
      * @param  Closure(): iterable<string, list<stdClass>>  $stored  every stored list of blocks, by owner, such as "page /about"
      * @param  Closure(): void  $changed  called after the installed blocks change
+     * @param  array<string, list<string>>  $modules  the directories of the composites of each module, by its namespace
      */
     public function __construct(
         private string $shipped,
@@ -30,6 +31,7 @@ final readonly class Installer
         private Closure $changed,
         private LoggerInterface $log,
         private Filesystem $files = new Filesystem,
+        private array $modules = [],
     ) {}
 
     /**
@@ -67,7 +69,7 @@ final readonly class Installer
             }
 
             $current = $this->registry();
-            $violations = (new Verifier($staging))->verify($staging, execute: false, current: $current)->violations;
+            $violations = (new Verifier($staging, new BlockLoader(reserved: array_keys($this->modules))))->verify($staging, execute: false, current: $current)->violations;
 
             if ($violations === []) {
                 $violations = $this->brokenBlocks($current, BlockRegistry::fromDirectory($staging, $this->log)->blocks);
@@ -98,8 +100,8 @@ final readonly class Installer
                 return [$this->notInstalled($type)];
             }
 
-            // A copy hidden by a block that now ships with the code is used by nobody.
-            $violations = is_dir("$this->shipped/$type") ? [] : $this->usages($type);
+            // A copy hidden by a block that now ships with the code, or left in the namespace of a module, is used by nobody.
+            $violations = is_dir("$this->shipped/$type") || isset($this->modules[dirname($type)]) ? [] : $this->usages($type);
 
             if ($violations === [] && ! $dryRun) {
                 $this->move("$this->installed/$type", "$staging/$type");
@@ -112,7 +114,7 @@ final readonly class Installer
 
     private function registry(): BlockRegistry
     {
-        return BlockRegistry::fromDirectory($this->shipped, $this->log, $this->installed);
+        return BlockRegistry::fromDirectory($this->shipped, $this->log, $this->installed, $this->modules);
     }
 
     private static function isType(string $type): bool

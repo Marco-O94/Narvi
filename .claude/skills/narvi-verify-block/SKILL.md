@@ -15,7 +15,8 @@ delete a fixture because it fails. If you think the gate is wrong, stop and repo
 php artisan narvi:verify --json
 ```
 
-- It checks every block under `blocks/`. To check another directory that holds
+- It checks every block under `blocks/`, and the composites of the installed modules. For a block under `blocks/<module>/`, fix
+  the original in the module, then run `php artisan narvi:modules:publish`. To check another directory that holds
   `<namespace>/<name>/` blocks, pass it as the argument: `php artisan narvi:verify <directory> --json`.
 - It exits with 1 when there is a violation.
 - `--no-execute` skips the checks that run components. Blocks installed at runtime are checked the
@@ -117,6 +118,7 @@ bound prop required in the composite.
 | `reference` | A type in a `tree` or in fixture `children` is not installed                                     | Correct the type, or create that block                                             |
 | `version`   | An instance names a version other than the installed one                                         | Use the installed version, `1` today                                               |
 | `children`  | A block sits under a parent that does not accept it                                              | Move it, or add its type to the parent's `children` when the parent should hold it |
+| `shipped`   | A composite of a module has the type of a block in `blocks/`                                     | Remove one of the two                                                              |
 | `cycle`     | A composite contains itself, directly or through others                                          | Break the loop named in the message                                                |
 | `size`      | Once expanded, an instance is over 5000 blocks or 1 MB of props, or nested deeper than 64 levels | Use fewer or flatter blocks                                                        |
 
@@ -124,10 +126,10 @@ bound prop required in the composite.
 
 These rules match text, except inside comments.
 
-| Rule        | Meaning                                                                                                                         | Fix                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `import`    | A module other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` or `@/lib/*`               | Use an allowed module, or write the markup. Relative imports are refused too                        |
-| `forbidden` | Raw HTML (`dangerouslySetInnerHTML`, `innerHTML`), `eval`, network calls, `import()` or `require()`, browser storage or cookies | Remove it. Render elements and text, take data from props, import statically at the top of the file |
+| Rule        | Meaning                                                                                                                                                                                                    | Fix                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import`    | A module other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` or `@/lib/*`                                                                                          | Use an allowed module, or write the markup. Relative imports are refused too                                                                                               |
+| `forbidden` | Raw HTML (`dangerouslySetInnerHTML`, `innerHTML`), `eval`, network calls, a plain `<form>`, a `BlockForm` with an `action` that is not a plain path, `import()` or `require()`, browser storage or cookies | Remove it. Render elements and text, take data from props, import statically at the top of the file. Send a form with `<BlockForm action="/path">` from `@/lib/block-form` |
 
 ### Execution
 
@@ -138,5 +140,8 @@ These rules match text, except inside comments.
 | `render`  | The component does not load, a fixture throws when rendered, or rendering takes longer than 180 seconds                                                               | Fix the component. Handle every optional prop when it is missing                                                          |
 | `a11y`    | A rendered fixture breaks an axe rule. The message links to it, and `found` is the HTML                                                                               | Fix the markup, or the fixture if its data is the cause. Never remove the fixture                                         |
 
-Not covered: colour contrast is not checked, and `types` does not prove that the component uses every prop.
+A `render` violation on `verify.test.tsx` with "Respondable target must be a frame" means that a component renders an `<iframe>`
+at once: show it only after a click, as `blocks/core/video/index.tsx` does.
+
+Not covered: what appears only after a click is not checked, colour contrast is not checked, and `types` does not prove that the component uses every prop.
 Check both yourself.

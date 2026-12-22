@@ -11,6 +11,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            /** The menu entries of the modules that the user may see. */
+            moduleNavigation: { title: string; href: string }[];
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

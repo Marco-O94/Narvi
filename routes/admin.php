@@ -9,8 +9,6 @@ use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admin.')->group(function () {
-    Route::redirect('/', '/admin/pages');
-
     Route::post('pages/preview', PagePreviewController::class)->name('pages.preview');
 
     Route::whereNumber('page')->group(function () {

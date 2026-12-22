@@ -1,0 +1,32 @@
+[
+    {
+        "id": "footer",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "padding": "sm",
+            "background": "muted"
+        },
+        "children": [
+            {
+                "id": "footer-nav",
+                "type": "core/nav",
+                "version": 1,
+                "props": {
+                    "label": "Footer",
+                    "links": [
+                        {
+                            "label": "About",
+                            "href": "/about"
+                        },
+                        {
+                            "label": "Contact",
+                            "href": "/contact"
+                        }
+                    ]
+                },
+                "children": []
+            }
+        ]
+    }
+]

@@ -1,0 +1,107 @@
+[
+    {
+        "id": "intro",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow",
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "id": "intro-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Contact us",
+                    "level": 1
+                },
+                "children": []
+            },
+            {
+                "id": "intro-details",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "tone": "muted"
+                },
+                "children": [
+                    {
+                        "id": "intro-text",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Write here how to reach you: email address, phone number, street address and opening hours."
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "form",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow"
+        },
+        "children": [
+            {
+                "id": "form-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Write to us",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "form-fields",
+                "type": "contact/form",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ]
+    },
+    {
+        "id": "questions",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "narrow"
+        },
+        "children": [
+            {
+                "id": "questions-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Before you write",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "questions-list",
+                "type": "core/faq",
+                "version": 1,
+                "props": {
+                    "items": [
+                        {
+                            "question": "What do customers ask you most often?",
+                            "answer": "Answer in the first sentence, then add the details."
+                        },
+                        {
+                            "question": "How soon do you answer?",
+                            "answer": "Give a time that you can keep."
+                        }
+                    ]
+                },
+                "children": []
+            }
+        ]
+    }
+]

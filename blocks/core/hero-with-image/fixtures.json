@@ -1,0 +1,24 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "title": "Handmade furniture from Turin",
+            "text": "Tables, chairs and shelves that last, built to order.",
+            "buttonLabel": "Book a visit",
+            "buttonHref": "/contact",
+            "src": "/images/workshop.jpg",
+            "alt": "Two carpenters planing an oak board"
+        }
+    },
+    {
+        "name": "longest-decorative",
+        "props": {
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "text": "A long sentence xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "buttonLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "buttonHref": "https://example.com/visit?from=home",
+            "src": "https://example.com/images/grain.jpg?w=1200",
+            "alt": ""
+        }
+    }
+]
