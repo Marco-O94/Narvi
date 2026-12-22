@@ -1,40 +1,52 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="public/images/logo-on-dark.png">
-    <img src="public/images/logo-on-light.png" alt="Narvi" width="280">
+    <source media="(prefers-color-scheme: dark)" srcset="public/images/logo-animated-on-dark.svg">
+    <img src="public/images/logo-animated-on-light.svg" alt="Narvi" width="300">
   </picture>
 </p>
 
-# Narvi
+<h1 align="center">Narvi</h1>
 
-An open source CMS for Laravel that an AI agent can build and operate.
+<p align="center">
+  <strong>An open source CMS for Laravel that an AI agent can build and operate.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Marco-O94/Narvi/actions/workflows/tests.yml"><img src="https://github.com/Marco-O94/Narvi/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/PHP-8.5%2B-777BB4" alt="PHP 8.5+">
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20" alt="Laravel 13">
+  <img src="https://img.shields.io/badge/PostgreSQL-only-336791" alt="PostgreSQL only">
+  <img src="https://img.shields.io/badge/license-MIT-f59e0b" alt="MIT licence">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#working-with-ai-agents">AI agents</a> ·
+  <a href="#design">Design</a>
+</p>
+
+---
+
 A site is assembled from blocks, each described by a JSON Schema, and modules add optional features.
 The agent writes configuration, never code, and every write is validated.
 
-> Status: early. Blocks, block packages, pages, the page editor, the site header and footer, the media library, modules and an MCP server, local and over HTTP, exist; see "Design" for what does not yet.
+> **Status: early.** Blocks, block packages, pages, the page editor, the site header and footer, the media library,
+> modules and an MCP server, local and over HTTP, exist. See [Design](#design) for what does not yet.
 
-## Requirements
+## How it works
 
-- PHP 8.5+
-- The PHP extension GD or Imagick, to make smaller copies of the images
-- PostgreSQL (pages are stored as JSONB; no other database is supported)
-- Node.js 22.22.2+, or 24.15+ of version 24, only to build assets or to enable server-side rendering
+| Piece              | What it is                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, installed at runtime without a build |
+| **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                  |
+| **Modules**        | Composer packages that add blocks, panel pages and MCP tools. The contact form is the first                                                                        |
+| **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                          |
+| **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                      |
+| **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                            |
 
-## Installing a site
-
-`php artisan narvi:install` takes a checkout to a working site. [docs/install.md](docs/install.md) has the requirements,
-the steps on a server, updates, server-side rendering and troubleshooting.
-
-## Working with AI agents
-
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. [docs/pages.md](docs/pages.md)
-describes pages, [docs/modules.md](docs/modules.md) modules, [docs/site.md](docs/site.md) the settings, header and footer they share, [docs/media.md](docs/media.md) images, [docs/mcp.md](docs/mcp.md) the MCP server that manages them and installs composite blocks, and three skills cover the work:
-
-- [narvi-build-page](.claude/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
-- [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
-- [narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
-
-## Local development
+## Quick start
 
 ```sh
 docker compose up -d --wait   # PostgreSQL on 127.0.0.1:5434
@@ -44,6 +56,36 @@ composer test                 # lint, static analysis, tests
 ```
 
 Then sign in at `http://localhost:8000/admin`. When something does not work, `php artisan narvi:doctor` says what and how to fix it.
+
+On a server, `php artisan narvi:install` takes a checkout to a working site: [docs/install.md](docs/install.md) has the
+steps, updates, backups, server-side rendering and troubleshooting.
+
+## Requirements
+
+- PHP 8.5+
+- The PHP extension GD or Imagick, to make smaller copies of the images
+- PostgreSQL (pages are stored as JSONB; no other database is supported)
+- Node.js 22.22.2+, or 24.15+ of version 24, only to build assets or to enable server-side rendering
+
+## Documentation
+
+| Document                           | Covers                                                     |
+| ---------------------------------- | ---------------------------------------------------------- |
+| [docs/install.md](docs/install.md) | Installing, updating, backing up and diagnosing a site     |
+| [docs/blocks.md](docs/blocks.md)   | The block contract and the source rules                    |
+| [docs/pages.md](docs/pages.md)     | Pages, paths, publishing, history, the trash and redirects |
+| [docs/site.md](docs/site.md)       | Site settings, header, footer and what search engines get  |
+| [docs/media.md](docs/media.md)     | The media library                                          |
+| [docs/modules.md](docs/modules.md) | Writing a module                                           |
+| [docs/mcp.md](docs/mcp.md)         | The MCP server: connecting, tokens, scopes and tools       |
+
+## Working with AI agents
+
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Three skills cover the work:
+
+- [narvi-build-page](.claude/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
+- [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
+- [narvi-verify-block](.claude/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
 ## Design
 
@@ -69,4 +111,4 @@ Not built yet: an e-commerce module, OAuth for the MCP server, caching public pa
 
 ## License
 
-MIT
+[MIT](LICENSE)
