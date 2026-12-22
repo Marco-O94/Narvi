@@ -26,11 +26,11 @@ class HttpServerTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site'];
+    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'list_page_revisions', 'list_site_revisions'];
 
-    private const array WRITE = ['save_page', 'publish_page', 'delete_page'];
+    private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision'];
 
-    private const array ADMIN = ['install_block', 'remove_block', 'save_site'];
+    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'restore_site_revision'];
 
     protected function setUp(): void
     {
@@ -159,8 +159,8 @@ class HttpServerTest extends TestCase
         $call('list_pages', []);
         $call('save_page', [...$page, 'dry_run' => true]);
         $id = $call('save_page', $page)->json('result.structuredContent.page.id');
-        $call('delete_page', ['id' => $id]);
-        $call('save_site', ['name' => 'Hidden name', 'language' => 'it']);
+        $call('delete_page', ['id' => $id, 'revision' => 1]);
+        $call('save_site', ['revision' => 0, 'name' => 'Hidden name', 'language' => 'it']);
         $call('save_site', ['language' => '?', 'name' => 'Hidden name', 'Hidden argument' => 1]);
         $call('remove_block', ['type' => 'site/none']);
         $call('install_block', ['block' => ['type' => 'site/none', 'title' => 'Hidden title'], 'fixtures' => []]);
@@ -211,7 +211,7 @@ class HttpServerTest extends TestCase
         $token = User::factory()->create()->createToken('Agent', TokenRequest::SCOPES['write'])->plainTextToken;
         $page = Page::factory()->create();
 
-        $this->rpc($token, 'tools/call', ['name' => 'delete_page', 'arguments' => ['id' => $page->id]])
+        $this->rpc($token, 'tools/call', ['name' => 'delete_page', 'arguments' => ['id' => $page->id, 'revision' => 1]])
             ->assertOk()
             ->assertJsonPath('result.structuredContent.ok', true);
 
@@ -236,7 +236,7 @@ class HttpServerTest extends TestCase
     {
         $this->assertInstanceOf(Administration::class, new SaveSite);
 
-        NarviServer::tool(SaveSite::class, ['name' => 'Local'])->assertOk();
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => 'Local'])->assertOk();
         $this->assertSame('Local', Site::current()->name);
 
         foreach ([...self::READ, ...self::WRITE, ...self::ADMIN] as $tool) {

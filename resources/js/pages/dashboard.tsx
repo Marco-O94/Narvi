@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { Circle, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { StepStatus } from '@/components/step-status';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -137,7 +137,7 @@ export default function Dashboard({
                             ({ done }) => !done,
                         )) && <SetupChecklist {...administration} />}
 
-                <ul className="grid gap-4 sm:grid-cols-3">
+                <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-4">
                     {stats.map((stat) => (
                         <li key={stat.title} className="rounded-lg border p-4">
                             <Link
@@ -243,19 +243,7 @@ function SetupChecklist({
             <ul className="space-y-2 rounded-lg border p-4 text-sm">
                 {steps.map(({ key, text, done }) => (
                     <li key={key} className="flex gap-2">
-                        {done ? (
-                            <CircleCheck
-                                role="img"
-                                aria-label="Done"
-                                className="mt-0.5 size-4 shrink-0"
-                            />
-                        ) : (
-                            <Circle
-                                role="img"
-                                aria-label="To do"
-                                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                            />
-                        )}
+                        <StepStatus step={key} done={done} />
                         <span className={done ? 'text-muted-foreground' : ''}>
                             {text}
                         </span>

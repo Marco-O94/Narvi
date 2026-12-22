@@ -10,9 +10,13 @@ use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListMedia;
+use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
+use App\Mcp\Tools\ListSiteRevisions;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\RemoveBlock;
+use App\Mcp\Tools\RestorePageRevision;
+use App\Mcp\Tools\RestoreSiteRevision;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\ValidatePage;
@@ -49,20 +53,31 @@ use Throwable;
     5. save_page: a new page is saved as a draft, which visitors cannot see.
     6. publish_page: only when the user wants the page public.
 
-    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description and the language of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page.
+    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page.
+
+    Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
     For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media.
 
-    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id of the page. A change to a published page is public at once.
+    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once.
+
+    People and other agents work on the same site. get_page, list_pages and get_site give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
+
+    A list that grows with the site comes one page at a time: list_pages, list_media and the lists of revisions give "next_page", and while it is not null there is more. Use "search" in list_pages and list_media instead of reading everything.
+
+    To undo a change, find it with list_page_revisions or list_site_revisions, and pass the revision of that entry to restore_page_revision or restore_site_revision.
 
     When the same group of blocks is needed again and again, install_block adds it as one composite block: a JSON tree of blocks that are already installed. It cannot add new markup or behaviour. remove_block removes it again.
 
-    A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. install_block, remove_block, save_page, publish_page, delete_page and save_site accept dry_run: true, which checks everything and writes nothing.
+    A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. install_block, remove_block, save_page, publish_page, delete_page, restore_page_revision, save_site and restore_site_revision accept dry_run: true, which checks everything and writes nothing.
 
     The rule "forbidden" means that the access token does not allow the tool: do not try again, tell the user which scope is missing.
     MARKDOWN)]
 class NarviServer extends Server
 {
+    /** All the tools in one answer: with the 15 of the package, a client that does not ask for the next page misses some. */
+    public int $defaultPaginationLength = 50;
+
     protected array $tools = [
         ListBlocks::class,
         GetBlock::class,
@@ -75,8 +90,12 @@ class NarviServer extends Server
         SavePage::class,
         PublishPage::class,
         DeletePage::class,
+        ListPageRevisions::class,
+        RestorePageRevision::class,
         GetSite::class,
         SaveSite::class,
+        ListSiteRevisions::class,
+        RestoreSiteRevision::class,
     ];
 
     private string $rawMessage = '';

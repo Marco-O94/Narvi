@@ -25,6 +25,7 @@ final class Verifier
         '~\beval\(|\bnew\s+Function\b~' => 'Running code from strings is not allowed.',
         '~\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b~' => 'A block renders its props. It does not load data, and sends only a form, with BlockForm from "@/lib/block-form".',
         '~<form\b|\bformAction\b|createElement\(\s*[\'"]form\b~' => 'Send data with BlockForm from "@/lib/block-form".',
+        '~<img\b|createElement\(\s*[\'"]img\b~' => 'Show an image with BlockImage from "@/lib/block-image", which loads it at the right size.',
         // Whole tags only, so that no expression, spread or alias can choose where the data of visitors goes.
         '~(?:import\s*\{\s*BlockForm\s*\}|</BlockForm\s*>|<BlockForm\s+action="/[\w-][\w./-]*"(?:\s+className=(?:"[^"]*"|(\{(?:[^{}]++|(?1))*+\})))?\s*>)(*SKIP)(*FAIL)|<?\bBlockForm\b[^>\n]*~' => 'Write BlockForm as <BlockForm action="/path"> or <BlockForm action="/path" className=...>, with the path of a route of this site as plain text: never a prop, an expression or another site.',
         '~\bimport\(|\brequire\(~' => 'Import statically, at the top of the file. For a type, use "import type".',

@@ -2,13 +2,16 @@
 
 A page is a row of the `pages` table, model `App\Models\Page`. The public site shows it at its path.
 
-| Field          | Type                | Meaning                                                                                                       |
-| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `path`         | string, unique      | Where the page is. `/` is the home page. See [Paths](#paths)                                                  |
-| `title`        | string, 255 at most | Shown in the browser tab, before the name of the site. It does not print a heading                            |
-| `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds |
-| `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                  |
-| `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                             |
+| Field          | Type                | Meaning                                                                                                                                                                                         |
+| -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`         | string, unique      | Where the page is. `/` is the home page. See [Paths](#paths)                                                                                                                                    |
+| `title`        | string, 255 at most | Shown in the browser tab, before the name of the site. It does not print a heading                                                                                                              |
+| `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                   |
+| `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                    |
+| `share_image`  | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. JPEG or PNG, about 1200 × 630 pixels: some apps do not show the other types |
+| `noindex`      | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                       |
+| `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                               |
+| `revision`     | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                            |
 
 ## Blocks
 
@@ -86,7 +89,8 @@ Fixing one violation can reveal another, so check again after a fix. A violation
 
 `Narvi\Core\Blocks\BlockRegistry` holds the blocks, shipped, of modules and installed at runtime: `app(BlockRegistry::class)->blocks`, a list of
 `BlockDefinition` by type. A block directory that is not valid is logged and left out: when a
-block you expect is reported as `reference`, read the log, or run `php artisan narvi:verify` for one in `blocks/`.
+block you expect is reported as `reference`, read the log, or run `php artisan narvi:verify` for one in `blocks/`. The
+blocks are [cached](install.md#caches), so the log has the error once after each change, and not once for each request.
 
 ## Paths
 
@@ -103,6 +107,17 @@ A path that the application already answers, such as `/login`, or that is a file
 Pages are served by the fallback route, so an application route always wins. A route added later hides a page that
 was already at its path.
 
+### Changing the path
+
+When the path of a published page changes, its old address can send visitors to the new one, with a permanent redirect (301) that keeps the query string. In the
+panel the box under the path is checked, and an agent asks for it with `keep_redirect`. Without it the old path answers 404. In code: `$page->save(['keep_redirect' => true])`.
+
+- A redirect, model `App\Models\Redirect`, stores the page and not an address. So it never leaves the site, never leads to another redirect, and
+  follows the page when it moves again. It goes with the page when that is deleted.
+- A page or a route always wins. Publishing a page at the old path deletes the redirect, and so does moving the page back.
+- While its page is a draft the redirect answers 404.
+- Administrators see and delete them at `/admin/site`. Browsers ask again each time, so a redirect that is deleted or changes takes effect at once.
+
 ## Publishing
 
 - `published_at` set: anyone can see the page. There is no scheduling: a date in the future publishes it now.
@@ -117,10 +132,41 @@ browser, with the error in the browser console only.
 
 A new primitive block needs `npm run build` before a page that uses it can be shown. A composite does not.
 
+## Revisions and history
+
+Nobody overwrites a change they have not seen. A new page is at `revision` 1, and each change adds one. Every write, publishing and
+deleting included, carries the revision it is based on. When the page has changed since, the write is refused as a
+**conflict** and nothing is written:
+
+- In the panel the editor says so and offers to reload. What was typed stays on screen until then.
+- Over MCP the violation has the rule `conflict`: see [mcp.md](mcp.md#revisions-and-conflicts).
+
+In code, compare the revision that the request was based on, then change the model:
+
+```php
+RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+$page->update($values);
+```
+
+`Page::save()` and `Page::delete()` lock the row and compare the revision again, so of two writers that read the same page only the
+first one writes. They also keep the history. Never write to the table with a query: that skips both.
+
+**History.** Each change stores the state before it, with who made the change (the user and, over HTTP MCP, the name of the access
+token), when, and a summary such as `blocks changed` or `published`. A command and the local MCP server have no user. Saving
+without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
+
+**Restoring** brings back a whole state: path, title, description, share image, blocks, and whether the page is public and hidden from search engines. So it can
+publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. The old state goes through the checks of
+[publishing](#publishing), and is refused with the violations when a block it uses was removed or its path is taken.
+An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
+
+Deleting a page deletes its history.
+
 ## Editing pages in the admin panel
 
-Any signed-in, verified and approved user edits pages at `/admin/pages`. A new page is a draft: publish it from the
-list. Saving a published page changes the public site at once.
+Any signed-in, verified and approved user edits pages at `/admin/pages`, 50 on each screen, searched by title or path. A new page is a draft: publish it from the
+list. Saving a published page changes the public site at once. **History**, below the form, lists the last
+changes, each with a button that restores the state before it.
 
 The editor builds the form of a block from its `props` schema:
 
@@ -142,3 +188,9 @@ checkbox left at its default, is not stored. A list with a `default` starts from
 The preview posts the unsaved blocks to `/admin/pages/preview`, which stores nothing. It answers with the expanded
 tree, or with status 422 and the violations, the same way a refused save does: each key is `blocks` followed by the
 path of the violation, such as `blocks/0/props/level`.
+
+## Not built yet
+
+- A redirect from the current path when restoring an old state changes it, or one written by hand.
+- Recovering a deleted page.
+- Seeing the content of an old state, or what differs from the current one, before restoring it.

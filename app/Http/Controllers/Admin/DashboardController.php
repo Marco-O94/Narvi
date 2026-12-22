@@ -23,13 +23,14 @@ class DashboardController extends Controller
      */
     public function __invoke(Request $request, BlockRegistry $registry, Modules $modules): Response
     {
-        $published = Page::query()->whereNotNull('published_at')->count();
+        // count(column) leaves out the rows where it is null.
+        $pages = Page::query()->toBase()->selectRaw('count(*) as total, count(published_at) as published')->sole();
         $installed = count(array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->installed));
 
         return Inertia::render('dashboard', [
             'counts' => [
-                'published' => $published,
-                'drafts' => Page::query()->whereNull('published_at')->count(),
+                'published' => $pages->published,
+                'drafts' => $pages->total - $pages->published,
                 'shippedBlocks' => count($registry->blocks) - $installed,
                 'installedBlocks' => $installed,
                 'media' => Media::query()->count(),

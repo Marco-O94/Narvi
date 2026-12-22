@@ -8,7 +8,12 @@ type Props = React.ComponentProps<'main'> & {
 
 export function AppContent({ variant = 'sidebar', children, ...props }: Props) {
     if (variant === 'sidebar') {
-        return <SidebarInset {...props}>{children}</SidebarInset>;
+        // AnimatedList moves the focus here when the last item of a list is gone.
+        return (
+            <SidebarInset tabIndex={-1} {...props}>
+                {children}
+            </SidebarInset>
+        );
     }
 
     return (

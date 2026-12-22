@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -74,6 +75,24 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('home'));
 
         $this->assertGuest();
+    }
+
+    public function test_signing_out_makes_the_visited_panel_pages_unreadable(): void
+    {
+        $user = User::factory()->create();
+        $https = fn (string $route): string => 'https://localhost'.route($route, absolute: false);
+
+        foreach (['logout' => 'post', 'profile.destroy' => 'delete'] as $route => $method) {
+            $this->actingAs($user);
+            $this->get($https('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $this->assertTrue($page->toArray()['encryptHistory'] ?? false));
+            // The browser cannot encrypt without HTTPS.
+            $this->get('http://localhost/settings/profile')->assertOk()->assertInertia(fn (Assert $page) => $this->assertArrayNotHasKey('encryptHistory', $page->toArray()));
+
+            $this->$method($https($route), ['password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+
+            $this->get($https('home'))->assertInertia(fn (Assert $page) => $this->assertTrue($page->toArray()['clearHistory'] ?? false));
+            $this->get($https('home'))->assertInertia(fn (Assert $page) => $this->assertArrayNotHasKey('clearHistory', $page->toArray()));
+        }
     }
 
     public function test_users_are_rate_limited()

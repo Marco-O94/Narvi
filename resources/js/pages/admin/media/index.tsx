@@ -4,6 +4,8 @@ import type { ChangeEvent } from 'react';
 import { toast } from 'sonner';
 import MediaController from '@/actions/App/Http/Controllers/Admin/MediaController';
 import InputError from '@/components/input-error';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ListSearch, Pagination } from '@/components/pagination';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Violations } from '@/components/violations';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { index } from '@/routes/admin/media';
-import type { MediaItem } from '@/types';
+import type { MediaItem, Paginated } from '@/types';
 
 const size = (bytes: number) =>
     bytes < 1024 * 1024
@@ -32,7 +34,7 @@ export default function MediaLibrary({
     linked,
     maxBytes,
 }: {
-    media: MediaItem[];
+    media: Paginated<MediaItem>;
     linked: boolean;
     maxBytes: number;
 }) {
@@ -47,19 +49,28 @@ export default function MediaLibrary({
 
                 <Upload maxBytes={maxBytes} />
 
-                {media.length === 0 ? (
+                <ListSearch
+                    list={media}
+                    label="Search by file name or alternative text"
+                />
+
+                {media.data.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                        No images yet.
+                        {media.search
+                            ? 'No image matches the search.'
+                            : 'No images yet.'}
                     </p>
                 ) : (
-                    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {media.map((item) => (
-                            <li key={item.id} className="min-w-0">
+                    <AnimatedList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {media.data.map((item) => (
+                            <AnimatedItem key={item.id} className="min-w-0">
                                 <MediaCard item={item} />
-                            </li>
+                            </AnimatedItem>
                         ))}
-                    </ul>
+                    </AnimatedList>
                 )}
+
+                <Pagination list={media} label="Images" />
             </div>
         </>
     );
@@ -227,7 +238,7 @@ function MediaCard({ item }: { item: MediaItem }) {
                 <Button
                     size="sm"
                     variant="outline"
-                    aria-label={`Copy the path of ${item.name}`}
+                    aria-label={`Copy path of ${item.name}`}
                     onClick={async () => {
                         if (await copy(item.src)) {
                             toast.success('Path copied.');

@@ -63,7 +63,7 @@ class VerifyTest extends TestCase
         // Wants a subtitle the schema does not have, so it would never receive one.
         $this->heading('export default function Heading({ text, subtitle }: { text: string; subtitle: string }) { return <h2>{text}{subtitle}</h2>; }');
         $this->block('core/broken', [], 'export default function Broken(): never { throw new Error("boom"); }');
-        $this->block('core/image', [], 'export default function Image() { return <img src="a.png" />; }');
+        $this->block('core/unnamed', [], 'export default function Unnamed() { return <button />; }');
         $this->block('core/extra', [], 'export default function Extra({ label = "x" }: { label?: string }) { return <p>{label}</p>; }');
         $this->block('core/childless', ['children' => ['*']], 'export default function Childless() { return <p>x</p>; }');
         $this->block('core/named', [], 'export function Named() { return <p>x</p>; }');
@@ -82,7 +82,7 @@ class VerifyTest extends TestCase
             $this->path('core/named/index.tsx').'  [render]',
             $this->path('core/unloadable/index.tsx').'  [render]',
             $this->path('core/broken/fixtures.json').' /0 [render]',
-            $this->path('core/image/fixtures.json').' /0 [a11y]',
+            $this->path('core/unnamed/fixtures.json').' /0 [a11y]',
         ], array_values(array_unique($found)), implode("\n", $found));
         $this->assertFalse($report['ok']);
     }
@@ -185,6 +185,8 @@ class VerifyTest extends TestCase
     {
         $this->heading(<<<'TSX'
             import axios from 'axios';
+            import { motion } from 'motion/react';
+            import { AnimatedList } from '@/components/motion';
             import './style.css';
             import { cn } from '@/lib/utils';
 
@@ -199,10 +201,29 @@ class VerifyTest extends TestCase
         $file = $this->path('core/heading/index.tsx');
 
         $this->assertEqualsCanonicalizing(
-            ["$file  [import]", "$file  [import]", "$file  [forbidden]", "$file  [forbidden]"],
+            [...array_fill(0, 4, "$file  [import]"), "$file  [forbidden]", "$file  [forbidden]"],
             $this->summary($report),
         );
-        $this->assertEqualsCanonicalizing(['axios', './style.css'], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
+        $this->assertEqualsCanonicalizing(['axios', 'motion/react', '@/components/motion', './style.css'], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
+    }
+
+    public function test_a_block_shows_an_image_only_with_the_helper(): void
+    {
+        $component = fn (string $image): string => <<<TSX
+            import { BlockImage } from '@/lib/block-image';
+
+            type Props = { text: string; level?: 1 | 2 | 3 };
+
+            export default function Heading({ text }: Props) {
+                return $image;
+            }
+            TSX;
+
+        $this->heading($component('<BlockImage src="/images/a.jpg" alt={text} />'));
+        $this->assertSame([], $this->verify(execute: true)['violations']);
+
+        $this->heading($component('<img src="/images/a.jpg" alt={text} />'));
+        $this->assertSame([$this->path('core/heading/index.tsx').'  [forbidden]'], $this->summary($this->verify()));
     }
 
     public function test_a_block_sends_data_only_with_the_helper(): void

@@ -2,8 +2,10 @@
 
 namespace Narvi\Core\Blocks;
 
+use Illuminate\Contracts\Cache\Repository;
 use Psr\Log\LoggerInterface;
 use stdClass;
+use Throwable;
 
 /**
  * The blocks installed together, and the checks that need more than one block.
@@ -18,6 +20,8 @@ final readonly class BlockRegistry
 
     /** How deep blocks may nest once composites are expanded. */
     public const int MAX_DEPTH = 64;
+
+    private const string CACHE_KEY = 'narvi.blocks';
 
     /**
      * @param  array<string, BlockDefinition>  $blocks  keyed by type
@@ -39,10 +43,7 @@ final readonly class BlockRegistry
     {
         $loader = new BlockLoader(reserved: array_keys($modules));
         $blocks = [];
-
-        $shipped = glob($directory.'/*/*', GLOB_ONLYDIR) ?: [];
-        $fromModules = array_merge([], ...array_values($modules));
-        $added = $installed === null ? [] : (glob($installed.'/*/*', GLOB_ONLYDIR) ?: []);
+        [$shipped, $fromModules, $added] = self::directories($directory, $installed, $modules);
 
         foreach ([...$shipped, ...$fromModules, ...$added] as $index => $path) {
             $namespace = basename(dirname($path));
@@ -68,6 +69,97 @@ final readonly class BlockRegistry
         }
 
         return new self($blocks);
+    }
+
+    /**
+     * The same as fromDirectory(), without checking the blocks again until a file changes.
+     *
+     * The files are read each time and only their content decides, so nothing has to clear this cache: not a deploy, not
+     * the Installer, and no worker can be left with an old copy.
+     *
+     * @param  array<string, list<string>>  $modules
+     */
+    public static function cached(Repository $cache, string $directory, LoggerInterface $log, ?string $installed = null, array $modules = []): self
+    {
+        $registry = null;
+
+        try {
+            $fingerprint = self::fingerprint($directory, $installed, $modules);
+            $stored = $cache->get(self::CACHE_KEY);
+
+            if (is_array($stored) && ($stored['fingerprint'] ?? null) === $fingerprint) {
+                // Serialized here, because the cache of Laravel gives back no objects.
+                $blocks = @unserialize($stored['blocks'], ['allowed_classes' => [BlockDefinition::class, stdClass::class]]);
+
+                if (is_array($blocks)) {
+                    return new self($blocks);
+                }
+            }
+
+            // The Installer moves the blocks of a change one at a time while it holds this lock: wait for the last one.
+            $lock = $installed === null ? false : @fopen($installed.'/'.Installer::LOCK, 'r');
+
+            if ($lock !== false && flock($lock, LOCK_SH)) {
+                $fingerprint = self::fingerprint($directory, $installed, $modules);
+            }
+
+            $registry = self::fromDirectory($directory, $log, $installed, $modules);
+
+            // A shipped file that changed while the blocks were read would leave a mix of old and new under this fingerprint.
+            if (self::fingerprint($directory, $installed, $modules) === $fingerprint) {
+                $cache->forever(self::CACHE_KEY, ['fingerprint' => $fingerprint, 'blocks' => serialize($registry->blocks)]);
+            }
+        } catch (Throwable $exception) {
+            $log->warning('The cache of the blocks does not work, so they are checked again on each request.', ['exception' => $exception]);
+        }
+
+        return $registry ?? self::fromDirectory($directory, $log, $installed, $modules);
+    }
+
+    /**
+     * Changes with any file that fromDirectory() depends on, the schemas and the code that checks the blocks included.
+     *
+     * @param  array<string, list<string>>  $modules
+     */
+    private static function fingerprint(string $directory, ?string $installed, array $modules): string
+    {
+        $context = hash_init('xxh128');
+        hash_update($context, implode(' ', array_keys($modules)));
+
+        $paths = [...(glob(__DIR__.'/*.php') ?: []), ...(glob(dirname(__DIR__, 2).'/schemas/*.json') ?: [])];
+
+        foreach (array_merge(...self::directories($directory, $installed, $modules)) as $block) {
+            $paths[] = $block;
+
+            foreach (array_diff(@scandir($block) ?: [], ['.', '..']) as $entry) {
+                $paths[] = "$block/$entry";
+            }
+        }
+
+        foreach ($paths as $path) {
+            // Silent, because the Installer may move a block away at this moment.
+            hash_update($context, "\0$path\0".(is_link($path) ? 'link' : (string) @filetype($path))."\0");
+
+            // The content and not the time of the change, which has a resolution of one second.
+            if (is_file($path)) {
+                @hash_update_file($context, $path);
+            }
+        }
+
+        return hash_final($context);
+    }
+
+    /**
+     * @param  array<string, list<string>>  $modules
+     * @return array{list<string>, list<string>, list<string>} the directories of the shipped blocks, of those of the modules and of the installed ones
+     */
+    private static function directories(string $directory, ?string $installed, array $modules): array
+    {
+        return [
+            glob($directory.'/*/*', GLOB_ONLYDIR) ?: [],
+            array_merge([], ...array_values($modules)),
+            $installed === null ? [] : (glob($installed.'/*/*', GLOB_ONLYDIR) ?: []),
+        ];
     }
 
     /**

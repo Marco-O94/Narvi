@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_page')]
-#[Description('Read one page with its description and blocks, by id or by path: give exactly one. Read a page before you change it, because save_page replaces its whole list of blocks.')]
+#[Description('Read one page with its description, share image, noindex and blocks, by id or by path: give exactly one. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -49,6 +49,8 @@ class GetPage extends NarviTool
         return Response::structured([
             ...$this->summary($page),
             'description' => $page->description,
+            'share_image' => $page->share_image,
+            'noindex' => $page->noindex,
             'blocks' => $page->blocks,
         ]);
     }

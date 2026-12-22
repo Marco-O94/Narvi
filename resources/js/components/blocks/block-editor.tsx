@@ -5,6 +5,7 @@ import type { usePreview } from '@/components/blocks/preview';
 import { append, remove, trail } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import InputError from '@/components/input-error';
+import { Appear } from '@/components/motion';
 
 /** One list of blocks: its tree, and the settings of the selected block. */
 export function BlockEditor({
@@ -51,19 +52,20 @@ export function BlockEditor({
             </section>
 
             {selected && (
-                <BlockSettings
-                    key={selected.id}
-                    blocks={blocks}
-                    block={selected}
-                    catalogue={catalogue}
-                    errors={preview.errors[selected.id] ?? {}}
-                    onChange={onChange}
-                    onRemove={() => {
-                        onChange(remove(blocks, selected.id));
-                        setSelectedId(null);
-                        heading.current?.focus();
-                    }}
-                />
+                <Appear key={selected.id} from={{ y: 6 }}>
+                    <BlockSettings
+                        blocks={blocks}
+                        block={selected}
+                        catalogue={catalogue}
+                        errors={preview.errors[selected.id] ?? {}}
+                        onChange={onChange}
+                        onRemove={() => {
+                            onChange(remove(blocks, selected.id));
+                            setSelectedId(null);
+                            heading.current?.focus();
+                        }}
+                    />
+                </Appear>
             )}
         </>
     );

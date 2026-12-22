@@ -2,12 +2,20 @@
 
 namespace App\Mcp\Tools;
 
+use App\Listing;
 use App\Models\Page;
+use App\RevisionConflict;
+use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\ArrayType;
 use Illuminate\JsonSchema\Types\BooleanType;
+use Illuminate\JsonSchema\Types\IntegerType;
+use Illuminate\JsonSchema\Types\StringType;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -20,6 +28,14 @@ abstract class NarviTool extends Tool
 {
     /** PostgreSQL refuses a NUL character in any text, also in a comparison. */
     protected const string NO_NUL = 'not_regex:/\x00/';
+
+    /** Refused when out of bounds, and not clamped: an agent would take a shorter page for the end of the list. */
+    protected const array PAGING = [
+        'page' => ['nullable', 'integer:strict', 'between:1,'.Listing::MAX_PAGE],
+        'per_page' => ['nullable', 'integer:strict', 'between:1,100'],
+    ];
+
+    protected const array SEARCH = ['search' => ['nullable', 'string', 'max:255', self::NO_NUL]];
 
     public function toArray(): array
     {
@@ -37,6 +53,11 @@ abstract class NarviTool extends Tool
     {
         try {
             return app()->call([$this, 'run']); // @phpstan-ignore argument.type
+        } catch (RevisionConflict $conflict) {
+            return $this->refuse([$conflict->violation]);
+        } catch (ValidationException $exception) {
+            // Another page took the path between the checks and the write.
+            return $this->refuse($this->argumentViolations($exception->errors()));
         } catch (Throwable $exception) {
             report($exception);
 
@@ -70,7 +91,18 @@ abstract class NarviTool extends Tool
             }
         }
 
-        foreach ($errors->messages() as $name => $messages) {
+        return [...$violations, ...$this->argumentViolations($errors->messages())];
+    }
+
+    /**
+     * @param  array<string, array<string>>  $errors  by the name of the argument
+     * @return list<Violation>
+     */
+    private function argumentViolations(array $errors): array
+    {
+        $violations = [];
+
+        foreach ($errors as $name => $messages) {
             foreach ($messages as $message) {
                 $violations[] = new Violation('arguments', SchemaValidator::pointer($name), 'argument', $message);
             }
@@ -95,7 +127,7 @@ abstract class NarviTool extends Tool
     }
 
     /**
-     * @param  non-empty-list<Violation>  $violations
+     * @param  list<Violation>  $violations
      */
     protected function refuse(array $violations): ResponseFactory
     {
@@ -112,17 +144,25 @@ abstract class NarviTool extends Tool
         ]);
     }
 
+    protected function refuseMissingRevision(int $revision, string $tool): ResponseFactory
+    {
+        return $this->refuse([
+            new Violation('arguments', '/restore', 'exists', "The history does not hold this revision. Call $tool to see what it holds.", $revision),
+        ]);
+    }
+
     /**
-     * @return array{id: int|null, path: string, title: string, status: 'draft'|'published', updated_at: string|null}
+     * @return array{id: int|null, path: string, title: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
      */
     protected function summary(Page $page): array
     {
         return [
-            // Null in the dry run of a new page.
+            // Null in the dry run of a new page, as are the revision and updated_at.
             'id' => $page->getKey(),
             'path' => $page->path,
             'title' => $page->title,
             'status' => $page->published_at === null ? 'draft' : 'published',
+            'revision' => $page->getKey() === null ? null : $page->revision,
             'updated_at' => $page->updated_at?->toIso8601String(),
         ];
     }
@@ -144,6 +184,55 @@ abstract class NarviTool extends Tool
                 'children' => $schema->array()->required()->max(200)->items($schema->object())
                     ->description('Blocks inside this one, with these same five fields, of the types its "children" accepts. Use [] for none.'),
             ])->withoutAdditionalProperties());
+    }
+
+    /**
+     * One page of a list, as every tool that lists what grows with the site answers.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query  sorted by something unique in the end
+     * @param  Closure(TModel): array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    protected function paginate(Request $request, Builder $query, string $name, Closure $row): array
+    {
+        $page = $query->paginate($request->get('per_page') ?? Listing::PER_PAGE, page: $request->get('page') ?? 1);
+
+        return [
+            $name => $page->getCollection()->map($row)->all(),
+            'total' => $page->total(),
+            'page' => $page->currentPage(),
+            'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+        ];
+    }
+
+    /**
+     * @return array<string, IntegerType>
+     */
+    protected function pagingSchema(JsonSchema $schema): array
+    {
+        return [
+            'page' => $schema->integer()->min(1)->max(Listing::MAX_PAGE)->default(1)
+                ->description('Which page of the list, from 1. While "next_page" in the answer is not null there is more: call again with that number.'),
+            'per_page' => $schema->integer()->min(1)->max(100)->default(Listing::PER_PAGE)
+                ->description('How many entries a page holds. Send the same number for every page of one list.'),
+        ];
+    }
+
+    /**
+     * @return array<string, StringType>
+     */
+    protected function searchSchema(JsonSchema $schema, string $where): array
+    {
+        return ['search' => $schema->string()->max(255)
+            ->description("Only the entries that hold this text in the $where, in any case. It is one text, not a list of words.")];
+    }
+
+    protected function revisionSchema(JsonSchema $schema, string $source, string $when = ''): IntegerType
+    {
+        return $schema->integer()
+            ->description($when."The revision your change is based on: the one $source gave with the content you read. When it is no longer the current one, nothing is written and the violation has the rule \"conflict\": read again, apply your change to what you read, and send the new revision. Never send a revision whose content you have not read.");
     }
 
     protected function dryRunSchema(JsonSchema $schema): BooleanType

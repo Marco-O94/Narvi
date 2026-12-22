@@ -89,7 +89,8 @@ final class SchemaValidator
             $file,
             $pathPrefix.$path,
             $error->keyword(),
-            $this->formatter->formatErrorMessage($error),
+            // The pattern alone says little to a person who left a field empty.
+            $error->keyword() === 'pattern' && $error->data()->value() === '' ? 'The string must not be empty' : $this->formatter->formatErrorMessage($error),
             $error->data()->value(),
         )];
     }

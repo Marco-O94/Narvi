@@ -39,7 +39,7 @@
                     "original"
                 ],
                 "default": "wide",
-                "description": "Shape of the frame: wide 16:9, landscape 4:3, square 1:1, portrait 3:4. These fill the width, crop the edges, and reserve their space so the page does not jump. \"original\" never crops or enlarges: use it only where cropping loses meaning (logos, diagrams, screenshots), because content below moves when it loads."
+                "description": "Shape of the frame: wide 16:9, landscape 4:3, square 1:1, portrait 3:4. These fill the width, crop the edges, and reserve their space so the page does not jump. \"original\" never crops or enlarges: use it only where cropping loses meaning (logos, diagrams, screenshots), because content below can move when it loads."
             },
             "rounded": {
                 "type": "string",

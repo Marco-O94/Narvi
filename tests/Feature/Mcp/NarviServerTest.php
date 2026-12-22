@@ -8,8 +8,10 @@ use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListMedia;
+use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\PublishPage;
+use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\ValidatePage;
 use App\Models\Media;
@@ -58,8 +60,12 @@ class NarviServerTest extends TestCase
             'save_page' => $write,
             'publish_page' => ['destructiveHint' => false] + $write,
             'delete_page' => $write,
+            'list_page_revisions' => $readOnly,
+            'restore_page_revision' => $write,
             'get_site' => $readOnly,
             'save_site' => $write,
+            'list_site_revisions' => $readOnly,
+            'restore_site_revision' => $write,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');
@@ -166,7 +172,7 @@ class NarviServerTest extends TestCase
         NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
             ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
             ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
-        ]]);
+        ], 'total' => 2, 'page' => 1, 'next_page' => null]);
     }
 
     public function test_list_pages_includes_drafts(): void
@@ -223,11 +229,14 @@ class NarviServerTest extends TestCase
             [GetPage::class, ['path' => "/\0"], 'argument'],
             [GetPage::class, [], 'argument'],
             [GetPage::class, ['id' => 1, 'path' => '/'], 'argument'],
-            [SavePage::class, ['id' => 999, 'path' => '/a', 'title' => 'A', 'blocks' => []], 'exists'],
-            [PublishPage::class, ['id' => 999, 'published' => true], 'exists'],
+            [SavePage::class, ['id' => 999, 'revision' => 1, 'path' => '/a', 'title' => 'A', 'blocks' => []], 'exists'],
+            [PublishPage::class, ['id' => 999, 'revision' => 1, 'published' => true], 'exists'],
             [PublishPage::class, ['id' => 'abc', 'published' => true], 'argument'],
-            [DeletePage::class, ['id' => 999], 'exists'],
+            [DeletePage::class, ['id' => 999, 'revision' => 1], 'exists'],
             [DeletePage::class, [], 'argument'],
+            [ListPageRevisions::class, ['id' => 999], 'exists'],
+            [ListPageRevisions::class, [], 'argument'],
+            [RestorePageRevision::class, ['id' => 999, 'restore' => 1, 'revision' => 1], 'exists'],
         ];
     }
 
@@ -246,7 +255,7 @@ class NarviServerTest extends TestCase
     public function test_save_page_updates_a_published_page_and_keeps_it_published(): void
     {
         $page = Page::factory()->published()->create(['path' => '/about', 'description' => 'Old.']);
-        $arguments = ['id' => $page->id, 'path' => '/about', 'title' => 'New', 'blocks' => []];
+        $arguments = ['id' => $page->id, 'revision' => 1, 'path' => '/about', 'title' => 'New', 'blocks' => []];
 
         NarviServer::tool(SavePage::class, $arguments)
             ->assertOk()
@@ -256,7 +265,7 @@ class NarviServerTest extends TestCase
         $this->assertSame(['New', 'Old.', []], [$page->title, $page->description, $page->blocks]);
         $this->assertNotNull($page->published_at);
 
-        NarviServer::tool(SavePage::class, [...$arguments, 'description' => null])->assertOk();
+        NarviServer::tool(SavePage::class, [...$arguments, 'revision' => 2, 'description' => null])->assertOk();
         $this->assertNull($page->refresh()->description);
     }
 
@@ -298,8 +307,8 @@ class NarviServerTest extends TestCase
         $before = $page->refresh()->getRawOriginal();
         $valid = match ($tool) {
             SavePage::class => ['path' => '/a', 'title' => 'A', 'blocks' => []],
-            PublishPage::class => ['id' => $page->id, 'published' => true],
-            DeletePage::class => ['id' => $page->id],
+            PublishPage::class => ['id' => $page->id, 'revision' => 1, 'published' => true],
+            DeletePage::class => ['id' => $page->id, 'revision' => 1],
             default => [],
         };
 
@@ -334,6 +343,10 @@ class NarviServerTest extends TestCase
         yield [ListBlocks::class, ['dry_run' => true], '/dry_run'];
         yield [ListMedia::class, ['dry_run' => true], '/dry_run'];
 
+        yield [SavePage::class, ['revision' => 1], '/revision'];
+        yield [PublishPage::class, ['revision' => '1'], '/revision'];
+        yield [DeletePage::class, ['revision' => null], '/revision'];
+
         foreach ([SavePage::class, PublishPage::class, DeletePage::class] as $tool) {
             foreach (['', ' ', 'true', 'false', 0, 1, null, []] as $value) {
                 yield [$tool, ['dry_run' => $value], '/dry_run'];
@@ -353,15 +366,32 @@ class NarviServerTest extends TestCase
     {
         $page = Page::factory()->draft()->create();
 
-        NarviServer::tool(PublishPage::class, ['id' => (string) $page->id, 'published' => true])->assertHasErrors();
-        NarviServer::tool(DeletePage::class, ['id' => (string) $page->id])->assertHasErrors();
+        NarviServer::tool(PublishPage::class, ['id' => (string) $page->id, 'revision' => 1, 'published' => true])->assertHasErrors();
+        NarviServer::tool(DeletePage::class, ['id' => (string) $page->id, 'revision' => 1])->assertHasErrors();
 
         $this->assertNull(Page::sole()->published_at);
     }
 
+    public function test_a_revision_without_the_page_it_is_of_says_what_is_missing(): void
+    {
+        NarviServer::tool(SavePage::class, ['revision' => 1, 'path' => '/a', 'title' => 'A', 'blocks' => []])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['violations.0.path' => '/revision', 'violations.0.message' => 'Send the "id" of the page with its revision. A new page has neither.']);
+
+        $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_an_empty_address_is_named_as_such(): void
+    {
+        $image = (object) ['id' => 'a', 'type' => 'core/image', 'version' => 1, 'props' => (object) ['src' => '', 'alt' => ''], 'children' => []];
+
+        NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.path' => '/0/props/src', 'violations.0.message' => 'The string must not be empty']);
+    }
+
     public function test_a_tool_without_arguments_says_so(): void
     {
-        NarviServer::tool(ListPages::class, ['page' => 2])
+        NarviServer::tool(ListBlocks::class, ['page' => 2])
             ->assertHasErrors()
             ->assertStructuredContentPath('violations.0.message', 'Unknown argument. This tool takes none.');
     }
@@ -371,8 +401,8 @@ class NarviServerTest extends TestCase
         $tools = array_column($this->send('tools/list')['tools'], 'inputSchema', 'name');
 
         $this->assertEqualsCanonicalizing(['path', 'title', 'blocks'], $tools['save_page']['required']);
-        $this->assertEqualsCanonicalizing(['id', 'published'], $tools['publish_page']['required']);
-        $this->assertSame(['id'], $tools['delete_page']['required']);
+        $this->assertEqualsCanonicalizing(['id', 'revision', 'published'], $tools['publish_page']['required']);
+        $this->assertSame(['id', 'revision'], $tools['delete_page']['required']);
         $this->assertSame(['type'], $tools['get_block']['required']);
         $this->assertEqualsCanonicalizing(['block', 'fixtures'], $tools['install_block']['required']);
         $this->assertSame(['type'], $tools['remove_block']['required']);
@@ -387,7 +417,7 @@ class NarviServerTest extends TestCase
         $page = Page::sole();
         $this->assertSame(['A', 'Who we are.'], [$page->title, $page->description]);
 
-        NarviServer::tool(SavePage::class, ['id' => $page->id, ...$arguments, 'description' => '  '])->assertOk();
+        NarviServer::tool(SavePage::class, ['id' => $page->id, 'revision' => 1, ...$arguments, 'description' => '  '])->assertOk();
         $this->assertNull($page->refresh()->description);
     }
 
@@ -426,8 +456,8 @@ class NarviServerTest extends TestCase
             [ListPages::class, []],
             [GetPage::class, ['id' => 1]],
             [SavePage::class, ['path' => '/a', 'title' => 'A', 'blocks' => []]],
-            [PublishPage::class, ['id' => 1, 'published' => true]],
-            [DeletePage::class, ['id' => 1]],
+            [PublishPage::class, ['id' => 1, 'revision' => 1, 'published' => true]],
+            [DeletePage::class, ['id' => 1, 'revision' => 1]],
         ];
     }
 
@@ -480,15 +510,15 @@ class NarviServerTest extends TestCase
         NarviServer::tool(SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [], ...$dry])
             ->assertOk()
             ->assertStructuredContentPaths(['dry_run' => true, 'action' => 'create', 'page.id' => null, 'page.path' => '/new']);
-        NarviServer::tool(SavePage::class, ['id' => $page->id, 'path' => '/moved', 'title' => 'New', 'blocks' => [], ...$dry])
+        NarviServer::tool(SavePage::class, ['id' => $page->id, 'revision' => 1, 'path' => '/moved', 'title' => 'New', 'blocks' => [], ...$dry])
             ->assertOk()
             ->assertStructuredContentPaths(['action' => 'update', 'page.path' => '/moved']);
         NarviServer::tool(SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [self::heading(level: 9)], ...$dry])
             ->assertHasErrors();
-        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true, ...$dry])
+        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => 1, 'published' => true, ...$dry])
             ->assertOk()
             ->assertStructuredContentPath('page.status', 'published');
-        NarviServer::tool(DeletePage::class, ['id' => $page->id, ...$dry])
+        NarviServer::tool(DeletePage::class, ['id' => $page->id, 'revision' => 1, ...$dry])
             ->assertOk()
             ->assertStructuredContentPaths(['dry_run' => true, 'action' => 'delete', 'page.path' => '/about']);
 
@@ -498,7 +528,7 @@ class NarviServerTest extends TestCase
     public function test_publish_page_publishes_and_unpublishes(): void
     {
         $page = Page::factory()->draft()->create();
-        $publish = fn (bool $published) => NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => $published])->assertOk();
+        $publish = fn (bool $published) => NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => $page->refresh()->revision, 'published' => $published])->assertOk();
 
         $publish(true)->assertStructuredContentPaths(['action' => 'publish', 'page.status' => 'published']);
         $since = $page->refresh()->published_at;
@@ -516,7 +546,7 @@ class NarviServerTest extends TestCase
     {
         $page = Page::factory()->draft()->create(['blocks' => [self::heading(level: 9)]]);
 
-        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true])
+        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => 1, 'published' => true])
             ->assertHasErrors()
             ->assertStructuredContentPath('violations.0.path', '/0/props/level');
 
@@ -528,7 +558,7 @@ class NarviServerTest extends TestCase
         $page = Page::factory()->draft()->create(['path' => '/login']);
 
         foreach ([true, false] as $dryRun) {
-            NarviServer::tool(PublishPage::class, ['id' => $page->id, 'published' => true, 'dry_run' => $dryRun])
+            NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => 1, 'published' => true, 'dry_run' => $dryRun])
                 ->assertHasErrors()
                 ->assertStructuredContentPaths(['violations.0.rule' => 'path', 'violations.0.found' => '/login']);
         }
@@ -541,7 +571,7 @@ class NarviServerTest extends TestCase
         $page = Page::factory()->create();
         $other = Page::factory()->create();
 
-        NarviServer::tool(DeletePage::class, ['id' => $page->id])
+        NarviServer::tool(DeletePage::class, ['id' => $page->id, 'revision' => 1])
             ->assertOk()
             ->assertStructuredContentPaths(['ok' => true, 'action' => 'delete', 'page.id' => $page->id]);
 

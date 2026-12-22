@@ -2,6 +2,7 @@ import { useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
 import InputError from '@/components/input-error';
+import { Pagination } from '@/components/pagination';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { library } from '@/routes/admin/media';
-import type { MediaItem } from '@/types';
+import type { MediaItem, Paginated } from '@/types';
 
 type OnPick = (src: string, alt: string | null) => void;
 
@@ -55,68 +56,106 @@ export function ImageInput({
     );
 }
 
-function Library({ onPick }: { onPick: OnPick }) {
-    const { submit } = useHttp<
-        Record<string, never>,
-        { linked: boolean; media: MediaItem[] }
-    >({});
-    const [loaded, setLoaded] = useState<{
-        linked: boolean;
-        media: MediaItem[];
-    } | null>(null);
-    const [failed, setFailed] = useState(false);
+type Loaded = { linked: boolean; media: Paginated<MediaItem> };
 
-    useEffect(() => {
-        submit(library())
+function Library({ onPick }: { onPick: OnPick }) {
+    const { submit, processing } = useHttp<Record<string, never>, Loaded>({});
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [search, setSearch] = useState('');
+
+    const load = (url: string) => {
+        setFailed(false);
+        submit({ url, method: 'get' })
             .then(setLoaded)
             .catch(() => setFailed(true));
+    };
+    const find = () => load(library.url({ query: { search } }));
+
+    useEffect(() => {
+        load(library.url());
         // The functions of useHttp change on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    if (failed) {
-        return (
-            <div role="alert">
-                <InputError message="The library could not be loaded. Check your connection and that you are still signed in." />
-            </div>
-        );
-    }
-
-    if (!loaded) {
-        return (
-            <p role="status" className="text-sm text-muted-foreground">
-                Loading…
-            </p>
-        );
-    }
-
     return (
         <>
-            {!loaded.linked && <StorageLinkAlert />}
-            {loaded.media.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                    No images yet. Upload one on the Media page.
-                </p>
+            {/* Not a form: its submit would reach the form of the editor. */}
+            <div role="search" className="flex gap-2">
+                <Input
+                    type="search"
+                    value={search}
+                    maxLength={255}
+                    aria-label="Search by file name or alternative text"
+                    placeholder="File name or alternative text"
+                    onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+
+                            if (!processing) {
+                                find();
+                            }
+                        }
+                    }}
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={processing}
+                    onClick={find}
+                >
+                    Search
+                </Button>
+            </div>
+
+            {failed && (
+                <div role="alert">
+                    <InputError message="The library could not be loaded. Check your connection and that you are still signed in." />
+                </div>
             )}
-            <ul className="grid max-h-[60svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
-                {loaded.media.map(({ id, src, name, alt }) => (
-                    <li key={id}>
-                        <button
-                            type="button"
-                            title={name}
-                            onClick={() => onPick(src, alt)}
-                            className="block w-full overflow-hidden rounded-md border bg-muted outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            <img
-                                src={src}
-                                alt={alt ?? name}
-                                loading="lazy"
-                                className="aspect-square w-full object-contain text-xs"
-                            />
-                        </button>
-                    </li>
-                ))}
-            </ul>
+            <p
+                role="status"
+                className="text-sm text-muted-foreground empty:hidden"
+            >
+                {processing && 'Loading…'}
+                {!processing &&
+                    !failed &&
+                    loaded?.media.data.length === 0 &&
+                    (loaded.media.search
+                        ? 'No image matches the search.'
+                        : 'No images yet. Upload one on the Media page.')}
+            </p>
+
+            {loaded && !failed && (
+                <>
+                    {!loaded.linked && <StorageLinkAlert />}
+                    <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
+                        {loaded.media.data.map(({ id, src, name, alt }) => (
+                            <li key={id}>
+                                <button
+                                    type="button"
+                                    title={name}
+                                    onClick={() => onPick(src, alt)}
+                                    className="block w-full overflow-hidden rounded-md border bg-muted outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    <img
+                                        src={src}
+                                        alt={alt ?? name}
+                                        loading="lazy"
+                                        className="aspect-square w-full object-contain text-xs"
+                                    />
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <Pagination
+                        list={loaded.media}
+                        label="Images"
+                        onSelect={(url) => !processing && load(url)}
+                    />
+                </>
+            )}
         </>
     );
 }

@@ -3,12 +3,14 @@
 namespace Narvi\Contact\Tests;
 
 use App\Http\Requests\Settings\TokenRequest;
+use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Contact\ContactServiceProvider;
+use Narvi\Contact\ListContactMessages;
 use Narvi\Contact\Message;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -122,10 +124,10 @@ class ContactTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/admin/contact/messages')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('modules/contact/messages')
             ->where('moduleNavigation', [['title' => 'Messages', 'href' => '/admin/contact/messages']])
-            ->has('messages', 1)
-            ->where('messages.0.message', self::MESSAGE['message'])
-            ->where('messages.0.read', false)
-            ->where('messages.0.deleteUrl', "/admin/contact/messages/$message->id"));
+            ->has('messages.data', 1)
+            ->where('messages.data.0.message', self::MESSAGE['message'])
+            ->where('messages.data.0.read', false)
+            ->where('messages.data.0.deleteUrl', "/admin/contact/messages/$message->id"));
 
         $this->put("/admin/contact/messages/$message->id/read")->assertRedirect('/admin/contact/messages');
         $this->assertNotNull($message->refresh()->read_at);
@@ -158,14 +160,34 @@ class ContactTest extends TestCase
         foreach (TokenRequest::SCOPES as $scope => $abilities) {
             $call($user->createToken('Agent', $abilities)->plainTextToken)
                 ->assertOk()
-                ->assertJsonPath('result.structuredContent', ['total' => 1, 'messages' => [[
+                ->assertJsonPath('result.structuredContent', ['messages' => [[
                     'id' => $message->id, ...self::MESSAGE, 'read' => false, 'received_at' => $message->created_at->toIso8601String(),
-                ]]]);
+                ]], 'total' => 1, 'page' => 1, 'next_page' => null]);
         }
 
         $call($user->createToken('Agent', [])->plainTextToken)->assertJsonPath('result.structuredContent.violations.0.rule', 'forbidden');
         $call($user->createToken('Agent', ['read'])->plainTextToken, ['nope' => 1])->assertJsonPath('result.structuredContent.violations.0.rule', 'argument');
         $call(null)->assertUnauthorized();
         $this->assertNull($message->refresh()->read_at);
+    }
+
+    public function test_the_messages_come_in_pages_and_are_searched(): void
+    {
+        foreach (range(1, 51) as $number) {
+            Message::query()->create([...self::MESSAGE, 'message' => "Order $number."]);
+        }
+
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/admin/contact/messages')->assertInertia(fn (Assert $page) => $page->has('messages.data', 50)->where('messages.total', 51));
+        $this->get('/admin/contact/messages?page=2')->assertInertia(fn (Assert $page) => $page->where('messages.data.0.message', 'Order 1.'));
+        $this->get('/admin/contact/messages?search=order+51')->assertInertia(fn (Assert $page) => $page->where('messages.total', 1));
+
+        NarviServer::tool(ListContactMessages::class)->assertOk()
+            ->assertStructuredContentCount(50, 'messages')
+            ->assertStructuredContentPaths(['messages.0.message' => 'Order 51.', 'total' => 51, 'next_page' => 2]);
+        NarviServer::tool(ListContactMessages::class, ['page' => 2])->assertOk()
+            ->assertStructuredContentPaths(['messages.0.message' => 'Order 1.', 'next_page' => null]);
+        NarviServer::tool(ListContactMessages::class, ['per_page' => 101])->assertHasErrors();
     }
 }

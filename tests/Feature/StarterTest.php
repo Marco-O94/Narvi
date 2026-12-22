@@ -60,7 +60,7 @@ class StarterTest extends TestCase
     {
         $about = Page::factory()->create(['path' => '/about', 'title' => 'Mine']);
         $header = [(object) ['id' => 'a', 'type' => 'core/divider', 'version' => 1, 'props' => (object) [], 'children' => []]];
-        Site::save(['header' => $header]);
+        Site::current()->save(['header' => $header]);
 
         $this->assertStringContainsString('--force', $this->starter(exitCode: 1)['error']);
         $this->assertSame(1, Page::query()->count());

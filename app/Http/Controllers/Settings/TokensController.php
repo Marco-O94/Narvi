@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\TokenRequest;
+use App\Listing;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -18,7 +20,7 @@ class TokensController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('settings/tokens', [
-            'tokens' => $request->user()->tokenList(),
+            'tokens' => Listing::page($request, $request->user()->tokens()->getQuery()->latest('id'), ['name'], User::tokenRow(...)),
             'endpoint' => url('/mcp'),
         ]);
     }

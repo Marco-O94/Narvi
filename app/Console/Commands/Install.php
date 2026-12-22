@@ -154,7 +154,7 @@ class Install extends Command
             return new Check('site_name', 'failed', implode(' ', $validator->errors()->all()), 'Run the command again with another --site-name.');
         }
 
-        Site::save(['name' => $name]);
+        Site::current()->save(['name' => $name]);
 
         return new Check('site_name', 'ok', "The name of the site is \"$name\".");
     }

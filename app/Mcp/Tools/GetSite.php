@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_site')]
-#[Description('Read what every page of the site shares: name, description, language, and the header and footer, which are lists of blocks shown above and below the blocks of each page. Read it before you build a page, so that you do not repeat the header or the footer in it.')]
+#[Description('Read what every page of the site shares: name, description, language, the default share image, whether search engines are discouraged, and the header and footer, which are lists of blocks shown above and below the blocks of each page. Read it before you build a page, so that you do not repeat the header or the footer in it. save_site needs the revision given here.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

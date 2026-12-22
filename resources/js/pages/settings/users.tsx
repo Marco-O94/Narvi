@@ -1,13 +1,14 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
 import UsersController from '@/actions/App/Http/Controllers/Settings/UsersController';
 import Heading from '@/components/heading';
+import { ListSearch, Pagination } from '@/components/pagination';
 import TokenList from '@/components/token-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { index } from '@/routes/users';
-import type { Token } from '@/types/auth';
+import type { Paginated, Token } from '@/types';
 
 type UserRow = {
     id: number;
@@ -17,16 +18,17 @@ type UserRow = {
     approved: boolean;
     needsApproval: boolean;
     verified: boolean;
-    tokens: Token[];
 };
 
 export default function Users({
     registrationOpen,
     users,
+    tokens,
 }: {
     /** Null when a module decides who may register. */
     registrationOpen: boolean | null;
-    users: UserRow[];
+    users: Paginated<UserRow>;
+    tokens: Paginated<Token & { owner: string }>;
 }) {
     return (
         <>
@@ -79,8 +81,16 @@ export default function Users({
                     description="Approve an account to let it into the admin panel. While an account is not approved, its access tokens do not work."
                 />
 
-                <ul className="divide-y rounded-lg border">
-                    {users.map((user) => (
+                <ListSearch list={users} label="Search by name or email" />
+
+                {users.data.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        No account matches the search.
+                    </p>
+                )}
+
+                <ul className="divide-y rounded-lg border empty:hidden">
+                    {users.data.map((user) => (
                         <li
                             key={user.id}
                             className="flex flex-wrap items-center justify-between gap-3 p-4"
@@ -139,21 +149,47 @@ export default function Users({
                                         )}
                                     </Form>
                                 )}
-
-                            {user.tokens.length > 0 && (
-                                <section
-                                    className="w-full"
-                                    aria-label={`Access tokens of ${user.name}`}
-                                >
-                                    <TokenList
-                                        tokens={user.tokens}
-                                        revoke={UsersController.revokeToken}
-                                    />
-                                </section>
-                            )}
                         </li>
                     ))}
                 </ul>
+
+                <Pagination list={users} label="Accounts" />
+            </div>
+
+            <div className="space-y-6">
+                <Heading
+                    variant="small"
+                    title="Access tokens"
+                    description="The tokens of every account, newest first. Revoke one that nobody uses, or that someone else may have seen."
+                />
+
+                <ListSearch
+                    list={tokens}
+                    label="Search by token, or by name or email of the owner"
+                    name="tokens_search"
+                />
+
+                {tokens.data.length > 0 ? (
+                    <TokenList
+                        tokens={tokens.data}
+                        revoke={UsersController.revokeToken}
+                    />
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        {tokens.search
+                            ? 'No token matches the search.'
+                            : 'Nobody has a token.'}
+                    </p>
+                )}
+
+                <Pagination
+                    list={tokens}
+                    label="Access tokens"
+                    // It is the second list of the screen: a link would go back to the top.
+                    onSelect={(url) =>
+                        router.visit(url, { preserveScroll: true })
+                    }
+                />
             </div>
         </>
     );

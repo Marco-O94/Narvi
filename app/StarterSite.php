@@ -7,6 +7,7 @@ use App\Mcp\Tools\SaveSite;
 use App\Models\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
@@ -51,14 +52,18 @@ final readonly class StarterSite
         ];
         $pages = array_diff_key($starter, array_flip(Page::query()->pluck('path')->all()));
 
-        $violations = $this->save($settings, $pages, dryRun: true);
+        $violations = $this->save($settings, $pages, $site->revision, dryRun: true);
 
         if ($violations === [] && ! $dryRun) {
-            DB::transaction(function () use ($settings, $pages): void {
-                if ($this->save($settings, $pages, dryRun: false) !== []) {
-                    throw new RuntimeException('The site changed in the meantime. Nothing was created: run the command again.');
-                }
-            });
+            try {
+                DB::transaction(function () use ($settings, $pages, $site): void {
+                    if (($violations = $this->save($settings, $pages, $site->revision, dryRun: false)) !== []) {
+                        throw ValidationException::withMessages(array_column($violations, 'message'));
+                    }
+                });
+            } catch (ValidationException) {
+                throw new RuntimeException('The site changed in the meantime. Nothing was created: run the command again.');
+            }
         }
 
         return [
@@ -73,9 +78,9 @@ final readonly class StarterSite
      * @param  array<string, array{title: string, blocks: list<stdClass>}>  $pages  by path
      * @return list<Violation>
      */
-    private function save(array $settings, array $pages, bool $dryRun): array
+    private function save(array $settings, array $pages, int $revision, bool $dryRun): array
     {
-        $violations = $settings === [] ? [] : $this->call($this->saveSite, [...$settings, 'dry_run' => $dryRun]);
+        $violations = $settings === [] ? [] : $this->call($this->saveSite, [...$settings, 'revision' => $revision, 'dry_run' => $dryRun]);
 
         foreach ($pages as $path => $page) {
             foreach ($this->call($this->savePage, ['path' => $path, ...$page, 'dry_run' => $dryRun]) as $violation) {

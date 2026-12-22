@@ -17,11 +17,11 @@ class SiteToolsTest extends TestCase
 
     public function test_only_the_keys_sent_change(): void
     {
-        NarviServer::tool(SaveSite::class, ['name' => ' Oak ', 'description' => 'Furniture.', 'language' => 'it', 'footer' => [self::heading()]])
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => ' Oak ', 'description' => 'Furniture.', 'language' => 'it', 'footer' => [self::heading()]])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer']]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer'], 'revision' => 1]);
 
-        NarviServer::tool(SaveSite::class, ['header' => [self::heading()], 'description' => null])->assertOk();
+        NarviServer::tool(SaveSite::class, ['revision' => 1, 'header' => [self::heading()], 'description' => null])->assertOk();
 
         NarviServer::tool(GetSite::class)->assertOk()->assertStructuredContentPaths([
             'name' => 'Oak',
@@ -34,7 +34,7 @@ class SiteToolsTest extends TestCase
 
     public function test_a_description_of_zero_is_a_description(): void
     {
-        NarviServer::tool(SaveSite::class, ['description' => '0'])->assertOk();
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'description' => '0'])->assertOk();
 
         NarviServer::tool(GetSite::class)->assertOk()->assertStructuredContentPath('description', '0');
     }
@@ -53,6 +53,7 @@ class SiteToolsTest extends TestCase
         };
 
         (new NarviServer($transport))->handle('{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "save_site", "arguments": {
+            "revision": 0,
             "header": [{"id": "a", "type": "core/section", "version": 1, "props": {}, "children": []}],
             "footer": [{"id": "a", "type": "core/section", "version": 1, "props": {}, "children": []}]
         }}}');
@@ -63,9 +64,9 @@ class SiteToolsTest extends TestCase
 
     public function test_a_dry_run_writes_nothing(): void
     {
-        NarviServer::tool(SaveSite::class, ['name' => 'Oak', 'dry_run' => true])
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => 'Oak', 'dry_run' => true])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name']]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name'], 'revision' => 0]);
 
         $this->assertDatabaseEmpty('settings');
     }
@@ -76,7 +77,7 @@ class SiteToolsTest extends TestCase
     #[DataProvider('refusedArguments')]
     public function test_a_bad_argument_writes_nothing(array $arguments, string $file, string $path, string $rule): void
     {
-        NarviServer::tool(SaveSite::class, $arguments)
+        NarviServer::tool(SaveSite::class, ['revision' => 0, ...$arguments])
             ->assertHasErrors()
             ->assertStructuredContentCount(1, 'violations')
             ->assertStructuredContentPaths(['ok' => false, 'violations.0.file' => $file, 'violations.0.path' => $path, 'violations.0.rule' => $rule]);
@@ -91,6 +92,8 @@ class SiteToolsTest extends TestCase
     {
         return [
             'nothing to change' => [['dry_run' => false], 'arguments', '', 'argument'],
+            'no revision' => [['name' => 'Oak', 'revision' => null], 'arguments', '/revision', 'argument'],
+            'revision as text' => [['name' => 'Oak', 'revision' => '0'], 'arguments', '/revision', 'argument'],
             'misspelt' => [['name' => 'Oak', 'dryRun' => true], 'arguments', '/dryRun', 'argument'],
             'no name' => [['name' => null], 'arguments', '/name', 'argument'],
             'language' => [['name' => 'Oak', 'language' => 'en_US'], 'arguments', '/language', 'argument'],

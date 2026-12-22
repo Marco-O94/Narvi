@@ -25,5 +25,8 @@ class ResetUserPassword implements ResetsUserPasswords
         $user->forceFill([
             'password' => $input['password'],
         ])->save();
+
+        // A reset means the password may have been known to someone else, who could have issued tokens.
+        $user->tokens()->delete();
     }
 }

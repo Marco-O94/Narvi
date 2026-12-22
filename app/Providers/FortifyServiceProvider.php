@@ -12,8 +12,10 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Responses\LogoutResponse;
 use Narvi\Core\Modules\AccountPolicy;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -23,7 +25,15 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LogoutResponseContract::class, fn (): LogoutResponse => new class extends LogoutResponse
+        {
+            public function toResponse($request)
+            {
+                Inertia::clearHistory();
+
+                return parent::toResponse($request);
+            }
+        });
     }
 
     /**

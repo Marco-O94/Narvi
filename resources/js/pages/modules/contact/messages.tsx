@@ -1,4 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ListSearch, Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,6 +12,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import type { Paginated } from '@/types';
 
 type Message = {
     id: number;
@@ -22,7 +25,11 @@ type Message = {
     deleteUrl: string;
 };
 
-export default function Messages({ messages }: { messages: Message[] }) {
+export default function Messages({
+    messages,
+}: {
+    messages: Paginated<Message>;
+}) {
     return (
         <>
             <Head title="Messages" />
@@ -32,15 +39,24 @@ export default function Messages({ messages }: { messages: Message[] }) {
                     Messages
                 </h1>
 
-                {messages.length === 0 ? (
+                <ListSearch
+                    list={messages}
+                    label="Search by name, email or text"
+                />
+
+                {messages.data.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                        No messages yet. They come from pages with the “Contact
-                        form” block.
+                        {messages.search
+                            ? 'No message matches the search.'
+                            : 'No messages yet. They come from pages with the “Contact form” block.'}
                     </p>
                 ) : (
-                    <ul className="divide-y rounded-lg border">
-                        {messages.map((message) => (
-                            <li key={message.id} className="space-y-3 p-4">
+                    <AnimatedList className="divide-y rounded-lg border">
+                        {messages.data.map((message) => (
+                            <AnimatedItem
+                                key={message.id}
+                                className="space-y-3 p-4"
+                            >
                                 <div>
                                     <h2 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
                                         {message.name}
@@ -70,7 +86,7 @@ export default function Messages({ messages }: { messages: Message[] }) {
                                                     size="sm"
                                                     variant="outline"
                                                     disabled={processing}
-                                                    aria-label={`Mark the message of ${message.name} as read`}
+                                                    aria-label={`Mark as read: the message of ${message.name}`}
                                                 >
                                                     Mark as read
                                                 </Button>
@@ -79,10 +95,12 @@ export default function Messages({ messages }: { messages: Message[] }) {
                                     )}
                                     <DeleteMessage message={message} />
                                 </div>
-                            </li>
+                            </AnimatedItem>
                         ))}
-                    </ul>
+                    </AnimatedList>
                 )}
+
+                <Pagination list={messages} label="Messages" />
             </div>
         </>
     );

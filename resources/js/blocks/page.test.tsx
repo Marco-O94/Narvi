@@ -28,6 +28,7 @@ test('a block that fails to render leaves the others on the page, between header
                 header={[missing, heading('Header')]}
                 blocks={[missing, heading('Content')]}
                 footer={[missing, heading('Footer')]}
+                images={{}}
             />,
         ),
     );

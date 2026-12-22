@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import TokensController from '@/actions/App/Http/Controllers/Settings/TokensController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { Pagination } from '@/components/pagination';
 import TokenList from '@/components/token-list';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -17,10 +18,10 @@ import {
 } from '@/components/ui/select';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { index } from '@/routes/tokens';
-import type { Token } from '@/types/auth';
+import type { Paginated, Token } from '@/types';
 
 type Props = {
-    tokens: Token[];
+    tokens: Paginated<Token>;
     endpoint: string;
 };
 
@@ -126,9 +127,9 @@ export default function Tokens({ tokens, endpoint }: Props) {
                     description="Revoke a token that you no longer use, or that someone else may have seen."
                 />
 
-                {tokens.length > 0 ? (
+                {tokens.data.length > 0 ? (
                     <TokenList
-                        tokens={tokens}
+                        tokens={tokens.data}
                         revoke={TokensController.destroy}
                     />
                 ) : (
@@ -136,6 +137,8 @@ export default function Tokens({ tokens, endpoint }: Props) {
                         You have no tokens.
                     </p>
                 )}
+
+                <Pagination list={tokens} label="Access tokens" />
             </div>
         </>
     );

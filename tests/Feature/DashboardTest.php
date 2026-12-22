@@ -81,7 +81,7 @@ class DashboardTest extends TestCase
                 ]));
 
         $home->update(['published_at' => now()]);
-        Site::save(['header' => $home->blocks]);
+        Site::current()->save(['header' => $home->blocks]);
         Setting::write(Setting::REGISTRATION_OPEN, false);
         File::link(Storage::disk('public')->path(''), "$public/storage");
 

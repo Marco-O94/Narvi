@@ -15,6 +15,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::resource('pages', PageController::class)->except('show');
         Route::put('pages/{page}/publication', [PageController::class, 'publish'])->name('pages.publish');
         Route::delete('pages/{page}/publication', [PageController::class, 'unpublish'])->name('pages.unpublish');
+        Route::post('pages/{page}/revisions/{restore}', [PageController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('pages.restore');
     });
 
     Route::get('media', [MediaController::class, 'index'])->name('media.index');
@@ -35,6 +36,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware('can:administer')->group(function () {
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
+        Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
+        Route::delete('site/redirects/{redirect}', [SiteController::class, 'destroyRedirect'])->where('redirect', '[0-9]{1,18}')->name('site.redirects.destroy');
     });
 
     // A block is shown to every visitor, on every page that uses it.

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
+use App\RevisionConflict;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -27,6 +28,7 @@ class PublishPage extends NarviTool
     {
         return [
             'id' => $schema->integer()->required()->description('The id from list_pages or save_page.'),
+            'revision' => $this->revisionSchema($schema, 'get_page, list_pages or save_page')->required(),
             'published' => $schema->boolean()->required()->description('true publishes the page, false makes it a draft.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
@@ -36,6 +38,7 @@ class PublishPage extends NarviTool
     {
         $violations = $this->check($request, [
             'id' => ['required', 'integer:strict'],
+            'revision' => ['required', 'integer:strict'],
             'published' => ['required', 'boolean:strict'],
             'dry_run' => ['boolean:strict'],
         ]);
@@ -49,6 +52,8 @@ class PublishPage extends NarviTool
         if ($page === null) {
             return $this->refuseMissingPage('id', $request->get('id'));
         }
+
+        RevisionConflict::check('page', $request->get('revision'), $page->revision);
 
         $published = $request->get('published');
 

@@ -60,6 +60,7 @@ class PasswordResetTest extends TestCase
         Notification::fake();
 
         $user = User::factory()->create();
+        $user->createToken('Issued before the reset');
 
         $this->post(route('password.email'), ['email' => $user->email]);
 
@@ -77,6 +78,8 @@ class PasswordResetTest extends TestCase
 
             return true;
         });
+
+        $this->assertSame(0, $user->tokens()->count());
     }
 
     public function test_password_cannot_be_reset_with_invalid_token(): void

@@ -2,6 +2,8 @@
 
 namespace App\Installation;
 
+use App\MediaVariants;
+use App\Models\Media;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
@@ -41,6 +43,7 @@ final readonly class Checks
             $migrations,
             $run('storage_link', $this->storageLink(...)),
             $run('assets', $this->assets(...)),
+            $run('images', $this->images(...)),
             $migrations->status === 'ok'
                 ? $run('administrator', $this->administrator(...))
                 : new Check('administrator', 'skipped', 'Needs "migrations", which did not pass.'),
@@ -104,6 +107,15 @@ final readonly class Checks
         return $missing === []
             ? new Check('php', 'ok', 'PHP '.PHP_VERSION.' with every required extension.')
             : new Check('php', 'failed', 'Missing PHP extensions: '.implode(', ', $missing).'.', 'Install and enable them, for the command line and for the web server.');
+    }
+
+    private function images(): Check
+    {
+        $unread = array_filter(array_keys(Media::EXTENSIONS), fn (string $mimeType): bool => MediaVariants::library($mimeType) === null);
+
+        return array_intersect($unread, ['image/jpeg', 'image/png']) === []
+            ? new Check('images', 'ok', 'Uploaded images get smaller copies'.($unread === [] ? '.' : ', except '.implode(', ', $unread).', shown as uploaded.'))
+            : new Check('images', 'failed', 'No PHP extension can make smaller copies of the uploaded images, so visitors download the originals.', 'Install and enable gd or imagick, with support for JPEG, PNG and WebP, for the command line and for the web server. Then run "php artisan narvi:media:variants".');
     }
 
     private function appKey(): Check

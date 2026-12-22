@@ -70,7 +70,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       and any other keyword;
     - `"format": "image"` marks a string that holds the address of an image, and the page editor shows a picker for it.
       It does not check the value: the block's own `pattern` does. An image chosen from the library also fills an empty
-      string prop named `alt` in the same object. The other formats are `date`, `time`, `date-time`, `email`, `uri`
+      string prop named `alt` in the same object. A component shows it with [`BlockImage`](#showing-an-image). The other formats are `date`, `time`, `date-time`, `email`, `uri`
       and `uuid`;
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
@@ -199,18 +199,18 @@ with `file` relative to the project.
 
 Checks that only read files run first, on every block:
 
-| Rule               | Meaning                                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the contract rules | Everything in this document, per block.                                                                                                                                                                       |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                                                |
-| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                                                 |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                                                  |
-| `version`          | An instance names a version other than the installed one.                                                                                                                                                     |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                                                                        |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                                                            |
-| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`.                                                                         |
-| `forbidden`        | A component uses raw HTML, `eval`, network calls, a `<form>` of its own, a `BlockForm` whose `action` is not a plain path of the site, dynamic imports or browser storage. See [Sending data](#sending-data). |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                                                          |
+| Rule               | Meaning                                                                                                                                                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the contract rules | Everything in this document, per block.                                                                                                                                                                                                                                        |
+| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                                                                                                                 |
+| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                                                                                                                  |
+| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                                                                                                                   |
+| `version`          | An instance names a version other than the installed one.                                                                                                                                                                                                                      |
+| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                                                                                                                                         |
+| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                                                                                                                             |
+| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`.                                                                                                                                          |
+| `forbidden`        | A component uses raw HTML, `eval`, network calls, a `<form>` of its own, a `BlockForm` whose `action` is not a plain path of the site, an `<img>` of its own, dynamic imports or browser storage. See [Sending data](#sending-data) and [Showing an image](#showing-an-image). |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                                                                                                                           |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -242,6 +242,33 @@ export default function Heading({ text, level = 2 }: Props) {
     return <Tag>{text}</Tag>;
 }
 ```
+
+## Showing an image
+
+A component shows the value of a `"format": "image"` prop with `BlockImage`, from `@/lib/block-image`. `narvi:verify` refuses
+a plain `<img>`:
+
+```tsx
+import { BlockImage } from '@/lib/block-image';
+
+<BlockImage
+    src={src}
+    alt={alt}
+    className="aspect-square w-full object-cover"
+    frame={1}
+/>;
+```
+
+- The props of the block stay as they were written: `src` is the address of the original. For a public page the server looks up, in one
+  query, every image of the [media library](media.md#smaller-copies) among the props, and sends the size and the smaller copies of each in the
+  `images` prop of the page. `BlockImage` reads them from a React context, so no component receives, declares or loads them.
+- For an image with copies it writes `srcset` and `sizes`. For any image of the library it writes `width` and `height`, which keep its space on
+  the page. Every image is loaded lazily.
+- An address that is not exactly `/storage/media/<file>` of the library, such as one of another site, is used as it is. So are all of them in fixtures
+  and in the previews of the panel.
+- `frame` is the width of the frame divided by its height. Give it when the image is cropped to fill one: the browser then
+  counts only the part that is shown.
+- `className` must set the width when the image has to fill its place. Without one it takes its own size: keep `max-w-full h-auto`.
 
 ## Sending data
 

@@ -5,6 +5,7 @@ import type {
     BlockInstance,
     BlockType,
 } from '@/components/blocks/tree';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -32,13 +33,15 @@ export function BlockTree({ blocks, parent, ...shared }: Props) {
     )?.title;
 
     return (
-        <ul className={cn('space-y-1', parent && 'ml-3 border-l pl-3')}>
+        <AnimatedList
+            className={cn('space-y-1', parent && 'ml-3 border-l pl-3')}
+        >
             {blocks.map((block) => {
                 const type = catalogue.find(({ type }) => type === block.type);
                 const problems = Object.keys(errors[block.id] ?? {}).length;
 
                 return (
-                    <li key={block.id} className="space-y-1">
+                    <AnimatedItem key={block.id} className="space-y-1">
                         <button
                             type="button"
                             aria-current={block.id === selectedId}
@@ -71,11 +74,11 @@ export function BlockTree({ blocks, parent, ...shared }: Props) {
                                 parent={block}
                             />
                         )}
-                    </li>
+                    </AnimatedItem>
                 );
             })}
             {options.length > 0 && (
-                <li>
+                <AnimatedItem key="add">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button
@@ -111,9 +114,9 @@ export function BlockTree({ blocks, parent, ...shared }: Props) {
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                </li>
+                </AnimatedItem>
             )}
-        </ul>
+        </AnimatedList>
     );
 }
 

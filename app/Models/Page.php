@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
+use App\RevisionConflict;
 use App\Rules\PagePath;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
@@ -16,22 +21,29 @@ use stdClass;
 /**
  * A page of the public site.
  *
- * Every writer checks "blocks" with Narvi\Core\Pages\PageValidator and "path" with App\Rules\PagePath.
+ * Every writer checks "blocks" with Narvi\Core\Pages\PageValidator and "path" with App\Rules\PagePath, and first
+ * compares the revision its change is based on with App\RevisionConflict.
  *
  * @property int $id
  * @property string $path
  * @property string $title
  * @property string|null $description
+ * @property string|null $share_image the address of an image of the media library, for links to the page on social networks
+ * @property bool $noindex asks search engines to leave the page out
  * @property list<stdClass> $blocks
  * @property Carbon|null $published_at null means draft
+ * @property int $revision goes up by one with each change
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['path', 'title', 'description', 'blocks', 'published_at'])]
+#[Fillable(['path', 'title', 'description', 'share_image', 'noindex', 'blocks', 'published_at'])]
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
     use HasFactory;
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['revision' => 1, 'noindex' => false];
 
     /**
      * @return array<string, string>
@@ -42,6 +54,7 @@ class Page extends Model
             // Not "array": it would turn the empty props {} into [], which no block accepts.
             'blocks' => 'object',
             'published_at' => 'datetime',
+            'noindex' => 'boolean',
         ];
     }
 
@@ -51,6 +64,88 @@ class Page extends Model
     public function resolveRouteBinding($value, $field = null): ?Model
     {
         return filter_var($value, FILTER_VALIDATE_INT) === false ? null : parent::resolveRouteBinding($value, $field);
+    }
+
+    public function originalIsEquivalent($key): bool
+    {
+        return parent::originalIsEquivalent($key)
+            || ($key === 'blocks' && isset($this->original[$key], $this->attributes[$key]) && Revision::sameJson($this->original[$key], $this->attributes[$key]));
+    }
+
+    /**
+     * Refused when the page is no longer at the revision this model was read at. The state it had goes to the history.
+     *
+     * @param  array{summary?: string, keep_redirect?: bool}  $options  the summary for the history, by default the names of what
+     *                                                                  changed, and whether movedFrom() sends visitors to the new path
+     *
+     * @throws ValidationException
+     */
+    public function save(array $options = []): bool
+    {
+        try {
+            return DB::transaction(function () use ($options): bool {
+                if ($this->exists && $this->isDirty()) {
+                    $this->lockRevision();
+                    Revision::record($this->id, $this->revision, array_intersect_key($this->getOriginal(), array_flip($this->getFillable())), $options['summary'] ?? $this->summary());
+                    $this->revision++;
+
+                    if (($options['keep_redirect'] ?? false) && ($old = $this->movedFrom()) !== null) {
+                        Redirect::query()->updateOrCreate(['path' => $old], ['page_id' => $this->id]);
+                    }
+                }
+
+                // A public page wins over a redirect at its path, which is of no use from now on.
+                if ($this->published_at !== null && $this->isDirty(['path', 'published_at'])) {
+                    Redirect::query()->where('path', $this->path)->delete();
+                }
+
+                return parent::save();
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Another page took the path after the caller checked it.
+            throw ValidationException::withMessages(['path' => __('validation.unique', ['attribute' => 'path'])]);
+        }
+    }
+
+    /**
+     * Refused when the page is no longer at the revision this model was read at. The history goes with the page.
+     */
+    public function delete(): ?bool
+    {
+        return DB::transaction(function (): ?bool {
+            if ($this->exists) {
+                $this->lockRevision();
+            }
+
+            return parent::delete();
+        });
+    }
+
+    /**
+     * The path that visitors know, when this change moves a page that is public. Null otherwise.
+     */
+    public function movedFrom(): ?string
+    {
+        return $this->exists && $this->isDirty('path') && $this->getOriginal('published_at') !== null ? $this->getOriginal('path') : null;
+    }
+
+    private function lockRevision(): void
+    {
+        RevisionConflict::check('page', $this->revision, self::query()->whereKey($this->id)->lockForUpdate()->value('revision'));
+    }
+
+    private function summary(): string
+    {
+        $changed = array_intersect(['blocks', 'title', 'description', 'share_image', 'noindex', 'path'], array_keys($this->getDirty()));
+
+        return implode(', ', array_filter([
+            $changed === [] ? null : str_replace('_', ' ', implode(', ', $changed)).' changed',
+            match (true) {
+                ! $this->isDirty('published_at') => null,
+                $this->published_at === null => 'unpublished',
+                default => 'published',
+            },
+        ]));
     }
 
     /**
@@ -63,7 +158,11 @@ class Page extends Model
     {
         $violations = [];
 
-        foreach (Validator::make(['path' => $this->path], ['path' => new PagePath])->errors()->all() as $message) {
+        foreach (Validator::make(
+            ['path' => $this->path],
+            ['path' => ['bail', new PagePath, Rule::unique('pages')->ignore($this)]],
+            ['path.unique' => 'Another page uses this path now.'],
+        )->errors()->all() as $message) {
             $violations[] = new Violation('page', '', 'path', "$message Save the page at another path.", $this->path);
         }
 

@@ -1,9 +1,19 @@
+import { BlockImage } from '@/lib/block-image';
+
 const aspects = {
     wide: 'aspect-video w-full object-cover',
     landscape: 'aspect-4/3 w-full object-cover',
     square: 'aspect-square w-full object-cover',
     portrait: 'aspect-3/4 w-full object-cover',
     original: 'h-auto max-w-full',
+};
+
+const frames = {
+    wide: 16 / 9,
+    landscape: 4 / 3,
+    square: 1,
+    portrait: 3 / 4,
+    original: undefined,
 };
 
 const corners = {
@@ -29,10 +39,11 @@ export default function Image({
 }: Props) {
     return (
         <figure>
-            <img
+            <BlockImage
                 src={src}
                 alt={alt}
                 className={`${aspects[aspect]} ${corners[rounded]}`}
+                frame={frames[aspect]}
             />
             {caption && (
                 <figcaption className="mt-2 text-sm text-current/80">

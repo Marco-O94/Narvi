@@ -76,32 +76,34 @@ export function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
-                                <AppLogo />
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarHeader>
+            <nav aria-label="Admin panel" className="contents">
+                <SidebarHeader>
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton size="lg" asChild>
+                                <Link href={dashboard()} prefetch>
+                                    <AppLogo />
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarHeader>
 
-            <SidebarContent>
-                <NavMain
-                    items={[
-                        ...mainNavItems,
-                        ...moduleNavItems,
-                        ...(auth.user.is_admin ? adminNavItems : []),
-                    ]}
-                />
-            </SidebarContent>
+                <SidebarContent>
+                    <NavMain
+                        items={[
+                            ...mainNavItems,
+                            ...moduleNavItems,
+                            ...(auth.user.is_admin ? adminNavItems : []),
+                        ]}
+                    />
+                </SidebarContent>
 
-            <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
-                <NavUser />
-            </SidebarFooter>
+                <SidebarFooter>
+                    <NavFooter items={footerNavItems} className="mt-auto" />
+                    <NavUser />
+                </SidebarFooter>
+            </nav>
         </Sidebar>
     );
 }

@@ -67,9 +67,9 @@ class UsersTest extends TestCase
         $this->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
             ->component('settings/users')
             ->where('registrationOpen', true)
-            ->has('users', 2)
-            ->where('users.0.id', $user->id)
-            ->where('users.0.approved', false)
+            ->has('users.data', 2)
+            ->where('users.data.0.id', $user->id)
+            ->where('users.data.0.approved', false)
         );
 
         $this->put(route('users.approve', $user))->assertRedirect();

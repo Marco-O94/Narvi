@@ -73,7 +73,7 @@ class InstallTest extends TestCase
 
             $this->assertSame([
                 'php' => 'ok', 'app_key' => 'ok', 'storage' => 'ok', 'database' => 'ok', 'migrations' => 'ok', 'storage_link' => 'ok',
-                'assets' => 'ok', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'starter' => 'ok',
+                'assets' => 'ok', 'images' => 'ok', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'starter' => 'ok',
             ], $report);
             $this->assertMatchesRegularExpression('/^APP_KEY=base64:.{44}$/m', $environment = File::get("$this->site/.env"));
             $this->assertSame(realpath("$this->site/storage/app/public"), realpath("$this->site/public/storage"));

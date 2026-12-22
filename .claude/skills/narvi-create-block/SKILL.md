@@ -183,6 +183,8 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
 - Import only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
 - No raw HTML, `eval`, network calls, dynamic imports or browser storage. A block that must send a form uses `BlockForm`
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
+- Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
+  cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
 - Class names live in the component. Map an enum value to classes there.
 
 ### Composite example

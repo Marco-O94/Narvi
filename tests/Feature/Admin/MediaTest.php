@@ -146,16 +146,16 @@ class MediaTest extends TestCase
         $this->get(route('admin.media.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/media/index')
             ->where('linked', false)
-            ->where('media.0.id', $media->id)
-            ->where('media.0.src', "/storage/$media->path")
+            ->where('media.data.0.id', $media->id)
+            ->where('media.data.0.src', "/storage/$media->path")
             ->has('maxBytes'));
 
         File::link(Storage::disk('public')->path(''), "$public/storage");
 
         $this->get(route('admin.media.library'))->assertOk()
             ->assertJsonPath('linked', true)
-            ->assertJsonPath('media.0.src', "/storage/$media->path")
-            ->assertJsonPath('media.0.alt', 'A chair');
+            ->assertJsonPath('media.data.0.src', "/storage/$media->path")
+            ->assertJsonPath('media.data.0.alt', 'A chair');
     }
 
     public function test_the_alternative_text_is_updated_and_removed(): void
@@ -198,7 +198,7 @@ class MediaTest extends TestCase
         Page::factory()->create(['title' => 'Absolute', 'path' => '/b', 'blocks' => [$image('https://example.com'.$media->src())]]);
         Page::factory()->create(['title' => 'Other', 'path' => '/c', 'blocks' => [$image('/storage/media/other.png')]]);
         Page::factory()->create(['title' => 'Encoded', 'path' => '/d', 'blocks' => [$image('/storage/media/%63hair1234%2Epng')]]);
-        Site::save(['header' => [$image('/storage/media/chair1234%2epng')], 'footer' => [$image($media->src())]]);
+        Site::current()->save(['header' => [$image('/storage/media/chair1234%2epng')], 'footer' => [$image($media->src())]]);
         $this->actingAs(User::factory()->admin()->create());
 
         $this->delete(route('admin.media.destroy', $media))->assertSessionHasErrors([
@@ -211,6 +211,20 @@ class MediaTest extends TestCase
 
         $this->assertModelExists($media);
         Storage::disk('public')->assertExists($media->path);
+    }
+
+    public function test_a_share_image_is_not_deleted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $media = $this->media();
+        Page::factory()->draft()->create(['title' => 'About', 'path' => '/about', 'share_image' => $media->src()]);
+        Site::current()->save(['share_image' => $media->src()]);
+
+        $this->deleteJson(route('admin.media.destroy', $media))->assertUnprocessable()->assertJsonValidationErrors([
+            'usages/0' => 'The page "About" (/about) uses this image.',
+            'usages/1' => 'The site uses this image for links to its pages.',
+        ]);
+        $this->assertModelExists($media);
     }
 
     public function test_an_image_in_the_tree_of_a_composite_is_not_deleted(): void

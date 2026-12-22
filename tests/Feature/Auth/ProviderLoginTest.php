@@ -235,6 +235,7 @@ class ProviderLoginTest extends TestCase
         $this->provider('google');
         $squatted = User::factory()->unverified()->withTwoFactor()->create(['email' => 'ada@acme.com', 'remember_token' => 'known-token']);
         $squatted->passkeys()->forceCreate(['name' => 'Squatter key', 'credential_id' => 'abc', 'credential' => []]);
+        $squatted->createToken('Squatter token');
         $this->fake('google', ['email' => 'ada@acme.com', 'email_verified' => true, 'hd' => 'acme.com']);
 
         // Signed in directly: the squatter's second factor must not stand in the owner's way.
@@ -248,6 +249,7 @@ class ProviderLoginTest extends TestCase
         $this->assertFalse($squatted->hasEnabledTwoFactorAuthentication());
         $this->assertNull($squatted->two_factor_recovery_codes);
         $this->assertSame(0, $squatted->passkeys()->count());
+        $this->assertSame(0, $squatted->tokens()->count());
     }
 
     /**

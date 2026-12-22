@@ -3,7 +3,9 @@
 namespace Narvi\Contact;
 
 use App\Http\Controllers\Controller;
+use App\Listing;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,11 +24,10 @@ class MessageController extends Controller
         return back();
     }
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('modules/contact/messages', [
-            // shortcut: the newest 200, paginate when a site receives more than its people delete
-            'messages' => Message::query()->latest('id')->limit(200)->get()->map(fn (Message $message): array => [
+            'messages' => Listing::page($request, Message::query()->latest('id'), ['name', 'email', 'message'], fn (Message $message): array => [
                 'id' => $message->id,
                 'name' => $message->name,
                 'email' => $message->email,
@@ -44,7 +45,7 @@ class MessageController extends Controller
     {
         $message->forceFill(['read_at' => $message->read_at ?? $message->freshTimestamp()])->save();
 
-        return redirect()->route('contact.messages.index');
+        return back(fallback: route('contact.messages.index'));
     }
 
     public function destroy(Message $message): RedirectResponse
@@ -53,6 +54,6 @@ class MessageController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Message deleted.')]);
 
-        return redirect()->route('contact.messages.index');
+        return back(fallback: route('contact.messages.index'));
     }
 }

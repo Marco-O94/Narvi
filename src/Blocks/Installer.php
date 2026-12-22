@@ -17,6 +17,9 @@ use Throwable;
  */
 final readonly class Installer
 {
+    /** The file, among the installed blocks, that is locked during a change. */
+    public const string LOCK = '.lock';
+
     /**
      * @param  string  $shipped  the directory of the blocks that come with the code
      * @param  string  $installed  the directory of the blocks installed at runtime
@@ -139,7 +142,7 @@ final readonly class Installer
     {
         // Forced, because another process may create it at the same moment.
         $this->files->makeDirectory($this->installed, recursive: true, force: true);
-        $lock = fopen("$this->installed/.lock", 'c');
+        $lock = fopen($this->installed.'/'.self::LOCK, 'c');
 
         if ($lock === false || ! flock($lock, LOCK_EX)) {
             throw new RuntimeException("Could not lock [$this->installed].");

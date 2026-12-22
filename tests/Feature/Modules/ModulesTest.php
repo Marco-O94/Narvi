@@ -304,7 +304,7 @@ class ModulesTest extends TestCase
             ->where('administration.setup.registrationClosed', true));
         $this->withSession(['auth.password_confirmed_at' => time()])->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
             ->where('registrationOpen', null)
-            ->where('users.0.name', 'Employee'));
+            ->where('users.data.0.name', 'Employee'));
 
         // An administrator can still make a colleague of a customer.
         $this->put(route('users.approve', $customer));

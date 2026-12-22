@@ -156,7 +156,7 @@ class InstallerTest extends TestCase
             'tree' => self::tree('core/heading', ['text' => ['$bind' => 'label'], 'level' => 1]),
         ], [['name' => 'default', 'props' => ['label' => 'Hello']]])];
 
-        Site::save(['header' => [self::pageBlock('site/title')]]);
+        Site::current()->save(['header' => [self::pageBlock('site/title')]]);
 
         // The page that was already broken is not the fault of this block.
         $this->assertSame(['header', 'page /team'], array_values(array_unique(array_column($this->install($renamed), 'file'))));
@@ -234,7 +234,7 @@ class InstallerTest extends TestCase
         $section = self::pageBlock('core/section', []);
         $section->children = [self::pageBlock('site/title')];
         $page = Page::factory()->draft()->create(['path' => '/team', 'blocks' => [$section]]);
-        Site::save(['footer' => [self::pageBlock('site/title')]]);
+        Site::current()->save(['footer' => [self::pageBlock('site/title')]]);
         $installer = $this->app->make(Installer::class);
 
         $this->assertSame([
@@ -245,7 +245,7 @@ class InstallerTest extends TestCase
         $this->assertCount(4, $this->installedFiles());
 
         $page->delete();
-        Site::save(['footer' => []]);
+        Site::current()->save(['footer' => []]);
         $this->assertSame([], $installer->remove('site/hero', dryRun: true));
         $this->assertCount(4, $this->installedFiles());
 

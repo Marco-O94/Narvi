@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -92,13 +91,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * The access tokens as the panel lists them, newest first.
+     * An access token as the panel lists it.
      *
-     * @return Collection<int, array{id: int, name: string, scope: string, lastUsedAt: string|null, expiresAt: string|null, expired: bool}>
+     * @return array{id: int, name: string, scope: string, lastUsedAt: string|null, expiresAt: string|null, expired: bool}
      */
-    public function tokenList(): Collection
+    public static function tokenRow(PersonalAccessToken $token): array
     {
-        return $this->tokens->sortByDesc('id')->values()->map(fn (PersonalAccessToken $token): array => [
+        return [
             'id' => $token->id,
             'name' => $token->name,
             // Each scope includes the ones before it: see TokenRequest::SCOPES.
@@ -106,7 +105,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'lastUsedAt' => $token->last_used_at?->diffForHumans(),
             'expiresAt' => $token->expires_at?->toDateString(),
             'expired' => $token->expires_at?->isPast() ?? false,
-        ]);
+        ];
     }
 
     /**

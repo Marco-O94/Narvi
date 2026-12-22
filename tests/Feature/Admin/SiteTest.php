@@ -31,6 +31,7 @@ class SiteTest extends TestCase
             $this->actingAs($user);
             $assertRefused($this->get(route('admin.site.edit')));
             $assertRefused($this->put(route('admin.site.update'), self::site()));
+            $assertRefused($this->post(route('admin.site.restore', 0), ['revision' => 0]));
         }
 
         $this->assertDatabaseEmpty('settings');
@@ -42,10 +43,11 @@ class SiteTest extends TestCase
 
         $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site')
-            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'header' => [], 'footer' => []])
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'header' => [], 'footer' => [], 'revision' => 0])
+            ->where('history', [])
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks)));
 
-        Site::save(['header' => [self::node('a', 'core/section')]]);
+        Site::current()->save(['header' => [self::node('a', 'core/section')]]);
 
         // The browser must receive an object, not a list.
         $this->assertStringContainsString('"props":{}', (string) $this->get(route('admin.site.edit'))->getContent());
@@ -66,7 +68,7 @@ class SiteTest extends TestCase
         $this->assertEquals([$header, $footer], [$site->header, $site->footer]);
         $this->assertFalse(Setting::registrationIsOpen());
 
-        $this->putJson(route('admin.site.update'), self::site(['description' => '']))->assertRedirect();
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'description' => '']))->assertRedirect();
         $this->assertNull(Site::current()->description);
         $this->assertSame([], Site::current()->header);
     }
@@ -120,7 +122,7 @@ class SiteTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         foreach (['en', 'it-IT', 'zh-Hant-TW', 'es-419', 'de-CH-1996', 'zh-yue', 'en-u-ca-gregory', 'en-x-shop'] as $language) {
-            $this->putJson(route('admin.site.update'), self::site(['language' => $language]))->assertRedirect();
+            $this->putJson(route('admin.site.update'), self::site(['language' => $language, 'revision' => Site::current()->revision]))->assertRedirect();
             $this->assertSame($language, Site::current()->language);
         }
     }
@@ -131,7 +133,7 @@ class SiteTest extends TestCase
      */
     private static function site(array $fields = []): array
     {
-        return ['name' => 'Oak & Co', 'description' => 'Handmade furniture.', 'language' => 'pt-BR', 'header' => [], 'footer' => [], ...$fields];
+        return ['revision' => 0, 'name' => 'Oak & Co', 'description' => 'Handmade furniture.', 'language' => 'pt-BR', 'header' => [], 'footer' => [], ...$fields];
     }
 
     /**

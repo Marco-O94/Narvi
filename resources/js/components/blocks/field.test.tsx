@@ -8,13 +8,39 @@ import type { Props, PropSchema } from '@/components/blocks/schema';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const media = [
+const images = [
     { id: 1, src: '/storage/media/chair.jpg', name: 'a.jpg', alt: 'A chair' },
     { id: 2, src: '/storage/media/table.jpg', name: 'b.jpg', alt: null },
 ];
 
+const submit = vi.fn(({ url }: { url: string }) => {
+    const search = new URLSearchParams(url.split('?')[1]).get('search') ?? '';
+    const link = (label: string, to: string | null) => ({
+        label,
+        url: to,
+        active: false,
+    });
+
+    return Promise.resolve({
+        linked: true,
+        media: {
+            data: images.filter(({ name }) => name.includes(search)),
+            links: [
+                link('Previous', null),
+                link('1', '/library?page=1'),
+                link('2', '/library?page=2'),
+                link('Next', '/library?page=2'),
+            ],
+            from: 1,
+            to: 2,
+            total: 4,
+            search,
+        },
+    });
+});
+
 vi.mock('@inertiajs/react', () => ({
-    useHttp: () => ({ submit: () => Promise.resolve({ linked: true, media }) }),
+    useHttp: () => ({ submit, processing: false }),
 }));
 
 function edit(properties: Record<string, PropSchema>, initial: Props = {}) {
@@ -146,6 +172,46 @@ test('an image without a sibling for its alternative text sets only itself', asy
     const editor = edit({ src: image.src });
     await pick(editor, 'A chair');
     expect(editor.value()).toEqual({ src: '/storage/media/chair.jpg' });
+});
+
+test('the picker searches and opens the other pages of the library', async () => {
+    const editor = edit({ src: image.src });
+    editor.click('Choose Src from the library');
+    const settle = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve)));
+    await settle();
+
+    const input = document.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+    )!;
+    act(() => {
+        // React listens to the setter of the element.
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            'value',
+        )!.set!.call(input, 'b.jpg');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => {
+        input.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        );
+    });
+    await settle();
+
+    expect(submit.mock.lastCall![0].url).toBe(
+        '/admin/media/library?search=b.jpg',
+    );
+    expect(document.querySelector('img[alt="A chair"]')).toBeNull();
+    expect(document.querySelector('img[alt="b.jpg"]')).not.toBeNull();
+
+    act(() =>
+        document
+            .querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!
+            .click(),
+    );
+    await settle();
+    expect(submit.mock.lastCall![0].url).toBe('/library?page=2');
 });
 
 test('the address of an image can be typed', () => {

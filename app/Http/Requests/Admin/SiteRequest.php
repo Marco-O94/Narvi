@@ -10,7 +10,7 @@ class SiteRequest extends PageBlocksRequest
 
     public function rules(): array
     {
-        return Site::rules();
+        return ['revision' => ['required', 'integer'], ...Site::rules()];
     }
 
     /**
@@ -21,7 +21,7 @@ class SiteRequest extends PageBlocksRequest
     public function site(): array
     {
         return [
-            ...$this->safe()->only(['name', 'description', 'language']),
+            ...$this->safe()->only(array_keys(Site::rules())),
             'header' => $this->blocks('header'),
             'footer' => $this->blocks('footer'),
         ];

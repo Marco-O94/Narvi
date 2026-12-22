@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,15 +15,16 @@ import type { Token } from '@/types/auth';
 import type { RouteFormDefinition } from '@/wayfinder';
 
 type Props = {
-    tokens: Token[];
+    /** With the owner, in the list of the tokens of everyone. */
+    tokens: (Token & { owner?: string })[];
     revoke: { form: (id: number) => RouteFormDefinition<'post'> };
 };
 
 export default function TokenList({ tokens, revoke }: Props) {
     return (
-        <ul className="divide-y rounded-lg border">
+        <AnimatedList className="divide-y rounded-lg border">
             {tokens.map((token) => (
-                <li
+                <AnimatedItem
                     key={token.id}
                     className="flex flex-wrap items-center justify-between gap-3 p-4"
                 >
@@ -34,6 +36,11 @@ export default function TokenList({ tokens, revoke }: Props) {
                                 <Badge variant="outline">Expired</Badge>
                             )}
                         </p>
+                        {token.owner && (
+                            <p className="text-sm wrap-anywhere">
+                                {token.owner}
+                            </p>
+                        )}
                         <p className="text-sm text-muted-foreground">
                             {token.lastUsedAt
                                 ? `Last used ${token.lastUsedAt}`
@@ -88,8 +95,8 @@ export default function TokenList({ tokens, revoke }: Props) {
                             </Form>
                         </DialogContent>
                     </Dialog>
-                </li>
+                </AnimatedItem>
             ))}
-        </ul>
+        </AnimatedList>
     );
 }

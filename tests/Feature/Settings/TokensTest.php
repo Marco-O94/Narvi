@@ -22,12 +22,12 @@ class TokensTest extends TestCase
         $response = $this->post(route('tokens.store'), ['name' => 'Agent', 'scope' => 'write', 'expires_on' => $day])
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/tokens')
-                ->has('tokens', 1)
-                ->where('tokens.0.name', 'Agent')
-                ->where('tokens.0.scope', 'write')
-                ->where('tokens.0.lastUsedAt', null)
-                ->where('tokens.0.expiresAt', $day)
-                ->where('tokens.0.expired', false));
+                ->has('tokens.data', 1)
+                ->where('tokens.data.0.name', 'Agent')
+                ->where('tokens.data.0.scope', 'write')
+                ->where('tokens.data.0.lastUsedAt', null)
+                ->where('tokens.data.0.expiresAt', $day)
+                ->where('tokens.data.0.expired', false));
 
         $token = PersonalAccessToken::query()->sole();
         $secret = $response->inertiaPage()['flash']['secret'];
@@ -36,7 +36,7 @@ class TokensTest extends TestCase
         $this->assertTrue($token->is(PersonalAccessToken::findToken($secret)));
         $this->assertStringNotContainsString($secret, (string) json_encode(session()->all()));
 
-        $again = $this->get(route('tokens.index'))->assertInertia(fn (Assert $page) => $page->has('tokens', 1)->missing('auth.user.tokens'));
+        $again = $this->get(route('tokens.index'))->assertInertia(fn (Assert $page) => $page->has('tokens.data', 1)->missing('auth.user.tokens'));
 
         foreach ([$secret, $token->token] as $hidden) {
             $this->assertStringNotContainsString($hidden, $again->getContent());
@@ -127,10 +127,10 @@ class TokensTest extends TestCase
         $this->signIn(User::factory()->admin()->create());
 
         $response = $this->get(route('users.index'))->assertInertia(fn (Assert $page) => $page
-            ->where('users.0.id', $user->id)
-            ->where('users.0.tokens.0.id', $token->id)
-            ->where('users.0.tokens.0.scope', 'write')
-            ->has('users.1.tokens', 0));
+            ->has('tokens.data', 1)
+            ->where('tokens.data.0.id', $token->id)
+            ->where('tokens.data.0.scope', 'write')
+            ->where('tokens.data.0.owner', "$user->name ($user->email)"));
         $this->assertStringNotContainsString($token->token, $response->getContent());
 
         $this->delete(route('users.tokens.revoke', $token))->assertRedirect();

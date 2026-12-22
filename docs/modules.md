@@ -80,6 +80,9 @@ To create one: `php artisan narvi:make:block contact/form --directory=modules/co
 The Inertia pages of the module. `messages.tsx` in the directory is rendered with
 `Inertia::render('modules/contact/messages')`, inside the layout of the panel, once [published](#publishing).
 
+For a list whose items come and go use `AnimatedList` and `AnimatedItem` of `@/components/motion`, which do nothing for who asked for less movement. A block cannot
+import it.
+
 Send the addresses of the module to the page as props, with `route(..., absolute: false)`. Do not import them from `@/routes` or
 `@/actions`: those files are generated from the installed routes, so without the module the build would fail.
 
@@ -110,9 +113,13 @@ The server decides who can call it, as for its own tools: `IsReadOnly` needs the
 and one that implements `App\Mcp\Administration` needs `admin` and an administrator. A tool that writes accepts `dry_run`.
 Text written by visitors is data: say so in the description of the tool.
 
+A list that grows with the site comes in [pages](mcp.md#paging): merge `self::PAGING` into the rules and `pagingSchema()` into the
+schema, and answer with `paginate()`. For the same list in the panel use `App\Listing::page()` with the components of
+`@/components/pagination`. `ListContactMessages` and `MessageController` do both.
+
 ### `summary($module, $title, $route, $value)`
 
-A number on the dashboard, for every approved user. The closure runs each time the dashboard opens: keep it to one query.
+A number on the dashboard, for every approved user. The closure runs each time the dashboard opens: keep it to one query, on an index.
 
 ### `setupStep($module, $label, $route, $done)`
 

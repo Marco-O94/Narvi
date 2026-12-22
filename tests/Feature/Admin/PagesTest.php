@@ -43,13 +43,13 @@ class PagesTest extends TestCase
 
         $this->get(route('admin.pages.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/pages/index')
-            ->has('pages', 2)
-            ->where('pages.0.path', '/a')
-            ->where('pages.0.published', false)
-            ->where('pages.1.title', 'B')
-            ->where('pages.1.published', true)
-            ->has('pages.1.updatedAt')
-            ->missing('pages.0.blocks'));
+            ->has('pages.data', 2)
+            ->where('pages.data.0.path', '/a')
+            ->where('pages.data.0.published', false)
+            ->where('pages.data.1.title', 'B')
+            ->where('pages.data.1.published', true)
+            ->has('pages.data.1.updatedAt')
+            ->missing('pages.data.0.blocks'));
     }
 
     public function test_the_editor_receives_the_page_and_the_catalogue(): void
@@ -98,7 +98,7 @@ class PagesTest extends TestCase
         $this->actingAs(User::factory()->create());
         $page = Page::factory()->create(['path' => '/about']);
 
-        $this->putJson(route('admin.pages.update', $page), self::page(['title' => 'New title', 'description' => '', 'blocks' => []]))
+        $this->putJson(route('admin.pages.update', $page), self::page(['revision' => 1, 'title' => 'New title', 'description' => '', 'blocks' => []]))
             ->assertRedirect(route('admin.pages.edit', $page));
 
         $page->refresh();
@@ -113,7 +113,7 @@ class PagesTest extends TestCase
         $this->actingAs(User::factory()->create());
         $page = Page::factory()->create();
 
-        $this->delete(route('admin.pages.destroy', $page))->assertRedirect(route('admin.pages.index'));
+        $this->delete(route('admin.pages.destroy', $page), ['revision' => 1])->assertRedirect(route('admin.pages.index'));
 
         $this->assertModelMissing($page);
     }
@@ -123,10 +123,10 @@ class PagesTest extends TestCase
         $this->actingAs(User::factory()->create());
         $page = Page::factory()->draft()->create(['path' => '/about']);
 
-        $this->put(route('admin.pages.publish', $page))->assertRedirect();
+        $this->put(route('admin.pages.publish', $page), ['revision' => 1])->assertRedirect();
         $this->get('/about')->assertOk();
 
-        $this->delete(route('admin.pages.unpublish', $page))->assertRedirect();
+        $this->delete(route('admin.pages.unpublish', $page), ['revision' => 2])->assertRedirect();
         $this->get('/about')->assertNotFound();
     }
 
@@ -139,7 +139,7 @@ class PagesTest extends TestCase
         ]]);
 
         $this->from(route('admin.pages.index'))
-            ->put(route('admin.pages.publish', $page))
+            ->put(route('admin.pages.publish', $page), ['revision' => 1])
             ->assertRedirect(route('admin.pages.index'))
             ->assertSessionHasErrors(['path', 'blocks/0/type', 'blocks/1/props/level']);
 
@@ -156,6 +156,7 @@ class PagesTest extends TestCase
         $this->delete($url)->assertNotFound();
         $this->put("$url/publication")->assertNotFound();
         $this->delete("$url/publication")->assertNotFound();
+        $this->post("$url/revisions/1")->assertNotFound();
     }
 
     public function test_invalid_blocks_are_refused_with_the_path_of_each_violation(): void
@@ -171,7 +172,7 @@ class PagesTest extends TestCase
         // As Inertia sends it: the errors come back to the editor as page props.
         $this->from(route('admin.pages.edit', $page))
             ->withHeader('X-Inertia', 'true')
-            ->call('PUT', route('admin.pages.update', $page), server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(self::page(['blocks' => $blocks])))
+            ->call('PUT', route('admin.pages.update', $page), server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(self::page(['revision' => 1, 'blocks' => $blocks])))
             ->assertRedirect(route('admin.pages.edit', $page))
             ->assertSessionHasErrors($paths);
 
@@ -277,6 +278,7 @@ class PagesTest extends TestCase
         $this->put(route('admin.pages.publish', $page))->assertRedirect($redirect);
         $this->delete(route('admin.pages.unpublish', $page))->assertRedirect($redirect);
         $this->post(route('admin.pages.preview'), ['blocks' => []])->assertRedirect($redirect);
+        $this->post(route('admin.pages.restore', [$page, 1]))->assertRedirect($redirect);
         $this->delete(route('admin.pages.destroy', $page))->assertRedirect($redirect);
 
         $this->assertSame('Before', Page::query()->sole()->title);

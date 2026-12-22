@@ -114,14 +114,14 @@ class BlocksTest extends TestCase
         $this->assertContains('site/title', $types());
         $this->postJson(route('admin.pages.store'), $page)->assertRedirect();
         $stored = Page::query()->sole();
-        $this->put(route('admin.pages.publish', $stored))->assertSessionHasNoErrors();
+        $this->put(route('admin.pages.publish', $stored), ['revision' => 1])->assertSessionHasNoErrors();
         $this->get('/team')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.type', 'core/heading')->where('blocks.0.props.text', 'Team'));
 
         $this->from(route('admin.blocks.index'))->delete(route('admin.blocks.destroy', ['site', 'title']))
             ->assertRedirect(route('admin.blocks.index'))
             ->assertSessionHasErrors(['violations/0' => 'page /team /0/type: The page /team uses this block.']);
 
-        $stored->delete();
+        $stored->refresh()->delete();
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertSessionHasNoErrors();
         $this->assertNotContains('site/title', $types());
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertNotFound();

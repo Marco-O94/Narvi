@@ -23,11 +23,48 @@ SVG is refused, because it can carry script, and so is an image that contains HT
 The server chooses the name of the file, 40 random characters, and its extension, from the type it detected. The name
 sent by the browser is stored only to be shown.
 
-A file is served exactly as it was uploaded:
+The file is kept exactly as it was uploaded, and served so at its address:
 
 - Anyone who has the address can see it, also when no page uses it.
 - It keeps its metadata. A photo from a phone may say where it was taken: remove that before the upload.
-- `width` and `height` are those of the stored pixels. A photo that its metadata rotates is shown with the two swapped.
+- `width` and `height` are those of the image as it is shown. For a photo that its metadata turns and that has no
+  [smaller copies](#smaller-copies), because they could not be made, they are those of the stored pixels.
+
+## Smaller copies
+
+A page does not make visitors download the original. Each upload also gets copies in WebP, 480, 960 and 1600 pixels wide,
+next to it as `<file>-<width>.webp`, and the browser takes the one that fits. `App\MediaVariants` makes them, with the GD
+extension of PHP, or with Imagick for the types that GD cannot read.
+
+- A copy is never wider than the image. One between 480 and 1600 pixels wide also gets a copy at its own width, and one of
+  480 pixels or less gets none.
+- They have no metadata, so no place and no camera. The orientation of a JPEG or a PNG is applied first. The colour
+  profile goes too: a photo with colours outside sRGB, as recent phones take, looks slightly duller than the original.
+- Animations are served as uploaded, and so are AVIF files that say how to turn them and the types that the server cannot
+  read. Then `variants` of the row is `[]`, or null for what may work another time. Otherwise it lists the `width`, `path`
+  and `bytes` of each copy.
+- When the copies cannot be made the upload still succeeds, the reason goes to the log, and the site shows the original.
+- Pages and blocks hold only the address of the original. See [Showing an image](blocks.md#showing-an-image).
+
+The size in the header is checked before anything is decoded: over 8192 pixels on a side the image is refused. They are made
+during the upload: about 0.3 seconds for a photo of 12 megapixels and 0.6 for the largest image on a recent laptop, up to 4
+with Imagick. For a large image GD may raise `memory_limit` for that request, up to about 420 MB. If the server does not allow it, the
+image gets no copies.
+
+```sh
+php artisan narvi:media:variants         # the images that have no copies, or that miss a file
+php artisan narvi:media:variants --json  # the same, for an agent
+```
+
+Run it as the user of the web server: after an update from a version without them, after enabling GD or Imagick, and after restoring a
+backup without them. It can run again at any time, changes only what is missing, and never deletes a copy that was there. The JSON is
+`{ "ok", "generated", "unchanged", "failed" }`, with the `src` and the `error` of each failure. It exits with 1 when there is
+one, and those images are shown as uploaded, or with the copies they still have.
+
+## Finding an image
+
+The Media page and the picker of the page editor show 50 images at a time, newest first, and search the name of the file
+and the alternative text. Describe an image to find it later.
 
 ## Alternative text
 
@@ -36,15 +73,17 @@ the block when the block has none. Changing it later does not change the pages.
 
 ## Deleting
 
-An image is not deleted while a stored page, drafts included, the header or footer of the site, or the tree or an example of a block uses its file. The answer
-names each of them. Deleting is final.
+An image is not deleted while a stored page, drafts included, the header, footer or share image of the site, or the tree or an example of a block uses its file. The answer
+names each of them. Deleting is final, and
+removes the smaller copies too.
 
 ## Agents
 
-The `list_media` tool of the [MCP server](mcp.md) lists the images. An agent cannot upload one.
+The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), and searches them. An agent cannot upload one.
 
 ## Not built yet
 
-- Resizing, thumbnails and removal of metadata: the library and the site load the original files, so upload images at
-  the size they are shown.
-- Files other than images, folders and search.
+- Thumbnails in the panel: the Media page, the picker and the previews load the original files.
+- Removing the metadata of the original.
+- Making the smaller copies in a queue.
+- Files other than images, and folders.

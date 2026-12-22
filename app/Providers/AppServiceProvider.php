@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Site;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -30,9 +31,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // shortcut: every block is read and checked again on each request that uses them, about 1 ms
-        // for each block. Cache the definitions when a site has many blocks.
-        $this->app->singleton(BlockRegistry::class, fn (): BlockRegistry => BlockRegistry::fromDirectory(
+        $this->app->singleton(BlockRegistry::class, fn (): BlockRegistry => BlockRegistry::cached(
+            $this->app->make(Repository::class),
             base_path('blocks'),
             $this->app->make(LoggerInterface::class),
             storage_path('app/blocks'),
@@ -46,13 +46,16 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(Installer::class, fn (): Installer => new Installer(
             shipped: base_path('blocks'),
             installed: storage_path('app/blocks'),
-            // shortcut: every page is read into memory, search in the database when a site has thousands
-            stored: fn (): array => [
-                'header' => Site::current()->header,
-                'footer' => Site::current()->footer,
-                ...Page::query()->orderBy('path')->get(['path', 'blocks'])
-                    ->mapWithKeys(fn (Page $page): array => ["page $page->path" => $page->blocks])->all(),
-            ],
+            stored: function (): iterable {
+                yield 'header' => Site::current()->header;
+                yield 'footer' => Site::current()->footer;
+
+                // shortcut: replacing a block checks every page, about 1 ms each. Search for those that use it when a site
+                // has tens of thousands.
+                foreach (Page::query()->select(['path', 'blocks'])->orderBy('path')->cursor() as $page) {
+                    yield "page $page->path" => $page->blocks;
+                }
+            },
             changed: fn () => $this->app->forgetInstance(BlockRegistry::class),
             log: $this->app->make(LoggerInterface::class),
             modules: $this->app->make(Modules::class)->composites(),

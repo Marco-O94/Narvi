@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MediaUploadRequest;
 use App\Installation\Checks;
+use App\Listing;
+use App\MediaVariants;
 use App\Models\Media;
 use App\Models\Page;
 use App\Site;
@@ -24,10 +26,10 @@ use Throwable;
 
 class MediaController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('admin/media/index', [
-            ...$this->media(),
+            ...$this->media($request),
             // PHP may accept less than Narvi does.
             'maxBytes' => (int) min(MediaUploadRequest::MAX_KILOBYTES * 1024, UploadedFile::getMaxFilesize()),
         ]);
@@ -36,15 +38,15 @@ class MediaController extends Controller
     /**
      * The same list as JSON, for the image picker of the page editor.
      */
-    public function library(): JsonResponse
+    public function library(Request $request): JsonResponse
     {
-        return response()->json($this->media());
+        return response()->json($this->media($request));
     }
 
     /**
      * Store one image. The panel sends one request per file, so a refused file does not affect the others.
      */
-    public function store(MediaUploadRequest $request): RedirectResponse
+    public function store(MediaUploadRequest $request, MediaVariants $variants): RedirectResponse
     {
         /** @var UploadedFile $file */
         $file = $request->file('file');
@@ -58,7 +60,7 @@ class MediaController extends Controller
         }
 
         try {
-            Media::query()->create([
+            $media = Media::query()->create([
                 'path' => $path,
                 // PostgreSQL refuses NUL characters and text that is not UTF-8.
                 'name' => mb_substr(str_replace("\0", '', mb_scrub($file->getClientOriginalName(), 'UTF-8')), 0, 255),
@@ -74,6 +76,9 @@ class MediaController extends Controller
             throw $exception;
         }
 
+        // Without the smaller copies the site shows the original.
+        rescue(fn () => $variants->generate($media));
+
         return redirect()->route('admin.media.index');
     }
 
@@ -83,7 +88,7 @@ class MediaController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Alternative text saved.')]);
 
-        return redirect()->route('admin.media.index');
+        return back(fallback: route('admin.media.index'));
     }
 
     public function destroy(Media $media, BlockRegistry $registry): RedirectResponse
@@ -97,27 +102,29 @@ class MediaController extends Controller
         }
 
         DB::transaction(function () use ($media): void {
+            // Read again, because narvi:media:variants may be adding files at this moment.
+            $media = Media::query()->lockForUpdate()->findOrFail($media->id);
             $media->delete();
 
-            if (! Storage::disk('public')->delete($media->path)) {
+            // The original last: when a file cannot be deleted the image is still there.
+            if (! Storage::disk('public')->delete([...array_column($media->variants ?? [], 'path'), $media->path])) {
                 throw new RuntimeException("Could not delete [$media->path].");
             }
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Image deleted.')]);
 
-        return redirect()->route('admin.media.index');
+        return back(fallback: route('admin.media.index'));
     }
 
     /**
-     * @return array{linked: bool, media: array<array<string, mixed>>}
+     * @return array{linked: bool, media: array<string, mixed>}
      */
-    private function media(): array
+    private function media(Request $request): array
     {
         return [
             'linked' => Checks::storageIsLinked(),
-            // shortcut: every image on one screen, paginate when a site has hundreds
-            'media' => Media::query()->latest('id')->get()->map(fn (Media $media): array => [
+            'media' => Listing::page($request, Media::query()->latest('id'), ['name', 'alt'], fn (Media $media): array => [
                 'id' => $media->id,
                 'src' => $media->src(),
                 'name' => $media->name,
@@ -125,14 +132,14 @@ class MediaController extends Controller
                 'size' => $media->size,
                 'width' => $media->width,
                 'height' => $media->height,
-            ])->all(),
+            ]),
         ];
     }
 
     /**
-     * Where the image is used: in a stored page, in the header or footer of the site, or in the tree or the examples of a block.
+     * Where the image is used: in a stored page, in the header, the footer or the settings of the site, or in the tree or the examples of a block.
      *
-     * The random name of the file is searched, so an absolute URL counts too, and any of its characters may be
+     * The random name of the file is searched, so an absolute URL and a smaller copy count too, and any of its characters may be
      * percent-encoded: the browser asks for the same file.
      *
      * shortcut: a page saved at this very moment is not seen, lock the pages when many people edit at once
@@ -143,13 +150,13 @@ class MediaController extends Controller
     {
         $file = implode('', array_map(
             fn (string $character): string => sprintf('(%s|%%%s|%%%s)', preg_quote($character), bin2hex($character), strtoupper(bin2hex($character))),
-            str_split(basename($media->path)),
+            str_split(pathinfo($media->path, PATHINFO_FILENAME)),
         ));
         $isUsed = fn (mixed $content): bool => preg_match("/$file/", (string) json_encode($content)) === 1;
         $site = Site::current();
         $usages = [];
 
-        foreach (Page::query()->whereRaw('blocks::text ~ ?', [$file])->orderBy('path')->get(['title', 'path']) as $page) {
+        foreach (Page::query()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['title', 'path']) as $page) {
             $usages[] = "The page \"$page->title\" ($page->path) uses this image.";
         }
 
@@ -157,6 +164,10 @@ class MediaController extends Controller
             if ($isUsed($site->{$list})) {
                 $usages[] = "The $list of the site uses this image.";
             }
+        }
+
+        if ($site->share_image === $media->src()) {
+            $usages[] = 'The site uses this image for links to its pages.';
         }
 
         foreach ($registry->blocks as $block) {

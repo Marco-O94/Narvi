@@ -7,6 +7,9 @@ use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
@@ -54,6 +57,50 @@ class PublicPageTest extends TestCase
         $this->assertStringContainsString('"props":{}', (string) $response->getContent());
     }
 
+    public function test_the_browser_of_a_guest_asks_again_and_is_told_when_nothing_changed(): void
+    {
+        // In a test every request shares one Vite, which writes the preload tags of a file only once.
+        $this->withoutVite();
+        $page = Page::factory()->create(['path' => '/about', 'title' => 'About']);
+
+        $response = $this->get('/about')->assertOk()->assertHeader('Cache-Control', 'no-cache, private');
+        $tag = (string) $response->headers->get('ETag');
+        $this->assertNotSame('', $tag);
+
+        $again = $this->get('/about', ['If-None-Match' => $tag])->assertStatus(304)->assertHeader('ETag', $tag);
+        $this->assertSame('', $again->getContent());
+        $this->assertStringContainsString('X-Inertia', (string) $again->headers->get('Vary'));
+
+        // The same address answers a visit of Inertia with JSON.
+        $this->get('/about', ['If-None-Match' => $tag, 'X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])->assertOk()->assertJsonPath('component', 'site/page');
+
+        // What belongs to one session is in the page: the choice of a theme, or the errors of a form.
+        $this->withUnencryptedCookie('appearance', 'dark')->get('/about', ['If-None-Match' => $tag])->assertOk();
+        $this->withUnencryptedCookie('appearance', 'system');
+        Route::middleware('web')->post('/form', fn () => throw ValidationException::withMessages(['email' => 'Wrong.']));
+        $this->from('/about')->post('/form')->assertRedirect('/about');
+        $this->get('/about', ['If-None-Match' => $tag])->assertOk()->assertSee('Wrong.');
+        $this->get('/about', ['If-None-Match' => $tag])->assertStatus(304);
+
+        $page->update(['title' => 'About us']);
+        $this->get('/about', ['If-None-Match' => $tag])->assertOk()->assertSee('About us');
+    }
+
+    public function test_only_the_public_pages_of_guests_have_a_tag(): void
+    {
+        Page::factory()->create(['path' => '/about']);
+
+        foreach (['/', '/nothing', '/login', '/admin'] as $address) {
+            $this->get($address)->assertHeaderMissing('ETag')->assertHeader('Cache-Control', 'no-cache, private');
+        }
+
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+
+        foreach (['/about', '/admin', '/admin/pages', '/admin/media/library', '/settings/users'] as $address) {
+            $this->get($address)->assertOk()->assertHeaderMissing('ETag')->assertHeader('Cache-Control', 'no-cache, private');
+        }
+    }
+
     public function test_the_html_head_holds_the_escaped_title_and_description(): void
     {
         Page::factory()->create(['path' => '/about', 'title' => '</title><script>x', 'description' => '"><script>y']);
@@ -78,7 +125,7 @@ class PublicPageTest extends TestCase
 
     public function test_a_page_described_as_zero_does_not_take_the_description_of_the_site(): void
     {
-        Site::save(['description' => 'Tables.']);
+        Site::current()->save(['description' => 'Tables.']);
         Page::factory()->create(['path' => '/about', 'description' => '0']);
 
         $this->get('/about')->assertSee('<meta name="description" content="0"', false);
@@ -88,7 +135,7 @@ class PublicPageTest extends TestCase
     {
         Log::spy();
         Page::factory()->create(['path' => '/about']);
-        Site::save([
+        Site::current()->save([
             'header' => [
                 self::node('a', 'core/removed'),
                 self::node('b', 'core/nav', ['label' => 'Main', 'links' => [(object) ['label' => 'Home', 'href' => '/']]]),
@@ -108,7 +155,7 @@ class PublicPageTest extends TestCase
 
     public function test_the_html_head_uses_the_settings_of_the_site(): void
     {
-        Site::save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);
+        Site::current()->save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);
         Page::factory()->create(['path' => '/', 'title' => 'Oak & <b>', 'description' => null]);
         Page::factory()->create(['path' => '/about', 'title' => 'Oak & <b>', 'description' => 'Who we are.']);
 
@@ -144,7 +191,7 @@ class PublicPageTest extends TestCase
     {
         $page = Page::factory()->draft()->create(['path' => '/']);
 
-        Site::save(['name' => 'Oak', 'language' => 'it']);
+        Site::current()->save(['name' => 'Oak', 'language' => 'it']);
         $placeholder = fn (bool $canOpenPanel) => $this->get('/')->assertOk()
             ->assertSee('<html lang="it"', false)
             ->assertSee('<title>Oak</title>', false)

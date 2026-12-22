@@ -8,7 +8,7 @@ export default function AuthCardLayout({
     description,
 }: AuthLayoutProps) {
     return (
-        <div className="relative flex min-h-svh items-center justify-center bg-background p-4">
+        <main className="relative flex min-h-svh items-center justify-center bg-background p-4">
             <div
                 aria-hidden="true"
                 className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)] [background-size:22px_22px]"
@@ -44,6 +44,6 @@ export default function AuthCardLayout({
                     </CardContent>
                 </Card>
             </div>
-        </div>
+        </main>
     );
 }

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Narvi\Core\Modules\Modules;
 
@@ -38,6 +39,10 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+
+        // Signing out forgets the key, so the Back button shows nothing of the panel. Without HTTPS the browser cannot
+        // encrypt, and Inertia would stop updating the address.
+        Inertia::encryptHistory($user !== null && $request->isSecure());
 
         return [
             ...parent::share($request),

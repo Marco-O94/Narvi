@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Rules\LibraryImage;
 use App\Rules\PagePath;
 use Illuminate\Validation\Rule;
 
@@ -13,9 +14,13 @@ class PageRequest extends PageBlocksRequest
         $noNul = 'not_regex:/\x00/';
 
         return [
+            ...($this->route('page') === null ? [] : ['revision' => ['required', 'integer']]),
             'title' => ['required', 'string', 'max:255', $noNul],
             'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($this->route('page'))],
             'description' => ['nullable', 'string', $noNul],
+            'share_image' => ['nullable', new LibraryImage],
+            'noindex' => ['boolean:strict'],
+            'keep_redirect' => ['boolean:strict'],
         ];
     }
 
@@ -26,6 +31,6 @@ class PageRequest extends PageBlocksRequest
      */
     public function page(): array
     {
-        return [...$this->safe()->only(['title', 'path', 'description']), 'blocks' => $this->blocks()];
+        return [...$this->safe()->only(['title', 'path', 'description', 'share_image', 'noindex']), 'blocks' => $this->blocks()];
     }
 }

@@ -99,8 +99,12 @@ export function PreviewFrame({
 }) {
     return (
         <div
+            // It scrolls, and not every preview holds something that takes the focus.
+            tabIndex={0}
+            role="group"
+            aria-label="Preview"
             className={cn(
-                'overflow-auto rounded-lg border bg-background text-foreground',
+                'overflow-auto rounded-lg border bg-background text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                 className,
             )}
             // Following a link or sending a form would leave the panel and lose what is not saved.

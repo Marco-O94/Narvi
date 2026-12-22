@@ -59,6 +59,10 @@
         "pestphp/pest-plugin-drift": "^5.0",
         "pestphp/pest-plugin-laravel": "^5.0"
     },
+    "suggest": {
+        "ext-gd": "Makes smaller copies of the uploaded images. With WebP support. Without it or imagick visitors download the originals.",
+        "ext-imagick": "Does the same as gd, for the formats that gd cannot read."
+    },
     "autoload": {
         "psr-4": {
             "App\\": "app/",

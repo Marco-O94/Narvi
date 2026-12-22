@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { act, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, test, vi } from 'vite-plus/test';
+import Edit from '@/pages/admin/pages/edit';
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
+
+const sent = vi.fn();
+
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    Form: () => null,
+    useHttp: () => ({ submit: () => Promise.resolve(), processing: false }),
+    useForm: (initial: Record<string, unknown>) => {
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const [data, setData] = useState(initial);
+        let transform = (value: Record<string, unknown>) => value;
+
+        return {
+            data,
+            errors: {},
+            processing: false,
+            setData: (name: string, value: unknown) =>
+                setData((current) => ({ ...current, [name]: value })),
+            transform: (callback: typeof transform) => {
+                transform = callback;
+            },
+            submit: () => sent(transform(data)),
+        };
+    },
+}));
+vi.mock('@/components/blocks/preview', () => ({
+    Preview: () => null,
+    usePreview: () => ({ errors: {}, tree: [], failed: false, invalid: false }),
+}));
+vi.mock('@/routes/admin/pages', () => ({ index: () => '/admin/pages' }));
+vi.mock('@/actions/App/Http/Controllers/Admin/PageController', () => ({
+    default: { update: () => ({}), store: () => ({}) },
+}));
+
+afterEach(() => sent.mockClear());
+
+function open(published: boolean) {
+    const container = document.createElement('div');
+    act(() =>
+        createRoot(container).render(
+            <Edit
+                page={{
+                    id: 1,
+                    title: 'About',
+                    path: '/about',
+                    description: null,
+                    share_image: null,
+                    noindex: false,
+                    blocks: [],
+                    published,
+                    revision: 3,
+                }}
+                history={[]}
+                catalogue={[]}
+            />,
+        ),
+    );
+
+    return {
+        offer: () => container.textContent?.includes('Redirect /about'),
+        moveTo: (path: string) => {
+            const input = container.querySelector<HTMLInputElement>('#path')!;
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                'value',
+            )!.set!.call(input, path);
+            act(() => {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        },
+        save: () => {
+            act(() => {
+                container.querySelector('form')!.dispatchEvent(
+                    new Event('submit', {
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                );
+            });
+
+            return sent.mock.lastCall![0];
+        },
+    };
+}
+
+test('moving a published page offers to redirect its old path', () => {
+    const page = open(true);
+    expect(page.offer()).toBe(false);
+    expect(page.save().keep_redirect).toBe(false);
+
+    page.moveTo('/about-us');
+    expect(page.offer()).toBe(true);
+    expect(page.save()).toMatchObject({
+        path: '/about-us',
+        keep_redirect: true,
+        revision: 3,
+    });
+});
+
+test('moving a draft offers nothing: visitors never saw it', () => {
+    const page = open(false);
+    page.moveTo('/about-us');
+
+    expect(page.offer()).toBe(false);
+    expect(page.save().keep_redirect).toBe(false);
+});

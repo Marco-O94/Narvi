@@ -4,8 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PageRequest;
+use App\Http\Requests\Admin\RevisionRequest;
+use App\Listing;
 use App\Models\Page;
+use App\Models\Revision;
+use App\RevisionConflict;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,22 +21,24 @@ use Narvi\Core\Pages\PageValidator;
 class PageController extends Controller
 {
     /**
-     * List every page, drafts included.
+     * List the pages, drafts included.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('admin/pages/index', [
-            // shortcut: every page on one screen, paginate when a site has thousands
-            'pages' => Page::query()
-                ->orderBy('path')
-                ->get(['id', 'title', 'path', 'published_at', 'updated_at'])
-                ->map(fn (Page $page): array => [
+            'pages' => Listing::page(
+                $request,
+                Page::query()->select(['id', 'title', 'path', 'published_at', 'revision', 'updated_at'])->orderBy('path'),
+                ['title', 'path'],
+                fn (Page $page): array => [
                     'id' => $page->id,
                     'title' => $page->title,
                     'path' => $page->path,
                     'published' => $page->published_at !== null,
+                    'revision' => $page->revision,
                     'updatedAt' => $page->updated_at,
-                ]),
+                ],
+            ),
         ]);
     }
 
@@ -44,6 +51,7 @@ class PageController extends Controller
     {
         $page = Page::query()->create($request->page());
 
+        Inertia::flash('revision', $page->revision);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Page saved as a draft.')]);
 
         return redirect()->route('admin.pages.edit', $page);
@@ -56,34 +64,35 @@ class PageController extends Controller
 
     public function update(PageRequest $request, Page $page): RedirectResponse
     {
-        $page->update($request->page());
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
 
+        $page->fill($request->page())->save(['keep_redirect' => $request->boolean('keep_redirect')]);
+
+        // The editor stays open: what it sends next is based on this change, and not on one that came after it.
+        Inertia::flash('revision', $page->revision);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Page saved.')]);
 
         return redirect()->route('admin.pages.edit', $page);
     }
 
-    public function destroy(Page $page): RedirectResponse
+    public function destroy(RevisionRequest $request, Page $page): RedirectResponse
     {
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+
         $page->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Page deleted.')]);
 
-        return redirect()->route('admin.pages.index');
+        return back(fallback: route('admin.pages.index'));
     }
 
     /**
      * Show the page to everyone.
      */
-    public function publish(Page $page, PageValidator $validator): RedirectResponse
+    public function publish(RevisionRequest $request, Page $page, PageValidator $validator): RedirectResponse
     {
-        if (($violations = $page->publicationViolations($validator)) !== []) {
-            throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[$violation->rule === 'path' ? 'path' : 'blocks'.$violation->path][] = $violation->message;
-
-                return $errors;
-            }, []));
-        }
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+        $this->refuseInvalid($page, $validator);
 
         $page->update(['published_at' => $page->published_at ?? now()]);
 
@@ -95,13 +104,42 @@ class PageController extends Controller
     /**
      * Turn the page back into a draft.
      */
-    public function unpublish(Page $page): RedirectResponse
+    public function unpublish(RevisionRequest $request, Page $page): RedirectResponse
     {
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+
         $page->update(['published_at' => null]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':title is now a draft.', ['title' => $page->title])]);
 
         return back();
+    }
+
+    /**
+     * Bring back a state from the history, public or draft as it was. The state it replaces goes to the history.
+     */
+    public function restore(RevisionRequest $request, Page $page, int $restore, PageValidator $validator): RedirectResponse
+    {
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+
+        $page->fill(Revision::content($page->id, $restore) ?? abort(404));
+        $this->refuseInvalid($page, $validator);
+        $page->save(['summary' => "restored revision $restore"]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
+
+        return redirect()->route('admin.pages.edit', $page);
+    }
+
+    private function refuseInvalid(Page $page, PageValidator $validator): void
+    {
+        if (($violations = $page->publicationViolations($validator)) !== []) {
+            throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
+                $errors[$violation->rule === 'path' ? 'path' : 'blocks'.$violation->path][] = $violation->message;
+
+                return $errors;
+            }, []));
+        }
     }
 
     private function editor(?Page $page, BlockRegistry $registry): Response
@@ -112,9 +150,13 @@ class PageController extends Controller
                 'title' => $page->title,
                 'path' => $page->path,
                 'description' => $page->description,
+                'share_image' => $page->share_image,
+                'noindex' => $page->noindex,
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
+                'revision' => $page->revision,
             ],
+            'history' => $page === null ? [] : Revision::history($page->id),
             'catalogue' => $registry->catalogue(),
         ]);
     }

@@ -1,33 +1,58 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Form, Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import { BlockEditor } from '@/components/blocks/block-editor';
 import { Preview, usePreview } from '@/components/blocks/preview';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { CheckboxField } from '@/components/checkbox-field';
+import { History } from '@/components/history';
+import type { HistoryEntry } from '@/components/history';
 import InputError from '@/components/input-error';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ListSearch, Pagination } from '@/components/pagination';
+import { SaveErrors } from '@/components/save-errors';
+import { ShareImageField } from '@/components/share-image-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { edit as editPage } from '@/routes/admin/pages';
 import { edit } from '@/routes/admin/site';
+import type { Paginated } from '@/types';
+
+type Redirect = {
+    id: number;
+    path: string;
+    page: { id: number; path: string; title: string };
+    published: boolean;
+};
 
 type Props = {
     site: {
         name: string;
         description: string | null;
         language: string;
+        share_image: string | null;
+        discourage_search: boolean;
         header: BlockInstance[];
         footer: BlockInstance[];
+        revision: number;
     };
+    redirects: Paginated<Redirect>;
+    history: HistoryEntry[];
     catalogue: BlockType[];
 };
 
-export default function Site({ site, catalogue }: Props) {
+export default function Site({ site, redirects, history, catalogue }: Props) {
     const form = useForm({
         name: site.name,
         description: site.description ?? '',
         language: site.language,
+        share_image: site.share_image ?? '',
+        discourage_search: site.discourage_search,
     });
+    // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
+    const [revision, setRevision] = useState(site.revision);
     const header = useBlocks('header', site.header);
     const footer = useBlocks('footer', site.footer);
 
@@ -36,9 +61,11 @@ export default function Site({ site, catalogue }: Props) {
             ...data,
             header: header.blocks,
             footer: footer.blocks,
+            revision,
         }));
         form.submit(SiteController.update(), {
             preserveScroll: true,
+            onSuccess: ({ flash }) => setRevision(flash.revision as number),
             onError: (errors) => {
                 header.report(errors);
                 footer.report(errors);
@@ -70,15 +97,7 @@ export default function Site({ site, catalogue }: Props) {
                         at once.
                     </p>
 
-                    {form.hasErrors && (
-                        <p
-                            role="alert"
-                            className="text-sm text-red-600 dark:text-red-400"
-                        >
-                            Not saved. Fix the fields and blocks marked below,
-                            then save again.
-                        </p>
-                    )}
+                    <SaveErrors errors={form.errors} />
 
                     <div className="grid gap-2">
                         <Label htmlFor="name">Name</Label>
@@ -158,12 +177,36 @@ export default function Site({ site, catalogue }: Props) {
                             message={form.errors.language}
                         />
                     </div>
+
+                    <ShareImageField
+                        value={form.data.share_image}
+                        hint="Used by the pages that have none of their own."
+                        error={form.errors.share_image}
+                        onChange={(src) => form.setData('share_image', src)}
+                    />
+
+                    <CheckboxField
+                        label="Discourage search engines"
+                        hint="Asks them to leave every page out of their results: for a site that is not ready. Visitors still see it."
+                        checked={form.data.discourage_search}
+                        onChange={(checked) =>
+                            form.setData('discourage_search', checked)
+                        }
+                    />
                 </div>
             </form>
 
             <div className="space-y-8 p-4 pt-0">
                 <BlockList title="Header" list={header} catalogue={catalogue} />
                 <BlockList title="Footer" list={footer} catalogue={catalogue} />
+                <Redirects redirects={redirects} />
+                <div className="max-w-[26rem] border-t pt-6">
+                    <History
+                        entries={history}
+                        revision={revision}
+                        restore={(restore) => SiteController.restore(restore)}
+                    />
+                </div>
             </div>
         </>
     );
@@ -222,6 +265,87 @@ function BlockList({
                 invalid={list.preview.invalid}
             />
         </div>
+    );
+}
+
+/** The old paths of pages that moved. A page adds one when its path changes. */
+function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
+    return (
+        <section
+            aria-labelledby="redirects"
+            className="max-w-2xl space-y-3 border-t pt-6"
+        >
+            <h2 id="redirects" className="text-base font-medium">
+                Redirects
+            </h2>
+            <p className="text-sm text-muted-foreground">
+                Old paths that send visitors to the page that was there. Add one
+                by changing the path of a published page.
+            </p>
+            <ListSearch
+                list={redirects}
+                label="Search by old path"
+                name="redirects_search"
+            />
+            {redirects.data.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                    {redirects.search
+                        ? 'No redirect matches the search.'
+                        : 'No redirects.'}
+                </p>
+            ) : (
+                <AnimatedList className="divide-y rounded-lg border">
+                    {redirects.data.map(({ id, path, page, published }) => (
+                        <AnimatedItem
+                            key={id}
+                            className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
+                        >
+                            <div className="min-w-0 wrap-anywhere">
+                                <p className="font-medium">{path}</p>
+                                <p className="text-muted-foreground">
+                                    to{' '}
+                                    <Link
+                                        href={editPage(page.id)}
+                                        className="underline underline-offset-4"
+                                    >
+                                        {page.path}
+                                    </Link>
+                                    {!published &&
+                                        ', a draft: visitors get “not found”'}
+                                </p>
+                            </div>
+                            <Form
+                                {...SiteController.destroyRedirect.form(id)}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={processing}
+                                        aria-label={`Delete the redirect from ${path}`}
+                                    >
+                                        Delete
+                                    </Button>
+                                )}
+                            </Form>
+                        </AnimatedItem>
+                    ))}
+                </AnimatedList>
+            )}
+            <Pagination
+                list={redirects}
+                label="Redirects"
+                // Not links: they would discard what is not saved in the form above.
+                onSelect={(url) =>
+                    router.get(
+                        url,
+                        {},
+                        { preserveScroll: true, preserveState: true },
+                    )
+                }
+            />
+        </section>
     );
 }
 

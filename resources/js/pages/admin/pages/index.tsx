@@ -1,6 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import InputError from '@/components/input-error';
+import { AnimatedItem, AnimatedList } from '@/components/motion';
+import { ListSearch, Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,16 +15,21 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { create, edit, index } from '@/routes/admin/pages';
+import type { Paginated } from '@/types';
 
 type PageRow = {
     id: number;
     title: string;
     path: string;
     published: boolean;
+    revision: number;
     updatedAt: string;
 };
 
-export default function Pages({ pages }: { pages: PageRow[] }) {
+/** After a conflict, which can be with a change of one's own: Back shows the list as it was before it. */
+const refreshed = 'The list is now up to date: check the page, then try again.';
+
+export default function Pages({ pages }: { pages: Paginated<PageRow> }) {
     return (
         <>
             <Head title="Pages" />
@@ -37,15 +44,18 @@ export default function Pages({ pages }: { pages: PageRow[] }) {
                     </Button>
                 </div>
 
-                {pages.length === 0 ? (
+                <ListSearch list={pages} label="Search by title or path" />
+
+                {pages.data.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                        No pages yet. A new page is a draft until you publish
-                        it.
+                        {pages.search
+                            ? 'No page matches the search.'
+                            : 'No pages yet. A new page is a draft until you publish it.'}
                     </p>
                 ) : (
-                    <ul className="divide-y rounded-lg border">
-                        {pages.map((page) => (
-                            <li
+                    <AnimatedList className="divide-y rounded-lg border">
+                        {pages.data.map((page) => (
+                            <AnimatedItem
                                 key={page.id}
                                 className="flex flex-wrap items-center justify-between gap-3 p-4"
                             >
@@ -108,6 +118,11 @@ export default function Pages({ pages }: { pages: PageRow[] }) {
                                     >
                                         {({ processing, errors }) => (
                                             <>
+                                                <input
+                                                    type="hidden"
+                                                    name="revision"
+                                                    value={page.revision}
+                                                />
                                                 <Button
                                                     disabled={processing}
                                                     size="sm"
@@ -123,7 +138,12 @@ export default function Pages({ pages }: { pages: PageRow[] }) {
                                                         ([place, message]) => (
                                                             <InputError
                                                                 key={place}
-                                                                message={`${place}: ${message}`}
+                                                                message={
+                                                                    place ===
+                                                                    'revision'
+                                                                        ? `${message} ${refreshed}`
+                                                                        : `${place}: ${message}`
+                                                                }
                                                             />
                                                         ),
                                                     )}
@@ -133,10 +153,12 @@ export default function Pages({ pages }: { pages: PageRow[] }) {
                                     </Form>
                                     <DeletePage page={page} />
                                 </div>
-                            </li>
+                            </AnimatedItem>
                         ))}
-                    </ul>
+                    </AnimatedList>
                 )}
+
+                <Pagination list={pages} label="Pages" />
             </div>
         </>
     );
@@ -157,9 +179,9 @@ function DeletePage({ page }: { page: PageRow }) {
             <DialogContent>
                 <DialogTitle>Delete “{page.title}”?</DialogTitle>
                 <DialogDescription>
-                    The page at {page.path} and its content are removed for
-                    good. To hide it from visitors and keep it, unpublish it
-                    instead.
+                    The page at {page.path}, its content and its history are
+                    removed for good. To hide it from visitors and keep it,
+                    unpublish it instead.
                 </DialogDescription>
                 <DialogFooter className="gap-2">
                     <DialogClose asChild>
@@ -169,10 +191,28 @@ function DeletePage({ page }: { page: PageRow }) {
                         {...PageController.destroy.form(page.id)}
                         options={{ preserveScroll: true }}
                     >
-                        {({ processing }) => (
-                            <Button variant="destructive" disabled={processing}>
-                                Delete page
-                            </Button>
+                        {({ processing, errors }) => (
+                            <>
+                                <input
+                                    type="hidden"
+                                    name="revision"
+                                    value={page.revision}
+                                />
+                                <Button
+                                    variant="destructive"
+                                    disabled={processing}
+                                >
+                                    Delete page
+                                </Button>
+                                <div role="alert">
+                                    <InputError
+                                        message={
+                                            errors.revision &&
+                                            `${errors.revision} ${refreshed}`
+                                        }
+                                    />
+                                </div>
+                            </>
                         )}
                     </Form>
                 </DialogFooter>

@@ -152,6 +152,7 @@ class ProviderLoginController extends Controller
             ]);
             $user->passkeys()->delete();
             $user->identities()->delete();
+            $user->tokens()->delete();
         }
 
         if (! $user->hasVerifiedEmail()) {
