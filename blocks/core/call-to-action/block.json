@@ -49,41 +49,60 @@
         },
         "children": [
             {
-                "type": "core/heading",
+                "type": "core/columns",
                 "version": 1,
                 "props": {
-                    "text": {
-                        "$bind": "title"
-                    },
-                    "level": 2
+                    "count": 2,
+                    "gap": "lg"
                 },
-                "children": []
-            },
-            {
-                "type": "core/text",
-                "version": 1,
-                "props": {
-                    "text": {
-                        "$bind": "text"
+                "children": [
+                    {
+                        "type": "core/section",
+                        "version": 1,
+                        "props": {
+                            "padding": "none"
+                        },
+                        "children": [
+                            {
+                                "type": "core/heading",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "title"
+                                    },
+                                    "level": 2
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "text"
+                                    },
+                                    "size": "lg"
+                                },
+                                "children": []
+                            }
+                        ]
                     },
-                    "size": "lg"
-                },
-                "children": []
-            },
-            {
-                "type": "core/button",
-                "version": 1,
-                "props": {
-                    "label": {
-                        "$bind": "buttonLabel"
-                    },
-                    "href": {
-                        "$bind": "buttonHref"
-                    },
-                    "variant": "secondary",
-                    "size": "lg"
-                },
-                "children": []
+                    {
+                        "type": "core/button",
+                        "version": 1,
+                        "props": {
+                            "label": {
+                                "$bind": "buttonLabel"
+                            },
+                            "href": {
+                                "$bind": "buttonHref"
+                            },
+                            "variant": "primary",
+                            "size": "lg"
+                        },
+                        "children": []
+                    }
+                ]
             }
         ]
     }

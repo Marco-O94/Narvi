@@ -1,15 +1,17 @@
 [
     {
-        "name": "minimal",
-        "props": { "text": "We design and build furniture to order." }
-    },
-    {
         "name": "paragraphs",
         "props": {
-            "text": "Every piece starts with a conversation.\n\nWe then draw it, choose the wood with you and build it in our workshop.",
+            "text": "Every piece starts with a conversation: who will use it, in which room, and for how many years.\n\nWe then draw it, choose the wood with you and build it in our workshop.",
             "size": "md",
             "align": "start",
             "tone": "default"
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "text": "We design and build furniture to order."
         }
     },
     {

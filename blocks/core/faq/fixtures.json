@@ -1,16 +1,5 @@
 [
     {
-        "name": "minimal",
-        "props": {
-            "items": [
-                {
-                    "question": "Do you deliver?",
-                    "answer": "Yes, everywhere in Italy. Delivery is included in the price."
-                }
-            ]
-        }
-    },
-    {
         "name": "several",
         "props": {
             "items": [
@@ -25,6 +14,17 @@
                 {
                     "question": "Do you repair old furniture?",
                     "answer": "Yes, if it is made of solid wood."
+                }
+            ]
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "items": [
+                {
+                    "question": "Do you deliver?",
+                    "answer": "Yes, everywhere in Italy. Delivery is included in the price."
                 }
             ]
         }

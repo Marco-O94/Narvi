@@ -109,7 +109,14 @@ final readonly class StarterSite
     {
         $hasForm = in_array('contact', $this->modules->names(), true) && isset($this->registry->blocks['contact/form']);
 
-        return array_values(array_filter($this->blocks('contact'), fn (stdClass $block): bool => $hasForm || $block->id !== 'form'));
+        $blocks = $this->blocks('contact');
+
+        if (! $hasForm) {
+            $row = $blocks[0]->children[0];
+            $row->children = array_values(array_filter($row->children, fn (stdClass $block): bool => $block->id !== 'form'));
+        }
+
+        return $blocks;
     }
 
     /**

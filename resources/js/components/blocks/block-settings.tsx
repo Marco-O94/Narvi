@@ -6,6 +6,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { blockLook } from '@/components/blocks/block-groups';
 import { ObjectFields } from '@/components/blocks/field';
 import {
     accepted,
@@ -23,6 +24,11 @@ import type {
 } from '@/components/blocks/tree';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 /** The position and the props of the selected block. */
 export function BlockSettings({
@@ -44,6 +50,7 @@ export function BlockSettings({
         catalogue.find(({ type }) => type === wanted);
     const type = find(block.type);
     const title = type?.title ?? block.type;
+    const Icon = blockLook(block.type).icon;
 
     const ancestors = trail(blocks, block.id);
     const parent = ancestors.at(-2);
@@ -57,12 +64,19 @@ export function BlockSettings({
     const without = remove(blocks, block.id);
 
     return (
-        <section
-            aria-label={`${title} settings`}
-            className="space-y-5 rounded-lg border p-4"
-        >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-medium">{title}</h3>
+        <section aria-label={`${title} settings`} className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <h2
+                    // The editor moves the focus here.
+                    tabIndex={-1}
+                    className="flex min-w-0 items-center gap-2 text-base/6 font-semibold outline-none"
+                >
+                    <Icon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                    />
+                    {title}
+                </h2>
                 <div className="flex">
                     <Action
                         label="Move up"
@@ -158,17 +172,22 @@ function Action({
     children: ReactNode;
 }) {
     return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title={label}
-            aria-label={label}
-            aria-disabled={!onClick}
-            onClick={onClick}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
-        >
-            {children}
-        </Button>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={label}
+                    aria-disabled={!onClick}
+                    onClick={onClick}
+                    // The name of an action that is off is worth reading too.
+                    className="aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+                >
+                    {children}
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
     );
 }

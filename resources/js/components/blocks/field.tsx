@@ -1,14 +1,24 @@
-import { Plus, X } from 'lucide-react';
-import { useId, useRef } from 'react';
-import type { ReactNode } from 'react';
+import { ChevronRight, Plus, X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageInput } from '@/components/blocks/image-input';
-import { initialValue, isBlank, schemaType } from '@/components/blocks/schema';
+import {
+    firstText,
+    initialValue,
+    isBlank,
+    schemaType,
+} from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
+import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -19,6 +29,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 const inputTypes: Record<string, string> = {
     date: 'date',
@@ -29,9 +40,19 @@ const inputTypes: Record<string, string> = {
 const text = (value: unknown) =>
     typeof value === 'string' ? value : JSON.stringify(value);
 
-/** "newTab" becomes "New tab". */
+/** Names from HTML, for who does not know it. */
+const plain: Record<string, string> = {
+    href: 'link',
+    src: 'image',
+    alt: 'alternative text',
+};
+
+/** "newTab" becomes "New tab", and "buttonHref" becomes "Button link". */
 const humanise = (name: string) => {
-    const words = name.replace(/[A-Z]/g, ' $&').toLowerCase();
+    const words = name
+        .replace(/[A-Z]/g, ' $&')
+        .toLowerCase()
+        .replace(/\b(href|src|alt)\b/g, (word) => plain[word]);
 
     return words[0].toUpperCase() + words.slice(1);
 };
@@ -124,7 +145,7 @@ function Field(props: FieldProps) {
             {schema.description && (
                 <p
                     id={`${id}-hint`}
-                    className="text-xs text-pretty text-muted-foreground"
+                    className="text-xs/5 text-pretty text-muted-foreground"
                 >
                     {schema.description}
                 </p>
@@ -134,7 +155,7 @@ function Field(props: FieldProps) {
     );
 
     const marker = required && (
-        <span aria-hidden="true" className="text-red-600 dark:text-red-400">
+        <span aria-hidden="true" className="text-danger">
             *
         </span>
     );
@@ -148,9 +169,17 @@ function Field(props: FieldProps) {
         return (
             <fieldset
                 aria-describedby={described}
-                className="min-w-0 space-y-4 rounded-md border p-3"
+                className={cn(
+                    'min-w-0 space-y-3',
+                    type === 'object' && 'space-y-5 rounded-lg border p-4',
+                )}
             >
-                <legend className="px-1 text-sm font-medium">
+                <legend
+                    className={cn(
+                        'text-sm/5 font-medium',
+                        type === 'object' ? 'px-1' : 'mb-2',
+                    )}
+                >
                     {label} {marker}
                 </legend>
                 {messages}
@@ -187,18 +216,14 @@ function Field(props: FieldProps) {
         );
     }
 
-    const control = {
-        id,
-        'aria-invalid': error ? true : undefined,
-        'aria-describedby': described,
-    };
-
     if (!options && type === 'boolean') {
         return (
             <div className="space-y-2">
                 <div className="flex items-center gap-3">
                     <Checkbox
-                        {...control}
+                        id={id}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={described}
                         checked={(value ?? schema.default ?? false) === true}
                         onCheckedChange={(checked) =>
                             onChange(checked === true)
@@ -213,144 +238,237 @@ function Field(props: FieldProps) {
 
     const hasDefault = schema.default !== undefined;
     const placeholder = hasDefault ? text(schema.default) : undefined;
-    let input: ReactNode;
-
-    if (options) {
-        const unset = hasDefault ? `Default (${placeholder})` : 'Not set';
-        const selected = options.findIndex(
-            (option) => JSON.stringify(option) === JSON.stringify(value),
-        );
-
-        input = (
-            <Select
-                value={
-                    selected >= 0 ? String(selected) : required ? '' : 'unset'
-                }
-                onValueChange={(index) =>
-                    onChange(
-                        index === 'unset' ? undefined : options[Number(index)],
-                    )
-                }
-            >
-                <SelectTrigger
-                    {...control}
-                    aria-required={required}
-                    className="w-full"
-                >
-                    <SelectValue placeholder="Choose" />
-                </SelectTrigger>
-                <SelectContent avoidCollisions>
-                    {!required && (
-                        <SelectItem value="unset">{unset}</SelectItem>
-                    )}
-                    {options.map((option, index) => (
-                        <SelectItem key={text(option)} value={String(index)}>
-                            {text(option)}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        );
-    } else if (type === 'integer' || type === 'number') {
-        input = (
-            <Input
-                {...control}
-                type="number"
-                required={required}
-                min={schema.minimum}
-                max={schema.maximum}
-                step={schema.multipleOf ?? (type === 'integer' ? 1 : 'any')}
-                placeholder={placeholder}
-                value={typeof value === 'number' ? value : ''}
-                onChange={({ target }) =>
-                    onChange(
-                        target.value === '' ? undefined : Number(target.value),
-                    )
-                }
-            />
-        );
-    } else {
-        const props = {
-            ...control,
-            required,
-            placeholder,
-            maxLength: schema.maxLength,
-            value: typeof value === 'string' ? value : '',
-            onChange: ({ target }: { target: { value: string } }) =>
-                onChange(target.value),
-        };
-
-        input =
-            schema.format === 'image' ? (
-                <ImageInput {...props} label={label} onPick={onChange} />
-            ) : schema.format || (schema.maxLength ?? Infinity) <= 200 ? (
-                <Input
-                    {...props}
-                    type={inputTypes[schema.format ?? ''] ?? 'text'}
-                />
-            ) : (
-                <Textarea {...props} rows={1} />
-            );
-    }
-
     return (
-        <div className="grid gap-2">
-            <Label htmlFor={id}>
-                {label} {marker}
-            </Label>
-            {input}
-            {messages}
-        </div>
+        <FieldRow
+            id={id}
+            label={label}
+            hint={schema.description}
+            error={error}
+            required={required}
+        >
+            {(control) => {
+                if (options) {
+                    const unset = hasDefault
+                        ? `Default (${placeholder})`
+                        : 'Not set';
+                    const selected = options.findIndex(
+                        (option) =>
+                            JSON.stringify(option) === JSON.stringify(value),
+                    );
+                    const { required: _, ...trigger } = control;
+
+                    return (
+                        <Select
+                            value={
+                                selected >= 0
+                                    ? String(selected)
+                                    : required
+                                      ? ''
+                                      : 'unset'
+                            }
+                            onValueChange={(index) =>
+                                onChange(
+                                    index === 'unset'
+                                        ? undefined
+                                        : options[Number(index)],
+                                )
+                            }
+                        >
+                            <SelectTrigger
+                                {...trigger}
+                                aria-required={required}
+                                className="w-full"
+                            >
+                                <SelectValue placeholder="Choose" />
+                            </SelectTrigger>
+                            <SelectContent avoidCollisions>
+                                {!required && (
+                                    <SelectItem value="unset">
+                                        {unset}
+                                    </SelectItem>
+                                )}
+                                {options.map((option, index) => (
+                                    <SelectItem
+                                        key={text(option)}
+                                        value={String(index)}
+                                    >
+                                        {text(option)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    );
+                }
+
+                if (type === 'integer' || type === 'number') {
+                    return (
+                        <Input
+                            {...control}
+                            type="number"
+                            min={schema.minimum}
+                            max={schema.maximum}
+                            step={
+                                schema.multipleOf ??
+                                (type === 'integer' ? 1 : 'any')
+                            }
+                            placeholder={placeholder}
+                            value={typeof value === 'number' ? value : ''}
+                            onChange={({ target }) =>
+                                onChange(
+                                    target.value === ''
+                                        ? undefined
+                                        : Number(target.value),
+                                )
+                            }
+                        />
+                    );
+                }
+
+                const field = {
+                    ...control,
+                    placeholder,
+                    maxLength: schema.maxLength,
+                    value: typeof value === 'string' ? value : '',
+                    onChange: ({ target }: { target: { value: string } }) =>
+                        onChange(target.value),
+                };
+
+                if (schema.format === 'image') {
+                    return (
+                        <ImageInput
+                            {...field}
+                            label={label}
+                            onPick={onChange}
+                        />
+                    );
+                }
+
+                return schema.format ||
+                    // A pattern for all of the value, such as an address, is not for prose.
+                    /^\^.*\$$/.test(schema.pattern ?? '') ||
+                    (schema.maxLength ?? Infinity) <= 200 ? (
+                    <Input
+                        {...field}
+                        type={inputTypes[schema.format ?? ''] ?? 'text'}
+                    />
+                ) : (
+                    <Textarea {...field} />
+                );
+            }}
+        </FieldRow>
     );
 }
 
-function Items({ label, schema, value, path, errors, onChange }: FieldProps) {
+function Items(props: FieldProps) {
+    const { label, schema, value, path, errors, onChange } = props;
     const items = (value ?? schema.default ?? []) as unknown[];
     const itemSchema = schema.items!;
     const add = useRef<HTMLButtonElement>(null);
+    // By position: the new ones, and those that the author opened.
+    const [open, setOpen] = useState<boolean[]>([]);
+
+    const remove = (index: number) => {
+        setOpen(open.toSpliced(index, 1));
+        // Now, so that the button below is not disabled any more.
+        flushSync(() => onChange(items.toSpliced(index, 1)));
+
+        // The last button of the list is gone, and the focus with it.
+        if (index === items.length - 1) {
+            add.current?.focus();
+        }
+    };
 
     return (
         <>
             {items.map((item, index) => {
                 const itemLabel = `${itemSchema.title ?? label} ${index + 1}`;
+                const itemPath = `${path}/${index}`;
+                const removeButton = (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground"
+                        aria-label={`Remove ${itemLabel}`}
+                        onClick={() => remove(index)}
+                    >
+                        <X />
+                    </Button>
+                );
+                const change = (next: unknown) =>
+                    onChange(items.with(index, next));
+
+                if (!itemSchema.enum && schemaType(itemSchema) === 'object') {
+                    const fields = (item ?? initialValue(itemSchema)) as Props;
+
+                    return (
+                        <Collapsible
+                            // Items have no identity of their own, and their fields hold no state.
+                            // eslint-disable-next-line react/no-array-index-key
+                            key={index}
+                            open={
+                                open[index] ||
+                                Object.keys(errors).some((key) =>
+                                    `${key}/`.startsWith(`${itemPath}/`),
+                                )
+                            }
+                            onOpenChange={(next) => {
+                                const all = [...open];
+                                all[index] = next;
+                                setOpen(all);
+                            }}
+                            className="rounded-lg border"
+                        >
+                            <div className="flex items-center pr-1">
+                                <CollapsibleTrigger className="group flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                                    <ChevronRight
+                                        aria-hidden="true"
+                                        className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+                                    />
+                                    <span className="truncate">
+                                        {firstText(itemSchema, fields) ??
+                                            itemLabel}
+                                    </span>
+                                </CollapsibleTrigger>
+                                {removeButton}
+                            </div>
+                            <CollapsibleContent>
+                                <fieldset className="min-w-0 space-y-5 border-t p-4">
+                                    <legend className="sr-only">
+                                        {itemLabel}
+                                    </legend>
+                                    <InputError message={errors[itemPath]} />
+                                    <ObjectFields
+                                        schema={itemSchema}
+                                        value={fields}
+                                        path={itemPath}
+                                        errors={errors}
+                                        onChange={change}
+                                    />
+                                </fieldset>
+                            </CollapsibleContent>
+                        </Collapsible>
+                    );
+                }
 
                 return (
-                    // Items have no identity of their own, and their fields hold no state.
+                    // As above.
                     // eslint-disable-next-line react/no-array-index-key
-                    <div key={index} className="flex items-start gap-2">
+                    <div key={index} className="flex items-start gap-1">
                         <div className="min-w-0 flex-1">
                             <Field
                                 label={itemLabel}
                                 schema={itemSchema}
                                 value={item ?? undefined}
                                 required
-                                path={`${path}/${index}`}
+                                path={itemPath}
                                 errors={errors}
                                 // A list has no gaps: null keeps the place until a value is chosen.
-                                onChange={(next) =>
-                                    onChange(items.with(index, next ?? null))
-                                }
+                                onChange={(next) => change(next ?? null)}
                             />
                         </div>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remove ${itemLabel}`}
-                            onClick={() => {
-                                // Now, so that the button below is not disabled any more.
-                                flushSync(() =>
-                                    onChange(items.toSpliced(index, 1)),
-                                );
-
-                                // The last button of the list is gone, and the focus with it.
-                                if (index === items.length - 1) {
-                                    add.current?.focus();
-                                }
-                            }}
-                        >
-                            <X />
-                        </Button>
+                        {/* Beside the control, under the label. */}
+                        <div className="pt-7">{removeButton}</div>
                     </div>
                 );
             })}
@@ -360,9 +478,12 @@ function Items({ label, schema, value, path, errors, onChange }: FieldProps) {
                 variant="outline"
                 size="sm"
                 disabled={items.length >= (schema.maxItems ?? Infinity)}
-                onClick={() =>
-                    onChange([...items, initialValue(itemSchema) ?? null])
-                }
+                onClick={() => {
+                    const all = [...open];
+                    all[items.length] = true;
+                    setOpen(all);
+                    onChange([...items, initialValue(itemSchema) ?? null]);
+                }}
             >
                 <Plus /> Add {itemSchema.title?.toLowerCase() ?? 'item'}
             </Button>

@@ -27,7 +27,16 @@ export function ImageInput({
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+            {/^(\/|https?:)/.test(String(input.value)) && (
+                <img
+                    // Another address may work where the last one did not.
+                    key={String(input.value)}
+                    src={String(input.value)}
+                    alt=""
+                    className="h-16 w-24 rounded-md border bg-muted object-contain"
+                />
+            )}
             <Input {...input} type="text" className="min-w-40 flex-1" />
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
@@ -138,7 +147,7 @@ function Library({ onPick }: { onPick: OnPick }) {
                                         type="button"
                                         title={name}
                                         onClick={() => onPick(src, alt)}
-                                        className="block w-full overflow-hidden rounded-md border bg-muted outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="block w-full overflow-hidden rounded-lg border bg-muted transition-colors outline-none hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                     >
                                         <img
                                             src={thumbnail}

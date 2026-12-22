@@ -1,9 +1,5 @@
 [
     {
-        "name": "minimal",
-        "props": {}
-    },
-    {
         "name": "default",
         "props": {
             "title": "Tables",
@@ -21,6 +17,10 @@
                 "children": []
             }
         ]
+    },
+    {
+        "name": "minimal",
+        "props": {}
     },
     {
         "name": "muted-small",

@@ -32,7 +32,11 @@ const icons: Record<string, ReactNode> = {
 /** Brand mark of an external sign-in provider. Decorative: the button text names it. */
 export default function ProviderIcon({ driver }: { driver: string }) {
     return (
-        <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden="true">
+        <svg
+            viewBox="0 0 24 24"
+            className="size-[18px] shrink-0"
+            aria-hidden="true"
+        >
             {icons[driver]}
         </svg>
     );

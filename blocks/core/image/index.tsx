@@ -19,8 +19,8 @@ const frames = {
 
 const corners = {
     none: '',
-    md: 'rounded-md',
-    full: 'rounded-full',
+    md: 'rounded-lg',
+    full: 'max-w-48 rounded-full',
 };
 
 type Props = {
@@ -38,16 +38,20 @@ export default function Image({
     aspect = 'wide',
     rounded = 'none',
 }: Props) {
+    // Any other shape would make an ellipse.
+    const shape =
+        rounded === 'full' && aspect !== 'original' ? 'square' : aspect;
+
     return (
         <figure>
             <BlockImage
                 src={src}
                 alt={alt}
-                className={`${own(aspects, aspect)} ${own(corners, rounded)}`}
-                frame={own(frames, aspect)}
+                className={`${own(aspects, shape)} ${own(corners, rounded)}`}
+                frame={own(frames, shape)}
             />
             {caption && (
-                <figcaption className="mt-2 text-sm wrap-break-word text-current/80">
+                <figcaption className="mt-3 text-sm wrap-break-word text-current/80">
                     {caption}
                 </figcaption>
             )}

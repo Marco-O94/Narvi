@@ -1,15 +1,15 @@
 import { own } from '@/lib/own';
 
 const sizes = {
-    sm: 'space-y-3 text-sm',
-    md: 'space-y-4 text-base',
-    lg: 'space-y-5 text-lg sm:text-xl',
+    sm: 'space-y-3 text-sm/6',
+    md: 'space-y-4 text-base/7',
+    lg: 'space-y-5 text-lg/8 @2xl:text-xl/8',
 };
 
 const aligns = {
     start: 'text-start',
-    center: 'text-center',
-    end: 'text-end',
+    center: 'mx-auto text-center',
+    end: 'ms-auto text-end',
 };
 
 const tones = {
@@ -33,7 +33,7 @@ export default function Text({
 }: Props) {
     return (
         <div
-            className={`wrap-break-word ${own(sizes, size)} ${own(aligns, align)} ${own(tones, tone)}`}
+            className={`w-full max-w-prose text-pretty wrap-break-word ${own(sizes, size)} ${own(aligns, align)} ${own(tones, tone)}`}
         >
             {text
                 .trim()

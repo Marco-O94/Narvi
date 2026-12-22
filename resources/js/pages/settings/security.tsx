@@ -1,16 +1,24 @@
 import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
+import { FieldRow } from '@/components/field-row';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
+import PasswordInput from '@/components/password-input';
+import { SectionCard } from '@/components/section-card';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { edit } from '@/routes/profile';
 
 // oxfmt-ignore
 type Props = {
@@ -19,110 +27,15 @@ type Props = {
     ManageTwoFactorProps;
 
 export default function Security(props: Props) {
-    const passwordInput = useRef<HTMLInputElement>(null);
-    const currentPasswordInput = useRef<HTMLInputElement>(null);
-
     return (
         <>
-            <Head title="Security settings" />
+            <Head title="Security" />
 
-            <h1 className="sr-only">Security settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
-
-                <Form
-                    {...SecurityController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    resetOnError={[
-                        'password',
-                        'password_confirmation',
-                        'current_password',
-                    ]}
-                    resetOnSuccess
-                    onError={(errors) => {
-                        if (errors.password) {
-                            passwordInput.current?.focus();
-                        }
-
-                        if (errors.current_password) {
-                            currentPasswordInput.current?.focus();
-                        }
-                    }}
-                    className="space-y-6"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="current_password">
-                                    Current password
-                                </Label>
-
-                                <PasswordInput
-                                    id="current_password"
-                                    ref={currentPasswordInput}
-                                    name="current_password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="current-password"
-                                    placeholder="Current password"
-                                />
-
-                                <InputError message={errors.current_password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">New password</Label>
-
-                                <PasswordInput
-                                    id="password"
-                                    ref={passwordInput}
-                                    name="password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="New password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    name="password_confirmation"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="Confirm password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError
-                                    message={errors.password_confirmation}
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-password-button"
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
+            <SectionCard
+                title="Password"
+                description="Use a long one that you use nowhere else."
+                action={<ChangePassword passwordRules={props.passwordRules} />}
+            />
 
             <ManageTwoFactor
                 canManageTwoFactor={props.canManageTwoFactor}
@@ -138,10 +51,116 @@ export default function Security(props: Props) {
     );
 }
 
+function ChangePassword({ passwordRules }: { passwordRules: string }) {
+    const [open, setOpen] = useState(false);
+    const current = useRef<HTMLInputElement>(null);
+    const password = useRef<HTMLInputElement>(null);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline">Change password</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogTitle>Change password</DialogTitle>
+                <DialogDescription>
+                    You need the one you have now.
+                </DialogDescription>
+                <Form
+                    {...SecurityController.update.form()}
+                    options={{
+                        preserveScroll: true,
+                    }}
+                    resetOnError={[
+                        'password',
+                        'password_confirmation',
+                        'current_password',
+                    ]}
+                    onSuccess={() => setOpen(false)}
+                    onError={(errors) =>
+                        (errors.current_password
+                            ? current
+                            : password
+                        ).current?.focus()
+                    }
+                    className="space-y-5"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <FieldRow
+                                id="current_password"
+                                label="Current password"
+                                required
+                                error={errors.current_password}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        ref={current}
+                                        name="current_password"
+                                        autoComplete="current-password"
+                                    />
+                                )}
+                            </FieldRow>
+
+                            <FieldRow
+                                id="password"
+                                label="New password"
+                                required
+                                error={errors.password}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        ref={password}
+                                        name="password"
+                                        autoComplete="new-password"
+                                        passwordrules={passwordRules}
+                                    />
+                                )}
+                            </FieldRow>
+
+                            <FieldRow
+                                id="password_confirmation"
+                                label="New password, again"
+                                required
+                                error={errors.password_confirmation}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        name="password_confirmation"
+                                        autoComplete="new-password"
+                                        passwordrules={passwordRules}
+                                    />
+                                )}
+                            </FieldRow>
+
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    disabled={processing}
+                                    data-test="update-password-button"
+                                >
+                                    Change password
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 Security.layout = {
     breadcrumbs: [
         {
-            title: 'Security settings',
+            title: 'Your account',
             href: edit(),
         },
     ],

@@ -1,5 +1,4 @@
 [
-    { "name": "minimal", "props": { "text": "Our work", "level": 2 } },
     {
         "name": "page-title",
         "props": {
@@ -9,13 +8,40 @@
         }
     },
     {
+        "name": "minimal",
+        "props": {
+            "text": "Our work",
+            "level": 2
+        }
+    },
+    {
         "name": "level-3",
-        "props": { "text": "Tables", "level": 3, "align": "start" }
+        "props": {
+            "text": "Tables",
+            "level": 3,
+            "align": "start"
+        }
     },
     {
         "name": "level-4",
-        "props": { "text": "Oak", "level": 4, "align": "end" }
+        "props": {
+            "text": "Oak",
+            "level": 4,
+            "align": "end"
+        }
     },
-    { "name": "level-5", "props": { "text": "Finishes", "level": 5 } },
-    { "name": "level-6", "props": { "text": "Care", "level": 6 } }
+    {
+        "name": "level-5",
+        "props": {
+            "text": "Finishes",
+            "level": 5
+        }
+    },
+    {
+        "name": "level-6",
+        "props": {
+            "text": "Care",
+            "level": 6
+        }
+    }
 ]

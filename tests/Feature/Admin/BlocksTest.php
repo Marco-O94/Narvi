@@ -36,6 +36,7 @@ class BlocksTest extends TestCase
         $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()]);
 
         $this->get(route('admin.blocks.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canManage', false));
+        $this->get(route('admin.blocks.show', ['site', 'title']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canManage', false));
         $this->get(route('admin.blocks.download', ['site', 'title']))->assertOk();
         $this->get(route('admin.blocks.download-all'))->assertOk();
         $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/new' => self::composite('site/new')])])->assertForbidden();
@@ -50,6 +51,7 @@ class BlocksTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->get(route('admin.blocks.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canManage', true));
+        $this->get(route('admin.blocks.show', ['site', 'title']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canManage', true));
         $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/new' => self::composite('site/new')])])
             ->assertRedirect(route('password.confirm'));
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertRedirect(route('password.confirm'));
@@ -57,7 +59,7 @@ class BlocksTest extends TestCase
         $this->assertCount(2, $this->installedFiles());
     }
 
-    public function test_the_catalogue_shows_every_block_with_its_examples_expanded(): void
+    public function test_the_catalogue_shows_every_block_with_its_first_example_expanded(): void
     {
         $this->install('site/title');
         // Left on the disk by a version of the site that had the block it uses.
@@ -77,9 +79,37 @@ class BlocksTest extends TestCase
             'type' => 'core/heading', 'props' => ['text' => 'Hello', 'level' => 1], 'children' => [],
         ]], $blocks['site/title']['fixtures'][0]);
         $this->assertNull($blocks['site/stale']['fixtures'][0]['tree']);
+        $this->assertGreaterThan(1, count($this->app->make(BlockRegistry::class)->blocks['core/heading']->fixtures));
+        $this->assertCount(1, $blocks['core/heading']['fixtures']);
     }
 
-    public function test_the_examples_of_one_block_cannot_break_the_catalogue(): void
+    public function test_a_block_is_shown_with_all_its_examples_and_where_it_is_used(): void
+    {
+        $this->install('site/title');
+        $this->assertSame([], $this->app->make(Installer::class)->install(['site/hero' => self::composite('site/hero', ['tree' => self::tree('site/title')])]));
+        // Twice on the page, and listed once.
+        Page::factory()->create(['path' => '/team', 'blocks' => [self::pageBlock('site/title'), self::pageBlock('site/title')]]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('admin.blocks.show', ['site', 'title']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/blocks/show')
+            ->where('block.type', 'site/title')
+            ->where('block.kind', 'composite')
+            ->where('block.source', 'installed')
+            ->where('block.children', [])
+            ->has('block.props.properties.text')
+            ->where('block.fixtures.0.tree.type', 'core/heading')
+            ->where('usages', ['site/hero/block.json', 'page /team']));
+
+        $heading = $this->app->make(BlockRegistry::class)->blocks['core/heading'];
+        $this->get(route('admin.blocks.show', ['core', 'heading']))->assertInertia(fn (Assert $page) => $page
+            ->where('block.source', 'shipped')
+            ->has('block.fixtures', count($heading->fixtures)));
+
+        $this->get(route('admin.blocks.show', ['site', 'missing']))->assertNotFound();
+    }
+
+    public function test_the_examples_of_one_block_cannot_break_its_page_or_the_catalogue(): void
     {
         $section = self::tree('core/section', []);
         $section['children'] = array_fill(0, 200, self::tree('core/heading', ['text' => ['$bind' => 'text'], 'level' => 1]));
@@ -91,8 +121,10 @@ class BlocksTest extends TestCase
 
         $blocks = array_column($this->get(route('admin.blocks.index'))->assertOk()->inertiaProps('blocks'), null, 'type');
 
-        $trees = array_column($blocks['site/big']['fixtures'], 'tree');
         $this->assertNotNull($blocks['core/heading']['fixtures'][0]['tree']);
+        $this->assertNotNull($blocks['site/big']['fixtures'][0]['tree']);
+
+        $trees = array_column($this->get(route('admin.blocks.show', ['site', 'big']))->assertOk()->inertiaProps('block')['fixtures'], 'tree');
         $this->assertNotNull($trees[0]);
         $this->assertCount(50, $trees);
         // 1609 blocks each, and 5000 for the whole page.
@@ -178,6 +210,7 @@ class BlocksTest extends TestCase
     private function assertNoRouteAnswers(string $redirect): void
     {
         $this->get(route('admin.blocks.index'))->assertRedirect($redirect);
+        $this->get(route('admin.blocks.show', ['site', 'title']))->assertRedirect($redirect);
         $this->get(route('admin.blocks.download-all'))->assertRedirect($redirect);
         $this->get(route('admin.blocks.download', ['site', 'title']))->assertRedirect($redirect);
         $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/new' => self::composite('site/new')])])->assertRedirect($redirect);

@@ -9,15 +9,15 @@ const widths = {
 
 const paddings = {
     none: '',
-    sm: 'px-4 py-6 sm:px-6',
-    md: 'px-4 py-12 sm:px-6',
-    lg: 'px-4 py-16 sm:px-6 sm:py-24',
+    sm: 'px-5 py-5 @2xl:px-8',
+    md: 'px-5 py-14 @2xl:px-8 @2xl:py-20',
+    lg: 'px-5 py-20 @2xl:px-8 @2xl:py-28',
 };
 
 const backgrounds = {
     none: '',
-    muted: 'bg-muted text-foreground',
-    primary: 'bg-primary text-primary-foreground',
+    muted: 'bg-muted',
+    primary: 'band',
 };
 
 type Props = {
@@ -38,7 +38,7 @@ export default function Section({
             className={`${own(paddings, padding)} ${own(backgrounds, background)}`}
         >
             <div
-                className={`mx-auto flex flex-col gap-6 ${own(widths, width)}`}
+                className={`mx-auto flex flex-col gap-5 ${own(widths, width)}`}
             >
                 {children}
             </div>

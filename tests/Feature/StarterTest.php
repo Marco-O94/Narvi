@@ -44,6 +44,8 @@ class StarterTest extends TestCase
         $blocks = (string) json_encode(Page::query()->where('path', '/contact')->sole()->blocks, JSON_UNESCAPED_SLASHES);
         $this->assertStringContainsString('"core/faq"', $blocks);
         $this->assertStringNotContainsString('contact/form', $blocks);
+        // Nor the card around it.
+        $this->assertStringNotContainsString('core/card', $blocks);
     }
 
     public function test_a_dry_run_writes_nothing(): void

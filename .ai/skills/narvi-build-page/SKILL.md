@@ -1,9 +1,9 @@
 ---
 name: narvi-build-page
-description: "Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site."
+description: 'Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site.'
 license: MIT
 metadata:
-  author: narvi
+    author: narvi
 ---
 
 # Build a Narvi page
@@ -13,7 +13,7 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
 - **Over HTTP**, when you only have the address: `https://<site>/mcp` with an access token, which the user creates in the
-  admin panel, under Settings, Tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
+  admin panel, under Your account, Tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
   pages, and `admin` also changes the header, the footer, the settings, the blocks and the redirects. Never write the token in a file that
   is committed, in a page or in your answers.
 

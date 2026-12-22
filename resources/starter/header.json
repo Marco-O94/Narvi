@@ -8,27 +8,48 @@
         },
         "children": [
             {
-                "id": "main-nav",
-                "type": "core/nav",
+                "id": "header-row",
+                "type": "core/columns",
                 "version": 1,
                 "props": {
-                    "label": "Main",
-                    "links": [
-                        {
-                            "label": "Home",
-                            "href": "/"
-                        },
-                        {
-                            "label": "About",
-                            "href": "/about"
-                        },
-                        {
-                            "label": "Contact",
-                            "href": "/contact"
-                        }
-                    ]
+                    "count": 2,
+                    "gap": "sm"
                 },
-                "children": []
+                "children": [
+                    {
+                        "id": "site-name",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Your site name",
+                            "size": "lg"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "main-nav",
+                        "type": "core/nav",
+                        "version": 1,
+                        "props": {
+                            "label": "Main",
+                            "links": [
+                                {
+                                    "label": "Home",
+                                    "href": "/"
+                                },
+                                {
+                                    "label": "About",
+                                    "href": "/about"
+                                },
+                                {
+                                    "label": "Contact",
+                                    "href": "/contact"
+                                }
+                            ]
+                        },
+                        "children": []
+                    }
+                ]
             }
         ]
     }

@@ -1,28 +1,30 @@
 import { Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
+import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 
 export default function ApprovalPending() {
     return (
         <>
-            <Head title="Not authorized" />
+            <Head title="Waiting for approval" />
 
-            <p className="text-center text-sm text-muted-foreground">
-                You are signed in, but an administrator has to approve your
-                account before you can open the admin panel.
-            </p>
-
-            <TextLink
-                href={logout()}
-                className="mx-auto mt-6 block w-fit text-sm"
+            <Button
+                size="lg"
+                className="w-full"
+                onClick={() => window.location.reload()}
             >
-                Log out
-            </TextLink>
+                Check again
+            </Button>
+
+            <p className="mt-6 text-center text-sm">
+                <TextLink href={logout()}>Log out</TextLink>
+            </p>
         </>
     );
 }
 
 ApprovalPending.layout = {
-    title: '401',
-    description: 'This account has no access to the admin panel',
+    title: 'Waiting for approval',
+    description:
+        'An administrator has to approve your account before you can open the panel. You can close this page.',
 };

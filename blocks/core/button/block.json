@@ -24,7 +24,7 @@
                 "type": "string",
                 "enum": ["primary", "secondary", "outline", "link"],
                 "default": "primary",
-                "description": "Emphasis, from strongest to weakest. Use \"primary\" once per section, for its main action, and a weaker one for the alternative. A fill disappears on a section background of the same colour: do not use \"primary\" on \"primary\", or \"secondary\" on \"muted\"."
+                "description": "Emphasis, from strongest to weakest. Use \"primary\" once per section, for its main action, and a weaker one for the alternative. The \"primary\" fill shows on every section background. A \"secondary\" fill disappears on a \"muted\" section."
             },
             "size": {
                 "type": "string",

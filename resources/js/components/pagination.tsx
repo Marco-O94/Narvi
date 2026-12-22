@@ -1,4 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { ArrowRight, Search } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -32,9 +33,10 @@ export function Pagination({
     ) => {
         const button = {
             size: 'sm',
-            variant: active ? 'default' : 'outline',
+            variant: 'ghost',
             'aria-label': name,
             'aria-current': active ? 'page' : undefined,
+            className: 'aria-[current]:bg-accent tabular-nums',
         } as const;
 
         if (url === null) {
@@ -56,18 +58,27 @@ export function Pagination({
         );
     };
 
+    const numbers = list.links.slice(1, -1);
+
     return (
         <nav
             aria-label={`${label}, pages`}
             className="flex flex-wrap items-center justify-between gap-3"
         >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground tabular-nums max-sm:hidden">
                 {list.from} to {list.to} of {list.total}
             </p>
-            <ul className="flex flex-wrap items-center gap-1">
+            <ul className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
                 <li>{item(list.links[0].url, 'Previous page', 'Previous')}</li>
-                {list.links.slice(1, -1).map((link, index) => (
-                    <li key={link.url ?? `gap-${index}`}>
+                <li className="text-sm text-muted-foreground tabular-nums sm:hidden">
+                    {numbers.find(({ active }) => active)?.label} of{' '}
+                    {numbers.at(-1)!.label}
+                </li>
+                {numbers.map((link, index) => (
+                    <li
+                        key={link.url ?? `gap-${index}`}
+                        className="max-sm:hidden"
+                    >
                         {link.url === null ? (
                             <span className="px-1 text-muted-foreground">
                                 …
@@ -105,28 +116,52 @@ export function ListSearch({
         return null;
     }
 
+    const address = url.split('?')[0];
+
     return (
         <Form
             // Another search in the address, such as after Back, gives a new field.
             key={list.search}
-            action={url.split('?')[0]}
+            action={address}
             method="get"
             options={{ preserveScroll: true, preserveState: true }}
             role="search"
             aria-label={label}
-            className="grid max-w-md gap-2"
+            className="flex min-w-0 flex-1 items-center gap-3"
         >
-            <Label htmlFor={id}>{label}</Label>
-            <div className="flex gap-2">
+            <Label htmlFor={id} className="sr-only">
+                {label}
+            </Label>
+            <div className="relative w-full max-w-sm">
+                <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground"
+                />
                 <Input
                     id={id}
                     type="search"
                     name={name}
                     defaultValue={list.search}
+                    placeholder={label}
                     maxLength={255}
+                    className="pr-10 pl-9"
                 />
-                <Button variant="outline">Search</Button>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute inset-y-0 right-0 text-muted-foreground"
+                >
+                    <ArrowRight />
+                    <span className="sr-only">Search</span>
+                </Button>
             </div>
+            {list.search !== '' && (
+                <Button variant="link" size="sm" className="px-0" asChild>
+                    <Link href={address} preserveScroll preserveState>
+                        Clear
+                    </Link>
+                </Button>
+            )}
         </Form>
     );
 }

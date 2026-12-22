@@ -11,7 +11,7 @@ export default function InputError({
             // One with an id is the description of its field. The others are read out when they appear.
             role={props.id ? undefined : 'alert'}
             {...props}
-            className={cn('text-sm text-red-600 dark:text-red-400', className)}
+            className={cn('text-sm text-danger', className)}
         >
             {message}
         </p>

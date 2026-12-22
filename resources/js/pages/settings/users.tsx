@@ -1,12 +1,20 @@
-import { Form, Head, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { KeyRound, SearchX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import UsersController from '@/actions/App/Http/Controllers/Settings/UsersController';
-import Heading from '@/components/heading';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataList, DataRow } from '@/components/data-list';
+import { EmptyState } from '@/components/empty-state';
+import { Appear } from '@/components/motion';
+import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
+import { SectionCard } from '@/components/section-card';
+import { SectionNav } from '@/components/section-nav';
+import { StatusBadge } from '@/components/status-badge';
 import TokenList from '@/components/token-list';
-import { Badge } from '@/components/ui/badge';
+import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { index } from '@/routes/users';
 import type { Paginated, Token } from '@/types';
 
@@ -20,6 +28,8 @@ type UserRow = {
     verified: boolean;
 };
 
+type OwnedToken = Token & { owner: string };
+
 export default function Users({
     registrationOpen,
     users,
@@ -28,169 +38,278 @@ export default function Users({
     /** Null when a module decides who may register. */
     registrationOpen: boolean | null;
     users: Paginated<UserRow>;
-    tokens: Paginated<Token & { owner: string }>;
+    tokens: Paginated<OwnedToken>;
 }) {
+    const { url } = usePage();
+    // The address holds the search of only one of the two lists.
+    const [section, setSection] = useState(
+        /[?&]tokens_/.test(url) ? 'tokens' : 'accounts',
+    );
+    const [firstSection] = useState(section);
+
     return (
         <>
             <Head title="Users" />
 
-            <h1 className="sr-only">Users</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Registration"
-                    description={
-                        registrationOpen === null
-                            ? 'A module decides who can create an account. A new account cannot open the admin panel until you approve it.'
-                            : 'Anyone can create an account while registration is open. A new account cannot open the admin panel until you approve it.'
-                    }
+            <Page>
+                <PageHeader
+                    title="Users"
+                    description="Who can open this panel, and with which tokens."
                 />
 
-                {registrationOpen !== null && (
-                    <Form
-                        {...UsersController.registration.form()}
-                        options={{ preserveScroll: true }}
-                        className="flex flex-wrap items-center gap-4"
+                <div className="max-w-5xl space-y-8">
+                    <SectionCard
+                        title="New registrations"
+                        action={
+                            registrationOpen !== null && (
+                                <Switch
+                                    checked={registrationOpen}
+                                    aria-label="Allow new registrations"
+                                    className="mt-0.5"
+                                    onCheckedChange={(open) =>
+                                        router.visit(
+                                            UsersController.registration(),
+                                            {
+                                                data: { open },
+                                                preserveScroll: true,
+                                                preserveState: true,
+                                            },
+                                        )
+                                    }
+                                />
+                            )
+                        }
                     >
-                        {({ processing }) => (
-                            <>
-                                <div className="flex items-center gap-3">
-                                    <Checkbox
-                                        id="registration-open"
-                                        name="open"
-                                        defaultChecked={registrationOpen}
-                                    />
-                                    <Label htmlFor="registration-open">
-                                        Allow new registrations
-                                    </Label>
-                                </div>
-                                <Button disabled={processing} variant="outline">
-                                    Save
-                                </Button>
-                            </>
+                        <p className="max-w-prose text-sm/6 text-muted-foreground">
+                            {registrationOpen === null
+                                ? 'A module decides who can create an account.'
+                                : 'While this is on, anyone can create an account.'}{' '}
+                            A new account cannot open the panel until you
+                            approve it.
+                        </p>
+                    </SectionCard>
+
+                    <SectionNav
+                        label="Users"
+                        value={section}
+                        onSelect={setSection}
+                        items={[
+                            {
+                                id: 'accounts',
+                                title: 'Accounts',
+                                count: users.total,
+                            },
+                            {
+                                id: 'tokens',
+                                title: 'Access tokens',
+                                count: tokens.total,
+                            },
+                        ]}
+                    />
+
+                    <Appear
+                        key={section}
+                        {...(section === firstSection && { initial: false })}
+                        className="space-y-4"
+                    >
+                        {section === 'accounts' ? (
+                            <Accounts users={users} />
+                        ) : (
+                            <Tokens tokens={tokens} />
                         )}
-                    </Form>
-                )}
-            </div>
+                    </Appear>
+                </div>
+            </Page>
+        </>
+    );
+}
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Accounts"
-                    description="Approve an account to let it into the admin panel. While an account is not approved, its access tokens do not work."
-                />
-
+function Accounts({ users }: { users: Paginated<UserRow> }) {
+    return (
+        <>
+            <Toolbar>
                 <ListSearch list={users} label="Search by name or email" />
+            </Toolbar>
 
-                {users.data.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                        No account matches the search.
-                    </p>
-                )}
-
-                <ul className="divide-y rounded-lg border empty:hidden">
+            {users.data.length > 0 ? (
+                <DataList>
                     {users.data.map((user) => (
-                        <li
+                        <DataRow
                             key={user.id}
-                            className="flex flex-wrap items-center justify-between gap-3 p-4"
-                        >
-                            <div className="min-w-0">
-                                <p className="flex flex-wrap items-center gap-2 font-medium">
+                            title={
+                                <span className="flex items-center gap-x-2 gap-y-1 max-sm:flex-wrap">
                                     <span className="truncate">
                                         {user.name}
                                     </span>
-                                    {user.isAdmin && <Badge>Admin</Badge>}
-                                    {!user.approved && (
-                                        <Badge variant="secondary">
-                                            {user.needsApproval
-                                                ? 'Pending'
-                                                : 'Not for the panel'}
-                                        </Badge>
+                                    <AccountStatus user={user} />
+                                </span>
+                            }
+                            meta={
+                                <>
+                                    <span className="block truncate">
+                                        {user.email}
+                                    </span>
+                                    {unconfirmed(user) && (
+                                        // At the right it would leave no room for the name.
+                                        <span className="block sm:hidden">
+                                            Waiting for email confirmation
+                                        </span>
                                     )}
-                                    {!user.verified && (
-                                        <Badge variant="outline">
-                                            Email not verified
-                                        </Badge>
-                                    )}
-                                </p>
-                                <p className="truncate text-sm text-muted-foreground">
-                                    {user.email}
-                                </p>
-                            </div>
-
-                            {!user.isAdmin &&
-                                (user.approved || user.verified) && (
-                                    <Form
-                                        {...(user.approved
-                                            ? UsersController.revoke.form(
-                                                  user.id,
-                                              )
-                                            : UsersController.approve.form(
-                                                  user.id,
-                                              ))}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <Button
-                                                disabled={processing}
-                                                size="sm"
-                                                variant={
-                                                    user.approved
-                                                        ? 'outline'
-                                                        : 'default'
-                                                }
-                                                aria-label={`${user.approved ? 'Revoke' : 'Approve'} ${user.name}`}
-                                            >
-                                                {user.approved
-                                                    ? 'Revoke'
-                                                    : 'Approve'}
-                                            </Button>
-                                        )}
-                                    </Form>
-                                )}
-                        </li>
+                                </>
+                            }
+                            actions={<AccountAction user={user} />}
+                        />
                     ))}
-                </ul>
-
-                <Pagination list={users} label="Accounts" />
-            </div>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Access tokens"
-                    description="The tokens of every account, newest first. Revoke one that nobody uses, or that someone else may have seen."
-                />
-
-                <ListSearch
-                    list={tokens}
-                    label="Search by token, or by name or email of the owner"
-                    name="tokens_search"
-                />
-
-                {tokens.data.length > 0 ? (
-                    <TokenList
-                        tokens={tokens.data}
-                        revoke={UsersController.revokeToken}
-                    />
-                ) : (
-                    <p className="text-sm text-muted-foreground">
-                        {tokens.search
-                            ? 'No token matches the search.'
-                            : 'Nobody has a token.'}
-                    </p>
-                )}
-
-                <Pagination
-                    list={tokens}
-                    label="Access tokens"
-                    // It is the second list of the screen: a link would go back to the top.
-                    onSelect={(url) =>
-                        router.visit(url, { preserveScroll: true })
+                </DataList>
+            ) : (
+                <EmptyState
+                    icon={SearchX}
+                    title="No account matches the search"
+                    action={
+                        <Button variant="outline" asChild>
+                            <Link href={index()}>Clear search</Link>
+                        </Button>
                     }
                 />
-            </div>
+            )}
+
+            <Pagination list={users} label="Accounts" />
+        </>
+    );
+}
+
+/** Nobody can approve it yet. */
+const unconfirmed = (user: UserRow) =>
+    !user.isAdmin && !user.approved && !user.verified;
+
+function AccountStatus({ user }: { user: UserRow }) {
+    if (user.isAdmin) {
+        return <StatusBadge tone="neutral">Admin</StatusBadge>;
+    }
+
+    if (user.approved) {
+        return null;
+    }
+
+    return user.needsApproval ? (
+        <StatusBadge tone="warning">Pending</StatusBadge>
+    ) : (
+        <StatusBadge tone="neutral">Not for the panel</StatusBadge>
+    );
+}
+
+/** One button takes the place of the other, so the focus has to move with it. */
+function AccountAction({ user }: { user: UserRow }) {
+    const action = useRef<HTMLDivElement>(null);
+    const wasApproved = useRef(user.approved);
+
+    useEffect(() => {
+        if (wasApproved.current !== user.approved) {
+            wasApproved.current = user.approved;
+            action.current?.querySelector('button')?.focus();
+        }
+    }, [user.approved]);
+
+    return (
+        <div ref={action}>
+            <AccountButton user={user} />
+        </div>
+    );
+}
+
+function AccountButton({ user }: { user: UserRow }) {
+    if (user.isAdmin) {
+        return null;
+    }
+
+    if (user.approved) {
+        return (
+            <ConfirmDialog
+                trigger={
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Remove access of ${user.name}`}
+                    >
+                        Remove access
+                    </Button>
+                }
+                title={`Remove the access of ${user.name}?`}
+                description="The account stays, but it cannot open the panel and its access tokens stop working. You can approve it again."
+                confirmLabel="Remove access"
+                form={UsersController.revoke.form(user.id)}
+            />
+        );
+    }
+
+    if (unconfirmed(user)) {
+        return (
+            <span className="text-xs/5 text-muted-foreground max-sm:hidden">
+                Waiting for email confirmation
+            </span>
+        );
+    }
+
+    return (
+        <Form
+            {...UsersController.approve.form(user.id)}
+            options={{ preserveScroll: true }}
+        >
+            {({ processing }) => (
+                <Button
+                    disabled={processing}
+                    size="sm"
+                    aria-label={`Approve ${user.name}`}
+                >
+                    Approve
+                </Button>
+            )}
+        </Form>
+    );
+}
+
+function Tokens({ tokens }: { tokens: Paginated<OwnedToken> }) {
+    return (
+        <>
+            <p className="max-w-prose text-sm/6 text-muted-foreground">
+                The tokens of every account, newest first. Revoke one that
+                nobody uses, or that someone else may have seen.
+            </p>
+            <Toolbar>
+                <ListSearch
+                    list={tokens}
+                    label="Search by token or owner"
+                    name="tokens_search"
+                />
+            </Toolbar>
+
+            {tokens.data.length > 0 ? (
+                <TokenList
+                    tokens={tokens.data}
+                    revoke={UsersController.revokeToken}
+                />
+            ) : tokens.search ? (
+                <EmptyState
+                    icon={SearchX}
+                    title="No token matches the search"
+                    action={
+                        <Button variant="outline" asChild>
+                            <Link href={index()} preserveState>
+                                Clear search
+                            </Link>
+                        </Button>
+                    }
+                />
+            ) : (
+                <EmptyState icon={KeyRound} title="Nobody has a token" />
+            )}
+
+            <Pagination
+                list={tokens}
+                label="Access tokens"
+                // A link would go back to the list of the accounts.
+                onSelect={(url) => router.visit(url, { preserveState: true })}
+            />
         </>
     );
 }

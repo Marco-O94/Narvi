@@ -24,7 +24,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request, BlockRegistry $registry, Modules $modules): Response
     {
         // count(column) leaves out the rows where it is null.
-        $pages = Page::query()->toBase()->selectRaw('count(*) as total, count(published_at) as published')->sole();
+        $pages = Page::query()->toBase()->selectRaw('count(*) as total, count(published_at) as published, count(published_at) filter (where path = ?) as home', ['/'])->sole();
         $installed = count(array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->installed));
 
         return Inertia::render('dashboard', [
@@ -52,20 +52,20 @@ class DashboardController extends Controller
                     'published' => $page->published_at !== null,
                     'updatedAt' => $page->updated_at,
                 ]),
-            'administration' => $request->user()?->can('administer') === true ? $this->administration($modules) : null,
+            'administration' => $request->user()?->can('administer') === true ? $this->administration($modules, $pages->home > 0) : null,
         ]);
     }
 
     /**
      * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>}
      */
-    private function administration(Modules $modules): array
+    private function administration(Modules $modules, bool $homePage): array
     {
         return [
             // Only verified accounts can be approved.
             'pendingAccounts' => User::query()->whereNull('approved_at')->where('needs_approval', true)->whereNotNull('email_verified_at')->count(),
             'setup' => [
-                'homePage' => Page::query()->where('path', '/')->whereNotNull('published_at')->exists(),
+                'homePage' => $homePage,
                 'header' => Site::current()->header !== [],
                 // A module that decides who may register has its own reason to let people in.
                 'registrationClosed' => $modules->accountPolicy !== [] || ! Setting::registrationIsOpen(),

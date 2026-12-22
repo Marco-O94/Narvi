@@ -1,3 +1,5 @@
+import { Quote as QuoteMark } from 'lucide-react';
+
 type Props = {
     text: string;
     author?: string;
@@ -6,14 +8,17 @@ type Props = {
 
 export default function Quote({ text, author, role }: Props) {
     return (
-        <figure className="border-s-4 border-current/20 ps-6 wrap-break-word">
-            <blockquote className="text-lg sm:text-xl">
+        <figure className="max-w-[36rem] wrap-break-word">
+            <QuoteMark aria-hidden="true" className="size-7 text-primary" />
+            <blockquote className="mt-4 text-xl/8 font-medium text-pretty @2xl:text-2xl/9">
                 <p>{text}</p>
             </blockquote>
             {author && (
-                <figcaption className="mt-3 text-sm">
-                    <span className="font-medium">{author}</span>
-                    {role && <span className="text-current/80">, {role}</span>}
+                <figcaption className="mt-5 text-base/6">
+                    <span className="block font-semibold">{author}</span>
+                    {role && (
+                        <span className="block text-current/80">{role}</span>
+                    )}
                 </figcaption>
             )}
         </figure>

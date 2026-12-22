@@ -124,7 +124,7 @@ class PagesTest extends TestCase
         $this->actingAs(User::factory()->create());
         $page = Page::factory()->draft()->create(['path' => '/about']);
 
-        $this->put(route('admin.pages.publish', $page), ['revision' => 1])->assertRedirect();
+        $this->put(route('admin.pages.publish', $page), ['revision' => 1])->assertRedirect()->assertInertiaFlash('revision', 2);
         $this->get('/about')->assertOk();
 
         $this->delete(route('admin.pages.unpublish', $page), ['revision' => 2])->assertRedirect();
@@ -258,7 +258,7 @@ class PagesTest extends TestCase
         $this->assertDatabaseEmpty('pages');
     }
 
-    public function test_a_preview_does_not_take_what_a_save_left_for_the_next_screen(): void
+    public function test_what_the_panel_asks_for_in_the_background_does_not_take_what_a_save_left_for_the_next_screen(): void
     {
         config(['session.driver' => 'database']);
         $this->actingAs(User::factory()->create())->withCredentials();
@@ -272,12 +272,26 @@ class PagesTest extends TestCase
 
         $this->postJson(route('admin.pages.preview'), ['blocks' => []])->assertOk();
         $this->postJson(route('admin.pages.preview'), ['blocks' => 'none'])->assertUnprocessable();
+        $this->getJson(route('admin.media.library'))->assertOk();
+        // A link of the menu under the pointer.
+        $this->get(route('admin.media.index'), ['Purpose' => 'prefetch'])->assertOk();
 
         $session = DB::table('sessions')->where('id', $id)->sole();
         $this->assertSame($payload, $session->payload);
         $this->assertGreaterThan($before, $session->last_activity);
 
         $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $page) => $page->has('errors.blocks'));
+    }
+
+    public function test_a_screen_loaded_ahead_comes_back_to_itself_after_the_password(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->actingAs(User::factory()->admin()->create());
+
+        $ahead = $this->get(route('authentication.edit'), ['Purpose' => 'prefetch'])->assertRedirect(route('password.confirm'));
+
+        $payload = DB::table('sessions')->where('id', $ahead->getCookie(config('session.cookie'))?->getValue())->value('payload');
+        $this->assertSame(route('authentication.edit'), json_decode((string) base64_decode((string) $payload), true)['url']['intended'] ?? null);
     }
 
     public function test_the_preview_returns_the_violations_of_invalid_blocks(): void

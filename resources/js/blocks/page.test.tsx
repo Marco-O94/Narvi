@@ -34,7 +34,10 @@ test('a block that fails to render leaves the others on the page, between header
     );
 
     expect(
-        [...container.children].map((part) => [part.tagName, part.textContent]),
+        [...container.firstElementChild!.children].map((part) => [
+            part.tagName,
+            part.textContent,
+        ]),
     ).toEqual([
         ['HEADER', 'Header'],
         ['MAIN', 'Content'],

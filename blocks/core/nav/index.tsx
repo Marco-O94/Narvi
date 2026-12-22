@@ -2,7 +2,7 @@ import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
 
 const layouts = {
-    horizontal: 'flex-wrap gap-x-6',
+    horizontal: 'flex-wrap gap-x-8',
     vertical: 'flex-col items-start',
 };
 
@@ -21,9 +21,11 @@ export default function Nav({ label, links, layout = 'horizontal' }: Props) {
                     <li key={`${link.label} ${link.href}`} className="min-w-0">
                         <a
                             href={safeUrl(link.href)}
-                            className="inline-block max-w-full rounded-sm py-2 font-medium wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-current"
+                            className="inline-flex min-h-11 max-w-full items-center rounded-sm text-base font-medium text-current/80 underline-offset-4 transition-colors hover:text-current hover:underline focus-visible:outline-2 focus-visible:outline-current"
                         >
-                            {link.label}
+                            <span className="min-w-0 wrap-break-word">
+                                {link.label}
+                            </span>
                         </a>
                     </li>
                 ))}

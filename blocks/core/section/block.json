@@ -25,7 +25,7 @@
                 "type": "string",
                 "enum": ["none", "muted", "primary"],
                 "default": "none",
-                "description": "Background colour, which also sets a readable text colour. Use \"none\" for most sections, \"muted\" to set one apart, \"primary\" (the brand colour) at most once per page, for a call to action. On \"primary\" use core/button variant \"secondary\" or \"outline\"; on \"muted\" use \"primary\" or \"outline\"."
+                "description": "Background colour, which also sets a readable text colour. Use \"none\" for most sections, \"muted\" to set one apart, \"primary\" (the dark brand colour) at most once per page, for a call to action. On \"primary\" use core/button variant \"primary\" or \"outline\"; on \"muted\" use \"primary\" or \"outline\"."
             }
         }
     },

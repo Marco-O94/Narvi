@@ -1,0 +1,227 @@
+import { Form, Link, router } from '@inertiajs/react';
+import { CornerDownRight } from 'lucide-react';
+import { useState } from 'react';
+import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataList, DataRow } from '@/components/data-list';
+import { EmptyState } from '@/components/empty-state';
+import { FieldRow } from '@/components/field-row';
+import { ListSearch, Pagination } from '@/components/pagination';
+import { StatusBadge } from '@/components/status-badge';
+import TextLink from '@/components/text-link';
+import { Toolbar } from '@/components/toolbar';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { edit as editPage } from '@/routes/admin/pages';
+import { edit } from '@/routes/admin/site';
+import type { Paginated } from '@/types';
+
+export type Redirect = {
+    id: number;
+    path: string;
+    page: { id: number; path: string; title: string };
+    published: boolean;
+};
+
+/** The paths that send visitors to a page. A page adds one when its path changes. */
+export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
+    return (
+        <section
+            aria-labelledby="redirects-title"
+            className="max-w-5xl space-y-4"
+        >
+            <div className="space-y-1">
+                <h2 id="redirects-title" className="text-base/6 font-semibold">
+                    Redirects
+                </h2>
+                <p className="max-w-prose text-sm/6 text-muted-foreground">
+                    Old paths that send visitors to a page, wherever it moves.
+                    Changing the path of a published page can add one. These are
+                    saved at once, without the Save button.
+                </p>
+            </div>
+            <Toolbar end={<AddRedirect />}>
+                <ListSearch
+                    list={redirects}
+                    label="Search redirects by path"
+                    name="redirects_search"
+                />
+            </Toolbar>
+            {redirects.data.length === 0 ? (
+                redirects.search ? (
+                    <EmptyState
+                        icon={CornerDownRight}
+                        title="No redirect matches the search"
+                        action={
+                            <Button variant="outline" asChild>
+                                <Link
+                                    href={edit()}
+                                    preserveScroll
+                                    preserveState
+                                >
+                                    Clear search
+                                </Link>
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <EmptyState icon={CornerDownRight} title="No redirects yet">
+                        Add one when an address that people still use has no
+                        page any more.
+                    </EmptyState>
+                )
+            ) : (
+                <DataList>
+                    {redirects.data.map(({ id, path, page, published }) => (
+                        <DataRow
+                            key={id}
+                            title={
+                                <span className="inline-block wrap-anywhere whitespace-normal">
+                                    {path}
+                                </span>
+                            }
+                            meta={
+                                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere whitespace-normal">
+                                    <span>
+                                        to{' '}
+                                        <TextLink href={editPage(page.id)}>
+                                            {page.path}
+                                        </TextLink>
+                                    </span>
+                                    {!published && (
+                                        <span className="flex flex-wrap items-center gap-x-2">
+                                            <StatusBadge tone="warning">
+                                                Draft page
+                                            </StatusBadge>
+                                            visitors get “not found”
+                                        </span>
+                                    )}
+                                </span>
+                            }
+                            actions={
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label={`Delete the redirect from ${path}`}
+                                        >
+                                            Delete
+                                        </Button>
+                                    }
+                                    title="Delete this redirect?"
+                                    description={`Visitors who open ${path} will get “not found”.`}
+                                    confirmLabel="Delete"
+                                    form={SiteController.destroyRedirect.form(
+                                        id,
+                                    )}
+                                />
+                            }
+                        />
+                    ))}
+                </DataList>
+            )}
+            <Pagination
+                list={redirects}
+                label="Redirects"
+                // Not links: they would discard what is not saved in the other sections.
+                onSelect={(url) =>
+                    router.get(
+                        url,
+                        {},
+                        { preserveScroll: true, preserveState: true },
+                    )
+                }
+            />
+        </section>
+    );
+}
+
+const path = {
+    maxLength: 255,
+    autoCapitalize: 'none',
+    spellCheck: false,
+} as const;
+
+function AddRedirect() {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="text-foreground">
+                    Add redirect
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogTitle>Add a redirect</DialogTitle>
+                <DialogDescription>
+                    It works as soon as you add it.
+                </DialogDescription>
+                <Form
+                    {...SiteController.storeRedirect.form()}
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setOpen(false)}
+                    noValidate
+                    className="space-y-5"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <FieldRow
+                                id="redirect-path"
+                                label="From"
+                                hint="The old path."
+                                error={errors.path}
+                                required
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        {...path}
+                                        name="path"
+                                        placeholder="/old-offer"
+                                    />
+                                )}
+                            </FieldRow>
+                            <FieldRow
+                                id="redirect-target"
+                                label="To"
+                                hint="The path of a page of this site."
+                                error={errors.target}
+                                required
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        {...path}
+                                        name="target"
+                                        placeholder="/offers"
+                                    />
+                                )}
+                            </FieldRow>
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button disabled={processing}>
+                                    Add redirect
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}

@@ -1,6 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
-import InputError from '@/components/input-error';
+import { FieldRow } from '@/components/field-row';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import ProviderIcon from '@/components/provider-icon';
@@ -22,11 +21,6 @@ type Props = {
     providers: { driver: string; label: string }[];
 };
 
-const labelClass =
-    'text-[11px] font-bold tracking-widest text-muted-foreground uppercase';
-const fieldIconClass =
-    'pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary';
-
 export default function Login({
     status,
     canResetPassword,
@@ -37,70 +31,64 @@ export default function Login({
         <>
             <Head title="Log in" />
 
-            <PasskeyVerify />
-
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <p
+                    role="status"
+                    className="mb-6 text-center text-sm/6 font-medium text-success"
+                >
                     {status}
-                </div>
+                </p>
             )}
 
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-5"
+                className="space-y-5"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-2">
-                            <Label htmlFor="email" className={labelClass}>
-                                Email
-                            </Label>
-                            <div className="group relative">
-                                <Mail className={fieldIconClass} />
+                        <FieldRow
+                            id="email"
+                            label="Email address"
+                            error={errors.email}
+                        >
+                            {(control) => (
                                 <Input
-                                    id="email"
+                                    {...control}
                                     type="email"
                                     name="email"
                                     required
                                     autoFocus
                                     autoComplete="email"
-                                    placeholder="email@example.com"
-                                    className="h-12 pl-11"
+                                    className="md:h-10"
                                 />
-                            </div>
-                            <InputError message={errors.email} />
-                        </div>
+                            )}
+                        </FieldRow>
 
-                        <div className="grid gap-2">
-                            <div className="flex items-center justify-between">
-                                <Label
-                                    htmlFor="password"
-                                    className={labelClass}
-                                >
-                                    Password
-                                </Label>
-                                {canResetPassword && (
-                                    <TextLink
-                                        href={request()}
-                                        className="text-xs"
-                                    >
-                                        Forgot your password?
-                                    </TextLink>
+                        <div className="relative">
+                            <FieldRow
+                                id="password"
+                                label="Password"
+                                error={errors.password}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        name="password"
+                                        required
+                                        autoComplete="current-password"
+                                        className="md:h-10"
+                                    />
                                 )}
-                            </div>
-                            <div className="group relative">
-                                <Lock className={fieldIconClass} />
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                    className="h-12 pl-11"
-                                />
-                            </div>
-                            <InputError message={errors.password} />
+                            </FieldRow>
+                            {canResetPassword && (
+                                <TextLink
+                                    href={request()}
+                                    className="absolute top-0 right-0 text-xs/5"
+                                >
+                                    Forgot your password?
+                                </TextLink>
+                            )}
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -109,50 +97,42 @@ export default function Login({
                         </div>
 
                         <Button
-                            type="submit"
-                            className="h-12 w-full font-bold"
+                            size="lg"
+                            className="w-full"
                             disabled={processing}
                             data-test="login-button"
                         >
-                            {processing ? <Spinner /> : <ArrowRight />}
+                            {processing && <Spinner />}
                             Log in
                         </Button>
                     </>
                 )}
             </Form>
 
-            {providers.length > 0 && (
-                <>
-                    <div className="my-5 flex items-center gap-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
-                        <span className="h-px flex-1 bg-border" />
-                        or
-                        <span className="h-px flex-1 bg-border" />
-                    </div>
-
-                    <div className="grid gap-3">
-                        {providers.map((provider) => (
-                            <Button
-                                key={provider.driver}
-                                variant="outline"
-                                className="h-12 w-full font-semibold"
-                                asChild
-                            >
-                                {/* A full page load: the provider's consent screen is another site. */}
-                                <a href={redirect.url(provider.driver)}>
-                                    <ProviderIcon driver={provider.driver} />
-                                    Continue with {provider.label}
-                                </a>
-                            </Button>
-                        ))}
-                    </div>
-                </>
-            )}
+            <PasskeyVerify label="Log in with a passkey">
+                {providers.length > 0 &&
+                    providers.map((provider) => (
+                        <Button
+                            key={provider.driver}
+                            variant="outline"
+                            size="lg"
+                            className="w-full"
+                            asChild
+                        >
+                            {/* A full page load: the provider's consent screen is another site. */}
+                            <a href={redirect.url(provider.driver)}>
+                                <ProviderIcon driver={provider.driver} />
+                                Continue with {provider.label}
+                            </a>
+                        </Button>
+                    ))}
+            </PasskeyVerify>
 
             {canRegister && (
-                <div className="mt-6 text-center text-sm text-muted-foreground">
-                    Don't have an account?{' '}
-                    <TextLink href={register()}>Sign up</TextLink>
-                </div>
+                <p className="mt-6 text-center text-sm text-muted-foreground">
+                    No account yet?{' '}
+                    <TextLink href={register()}>Create one</TextLink>
+                </p>
             )}
         </>
     );
@@ -160,5 +140,5 @@ export default function Login({
 
 Login.layout = {
     title: 'Log in to Narvi',
-    description: 'Enter your credentials to continue',
+    description: 'With the email address of your account.',
 };

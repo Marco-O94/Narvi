@@ -1,10 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import { FieldRow } from '@/components/field-row';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
@@ -16,90 +15,92 @@ type Props = {
 export default function Register({ passwordRules }: Props) {
     return (
         <>
-            <Head title="Register" />
+            <Head title="Create an account" />
             <Form
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
-                className="flex flex-col gap-6"
+                className="space-y-5"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
+                        <FieldRow id="name" label="Name" error={errors.name}>
+                            {(control) => (
                                 <Input
-                                    id="name"
-                                    type="text"
+                                    {...control}
+                                    name="name"
                                     required
                                     autoFocus
                                     autoComplete="name"
-                                    name="name"
-                                    placeholder="Full name"
+                                    className="md:h-10"
                                 />
-                                <InputError
-                                    message={errors.name}
-                                    className="mt-2"
-                                />
-                            </div>
+                            )}
+                        </FieldRow>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
+                        <FieldRow
+                            id="email"
+                            label="Email address"
+                            error={errors.email}
+                        >
+                            {(control) => (
                                 <Input
-                                    id="email"
+                                    {...control}
                                     type="email"
+                                    name="email"
                                     required
                                     autoComplete="email"
-                                    name="email"
-                                    placeholder="email@example.com"
+                                    className="md:h-10"
                                 />
-                                <InputError message={errors.email} />
-                            </div>
+                            )}
+                        </FieldRow>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">Password</Label>
+                        <FieldRow
+                            id="password"
+                            label="Password"
+                            error={errors.password}
+                        >
+                            {(control) => (
                                 <PasswordInput
-                                    id="password"
-                                    required
-                                    autoComplete="new-password"
+                                    {...control}
                                     name="password"
-                                    placeholder="Password"
-                                    passwordrules={passwordRules}
-                                />
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-                                <PasswordInput
-                                    id="password_confirmation"
                                     required
                                     autoComplete="new-password"
-                                    name="password_confirmation"
-                                    placeholder="Confirm password"
                                     passwordrules={passwordRules}
+                                    className="md:h-10"
                                 />
-                                <InputError
-                                    message={errors.password_confirmation}
+                            )}
+                        </FieldRow>
+
+                        <FieldRow
+                            id="password_confirmation"
+                            label="Password, again"
+                            error={errors.password_confirmation}
+                        >
+                            {(control) => (
+                                <PasswordInput
+                                    {...control}
+                                    name="password_confirmation"
+                                    required
+                                    autoComplete="new-password"
+                                    passwordrules={passwordRules}
+                                    className="md:h-10"
                                 />
-                            </div>
+                            )}
+                        </FieldRow>
 
-                            <Button
-                                type="submit"
-                                className="mt-2 w-full"
-                                data-test="register-user-button"
-                            >
-                                {processing && <Spinner />}
-                                Create account
-                            </Button>
-                        </div>
+                        <Button
+                            size="lg"
+                            className="w-full"
+                            data-test="register-user-button"
+                        >
+                            {processing && <Spinner />}
+                            Create account
+                        </Button>
 
-                        <div className="text-center text-sm text-muted-foreground">
+                        <p className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
                             <TextLink href={login()}>Log in</TextLink>
-                        </div>
+                        </p>
                     </>
                 )}
             </Form>
@@ -109,5 +110,5 @@ export default function Register({ passwordRules }: Props) {
 
 Register.layout = {
     title: 'Create an account',
-    description: 'Enter your details below to create your account',
+    description: 'To work on this site.',
 };

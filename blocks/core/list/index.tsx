@@ -2,8 +2,8 @@ import { Check } from 'lucide-react';
 import { own } from '@/lib/own';
 
 const styles = {
-    unordered: 'list-disc ps-6 marker:text-current/60',
-    ordered: 'list-decimal ps-6 marker:text-current/60',
+    unordered: 'list-disc ps-6 marker:font-semibold marker:text-current/70',
+    ordered: 'list-decimal ps-6 marker:font-semibold marker:text-current/70',
     check: '',
 };
 
@@ -19,15 +19,18 @@ export default function List({ items, style = 'unordered' }: Props) {
         // Safari drops the list semantics of a list without markers unless it has the role.
         <Tag
             role={style === 'check' ? 'list' : undefined}
-            className={`space-y-2 ${own(styles, style)}`}
+            className={`space-y-3 leading-7 ${own(styles, style)}`}
         >
             {items.map((item) =>
                 style === 'check' ? (
                     <li key={item} className="flex gap-3">
-                        <Check
-                            aria-hidden="true"
-                            className="mt-1 size-4 shrink-0"
-                        />
+                        <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
+                            <Check
+                                aria-hidden="true"
+                                strokeWidth={3}
+                                className="size-3"
+                            />
+                        </span>
                         <span className="min-w-0 wrap-break-word">{item}</span>
                     </li>
                 ) : (

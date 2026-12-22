@@ -7,24 +7,27 @@ export function Violations({
     errors,
 }: {
     id?: string;
-    title: string;
+    title?: string;
     errors: Record<string, string>;
 }) {
     const messages = Object.entries(errors);
 
     return (
-        <div id={id} role="alert">
-            {messages.length > 0 && (
-                <>
-                    <InputError message={title} className="font-medium" />
-                    <ul className="mt-1 max-h-80 list-disc space-y-1 overflow-auto pl-5 wrap-anywhere">
-                        {messages.map(([key, message]) => (
-                            <li key={key}>
-                                <InputError message={message} />
-                            </li>
-                        ))}
-                    </ul>
-                </>
+        <div id={id} role="alert" className="empty:hidden">
+            {messages.length > 0 && title && (
+                <InputError message={title} className="mb-1 font-medium" />
+            )}
+            {messages.length === 1 && !title && (
+                <InputError message={messages[0][1]} />
+            )}
+            {messages.length > (title ? 0 : 1) && (
+                <ul className="max-h-80 list-disc space-y-1 overflow-auto pl-5 wrap-anywhere text-danger">
+                    {messages.map(([key, message]) => (
+                        <li key={key}>
+                            <InputError message={message} />
+                        </li>
+                    ))}
+                </ul>
             )}
         </div>
     );

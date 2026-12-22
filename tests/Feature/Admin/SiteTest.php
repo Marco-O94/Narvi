@@ -67,6 +67,7 @@ class SiteTest extends TestCase
         $this->assertSame(['Oak & Co', 'Handmade furniture.', 'pt-BR'], [$site->name, $site->description, $site->language]);
         $this->assertEquals([$header, $footer], [$site->header, $site->footer]);
         $this->assertFalse(Setting::registrationIsOpen());
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('name', 'Oak & Co'));
 
         $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'description' => '']))->assertRedirect();
         $this->assertNull(Site::current()->description);

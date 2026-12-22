@@ -235,7 +235,7 @@ final readonly class Installer
      *
      * @return list<Violation>
      */
-    private function usages(string $type): array
+    public function usages(string $type): array
     {
         $violations = [];
 

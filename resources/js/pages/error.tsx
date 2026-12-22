@@ -1,33 +1,40 @@
 import { Head } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import AuthCardLayout from '@/layouts/auth/auth-card-layout';
 import { httpError } from '@/lib/http-errors';
 import { dashboard } from '@/routes';
 
 /** An error of the panel in production. It stands alone: what failed may be what the menu needs. */
 export default function ErrorPage({ status }: { status: number }) {
     const { title, text } = httpError(status);
+    // Asking again gives the same answer.
+    const isFinal = status === 403 || status === 404;
 
     return (
-        <main className="mx-auto flex min-h-svh max-w-lg flex-col items-start justify-center gap-4 p-6">
+        <AuthCardLayout title={title} description={text}>
             <Head title={title} />
-            <p className="text-sm text-muted-foreground tabular-nums">
-                Error {status}
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p>{text}</p>
-            <div className="flex flex-wrap gap-2">
-                {status !== 403 && status !== 404 && (
+            <div className="grid gap-3">
+                {!isFinal && (
                     <Button
-                        variant="outline"
+                        size="lg"
+                        className="w-full"
                         onClick={() => window.location.reload()}
                     >
                         Try again
                     </Button>
                 )}
-                <Button asChild>
+                <Button
+                    size="lg"
+                    variant={isFinal ? 'default' : 'outline'}
+                    className="w-full"
+                    asChild
+                >
                     <a href={dashboard.url()}>Go to the dashboard</a>
                 </Button>
             </div>
-        </main>
+            <p className="mt-6 text-center text-xs/5 text-muted-foreground tabular-nums">
+                Error {status}
+            </p>
+        </AuthCardLayout>
     );
 }

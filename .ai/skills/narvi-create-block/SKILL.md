@@ -1,9 +1,9 @@
 ---
 name: narvi-create-block
-description: "Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block."
+description: 'Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block.'
 license: MIT
 metadata:
-  author: narvi
+    author: narvi
 ---
 
 # Create a Narvi block
@@ -82,6 +82,7 @@ Keep `contract` and `version` at `1`.
 ## 5. Write the fixtures
 
 `fixtures.json` holds 1 to 50 examples, each with a unique lowercase `name`, `props` and, optionally, `children`.
+The first one is the cover of the block in the catalogue: make it the example that shows the block best.
 Each one is validated, rendered and audited for accessibility, so cover:
 
 - a realistic default;
@@ -191,6 +192,8 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
+- For a wider page use `@2xl:` and `@5xl:`, never `sm:`, `md:` or `lg:`: a block follows the page around it, not the window. Use the
+  colours by name, such as `bg-card`, never a fixed one: see "How a block looks" in `docs/blocks.md`.
 - Class names live in the component. Map an enum value to classes there, with a constant object read by `own` from `@/lib/own`:
   `own(sizes, size)`, never `sizes[size]`. It gives `undefined` for a name the object does not hold: handle that before using the
   result as a tag or reading from it, as `blocks/core/video/index.tsx` does.

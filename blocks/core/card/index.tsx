@@ -2,15 +2,15 @@ import type { ReactNode } from 'react';
 import { own } from '@/lib/own';
 
 const tones = {
-    default: 'border bg-card text-card-foreground',
-    muted: 'bg-muted text-foreground',
-    primary: 'bg-primary text-primary-foreground',
+    default: 'border bg-card',
+    muted: 'bg-muted',
+    primary: 'band',
 };
 
 const paddings = {
-    sm: 'gap-2 p-4',
-    md: 'gap-3 p-6',
-    lg: 'gap-4 p-8',
+    sm: 'gap-2 p-5',
+    md: 'gap-3 p-7',
+    lg: 'gap-4 p-9',
 };
 
 type Props = {
@@ -27,11 +27,12 @@ export default function Card({
     children,
 }: Props) {
     return (
+        // A row makes its cards equally high: a last button stays at the bottom of each.
         <div
-            className={`flex flex-col rounded-lg ${own(tones, tone)} ${own(paddings, padding)}`}
+            className={`flex flex-col rounded-lg [&>a:last-child]:mt-auto ${own(tones, tone)} ${own(paddings, padding)}`}
         >
             {title && (
-                <h3 className="text-xl font-semibold text-balance wrap-break-word">
+                <h3 className="text-xl/7 font-semibold text-balance wrap-break-word">
                     {title}
                 </h3>
             )}

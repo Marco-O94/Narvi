@@ -23,7 +23,7 @@
                     "primary"
                 ],
                 "default": "default",
-                "description": "Background. Use \"default\" (a border on the colour of the page) for most cards, \"muted\" for a quieter box without a border, \"primary\" (the brand colour) for at most one card of a group, to recommend it. A \"muted\" card disappears on a \"muted\" section, and a \"primary\" one on a \"primary\" section. In a \"primary\" card use core/button variant \"secondary\" or \"outline\"."
+                "description": "Background. Use \"default\" (a border on the colour of the page) for most cards, \"muted\" for a quieter box without a border, \"primary\" (the dark brand colour) for at most one card of a group, to recommend it. A \"muted\" card disappears on a \"muted\" section, and a \"primary\" one on a \"primary\" section. In a \"primary\" card use core/button variant \"primary\" or \"outline\"."
             },
             "padding": {
                 "type": "string",

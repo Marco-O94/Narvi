@@ -18,7 +18,7 @@ export function StepStatus({ step, done }: { step: string; done: boolean }) {
             <Circle
                 role="img"
                 aria-label="To do"
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                className="size-5 shrink-0 text-muted-foreground"
             />
         );
     }
@@ -27,9 +27,13 @@ export function StepStatus({ step, done }: { step: string; done: boolean }) {
         <Appear
             {...(before !== false && { initial: false })}
             from={{ scale: 0.3 }}
-            className="mt-0.5 shrink-0"
+            className="shrink-0"
         >
-            <CircleCheck role="img" aria-label="Done" className="size-4" />
+            <CircleCheck
+                role="img"
+                aria-label="Done"
+                className="size-5 text-success"
+            />
         </Appear>
     );
 }

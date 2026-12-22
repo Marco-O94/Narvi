@@ -22,34 +22,53 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class BlockController extends Controller
 {
     /**
-     * Show every block, shipped and installed, with its examples.
+     * Show every block, shipped and installed, with its first example.
      */
     public function index(Request $request, BlockRegistry $registry): Response
     {
-        // One limit for the whole screen: the examples of a block must not break the page that removes it.
+        // One limit for the whole screen: the examples of a block must not break the page that lists it.
         $budget = BlockRegistry::MAX_BLOCKS;
         $bytes = BlockRegistry::MAX_BYTES;
 
         return Inertia::render('admin/blocks/index', [
             'canManage' => $request->user()?->can('administer') === true,
-            // shortcut: every example of every block on one screen, those over the limit without a preview: load them on demand when a site has many blocks
             'blocks' => array_map(function (BlockDefinition $block) use ($registry, &$budget, &$bytes): array {
-                $fixtures = [];
-
-                foreach ($block->fixtures as $fixture) {
-                    $fixtures[] = ['name' => $fixture->name, 'tree' => $this->preview($registry, $block, $fixture, $budget, $bytes)];
-                }
-
                 return [
                     'type' => $block->type,
-                    'kind' => $block->kind,
                     'source' => $block->source(),
                     'title' => $block->title,
                     'description' => $block->description,
-                    'props' => $block->props,
-                    'fixtures' => $fixtures,
+                    'fixtures' => $this->examples($registry, $block, array_slice($block->fixtures, 0, 1), $budget, $bytes),
                 ];
             }, array_values($registry->blocks)),
+        ]);
+    }
+
+    /**
+     * Show one block, with all its examples, its props and where it is used.
+     */
+    public function show(string $namespace, string $name, Request $request, BlockRegistry $registry, Installer $installer): Response
+    {
+        $block = $registry->blocks["$namespace/$name"] ?? null;
+
+        abort_if($block === null, 404);
+
+        $budget = BlockRegistry::MAX_BLOCKS;
+        $bytes = BlockRegistry::MAX_BYTES;
+
+        return Inertia::render('admin/blocks/show', [
+            'canManage' => $request->user()?->can('administer') === true,
+            'block' => [
+                'type' => $block->type,
+                'kind' => $block->kind,
+                'source' => $block->source(),
+                'title' => $block->title,
+                'description' => $block->description,
+                'props' => $block->props,
+                'children' => $block->children,
+                'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
+            ],
+            'usages' => array_values(array_unique(array_column($installer->usages($block->type), 'file'))),
         ]);
     }
 
@@ -113,6 +132,21 @@ class BlockController extends Controller
         BlockPackage::write($path, $blocks);
 
         return response()->download($path, $name, ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    /**
+     * @param  list<stdClass>  $fixtures
+     * @return list<array{name: string, tree: stdClass|null}>
+     */
+    private function examples(BlockRegistry $registry, BlockDefinition $block, array $fixtures, int &$budget, int &$bytes): array
+    {
+        $examples = [];
+
+        foreach ($fixtures as $fixture) {
+            $examples[] = ['name' => $fixture->name, 'tree' => $this->preview($registry, $block, $fixture, $budget, $bytes)];
+        }
+
+        return $examples;
     }
 
     /**

@@ -1,21 +1,27 @@
 import { Head, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { useRef, useState } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
-import { BlockEditor } from '@/components/blocks/block-editor';
-import { Preview, usePreview } from '@/components/blocks/preview';
+import { BlockWorkspace } from '@/components/blocks/block-workspace';
+import { usePreview } from '@/components/blocks/preview';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { CheckboxField } from '@/components/checkbox-field';
+import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
-import InputError from '@/components/input-error';
+import { Appear } from '@/components/motion';
+import { Page, PageHeader } from '@/components/page';
+import { Refusal } from '@/components/refusal';
 import { SaveErrors } from '@/components/save-errors';
+import { SectionNav } from '@/components/section-nav';
 import { ShareImageField } from '@/components/share-image-field';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { index } from '@/routes/admin/pages';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/utils';
+import { create, edit, index } from '@/routes/admin/pages';
 
 type Props = {
     page: {
@@ -33,6 +39,12 @@ type Props = {
     catalogue: BlockType[];
 };
 
+/** The errors about the blocks, which the editor shows at the block they are about. */
+const ofBlocks = (errors: Record<string, string>) =>
+    Object.fromEntries(
+        Object.entries(errors).filter(([key]) => /^blocks(\/|$)/.test(key)),
+    );
+
 export default function Edit({ page, history, catalogue }: Props) {
     const form = useForm({
         title: page?.title ?? '',
@@ -42,12 +54,20 @@ export default function Edit({ page, history, catalogue }: Props) {
         noindex: page?.noindex ?? false,
         keep_redirect: true,
     });
+    const publish = useForm({});
+    const saveButton = useRef<HTMLButtonElement>(null);
     // Not the prop: a refused save brings the page as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(page?.revision);
     const [blocks, setBlocks] = useState(page?.blocks ?? []);
+    const [section, setSection] = useState(page ? 'content' : 'settings');
+    const [firstSection] = useState(section);
     const preview = usePreview(blocks);
 
-    const heading = page ? 'Edit page' : 'New page';
+    // The redirect is a choice about a new path, and not a change of its own.
+    const content = JSON.stringify({ ...form.data, keep_redirect: 0, blocks });
+    const [saved, setSaved] = useState(content);
+    const dirty = content !== saved;
+    useUnsavedChanges(dirty);
 
     // Visitors know the old path only when the page is public.
     const moves = page?.published === true && form.data.path !== page.path;
@@ -57,6 +77,7 @@ export default function Edit({ page, history, catalogue }: Props) {
             return;
         }
 
+        publish.clearErrors();
         form.transform((data) => ({
             ...data,
             keep_redirect: moves && data.keep_redirect,
@@ -67,219 +88,339 @@ export default function Edit({ page, history, catalogue }: Props) {
             page ? PageController.update(page.id) : PageController.store(),
             {
                 preserveScroll: true,
-                // Another tab may have taken the answer: without a revision every later save would be refused.
-                onSuccess: ({ flash }) =>
-                    setRevision(
-                        (current) => (flash.revision as number) ?? current,
-                    ),
-                onError: (errors) =>
-                    preview.report({
-                        blocks,
-                        errors: Object.fromEntries(
-                            Object.entries(errors).filter(([key]) =>
-                                /^blocks(\/|$)/.test(key),
-                            ),
-                        ),
-                    }),
+                onSuccess: ({ flash, props }) => {
+                    // Another request of this browser may have taken the answer, which may have been a refusal: then
+                    // nothing here counts as saved, and the next save tells. A new page that has an id was saved.
+                    const answer =
+                        flash.revision ??
+                        (page
+                            ? undefined
+                            : (props as unknown as Props).page?.revision);
+
+                    if (answer === undefined) {
+                        return;
+                    }
+
+                    setRevision(answer as number);
+                    setSaved(content);
+
+                    if (!page) {
+                        setSection('content');
+                    }
+                },
+                onError: (errors) => {
+                    const { revision: conflict, ...others } = errors;
+                    const refused = ofBlocks(errors);
+                    preview.report({ blocks, errors: refused });
+
+                    if (!conflict) {
+                        setSection(
+                            Object.keys(others).length >
+                                Object.keys(refused).length
+                                ? 'settings'
+                                : 'content',
+                        );
+                    }
+                },
             },
         );
     };
 
     return (
         <>
-            <Head title={heading} />
+            <Head title={page?.title ?? 'New page'} />
 
-            <div className="grid items-start gap-6 p-4 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
-                <div className="min-w-0 space-y-6">
-                    <form
-                        noValidate
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            save();
-                        }}
-                        className="min-w-0 space-y-6"
-                    >
-                        <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-xl font-semibold tracking-tight">
-                                {heading}
-                            </h1>
-                            <Badge
-                                variant={
-                                    page?.published ? 'default' : 'secondary'
-                                }
-                            >
+            <Page wide>
+                <PageHeader
+                    sticky
+                    title={page?.title ?? 'New page'}
+                    status={
+                        <StatusBadge
+                            tone={page?.published ? 'positive' : 'neutral'}
+                        >
+                            {/* On a phone "Unsaved" takes the room, and the dot stays. */}
+                            <span className={cn(dirty && 'max-sm:sr-only')}>
                                 {page?.published ? 'Published' : 'Draft'}
-                            </Badge>
-                            <div className="ml-auto flex gap-2">
-                                {page?.published && (
-                                    <Button variant="outline" asChild>
-                                        <a
-                                            href={page.path}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                        >
+                            </span>
+                        </StatusBadge>
+                    }
+                    description={
+                        page?.path ?? 'Visitors see it once you publish it.'
+                    }
+                    actions={
+                        <>
+                            {dirty && (
+                                <span className="text-sm text-muted-foreground">
+                                    Unsaved
+                                    <span className="max-sm:sr-only">
+                                        {' '}
+                                        changes
+                                    </span>
+                                </span>
+                            )}
+                            {page?.published && (
+                                <Button variant="outline" asChild>
+                                    <a
+                                        href={page.path}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink aria-hidden="true" />
+                                        <span className="max-sm:sr-only">
                                             View
-                                            <span className="sr-only">
-                                                {' '}
-                                                the public page (new tab)
-                                            </span>
-                                        </a>
-                                    </Button>
-                                )}
-                                {/* Disabled, it would lose the focus. */}
-                                <Button
-                                    aria-disabled={form.processing}
-                                    className="aria-disabled:opacity-50"
-                                >
-                                    Save
+                                        </span>
+                                        <span className="sr-only">
+                                            {' '}
+                                            the public page (new tab)
+                                        </span>
+                                    </a>
                                 </Button>
-                            </div>
-                        </div>
-
-                        <SaveErrors errors={form.errors} />
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="title">Title</Label>
-                            <Input
-                                id="title"
-                                required
-                                maxLength={255}
-                                value={form.data.title}
-                                onChange={(event) =>
-                                    form.setData('title', event.target.value)
-                                }
-                                aria-invalid={Boolean(form.errors.title)}
-                                aria-describedby="title-hint title-error"
-                            />
-                            <p
-                                id="title-hint"
-                                className="text-xs text-muted-foreground"
+                            )}
+                            <Button
+                                ref={saveButton}
+                                form="page-form"
+                                disabled={form.processing}
                             >
-                                Shown in the browser tab, not on the page.
-                            </p>
-                            <InputError
-                                id="title-error"
-                                message={form.errors.title}
-                            />
-                        </div>
+                                Save
+                            </Button>
+                            {page && !page.published && (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={dirty || publish.processing}
+                                        aria-describedby="publish-hint"
+                                        onClick={() => {
+                                            publish.transform(() => ({
+                                                revision,
+                                            }));
+                                            publish.submit(
+                                                PageController.publish(page.id),
+                                                {
+                                                    preserveScroll: true,
+                                                    onSuccess: ({ flash }) => {
+                                                        // Not the one of the page: it can be of a change that someone else made.
+                                                        setRevision(
+                                                            (current) =>
+                                                                (flash.revision as
+                                                                    | number
+                                                                    | undefined) ??
+                                                                current,
+                                                        );
+                                                        // This button goes away with the focus.
+                                                        saveButton.current?.focus();
+                                                    },
+                                                    onError: (errors) =>
+                                                        preview.report({
+                                                            blocks,
+                                                            errors: ofBlocks(
+                                                                errors,
+                                                            ),
+                                                        }),
+                                                },
+                                            );
+                                        }}
+                                    >
+                                        Publish
+                                    </Button>
+                                    <span id="publish-hint" className="sr-only">
+                                        {dirty
+                                            ? 'Save your changes first.'
+                                            : 'Visitors see the page at once.'}
+                                    </span>
+                                </>
+                            )}
+                        </>
+                    }
+                />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="path">Path</Label>
-                            <Input
-                                id="path"
-                                required
-                                maxLength={255}
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                value={form.data.path}
-                                onChange={(event) =>
-                                    form.setData('path', event.target.value)
-                                }
-                                aria-invalid={Boolean(form.errors.path)}
-                                aria-describedby="path-hint path-error"
+                <SaveErrors errors={form.errors} />
+                <Refusal
+                    title="Not published"
+                    errors={publish.errors as Record<string, string>}
+                />
+
+                <BlockWorkspace
+                    title="Blocks"
+                    blocks={blocks}
+                    catalogue={catalogue}
+                    preview={preview}
+                    onChange={setBlocks}
+                    nav={
+                        <>
+                            <SectionNav
+                                label="Parts of the page"
+                                value={section}
+                                onSelect={setSection}
+                                items={[
+                                    {
+                                        id: 'content',
+                                        title: 'Content',
+                                        invalid: preview.invalid,
+                                    },
+                                    {
+                                        id: 'settings',
+                                        title: 'Settings',
+                                        invalid: Object.keys(form.data).some(
+                                            (field) => field in form.errors,
+                                        ),
+                                    },
+                                    ...(page
+                                        ? [{ id: 'history', title: 'History' }]
+                                        : []),
+                                ]}
                             />
-                            <p
-                                id="path-hint"
-                                className="text-xs text-muted-foreground"
+                            {/* Always there: Save, in the header, sends it. */}
+                            <form
+                                id="page-form"
+                                noValidate
+                                hidden={section !== 'settings'}
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    save();
+                                }}
                             >
-                                Where the page is, such as /about/team. / is the
-                                home page.
-                            </p>
-                            <InputError
-                                id="path-error"
-                                message={form.errors.path}
-                            />
-                            {moves && (
-                                <CheckboxField
-                                    label={`Redirect ${page.path} to the new path`}
-                                    hint="Links and search results that lead to the old path keep working."
-                                    checked={form.data.keep_redirect}
-                                    onChange={(checked) =>
-                                        form.setData('keep_redirect', checked)
+                                <Appear
+                                    key={section}
+                                    {...(section === firstSection && {
+                                        initial: false,
+                                    })}
+                                    className="max-w-2xl space-y-5"
+                                >
+                                    <FieldRow
+                                        id="title"
+                                        label="Title"
+                                        required
+                                        hint="Shown in the browser tab, not on the page."
+                                        error={form.errors.title}
+                                    >
+                                        {(control) => (
+                                            <Input
+                                                {...control}
+                                                maxLength={255}
+                                                value={form.data.title}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'title',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    </FieldRow>
+
+                                    <div className="space-y-3">
+                                        <FieldRow
+                                            id="path"
+                                            label="Path"
+                                            required
+                                            hint="Where the page is, such as /about/team. / is the home page."
+                                            error={form.errors.path}
+                                        >
+                                            {(control) => (
+                                                <Input
+                                                    {...control}
+                                                    maxLength={255}
+                                                    autoCapitalize="none"
+                                                    spellCheck={false}
+                                                    value={form.data.path}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'path',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FieldRow>
+                                        {moves && (
+                                            <CheckboxField
+                                                label={`Redirect ${page.path} to the new path`}
+                                                hint="Links and search results that lead to the old path keep working."
+                                                checked={
+                                                    form.data.keep_redirect
+                                                }
+                                                onChange={(checked) =>
+                                                    form.setData(
+                                                        'keep_redirect',
+                                                        checked,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    </div>
+
+                                    <FieldRow
+                                        id="description"
+                                        label="Description"
+                                        hint="One or two sentences for search engines."
+                                        error={form.errors.description}
+                                    >
+                                        {(control) => (
+                                            <Textarea
+                                                {...control}
+                                                rows={3}
+                                                value={form.data.description}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'description',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    </FieldRow>
+
+                                    <ShareImageField
+                                        value={form.data.share_image}
+                                        hint="Leave it empty to use the one of the site."
+                                        error={form.errors.share_image}
+                                        onChange={(src) =>
+                                            form.setData('share_image', src)
+                                        }
+                                    />
+
+                                    <CheckboxField
+                                        label="Hide from search engines"
+                                        hint="Asks them to leave this page out of their results. Anyone with the link can still open it."
+                                        checked={form.data.noindex}
+                                        onChange={(checked) =>
+                                            form.setData('noindex', checked)
+                                        }
+                                    />
+                                </Appear>
+                            </form>
+                        </>
+                    }
+                    side={
+                        section === 'content' ? undefined : page &&
+                          section === 'history' &&
+                          revision !== undefined ? (
+                            <Appear>
+                                <History
+                                    entries={history}
+                                    revision={revision}
+                                    restore={(restore) =>
+                                        PageController.restore([
+                                            page.id,
+                                            restore,
+                                        ])
                                     }
                                 />
-                            )}
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="description">Description</Label>
-                            <Textarea
-                                id="description"
-                                value={form.data.description}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'description',
-                                        event.target.value,
-                                    )
-                                }
-                                aria-invalid={Boolean(form.errors.description)}
-                                aria-describedby="description-hint description-error"
-                            />
-                            <p
-                                id="description-hint"
-                                className="text-xs text-muted-foreground"
-                            >
-                                One or two sentences for search engines.
-                            </p>
-                            <InputError
-                                id="description-error"
-                                message={form.errors.description}
-                            />
-                        </div>
-
-                        <ShareImageField
-                            value={form.data.share_image}
-                            hint="Leave it empty to use the one of the site."
-                            error={form.errors.share_image}
-                            onChange={(src) => form.setData('share_image', src)}
-                        />
-
-                        <CheckboxField
-                            label="Hide from search engines"
-                            hint="Asks them to leave this page out of their results. Anyone with the link can still open it."
-                            checked={form.data.noindex}
-                            onChange={(checked) =>
-                                form.setData('noindex', checked)
-                            }
-                        />
-
-                        <BlockEditor
-                            title="Content"
-                            blocks={blocks}
-                            catalogue={catalogue}
-                            preview={preview}
-                            onChange={setBlocks}
-                        />
-                    </form>
-
-                    {page && revision !== undefined && (
-                        <History
-                            entries={history}
-                            revision={revision}
-                            restore={(restore) =>
-                                PageController.restore([page.id, restore])
-                            }
-                        />
-                    )}
-                </div>
-
-                <div className="min-w-0 lg:sticky lg:top-4">
-                    <Preview
-                        tree={preview.tree}
-                        failed={preview.failed}
-                        invalid={preview.invalid}
-                    />
-                </div>
-            </div>
+                            </Appear>
+                        ) : null
+                    }
+                />
+            </Page>
         </>
     );
 }
 
-Edit.layout = {
+Edit.layout = ({ page }: Props) => ({
     breadcrumbs: [
-        {
-            title: 'Pages',
-            href: index(),
-        },
+        { title: 'Pages', href: index() },
+        page
+            ? { title: page.title, href: edit(page.id) }
+            : { title: 'New page', href: create() },
     ],
-};
+});
