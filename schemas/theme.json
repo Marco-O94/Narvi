@@ -1,0 +1,72 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "narvi://schemas/theme.json",
+    "title": "Narvi site theme",
+    "description": "The look of the public site, always stored complete. Whether its colours can be read is checked apart, by App\\Theme.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "primary",
+        "band",
+        "neutral",
+        "font_heading",
+        "font_body",
+        "radius",
+        "density"
+    ],
+    "properties": {
+        "primary": {
+            "$ref": "#/$defs/colour",
+            "description": "What a visitor presses."
+        },
+        "band": {
+            "$ref": "#/$defs/colour",
+            "description": "The background of the sections and cards with the background or tone \"primary\"."
+        },
+        "neutral": {
+            "enum": ["warm", "cool", "plain"],
+            "description": "The family of the backgrounds, texts and borders."
+        },
+        "font_heading": { "$ref": "#/$defs/font" },
+        "font_body": { "$ref": "#/$defs/font" },
+        "radius": {
+            "enum": ["none", "sm", "md", "lg"],
+            "description": "How round the corners are."
+        },
+        "density": {
+            "enum": ["compact", "comfortable", "spacious"],
+            "description": "How much space there is around and between the blocks."
+        }
+    },
+    "$defs": {
+        "colour": {
+            "description": "One colour for the light theme and one for the dark theme.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["light", "dark"],
+            "properties": {
+                "light": { "$ref": "#/$defs/hex" },
+                "dark": { "$ref": "#/$defs/hex" }
+            }
+        },
+        "hex": {
+            "description": "Six digits. The maximum length refuses the line break that a pattern ending with $ accepts.",
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "maxLength": 7
+        },
+        "font": {
+            "description": "A font that the site serves itself. The build adds them: see vite.config.ts.",
+            "enum": [
+                "instrument-sans",
+                "inter",
+                "figtree",
+                "manrope",
+                "space-grotesk",
+                "fraunces",
+                "source-serif-4",
+                "playfair-display"
+            ]
+        }
+    }
+}

@@ -1,0 +1,105 @@
+{
+    "contract": 1,
+    "type": "core/styled-text",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Styled text",
+    "description": "One short text in the size, weight, colour and font you choose. Use it for a label above a title, a price, a figure, or a title larger or smaller than its level. For the plain titles of a page use core/heading, and for paragraphs core/text.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "text"
+        ],
+        "properties": {
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "The plain text, not blank: a few words, or one sentence. No HTML or Markdown."
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6
+                ],
+                "description": "Only when the text is a title: its place in the page outline, which does not change the size here. One level 1 for each page, and no level skipped. Leave it out for a label, a price or a figure."
+            },
+            "size": {
+                "type": "string",
+                "enum": [
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl",
+                    "2xl",
+                    "3xl",
+                    "4xl"
+                ],
+                "default": "md",
+                "description": "From a small label (\"xs\") to the largest title (\"4xl\"). The three largest are smaller on a phone. Use \"xs\" with spacing \"wide\" for a label, \"3xl\" for a price."
+            },
+            "weight": {
+                "type": "string",
+                "enum": [
+                    "regular",
+                    "medium",
+                    "semibold"
+                ],
+                "default": "regular",
+                "description": "Use \"semibold\" for titles, prices and labels."
+            },
+            "tone": {
+                "type": "string",
+                "enum": [
+                    "default",
+                    "muted",
+                    "highlight"
+                ],
+                "default": "default",
+                "description": "\"muted\" for what matters less, \"highlight\" for the brand colour, in a shade that can be read on every background. Use \"highlight\" for one short text of a group."
+            },
+            "font": {
+                "type": "string",
+                "enum": [
+                    "body",
+                    "heading"
+                ],
+                "description": "Which font of the site theme. Left out, a text with a level has the font of the headings, and any other that of the body."
+            },
+            "spacing": {
+                "type": "string",
+                "enum": [
+                    "normal",
+                    "tight",
+                    "wide"
+                ],
+                "default": "normal",
+                "description": "Space between the letters: \"tight\" for size \"2xl\" and larger, \"wide\" for a label of size \"xs\" or \"sm\"."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end"
+                ],
+                "default": "start",
+                "description": "Horizontal alignment. Match what is around it."
+            },
+            "href": {
+                "type": "string",
+                "pattern": "^((https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*|mailto:[^\\s@?&/\\\\]+@[^\\s@?&/\\\\]+|tel:\\+?[0-9-]+)$",
+                "maxLength": 500,
+                "description": "Makes the text a link: a path of this site such as \"/\" or \"/about#team\", an address that starts with \"https://\", \"mailto:info@example.com\" or \"tel:+441234567890\". Use it for the name of the site in the header, a title, an email address or a phone number. A text in the font \"body\" is underlined, one in the font \"heading\" only under the pointer. For the main action use core/button."
+            }
+        }
+    },
+    "children": []
+}

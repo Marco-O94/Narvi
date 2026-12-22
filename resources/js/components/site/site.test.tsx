@@ -86,6 +86,22 @@ vi.mock('@/components/share-image-field', () => ({
 vi.mock('@/components/site/redirects', () => ({
     Redirects: () => 'All redirects',
 }));
+vi.mock('@/components/site/theme-editor', async () => {
+    const { useState } = await import('react');
+
+    return {
+        useThemePreview: () => {
+            const [errors, report] = useState({});
+
+            return { invalid: Object.keys(errors).length > 0, report };
+        },
+        ThemeEditor: ({ onChange }: { onChange: (theme: object) => void }) => (
+            <button type="button" onClick={() => onChange({ radius: 'lg' })}>
+                Round the corners
+            </button>
+        ),
+    };
+});
 vi.mock('@/routes/admin/site', () => ({ edit: () => '/admin/site' }));
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
     default: { update: () => ({}) },
@@ -130,11 +146,14 @@ beforeEach(() => {
                     discourage_search: false,
                     header: [],
                     footer: [],
+                    theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
                 redirects={{} as never}
                 history={[]}
                 catalogue={[]}
+                themeOptions={{} as never}
+                defaultTheme={{} as never}
             />,
         ),
     );
@@ -149,6 +168,8 @@ test('one save sends the changes of every section, also from one that is not on 
     rename('Oak & Co');
     press('Header');
     press('Edit Header');
+    press('Theme');
+    press('Round the corners');
     press('Redirects');
     expect(unsaved()).toBe(true);
 
@@ -158,6 +179,7 @@ test('one save sends the changes of every section, also from one that is not on 
             name: 'Oak & Co',
             header: [{ id: 'a' }],
             footer: [],
+            theme: { radius: 'lg' },
             revision: 3,
         }),
     );
@@ -204,6 +226,8 @@ test('the address opens a section', () => {
                 redirects={{} as never}
                 history={[]}
                 catalogue={[]}
+                themeOptions={{} as never}
+                defaultTheme={{} as never}
             />,
         ),
     );

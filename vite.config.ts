@@ -3,13 +3,84 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { bunny, fontsource } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import type { Plugin } from 'vite-plus';
 
 // laravel-vite-plugin refuses to start a server where CI, Forge, Vapor or Envoyer set their variables, and the tests
 // need one.
 if (process.env.VITEST) {
     process.env.LARAVEL_BYPASS_ENV_CHECK = '1';
+}
+
+/**
+ * laravel-vite-plugin writes one @font-face rule for the .woff2 file of a weight and then the same rule for the .woff one. The
+ * last wins, so browsers would download the larger file. Every browser that can show this site reads .woff2.
+ */
+function onlyWoff2(): Plugin {
+    return {
+        name: 'narvi:only-woff2',
+        apply: 'build',
+        enforce: 'post',
+        generateBundle: {
+            order: 'post',
+            handler(_, bundle) {
+                const text = bundle['fonts-manifest.json'];
+
+                if (text?.type !== 'asset') {
+                    return;
+                }
+
+                const manifest = JSON.parse(String(text.source)) as {
+                    style: {
+                        file: string;
+                        familyStyles: Record<string, string>;
+                    };
+                    families: Record<
+                        string,
+                        {
+                            variants: Record<
+                                string,
+                                { files: { file: string; format: string }[] }
+                            >;
+                        }
+                    >;
+                };
+                const withoutWoff = (css: string) =>
+                    css.replace(
+                        /@font-face \{[^}]*format\("woff"\)[^}]*\}\s*/g,
+                        '',
+                    );
+                const { familyStyles, file } = manifest.style;
+
+                for (const alias of Object.keys(familyStyles)) {
+                    familyStyles[alias] = withoutWoff(familyStyles[alias]);
+                }
+
+                for (const { variants } of Object.values(manifest.families)) {
+                    for (const variant of Object.values(variants)) {
+                        for (const font of variant.files) {
+                            if (font.format === 'woff') {
+                                delete bundle[font.file];
+                            }
+                        }
+
+                        variant.files = variant.files.filter(
+                            ({ format }) => format !== 'woff',
+                        );
+                    }
+                }
+
+                const css = bundle[file];
+
+                if (css?.type === 'asset') {
+                    css.source = withoutWoff(String(css.source));
+                }
+
+                text.source = JSON.stringify(manifest, null, 2);
+            },
+        },
+    };
 }
 
 export default defineConfig({
@@ -21,8 +92,27 @@ export default defineConfig({
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                // The other fonts of App\Theme. Their alias is the name there: "Source Serif 4" is source-serif-4.
+                ...[
+                    'Inter',
+                    'Figtree',
+                    'Manrope',
+                    'Space Grotesk',
+                    'Fraunces',
+                    'Source Serif 4',
+                    'Playfair Display',
+                ].map((family) =>
+                    fontsource(family, {
+                        weights: [400, 500, 600],
+                        subsets: ['latin', 'latin-ext'],
+                        // Only the pages that use one download it.
+                        preload: false,
+                        optimizedFallbacks: false,
+                    }),
+                ),
             ],
         }),
+        onlyWoff2(),
         // The renderer listens on every address by default, and whoever reaches it can stop it.
         inertia({ ssr: { host: '127.0.0.1' } }),
         react({ compiler: true }),

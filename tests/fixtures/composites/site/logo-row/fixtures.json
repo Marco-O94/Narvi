@@ -1,0 +1,16 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "label": "They work with us",
+            "firstLogo": "/images/mark-on-light.png",
+            "firstName": "First and Sons",
+            "secondLogo": "/images/mark-on-light.png",
+            "secondName": "Second and Sons",
+            "thirdLogo": "/images/mark-on-light.png",
+            "thirdName": "Third and Sons",
+            "fourthLogo": "/images/mark-on-light.png",
+            "fourthName": "Fourth and Sons"
+        }
+    }
+]

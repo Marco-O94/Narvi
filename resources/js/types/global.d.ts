@@ -1,3 +1,4 @@
+import type { SiteTokens } from '@/components/blocks/site-theme';
 import type { Auth } from '@/types/auth';
 
 declare module 'react' {
@@ -14,6 +15,8 @@ declare module '@inertiajs/core' {
             /** The menu entries of the modules that the user may see. */
             moduleNavigation: { title: string; href: string }[];
             sidebarOpen: boolean;
+            /** Of the public site, for the previews. Only on the screens under /admin. */
+            siteTheme?: SiteTokens;
             [key: string]: unknown;
         };
     }

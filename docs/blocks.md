@@ -76,8 +76,8 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
     - a top-level prop cannot be named `key`, `ref` or `children`: React keeps those names;
-    - a `default` must itself be valid. It documents the value a component falls back to;
-      validation never writes it into the data.
+    - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
+      tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
 
@@ -129,9 +129,84 @@ Rules:
 
 - A binding is exactly `{"$bind": "<declared prop>"}` and replaces one whole value. There is no
   text interpolation.
-- Binding an optional prop that the instance omits removes the key from the rendered props.
+- Binding an optional prop that the instance omits gives its `default`. Without a `default` the key is removed from the rendered props, and the child uses its own.
+- A binding also works on a style choice, such as the `variant` of a button: declare a prop with the values of the child, or some of them.
 - Every other key starting with `$` is reserved, at any depth of a tree's props.
 - A composite accepts no children.
+
+## Layout blocks
+
+Five primitives have no design of their own. A composite made of them can have nearly any design with no code, so a site gets a new one at
+runtime, also [in the call that saves the page](mcp.md#composites-with-a-page). Every choice is a word of a closed list, and colours, fonts and corners follow the [theme](site.md#theme):
+
+| Block              | What it does                                                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/box`         | A surface: background, border, corners, shadow, padding, width, how many columns and rows of a grid it takes, and an anchor for links                                |
+| `core/stack`       | Blocks one after the other, in a column or in a row: gap, alignment, which of them grow, and whether a row becomes a column on a small screen                        |
+| `core/grid`        | Blocks in columns: two to six equal ones, or two unequal ones, with other numbers on a tablet and on a phone                                                         |
+| `core/styled-text` | One short text with its own size, weight, tone, font and letter spacing. With a `level` it is a title, whose size does not depend on it. With an `href` it is a link |
+| `core/badge`       | A word or two in a small pill                                                                                                                                        |
+
+- `core/section`, `core/columns` and `core/card` come first: use these five for what they cannot do, such as a wide and a narrow column, tiles,
+  a price beside its period or a panel in the middle of the page.
+- Put them inside a `core/section`, which alone sets the width of the page and the space at its sides.
+- `core/box`, `core/stack` and `core/grid` hold any block, also each other. Their `gap` is the only space between the blocks inside: the margins that those
+  blocks bring are removed.
+- `columnSpan` and `rowSpan` of a `core/box` work only directly inside a `core/grid`. A composite whose tree starts with a `core/box` can stand there too, such as a price plan.
+- `anchor` of a `core/box` names a place of the page: `/services#prices` leads to the box with the anchor `prices`.
+- `href` of a `core/styled-text` makes it a link, also `mailto:` and `tel:`, which `core/button` and `core/nav` do not take.
+- `tabletColumns` of a `core/grid` sets the columns between a phone and a large screen. Use 1 when a narrow column holds a panel or a list.
+- For a narrow part that starts where the wide ones do, put a `core/box` with a `width` in a section of the usual width. The width `narrow` of a `core/section` is in the middle of the page.
+- A `core/grid` counts its columns by the width of the page, not by the width of the box it is in. In a narrow box use a `core/stack`.
+- A label above a title is a `core/styled-text` with size `sm`, weight `semibold`, tone `highlight` and spacing `wide`.
+
+This is one tile of a grid, with a figure and a line below it:
+
+```json
+{
+    "type": "core/box",
+    "version": 1,
+    "props": {
+        "background": "primary",
+        "rounded": "lg",
+        "padding": "md",
+        "gap": "xs",
+        "columnSpan": "two"
+    },
+    "children": [
+        {
+            "type": "core/styled-text",
+            "version": 1,
+            "props": {
+                "text": { "$bind": "figure" },
+                "size": "3xl",
+                "weight": "semibold",
+                "font": "heading",
+                "spacing": "tight"
+            },
+            "children": []
+        },
+        {
+            "type": "core/text",
+            "version": 1,
+            "props": { "text": { "$bind": "label" }, "tone": "muted" },
+            "children": []
+        }
+    ]
+}
+```
+
+Three whole ones, a pricing table, an opening beside an image and a row of logos, are in `tests/fixtures/composites/site/`.
+
+What they cannot do yet:
+
+- **Icons.** No block shows one that the page chooses.
+- **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
+- **A tile that is one link.** Put a `core/button`, or a `core/styled-text` with an `href`, inside it.
+- **Another image in the dark theme.**
+- **Text over an image.** Its contrast cannot be checked.
+- **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
+- **Behaviour**, such as a slider, a map or a cart. That is a primitive: code, which enters through the repository.
 
 ## Block instance
 
@@ -254,12 +329,15 @@ export default function Heading({ text, level = 2 }: Props) {
   [container](https://tailwindcss.com/docs/responsive-design#container-queries), and a preview can be narrower than the window. Use
   `@2xl:` (from 42rem) and `@5xl:` (from 64rem), never `sm:`, `md:` or `lg:`, and no `@container` in a block.
 - **It uses the colours of `resources/css/app.css` by name**, such as `bg-card`, `text-muted-foreground` or `border`, so it works in the
-  light and in the dark theme. `bg-primary` is for what a visitor presses. It is not readable as text on a light background.
-- **The `primary` background of `core/section` and `core/card` is the class `band`**: the navy of the brand, in both themes. It gives
+  light and in the dark theme. `bg-primary` is for what a visitor presses. It is not readable as text on a light background: for text in the brand colour use
+  `text-highlight`. The theme of the site gives these names their values, so a block never holds a colour, a font or a radius of its own. `font-heading` is the font of the titles, which `h1` to `h6` already have.
+- **The `primary` background of `core/section` and `core/card` is the class `band`**: the band colour of the [theme](site.md#theme), the navy of the brand by default. It can be dark or light. It gives
   the colours other values for everything inside it. A block that uses them by name needs nothing more there: a button in
   `bg-primary` stays visible, and a field or an error message stays readable.
 - **For quieter text use `text-current/80`**, which follows the colour around it.
 - **Corners are `rounded-md` for what is pressed or filled in, and `rounded-lg` for a surface**, such as a card or an image.
+- **Padding and gaps of what holds other blocks follow the density of the theme**: `gap-[calc(--spacing(6)*var(--density))]`, not `gap-6`. The space at the sides of a section,
+  the size of a text and the height of what is pressed do not.
 - **The space between blocks comes from what holds them.** `core/section` and `core/card` set it. A block that must stand further from the
   one before adds `not-first:mt-*`, which `core/columns` removes from the blocks that it puts side by side.
 - **Movement is only a CSS transition**, which is off for people who ask for less motion.
@@ -417,15 +495,16 @@ import { BlockForm } from '@/lib/block-form';
 A composite is JSON, so a site can install one without a build and without touching the repository. A primitive is
 code: it enters only through the repository.
 
-There are two ways in, and both go through `Narvi\Core\Blocks\Installer`:
+There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
   its examples, its settings and where it is used. Only an administrator installs and removes, after confirming their password;
-- the `install_block` and `remove_block` tools of the [MCP server](mcp.md).
+- the `install_block` and `remove_block` tools of the [MCP server](mcp.md);
+- `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 
 An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the
-backups and share it between the servers of the site. The user of the web server and the one that runs `artisan` must
+backups and share it between the servers of the site. It belongs to the checkout and not to the database: two sites that run from one checkout share these blocks, unless each has its own `LARAVEL_STORAGE_PATH`. The user of the web server and the one that runs `artisan` must
 both be able to write there. Pages, the editor and the validator see it at the next request.
 
 ### The gate
@@ -439,6 +518,7 @@ rules are added:
 | `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.                         |
 | `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                 |
 | `pattern`   | The type is not `namespace/name`.                                                                                                               |
+| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                     |
 | `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where. |
 | `exists`    | On removal only: no block of that type was installed at runtime.                                                                                |
 

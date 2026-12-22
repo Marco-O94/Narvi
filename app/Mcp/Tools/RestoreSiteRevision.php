@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Administration;
-use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -19,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_site_revision')]
-#[Description('Bring back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header and footer together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer is no longer valid. Call it with dry_run first.')]
+#[Description('Bring back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header, footer and theme together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer, or the old theme, is no longer valid. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -51,7 +50,7 @@ class RestoreSiteRevision extends NarviTool implements Administration
         RevisionConflict::check('site', $request->get('revision'), $site->revision);
 
         $restore = $request->get('restore');
-        $values = Revision::content(null, $restore);
+        $values = Site::at($restore);
 
         if ($values === null) {
             return $this->refuseMissingRevision($restore, 'list_site_revisions');

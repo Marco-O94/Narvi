@@ -17,9 +17,11 @@
 /* Inline: a utility reads the token where it is used, so that a band can change it for everything inside. */
 @theme inline {
     /* Checkbox, badge and small chip, then every control, then every surface. */
-    --radius-sm: 0.375rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
+    --radius-sm: var(--corner-sm);
+    --radius-md: var(--corner-md);
+    --radius-lg: var(--corner-lg);
+
+    --font-heading: var(--heading-font);
 
     --shadow-card: var(--card-shadow);
     --shadow-raised: var(--raised-shadow);
@@ -33,6 +35,7 @@
     --color-primary: var(--primary);
     --color-primary-hover: var(--primary-hover);
     --color-primary-foreground: var(--primary-foreground);
+    --color-highlight: var(--highlight);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-muted: var(--muted);
@@ -59,7 +62,17 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/*
+ * The values that the theme of a site replaces, and their defaults. App\Theme derives the others from the choices of the site and
+ * holds these too: ThemeTest compares the two.
+ */
 :root {
+    --corner-sm: 0.375rem;
+    --corner-md: 0.5rem;
+    --corner-lg: 0.75rem;
+    /* Multiplies the vertical padding of sections, the padding of cards and the gaps. */
+    --density: 1;
+    --heading-font: var(--font-sans);
     --background: #faf8f5;
     --foreground: #1a1c22;
     --card: #ffffff;
@@ -70,6 +83,8 @@
     --primary: #fd9401;
     --primary-hover: #ec8700;
     --primary-foreground: #111f37;
+    /* The brand colour as text that can be read. */
+    --highlight: #9d5c01;
     --secondary: #f1ede6;
     --secondary-foreground: #1a1c22;
     --muted: #f1ede6;
@@ -99,6 +114,22 @@
     --card-shadow: 0 1px 2px rgb(26 28 34 / 0.05);
     --raised-shadow:
         0 1px 2px rgb(26 28 34 / 0.06), 0 8px 24px -12px rgb(26 28 34 / 0.18);
+    /* The navy of the logo. */
+    --band-background: #111f37;
+    --band-foreground: #f7f1e5;
+    --band-card: #1b2c49;
+    --band-secondary-foreground: #111f37;
+    --band-muted-foreground: #c3cad6;
+    --band-border: #34476a;
+    --band-input: #8e9bb2;
+    --band-danger: #ff9d90;
+    --band-danger-soft: #4a2430;
+    --band-success: #8fd9a6;
+    --band-success-soft: #1d4038;
+    --band-highlight: #fd9401;
+    --band-primary: #fd9401;
+    --band-primary-hover: #ec8700;
+    --band-primary-foreground: #111f37;
 }
 
 .dark {
@@ -111,6 +142,7 @@
     --primary: #fd9401;
     --primary-hover: #ffa62b;
     --primary-foreground: #111f37;
+    --highlight: #fd9401;
     --secondary: #282522;
     --secondary-foreground: #f5f0e6;
     --muted: #282522;
@@ -138,41 +170,40 @@
     /* Surfaces rise by colour. Not "none", which is not valid next to the ring of the same element. */
     --card-shadow: 0 0 #0000;
     --raised-shadow: 0 0 #0000;
+    --band-background: #1a2a47;
+    --band-card: #24365a;
+    --band-border: #3f5278;
+    --band-primary-hover: #ffa62b;
 }
 
-/* The navy of the logo, in both themes: a surface with its own tokens, which everything inside follows. */
+/* A surface with its own tokens, which everything inside follows. The panel and a site without a theme have the navy of the logo. */
 @utility band {
-    --background: #111f37;
-    --foreground: #f7f1e5;
-    --card: #1b2c49;
-    --card-foreground: #f7f1e5;
-    --popover: #1b2c49;
-    --popover-foreground: #f7f1e5;
-    --secondary: #f7f1e5;
-    --secondary-foreground: #111f37;
-    --muted: #1b2c49;
-    --muted-foreground: #c3cad6;
-    --accent: #1b2c49;
-    --accent-foreground: #f7f1e5;
-    --danger: #ff9d90;
-    --danger-soft: #4a2430;
-    --success: #8fd9a6;
-    --success-soft: #1d4038;
-    --border: #34476a;
-    --input: #8e9bb2;
-    --ring: #f7f1e5;
+    --background: var(--band-background);
+    --foreground: var(--band-foreground);
+    --card: var(--band-card);
+    --card-foreground: var(--band-foreground);
+    --popover: var(--band-card);
+    --popover-foreground: var(--band-foreground);
+    --primary: var(--band-primary);
+    --primary-hover: var(--band-primary-hover);
+    --primary-foreground: var(--band-primary-foreground);
+    --highlight: var(--band-highlight);
+    --secondary: var(--band-foreground);
+    --secondary-foreground: var(--band-secondary-foreground);
+    --muted: var(--band-card);
+    --muted-foreground: var(--band-muted-foreground);
+    --accent: var(--band-card);
+    --accent-foreground: var(--band-foreground);
+    --danger: var(--band-danger);
+    --danger-soft: var(--band-danger-soft);
+    --success: var(--band-success);
+    --success-soft: var(--band-success-soft);
+    --border: var(--band-border);
+    --input: var(--band-input);
+    --ring: var(--band-foreground);
 
     background-color: var(--background);
     color: var(--foreground);
-
-    @variant dark {
-        --background: #1a2a47;
-        --card: #24365a;
-        --popover: #24365a;
-        --muted: #24365a;
-        --accent: #24365a;
-        --border: #3f5278;
-    }
 }
 
 /* For dialogs, menus and other movement written in CSS. components/motion.tsx does the same for the rest of the panel. */
@@ -201,6 +232,17 @@
 
     body {
         @apply bg-background text-foreground;
+        /* Playfair Display has figures that go up and down, which prices and times do not want. */
+        font-variant-numeric: lining-nums;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: var(--heading-font);
     }
 
     /* What takes the focus must not end under the bars that stay at the top of the panel. */

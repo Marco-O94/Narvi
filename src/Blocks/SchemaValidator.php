@@ -15,6 +15,9 @@ final class SchemaValidator
 {
     public const string SCHEMA_PREFIX = 'narvi://schemas/';
 
+    /** The pattern of an address in the core blocks, which other blocks copy. */
+    private const string ADDRESS = '^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$';
+
     private Validator $validator;
 
     private ErrorFormatter $formatter;
@@ -93,6 +96,8 @@ final class SchemaValidator
             match (true) {
                 $error->keyword() !== 'pattern' => $this->formatter->formatErrorMessage($error),
                 $error->data()->value() === '' => 'The string must not be empty',
+                ($error->args()['pattern'] ?? null) === self::ADDRESS => 'The text does not have the expected form. It must be a path of this site, such as "/contact", or an address that starts with "https://".'
+                    .(preg_match('/^(mailto|tel):/i', (string) $error->data()->value()) === 1 ? ' For an email or phone link use the "href" of core/styled-text.' : ''),
                 default => 'The text does not have the expected form. '.$this->formatter->formatErrorMessage($error),
             },
             $error->data()->value(),

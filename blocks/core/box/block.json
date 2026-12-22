@@ -1,0 +1,134 @@
+{
+    "contract": 1,
+    "type": "core/box",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Box",
+    "description": "Holds other blocks on a surface whose background, border and width you choose. Use it inside a core/section for what core/card cannot do, such as a wide panel, a tile of a core/grid or a narrow column. For a plain card use core/card, for a whole band of the page core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "background": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "card",
+                    "muted",
+                    "primary"
+                ],
+                "default": "none",
+                "description": "Fill, which also sets a readable text colour. \"card\" is the lightest surface, \"muted\" a quiet one, \"primary\" the brand surface: use that for one box of a group. A box with the background of what is around it does not show."
+            },
+            "border": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "default",
+                    "highlight"
+                ],
+                "default": "none",
+                "description": "\"default\" is a thin line, \"highlight\" a thicker one in a shade of the brand colour that shows on every background, for the one box of a group to recommend. A border takes a pixel of the box: give one to every box of a group or to none, or their contents do not line up."
+            },
+            "rounded": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "sm",
+                    "md",
+                    "lg"
+                ],
+                "default": "none",
+                "description": "Corners, on the scale of the site theme. Use \"lg\" for a large surface, \"md\" for a small one, \"none\" when the box has no background and no border. With padding \"none\" an image inside is cut to these corners."
+            },
+            "shadow": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "sm",
+                    "md"
+                ],
+                "default": "none",
+                "description": "\"sm\" lifts a box a little, \"md\" makes it float. In dark mode surfaces have no shadow: do not rely on it alone to show an edge."
+            },
+            "padding": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl"
+                ],
+                "default": "none",
+                "description": "Space between the edge and the content. Give a box with a background or a border at least \"sm\"."
+            },
+            "gap": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl"
+                ],
+                "default": "md",
+                "description": "Space between the blocks inside."
+            },
+            "width": {
+                "type": "string",
+                "enum": [
+                    "auto",
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl"
+                ],
+                "default": "auto",
+                "description": "The widest it gets: \"auto\" is the space there is, then 8, 16, 24, 36 and 48 rem. Use \"xs\" for a logo, \"lg\" for text."
+            },
+            "position": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end"
+                ],
+                "default": "start",
+                "description": "Where a box narrower than the space around it stands."
+            },
+            "columnSpan": {
+                "type": "string",
+                "enum": [
+                    "one",
+                    "two",
+                    "three",
+                    "all"
+                ],
+                "default": "one",
+                "description": "Only directly inside a core/grid: how many columns it takes, never more than the grid has. On a small screen it takes what there is."
+            },
+            "rowSpan": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2
+                ],
+                "default": 1,
+                "description": "Only directly inside a core/grid: how many rows it takes on a large screen."
+            },
+            "anchor": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "description": "A name for this place of the page, such as \"prices\", so that a link to \"/services#prices\" opens the page here. Unique in the page: lowercase letters, digits and hyphens. Put what the link leads to, title included, in the box."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

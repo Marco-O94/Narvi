@@ -1,0 +1,16 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "badge": "Open for orders",
+            "title": "Furniture that outlives you",
+            "text": "Made to order in oak and ash, and repaired for as long as we work.",
+            "primaryLabel": "Book a visit",
+            "primaryHref": "/contact",
+            "secondaryLabel": "See our work",
+            "secondaryHref": "/work",
+            "image": "/images/example.svg?w=1200",
+            "imageAlt": "A round oak table with two chairs under a lamp"
+        }
+    }
+]

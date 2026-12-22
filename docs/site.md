@@ -1,17 +1,18 @@
-# Site settings, header and footer
+# Site settings, theme, header and footer
 
 What every page of the public site shares. It is stored in the `settings` table, one row per key, and read and written
 through `App\Site`.
 
-| Field               | Key in `settings`        | Meaning                                                                                                              | Default       |
-| ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `name`              | `site.name`              | The name of the site, 255 characters at most                                                                         | `APP_NAME`    |
-| `description`       | `site.description`       | The meta description of pages that have none, 500 characters at most, or null                                        | null          |
-| `language`          | `site.language`          | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                    | `APP_LOCALE`  |
-| `share_image`       | `site.share_image`       | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null | null          |
-| `discourage_search` | `site.discourage_search` | Asks search engines to leave every page out: for a site that is not ready                                            | `false`       |
-| `header`            | `site.header`            | A list of blocks, shown above the content of every page                                                              | an empty list |
-| `footer`            | `site.footer`            | A list of blocks, shown below the content of every page                                                              | an empty list |
+| Field               | Key in `settings`        | Meaning                                                                                                              | Default         |
+| ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `name`              | `site.name`              | The name of the site, 255 characters at most                                                                         | `APP_NAME`      |
+| `description`       | `site.description`       | The meta description of pages that have none, 500 characters at most, or null                                        | null            |
+| `language`          | `site.language`          | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                    | `APP_LOCALE`    |
+| `share_image`       | `site.share_image`       | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null | null            |
+| `discourage_search` | `site.discourage_search` | Asks search engines to leave every page out: for a site that is not ready                                            | `false`         |
+| `header`            | `site.header`            | A list of blocks, shown above the content of every page                                                              | an empty list   |
+| `footer`            | `site.footer`            | A list of blocks, shown below the content of every page                                                              | an empty list   |
+| `theme`             | `site.theme`             | The [look](#theme) of every public page: colours, fonts, corners and spacing                                         | [below](#theme) |
 
 `site.revision` in the same table counts the changes, from 0: see [Revisions and history](#revisions-and-history).
 
@@ -50,6 +51,58 @@ A path with no published page answers with the [redirect](pages.md#redirects) le
 between the header and the footer of the site. Search engines are told to leave it out. A draft gives the same answer as nothing at all.
 
 Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of the panel instead: see [install.md](install.md#error-pages).
+
+## Theme
+
+The theme is the look of every block, chosen once for the site. A block has no colour or font of its own: a page that needs
+another look needs another theme. It is data, never CSS: each choice is one of a list, or a colour of six digits.
+
+| Field          | Values                                                                                                                             | Default              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `primary`      | `light` and `dark`, a colour each: what a visitor presses, and the text that stands out                                            | `#fd9401` in both    |
+| `band`         | `light` and `dark`, a colour each: the background of the sections and the cards that use `primary`                                 | `#111f37`, `#1a2a47` |
+| `neutral`      | `warm`, `cool` or `plain`: the backgrounds, texts and borders                                                                      | `warm`               |
+| `font_heading` | The font of the titles, one of [the list](#fonts)                                                                                  | `instrument-sans`    |
+| `font_body`    | The font of the rest, from the same list                                                                                           | `instrument-sans`    |
+| `radius`       | `none`, `sm`, `md` or `lg`: the corners                                                                                            | `md`                 |
+| `density`      | `compact`, `comfortable` or `spacious`: the space above and below in a section, in a card, and between blocks. Text keeps its size | `comfortable`        |
+
+`schemas/theme.json` describes it. All seven fields are always stored. A theme that this version cannot show is logged, at most once an hour, and the default takes its place.
+
+`App\Theme` derives everything else: the text on a button, the button under the pointer, a shade of the main colour that can be read as text, and all
+that is inside a band. A band of about the colour of the button inverts the button. The result is a set of custom properties, which each public page holds in a `<style>` and which replace the defaults of `resources/css/app.css`. The default
+theme adds nothing to the page. The panel keeps its own look, but its previews of blocks follow the theme.
+
+### Contrast
+
+A theme is refused, with the rule `contrast`, when a text would have a contrast under 4.5:1 or the border of a field under 3:1, as
+[WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) defines it. Any main colour passes, because what is derived from it adapts. A band of a middle tone does not: no text is
+readable enough on it. The message gives the nearest shade that passes:
+
+```json
+{
+    "file": "theme",
+    "path": "/band/light",
+    "rule": "contrast",
+    "message": "Text on this colour, at the 80% strength of muted text, has a contrast of 3.5:1 and needs 4.5:1. The nearest shade that passes is #b92020.",
+    "found": "#dc2626"
+}
+```
+
+Two things are allowed, and `save_theme` names them in `warnings` with the rule `visibility`: a main colour so close to the background that a button hardly shows, although its text can be read, and one so close to
+the band that buttons are inverted there. The panel does not say so: look at its preview, in light and in dark.
+
+### Fonts
+
+The site serves them itself, so a visitor asks nobody else for them, and a page declares only those of its theme. All are under the
+[SIL Open Font License 1.1](https://openfontlicense.org).
+
+| Sans serif                                                        | Serif                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| `instrument-sans`, `inter`, `figtree`, `manrope`, `space-grotesk` | `fraunces`, `source-serif-4`, `playfair-display` |
+
+`npm run build` puts them in `public/build`. With a build older than the code, a page shows a font of the system in place of the missing one, and
+the log says so, at most once an hour. Only `.woff2` files are built. Figures are all of the height of a capital letter, also in a font whose own go up and down. To add a font, add it to `vite.config.ts`, `schemas/theme.json` and `App\Theme`.
 
 ## Header and footer
 
@@ -93,14 +146,14 @@ A header:
 
 ## Changing them
 
-- **An agent** uses `get_site` and `save_site` of the [MCP server](mcp.md). Only the keys sent change, and `header` and
+- **An agent** uses `get_site` and `save_site` of the [MCP server](mcp.md), and `get_theme` and `save_theme` for the theme. Only the keys sent change, and `header` and
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
-- **An administrator** uses `/admin/site`. It has six sections: Identity, Header, Footer, Search and sharing, Redirects and
-  History. The first four are one form with one **Save**, whichever of them is open. Header and Footer use the same block editor
+- **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
+  History. The first five are one form with one **Save**, whichever of them is open. Header and Footer use the same block editor
   and preview as a page. The errors of a refused save are keyed by the list and the path, such as
-  `header/0/children/0/props/links`, and the screen opens the first section that has one.
-- **Code** checks the text with `Site::rules()` and the lists with `Site::violations()`, compares the revision, then calls
+  `header/0/children/0/props/links` or `theme/band/light`, and the screen opens the first section that has one.
+- **Code** checks the text with `Site::rules()` and the lists and the theme with `Site::violations()`, compares the revision, then calls
   `Site::current()->save()` with only the keys to change.
 
 `App\Rules\LanguageTag` checks that the tag is well formed, not that the language exists.
@@ -108,17 +161,18 @@ A header:
 ## Revisions and history
 
 They work as [those of a page](pages.md#revisions-and-history): each write carries the revision it is based on, is refused as a conflict when the
-site has changed since, and stores the state before it. The last 50 are kept. The seven settings share one revision, so a change
+site has changed since, and stores the state before it. The last 50 are kept. The eight settings share one revision, so a change
 of the footer conflicts with one of the name.
 
-An administrator restores a state under **History** in `/admin/site`, an agent with `restore_site_revision`. It brings back the seven settings together,
-and is refused when a block of the old header or footer is no longer valid. A share image that was deleted since is left out of the pages.
+An administrator restores a state under **History** in `/admin/site`, an agent with `restore_site_revision`. It brings back the eight settings together,
+and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the themes existed brings back the default one. A share image that was deleted since is left out of the pages.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
 
 ## Not built
 
+- More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
 - More than one language, or a header or footer that differs between pages.
 - Words of the "Page not found" page in the language of the site: it is in English.
 - Marking the link of the current page in `core/nav`: a block does not know the address of the page.

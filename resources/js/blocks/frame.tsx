@@ -1,8 +1,10 @@
+import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 import { components } from '@/blocks/components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
+import { CurrentPageContext } from '@/components/ui/page-link';
 import { BlockImagesContext } from '@/lib/block-image';
 import type { BlockImages } from '@/lib/block-image';
 
@@ -19,23 +21,27 @@ export function Frame({
     images,
     children,
 }: FrameProps & { children: ReactNode }) {
+    const path = usePage().url.replace(/[?#].*$/, '');
+
     return (
-        <BlockImagesContext value={images}>
-            {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
-            <div className="@container flex min-h-svh flex-col">
-                {header.length > 0 && (
-                    <header>
-                        <Blocks blocks={header} />
-                    </header>
-                )}
-                <main className="flex-1">{children}</main>
-                {footer.length > 0 && (
-                    <footer className="border-t">
-                        <Blocks blocks={footer} />
-                    </footer>
-                )}
-            </div>
-        </BlockImagesContext>
+        <CurrentPageContext value={path}>
+            <BlockImagesContext value={images}>
+                {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
+                <div className="@container flex min-h-svh flex-col">
+                    {header.length > 0 && (
+                        <header>
+                            <Blocks blocks={header} />
+                        </header>
+                    )}
+                    <main className="flex-1">{children}</main>
+                    {footer.length > 0 && (
+                        <footer className="border-t">
+                            <Blocks blocks={footer} />
+                        </footer>
+                    )}
+                </div>
+            </BlockImagesContext>
+        </CurrentPageContext>
     );
 }
 

@@ -1,0 +1,65 @@
+<?php
+
+namespace Tests\Feature\Pages;
+
+use App\Models\Page;
+use App\PageWarnings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Pages\PageValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
+use Tests\TestCase;
+
+class PageWarningsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private static int $id = 0;
+
+    /**
+     * @param  list<stdClass>  $blocks
+     * @param  list<string>  $expected
+     */
+    #[DataProvider('pages')]
+    public function test_what_is_allowed_and_likely_a_mistake_is_said(array $blocks, array $expected): void
+    {
+        Page::factory()->create(['path' => '/about', 'blocks' => [self::block('core/box', ['anchor' => 'team'])]]);
+        $registry = $this->app->make(BlockRegistry::class);
+        $this->assertSame([], (new PageValidator($registry))->check($blocks));
+
+        $this->assertSame($expected, array_map(
+            fn ($warning): string => "$warning->path [$warning->rule]",
+            PageWarnings::for($blocks, $registry, '/services'),
+        ));
+    }
+
+    /**
+     * @return array<string, array{list<stdClass>, list<string>}>
+     */
+    public static function pages(): array
+    {
+        $link = fn (string $href): stdClass => self::block('core/button', ['label' => 'Go', 'href' => $href]);
+        $hero = fn (): stdClass => self::block('core/hero', ['title' => 'Hello', 'text' => 'Welcome.', 'buttonLabel' => 'Go', 'buttonHref' => '/services#nowhere']);
+        $title = fn (): stdClass => self::block('core/styled-text', ['text' => 'Hello', 'level' => 1]);
+        $wide = fn (string $columns, string $span): stdClass => self::block('core/grid', ['columns' => $columns], [self::block('core/box'), self::block('core/box', ['columnSpan' => $span])]);
+
+        return [
+            'nothing' => [[$title(), self::block('core/box', ['anchor' => 'prices']), $link('/services#prices'), $link('/services?a=1#prices'), $link('/about#team'), $link('/about'), $link('/later#x'), $link('https://example.com/#x')], []],
+            'a link to an anchor that is not there' => [[$link('/services#prices'), $link('/about#prices'), self::block('core/box', ['anchor' => 'team']), $link('/about#teams')], ['/0/props/href [anchor]', '/1/props/href [anchor]', '/3/props/href [anchor]']],
+            'a link in a list' => [[self::block('core/nav', ['label' => 'Main', 'links' => [['label' => 'A', 'href' => '/'], ['label' => 'B', 'href' => '/services#b']]])], ['/0/props/links/1/href [anchor]']],
+            'two boxes with one anchor' => [[self::block('core/box', ['anchor' => 'a']), self::block('core/section', [], [self::block('core/box', ['anchor' => 'a'])])], ['/1/children/0/props/anchor [anchor]']],
+            'two titles of level 1, one in a composite' => [[$title(), $hero()], ['/1 [heading]', '/1 [anchor]']],
+            'a box wider than its grid' => [[$wide('halves', 'three'), $wide('one-two', 'three'), $wide('thirds', 'three'), $wide('halves', 'two'), $wide('halves', 'all')], ['/0/children/1/props/columnSpan [columns]', '/1/children/1/props/columnSpan [columns]']],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @param  list<stdClass>  $children
+     */
+    private static function block(string $type, array $props = [], array $children = []): stdClass
+    {
+        return (object) ['id' => 'b'.self::$id++, 'type' => $type, 'version' => 1, 'props' => json_decode((string) json_encode((object) $props)), 'children' => $children];
+    }
+}

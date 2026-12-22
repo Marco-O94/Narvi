@@ -1,0 +1,206 @@
+{
+    "contract": 1,
+    "type": "site/logo-row",
+    "version": 1,
+    "kind": "composite",
+    "title": "Logo row",
+    "description": "A thin band with a label and four logos in a row, on more lines on a phone.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "label",
+            "firstLogo",
+            "firstName",
+            "secondLogo",
+            "secondName",
+            "thirdLogo",
+            "thirdName",
+            "fourthLogo",
+            "fourthName"
+        ],
+        "properties": {
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "A short line above the logos, such as \"They work with us\"."
+            },
+            "firstLogo": {
+                "type": "string",
+                "format": "image",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "The first logo, from the media library."
+            },
+            "firstName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The name of the first company."
+            },
+            "secondLogo": {
+                "type": "string",
+                "format": "image",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "The second logo, from the media library."
+            },
+            "secondName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The name of the second company."
+            },
+            "thirdLogo": {
+                "type": "string",
+                "format": "image",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "The third logo, from the media library."
+            },
+            "thirdName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The name of the third company."
+            },
+            "fourthLogo": {
+                "type": "string",
+                "format": "image",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "The fourth logo, from the media library."
+            },
+            "fourthName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The name of the fourth company."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "padding": "sm"
+        },
+        "children": [
+            {
+                "type": "core/styled-text",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "label"
+                    },
+                    "size": "sm",
+                    "weight": "medium",
+                    "tone": "muted",
+                    "align": "center"
+                },
+                "children": []
+            },
+            {
+                "type": "core/stack",
+                "version": 1,
+                "props": {
+                    "direction": "row",
+                    "gap": "xl",
+                    "justify": "center"
+                },
+                "children": [
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "width": "xs"
+                        },
+                        "children": [
+                            {
+                                "type": "core/image",
+                                "version": 1,
+                                "props": {
+                                    "src": {
+                                        "$bind": "firstLogo"
+                                    },
+                                    "alt": {
+                                        "$bind": "firstName"
+                                    },
+                                    "aspect": "original"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "width": "xs"
+                        },
+                        "children": [
+                            {
+                                "type": "core/image",
+                                "version": 1,
+                                "props": {
+                                    "src": {
+                                        "$bind": "secondLogo"
+                                    },
+                                    "alt": {
+                                        "$bind": "secondName"
+                                    },
+                                    "aspect": "original"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "width": "xs"
+                        },
+                        "children": [
+                            {
+                                "type": "core/image",
+                                "version": 1,
+                                "props": {
+                                    "src": {
+                                        "$bind": "thirdLogo"
+                                    },
+                                    "alt": {
+                                        "$bind": "thirdName"
+                                    },
+                                    "aspect": "original"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "width": "xs"
+                        },
+                        "children": [
+                            {
+                                "type": "core/image",
+                                "version": 1,
+                                "props": {
+                                    "src": {
+                                        "$bind": "fourthLogo"
+                                    },
+                                    "alt": {
+                                        "$bind": "fourthName"
+                                    },
+                                    "aspect": "original"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

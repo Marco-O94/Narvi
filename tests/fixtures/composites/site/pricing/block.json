@@ -1,0 +1,476 @@
+{
+    "contract": 1,
+    "type": "site/pricing",
+    "version": 1,
+    "kind": "composite",
+    "title": "Pricing",
+    "description": "Three plans side by side, the middle one recommended.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "title",
+            "period",
+            "badge",
+            "buttonLabel",
+            "firstName",
+            "firstPrice",
+            "firstItems",
+            "firstHref",
+            "secondName",
+            "secondPrice",
+            "secondItems",
+            "secondHref",
+            "thirdName",
+            "thirdPrice",
+            "thirdItems",
+            "thirdHref"
+        ],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The title of the section, at level 2."
+            },
+            "period": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "What a price covers, such as \"a month\"."
+            },
+            "badge": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The words on the recommended plan, such as \"Most popular\"."
+            },
+            "buttonLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The text of every button."
+            },
+            "firstName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The name of the first plan."
+            },
+            "firstPrice": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "description": "The price of the first plan, with its currency."
+            },
+            "firstItems": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "What the plan includes, one short phrase each.",
+                "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 120
+                }
+            },
+            "firstHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
+            },
+            "secondName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The name of the second, recommended plan."
+            },
+            "secondPrice": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "description": "The price of the second, recommended plan, with its currency."
+            },
+            "secondItems": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "What the plan includes, one short phrase each.",
+                "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 120
+                }
+            },
+            "secondHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
+            },
+            "thirdName": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The name of the third plan."
+            },
+            "thirdPrice": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "description": "The price of the third plan, with its currency."
+            },
+            "thirdItems": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "What the plan includes, one short phrase each.",
+                "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 120
+                }
+            },
+            "thirdHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "background": "muted"
+        },
+        "children": [
+            {
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": {
+                        "$bind": "title"
+                    },
+                    "level": 2,
+                    "align": "center"
+                },
+                "children": []
+            },
+            {
+                "type": "core/grid",
+                "version": 1,
+                "props": {
+                    "columns": "thirds"
+                },
+                "children": [
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "background": "card",
+                            "border": "default",
+                            "rounded": "lg",
+                            "padding": "lg"
+                        },
+                        "children": [
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "justify": "between"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "firstName"
+                                            },
+                                            "level": 3,
+                                            "size": "xl",
+                                            "weight": "semibold"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "gap": "sm",
+                                    "align": "baseline"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "firstPrice"
+                                            },
+                                            "size": "3xl",
+                                            "weight": "semibold",
+                                            "font": "heading",
+                                            "spacing": "tight"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "period"
+                                            },
+                                            "size": "sm",
+                                            "tone": "muted"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/list",
+                                "version": 1,
+                                "props": {
+                                    "items": {
+                                        "$bind": "firstItems"
+                                    },
+                                    "style": "check"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/button",
+                                "version": 1,
+                                "props": {
+                                    "label": {
+                                        "$bind": "buttonLabel"
+                                    },
+                                    "href": {
+                                        "$bind": "firstHref"
+                                    },
+                                    "variant": "outline"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "background": "card",
+                            "border": "highlight",
+                            "rounded": "lg",
+                            "padding": "lg"
+                        },
+                        "children": [
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "justify": "between"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "secondName"
+                                            },
+                                            "level": 3,
+                                            "size": "xl",
+                                            "weight": "semibold"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "core/badge",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "badge"
+                                            },
+                                            "tone": "primary"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "gap": "sm",
+                                    "align": "baseline"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "secondPrice"
+                                            },
+                                            "size": "3xl",
+                                            "weight": "semibold",
+                                            "font": "heading",
+                                            "spacing": "tight"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "period"
+                                            },
+                                            "size": "sm",
+                                            "tone": "muted"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/list",
+                                "version": 1,
+                                "props": {
+                                    "items": {
+                                        "$bind": "secondItems"
+                                    },
+                                    "style": "check"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/button",
+                                "version": 1,
+                                "props": {
+                                    "label": {
+                                        "$bind": "buttonLabel"
+                                    },
+                                    "href": {
+                                        "$bind": "secondHref"
+                                    },
+                                    "variant": "primary"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "background": "card",
+                            "border": "default",
+                            "rounded": "lg",
+                            "padding": "lg"
+                        },
+                        "children": [
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "justify": "between"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "thirdName"
+                                            },
+                                            "level": 3,
+                                            "size": "xl",
+                                            "weight": "semibold"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "gap": "sm",
+                                    "align": "baseline"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "thirdPrice"
+                                            },
+                                            "size": "3xl",
+                                            "weight": "semibold",
+                                            "font": "heading",
+                                            "spacing": "tight"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "core/styled-text",
+                                        "version": 1,
+                                        "props": {
+                                            "text": {
+                                                "$bind": "period"
+                                            },
+                                            "size": "sm",
+                                            "tone": "muted"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "core/list",
+                                "version": 1,
+                                "props": {
+                                    "items": {
+                                        "$bind": "thirdItems"
+                                    },
+                                    "style": "check"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/button",
+                                "version": 1,
+                                "props": {
+                                    "label": {
+                                        "$bind": "buttonLabel"
+                                    },
+                                    "href": {
+                                        "$bind": "thirdHref"
+                                    },
+                                    "variant": "outline"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

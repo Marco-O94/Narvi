@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use App\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockRegistry;
@@ -32,6 +33,7 @@ class SiteTest extends TestCase
             $assertRefused($this->get(route('admin.site.edit')));
             $assertRefused($this->put(route('admin.site.update'), self::site()));
             $assertRefused($this->post(route('admin.site.restore', 0), ['revision' => 0]));
+            $assertRefused($this->post(route('admin.site.theme')));
         }
 
         $this->assertDatabaseEmpty('settings');
@@ -43,7 +45,9 @@ class SiteTest extends TestCase
 
         $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site')
-            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'header' => [], 'footer' => [], 'revision' => 0])
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'header' => [], 'footer' => [], 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0])
+            ->where('defaultTheme.radius', 'md')
+            ->has('themeOptions.font', 8)
             ->where('history', [])
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks)));
 
@@ -82,6 +86,44 @@ class SiteTest extends TestCase
             'header' => [self::node('a', 'core/section', children: [self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9])])],
             'footer' => [self::node('a', 'core/removed')],
         ]))->assertUnprocessable()->assertOnlyJsonValidationErrors(['header/0/children/0/props/level', 'footer/0/type']);
+
+        $this->assertDatabaseEmpty('settings');
+    }
+
+    public function test_the_theme_is_saved_with_the_other_settings_and_reaches_the_previews(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        // First: in a test Inertia keeps what an earlier request shared.
+        $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->missing('siteTheme'));
+        $theme = self::theme(['radius' => 'lg', 'primary' => ['light' => '#1d4ed8', 'dark' => '#93c5fd']]);
+
+        $this->putJson(route('admin.site.update'), self::site(['theme' => $theme]))->assertRedirect(route('admin.site.edit'));
+        $this->assertEquals($theme, Site::current()->theme);
+
+        // A form that does not send it leaves it as it is.
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'name' => 'Oak']))->assertRedirect();
+        $this->assertEquals($theme, Site::current()->theme);
+
+        $this->get(route('admin.pages.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('siteTheme.light', fn ($tokens): bool => $tokens['--primary'] === '#1d4ed8' && $tokens['--corner-lg'] === '1.25rem')
+            ->where('siteTheme.dark', fn ($tokens): bool => $tokens['--primary'] === '#93c5fd'));
+
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 2, 'theme' => self::theme(['band' => ['light' => '#dc2626', 'dark' => 'red']])]))
+            ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme/band/dark']);
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 2, 'theme' => null]))
+            ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme']);
+    }
+
+    public function test_an_unsaved_theme_is_checked_and_derived_without_storing_it(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->postJson(route('admin.site.theme'), ['theme' => self::theme(['radius' => 'none'])])
+            ->assertOk()
+            ->assertExactJson(['tokens' => Theme::tokens(self::theme(['radius' => 'none']))]);
+        $this->postJson(route('admin.site.theme'), ['theme' => self::theme(['band' => ['light' => '#dc2626', 'dark' => '#1a2a47']])])
+            ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme/band/light']);
+        $this->postJson(route('admin.site.theme'))->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme']);
 
         $this->assertDatabaseEmpty('settings');
     }
@@ -135,6 +177,14 @@ class SiteTest extends TestCase
     private static function site(array $fields = []): array
     {
         return ['revision' => 0, 'name' => 'Oak & Co', 'description' => 'Handmade furniture.', 'language' => 'pt-BR', 'header' => [], 'footer' => [], ...$fields];
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private static function theme(array $changes): stdClass
+    {
+        return json_decode((string) json_encode([...(array) Theme::defaults(), ...$changes]));
     }
 
     /**

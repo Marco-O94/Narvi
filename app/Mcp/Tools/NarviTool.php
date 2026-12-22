@@ -20,6 +20,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
+use Narvi\Core\Blocks\BlockLoader;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Throwable;
@@ -165,6 +166,29 @@ abstract class NarviTool extends Tool
         return $this->refuse([
             new Violation('arguments', '/restore', 'exists', "The history does not hold this revision. Call $tool to see what it holds.", $revision),
         ]);
+    }
+
+    /**
+     * The two files of a block sent as JSON, or what cannot be written to them.
+     *
+     * @param  string  $path  a JSON Pointer to what holds "block" and "fixtures"
+     * @return array<string, string>|Violation
+     */
+    protected function blockFiles(mixed $block, mixed $fixtures, string $path = ''): array|Violation
+    {
+        $files = [];
+
+        foreach ([BlockLoader::MANIFEST => ['block', $block], BlockLoader::FIXTURES => ['fixtures', $fixtures]] as $file => [$name, $content]) {
+            $json = json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+            if ($json === false) {
+                return new Violation('arguments', "$path/$name", 'argument', "The $name cannot be stored as JSON. Remove numbers too large to represent, such as 1e999.");
+            }
+
+            $files[$file] = $json;
+        }
+
+        return $files;
     }
 
     /**

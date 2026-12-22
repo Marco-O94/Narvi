@@ -1,0 +1,22 @@
+[
+    {
+        "name": "primary",
+        "props": {
+            "text": "Most popular",
+            "tone": "primary"
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "text": "New"
+        }
+    },
+    {
+        "name": "outline",
+        "props": {
+            "text": "Open for orders until December",
+            "tone": "outline"
+        }
+    }
+]

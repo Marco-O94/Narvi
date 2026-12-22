@@ -15,10 +15,21 @@ use Throwable;
  *
  * Only composites, which are JSON. Nothing in them is ever run.
  */
-final readonly class Installer
+final class Installer
 {
     /** The file, among the installed blocks, that is locked during a change. */
     public const string LOCK = '.lock';
+
+    private bool $isOpen = false;
+
+    /** @var resource|null */
+    private $lock = null;
+
+    /** @var list<string> the scratch directories of the open change, which hold what it replaced */
+    private array $scratch = [];
+
+    /** @var list<array{string, string}> the moves of the open change, from and to */
+    private array $moves = [];
 
     /**
      * @param  string  $shipped  the directory of the blocks that come with the code
@@ -28,22 +39,79 @@ final readonly class Installer
      * @param  array<string, list<string>>  $modules  the directories of the composites of each module, by its namespace
      */
     public function __construct(
-        private string $shipped,
-        private string $installed,
-        private Closure $stored,
-        private Closure $changed,
-        private LoggerInterface $log,
-        private Filesystem $files = new Filesystem,
-        private array $modules = [],
+        private readonly string $shipped,
+        private readonly string $installed,
+        private readonly Closure $stored,
+        private readonly Closure $changed,
+        private readonly LoggerInterface $log,
+        private readonly Filesystem $files = new Filesystem,
+        private readonly array $modules = [],
     ) {}
+
+    /**
+     * Do something that changes blocks and must succeed as a whole, such as a transaction of the database. When it throws, the
+     * blocks are again as they were. Until it ends nobody else can change them, and whoever finds the new ones waits.
+     *
+     * After a change of the blocks it must not read BlockRegistry::cached(), which would wait for this very change.
+     *
+     * shortcut: a process killed in between leaves the new blocks. Keep a journal beside them when that matters.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $change
+     * @return TResult
+     */
+    public function together(Closure $change): mixed
+    {
+        $isOutermost = ! $this->isOpen;
+        $before = count($this->moves);
+        $this->isOpen = true;
+
+        try {
+            return $change();
+        } catch (Throwable $exception) {
+            if (count($this->moves) > $before) {
+                $this->undo($before);
+                ($this->changed)();
+            }
+
+            throw $exception;
+        } finally {
+            if ($isOutermost) {
+                $this->close();
+            }
+        }
+    }
+
+    private function close(): void
+    {
+        array_map($this->files->deleteDirectory(...), $this->scratch);
+
+        if ($this->lock !== null) {
+            fclose($this->lock);
+        }
+
+        [$this->isOpen, $this->lock, $this->scratch, $this->moves] = [false, null, [], []];
+    }
+
+    /**
+     * Whether there are files of an installed block of this type, also when they are not valid and the registry leaves it out.
+     */
+    public function holds(string $type): bool
+    {
+        return self::isType($type) && is_dir("$this->installed/$type");
+    }
 
     /**
      * Install blocks together, replacing those already installed. Unless the answer is [], nothing changed.
      *
      * @param  array<string, array<string, string>>  $blocks  by type, the content of block.json and fixtures.json
+     * @param  array<string, mixed>  $pending  lists of blocks that the same change stores, by owner as in $stored. They are checked with the new blocks, in place of what that owner has now
+     * @param  (Closure(BlockRegistry): list<Violation>)|null  $commit  stores them, with the blocks there are now. Called under the lock, after every check and before any file moves. Violations or an exception stop the change. Not called on a dry run
+     * @param  (Closure(BlockRegistry): void)|null  $inspect  given the blocks as they will be, once every check has passed, also on a dry run
      * @return list<Violation> with <type>/<file>, or the owner of the stored blocks, as the file
      */
-    public function install(array $blocks, bool $dryRun = false): array
+    public function install(array $blocks, bool $dryRun = false, array $pending = [], ?Closure $commit = null, ?Closure $inspect = null): array
     {
         $violations = [];
 
@@ -60,7 +128,7 @@ final readonly class Installer
             return $violations;
         }
 
-        return $this->locked(function (string $staging) use ($blocks, $dryRun): array {
+        return $this->locked(function (string $staging) use ($blocks, $dryRun, $pending, $commit, $inspect): array {
             foreach ($blocks as $type => $contents) {
                 $this->files->makeDirectory("$staging/$type", recursive: true);
 
@@ -75,7 +143,25 @@ final readonly class Installer
             $violations = (new Verifier($staging, new BlockLoader(reserved: array_keys($this->modules))))->verify($staging, execute: false, current: $current)->violations;
 
             if ($violations === []) {
-                $violations = $this->brokenBlocks($current, BlockRegistry::fromDirectory($staging, $this->log)->blocks);
+                $staged = BlockRegistry::fromDirectory($staging, $this->log)->blocks;
+                $future = new BlockRegistry([...$current->blocks, ...$staged]);
+                $after = new PageValidator($future);
+
+                foreach ($pending as $nodes) {
+                    array_push($violations, ...$after->check($nodes));
+                }
+
+                if ($violations === [] && array_intersect_key($staged, $current->blocks) !== []) {
+                    $violations = $this->brokenBlocks(new PageValidator($current), $after, $pending);
+                }
+
+                if ($violations === [] && $inspect !== null) {
+                    $inspect($future);
+                }
+            }
+
+            if ($violations === [] && ! $dryRun && $commit !== null) {
+                $violations = $commit($current);
             }
 
             if ($violations === [] && ! $dryRun) {
@@ -140,55 +226,67 @@ final readonly class Installer
      */
     private function locked(Closure $change): array
     {
-        // Forced, because another process may create it at the same moment.
-        $this->files->makeDirectory($this->installed, recursive: true, force: true);
-        $lock = fopen($this->installed.'/'.self::LOCK, 'c');
+        return $this->together(function () use ($change): array {
+            if ($this->lock === null) {
+                // Forced, because another process may create it at the same moment.
+                $this->files->makeDirectory($this->installed, recursive: true, force: true);
+                $lock = fopen($this->installed.'/'.self::LOCK, 'c');
 
-        if ($lock === false || ! flock($lock, LOCK_EX)) {
-            throw new RuntimeException("Could not lock [$this->installed].");
-        }
+                if ($lock === false || ! flock($lock, LOCK_EX)) {
+                    throw new RuntimeException("Could not lock [$this->installed].");
+                }
 
-        // The registry skips names that start with a dot.
-        $staging = "$this->installed/.staging-".bin2hex(random_bytes(6));
-        $this->files->makeDirectory($staging);
+                $this->lock = $lock;
+            }
 
-        try {
+            // The registry skips names that start with a dot.
+            $staging = $this->scratch[] = "$this->installed/.staging-".bin2hex(random_bytes(6));
+            $this->files->makeDirectory($staging);
+
             return $change($staging);
-        } finally {
-            $this->files->deleteDirectory($staging);
-            fclose($lock);
-        }
+        });
     }
 
     /**
-     * Move the staged blocks into place: all of them, or none when one fails.
+     * Move the staged blocks into place: all of them, or none, because together() takes them back when one fails.
      *
      * @param  list<string>  $types
      */
     private function publish(string $staging, array $types): void
     {
-        $done = [];
-
-        try {
-            foreach ($types as $type) {
-                if (is_dir("$this->installed/$type")) {
-                    $this->move("$this->installed/$type", "$staging/.old/$type");
-                    $done[] = ["$staging/.old/$type", "$this->installed/$type"];
-                }
-
-                $this->move("$staging/$type", "$this->installed/$type");
-                $done[] = ["$this->installed/$type", "$staging/$type"];
-            }
-        } catch (Throwable $exception) {
-            foreach (array_reverse($done) as [$from, $to]) {
-                $this->move($from, $to);
+        foreach ($types as $type) {
+            if (is_dir("$this->installed/$type")) {
+                $this->move("$this->installed/$type", "$staging/.old/$type");
             }
 
-            throw $exception;
+            $this->move("$staging/$type", "$this->installed/$type");
         }
     }
 
+    /**
+     * Take back the moves of the open change, the last one first, until only this many are left.
+     */
+    private function undo(int $keep): void
+    {
+        // Forgotten until it is done: they hold the only copy of what was replaced, so a move that fails must not delete them.
+        [$scratch, $this->scratch] = [$this->scratch, []];
+
+        while (count($this->moves) > $keep) {
+            [$from, $to] = $this->moves[count($this->moves) - 1];
+            $this->rename($to, $from);
+            array_pop($this->moves);
+        }
+
+        $this->scratch = $scratch;
+    }
+
     private function move(string $from, string $to): void
+    {
+        $this->rename($from, $to);
+        $this->moves[] = [$from, $to];
+    }
+
+    private function rename(string $from, string $to): void
     {
         $this->files->ensureDirectoryExists(dirname($to));
 
@@ -200,21 +298,15 @@ final readonly class Installer
     /**
      * What replacing blocks would break in what was stored with the previous ones.
      *
-     * @param  array<string, BlockDefinition>  $blocks
+     * @param  array<string, mixed>  $pending  the owners whose blocks are replaced too
      * @return list<Violation>
      */
-    private function brokenBlocks(BlockRegistry $current, array $blocks): array
+    private function brokenBlocks(PageValidator $before, PageValidator $after, array $pending): array
     {
-        if (array_intersect_key($blocks, $current->blocks) === []) {
-            return [];
-        }
-
-        $before = new PageValidator($current);
-        $after = new PageValidator(new BlockRegistry([...$current->blocks, ...$blocks]));
         $violations = [];
 
         foreach (($this->stored)() as $owner => $nodes) {
-            if (($found = $after->check($nodes)) === []) {
+            if (array_key_exists($owner, $pending) || ($found = $after->check($nodes)) === []) {
                 continue;
             }
 

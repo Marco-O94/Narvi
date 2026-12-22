@@ -1,0 +1,31 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "title": "One price, all year",
+            "period": "a month",
+            "badge": "Most popular",
+            "buttonLabel": "Choose this plan",
+            "firstName": "Bench",
+            "firstPrice": "\u20ac19",
+            "firstItems": ["One bench", "Tools to share"],
+            "firstHref": "/contact",
+            "secondName": "Workshop",
+            "secondPrice": "\u20ac49",
+            "secondItems": [
+                "A bench of your own",
+                "Tools to share",
+                "A class each month"
+            ],
+            "secondHref": "/contact",
+            "thirdName": "Studio",
+            "thirdPrice": "\u20ac99",
+            "thirdItems": [
+                "A room of your own",
+                "Every tool",
+                "A class each week"
+            ],
+            "thirdHref": "/contact"
+        }
+    }
+]

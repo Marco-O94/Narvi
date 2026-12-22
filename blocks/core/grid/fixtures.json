@@ -1,0 +1,192 @@
+[
+    {
+        "name": "tiles",
+        "props": {
+            "columns": "thirds",
+            "gap": "sm"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/box",
+                "version": 1,
+                "props": {
+                    "background": "primary",
+                    "rounded": "lg",
+                    "padding": "md",
+                    "gap": "xs",
+                    "columnSpan": "two"
+                },
+                "children": [
+                    {
+                        "id": "a-a",
+                        "type": "core/styled-text",
+                        "version": 1,
+                        "props": {
+                            "text": "2,400",
+                            "size": "3xl",
+                            "weight": "semibold",
+                            "font": "heading",
+                            "spacing": "tight",
+                            "tone": "highlight"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "a-b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "chairs made in our workshop since we opened it.",
+                            "tone": "muted"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "b",
+                "type": "core/box",
+                "version": 1,
+                "props": {
+                    "background": "card",
+                    "rounded": "lg",
+                    "padding": "md",
+                    "gap": "xs"
+                },
+                "children": [
+                    {
+                        "id": "b-a",
+                        "type": "core/styled-text",
+                        "version": 1,
+                        "props": {
+                            "text": "6",
+                            "size": "3xl",
+                            "weight": "semibold",
+                            "font": "heading",
+                            "spacing": "tight"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "b-b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "weeks from the drawing to your door.",
+                            "tone": "muted"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c",
+                "type": "core/box",
+                "version": 1,
+                "props": {
+                    "background": "card",
+                    "rounded": "lg",
+                    "padding": "md",
+                    "gap": "xs"
+                },
+                "children": [
+                    {
+                        "id": "c-a",
+                        "type": "core/styled-text",
+                        "version": 1,
+                        "props": {
+                            "text": "1",
+                            "size": "3xl",
+                            "weight": "semibold",
+                            "font": "heading",
+                            "spacing": "tight"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "c-b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "forest where all our oak grows.",
+                            "tone": "muted"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "d",
+                "type": "core/box",
+                "version": 1,
+                "props": {
+                    "background": "card",
+                    "rounded": "lg",
+                    "padding": "md",
+                    "gap": "xs",
+                    "columnSpan": "two"
+                },
+                "children": [
+                    {
+                        "id": "d-a",
+                        "type": "core/styled-text",
+                        "version": 1,
+                        "props": {
+                            "text": "20 years",
+                            "size": "3xl",
+                            "weight": "semibold",
+                            "font": "heading",
+                            "spacing": "tight"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "d-b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "of repairs, included in the price of every piece.",
+                            "tone": "muted"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "empty",
+        "props": {}
+    },
+    {
+        "name": "everything",
+        "props": {
+            "columns": "two-one",
+            "phoneColumns": 2,
+            "gap": "xl",
+            "align": "center",
+            "tabletColumns": 1
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "A first text."
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "A second one."
+                },
+                "children": []
+            }
+        ]
+    }
+]

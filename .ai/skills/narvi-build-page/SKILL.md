@@ -1,6 +1,6 @@
 ---
 name: narvi-build-page
-description: 'Build, change, publish or delete a page of a Narvi site, or its shared header, footer and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, name or language of a Narvi site.'
+description: 'Design, build, change, publish or delete a page of a Narvi site, also with a custom design, or its shared header, footer, theme and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, colours, fonts, name or language of a Narvi site.'
 license: MIT
 metadata:
     author: narvi
@@ -14,18 +14,43 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
 - **Over HTTP**, when you only have the address: `https://<site>/mcp` with an access token, which the user creates in the
   admin panel, under Your account, Tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
-  pages, and `admin` also changes the header, the footer, the settings, the blocks and the redirects. Never write the token in a file that
+  pages, and `admin` also changes the header, the footer, the settings, the theme, the blocks, also those sent with a page, and the redirects. Never write the token in a file that
   is committed, in a page or in your answers.
 
 **Do not write to the
 database another way: that skips the checks.**
 
+## Decide how to build it
+
+You can make nearly any design with JSON. Follow this order, and stop at the first step that is enough:
+
+1. **Theme.** The colours, the fonts, the corners and the spacing of the whole site. [Set the look](#set-the-look) before you design a page.
+2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
+3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
+4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
+5. **Code, only for behaviour** that no block has, such as a cart, a map or a slider. You cannot add it here: tell the user that a developer must write a primitive block in the
+   repository, with the `narvi-create-block` skill and a review. Never fake it with something that only looks like it.
+
+## Set the look
+
+Colours, fonts, corners and spacing belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
+site, or when the user asks for another look, set the theme **before** you design the pages.
+
+1. Call `get_theme`. `theme` is the current one, and `options` lists the values of each choice with what each one means.
+2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius` and `density`.
+   A colour is an object with both `light` and `dark`, six digits each. For the dark theme choose a lighter shade of the main colour. If the user has a brand colour, ask for its code: do not guess it.
+3. Call `save_theme` with only what changes, the `revision` from `get_theme` and `dry_run: true`. For the rule `contrast`, use the shade that the message gives, or a
+   darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user.
+4. Call it again without `dry_run`. There is no draft: visitors see the change at once, on every page. When the site is already public, ask first.
+
+Do not promise a font or a colour that the theme cannot hold: say what is closest. What each field does is in [docs/site.md](../../../docs/site.md#theme).
+
 ## Build a page
 
-1. **See what exists.** Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
+1. **See what exists.** When the site or the design is new, start from [the look](#set-the-look). Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
    `list_pages` and `list_media` give 50 entries at a time: while `next_page` is not null there is more. Use `search` to find one.
    Drafts that tell you what to write come from `narvi:starter`: change them instead of adding pages.
-2. **Read the blocks you need** with `get_block`. `props` is the JSON Schema: follow the descriptions in it, they say
+2. **Read the blocks you need** with `get_block`, all in one call with `types`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
 3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
 
@@ -55,22 +80,208 @@ database another way: that skips the checks.**
       hero opens the page: it has one.
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
-      image: if none fits, ask the user to add it in the admin panel, under Media.
+      image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
+      the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
+    - To link to a part of a page, put the part in a `core/box` with an `anchor`, such as `prices`, and link to `/services#prices`.
+    - An email address or a phone number is a `core/styled-text` with the `href` `mailto:info@example.com` or `tel:+441234567890`. A button takes neither.
+    - Look at the width of a tablet too: a `core/grid` with a panel or a list in its narrow column needs `tabletColumns: 1`.
     - Do not repeat the header or the footer of the site: every page already shows them. See
       [below](#the-header-and-the-footer).
     - Start from the ready-made sections: `core/hero` or `core/hero-with-image`, `core/feature-grid` and `core/call-to-action`. They
       are sections already, so put them at the top level of the page. Use single blocks for the rest.
     - For blocks side by side use a `core/columns` inside a `core/section`, with a `core/card` for each group.
+    - For a design these cannot make, such as a wide and a narrow column, tiles of different sizes, a pricing table or a large figure, use `core/box`, `core/stack`,
+      `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`. Do not rebuild a card or a hero with them. In a `core/grid` use
+      a `core/box` for each tile, and in a group highlight only one: `background: "primary"` or `border: "highlight"`.
     - Write real content. If you miss a fact, such as a price or an address, ask: do not invent it.
 
-4. **Call `validate_page`** and fix every violation, until `ok` is `true`.
-5. **Call `save_page`** with `path`, `title`, `description` and `blocks`. Write a `description` for every page: one or two
+4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid.
+5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result.
 6. **Call `publish_page`** with that `id`, that `revision` and `published: true`, only if the user wants the page public.
 
 Say what you built, its path, and whether it is a draft or public. Links and image addresses are not checked: name
 the ones that point to something you have not seen.
+
+## Design something new
+
+A composite block is a JSON tree of other blocks with its own props. Define one when a part comes back, on this page or on others, or when a person will edit its texts later: the page editor then
+shows a few fields and not a tree of boxes. For a part that is used once, layout blocks written directly in the page are fine.
+
+Send the definitions in `composites` of `save_page`, up to 10. It needs the scope `admin`. In `blocks` use them like any other block, with version 1. Here `blocks` holds a `site/key-figure` with the five props:
+
+```json
+{
+    "composites": [
+        {
+            "block": {
+                "contract": 1,
+                "type": "site/key-figure",
+                "version": 1,
+                "kind": "composite",
+                "title": "Key figure",
+                "description": "One large figure on a coloured panel, beside the title and the sentence that explain it.",
+                "props": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["label", "title", "text", "figure", "caption"],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A word or two above the title."
+                        },
+                        "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "The title of the section, at level 2."
+                        },
+                        "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "One or two sentences below the title."
+                        },
+                        "figure": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 12,
+                            "description": "The figure, with its unit, such as \"40 years\"."
+                        },
+                        "caption": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "What the figure counts, in a few words."
+                        }
+                    }
+                },
+                "children": [],
+                "tree": {
+                    "type": "core/section",
+                    "version": 1,
+                    "props": {},
+                    "children": [
+                        {
+                            "type": "core/grid",
+                            "version": 1,
+                            "props": {
+                                "columns": "two-one",
+                                "gap": "xl",
+                                "align": "center"
+                            },
+                            "children": [
+                                {
+                                    "type": "core/stack",
+                                    "version": 1,
+                                    "props": {
+                                        "gap": "sm"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "core/styled-text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "label"
+                                                },
+                                                "size": "sm",
+                                                "weight": "semibold",
+                                                "tone": "highlight",
+                                                "spacing": "wide"
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/heading",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "title"
+                                                },
+                                                "level": 2
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "text"
+                                                },
+                                                "tone": "muted"
+                                            },
+                                            "children": []
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "core/box",
+                                    "version": 1,
+                                    "props": {
+                                        "background": "primary",
+                                        "rounded": "lg",
+                                        "padding": "lg",
+                                        "gap": "xs"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "core/styled-text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "figure"
+                                                },
+                                                "size": "4xl",
+                                                "weight": "semibold",
+                                                "font": "heading",
+                                                "spacing": "tight"
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "caption"
+                                                },
+                                                "tone": "muted"
+                                            },
+                                            "children": []
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
+```
+
+1. **Choose the props first**: only what changes from one use to the next, usually the texts, the images and the links. Fix the rest in the tree. `{"$bind": "title"}` takes the value of a prop, also for a style
+   choice such as the `variant` of a button: declare a prop with the same `enum`. When the page omits an optional prop, the tree gets its `default`.
+2. **Use the namespace `site`**, a name that says what the block is for, and a `description` that tells another agent when to use it. Check `list_blocks` for the type first: sites that run from one checkout share their installed blocks.
+3. **Leave `fixtures` out** when the page uses the block: its props in the page are then the example. Send them for a block that only another composite uses. The rules for props, trees and fixtures are in the
+   `narvi-create-block` skill, steps 4 to 6.
+4. **Call `save_page` with `dry_run: true`** and fix every violation, then without. The page and the blocks are saved together or not at all. `composites` in the answer says what happened to each.
+5. **Look at the page**, if you can open addresses, or ask the user to look: the checks do not see whether the design is good. In light and in dark, and as narrow as a phone.
+
+- A composite that stands in a `core/grid`, such as a price plan, starts with a `core/box`, not with a `core/section`.
+- A tree is fixed: it cannot repeat a part for each item of a list, or leave one out. Write as many parts as the page needs, or two composites.
+- Let the theme decide the look. In a group highlight one thing only, and keep one level 1 heading in the page.
+- For the header or the footer, call `install_block` first and `save_site` after.
+- To change a composite that is installed, send it with `replace: true`. Every page that uses it changes at once: call `get_block` first, and ask when it is used on other pages.
+
+`tests/fixtures/composites/site/` in the repository of Narvi has a pricing table, an opening beside an image and a row of logos to start from.
 
 ## The header and the footer
 
@@ -112,7 +323,7 @@ If the page is published, visitors see the change at once. Check it first with `
 
 Someone changed the page, or the site, after you read it. Nothing was written.
 
-1. Read it again with `get_page` or `get_site`.
+1. Read it again with `get_page`, `get_site` or `get_theme`.
 2. Apply your change again to what you just read. If it touches what the other person changed, ask the user.
 3. Send it with the new `revision`.
 
@@ -153,31 +364,32 @@ A refused call changes nothing and returns `"ok": false` with a list:
 }
 ```
 
-- `file` is `page` for the blocks of a page, `header` or `footer` for those of the site, `arguments` for the other arguments of the call, such as `/title`, or `server`
+- `file` is `page` for the blocks of a page, `<type>/block.json` or `<type>/fixtures.json` for a composite you sent, `page /about` for another page that a replaced block would break, `header` or `footer` for those of the site, `theme` for its look, `arguments` for the other arguments of the call, such as `/title`, or `server`
   when the server itself failed or the access token does not allow the tool.
   A `conflict` has the file `page` or `site` and an empty `path`.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
   block.
 - `found` is the value there, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
-| Rule                  | What to do                                                                                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reference`           | The block is not installed. Pick one from `list_blocks`                                                                                                  |
-| `version`             | Use the version from `list_blocks`                                                                                                                       |
-| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                         |
-| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                     |
-| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                         |
-| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                      |
-| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                 |
-| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions |
-| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                    |
-| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                 |
-| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                       |
-| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                  |
-| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                   |
-| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                       |
-| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`  |
+| Rule                  | What to do                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                     |
+| `version`             | Use the version from `list_blocks`                                                                                                                                  |
+| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                    |
+| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                                |
+| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                    |
+| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                                 |
+| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                            |
+| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions            |
+| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                               |
+| `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                    |
+| `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
+| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
+| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
+| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
+| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                              |
+| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                  |
+| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`             |
 
-Fix all of them, then validate again: fixing one can reveal another. If no installed block can show what the user
-wants, say so. A group of
-existing blocks that repeats can become one block: see the `narvi-create-block` skill. Do not force it into a block made for something else.
+Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a map or a slider,
+say so. Do not force it into a block made for something else.

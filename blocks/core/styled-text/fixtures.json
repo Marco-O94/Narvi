@@ -1,0 +1,56 @@
+[
+    {
+        "name": "figure",
+        "props": {
+            "text": "2,400 chairs",
+            "size": "3xl",
+            "weight": "semibold",
+            "font": "heading",
+            "spacing": "tight",
+            "align": "center"
+        }
+    },
+    {
+        "name": "label",
+        "props": {
+            "text": "Since 1987",
+            "size": "xs",
+            "weight": "semibold",
+            "tone": "highlight",
+            "spacing": "wide"
+        }
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "text": "a"
+        }
+    },
+    {
+        "name": "title",
+        "props": {
+            "text": "A title that is long enough to go on more than one line of a small screen, and then on another",
+            "level": 2,
+            "size": "4xl",
+            "weight": "medium",
+            "tone": "muted",
+            "align": "center"
+        }
+    },
+    {
+        "name": "email",
+        "props": {
+            "text": "hello@example.com",
+            "href": "mailto:hello@example.com"
+        }
+    },
+    {
+        "name": "site-name",
+        "props": {
+            "text": "Harbour Bakery",
+            "size": "xl",
+            "font": "heading",
+            "href": "/"
+        }
+    }
+]

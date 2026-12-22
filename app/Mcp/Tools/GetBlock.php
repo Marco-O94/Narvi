@@ -11,39 +11,65 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('get_block')]
-#[Description('Read one block in full: the JSON Schema of its props, the child types it accepts, its source ("shipped" with the code, or "installed" at runtime), and fixtures, which are examples of valid props and children. For a composite block, "tree" is what it expands to: read it to know what the block shows, and never copy it into a page.')]
+#[Description('Read one block in full: the JSON Schema of its props, the child types it accepts, its source ("shipped" with the code, or "installed" at runtime), and fixtures, which are examples of valid props and children. For a composite block, "tree" is what it expands to: read it to know what the block shows, and never copy it into a page. Send "types" to read all the blocks you need in one call.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
 class GetBlock extends NarviTool
 {
+    private const int MAX_TYPES = 30;
+
     public function schema(JsonSchema $schema): array
     {
         return [
-            'type' => $schema->string()->required()->description('A type from list_blocks, such as "core/heading".'),
+            'type' => $schema->string()->description('A type from list_blocks, such as "core/heading". Send this or "types".'),
+            'types' => $schema->array()->min(1)->max(self::MAX_TYPES)->items($schema->string())->description('Several types. The answer is then {"blocks": [...]}, in the same order.'),
         ];
     }
 
     public function run(Request $request, BlockRegistry $registry): ResponseFactory
     {
-        if (($violations = $this->check($request, ['type' => ['required', 'string']])) !== []) {
+        $violations = $this->check($request, [
+            'type' => array_key_exists('types', $request->all()) ? ['prohibited'] : ['required', 'string'],
+            'types' => ['bail', 'array', 'list', 'between:1,'.self::MAX_TYPES],
+        ], [
+            'type.required' => 'Send "type", or "types" for several blocks.',
+            'type.prohibited' => 'Send "type" or "types", not both.',
+        ]);
+
+        if ($violations !== []) {
             return $this->refuse($violations);
         }
 
-        $type = $request->get('type');
-        $block = $registry->blocks[$type] ?? null;
+        $types = $request->get('types');
+        $wanted = $types ?? [$request->get('type')];
 
-        if ($block === null) {
-            return $this->refuse([
-                new Violation('arguments', '/type', 'reference', 'No block of this type is installed. Installed: '.implode(', ', array_keys($registry->blocks)).'.', $type),
-            ]);
+        foreach ($wanted as $index => $type) {
+            if (! is_string($type) || ! isset($registry->blocks[$type])) {
+                $violations[] = new Violation('arguments', $types === null ? '/type' : "/types/$index", 'reference', 'No block of this type is installed. Installed: '.implode(', ', array_keys($registry->blocks)).'.', $type);
+            }
         }
 
-        return Response::structured([
+        if ($violations !== []) {
+            return $this->refuse($violations);
+        }
+
+        $blocks = array_map(fn (string $type): array => $this->definition($registry->blocks[$type]), $wanted);
+
+        return Response::structured($types === null ? $blocks[0] : ['blocks' => $blocks]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function definition(BlockDefinition $block): array
+    {
+        return [
             'type' => $block->type,
             'version' => $block->version,
             'kind' => $block->kind,
@@ -54,6 +80,6 @@ class GetBlock extends NarviTool
             'children' => $block->children,
             'fixtures' => $block->fixtures,
             ...$block->tree === null ? [] : ['tree' => $block->tree],
-        ]);
+        ];
     }
 }

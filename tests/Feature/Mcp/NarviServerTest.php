@@ -67,6 +67,8 @@ class NarviServerTest extends TestCase
             'restore_page_revision' => $write,
             'get_site' => $readOnly,
             'save_site' => $write,
+            'get_theme' => $readOnly,
+            'save_theme' => $write,
             'list_site_revisions' => $readOnly,
             'restore_site_revision' => $write,
             'list_redirects' => $readOnly,
@@ -93,7 +95,7 @@ class NarviServerTest extends TestCase
             {"id": "a", "type": "core/section", "version": 1, "props": '.$props.', "children": []}
         ]}}')['structuredContent'];
 
-        $this->assertSame(['ok' => true, 'violations' => []], $call('{}'));
+        $this->assertSame(['ok' => true, 'violations' => [], 'warnings' => []], $call('{}'));
         $this->assertSame('/0/props', $call('[]')['violations'][0]['path']);
     }
 
@@ -145,6 +147,27 @@ class NarviServerTest extends TestCase
         NarviServer::tool(GetBlock::class, ['type' => 'site/title'])
             ->assertOk()
             ->assertStructuredContentPath('tree.type', 'core/heading');
+    }
+
+    public function test_get_block_returns_several_blocks_in_one_call(): void
+    {
+        $types = ['core/text', 'core/hero'];
+
+        NarviServer::tool(GetBlock::class, ['types' => $types])
+            ->assertOk()
+            ->assertStructuredContentPaths(['blocks.0.type' => 'core/text', 'blocks.1.type' => 'core/hero', 'blocks.1.tree.type' => 'core/section']);
+
+        foreach ([
+            [['types' => ['core/text', 'core/none', 1]], '/types/1', 'reference', 2],
+            [['types' => []], '/types', 'argument', 1],
+            [['types' => $types, 'type' => 'core/text'], '/type', 'argument', 1],
+            [[], '/type', 'argument', 1],
+        ] as [$arguments, $path, $rule, $count]) {
+            NarviServer::tool(GetBlock::class, $arguments)
+                ->assertHasErrors()
+                ->assertStructuredContentCount($count, 'violations')
+                ->assertStructuredContentPaths(['violations.0.path' => $path, 'violations.0.rule' => $rule]);
+        }
     }
 
     public function test_get_block_refuses_an_unknown_type(): void
@@ -397,6 +420,10 @@ class NarviServerTest extends TestCase
         $image->props->src = 'chair.jpg';
         NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
             ->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_starts_with($message, 'The text does not have the expected form. '));
+
+        $button = (object) ['id' => 'a', 'type' => 'core/button', 'version' => 1, 'props' => (object) ['label' => 'Write', 'href' => 'mailto:a@b.example'], 'children' => []];
+        NarviServer::tool(ValidatePage::class, ['blocks' => [$button]])
+            ->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_contains($message, '"https://"') && str_ends_with($message, 'core/styled-text.'));
     }
 
     public function test_a_tool_without_arguments_says_so(): void
@@ -413,7 +440,7 @@ class NarviServerTest extends TestCase
         $this->assertEqualsCanonicalizing(['path', 'title', 'blocks'], $tools['save_page']['required']);
         $this->assertEqualsCanonicalizing(['id', 'revision', 'published'], $tools['publish_page']['required']);
         $this->assertSame(['id', 'revision'], $tools['delete_page']['required']);
-        $this->assertSame(['type'], $tools['get_block']['required']);
+        $this->assertArrayNotHasKey('required', $tools['get_block']);
         $this->assertEqualsCanonicalizing(['block', 'fixtures'], $tools['install_block']['required']);
         $this->assertSame(['type'], $tools['remove_block']['required']);
         $this->assertSame(['blocks'], $tools['validate_page']['required']);

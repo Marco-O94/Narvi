@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vite-plus/test';
 import Page from '@/pages/site/page';
 
-vi.mock('@inertiajs/react', () => ({ Head: () => null }));
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    usePage: () => ({ url: '/' }),
+}));
 
 /** The <img> that the public site shows for core/image. */
 function show(props: Record<string, unknown>) {

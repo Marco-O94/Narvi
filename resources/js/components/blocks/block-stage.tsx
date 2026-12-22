@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { components } from '@/blocks/components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
+import { useSiteTheme } from '@/components/blocks/site-theme';
 import { cn } from '@/lib/utils';
 
 /** Blocks as the public site shows them on a page of this width, made smaller to fit in the space there is. */
@@ -30,6 +31,7 @@ export function BlockStage({
 }) {
     const outer = useRef<HTMLDivElement>(null);
     const inner = useRef<HTMLDivElement>(null);
+    const theme = useSiteTheme();
     const [size, setSize] = useState({ width: 0, height: 0, content: 0 });
 
     useEffect(() => {
@@ -65,9 +67,14 @@ export function BlockStage({
                       'mx-auto shadow-card ring-1 ring-border',
             )}
             style={
-                crop
-                    ? undefined
-                    : { height: size.content * scale, maxWidth: width }
+                {
+                    ...(!crop && {
+                        height: size.content * scale,
+                        maxWidth: width,
+                    }),
+                    // Of the panel: inside, this colour is the one of the site.
+                    '--outline-color': 'var(--primary)',
+                } as CSSProperties
             }
             // Following a link or sending a form would leave the panel and lose what is not saved.
             onClickCapture={(event) => {
@@ -91,13 +98,14 @@ export function BlockStage({
             <div
                 ref={inner}
                 className={cn(
-                    'absolute top-0 left-0 origin-top-left',
-                    crop && 'content-center',
+                    'absolute top-0 left-0 origin-top-left font-sans',
+                    crop && 'content-center bg-muted',
                     // Its scale is not known before the first measure.
                     size.width === 0 && 'invisible',
                 )}
                 style={
                     {
+                        ...theme,
                         width,
                         minHeight: crop && scale ? size.height / scale : 0,
                         transform: `translateX(${Math.max(0, (size.width - width) / 2)}px) scale(${scale || 1})`,
@@ -108,7 +116,7 @@ export function BlockStage({
                 <div
                     className={cn(
                         '@container text-foreground',
-                        // Cropped, it is on the surface of what is around it.
+                        // Cropped, it is on a canvas, as the panel shows what is not a whole page.
                         !crop && 'bg-background',
                         padded && 'p-10',
                     )}
@@ -123,7 +131,7 @@ export function BlockStage({
                                 className={cn(
                                     onSelect && 'cursor-pointer',
                                     index === selected &&
-                                        'relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:outline-(length:--outline) after:-outline-offset-(--outline) after:outline-primary after:outline-solid',
+                                        'relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:outline-(length:--outline) after:-outline-offset-(--outline) after:outline-(color:--outline-color) after:outline-solid',
                                 )}
                             >
                                 <RenderBlock

@@ -4,6 +4,7 @@ namespace Tests\Feature\Blocks;
 
 use App\Models\Page;
 use App\Site;
+use Closure;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -13,6 +14,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 use Throwable;
@@ -167,6 +169,54 @@ class InstallerTest extends TestCase
         $this->assertStringContainsString('"text"', $this->installedFiles()['site/title/block.json']);
     }
 
+    public function test_blocks_stored_by_the_same_change_are_checked_with_the_new_blocks(): void
+    {
+        $installer = $this->app->make(Installer::class);
+        $title = ['site/title' => self::composite('site/title')];
+
+        $this->assertSame(['page /0/props/text [minLength]'], self::summary($installer->install($title, pending: ['page' => [self::pageBlock('site/title', ['text' => ''])]])));
+        $this->assertSame([], $this->installedFiles());
+
+        $this->assertSame([], $installer->install($title, pending: ['page' => [self::pageBlock('site/title')]]));
+        $this->assertCount(2, $this->installedFiles());
+    }
+
+    public function test_the_change_that_stores_blocks_runs_before_the_files_move_and_can_stop_them(): void
+    {
+        $installer = $this->app->make(Installer::class);
+        $title = ['site/title' => self::composite('site/title')];
+        $calls = 0;
+        $commit = function (array $violations) use (&$calls): Closure {
+            return function (BlockRegistry $current) use ($violations, &$calls): array {
+                $calls++;
+                $this->assertArrayNotHasKey('site/title', $current->blocks);
+                $this->assertSame([], glob("$this->installed/site/*"));
+
+                return $violations;
+            };
+        };
+
+        $installer->install($title, dryRun: true, commit: $commit([]));
+        $installer->install(['site/title' => self::composite('site/title', ['tree' => self::tree('site/missing')])], commit: $commit([]));
+        $this->assertSame(0, $calls);
+
+        $refusal = [new Violation('arguments', '/path', 'argument', 'Taken.')];
+        $this->assertSame($refusal, $installer->install($title, commit: $commit($refusal)));
+        $this->assertSame([], $this->installedFiles());
+
+        try {
+            $installer->install($title, commit: fn () => throw new RuntimeException('Stored nothing.'));
+            $this->fail('The exception did not come out.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Stored nothing.', $exception->getMessage());
+        }
+        $this->assertSame([], $this->installedFiles());
+
+        $this->assertSame([], $installer->install($title, commit: $commit([])));
+        $this->assertSame(2, $calls);
+        $this->assertCount(2, $this->installedFiles());
+    }
+
     public function test_a_replacement_that_makes_a_page_too_large_is_refused(): void
     {
         $this->install(['site/title' => self::composite('site/title')]);
@@ -225,6 +275,54 @@ class InstallerTest extends TestCase
         }
 
         $this->assertSame($before, $this->installedFiles());
+    }
+
+    public function test_a_change_that_fails_after_the_blocks_moved_puts_them_back(): void
+    {
+        $this->install(['site/title' => self::composite('site/title'), 'site/old' => self::composite('site/old')]);
+        $files = $this->installedFiles();
+        $installer = $this->app->make(Installer::class);
+        $free = function (): bool {
+            $lock = fopen("$this->installed/.lock", 'c');
+
+            return flock($lock, LOCK_EX | LOCK_NB);
+        };
+
+        try {
+            $installer->together(function () use ($installer, $free, $files): void {
+                $this->assertSame([], $installer->install(['site/title' => self::composite('site/title', ['title' => 'Other']), 'site/new' => self::composite('site/new')]));
+                $this->assertSame([], $installer->remove('site/old'));
+                $this->assertNotSame($files, $this->installedFiles());
+                // Nobody sees the new blocks, or changes them, before the whole change is done.
+                $this->assertFalse($free());
+
+                throw new RuntimeException('The database is gone.');
+            });
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The database is gone.', $exception->getMessage());
+        }
+
+        $this->assertSame($files, $this->installedFiles());
+        $this->assertSame([], glob("$this->installed/.staging-*"));
+        $this->assertTrue($free());
+        $this->assertArrayNotHasKey('site/new', $this->app->make(BlockRegistry::class)->blocks);
+    }
+
+    public function test_a_default_of_a_composite_reaches_its_tree(): void
+    {
+        $this->install(['site/action' => self::composite('site/action', [
+            'props' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['text'], 'properties' => [
+                'text' => ['type' => 'string', 'description' => 'The label.'],
+                'variant' => ['type' => 'string', 'enum' => ['primary', 'outline'], 'default' => 'outline', 'description' => 'The look.'],
+                'size' => ['type' => 'string', 'enum' => ['sm', 'md'], 'description' => 'The size.'],
+            ]],
+            'tree' => self::tree('core/button', ['label' => ['$bind' => 'text'], 'href' => '/', 'variant' => ['$bind' => 'variant'], 'size' => ['$bind' => 'size']]),
+        ])]);
+        $registry = $this->app->make(BlockRegistry::class);
+        $props = fn (array $props): array => (array) $registry->expand(self::pageBlock('site/action', $props))->props;
+
+        $this->assertSame(['label' => 'Go', 'href' => '/', 'variant' => 'outline'], $props(['text' => 'Go']));
+        $this->assertSame('primary', $props(['text' => 'Go', 'variant' => 'primary'])['variant']);
     }
 
     public function test_a_block_in_use_is_not_removed(): void

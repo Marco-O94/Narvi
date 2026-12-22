@@ -1,0 +1,112 @@
+[
+    {
+        "name": "introduction",
+        "props": {},
+        "children": [
+            {
+                "id": "a",
+                "type": "core/styled-text",
+                "version": 1,
+                "props": {
+                    "text": "Since 1987",
+                    "size": "sm",
+                    "weight": "semibold",
+                    "tone": "highlight",
+                    "spacing": "wide"
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/styled-text",
+                "version": 1,
+                "props": {
+                    "text": "Furniture that is made to be repaired",
+                    "level": 2,
+                    "size": "2xl",
+                    "weight": "semibold",
+                    "spacing": "tight"
+                },
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Every chair leaves with its drawing, so that we can mend it in twenty years.",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "d",
+                "type": "core/stack",
+                "version": 1,
+                "props": {
+                    "direction": "row",
+                    "gap": "sm"
+                },
+                "children": [
+                    {
+                        "id": "d-a",
+                        "type": "core/button",
+                        "version": 1,
+                        "props": {
+                            "label": "Book a visit",
+                            "href": "/contact"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "d-b",
+                        "type": "core/button",
+                        "version": 1,
+                        "props": {
+                            "label": "See our prices",
+                            "href": "/prices",
+                            "variant": "outline"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "empty",
+        "props": {}
+    },
+    {
+        "name": "everything",
+        "props": {
+            "direction": "row",
+            "gap": "xl",
+            "align": "baseline",
+            "justify": "between",
+            "grow": "first",
+            "collapse": true
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "A first text."
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "A second one.",
+                    "size": "sm"
+                },
+                "children": []
+            }
+        ]
+    }
+]
