@@ -25,7 +25,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_page')]
-#[Description('Create a page, or update the one with the given id. A new page is a draft: call publish_page to make it public. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. A published page stays published, so the change is public at once. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "warnings" in the result lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
+#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. A published page stays published, so the change is public at once. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "warnings" in the result lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

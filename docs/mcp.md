@@ -12,6 +12,9 @@ There are two ways to connect, with the same tools:
 | [Local](#local)         | can run commands on the site        | Every tool                                           |
 | [Over HTTP](#over-http) | has only the address and an account | What the [scope](#scopes) of its access token allows |
 
+The panel shows this to every user under **AI** (`/admin/ai`): how to connect to this site, with commands to copy, and every tool with its scope, those of the modules
+included. It reads them from the server, so a new tool appears there on its own.
+
 ## Local
 
 The client starts the server itself and talks to it over standard input and output:

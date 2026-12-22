@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_page_revision')]
-#[Description('Bring back a state from list_page_revisions: the path, title, description, share image, noindex, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. It is refused when the old state is no longer valid, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
+#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. It is refused when the old state is no longer valid, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

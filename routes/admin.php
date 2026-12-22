@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AiController;
 use App\Http\Controllers\Admin\BlockController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
@@ -42,6 +43,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::get('blocks/package', [BlockController::class, 'downloadAll'])->name('blocks.download-all');
     Route::get('blocks/{namespace}/{name}', [BlockController::class, 'show'])->name('blocks.show');
     Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
+
+    Route::get('ai', AiController::class)->name('ai');
 
     // The header and the footer are shown to every visitor, on every page.
     Route::middleware('can:administer')->group(function () {

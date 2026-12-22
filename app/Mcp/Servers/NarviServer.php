@@ -151,6 +151,48 @@ class NarviServer extends Server
     }
 
     /**
+     * Every tool a client sees, those of the modules included, with what callOverHttp() asks for it.
+     *
+     * @return list<array{name: string, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
+     */
+    public static function catalogue(): array
+    {
+        // Never started, so it reads and writes nothing.
+        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool): array {
+            $arguments = (array) ($tool->toArray()['inputSchema']['properties'] ?? []);
+
+            return [
+                'name' => $tool->name(),
+                'description' => $tool->description(),
+                'scope' => self::scope($tool),
+                'writes' => self::writes($tool),
+                'dryRun' => isset($arguments['dry_run']),
+                'installs' => self::takesComposites($tool),
+            ];
+        })->all());
+    }
+
+    private static function writes(Tool $tool): bool
+    {
+        return ($tool->annotations()['readOnlyHint'] ?? false) !== true;
+    }
+
+    private static function scope(Tool $tool): string
+    {
+        return match (true) {
+            $tool instanceof Administration => 'admin',
+            self::writes($tool) => 'write',
+            default => 'read',
+        };
+    }
+
+    /** With "composites" the call also installs blocks, which needs the scope "admin". */
+    private static function takesComposites(Tool $tool): bool
+    {
+        return $tool instanceof SavePage || $tool instanceof ValidatePage;
+    }
+
+    /**
      * The stdio transport of the package passes on whatever it could read, which for a long message is a part
      * of it. A message ends with a newline.
      */
@@ -216,8 +258,8 @@ class NarviServer extends Server
             return parent::runMethodHandle($request, $context);
         }
 
-        $write = ($tool->annotations()['readOnlyHint'] ?? false) !== true;
-        $refusal = $this->refusal($tool, $write, $request);
+        $write = self::writes($tool);
+        $refusal = $this->refusal($tool, $request);
 
         if ($refusal === null && $write && ! self::isDryRun($request)) {
             return $this->callRecorded($tool, $request, $context);
@@ -350,17 +392,15 @@ class NarviServer extends Server
     /**
      * @return array{ok: false, violations: list<Violation>}|null null when the token allows the tool
      */
-    private function refusal(Tool $tool, bool $write, JsonRpcRequest $request): ?array
+    private function refusal(Tool $tool, JsonRpcRequest $request): ?array
     {
         $user = request()->user();
-        $scope = $write ? 'write' : 'read';
-        $installs = ($tool instanceof SavePage || $tool instanceof ValidatePage) && ($request->get('arguments')['composites'] ?? []) !== [];
+        $scope = self::scope($tool);
+        $installs = self::takesComposites($tool) && ($request->get('arguments')['composites'] ?? []) !== [];
 
         if ($installs && ! ($user instanceof User && $user->tokenCan('admin') && $user->can('administer'))) {
             return self::violation('forbidden', "Sending \"composites\" installs blocks and needs a token of an administrator, with the scope \"admin\". Without them this tool needs \"$scope\".");
         }
-
-        $scope = $tool instanceof Administration ? 'admin' : $scope;
 
         $message = match (true) {
             ! $user instanceof User || ! $user->tokenCan($scope) => "This tool needs a token with the scope \"$scope\".",

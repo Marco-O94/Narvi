@@ -1,45 +1,94 @@
 import { Check, Copy } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { FocusEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { cn } from '@/lib/utils';
 
 /** A value to take elsewhere, such as an address or a secret. */
-export function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({
+    label,
+    value,
+    kind = 'line',
+}: {
+    label: string;
+    value: string;
+    /** Code and text take the lines they need. */
+    kind?: 'line' | 'code' | 'text';
+}) {
     const id = useId();
-    const input = useRef<HTMLInputElement>(null);
-    const [copied, copy] = useClipboard();
-    const done = copied === value;
+    // One of the two, by the kind.
+    const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+    const [, copy] = useClipboard();
+    const [done, setDone] = useState(false);
+
+    useEffect(() => {
+        if (done) {
+            const timer = setTimeout(() => setDone(false), 2000);
+
+            return () => clearTimeout(timer);
+        }
+    }, [done]);
+
+    const field = {
+        id,
+        ref: input,
+        readOnly: true,
+        value,
+        onFocus: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+            event.target.select(),
+    };
 
     return (
         <div className="grid min-w-0 gap-2">
             <Label htmlFor={id}>{label}</Label>
-            <div className="flex gap-2">
-                <Input
-                    id={id}
-                    ref={input}
-                    readOnly
-                    value={value}
-                    onFocus={(event) => event.target.select()}
-                    className="font-mono md:text-[0.8125rem]"
-                />
+            <div
+                className={cn(
+                    'flex gap-2',
+                    kind !== 'line' && 'items-start max-sm:flex-col',
+                )}
+            >
+                {kind === 'line' ? (
+                    <Input
+                        {...field}
+                        className="font-mono md:text-[0.8125rem]"
+                    />
+                ) : (
+                    <Textarea
+                        {...field}
+                        rows={value.split('\n').length}
+                        className={cn(
+                            'min-h-0 resize-none',
+                            kind === 'code' &&
+                                'font-mono wrap-anywhere md:text-[0.8125rem]/6',
+                        )}
+                    />
+                )}
                 <Button
                     type="button"
                     variant="outline"
                     aria-label={`Copy: ${label}`}
+                    // As wide for both words.
+                    className="min-w-26"
                     onClick={() =>
-                        void copy(value).then(
+                        void copy(value).then((worked) => {
+                            setDone(worked);
+
                             // Without HTTPS a browser has no clipboard: the text is then ready to copy by hand.
-                            (worked) => worked || input.current?.focus(),
-                        )
+                            if (!worked) {
+                                input.current?.focus();
+                            }
+                        })
                     }
                 >
                     {done ? <Check /> : <Copy />}
-                    Copy
+                    {done ? 'Copied' : 'Copy'}
                 </Button>
             </div>
-            <p role="status" className="text-xs/5 text-success empty:sr-only">
+            <p role="status" className="sr-only">
                 {done && 'Copied'}
             </p>
         </div>

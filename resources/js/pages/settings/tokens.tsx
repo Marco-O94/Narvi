@@ -8,6 +8,7 @@ import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Pagination } from '@/components/pagination';
 import { SectionCard } from '@/components/section-card';
+import TextLink from '@/components/text-link';
 import TokenList from '@/components/token-list';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +21,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ai } from '@/routes/admin';
 import { edit } from '@/routes/profile';
 import type { Paginated, Token } from '@/types';
 
@@ -29,7 +31,11 @@ type Props = {
 };
 
 const scopes = [
-    { value: 'read', title: 'Read', text: 'See pages, media and blocks.' },
+    {
+        value: 'read',
+        title: 'Read',
+        text: 'See pages, drafts, media, blocks and the data of modules, such as messages from visitors.',
+    },
     {
         value: 'write',
         title: 'Write',
@@ -49,7 +55,15 @@ export default function Tokens({ tokens, endpoint }: Props) {
 
             <SectionCard
                 title="Connect an agent"
-                description="An AI agent works on this site in your name with a token, and without your password. Give it this address, and let it send the token in the header “Authorization: Bearer”."
+                description={
+                    <>
+                        An AI agent works on this site in your name with a
+                        token, and without your password. Give it this address,
+                        and let it send the token in the header “Authorization:
+                        Bearer”. The page <TextLink href={ai()}>AI</TextLink>{' '}
+                        has the commands to copy.
+                    </>
+                }
             >
                 <CopyField label="Address" value={endpoint} />
             </SectionCard>
@@ -168,7 +182,7 @@ function NewToken() {
                                                     defaultChecked={
                                                         value === 'read'
                                                     }
-                                                    className="mt-0.5 size-4 accent-foreground outline-none"
+                                                    className="mt-0.5 size-4 shrink-0 accent-foreground outline-none"
                                                 />
                                                 <span className="text-sm/5">
                                                     <span className="block font-medium">

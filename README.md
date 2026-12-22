@@ -87,6 +87,8 @@ steps, updates, backups, server-side rendering and troubleshooting.
 - [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
 - [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
+In the panel, **AI** (`/admin/ai`) shows how to connect an agent to the site and what it can do there.
+
 ## Design
 
 Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,

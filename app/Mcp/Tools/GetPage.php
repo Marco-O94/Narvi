@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_page')]
-#[Description('Read one page with its description, share image, noindex and blocks, by id or by path: give exactly one. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
+#[Description('Read one page, by id or by path: give exactly one. The answer has its description, share image, noindex and blocks. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
