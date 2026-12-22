@@ -50,7 +50,20 @@ class VerifyTest extends TestCase
         $this->section();
         $this->pageTitle();
 
-        $report = $this->verify(execute: true);
+        // As on GitHub, where laravel-vite-plugin refuses to start a server.
+        $ci = getenv('CI');
+        putenv('CI=true');
+        // Symfony passes on only what is here too.
+        $_SERVER['CI'] = 'true';
+
+        try {
+            $report = $this->verify(execute: true);
+        } finally {
+            if ($ci === false) {
+                putenv('CI');
+                unset($_SERVER['CI']);
+            }
+        }
 
         $this->assertSame([], $report['violations']);
         $this->assertSame([], $report['skipped']);
@@ -98,8 +111,9 @@ class VerifyTest extends TestCase
         $this->assertStringContainsString('did not finish', $report->violations[0]->message);
 
         usleep(500_000);
-        $this->assertSame('', trim((string) shell_exec('pgrep -f '.escapeshellarg('NARVI_VERIFY_DIR|'.basename($this->directory)))), 'A process survived.');
-        $this->assertSame('', trim((string) shell_exec('pgrep -f verify.test.tsx')), 'The test runner survived.');
+        // "exec", or on Linux pgrep finds the shell that runs it.
+        $this->assertSame('', trim((string) shell_exec('exec pgrep -f '.escapeshellarg('NARVI_VERIFY_DIR|'.basename($this->directory)))), 'A process survived.');
+        $this->assertSame('', trim((string) shell_exec('exec pgrep -f verify.test.tsx')), 'The test runner survived.');
     }
 
     public function test_the_command_fails_and_reports_as_json(): void
@@ -114,6 +128,13 @@ class VerifyTest extends TestCase
         $this->assertSame('reference', $report['violations'][0]['rule']);
         $this->assertSame('core/heading', $report['violations'][0]['found']);
         $this->assertNotSame([], $report['skipped']);
+    }
+
+    public function test_an_absolute_windows_path_is_not_looked_up_in_the_project(): void
+    {
+        Artisan::call('narvi:verify', ['directory' => 'C:\\blocks', '--json' => true]);
+
+        $this->assertSame('C:\\blocks', json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['violations'][0]['file']);
     }
 
     public function test_a_block_must_live_in_the_directory_of_its_type(): void
@@ -201,10 +222,10 @@ class VerifyTest extends TestCase
         $file = $this->path('core/heading/index.tsx');
 
         $this->assertEqualsCanonicalizing(
-            [...array_fill(0, 4, "$file  [import]"), "$file  [forbidden]", "$file  [forbidden]"],
+            ["$file 1:1 [import]", "$file 2:1 [import]", "$file 3:1 [import]", "$file 4:1 [import]", "$file 8:5 [global]", "$file 10:33 [member]"],
             $this->summary($report),
         );
-        $this->assertEqualsCanonicalizing(['axios', 'motion/react', '@/components/motion', './style.css'], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
+        $this->assertEqualsCanonicalizing(["import axios from 'axios';", "import { motion } from 'motion/react';", "import { AnimatedList } from '@/components/motion';", "import './style.css';"], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
     }
 
     public function test_a_block_shows_an_image_only_with_the_helper(): void
@@ -223,7 +244,7 @@ class VerifyTest extends TestCase
         $this->assertSame([], $this->verify(execute: true)['violations']);
 
         $this->heading($component('<img src="/images/a.jpg" alt={text} />'));
-        $this->assertSame([$this->path('core/heading/index.tsx').'  [forbidden]'], $this->summary($this->verify()));
+        $this->assertSame([$this->path('core/heading/index.tsx').' 6:13 [element]'], $this->summary($this->verify()));
     }
 
     public function test_a_block_sends_data_only_with_the_helper(): void
@@ -256,16 +277,99 @@ class VerifyTest extends TestCase
             '{...{ action: text }}',
         ] as $attributes) {
             $this->heading($component("<BlockForm $attributes>{() => <button>{text}</button>}</BlockForm>"));
-            $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()), $attributes);
+            $this->assertSame([], array_diff($this->summary($report = $this->verify()), ["$file 6:13 [prop]", "$file 6:23 [prop]", "$file 6:50 [prop]"]), $attributes);
+            $this->assertNotSame([], $report['violations'], $attributes);
         }
 
         $this->heading(str_replace('{ BlockForm }', '{ BlockForm as Send }', $component('<Send action={`/${text}`}>{() => <button>{text}</button>}</Send>')));
-        $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()));
+        $this->assertSame(["$file 6:18 [prop]"], $this->summary($this->verify()));
 
-        foreach (['<form action="https://example.com"><button>{text}</button></form>', '<button formAction="https://example.com">{text}</button>'] as $form) {
-            $this->heading($component($form));
-            $this->assertSame(["$file  [forbidden]"], $this->summary($this->verify()));
+        $this->heading($component('<form><button>{text}</button></form>'));
+        $this->assertSame(["$file 6:13 [element]"], $this->summary($this->verify()));
+
+        $this->heading($component('<button formAction="https://example.com">{text}</button>'));
+        $this->assertSame(["$file 6:20 [prop]"], $this->summary($this->verify()));
+    }
+
+    public function test_the_source_rules_cannot_be_evaded(): void
+    {
+        $props = ['type' => 'object', 'additionalProperties' => false, 'required' => ['text'], 'properties' => ['text' => ['type' => 'string', 'description' => 'A text.']]];
+        $expected = [];
+
+        foreach (require base_path('tests/fixtures/blocks/evasions.php') as $name => $evasion) {
+            [$found, $jsx, $body, $head] = $evasion + ['', '', '', ''];
+            [$rule, $line] = explode(':', $found);
+            $type = 'site/evasion-'.count($expected);
+
+            $this->block($type, ['props' => $props], "$head\nexport default function Evasion({ text }: { text: string }) {\n    $body\n    return $jsx;\n}\n", [['name' => 'default', 'props' => ['text' => 'x']]]);
+            $expected[$name] = '~^'.preg_quote($this->path("$type/index.tsx"), '~')." $line:\\d+ \\[$rule\\]$~";
         }
+
+        $found = $this->summary($this->verify());
+
+        foreach ($expected as $name => $pattern) {
+            $this->assertNotSame([], preg_grep($pattern, $found), $name);
+        }
+    }
+
+    public function test_the_source_rules_leave_room_for_an_interactive_block(): void
+    {
+        $this->heading(<<<'TSX'
+            import { Check, X } from 'lucide-react';
+            import { useState } from 'react';
+            import type { ChangeEvent } from 'react';
+            import { Button } from '@/components/ui/button';
+            import { Dialog } from '@/components/ui/dialog';
+            import { own } from '@/lib/own';
+            import { safeUrl } from '@/lib/safe-url';
+            import { cn } from '@/lib/utils';
+
+            const icons = { 1: Check, 2: X, 3: X };
+            const lists = { 1: 'ul', 2: 'ol', 3: 'ol' } as const;
+
+            type Props = { text: string; level?: 1 | 2 | 3 };
+
+            export default function Heading({ text, level = 2 }: Props) {
+                const [value, setValue] = useState('');
+                const [open, setOpen] = useState(false);
+                const Icon = own(icons, level) ?? Check;
+                const List = own(lists, level) ?? 'ul';
+                const change = (event: ChangeEvent<HTMLInputElement>) => {
+                    setValue(event.currentTarget.value);
+                };
+
+                return (
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <input aria-label={text} value={value} onChange={change} ref={(input) => input?.focus()} />
+                        <List className={cn('p-4', open && 'font-bold')}>
+                            {Object.entries(lists).map(([key, tag]) => (
+                                <li key={key}>{tag}</li>
+                            ))}
+                        </List>
+                        <Button asChild>
+                            <a href={safeUrl(text) ?? `/search?q=${encodeURIComponent(text)}`}>
+                                <Icon aria-hidden="true" /> {text}
+                            </a>
+                        </Button>
+                    </Dialog>
+                );
+            }
+            TSX);
+
+        $this->assertSame([], $this->summary($this->verify(execute: true)));
+    }
+
+    public function test_without_node_the_source_rules_are_reported_as_missing(): void
+    {
+        $this->heading('export default function Heading() { return <script />; }');
+
+        // A project without the Node dependencies.
+        $verifier = new Verifier($this->directory);
+        $report = $verifier->verify($this->directory, execute: false);
+
+        $this->assertSame([], $report->violations);
+        $this->assertStringContainsString('Component source', implode($report->skipped));
+        $this->assertSame('tooling', $verifier->verify($this->directory)->violations[0]->rule);
     }
 
     public function test_source_rules_ignore_prose(): void

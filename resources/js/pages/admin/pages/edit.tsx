@@ -53,6 +53,10 @@ export default function Edit({ page, history, catalogue }: Props) {
     const moves = page?.published === true && form.data.path !== page.path;
 
     const save = () => {
+        if (form.processing) {
+            return;
+        }
+
         form.transform((data) => ({
             ...data,
             keep_redirect: moves && data.keep_redirect,
@@ -118,7 +122,13 @@ export default function Edit({ page, history, catalogue }: Props) {
                                         </a>
                                     </Button>
                                 )}
-                                <Button disabled={form.processing}>Save</Button>
+                                {/* Disabled, it would lose the focus. */}
+                                <Button
+                                    aria-disabled={form.processing}
+                                    className="aria-disabled:opacity-50"
+                                >
+                                    Save
+                                </Button>
                             </div>
                         </div>
 

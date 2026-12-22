@@ -68,7 +68,7 @@ class SavePage extends NarviTool
                 is_int($id) => ['required', 'integer:strict'],
                 default => [],
             },
-            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($page)],
+            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
             'title' => ['required', 'string', 'max:255', self::NO_NUL],
             'description' => ['nullable', 'string', self::NO_NUL],
             'share_image' => ['nullable', new LibraryImage],

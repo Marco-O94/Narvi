@@ -66,7 +66,7 @@ jobs:
         run: npm run build
 
       - name: Install the site
-        run: php artisan narvi:install --json --email=ci@example.com --name=CI --password=not-a-secret
+        run: echo not-a-secret | php artisan narvi:install --json --email=ci@example.com --name=CI --password-stdin
 
       - name: Verify blocks
         run: php artisan narvi:verify

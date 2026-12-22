@@ -83,7 +83,7 @@ class MakeBlock extends Command
         }
 
         $blocks = rtrim(Str::chopStart($directory, base_path().'/'), '/');
-        $root = str_starts_with($blocks, '/') ? $blocks : base_path($blocks);
+        $root = preg_match('~^(/|[a-z]:[\\\\/])~i', $blocks) === 1 ? $blocks : base_path($blocks);
         $name = Str::after($type, '/');
 
         if (! in_array($kind, ['primitive', 'composite'], true)) {
@@ -126,7 +126,7 @@ class MakeBlock extends Command
         ];
 
         if ($kind === 'primitive') {
-            // The suffix keeps the name clear of browser globals: narvi:verify refuses "WebSocket".
+            // The suffix keeps the name clear of the globals of JavaScript, such as "Object".
             $files[BlockLoader::COMPONENT] = sprintf(self::COMPONENT, Str::studly($name).'Block');
         }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { own } from '@/lib/own';
 
 const tones = {
     default: 'border bg-card text-card-foreground',
@@ -27,7 +28,7 @@ export default function Card({
 }: Props) {
     return (
         <div
-            className={`flex flex-col rounded-lg ${tones[tone]} ${paddings[padding]}`}
+            className={`flex flex-col rounded-lg ${own(tones, tone)} ${own(paddings, padding)}`}
         >
             {title && (
                 <h3 className="text-xl font-semibold text-balance wrap-break-word">

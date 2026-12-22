@@ -18,6 +18,15 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::post('pages/{page}/revisions/{restore}', [PageController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('pages.restore');
     });
 
+    Route::get('pages/trash', [PageController::class, 'trash'])->name('pages.trash');
+
+    // Up to 18 digits: a longer id does not fit the column.
+    Route::where(['trashed' => '[0-9]{1,18}'])->group(function () {
+        Route::post('pages/trash/{trashed}', [PageController::class, 'recover'])->name('pages.recover');
+        // The one thing about pages that nobody can undo.
+        Route::delete('pages/trash/{trashed}', [PageController::class, 'purge'])->middleware('can:administer')->name('pages.purge');
+    });
+
     Route::get('media', [MediaController::class, 'index'])->name('media.index');
     Route::get('media/library', [MediaController::class, 'library'])->name('media.library');
     Route::post('media', [MediaController::class, 'store'])->name('media.store');
@@ -37,6 +46,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
         Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
+        Route::post('site/redirects', [SiteController::class, 'storeRedirect'])->name('site.redirects.store');
         Route::delete('site/redirects/{redirect}', [SiteController::class, 'destroyRedirect'])->where('redirect', '[0-9]{1,18}')->name('site.redirects.destroy');
     });
 

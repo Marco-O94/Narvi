@@ -50,14 +50,14 @@ Then sign in at `http://localhost:8000/admin`. When something does not work, `ph
 Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, seventeen core blocks from headings to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
 [stored pages](docs/pages.md), the public site that shows them, the page editor of the admin panel,
 the [site settings, header and footer](docs/site.md),
-a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), [redirects](docs/pages.md#changing-the-path) from the old path of a page,
+a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, [modules](docs/modules.md) with a contact form as the first one, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens.
-Not built yet: an e-commerce module, OAuth for the MCP server, recovering a deleted page, redirects written by hand, caching public pages in a proxy or CDN.
+Not built yet: an e-commerce module, OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.

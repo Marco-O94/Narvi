@@ -108,14 +108,14 @@ class PagesTest extends TestCase
         $this->assertNotNull($page->published_at);
     }
 
-    public function test_a_page_is_deleted(): void
+    public function test_a_page_is_moved_to_the_trash(): void
     {
         $this->actingAs(User::factory()->create());
         $page = Page::factory()->create();
 
         $this->delete(route('admin.pages.destroy', $page), ['revision' => 1])->assertRedirect(route('admin.pages.index'));
 
-        $this->assertModelMissing($page);
+        $this->assertSoftDeleted($page);
     }
 
     public function test_a_page_is_published_and_unpublished(): void

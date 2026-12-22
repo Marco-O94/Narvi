@@ -4,33 +4,19 @@ namespace Narvi\Core\Blocks;
 
 use Illuminate\Filesystem\Filesystem;
 use stdClass;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
  * The single gate for blocks: every check a block must pass before it is used.
  *
- * Checks that read files run first. Checks that execute the components (types, render,
- * accessibility) run last, only on blocks that passed, and only when asked to.
+ * Checks that read files run first: the rules on the source of the components need Node, to parse them. Checks that
+ * execute the components (types, render, accessibility) run last, only on blocks that passed, and only when asked to.
  */
 final class Verifier
 {
-    /** Modules a component may import. Anything else is refused. */
-    private const string IMPORTED = '~(?|^\s*(?:import|export)\b[^;\'"]*?\bfrom\s*[\'"]([^\'"]+)[\'"]|^\s*import\s*[\'"]([^\'"]+)[\'"])~m';
-
-    private const string IMPORTS = '~^(react|react/jsx-runtime|lucide-react|clsx|class-variance-authority|@/components/ui/[\w-]+|@/lib/[\w-]+)$~';
-
-    /** shortcut: text matching, so not a sandbox; a determined author can hide these. Parse the code if untrusted primitives are ever built. */
-    private const array FORBIDDEN = [
-        '~dangerouslySetInnerHTML|\b(inner|outer)HTML\b|\binsertAdjacentHTML\b~' => 'Raw HTML bypasses escaping. Render text and elements instead.',
-        '~\beval\(|\bnew\s+Function\b~' => 'Running code from strings is not allowed.',
-        '~\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b~' => 'A block renders its props. It does not load data, and sends only a form, with BlockForm from "@/lib/block-form".',
-        '~<form\b|\bformAction\b|createElement\(\s*[\'"]form\b~' => 'Send data with BlockForm from "@/lib/block-form".',
-        '~<img\b|createElement\(\s*[\'"]img\b~' => 'Show an image with BlockImage from "@/lib/block-image", which loads it at the right size.',
-        // Whole tags only, so that no expression, spread or alias can choose where the data of visitors goes.
-        '~(?:import\s*\{\s*BlockForm\s*\}|</BlockForm\s*>|<BlockForm\s+action="/[\w-][\w./-]*"(?:\s+className=(?:"[^"]*"|(\{(?:[^{}]++|(?1))*+\})))?\s*>)(*SKIP)(*FAIL)|<?\bBlockForm\b[^>\n]*~' => 'Write BlockForm as <BlockForm action="/path"> or <BlockForm action="/path" className=...>, with the path of a route of this site as plain text: never a prop, an expression or another site.',
-        '~\bimport\(|\brequire\(~' => 'Import statically, at the top of the file. For a type, use "import type".',
-        '~\b(local|session)Storage\b|\bindexedDB\b|\bdocument\.cookie\b~' => 'A block does not read or write browser storage.',
-    ];
+    /** Parses the components with TypeScript, and never runs them. */
+    private const string SOURCE_RULES = 'resources/js/blocks/source-rules.mjs';
 
     public function __construct(
         private readonly string $project,
@@ -41,7 +27,7 @@ final class Verifier
 
     /**
      * @param  string  $directory  holds one directory per namespace, each holding one directory per block
-     * @param  bool  $execute  run the checks that execute component code (needs Node)
+     * @param  bool  $execute  run the checks that execute component code, which need Node. Without them, a server without Node leaves the source rules out too
      * @param  BlockRegistry|null  $current  check the directory as blocks to install at runtime next to these
      * @param  list<string>  $composites  more block directories to check with it: those that modules keep in their package
      */
@@ -102,11 +88,23 @@ final class Verifier
                     $this->checkReferences($registry, $definition),
                     fn (Violation $violation): bool => $violation->rule !== 'reference' || ! isset($directories[$violation->found]),
                 ),
-                ...$this->checkComponent($definition),
             ]));
         }
 
         $skipped = [];
+        $primitives = array_filter($definitions, fn (BlockDefinition $block): bool => $block->kind === 'primitive');
+
+        if ($primitives !== []) {
+            $missing = (new ExecutableFinder)->find('node') === null || ! is_dir($this->project.'/node_modules/typescript');
+
+            if ($missing && ! $execute) {
+                $skipped[] = 'Component source: it needs Node and the Node dependencies.';
+            } else {
+                array_push($violations, ...($missing
+                    ? [new Violation('package.json', '', 'tooling', 'Node or its dependencies are missing. Install Node, then run "npm install".')]
+                    : $this->checkSource($primitives, $directories)));
+            }
+        }
 
         if ($violations !== []) {
             $skipped[] = 'Types, render and accessibility: fix the violations above first.';
@@ -198,35 +196,32 @@ final class Verifier
     }
 
     /**
-     * Rules on a primitive's source, checked before anything runs it.
+     * Rules on the source of the primitives, checked before anything runs them.
      *
+     * @param  array<string, BlockDefinition>  $primitives
+     * @param  array<string, string>  $directories  relative block directory by type
      * @return list<Violation>
      */
-    private function checkComponent(BlockDefinition $block): array
+    private function checkSource(array $primitives, array $directories): array
     {
-        if ($block->kind !== 'primitive') {
-            return [];
+        $files = [];
+
+        foreach ($primitives as $type => $block) {
+            $files[$block->directory.'/'.BlockLoader::COMPONENT] = $directories[$type].'/'.BlockLoader::COMPONENT;
         }
 
-        // Comments are prose: what they mention is not what the code does.
-        $source = (string) preg_replace(['~/\*.*?\*/~s', '~(?<!:)//.*$~m'], '', (string) file_get_contents($block->directory.'/'.BlockLoader::COMPONENT));
-        $violations = [];
+        $process = $this->run(['node', $this->project.'/'.self::SOURCE_RULES, ...array_keys($files)]);
+        $found = $process?->isSuccessful() ? json_decode($process->getOutput()) : null;
 
-        preg_match_all(self::IMPORTED, $source, $imports);
-
-        foreach ($imports[1] as $module) {
-            if (preg_match(self::IMPORTS, $module) !== 1) {
-                $violations[] = new Violation(BlockLoader::COMPONENT, '', 'import', 'A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* and @/lib/*.', $module);
-            }
+        // No answer is not a pass.
+        if (! is_array($found)) {
+            return [new Violation(self::SOURCE_RULES, '', 'tooling', 'The components could not be parsed. '.mb_substr(trim((string) $process?->getErrorOutput()), -2000))];
         }
 
-        foreach (self::FORBIDDEN as $pattern => $message) {
-            if (preg_match($pattern, $source, $match) === 1) {
-                $violations[] = new Violation(BlockLoader::COMPONENT, '', 'forbidden', $message, $match[0]);
-            }
-        }
-
-        return $violations;
+        return array_values(array_map(
+            fn (stdClass $violation): Violation => new Violation($files[$violation->file], $violation->path, $violation->rule, $violation->message, $violation->found),
+            $found,
+        ));
     }
 
     /**
@@ -366,7 +361,7 @@ final class Verifier
         $registry = explode("\n", $this->files->get($work.'/registry.ts'));
         $violations = [];
 
-        foreach (explode("\n", $process->getOutput()) as $line) {
+        foreach (preg_split('~\R~', $process->getOutput()) ?: [] as $line) {
             if (preg_match('~^(.+?)\((\d+),\d+\): error TS\d+: (.*)$~', $line, $match) !== 1) {
                 // tsc explains an error on indented lines below it.
                 if ($violations !== [] && str_starts_with($line, ' ')) {
@@ -433,7 +428,7 @@ final class Verifier
         while ($process->isRunning()) {
             if (microtime(true) > $deadline) {
                 // The test runner's workers outlive it, and one stuck in a loop would spin forever.
-                // shortcut: relies on pgrep, so POSIX only; on Windows the workers are left to the runner.
+                // Symfony ends them itself on Windows, so this needs only pgrep.
                 $this->kill((int) $process->getPid());
                 $process->stop(0);
 
@@ -474,8 +469,8 @@ final class Verifier
     private function relative(string $path): string
     {
         $real = realpath($path) ?: $path;
-        $project = (realpath($this->project) ?: $this->project).'/';
+        $project = (realpath($this->project) ?: $this->project).DIRECTORY_SEPARATOR;
 
-        return str_starts_with($real, $project) ? substr($real, strlen($project)) : $path;
+        return str_starts_with($real, $project) ? str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen($project))) : $path;
     }
 }

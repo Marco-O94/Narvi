@@ -15,7 +15,7 @@ Laravel 13 on PHP 8.5, PostgreSQL, Inertia 3 with React 19 and Tailwind 4, built
 
 First run: `docker compose up -d --wait`, then `composer setup`. Its last step, `narvi:install`, asks for the first
 administrator. Without a terminal it cannot ask, so it fails there: finish with
-`php artisan narvi:install --json --email=... --name=... --password=...`.
+`php artisan narvi:install --json --email=... --name=... --password-stdin < <file with the password>`.
 
 | Command                               | What it does                                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -43,7 +43,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | Path                                                   | What it holds                                                                                                                                                                 |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/install.md`                                      | Installing, updating and diagnosing a site, caches, and server-side rendering                                                                                                 |
-| `docs/pages.md`                                        | What a page holds, how it is validated, its path, how it is published, its revisions and history. Read it before writing one                                                  |
+| `docs/pages.md`                                        | What a page holds, how it is validated, its path, its redirects, how it is published, its revisions and history, the trash. Read it before writing one                        |
 | `docs/site.md`                                         | What every page shares: name, description, language, share image, header and footer, and what search engines get                                                              |
 | `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
 | `docs/media.md`                                        | The media library: what is accepted, how it is stored and served, what is not built                                                                                           |
@@ -59,7 +59,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
 | `app/Listing.php`                                      | Search and pages of every list of the panel. The tools of the MCP server use `paginate()` of `NarviTool`                                                                      |
 | `app/MediaVariants.php`                                | Makes the smaller copies of an uploaded image. `Media::images()` gives them to a page, and `BlockImage` shows them                                                            |
-| `app/Models/Redirect.php`                              | The old paths of a page. `Page::save(['keep_redirect' => true])` makes one                                                                                                    |
+| `app/Models/Redirect.php`                              | The paths that lead to a page. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
 | `storage/app/blocks/`                                  | The composites installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
@@ -70,7 +70,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/Http/Controllers/Site/SearchEngineController.php` | `/sitemap.xml` and `/robots.txt`. The other tags are in `resources/views/app.blade.php`                                                                                       |
 | `app/Http/PanelErrorPage.php`                          | The error pages of the panel, in production only                                                                                                                              |
 | `routes/admin.php`                                     | The panel routes that manage content, under `/admin`                                                                                                                          |
-| `resources/js/blocks/`                                 | React renderer of a block tree, the components of the build, and the test that `narvi:verify` runs                                                                            |
+| `resources/js/blocks/`                                 | React renderer of a block tree, the components of the build, the source rules and the test that `narvi:verify` runs                                                           |
 | `app/Mcp/`, `routes/ai.php`                            | The MCP server and its tools. A tool for administrators implements `App\Mcp\Administration`                                                                                   |
 | `app/Installation/`                                    | The checks shared by `narvi:install`, `narvi:doctor` and the dashboard                                                                                                        |
 | `app/Console/Commands/`                                | The artisan commands                                                                                                                                                          |
@@ -96,8 +96,10 @@ Use the skills: [narvi-create-block](.claude/skills/narvi-create-block/SKILL.md)
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
 - Style choices are enums. A block never takes CSS classes as data.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
-  `BlockForm` from `@/lib/block-form`, and shows an image only with `BlockImage` from `@/lib/block-image`. It imports
-  only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
+  `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address
+  of a link through `safeUrl` from `@/lib/safe-url`. It reads a constant object by a prop with `own(sizes, size)` from
+  `@/lib/own`, never `sizes[size]`. `narvi:verify` parses the source and refuses what is not on its lists:
+  see "Source rules" in [docs/blocks.md](docs/blocks.md#source-rules).
 
 [docs/blocks.md](docs/blocks.md) has the rest.
 

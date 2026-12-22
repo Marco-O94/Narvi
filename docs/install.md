@@ -19,8 +19,14 @@ There is no front end to deploy on its own. For a machine to develop on, start f
 - HTTPS, if agents connect with [access tokens](mcp.md#over-http): a token sent over plain HTTP can be read and used by
   others. It is also what keeps passwords and sessions safe on a public site.
 
-No queue worker is needed. A scheduled task is optional: `php artisan schedule:run` every minute, from cron, removes
-expired access tokens from the lists a day after they expire. They are refused in any case.
+No queue worker is needed. Run `php artisan schedule:run` every minute from cron, as the user that runs PHP for the web server:
+
+```text
+* * * * * cd /path/to/narvi && php artisan schedule:run > /dev/null 2>&1
+```
+
+Once a day it removes for good the pages that have been in the [trash](pages.md#the-trash) for 30 days, and from the lists the access tokens that
+expired. Without it the site works, but the trash is never emptied. Expired tokens are refused in any case.
 
 ## Install
 
@@ -46,8 +52,14 @@ later by the site.
     ```
 
 6. Point the web server at `public/`, with every path that is not a file sent to `public/index.php`. For nginx and PHP-FPM,
-   use the [example of Laravel](https://laravel.com/docs/deployment#nginx). `public/.htaccess` does it for Apache.
+   use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the two changes below. `public/.htaccess` does it for
+   Apache, which needs `mod_rewrite`, and `mod_headers` for the headers that keep other sites from framing the panel.
 7. Open `/admin` and sign in. The dashboard lists what is left to set up.
+
+In the nginx example:
+
+- Delete the line `location = /robots.txt { ... }`. Narvi writes that file itself, and with the line it answers 404, so search engines ignore it.
+- Add `client_max_body_size 12m;` to the `server` block. Without it nginx refuses an [image](media.md#setup) over 1 MB. A proxy in front needs it too.
 
 ### `narvi:install`
 
@@ -55,23 +67,29 @@ It checks the server, generates `APP_KEY` when there is none, runs the migration
 files and creates the first administrator, already verified and approved. Run it again at any time: it repairs what is
 missing and leaves the rest. When there is an administrator it creates no account, whatever the options say.
 
-| Option                               | What it does                                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `--email=`, `--name=`, `--password=` | The first administrator. In a terminal, the command asks for those you leave out                            |
-| `--site-name=`                       | Sets the [name of the site](site.md)                                                                        |
-| `--close-registration`               | Stops new people from creating an account. An administrator changes it back at `/settings/users`            |
-| `--starter`                          | Creates the [starter site](#narvistarter), when the site has no pages. In a terminal, the command offers it |
-| `--json`                             | Prints the report as JSON and never asks                                                                    |
-| `--no-interaction`                   | Never asks                                                                                                  |
+| Option                 | What it does                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--email=`, `--name=`  | The first administrator. In a terminal, the command asks for those you leave out                            |
+| `--password-stdin`     | Reads the password of the administrator from the standard input. Prefer it to `--password`                  |
+| `--password=`          | The same password, visible to others: see below                                                             |
+| `--site-name=`         | Sets the [name of the site](site.md)                                                                        |
+| `--close-registration` | Stops new people from creating an account. An administrator changes it back at `/settings/users`            |
+| `--starter`            | Creates the [starter site](#narvistarter), when the site has no pages. In a terminal, the command offers it |
+| `--json`               | Prints the report as JSON and never asks                                                                    |
+| `--no-interaction`     | Never asks                                                                                                  |
 
 An agent runs:
 
 ```sh
-php artisan narvi:install --json --email=ada@example.com --name=Ada --password='...' --site-name='My site' --close-registration --starter
+php artisan narvi:install --json --email=ada@example.com --name=Ada --password-stdin --site-name='My site' --close-registration --starter < /path/to/password
 ```
 
-The command never prints the password, but a password given as an option stays in the history of the shell, and other
-users of the server can see it while the command runs. A person should leave it out and type it when asked.
+The file holds only the password, and the end of its last line does not count. From a variable of a deploy script:
+`printf '%s' "$ADMIN_PASSWORD" | php artisan narvi:install --json --password-stdin ...`.
+
+The command never prints the password. Given with `--password=` it stays in the history of the shell, and other users of the server can see it
+in the list of processes while the command runs: use that only for a site that nobody else reaches. A person in a
+terminal leaves both out and types it when asked. No other command takes a secret.
 
 In production a password needs 12 characters, with uppercase and lowercase letters, a number and a symbol, and must not be
 in a known leak.
@@ -157,24 +175,54 @@ The variables of `.env` that matter. Leave the others as they are in `.env.examp
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The PostgreSQL database                                                                                                                                       |
 | `SESSION_SECURE_COOKIE`                                           | `true` when the site uses HTTPS                                                                                                                               |
 | `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password                                                      |
+| `TRUSTED_PROXIES`                                                 | The proxies in front of the site: see [Behind a proxy](#behind-a-proxy). Empty by default: nobody is trusted                                                  |
 | `INERTIA_SSR_ENABLED`                                             | `true` for [server-side rendering](#server-side-rendering). Off by default                                                                                    |
 
 If you run `php artisan optimize` or `config:cache`, run it again after every change to `.env`. See [Caches](#caches).
 
-PHP must also accept large enough uploads: see [Media library](media.md#setup).
+PHP and the web server must also accept large enough uploads: see [Media library](media.md#setup).
+
+### Behind a proxy
+
+When a proxy, a load balancer or a CDN receives HTTPS and passes plain HTTP to PHP, only its `X-Forwarded-*` headers say that the visitor uses HTTPS,
+which host they asked for and from which address. Narvi believes them only from the addresses in `TRUSTED_PROXIES`:
+
+```ini
+TRUSTED_PROXIES=10.0.0.5,10.1.0.0/16
+```
+
+- List addresses and ranges, separated by commas. `*` trusts whoever connects: use it only when nothing but the proxy can reach PHP.
+- **The proxy must set `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` itself**, and remove `X-Forwarded-Prefix` and `X-Forwarded-Port` if it does not set
+  them. Many proxies pass on what the visitor sent, and Narvi would believe it. In nginx:
+
+    ```nginx
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    ```
+
+- Without it links and assets start with `http://`, cookies are not marked secure unless `SESSION_SECURE_COOKIE` is `true`, the history of the panel is not
+  [encrypted](#error-pages), and all visitors share the address of the proxy, so one of them can use up the limits on signing in and on the contact form for everybody.
+- From any other address the headers are ignored, so a visitor cannot escape those limits.
+
+The addresses given to search engines and social networks, and the links in the emails that reset a password and verify an address, come from `APP_URL` and never from the request. The limit of `/mcp`
+counts calls by user. On Laravel Cloud, Forge domains and Vapor the framework trusts their proxy when the variable is empty.
 
 ## Update
 
 Back up the database, `.env` and `storage/app/` first.
 
 ```sh
-php artisan down --render="errors::503"
+php artisan down --render="errors::503" --retry=60
+php artisan optimize:clear     # before the build, which reads the routes
 git pull
 composer install --no-dev
 npm ci && npm run build        # or copy the public/build of this version
 php artisan migrate --force
 php artisan narvi:media:variants   # as the user of the web server
-php artisan optimize:clear
 php artisan optimize           # optional, see Caches
 php artisan narvi:doctor
 php artisan up
@@ -185,7 +233,7 @@ php artisan up
 `narvi:media:variants` makes the [smaller copies](media.md#smaller-copies) of the images uploaded before they existed. It does nothing when
 none is missing.
 
-When PHP does not look for changed files (`opcache.validate_timestamps=0`), reload PHP-FPM before `optimize:clear`.
+When PHP does not look for changed files (`opcache.validate_timestamps=0`), reload PHP-FPM before `up`.
 
 When the update changes a [module](modules.md) installed from outside this repository, run `php artisan narvi:modules:publish` before the build.
 
@@ -198,15 +246,15 @@ shows the message, the code or the path of a file: those are in `storage/logs`. 
 When a save fails, the panel says so in a notice and what was typed stays on the page. So it does when the session has ended: sign in again in another tab, then save.
 
 Over HTTPS the browser keeps the visited panel pages encrypted, and signing out makes them unreadable, so the Back button shows none of them. Over plain HTTP it cannot.
-Behind a proxy that ends TLS, Laravel must [trust the proxy](https://laravel.com/docs/requests#configuring-trusted-proxies) to know that the address is HTTPS.
+[Behind a proxy](#behind-a-proxy) that ends TLS, set `TRUSTED_PROXIES`, or Narvi does not know that the address is HTTPS.
 
 Visitors of the public site get [a page of the site](site.md#addresses-without-a-page) for an unknown address, and the page of Laravel for a failure of the server.
 
 ## Caches
 
 - **`php artisan optimize`** is the command of Laravel. It caches the configuration, the routes, the events and the views, which
-  saves a few milliseconds on each request. Run it on each deploy, after `optimize:clear`, or not at all: a cached configuration
-  ignores `.env`, and cached routes hide those of a new version.
+  saves a few milliseconds on each request. Run it on each deploy, or not at all: a cached configuration
+  ignores `.env`, and cached routes hide those of a new version, also from the build. So run `optimize:clear` before the build.
 - **The blocks** need no command. The first request checks every block and keeps the result in the cache of the application
   (`CACHE_STORE`, by default the database). Each request compares the content of the files, and of the code that checks them,
   with what was cached. So a deploy, an edited file and a block installed or removed at runtime are seen at once, by every
@@ -234,7 +282,7 @@ the page as JSON. The browser needs JavaScript to show the blocks, and so does a
 2. Set `INERTIA_SSR_ENABLED=true` in `.env`.
 3. Keep `php artisan inertia:start-ssr` running with a process manager such as systemd or Supervisor. It listens on
    `127.0.0.1:13714`, and nothing outside the server should reach that port. Two sites on one server cannot share it: give
-   one another port, in `ssr.url` of `config/inertia.php` and in `inertia({ ssr: { port: 13715 } })` of `vite.config.ts`.
+   one another port, in `ssr.url` of `config/inertia.php` and in `inertia({ ssr: { host: '127.0.0.1', port: 13715 } })` of `vite.config.ts`.
 4. Check it with `php artisan inertia:check-ssr`.
 
 After each build, restart it: `php artisan inertia:stop-ssr` stops it, and the process manager starts it again.
@@ -244,6 +292,18 @@ After each build, restart it: `php artisan inertia:stop-ssr` stops it, and the p
 first (`ssr.timeout` in `config/inertia.php`).
 
 To turn it off, set `INERTIA_SSR_ENABLED=false` and stop the process.
+
+## Windows
+
+Narvi was never run on Windows, neither as a server nor to develop. Use Linux or macOS. WSL 2, with the checkout inside its Linux file system, should
+behave like Linux, and is untested too.
+From reading the code, expect at least this:
+
+- PowerShell has no `<`: give the password with a pipe, `Get-Content password.txt | php artisan narvi:install --password-stdin ...`.
+- Installing or replacing a block can fail while another PHP process has one of its files open. The change is then undone.
+- The viewer of the log that `composer dev` starts needs `pcntl`, which Windows does not have.
+- Tests that use symbolic links, file permissions, `/dev/null` or `pgrep` fail or prove nothing.
+- Whether `narvi:verify` can start `tsc` and `vp` and load the components is not known.
 
 ## Troubleshooting
 
@@ -271,8 +331,13 @@ By the name of the check that failed in `narvi:doctor`:
 When every check passes:
 
 - **Error 500**: read `storage/logs/laravel.log`.
+- **Every write over `/mcp` is refused because the audit log cannot be written**: give `storage/logs` and its files to the user of the web server, and check
+  that the disk is not full. See [Audit log](mcp.md#audit-log).
+- **Error 502 behind nginx, and its log says `upstream sent too big header`**: raise `proxy_buffer_size`, or `fastcgi_buffer_size` when nginx talks to
+  PHP-FPM itself, to `16k`, and the `_buffers` next to it.
+- **An upload answers 413**: the file is over `client_max_body_size` of nginx, in the server or in a proxy, or over `post_max_size` of PHP.
 - **`/mcp` answers 401 to a valid token**: its user is no longer approved or verified, or the web server does not pass the
   `Authorization` header to PHP. `public/.htaccess` does it for Apache.
 - **The page is blank and the browser asks for another port, such as 5173**: delete `public/hot`, left by the development server.
-- **Links and assets start with `http://` on an HTTPS site**: a proxy in front of the server ends TLS, and Narvi does not
-  trust proxies yet. End TLS on the web server that runs PHP.
+- **Links and assets start with `http://` on an HTTPS site**: a proxy in front of the server ends TLS. Set
+  `TRUSTED_PROXIES`: see [Behind a proxy](#behind-a-proxy).

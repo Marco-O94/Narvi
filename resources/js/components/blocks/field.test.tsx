@@ -134,6 +134,18 @@ test('a list shows its default and can be emptied', () => {
     expect(editor.value()).toEqual({ tags: [] });
 });
 
+test('removing the last item of a list moves the focus to the button that adds one', () => {
+    const editor = edit(
+        { tags: { type: 'array', items: { type: 'string' }, maxItems: 1 } },
+        { tags: ['one'] },
+    );
+    document.body.append(editor.container);
+
+    editor.click('Remove Tags 1');
+    expect(document.activeElement?.textContent).toBe(' Add item');
+    editor.container.remove();
+});
+
 const image: Record<string, PropSchema> = {
     src: { type: 'string', format: 'image' },
     alt: { type: 'string' },

@@ -219,7 +219,9 @@ every approved user.
 
 - No email is sent when a message arrives.
 - The error messages are in the language of the application, `APP_LOCALE`, and not of the site.
-- Narvi does not trust proxies, so behind one all the visitors share one address, and the limit.
+- [Behind a proxy](install.md#behind-a-proxy) that is not in `TRUSTED_PROXIES`, all the visitors share one address, and the limit.
+- The form needs JavaScript. With [server-side rendering](install.md#server-side-rendering) a visitor without it can send a message, but sees no
+  confirmation and no error.
 
 ## Planned: e-commerce
 

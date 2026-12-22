@@ -158,7 +158,7 @@ Each one says where and why:
 }
 ```
 
-`path` is a JSON Pointer inside `file`.
+`path` is a JSON Pointer inside `file`. For the [source rules](#source-rules) it is `line:column` in `index.tsx`.
 
 ## Slots
 
@@ -197,20 +197,19 @@ It exits with 1 when a block is not valid. The JSON report is
 `{ "ok", "blocks", "violations", "skipped" }`, and each violation has the shape described above,
 with `file` relative to the project.
 
-Checks that only read files run first, on every block:
+Checks that only read files run first, on every block. The source rules parse `index.tsx`, so they need Node, but no build:
 
-| Rule               | Meaning                                                                                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| the contract rules | Everything in this document, per block.                                                                                                                                                                                                                                        |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                                                                                                                 |
-| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                                                                                                                  |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                                                                                                                   |
-| `version`          | An instance names a version other than the installed one.                                                                                                                                                                                                                      |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                                                                                                                                         |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                                                                                                                             |
-| `import`           | A component imports something other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*`, `@/lib/*`.                                                                                                                                          |
-| `forbidden`        | A component uses raw HTML, `eval`, network calls, a `<form>` of its own, a `BlockForm` whose `action` is not a plain path of the site, an `<img>` of its own, dynamic imports or browser storage. See [Sending data](#sending-data) and [Showing an image](#showing-an-image). |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                                                                                                                           |
+| Rule               | Meaning                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the contract rules | Everything in this document, per block.                                                                                                                 |
+| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                          |
+| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                           |
+| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                            |
+| `version`          | An instance names a version other than the installed one.                                                                                               |
+| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                  |
+| `cycle`            | A composite contains itself, directly or through other composites.                                                                                      |
+| the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`. |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                    |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -227,7 +226,10 @@ Checks that run the components come last, only when everything above passed, and
 Rules about an element's parent (a list item must be in a list) are not applied to the outermost
 element of a block: its own fixture renders it alone. They apply when it is rendered inside a parent.
 
-`--no-execute` skips them. A block installed at runtime is checked the same way: nothing in it is ever run.
+`--no-execute` skips `types`, `render` and `a11y`, so nothing in a block is run. Every other rule still applies. Where Node or its
+dependencies are missing, the source rules cannot run either: with `--no-execute` the report then lists "Component source"
+in `skipped` and the checks on the JSON files are made, and without it the report holds a `tooling` violation. A block
+installed at runtime is checked like `--no-execute`, and never needs Node: it is a composite, with no source.
 
 A component receives its props, plus `children` when the block accepts child blocks:
 
@@ -242,6 +244,63 @@ export default function Heading({ text, level = 2 }: Props) {
     return <Tag>{text}</Tag>;
 }
 ```
+
+## Source rules
+
+`resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
+component may use, and refuses the rest:
+
+| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `own` and `safeUrl` of their modules in `@/lib/`. With `import type`, any type of these modules                           |
+| `syntax`  | Functions, constants, conditions, loops and JSX. No `import()`, classes, `this`, `async` or `declare`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                                                                                       |
+| `global`  | `Array`, `Boolean`, `Date`, `Error`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                        |
+| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
+| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                            |
+| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `BlockForm` is written as in [Sending data](#sending-data)                              |
+| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second                                                                                                                                                                                                                                 |
+
+`safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
+Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong.
+
+```tsx
+import { safeUrl } from '@/lib/safe-url';
+
+<a href={safeUrl(href)}>{label}</a>;
+```
+
+`BlockImage` takes any address, because an image never runs code. `core/video` writes the site of each player in the code, and
+adds only the id of the video.
+
+`own`, from `@/lib/own`, returns the property that the object itself holds, and `undefined` for any other name. `sizes[size]` would
+give for a name such as `constructor` what every object inherits, and the type of a prop does not stop such a value when the
+component runs. The rules check every value of the object as if it was the one chosen. Handle `undefined` before reading from the result
+or using it as a tag:
+
+```tsx
+import { own } from '@/lib/own';
+
+const tags = { ordered: 'ol', unordered: 'ul' } as const;
+
+const Tag = own(tags, style) ?? 'ul';
+```
+
+What the rules follow is what is written in the file: constants, choices between them, constant objects, and functions with one
+expression. When they cannot tell where a tag, a handler, an address or a spread comes from, they refuse it.
+
+### What this does not guarantee
+
+This is static analysis of code that enters through the repository. **It is not a sandbox**: once built, a component runs with the
+same rights as the rest of the page. The rules were tested against the evasions in `tests/fixtures/blocks/evasions.php`, and one
+that nobody thought of may exist. A primitive still needs a reviewer, who must look at:
+
+- every change outside `index.tsx`: the rules trust `@/components/ui/*`, `@/lib/*`, the npm packages, and the rules themselves;
+- the sites written in the code, above all of an `<iframe>`, which can show and track anything, and the `action` of a `BlockForm`
+  with the route behind it;
+- CSS: `className` and `style` can load a file from another site with `url(...)`, cover the page, or hide text;
+- the `pattern` of the props that hold addresses: `safeUrl` and `BlockImage` accept every `https://` site;
+- what the block says and asks for: a field for a password passes every rule;
+- code that never ends or is slow after a click: only the first render is run.
 
 ## Showing an image
 
@@ -296,10 +355,11 @@ import { BlockForm } from '@/lib/block-form';
 - `errors` holds the first message of the server for each field it refused, and `sent` says that the last try was accepted.
 - `action` is a path of this site, written in the component. Never take it from a prop: whoever edits a page would choose
   where the data of visitors goes. `narvi:verify` accepts only the form above: `action` first, as plain text that starts with
-  one `/`, then `className` if there is one, and no other attribute, spread or alias.
+  one `/`, and no spread.
 - The route belongs to a [module](modules.md), or to the site. It is public: it must validate every field, limit the rate
   with `throttle`, and answer with `back()`. `modules/contact/src/MessageController.php` is an example.
-- `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>` and `formAction`.
+- `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>`, `formAction`, and `BlockForm` used
+  other than as a tag.
 - In the previews of the admin panel a form sends nothing.
 
 ## Limits of the checks
@@ -311,7 +371,7 @@ import { BlockForm } from '@/lib/block-form';
   visitor asks for it, as `core/video` does, which also keeps the other site from tracking everyone. What appears after a click
   is not checked: test it in `resources/js/blocks/`, as `video.test.tsx` does.
 - The checks that run components need a POSIX system.
-- The source rules match text. They catch mistakes, not a determined author: code still needs review.
+- The source rules are not a sandbox: see [What this does not guarantee](#what-this-does-not-guarantee).
 
 ## Installing blocks at runtime
 
@@ -333,14 +393,14 @@ both be able to write there. Pages, the editor and the validator see it at the n
 The candidate is checked together with the blocks already there, with the rules of `narvi:verify --no-execute`. These
 rules are added:
 
-| Rule        | Meaning                                                                                                                       |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The block is not a composite.                                                                                                 |
-| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.       |
-| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                               |
-| `pattern`   | The type is not `namespace/name`.                                                                                             |
-| `in_use`    | On removal only: a stored page, drafts included, the header or footer of the site, or another block uses it. `path` is where. |
-| `exists`    | On removal only: no block of that type was installed at runtime.                                                              |
+| Rule        | Meaning                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | The block is not a composite.                                                                                                                   |
+| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.                         |
+| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                 |
+| `pattern`   | The type is not `namespace/name`.                                                                                                               |
+| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where. |
+| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                |
 
 `file` is `<namespace>/<name>/block.json` or `fixtures.json`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
 `header` or `footer` for those of the site.

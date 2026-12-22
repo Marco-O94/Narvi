@@ -11,6 +11,7 @@ are not shown, and the Media page and the picker say so.
 
 - PHP must accept the files: raise `upload_max_filesize` (2 MB by default) and `post_max_size` (8 MB by default) to
   more than 10 MB. The Media page shows the limit in force.
+- The web server must accept them too: nginx refuses more than 1 MB until `client_max_body_size` says otherwise, and the Media page cannot know it.
 - Include `storage/app/public/` in the backups, and share it between the servers of the site.
 - The web server must send the right `Content-Type` for each extension, `image/avif` included. Send
   `X-Content-Type-Options: nosniff` too.
@@ -33,7 +34,7 @@ The file is kept exactly as it was uploaded, and served so at its address:
 ## Smaller copies
 
 A page does not make visitors download the original. Each upload also gets copies in WebP, 480, 960 and 1600 pixels wide,
-next to it as `<file>-<width>.webp`, and the browser takes the one that fits. `App\MediaVariants` makes them, with the GD
+next to it as `<file>-<width>.webp`, and the browser takes the one that fits. The Media page and the picker show the smallest. `App\MediaVariants` makes them, with the GD
 extension of PHP, or with Imagick for the types that GD cannot read.
 
 - A copy is never wider than the image. One between 480 and 1600 pixels wide also gets a copy at its own width, and one of
@@ -47,8 +48,10 @@ extension of PHP, or with Imagick for the types that GD cannot read.
 - Pages and blocks hold only the address of the original. See [Showing an image](blocks.md#showing-an-image).
 
 The size in the header is checked before anything is decoded: over 8192 pixels on a side the image is refused. They are made
-during the upload: about 0.3 seconds for a photo of 12 megapixels and 0.6 for the largest image on a recent laptop, up to 4
-with Imagick. For a large image GD may raise `memory_limit` for that request, up to about 420 MB. If the server does not allow it, the
+once the upload is answered, by the same PHP process, so no queue worker is needed: about 0.3 seconds for a photo of 12 megapixels and 0.6 for the largest image on a
+recent laptop, up to 4 with Imagick. Until then a page shows the original. With PHP-FPM and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
+and nothing else changes. A process killed in the middle leaves the image without copies: `narvi:media:variants` makes them.
+For a large image GD may raise `memory_limit` for that process, up to about 420 MB. If the server does not allow it, the
 image gets no copies.
 
 ```sh
@@ -73,7 +76,7 @@ the block when the block has none. Changing it later does not change the pages.
 
 ## Deleting
 
-An image is not deleted while a stored page, drafts included, the header, footer or share image of the site, or the tree or an example of a block uses its file. The answer
+An image is not deleted while a stored page, drafts and the [trash](pages.md#the-trash) included, the header, footer or share image of the site, or the tree or an example of a block uses its file. The answer
 names each of them. Deleting is final, and
 removes the smaller copies too.
 
@@ -83,7 +86,6 @@ The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](m
 
 ## Not built yet
 
-- Thumbnails in the panel: the Media page, the picker and the previews load the original files.
+- Smaller copies in the previews of the page editor, which load the original files.
 - Removing the metadata of the original.
-- Making the smaller copies in a queue.
 - Files other than images, and folders.

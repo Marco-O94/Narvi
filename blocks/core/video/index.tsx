@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react';
 import { useState } from 'react';
+import { own } from '@/lib/own';
 
 // Each with the version of its player that tracks visitors least.
 const providers = {
@@ -23,7 +24,13 @@ type Props = {
 
 export default function Video({ provider, videoId, title }: Props) {
     const [playing, setPlaying] = useState(false);
-    const { name, player } = providers[provider];
+    const chosen = own(providers, provider);
+
+    if (!chosen) {
+        return null;
+    }
+
+    const { name, player } = chosen;
 
     // The provider learns nothing about a visitor who does not play the video.
     if (!playing) {

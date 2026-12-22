@@ -4,7 +4,7 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 
 | Field          | Type                | Meaning                                                                                                                                                                                         |
 | -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`         | string, unique      | Where the page is. `/` is the home page. See [Paths](#paths)                                                                                                                                    |
+| `path`         | string, unique      | Where the page is. `/` is the home page. Unique outside the [trash](#the-trash). See [Paths](#paths)                                                                                            |
 | `title`        | string, 255 at most | Shown in the browser tab, before the name of the site. It does not print a heading                                                                                                              |
 | `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                   |
 | `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                    |
@@ -12,6 +12,7 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 | `noindex`      | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                       |
 | `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                               |
 | `revision`     | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                            |
+| `deleted_at`   | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                   |
 
 ## Blocks
 
@@ -101,7 +102,7 @@ A path that the application already answers, such as `/login`, or that is a file
 `/build`, is refused, and so are `/storage` and everything under it. `App\Rules\PagePath` checks all of this. It does not check that the path is free among the pages:
 
 ```php
-'path' => ['required', new PagePath, Rule::unique('pages')->ignore($page)],
+'path' => ['required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
 ```
 
 Pages are served by the fallback route, so an application route always wins. A route added later hides a page that
@@ -112,10 +113,15 @@ was already at its path.
 When the path of a published page changes, its old address can send visitors to the new one, with a permanent redirect (301) that keeps the query string. In the
 panel the box under the path is checked, and an agent asks for it with `keep_redirect`. Without it the old path answers 404. In code: `$page->save(['keep_redirect' => true])`.
 
+### Redirects
+
 - A redirect, model `App\Models\Redirect`, stores the page and not an address. So it never leaves the site, never leads to another redirect, and
-  follows the page when it moves again. It goes with the page when that is deleted.
+  follows the page when it moves again. While the page is in [the trash](#the-trash) it answers 404 and is not listed, and it goes when the page is removed for good.
 - A page or a route always wins. Publishing a page at the old path deletes the redirect, and so does moving the page back.
 - While its page is a draft the redirect answers 404.
+- An administrator also writes one by hand at `/admin/site`, and an agent with `add_redirect`: from a path to the path of a page. The first must be one that a page could
+  take, with no page, drafts included, no route and no other redirect there. The second must be that of a page: not an address, a route or another redirect. In code: check with
+  `Redirect::rules()`, then call `Redirect::add()`.
 - Administrators see and delete them at `/admin/site`. Browsers ask again each time, so a redirect that is deleted or changes takes effect at once.
 
 ## Publishing
@@ -148,7 +154,7 @@ RevisionConflict::check('page', $request->integer('revision'), $page->revision);
 $page->update($values);
 ```
 
-`Page::save()` and `Page::delete()` lock the row and compare the revision again, so of two writers that read the same page only the
+`Page::save()`, `delete()`, `restore()` and `forceDelete()` lock the row and compare the revision again, so of two writers that read the same page only the
 first one writes. They also keep the history. Never write to the table with a query: that skips both.
 
 **History.** Each change stores the state before it, with who made the change (the user and, over HTTP MCP, the name of the access
@@ -160,7 +166,20 @@ publish or unpublish the page. It is a new change, with its own entry, so it can
 [publishing](#publishing), and is refused with the violations when a block it uses was removed or its path is taken.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
 
-Deleting a page deletes its history.
+## The trash
+
+Deleting a page, in the panel or with `delete_page`, moves it to the trash, at `/admin/pages/trash`. It is a change like the others: it carries the revision, adds one to it and stays in the history.
+
+- **Nobody sees it**: its path and the redirects to it answer 404, and it is in no list, count or sitemap.
+- **Its path is free** for a new page or a redirect.
+- **Its images are not**: the [media library](media.md) does not delete an image that a page of the trash uses, because the page may come back. The blocks are free: one that only the trash uses can be
+  removed or replaced.
+- **Restoring** brings it back with its history, public or draft as it was, and with the redirects to it whose path nothing took. It goes through the checks of [publishing](#publishing): when another page
+  or a route has its path, or a block is no longer valid, it is refused with the violations and stays in the trash. Any user who edits pages can do it.
+- **Removing it for good**, with its history and its redirects, is for administrators only, in the panel and [over MCP](mcp.md#scopes).
+- **After 30 days** it is removed for good, by a [scheduled task](install.md#requirements): `php artisan model:prune --model='App\Models\Page'`.
+
+In code: `$page->delete()`, `$page->restore()` after `publicationViolations()`, `$page->forceDelete()`. `Page::query()` leaves the trash out, and `Page::onlyTrashed()` reads it.
 
 ## Editing pages in the admin panel
 
@@ -191,6 +210,5 @@ path of the violation, such as `blocks/0/props/level`.
 
 ## Not built yet
 
-- A redirect from the current path when restoring an old state changes it, or one written by hand.
-- Recovering a deleted page.
+- A redirect from the current path when restoring an old state changes it: [write it by hand](#redirects).
 - Seeing the content of an old state, or what differs from the current one, before restoring it.

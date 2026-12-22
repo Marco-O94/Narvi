@@ -10,8 +10,8 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
 - **Over HTTP**, when you only have the address: `https://<site>/mcp` with an access token, which the user creates in the
-  admin panel, under Settings, Tokens. The scope `read` only reads and validates, `write` also saves, publishes and deletes
-  pages, and `admin` also changes the header, the footer, the settings and the blocks. Never write the token in a file that
+  admin panel, under Settings, Tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
+  pages, and `admin` also changes the header, the footer, the settings, the blocks and the redirects. Never write the token in a file that
   is committed, in a page or in your answers.
 
 **Do not write to the
@@ -125,8 +125,16 @@ Never send your old content with a newer number: that deletes the work of someon
 
 ## Delete a page
 
-Deleting is final, and the history goes too. Call `delete_page` with the `revision` of the page and `dry_run: true`, check that the result names the page the user means, then
+`delete_page` moves the page to the trash, and its path is free for another. After 30 days it is gone for good. Call it with the `revision` of the page and `dry_run: true`, check that the result names the page the user means, then
 call it again without `dry_run`. To only hide a page, call `publish_page` with `published: false`.
+
+To bring one back, find it with `list_deleted_pages` and call `restore_deleted_page` with its `id`, its `revision` and `dry_run: true`, then without. A page whose `status` is
+`published` is public again at once. If another page has its path, ask the user which of the two should have it. Call `purge_deleted_page` only when the user asks for that page to be gone for good.
+
+## Redirect a path
+
+To send the visitors of an address that no longer exists to a page, call `add_redirect` with `path` and `target`, the path of a page of the site. It needs the scope `admin`. `list_redirects` shows them and `delete_redirect`
+removes one. For a page that you move, use `keep_redirect` instead.
 
 ## Read violations
 
@@ -149,23 +157,23 @@ A refused call changes nothing and returns `"ok": false` with a list:
   block.
 - `found` is the value there, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
-| Rule                  | What to do                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reference`           | The block is not installed. Pick one from `list_blocks`                                                                                                 |
-| `version`             | Use the version from `list_blocks`                                                                                                                      |
-| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                        |
-| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                    |
-| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                        |
-| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                     |
-| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                |
-| `exists`              | No page has that `id` or `path`: call `list_pages`. For `/restore`, call the tool that lists the revisions                                              |
-| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                   |
-| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                |
-| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                      |
-| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                 |
-| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/` can be written                                       |
-| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                      |
-| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_` |
+| Rule                  | What to do                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reference`           | The block is not installed. Pick one from `list_blocks`                                                                                                  |
+| `version`             | Use the version from `list_blocks`                                                                                                                       |
+| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                         |
+| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                     |
+| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                         |
+| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                      |
+| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                 |
+| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions |
+| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                    |
+| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                 |
+| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                       |
+| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                  |
+| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                   |
+| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                       |
+| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`  |
 
 Fix all of them, then validate again: fixing one can reveal another. If no installed block can show what the user
 wants, say so. A group of

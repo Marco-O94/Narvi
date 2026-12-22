@@ -69,9 +69,10 @@ abstract class NarviTool extends Tool
 
     /**
      * @param  array<string, mixed>  $rules  one entry per argument the tool accepts
+     * @param  array<string, string>  $messages
      * @return list<Violation> with "arguments" as the file
      */
-    protected function check(Request $request, array $rules): array
+    protected function check(Request $request, array $rules, array $messages = []): array
     {
         $violations = [];
 
@@ -82,7 +83,7 @@ abstract class NarviTool extends Tool
                 : 'Unknown argument. Accepted: '.implode(', ', array_keys($rules)).'.');
         }
 
-        $errors = Validator::make($request->all(), $rules)->errors();
+        $errors = Validator::make($request->all(), $rules, $messages)->errors();
 
         // Laravel skips most rules on a blank string, so "" would pass as a boolean or as an id.
         foreach (array_intersect_key($request->all(), $rules) as $name => $value) {
@@ -141,6 +142,13 @@ abstract class NarviTool extends Tool
     {
         return $this->refuse([
             new Violation('arguments', "/$argument", 'exists', "No page has this $argument. Call list_pages to see the pages.", $value),
+        ]);
+    }
+
+    protected function refuseMissingDeletedPage(int $id): ResponseFactory
+    {
+        return $this->refuse([
+            new Violation('arguments', '/id', 'exists', 'No deleted page has this id. Call list_deleted_pages to see them.', $id),
         ]);
     }
 

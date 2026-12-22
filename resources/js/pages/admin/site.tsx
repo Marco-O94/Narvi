@@ -57,6 +57,10 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
     const footer = useBlocks('footer', site.footer);
 
     const save = () => {
+        if (form.processing) {
+            return;
+        }
+
         form.transform((data) => ({
             ...data,
             header: header.blocks,
@@ -90,7 +94,13 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
                         <h1 className="text-xl font-semibold tracking-tight">
                             Site
                         </h1>
-                        <Button disabled={form.processing}>Save</Button>
+                        {/* Disabled, it would lose the focus. */}
+                        <Button
+                            aria-disabled={form.processing}
+                            className="aria-disabled:opacity-50"
+                        >
+                            Save
+                        </Button>
                     </div>
                     <p className="text-sm text-muted-foreground">
                         What every page shares. Saving changes the public site
@@ -268,7 +278,7 @@ function BlockList({
     );
 }
 
-/** The old paths of pages that moved. A page adds one when its path changes. */
+/** The paths that send visitors to a page. A page adds one when its path changes. */
 function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
     return (
         <section
@@ -279,12 +289,68 @@ function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                 Redirects
             </h2>
             <p className="text-sm text-muted-foreground">
-                Old paths that send visitors to the page that was there. Add one
-                by changing the path of a published page.
+                Paths that send visitors to a page, wherever it moves. Changing
+                the path of a published page adds one, and so can you.
             </p>
+            <Form
+                {...SiteController.storeRedirect.form()}
+                options={{ preserveScroll: true }}
+                resetOnSuccess
+                className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <div className="grid gap-2">
+                            <Label htmlFor="redirect-path">From</Label>
+                            <Input
+                                id="redirect-path"
+                                name="path"
+                                required
+                                maxLength={255}
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                placeholder="/old-offer"
+                                aria-invalid={Boolean(errors.path)}
+                                aria-describedby="redirect-path-error"
+                            />
+                            <InputError
+                                id="redirect-path-error"
+                                message={errors.path}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="redirect-target">
+                                To the page at
+                            </Label>
+                            <Input
+                                id="redirect-target"
+                                name="target"
+                                required
+                                maxLength={255}
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                placeholder="/offers"
+                                aria-invalid={Boolean(errors.target)}
+                                aria-describedby="redirect-target-error"
+                            />
+                            <InputError
+                                id="redirect-target-error"
+                                message={errors.target}
+                            />
+                        </div>
+                        <Button
+                            variant="outline"
+                            disabled={processing}
+                            className="sm:mt-[1.375rem]"
+                        >
+                            Add redirect
+                        </Button>
+                    </>
+                )}
+            </Form>
             <ListSearch
                 list={redirects}
-                label="Search by old path"
+                label="Search redirects by path"
                 name="redirects_search"
             />
             {redirects.data.length === 0 ? (

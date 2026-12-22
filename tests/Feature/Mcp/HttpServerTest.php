@@ -15,9 +15,11 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
+use Monolog\Handler\ProcessHandler;
 use Monolog\Handler\TestHandler;
 use Narvi\Core\Modules\Modules;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -26,11 +28,11 @@ class HttpServerTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'list_page_revisions', 'list_site_revisions'];
+    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'list_page_revisions', 'list_site_revisions', 'list_deleted_pages'];
 
-    private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision'];
+    private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision', 'restore_deleted_page'];
 
-    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'restore_site_revision'];
+    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'restore_site_revision', 'purge_deleted_page', 'list_redirects', 'add_redirect', 'delete_redirect'];
 
     protected function setUp(): void
     {
@@ -203,20 +205,62 @@ class HttpServerTest extends TestCase
         $this->assertMatchesRegularExpression('/^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] testing\.INFO: Tool called over HTTP\. \{.+\}\s*$/', $log);
     }
 
-    public function test_a_write_that_cannot_be_logged_is_still_answered_as_done(): void
+    /**
+     * @param  array<string, mixed>  $channel
+     */
+    #[DataProvider('brokenLogs')]
+    public function test_a_write_that_cannot_be_logged_does_not_happen(array $channel, string $reported): void
     {
         Exceptions::fake();
-        config(['logging.channels.mcp' => ['driver' => 'single', 'path' => '/dev/null/mcp.log']]);
+        config(['logging.channels.mcp' => $channel]);
 
-        $token = User::factory()->create()->createToken('Agent', TokenRequest::SCOPES['write'])->plainTextToken;
+        $token = User::factory()->admin()->create()->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken;
         $page = Page::factory()->create();
+        $call = fn (string $tool, array $arguments): TestResponse => $this->rpc($token, 'tools/call', ['name' => $tool, 'arguments' => $arguments])->assertOk();
 
-        $this->rpc($token, 'tools/call', ['name' => 'delete_page', 'arguments' => ['id' => $page->id, 'revision' => 1]])
-            ->assertOk()
-            ->assertJsonPath('result.structuredContent.ok', true);
+        foreach ([
+            ['delete_page', ['id' => $page->id, 'revision' => 1]],
+            ['save_page', ['path' => '/new', 'title' => 'New', 'blocks' => []]],
+            ['save_site', ['revision' => 0, 'name' => 'New']],
+        ] as [$tool, $arguments]) {
+            $refusal = $call($tool, $arguments)->assertJsonPath('result.isError', true)->json('result.structuredContent');
+            $this->assertSame([false, 'server', 'internal'], [$refusal['ok'], $refusal['violations'][0]['file'], $refusal['violations'][0]['rule']]);
+            $this->assertStringContainsString('nothing was changed', $refusal['violations'][0]['message']);
 
-        $this->assertModelMissing($page);
-        Exceptions::assertReported(UnexpectedValueException::class);
+            // What writes nothing goes on.
+            $call($tool, [...$arguments, 'dry_run' => true])->assertJsonPath('result.structuredContent.ok', true);
+        }
+
+        $call('get_page', ['id' => $page->id])->assertJsonPath('result.structuredContent.revision', 1);
+
+        $this->assertTrue(Page::query()->sole()->is($page));
+        $this->assertNotSame('New', Site::current()->name);
+        $this->assertDatabaseEmpty('revisions');
+        Exceptions::assertReported($reported);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function brokenLogs(): array
+    {
+        return [
+            'a file that cannot be opened' => [['driver' => 'single', 'path' => '/dev/null/mcp.log'], RuntimeException::class],
+            // Such as a full disk: found only once the tool has run.
+            'a line that cannot be written' => [['driver' => 'monolog', 'handler' => ProcessHandler::class, 'handler_with' => ['command' => 'echo full >&2']], UnexpectedValueException::class],
+        ];
+    }
+
+    public function test_a_block_is_not_installed_when_the_log_cannot_be_opened(): void
+    {
+        config(['logging.channels.mcp' => ['driver' => 'daily', 'path' => '/dev/null/mcp.log']]);
+        $token = User::factory()->admin()->create()->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken;
+        $files = self::composite('site/title');
+
+        $this->rpc($token, 'tools/call', ['name' => 'install_block', 'arguments' => ['block' => json_decode($files['block.json']), 'fixtures' => json_decode($files['fixtures.json'])]])
+            ->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
+
+        $this->assertSame([], $this->installedFiles());
     }
 
     public function test_the_calls_of_a_user_are_limited_across_tokens(): void

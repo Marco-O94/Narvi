@@ -46,7 +46,7 @@ It is a request, not a lock: anyone with the address still sees the site.
 
 ## Addresses without a page
 
-A path with no published page answers with the [redirect](pages.md#changing-the-path) left there, if any, or with the status 404 and a page that says so,
+A path with no published page answers with the [redirect](pages.md#redirects) left there, if any, or with the status 404 and a page that says so,
 between the header and the footer of the site. Search engines are told to leave it out. A draft gives the same answer as nothing at all.
 
 Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of the panel instead: see [install.md](install.md#error-pages).

@@ -1,4 +1,5 @@
 import { BlockImage } from '@/lib/block-image';
+import { own } from '@/lib/own';
 
 const aspects = {
     wide: 'aspect-video w-full object-cover',
@@ -42,11 +43,11 @@ export default function Image({
             <BlockImage
                 src={src}
                 alt={alt}
-                className={`${aspects[aspect]} ${corners[rounded]}`}
-                frame={frames[aspect]}
+                className={`${own(aspects, aspect)} ${own(corners, rounded)}`}
+                frame={own(frames, aspect)}
             />
             {caption && (
-                <figcaption className="mt-2 text-sm text-current/80">
+                <figcaption className="mt-2 text-sm wrap-break-word text-current/80">
                     {caption}
                 </figcaption>
             )}

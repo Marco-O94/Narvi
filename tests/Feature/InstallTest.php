@@ -6,12 +6,16 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class InstallTest extends TestCase
@@ -132,6 +136,35 @@ class InstallTest extends TestCase
         }
 
         $this->assertSame([0, 0], [User::query()->count(), Page::query()->count()]);
+    }
+
+    public function test_the_password_comes_from_the_standard_input(): void
+    {
+        $this->assertSame(1, $this->installWithInput("\n"));
+        $this->assertStringContainsString('The password field is required.', $this->output);
+        $this->assertSame(0, User::query()->count());
+
+        // As in a file saved as UTF-16.
+        $this->assertSame(1, $this->installWithInput("c\0o\0r\0r\0e\0c\0t\0"));
+        $this->assertStringContainsString('The password field format is invalid.', $this->output);
+        $this->assertSame(0, User::query()->count());
+
+        $this->assertSame(0, $this->installWithInput(" correct horse \r\n"));
+        $this->assertStringNotContainsString('correct horse', $this->output);
+        $this->assertTrue(Hash::check(' correct horse ', User::query()->sole()->password));
+    }
+
+    private function installWithInput(string $text): int
+    {
+        $stream = fopen('php://memory', 'w+') ?: throw new RuntimeException('No memory.');
+        fwrite($stream, $text);
+        rewind($stream);
+        $input = new ArrayInput(['command' => 'narvi:install', '--email' => 'ada@example.com', '--name' => 'Ada', '--password-stdin' => true]);
+        $input->setStream($stream);
+        $code = $this->app->make(Kernel::class)->handle($input, $output = new BufferedOutput);
+        $this->output = $output->fetch();
+
+        return $code;
     }
 
     public function test_administrator_options_that_are_not_valid_create_nothing(): void

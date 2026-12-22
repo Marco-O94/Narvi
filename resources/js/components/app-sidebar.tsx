@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Blocks,
     FileText,
@@ -8,6 +8,7 @@ import {
     LayoutGrid,
     Puzzle,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -20,6 +21,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as blocks } from '@/routes/admin/blocks';
@@ -69,6 +71,14 @@ const footerNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const { auth, moduleNavigation } = usePage().props;
+    const { setOpenMobile } = useSidebar();
+
+    // The layout stays from one screen to the next, and on a phone the open menu would cover the new one.
+    useEffect(
+        () => router.on('navigate', () => setOpenMobile(false)),
+        [setOpenMobile],
+    );
+
     const moduleNavItems: NavItem[] = moduleNavigation.map((item) => ({
         ...item,
         icon: Puzzle,

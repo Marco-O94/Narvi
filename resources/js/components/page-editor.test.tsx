@@ -15,6 +15,7 @@ vi.stubGlobal(
 );
 
 const sent = vi.fn();
+const state = vi.hoisted(() => ({ processing: false }));
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -28,7 +29,7 @@ vi.mock('@inertiajs/react', () => ({
         return {
             data,
             errors: {},
-            processing: false,
+            processing: state.processing,
             setData: (name: string, value: unknown) =>
                 setData((current) => ({ ...current, [name]: value })),
             transform: (callback: typeof transform) => {
@@ -72,6 +73,7 @@ function open(published: boolean) {
     );
 
     return {
+        container,
         offer: () => container.textContent?.includes('Redirect /about'),
         moveTo: (path: string) => {
             const input = container.querySelector<HTMLInputElement>('#path')!;
@@ -118,4 +120,24 @@ test('moving a draft offers nothing: visitors never saw it', () => {
 
     expect(page.offer()).toBe(false);
     expect(page.save().keep_redirect).toBe(false);
+});
+
+test('the button keeps the focus while the page is saved, and a second press sends nothing', () => {
+    state.processing = true;
+    const page = open(false);
+    const button = page.container.querySelector<HTMLButtonElement>(
+        'button[aria-disabled="true"]',
+    );
+    expect(button?.textContent).toBe('Save');
+    expect(button?.disabled).toBe(false);
+
+    act(() => {
+        page.container
+            .querySelector('form')!
+            .dispatchEvent(
+                new Event('submit', { bubbles: true, cancelable: true }),
+            );
+    });
+    expect(sent).not.toHaveBeenCalled();
+    state.processing = false;
 });

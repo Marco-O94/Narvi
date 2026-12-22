@@ -3,18 +3,24 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Administration;
+use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\DeletePage;
+use App\Mcp\Tools\DeleteRedirect;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
+use App\Mcp\Tools\ListDeletedPages;
 use App\Mcp\Tools\ListMedia;
 use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
+use App\Mcp\Tools\ListRedirects;
 use App\Mcp\Tools\ListSiteRevisions;
 use App\Mcp\Tools\PublishPage;
+use App\Mcp\Tools\PurgeDeletedPage;
 use App\Mcp\Tools\RemoveBlock;
+use App\Mcp\Tools\RestoreDeletedPage;
 use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
 use App\Mcp\Tools\SavePage;
@@ -22,6 +28,9 @@ use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\ValidatePage;
 use App\Models\User;
 use App\Site;
+use Illuminate\Log\Logger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Server;
@@ -35,9 +44,12 @@ use Laravel\Mcp\Server\Transport\HttpTransport;
 use Laravel\Mcp\Server\Transport\StdioTransport;
 use Laravel\Mcp\Transport\JsonRpcRequest;
 use Laravel\Mcp\Transport\JsonRpcResponse;
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger as Monolog;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
+use RuntimeException;
 use Throwable;
 
 #[Name('Narvi')]
@@ -67,9 +79,11 @@ use Throwable;
 
     To undo a change, find it with list_page_revisions or list_site_revisions, and pass the revision of that entry to restore_page_revision or restore_site_revision.
 
+    delete_page moves a page to the trash for 30 days: list_deleted_pages shows it and restore_deleted_page brings it back. purge_deleted_page removes it for good, so call it only when the user asks.
+
     When the same group of blocks is needed again and again, install_block adds it as one composite block: a JSON tree of blocks that are already installed. It cannot add new markup or behaviour. remove_block removes it again.
 
-    A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. install_block, remove_block, save_page, publish_page, delete_page, restore_page_revision, save_site and restore_site_revision accept dry_run: true, which checks everything and writes nothing.
+    A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
     The rule "forbidden" means that the access token does not allow the tool: do not try again, tell the user which scope is missing.
     MARKDOWN)]
@@ -90,12 +104,18 @@ class NarviServer extends Server
         SavePage::class,
         PublishPage::class,
         DeletePage::class,
+        ListDeletedPages::class,
+        RestoreDeletedPage::class,
+        PurgeDeletedPage::class,
         ListPageRevisions::class,
         RestorePageRevision::class,
         GetSite::class,
         SaveSite::class,
         ListSiteRevisions::class,
         RestoreSiteRevision::class,
+        ListRedirects::class,
+        AddRedirect::class,
+        DeleteRedirect::class,
     ];
 
     private string $rawMessage = '';
@@ -178,23 +198,131 @@ class NarviServer extends Server
 
         $write = ($tool->annotations()['readOnlyHint'] ?? false) !== true;
         $refusal = $this->refusal($tool, $write);
-        $response = $refusal === null ? parent::runMethodHandle($request, $context) : JsonRpcResponse::result($request->id, [
-            'content' => [['type' => 'text', 'text' => json_encode($refusal, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)]],
-            'isError' => true,
-            'structuredContent' => $refusal,
-        ]);
+
+        if ($refusal === null && $write && ! self::isDryRun($request)) {
+            return $this->callRecorded($tool, $request, $context);
+        }
+
+        $response = $refusal === null ? parent::runMethodHandle($request, $context) : $this->refuse($request, $refusal);
 
         if ($write) {
             try {
                 $this->audit($tool, $request, $response);
             } catch (Throwable $exception) {
-                // The tool has done its work: an error here would make the client send the write again. The log of the
-                // application is often as unwritable as this one, and then the log of PHP is what is left.
-                rescue(fn () => report($exception), fn () => error_log($exception->getMessage()), report: false);
+                // Nothing was written, so nothing goes unrecorded.
+                $this->reportLost($exception);
             }
         }
 
         return $response;
+    }
+
+    /**
+     * A write that leaves no line in the audit log does not happen.
+     *
+     * shortcut: the files of a block are not part of the transaction, so a log that fails after canAudit(), such as on a disk
+     * that fills up in between, leaves the block changed. Record before and after when that matters.
+     *
+     * @return iterable<JsonRpcResponse>|JsonRpcResponse
+     */
+    private function callRecorded(Tool $tool, JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
+    {
+        if (! $this->canAudit()) {
+            return $this->refuseUnrecorded($request, new RuntimeException('The audit log of the MCP server cannot be opened.'));
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $response = parent::runMethodHandle($request, $context);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+
+            throw $exception;
+        }
+
+        try {
+            $this->audit($tool, $request, $response);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+
+            return $this->refuseUnrecorded($request, $exception);
+        }
+
+        DB::commit();
+
+        return $response;
+    }
+
+    /**
+     * Opens the file as Monolog will. What is not a file is only known to fail when it does.
+     */
+    private function canAudit(): bool
+    {
+        $channel = Log::channel('mcp');
+        $logger = $channel instanceof Logger ? $channel->getLogger() : null;
+
+        foreach ($logger instanceof Monolog ? $logger->getHandlers() : [] as $handler) {
+            $file = $handler instanceof StreamHandler ? $handler->getUrl() : null;
+
+            if ($file === null || str_contains($file, '://')) {
+                continue;
+            }
+
+            $stream = rescue(function () use ($file) {
+                File::ensureDirectoryExists(dirname($file));
+
+                return fopen($file, 'a');
+            }, false, report: false);
+
+            if ($stream === false) {
+                return false;
+            }
+
+            fclose($stream);
+        }
+
+        return true;
+    }
+
+    private function refuseUnrecorded(JsonRpcRequest $request, Throwable $exception): JsonRpcResponse
+    {
+        $this->reportLost($exception);
+
+        return $this->refuse($request, self::violation('internal', 'The audit log cannot be written, so nothing was changed. The usual causes are a storage/logs directory that PHP cannot write and a full disk: "php artisan narvi:doctor" says more.'));
+    }
+
+    /**
+     * The log of the application is often as unwritable as the audit log, and then the log of PHP is what is left.
+     */
+    private function reportLost(Throwable $exception): void
+    {
+        rescue(fn () => report($exception), fn () => error_log($exception->getMessage()), report: false);
+    }
+
+    private static function isDryRun(JsonRpcRequest $request): bool
+    {
+        return ($request->get('arguments')['dry_run'] ?? false) === true;
+    }
+
+    /**
+     * @param  array{ok: false, violations: list<Violation>}  $refusal
+     */
+    private function refuse(JsonRpcRequest $request, array $refusal): JsonRpcResponse
+    {
+        return JsonRpcResponse::result($request->id, [
+            'content' => [['type' => 'text', 'text' => json_encode($refusal, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)]],
+            'isError' => true,
+            'structuredContent' => $refusal,
+        ]);
+    }
+
+    /**
+     * @return array{ok: false, violations: list<Violation>}
+     */
+    private static function violation(string $rule, string $message): array
+    {
+        return ['ok' => false, 'violations' => [new Violation('server', '', $rule, $message)]];
     }
 
     /**
@@ -215,7 +343,7 @@ class NarviServer extends Server
             default => null,
         };
 
-        return $message === null ? null : ['ok' => false, 'violations' => [new Violation('server', '', 'forbidden', $message)]];
+        return $message === null ? null : self::violation('forbidden', $message);
     }
 
     /**
@@ -242,7 +370,7 @@ class NarviServer extends Server
             'token_id' => $token?->id,
             'token_name' => $token?->name,
             'tool' => $tool->name(),
-            'dry_run' => ($arguments['dry_run'] ?? false) === true,
+            'dry_run' => self::isDryRun($request),
             'ok' => $response instanceof JsonRpcResponse && ($response->content['result']['isError'] ?? true) === false,
             // A refused call can hold any value here, of any length.
             'target' => array_map(

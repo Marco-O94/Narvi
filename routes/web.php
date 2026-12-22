@@ -6,6 +6,7 @@ use App\Http\Controllers\Site\SearchEngineController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::get('/', PageController::class)->name('home');
 
@@ -18,6 +19,12 @@ Route::withoutMiddleware('web')->group(function () {
 Route::middleware(['auth', 'verified', 'approved'])->group(function () {
     Route::get('admin', DashboardController::class)->name('dashboard');
 });
+
+// Replaces the route of Fortify, whose signature covers the host: the link in the email starts with APP_URL, and behind a proxy
+// the request may name another scheme or host.
+Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, '__invoke'])
+    ->middleware(['auth', 'signed:relative', 'throttle:6,1'])
+    ->name('verification.verify');
 
 Route::redirect('dashboard', '/admin');
 

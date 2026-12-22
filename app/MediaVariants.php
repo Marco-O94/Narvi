@@ -24,8 +24,6 @@ final class MediaVariants
      * Make the copies and record them. When that fails the image keeps the ones it had: they may be all that is left of
      * it. With none the site shows the original.
      *
-     * shortcut: runs in the request of the upload, about a second for the largest photos. Queue it when uploads get slow.
-     *
      * @throws Throwable
      */
     public function generate(Media $media): void
@@ -35,7 +33,14 @@ final class MediaVariants
         $written = [];
 
         try {
-            $bytes = $disk->get($media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
+            $bytes = $disk->get($media->path);
+
+            // Deleted before the copies were made: there is nothing to do.
+            if ($bytes === null && Media::query()->whereKey($media->id)->doesntExist()) {
+                return;
+            }
+
+            $bytes ?? throw new RuntimeException('The file is missing or cannot be read.');
             $values = ['variants' => []];
 
             if (! self::mustStayAsUploaded($media->mime_type, $bytes)) {

@@ -180,12 +180,17 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
 - The component is the default export, and its props match the schema: a prop missing from `required` is
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
-- Import only `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` and `@/lib/*`.
-- No raw HTML, `eval`, network calls, dynamic imports or browser storage. A block that must send a form uses `BlockForm`
+- Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `own` and `safeUrl` from `@/lib/`.
+- Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`.
+- Do not name a prop `type` or `render`: `narvi:verify` does not let a component read them.
+- No raw HTML, `eval`, network calls, dynamic imports, browser storage, `window`, `document` or timers. A block that must send a form uses `BlockForm`
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
-- Class names live in the component. Map an enum value to classes there.
+- Class names live in the component. Map an enum value to classes there, with a constant object read by `own` from `@/lib/own`:
+  `own(sizes, size)`, never `sizes[size]`. It gives `undefined` for a name the object does not hold: handle that before using the
+  result as a tag or reading from it, as `blocks/core/video/index.tsx` does.
 
 ### Composite example
 
@@ -325,6 +330,8 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | `bind`                 | `$bind` names an undeclared prop, or has other keys beside it    | Use exactly `{"$bind": "<declared prop>"}`                             |
 | `reference`            | The tree or a fixture child uses a type that is not installed    | Use an installed type, or create that block first                      |
 | `import`               | A component imports a package outside the allowed list           | Use an allowed module or plain markup                                  |
+| `url`                  | An address from a prop in `href` or `src`                        | Pass it through `safeUrl`                                              |
+| `member`               | A computed name, `sizes[size]`                                   | `own(sizes, size)`, with `own` from `@/lib/own`                        |
 | `types`                | The component's props are narrower than the schema               | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
 | `a11y`                 | An image without `alt`, a button or a link without a name        | Fix the markup. If the text must come from data, add a prop for it     |
 | `size`                 | Too many blocks or too much text once the tree is expanded       | Use fewer blocks, or bind a long prop fewer times                      |

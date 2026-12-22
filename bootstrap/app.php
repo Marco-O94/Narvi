@@ -31,7 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureRegistrationIsOpen::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            // A proxy such as nginx answers 502 to headers over 4 KB, and each file of a screen adds about 100 bytes.
+            AddLinkHeadersForPreloadedAssets::using(10),
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Narvi\Core\Blocks\Violation;
 use RuntimeException;
+use Symfony\Component\Console\Input\StreamableInputInterface;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\password;
@@ -28,7 +29,8 @@ use function Laravel\Prompts\text;
 #[Signature('narvi:install
     {--email= : Email address of the first administrator}
     {--name= : Name of the first administrator}
-    {--password= : Password of the first administrator}
+    {--password-stdin : Read the password of the first administrator from the standard input. Prefer it to --password}
+    {--password= : Password of the first administrator. It stays in the history of the shell and in the list of processes}
     {--site-name= : Set the name of the site}
     {--close-registration : Stop new people from creating an account}
     {--starter : Create a header, a footer and three draft pages, when the site has no pages}
@@ -61,12 +63,14 @@ class Install extends Command
     {
         return $this->input->isInteractive()
             && ! $this->option('json')
+            && ! $this->option('password-stdin')
             && (stream_isatty(STDIN) || app()->runningUnitTests());
     }
 
     private function hasAdministratorOptions(): bool
     {
-        return array_any(['email', 'name', 'password'], fn (string $option): bool => $this->option($option) !== null);
+        return $this->option('password-stdin')
+            || array_any(['email', 'name', 'password'], fn (string $option): bool => $this->option($option) !== null);
     }
 
     private function generateKey(): string
@@ -104,7 +108,7 @@ class Install extends Command
     {
         $email = $this->option('email');
         $name = $this->option('name');
-        $password = $this->option('password');
+        $password = $this->option('password-stdin') ? $this->readPassword() : $this->option('password');
 
         if ($this->canAsk()) {
             $email ??= text('Email address of the administrator', required: true, validate: ['email' => $this->emailRules()]);
@@ -131,6 +135,19 @@ class Install extends Command
         });
 
         return "Created the administrator $user->email.";
+    }
+
+    private function readPassword(): string
+    {
+        $stream = ($this->input instanceof StreamableInputInterface ? $this->input->getStream() : null) ?? STDIN;
+
+        // It would be shown while it is typed.
+        if (stream_isatty($stream)) {
+            throw new RuntimeException('--password-stdin reads a file or a pipe. In a terminal leave it out: the command asks for the password.');
+        }
+
+        // Without the end of line that echo and most editors add.
+        return rtrim((string) stream_get_contents($stream), "\r\n");
     }
 
     /**

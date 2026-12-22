@@ -81,7 +81,7 @@ class PageController extends Controller
 
         $page->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Page deleted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Page moved to the trash.')]);
 
         return back(fallback: route('admin.pages.index'));
     }
@@ -129,6 +129,63 @@ class PageController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
         return redirect()->route('admin.pages.edit', $page);
+    }
+
+    /**
+     * List the deleted pages, the last one first.
+     */
+    public function trash(Request $request): Response
+    {
+        return Inertia::render('admin/pages/trash', [
+            'pages' => Listing::page(
+                $request,
+                Page::onlyTrashed()->select(['id', 'title', 'path', 'published_at', 'revision', 'deleted_at'])->latest('deleted_at')->latest('id'),
+                ['title', 'path'],
+                fn (Page $page): array => [
+                    'id' => $page->id,
+                    'title' => $page->title,
+                    'path' => $page->path,
+                    'published' => $page->published_at !== null,
+                    'revision' => $page->revision,
+                    'deletedAt' => $page->deleted_at,
+                ],
+            ),
+            'days' => Page::TRASH_DAYS,
+        ]);
+    }
+
+    /**
+     * Take a page out of the trash, public or draft as it was.
+     */
+    public function recover(RevisionRequest $request, int $trashed, PageValidator $validator): RedirectResponse
+    {
+        $page = Page::onlyTrashed()->findOrFail($trashed);
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+        $this->refuseInvalid($page, $validator);
+
+        $page->restore();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $page->published_at === null
+            ? __(':title is back, as a draft.', ['title' => $page->title])
+            : __(':title is back, and public.', ['title' => $page->title]),
+        ]);
+
+        return back(fallback: route('admin.pages.trash'));
+    }
+
+    /**
+     * Remove a page of the trash for good.
+     */
+    public function purge(RevisionRequest $request, int $trashed): RedirectResponse
+    {
+        $page = Page::onlyTrashed()->findOrFail($trashed);
+        RevisionConflict::check('page', $request->integer('revision'), $page->revision);
+
+        $page->forceDelete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Page deleted for good.')]);
+
+        return back(fallback: route('admin.pages.trash'));
     }
 
     private function refuseInvalid(Page $page, PageValidator $validator): void

@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { own } from '@/lib/own';
 
 const styles = {
     unordered: 'list-disc ps-6 marker:text-current/60',
@@ -18,7 +19,7 @@ export default function List({ items, style = 'unordered' }: Props) {
         // Safari drops the list semantics of a list without markers unless it has the role.
         <Tag
             role={style === 'check' ? 'list' : undefined}
-            className={`space-y-2 ${styles[style]}`}
+            className={`space-y-2 ${own(styles, style)}`}
         >
             {items.map((item) =>
                 style === 'check' ? (

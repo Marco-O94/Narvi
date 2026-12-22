@@ -43,3 +43,20 @@ test.each([
     expect(frame?.src).toBe(src);
     expect(frame?.title).toBe('The workshop');
 });
+
+test('a provider that is not one of the list shows nothing', () => {
+    const container = document.createElement('div');
+    const node = {
+        type: 'core/video',
+        props: { provider: 'constructor', videoId: 'x', title: 'x' },
+        children: [],
+    };
+
+    act(() =>
+        createRoot(container).render(
+            <RenderBlock node={node} components={components} />,
+        ),
+    );
+
+    expect(container.innerHTML).toBe('');
+});

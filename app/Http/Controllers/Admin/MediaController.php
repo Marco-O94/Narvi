@@ -76,8 +76,8 @@ class MediaController extends Controller
             throw $exception;
         }
 
-        // Without the smaller copies the site shows the original.
-        rescue(fn () => $variants->generate($media));
+        // Once the answer is sent. Until then, and when it fails, which goes to the log, the site shows the original.
+        defer(fn () => $variants->generate($media));
 
         return redirect()->route('admin.media.index');
     }
@@ -127,6 +127,7 @@ class MediaController extends Controller
             'media' => Listing::page($request, Media::query()->latest('id'), ['name', 'alt'], fn (Media $media): array => [
                 'id' => $media->id,
                 'src' => $media->src(),
+                'thumbnail' => isset($media->variants[0]) ? "/storage/{$media->variants[0]['path']}" : $media->src(),
                 'name' => $media->name,
                 'alt' => $media->alt,
                 'size' => $media->size,
@@ -137,7 +138,7 @@ class MediaController extends Controller
     }
 
     /**
-     * Where the image is used: in a stored page, in the header, the footer or the settings of the site, or in the tree or the examples of a block.
+     * Where the image is used: in a stored page, also one in the trash, which can come back, in the header, the footer or the settings of the site, or in the tree or the examples of a block.
      *
      * The random name of the file is searched, so an absolute URL and a smaller copy count too, and any of its characters may be
      * percent-encoded: the browser asks for the same file.
@@ -156,8 +157,8 @@ class MediaController extends Controller
         $site = Site::current();
         $usages = [];
 
-        foreach (Page::query()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['title', 'path']) as $page) {
-            $usages[] = "The page \"$page->title\" ($page->path) uses this image.";
+        foreach (Page::withTrashed()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['title', 'path', 'deleted_at']) as $page) {
+            $usages[] = "The page \"$page->title\" ($page->path)".($page->trashed() ? ', in the trash,' : '').' uses this image.';
         }
 
         foreach (Site::BLOCKS as $list) {

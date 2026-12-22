@@ -82,7 +82,7 @@ class BlockPackageTest extends TestCase
     {
         $names = [
             '../site/a/block.json', 'site/../block.json', 'site/a/../../../block.json', '/site/a/block.json', '/etc/passwd',
-            'C:\site\a\block.json', 'site\a\block.json', 'site/a/index.tsx', 'site/a/evil.php', 'site/a/block.json/x', 'site/a/',
+            'C:\site\a\block.json', 'site\a\block.json', 'site/a/index.tsx', 'site/a/index.js', 'site/a/index.mjs', 'site/a/block.json.js', 'site/a/evil.php', 'site/a/block.json/x', 'site/a/',
             'block.json', 'site/block.json', 'Site/A/block.json', "site/a/block.json\n", 'x/site/a/block.json', '__MACOSX/site/._a',
         ];
 

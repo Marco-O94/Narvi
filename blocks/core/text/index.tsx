@@ -1,3 +1,5 @@
+import { own } from '@/lib/own';
+
 const sizes = {
     sm: 'space-y-3 text-sm',
     md: 'space-y-4 text-base',
@@ -30,7 +32,9 @@ export default function Text({
     tone = 'default',
 }: Props) {
     return (
-        <div className={`${sizes[size]} ${aligns[align]} ${tones[tone]}`}>
+        <div
+            className={`wrap-break-word ${own(sizes, size)} ${own(aligns, align)} ${own(tones, tone)}`}
+        >
             {text
                 .trim()
                 .split(/\n\s*\n/)

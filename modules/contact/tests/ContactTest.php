@@ -56,6 +56,16 @@ class ContactTest extends TestCase
         $this->assertStringContainsString('"contact/form"', (string) json_encode($page->blocks, JSON_UNESCAPED_SLASHES));
     }
 
+    public function test_a_forged_address_does_not_escape_the_limit(): void
+    {
+        for ($i = 1; $i <= 6; $i++) {
+            $response = $this->postJson('/contact/messages', self::MESSAGE, ['X-Forwarded-For' => "203.0.113.$i"]);
+        }
+
+        $response->assertTooManyRequests();
+        $this->assertSame(5, Message::query()->count());
+    }
+
     /**
      * @param  array<string, mixed>  $change
      */

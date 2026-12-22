@@ -6,8 +6,11 @@ use App\RevisionConflict;
 use App\Rules\PagePath;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +36,7 @@ use stdClass;
  * @property list<stdClass> $blocks
  * @property Carbon|null $published_at null means draft
  * @property int $revision goes up by one with each change
+ * @property Carbon|null $deleted_at when it went to the trash. Its path is free for another page
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -40,7 +44,10 @@ use stdClass;
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
-    use HasFactory;
+    use HasFactory, Prunable, SoftDeletes;
+
+    /** How long a page stays in the trash. */
+    public const int TRASH_DAYS = 30;
 
     /** @var array<string, mixed> */
     protected $attributes = ['revision' => 1, 'noindex' => false];
@@ -95,7 +102,7 @@ class Page extends Model
                 }
 
                 // A public page wins over a redirect at its path, which is of no use from now on.
-                if ($this->published_at !== null && $this->isDirty(['path', 'published_at'])) {
+                if (! $this->trashed() && $this->published_at !== null && $this->isDirty(['path', 'published_at', 'deleted_at'])) {
                     Redirect::query()->where('path', $this->path)->delete();
                 }
 
@@ -108,17 +115,37 @@ class Page extends Model
     }
 
     /**
-     * Refused when the page is no longer at the revision this model was read at. The history goes with the page.
+     * Move the page to the trash, or with forceDelete() remove it for good, with its history and its redirects. Refused
+     * when it is no longer at the revision this model was read at.
      */
     public function delete(): ?bool
     {
         return DB::transaction(function (): ?bool {
-            if ($this->exists) {
+            if ($this->exists && $this->forceDeleting) {
                 $this->lockRevision();
             }
 
             return parent::delete();
         });
+    }
+
+    /**
+     * A change like the others, for the revision and the history.
+     */
+    protected function runSoftDelete(): void
+    {
+        $this->deleted_at = $this->freshTimestamp();
+        $this->save();
+    }
+
+    /**
+     * What the daily "model:prune" removes for good.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        return self::onlyTrashed()->where('deleted_at', '<=', now()->subDays(self::TRASH_DAYS))->select(['id', 'revision', 'deleted_at']);
     }
 
     /**
@@ -131,7 +158,11 @@ class Page extends Model
 
     private function lockRevision(): void
     {
-        RevisionConflict::check('page', $this->revision, self::query()->whereKey($this->id)->lockForUpdate()->value('revision'));
+        $stored = self::withTrashed()->lockForUpdate()->find($this->id, ['id', 'revision', 'deleted_at']);
+        // For a change of the page as it was before, the trash is the same as gone.
+        $isGone = $stored === null || ($stored->trashed() && $this->getOriginal('deleted_at') === null);
+
+        RevisionConflict::check('page', $this->revision, $isGone ? null : $stored->revision);
     }
 
     private function summary(): string
@@ -144,6 +175,11 @@ class Page extends Model
                 ! $this->isDirty('published_at') => null,
                 $this->published_at === null => 'unpublished',
                 default => 'published',
+            },
+            match (true) {
+                ! $this->isDirty('deleted_at') => null,
+                $this->trashed() => 'moved to the trash',
+                default => 'restored from the trash',
             },
         ]));
     }
@@ -160,10 +196,10 @@ class Page extends Model
 
         foreach (Validator::make(
             ['path' => $this->path],
-            ['path' => ['bail', new PagePath, Rule::unique('pages')->ignore($this)]],
+            ['path' => ['bail', new PagePath, Rule::unique('pages')->ignore($this)->withoutTrashed()]],
             ['path.unique' => 'Another page uses this path now.'],
         )->errors()->all() as $message) {
-            $violations[] = new Violation('page', '', 'path', "$message Save the page at another path.", $this->path);
+            $violations[] = new Violation('page', '', 'path', $message.($this->trashed() ? ' Move what uses it, then restore the page.' : ' Save the page at another path.'), $this->path);
         }
 
         return [...$violations, ...$validator->check($this->blocks)];

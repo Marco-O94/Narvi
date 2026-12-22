@@ -312,7 +312,7 @@ class RevisionsTest extends TestCase
         $this->assertSame(range(51, 2), array_column(Revision::history(null), 'revision'));
         $this->assertCount(1, Revision::history($other->id));
 
-        $page->delete();
+        $page->forceDelete();
         $this->assertSame([], Revision::history($page->id));
         $this->assertDatabaseCount('revisions', 51);
     }

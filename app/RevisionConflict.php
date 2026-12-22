@@ -17,12 +17,15 @@ final class RevisionConflict extends ValidationException
     /**
      * @param  'page'|'site'  $subject
      * @param  int|null  $current  null when the page is gone
+     * @param  string|null  $reader  the tool that reads the current state, when it is not get_page or get_site
      */
-    public static function check(string $subject, int $expected, ?int $current): void
+    public static function check(string $subject, int $expected, ?int $current, ?string $reader = null): void
     {
         if ($expected === $current) {
             return;
         }
+
+        $reader ??= "get_$subject";
 
         $conflict = self::withMessages(['revision' => $current === null
             ? __('This page was deleted in the meantime. Nothing was saved.')
@@ -30,7 +33,7 @@ final class RevisionConflict extends ValidationException
         ]);
         $conflict->violation = new Violation($subject, '', 'conflict', $current === null
             ? 'The page was deleted in the meantime. Nothing was written.'
-            : "The $subject changed: it is now at revision $current, and this call is based on revision $expected. Nothing was written. Read it again with get_$subject, apply your change to what you read, and send its revision.", $current);
+            : "The $subject changed: it is now at revision $current, and this call is based on revision $expected. Nothing was written. Read it again with $reader, apply your change to what you read, and send its revision.", $current);
 
         throw $conflict;
     }

@@ -187,7 +187,7 @@ function MediaCard({ item }: { item: MediaItem }) {
             className="space-y-3 rounded-lg border p-3"
         >
             <img
-                src={item.src}
+                src={item.thumbnail}
                 alt={item.alt ?? ''}
                 loading="lazy"
                 className="aspect-video w-full rounded-md bg-muted object-contain"

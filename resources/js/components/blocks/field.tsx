@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { ImageInput } from '@/components/blocks/image-input';
 import { initialValue, isBlank, schemaType } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -306,6 +307,7 @@ function Field(props: FieldProps) {
 function Items({ label, schema, value, path, errors, onChange }: FieldProps) {
     const items = (value ?? schema.default ?? []) as unknown[];
     const itemSchema = schema.items!;
+    const add = useRef<HTMLButtonElement>(null);
 
     return (
         <>
@@ -335,7 +337,17 @@ function Items({ label, schema, value, path, errors, onChange }: FieldProps) {
                             variant="ghost"
                             size="icon"
                             aria-label={`Remove ${itemLabel}`}
-                            onClick={() => onChange(items.toSpliced(index, 1))}
+                            onClick={() => {
+                                // Now, so that the button below is not disabled any more.
+                                flushSync(() =>
+                                    onChange(items.toSpliced(index, 1)),
+                                );
+
+                                // The last button of the list is gone, and the focus with it.
+                                if (index === items.length - 1) {
+                                    add.current?.focus();
+                                }
+                            }}
                         >
                             <X />
                         </Button>
@@ -343,6 +355,7 @@ function Items({ label, schema, value, path, errors, onChange }: FieldProps) {
                 );
             })}
             <Button
+                ref={add}
                 type="button"
                 variant="outline"
                 size="sm"

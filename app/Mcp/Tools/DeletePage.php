@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('delete_page')]
-#[Description('Delete a page and its content for good, with its history: there is no trash. Call it with dry_run first and check that it names the page the user means. To only hide a page, call publish_page with published false.')]
+#[Description('Move a page to the trash: visitors stop seeing it, its path is free for another page, and restore_deleted_page brings it back for 30 days. After that it is removed for good, with its history. Call it with dry_run first and check that it names the page the user means. To only hide a page, call publish_page with published false.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

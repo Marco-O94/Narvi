@@ -16,7 +16,7 @@ class PageRequest extends PageBlocksRequest
         return [
             ...($this->route('page') === null ? [] : ['revision' => ['required', 'integer']]),
             'title' => ['required', 'string', 'max:255', $noNul],
-            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($this->route('page'))],
+            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($this->route('page'))->withoutTrashed()],
             'description' => ['nullable', 'string', $noNul],
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],

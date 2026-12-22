@@ -3,12 +3,19 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\AuthProvider;
+use App\Models\Setting;
 use App\Models\User;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\GithubProvider;
 use Laravel\Socialite\Two\User as ProviderUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -33,6 +40,17 @@ class ProviderLoginTest extends TestCase
         foreach (['github', 'google', 'facebook'] as $driver) {
             $this->get(route('auth.provider.redirect', $driver))->assertNotFound();
             $this->get(route('auth.provider.callback', $driver))->assertNotFound();
+        }
+    }
+
+    public function test_an_enabled_provider_that_is_not_complete_does_not_exist(): void
+    {
+        foreach (['client_id' => null, 'client_secret' => null, 'allowed_domains' => []] as $attribute => $value) {
+            $provider = $this->provider('google', [$attribute => $value]);
+
+            $this->get(route('auth.provider.redirect', 'google'))->assertNotFound();
+            $this->get(route('auth.provider.callback', 'google'))->assertNotFound();
+            $provider->delete();
         }
     }
 
@@ -63,6 +81,45 @@ class ProviderLoginTest extends TestCase
         $this->assertFalse($user->isApproved(), 'A new account waits for an administrator.');
     }
 
+    public function test_a_new_account_is_stopped_at_the_door_of_the_panel(): void
+    {
+        $this->provider('github');
+        $this->fake('github', ['email' => 'ada@acme.com']);
+
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('dashboard'));
+
+        $this->get(route('dashboard'))->assertRedirect(route('approval.pending'));
+        $this->get(route('approval.pending'))->assertUnauthorized();
+    }
+
+    public function test_closed_registration_does_not_stop_people_from_an_allowed_domain(): void
+    {
+        Setting::write(Setting::REGISTRATION_OPEN, false);
+        $this->provider('github');
+        $this->fake('github', ['email' => 'ada@acme.com']);
+
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs(User::query()->sole());
+    }
+
+    public function test_signing_in_changes_the_session_id_and_returns_to_the_page_that_was_asked_for(): void
+    {
+        $this->provider('github');
+        $this->get(route('admin.pages.index'))->assertRedirect(route('login'));
+        $id = session()->getId();
+        $this->withCookie(config('session.cookie'), $id);
+
+        // Proof that the cookie counts: a refusal keeps the session.
+        $this->fake('github', ['email' => 'ada@other.com']);
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'));
+        $this->assertSame($id, session()->getId());
+
+        $this->fake('github', ['email' => 'ada@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('admin.pages.index'));
+        $this->assertNotSame($id, session()->getId());
+    }
+
     public function test_an_existing_user_is_signed_in_without_a_duplicate(): void
     {
         $this->provider('github');
@@ -91,6 +148,29 @@ class ProviderLoginTest extends TestCase
 
         $this->assertGuest();
         $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_github_addresses_of_other_domains_are_refused(): void
+    {
+        $this->provider('github');
+        $this->fake('github', ['email' => 'ada@other.com']);
+
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_a_known_account_whose_address_left_the_allowed_domains_is_refused(): void
+    {
+        $this->provider('github');
+        $user = User::factory()->create(['email' => 'ada@acme.com']);
+        $user->identities()->create(['driver' => 'github', 'subject' => 'gh-1']);
+        $this->fake('github', ['id' => 'gh-1', 'email' => 'ada@other.com']);
+
+        $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+        $this->assertGuest();
     }
 
     public function test_an_unverified_google_email_is_refused(): void
@@ -152,6 +232,35 @@ class ProviderLoginTest extends TestCase
         $this->get(route('auth.provider.callback', 'github'))->assertRedirect(route('login'));
         $this->assertGuest();
         $this->assertSame(1, User::query()->count());
+    }
+
+    public function test_a_known_account_that_takes_the_address_of_another_user_is_still_itself(): void
+    {
+        $this->provider('github');
+        $ada = User::factory()->create(['email' => 'ada@acme.com']);
+        $ada->identities()->create(['driver' => 'github', 'subject' => 'gh-ada']);
+        $grace = User::factory()->create(['email' => 'grace@acme.com']);
+
+        $this->fake('github', ['id' => 'gh-ada', 'email' => 'grace@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+
+        $this->assertAuthenticatedAs($ada);
+        $this->assertSame('ada@acme.com', $ada->refresh()->email);
+        $this->assertSame(0, $grace->identities()->count());
+    }
+
+    public function test_a_known_account_does_not_verify_the_address_its_user_chose_here(): void
+    {
+        $this->provider('github');
+        $user = User::factory()->unverified()->create(['email' => 'grace@acme.com']);
+        $user->identities()->create(['driver' => 'github', 'subject' => 'gh-ada']);
+
+        $this->fake('github', ['id' => 'gh-ada', 'email' => 'ada@acme.com']);
+        $this->get(route('auth.provider.callback', 'github'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
     }
 
     public function test_reclaiming_an_account_cuts_off_the_provider_accounts_of_whoever_held_it(): void
@@ -217,6 +326,67 @@ class ProviderLoginTest extends TestCase
         $this->assertGuest();
     }
 
+    /**
+     * @param  array<string, string>  $session
+     * @param  array<string, string>  $query
+     */
+    #[DataProvider('states')]
+    public function test_only_the_state_of_this_session_is_accepted(array $session, array $query, bool $isAccepted): void
+    {
+        $this->provider('github');
+        $this->answerAsGithub([['email' => 'ada@acme.com', 'primary' => true, 'verified' => true]]);
+
+        $this->withSession($session)
+            ->get(route('auth.provider.callback', ['driver' => 'github', 'code' => 'code', ...$query]))
+            ->assertRedirect(route($isAccepted ? 'dashboard' : 'login'));
+
+        $this->assertSame($isAccepted, auth()->check());
+        $this->assertSame($isAccepted ? 1 : 0, User::query()->count());
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, array<string, string>, bool}>
+     */
+    public static function states(): array
+    {
+        return [
+            'the same' => [['state' => 'mine'], ['state' => 'mine'], true],
+            'another' => [['state' => 'mine'], ['state' => 'forged'], false],
+            'none in the request' => [['state' => 'mine'], [], false],
+            'none in the session' => [[], ['state' => 'forged'], false],
+        ];
+    }
+
+    public function test_a_github_account_without_a_verified_primary_address_is_refused(): void
+    {
+        $this->provider('github');
+        $this->answerAsGithub([
+            ['email' => 'ada@acme.com', 'primary' => true, 'verified' => false],
+            ['email' => 'grace@acme.com', 'primary' => false, 'verified' => true],
+        ]);
+
+        $this->withSession(['state' => 'mine'])
+            ->get(route('auth.provider.callback', ['driver' => 'github', 'code' => 'code', 'state' => 'mine']))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_a_person_who_denies_consent_goes_back_to_the_sign_in_page(): void
+    {
+        $this->provider('github');
+        $this->answerAsGithub(null);
+
+        $this->withSession(['state' => 'mine'])
+            ->get(route('auth.provider.callback', ['driver' => 'github', 'error' => 'access_denied', 'state' => 'mine']))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
     public function test_two_factor_still_applies(): void
     {
         $this->provider('google');
@@ -273,5 +443,27 @@ class ProviderLoginTest extends TestCase
     private function fake(string $driver, array $attributes): void
     {
         Socialite::fake($driver, ProviderUser::fake($attributes));
+    }
+
+    /**
+     * The real driver, with its checks, and the answers of GitHub made here.
+     *
+     * @param  list<array{email: string, primary: bool, verified: bool}>|null  $emails  null when GitHub refuses the code
+     */
+    private function answerAsGithub(?array $emails): void
+    {
+        $answers = $emails === null ? [new Response(400)] : array_map(fn (array $body): Response => new Response(200, [], (string) json_encode($body)), [
+            ['access_token' => 'token'],
+            ['id' => 1, 'node_id' => 'node', 'login' => 'ada', 'name' => 'Ada', 'email' => 'public@acme.com', 'avatar_url' => ''],
+            $emails,
+        ]);
+        $manager = Socialite::getFacadeRoot();
+
+        Socialite::fake('github', function () use ($manager, $answers) {
+            /** @var GithubProvider $driver */
+            $driver = $manager->driver('github');
+
+            return $driver->setHttpClient(new Client(['handler' => HandlerStack::create(new MockHandler($answers))]))->user();
+        });
     }
 }

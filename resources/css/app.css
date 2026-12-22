@@ -147,6 +147,13 @@
     }
 }
 
+/* The focus rings are shadows, which forced colours, such as the high contrast of Windows, remove. */
+@media (forced-colors: active) {
+    :focus-visible {
+        outline: 2px solid;
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

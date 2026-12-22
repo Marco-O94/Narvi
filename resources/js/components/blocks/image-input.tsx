@@ -131,23 +131,25 @@ function Library({ onPick }: { onPick: OnPick }) {
                 <>
                     {!loaded.linked && <StorageLinkAlert />}
                     <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
-                        {loaded.media.data.map(({ id, src, name, alt }) => (
-                            <li key={id}>
-                                <button
-                                    type="button"
-                                    title={name}
-                                    onClick={() => onPick(src, alt)}
-                                    className="block w-full overflow-hidden rounded-md border bg-muted outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                    <img
-                                        src={src}
-                                        alt={alt ?? name}
-                                        loading="lazy"
-                                        className="aspect-square w-full object-contain text-xs"
-                                    />
-                                </button>
-                            </li>
-                        ))}
+                        {loaded.media.data.map(
+                            ({ id, src, thumbnail, name, alt }) => (
+                                <li key={id}>
+                                    <button
+                                        type="button"
+                                        title={name}
+                                        onClick={() => onPick(src, alt)}
+                                        className="block w-full overflow-hidden rounded-md border bg-muted outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <img
+                                            src={thumbnail}
+                                            alt={alt ?? name}
+                                            loading="lazy"
+                                            className="aspect-square w-full object-contain text-xs"
+                                        />
+                                    </button>
+                                </li>
+                            ),
+                        )}
                     </ul>
                     <Pagination
                         list={loaded.media}

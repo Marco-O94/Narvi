@@ -24,7 +24,7 @@ class SiteController extends Controller
     {
         return Inertia::render('admin/site', [
             'site' => get_object_vars(Site::current()),
-            'redirects' => Listing::page($request, Redirect::query()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
+            'redirects' => Listing::page($request, Redirect::query()->whereHas('page')->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,
                 'page' => $redirect->page->only(['id', 'path', 'title']),
@@ -74,11 +74,25 @@ class SiteController extends Controller
         return redirect()->route('admin.site.edit');
     }
 
+    public function storeRedirect(Request $request): RedirectResponse
+    {
+        ['path' => $path, 'target' => $target] = $request->validate(Redirect::rules(), Redirect::messages());
+
+        Redirect::add($path, $target);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Redirect added.')]);
+
+        return back(fallback: route('admin.site.edit'));
+    }
+
     /**
-     * Stop sending the visitors of an old path to the page that was there.
+     * Stop sending the visitors of a path to the page it leads to.
      */
     public function destroyRedirect(Redirect $redirect): RedirectResponse
     {
+        // The one of a page in the trash is not shown, and comes back with the page.
+        abort_unless($redirect->page()->exists(), 404);
+
         $redirect->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Redirect deleted.')]);

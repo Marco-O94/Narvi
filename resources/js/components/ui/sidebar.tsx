@@ -190,6 +190,11 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          // The sheet has no trigger of its own to give the focus back to.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus()
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

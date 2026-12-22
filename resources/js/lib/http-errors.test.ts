@@ -45,6 +45,10 @@ test('a change that the server refused leaves the screen as it is and says why',
 
     answer(401);
     expect(error.mock.calls[2][0]).toBe('Your session has ended');
+
+    // From PHP or from the web server in front of it.
+    answer(413);
+    expect(error.mock.calls[3][0]).toBe('The file is too large');
 });
 
 test('an error page of the application is shown like any other page', () => {

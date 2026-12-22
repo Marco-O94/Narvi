@@ -1,3 +1,5 @@
+import { own } from '@/lib/own';
+
 const sizes = {
     1: 'text-4xl font-semibold tracking-tight sm:text-5xl',
     2: 'text-3xl font-semibold tracking-tight',
@@ -23,7 +25,9 @@ export default function Heading({ text, level, align = 'start' }: Props) {
     const Tag = `h${level}` as const;
 
     return (
-        <Tag className={`text-balance ${sizes[level]} ${aligns[align]}`}>
+        <Tag
+            className={`text-balance wrap-break-word ${own(sizes, level)} ${own(aligns, align)}`}
+        >
             {text}
         </Tag>
     );

@@ -1,0 +1,956 @@
+// Run by `php artisan narvi:verify` with the components to check. It parses them and never runs them. It prints the
+// violations as JSON. The rules list what a block may use: what is not listed is refused, not what looks dangerous.
+import ts from 'typescript';
+
+const K = ts.SyntaxKind;
+
+/** What may be imported, by name. A type can be imported from any of these modules. */
+const modules = [
+    [
+        /^react$/,
+        /^(Fragment|useEffect|useId|useMemo|useReducer|useState)$/,
+        'Fragment, useEffect, useId, useMemo, useReducer and useState',
+    ],
+    // "Icon" and "createLucideIcon" build any element from data.
+    [/^lucide-react$/, /^(?!Icon$)[A-Z]/, 'the icons'],
+    [/^clsx$/, /^(clsx|default)$/, 'clsx'],
+    [/^class-variance-authority$/, /^(cva|cx)$/, 'cva and cx'],
+    // The sidebar writes a cookie and listens to the window.
+    [
+        /^@\/components\/ui\/(?!sidebar$)[\w-]+$/,
+        /^[A-Z]|Variants$/,
+        'the components and their variants',
+    ],
+    [/^@\/lib\/utils$/, /^cn$/, 'cn'],
+    [/^@\/lib\/block-form$/, /^BlockForm$/, 'BlockForm'],
+    [/^@\/lib\/block-image$/, /^BlockImage$/, 'BlockImage'],
+    [/^@\/lib\/own$/, /^own$/, 'own'],
+    [/^@\/lib\/safe-url$/, /^safeUrl$/, 'safeUrl'],
+];
+
+/** The only names from outside the file. None reaches the page, the network or the code of the block. */
+const globals = new Set(
+    'undefined NaN Infinity Array Boolean Date Error Intl Map Math Number RegExp Set String decodeURIComponent encodeURIComponent isFinite isNaN parseFloat parseInt'.split(
+        ' ',
+    ),
+);
+/** The others could copy an object or hand out what is inside a component. */
+const globalMembers = /^(Object\.(entries|hasOwn|keys|values)|JSON\.parse)$/;
+
+/** Names that lead from any value to Function, change an object, or lead from an element to the page. */
+const members =
+    /^(constructor|prototype|__\w+__|\$\$typeof|call|apply|bind|assign|define(Property|Properties)|getOwnPropert\w+|[gs]etPrototypeOf|fromEntries|dangerouslySetInnerHTML|(inner|outer)HTML|insertAdjacent\w+|ownerDocument|defaultView|content(Window|Document)|nativeEvent|_owner)$/;
+
+/** Read from an element or an icon, these are the function behind it, which could be called with props that nobody checked. */
+const componentMembers = /^(type|render)$/;
+
+/** Given away without a call, these could change an object that was checked: list.forEach([].push, object). */
+const mutators =
+    /^(copyWithin|fill|pop|push|reverse|shift|sort|splice|unshift)$/;
+
+const elements = new Set(
+    `a abbr address article aside audio b bdi bdo blockquote br button caption cite code col colgroup data dd del details
+    dfn dialog div dl dt em fieldset figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i iframe input ins kbd
+    label legend li main mark menu meter nav ol optgroup option output p pre progress q rp rt ruby s samp search section
+    select small source span strong sub summary sup table tbody td textarea tfoot th thead time tr track u ul var video wbr
+    svg circle clipPath defs ellipse g line linearGradient marker mask path pattern polygon polyline radialGradient rect
+    stop symbol text textPath tspan`.split(/\s+/),
+);
+
+const nodes = new Set([
+    K.ArrayBindingPattern,
+    K.ArrayLiteralExpression,
+    K.ArrowFunction,
+    K.AsExpression,
+    K.BinaryExpression,
+    K.BindingElement,
+    K.Block,
+    K.BreakStatement,
+    K.CallExpression,
+    K.CaseBlock,
+    K.CaseClause,
+    K.CatchClause,
+    K.ConditionalExpression,
+    K.ContinueStatement,
+    K.DefaultClause,
+    K.ElementAccessExpression,
+    K.EmptyStatement,
+    K.ExportAssignment,
+    K.ExportDeclaration,
+    K.ExportSpecifier,
+    K.ExpressionStatement,
+    K.ForOfStatement,
+    K.ForStatement,
+    K.FunctionDeclaration,
+    K.FunctionExpression,
+    K.Identifier,
+    K.IfStatement,
+    K.JsxAttribute,
+    K.JsxAttributes,
+    K.JsxClosingFragment,
+    K.JsxElement,
+    K.JsxExpression,
+    K.JsxFragment,
+    K.JsxOpeningElement,
+    K.JsxOpeningFragment,
+    K.JsxSelfClosingElement,
+    K.JsxSpreadAttribute,
+    K.JsxText,
+    K.JsxTextAllWhiteSpaces,
+    K.NamedExports,
+    K.NewExpression,
+    K.NoSubstitutionTemplateLiteral,
+    K.NonNullExpression,
+    K.NumericLiteral,
+    K.ObjectBindingPattern,
+    K.ObjectLiteralExpression,
+    K.OmittedExpression,
+    K.Parameter,
+    K.ParenthesizedExpression,
+    K.PostfixUnaryExpression,
+    K.PrefixUnaryExpression,
+    K.PropertyAccessExpression,
+    K.PropertyAssignment,
+    K.RegularExpressionLiteral,
+    K.ReturnStatement,
+    K.SatisfiesExpression,
+    K.ShorthandPropertyAssignment,
+    K.SpreadAssignment,
+    K.SpreadElement,
+    K.StringLiteral,
+    K.SwitchStatement,
+    K.TemplateExpression,
+    K.TemplateHead,
+    K.TemplateMiddle,
+    K.TemplateSpan,
+    K.TemplateTail,
+    K.ThrowStatement,
+    K.TryStatement,
+    K.TypeOfExpression,
+    K.VariableDeclaration,
+    K.VariableDeclarationList,
+    K.VariableStatement,
+    K.WhileStatement,
+    // Words. "this", "import", "async" and "declare" are left out on purpose.
+    K.DefaultKeyword,
+    K.ExportKeyword,
+    K.FalseKeyword,
+    K.InKeyword,
+    K.InstanceOfKeyword,
+    K.NullKeyword,
+    K.TrueKeyword,
+]);
+
+/** The start of an address written in the code: nothing that follows can change its scheme or its site. */
+const fixedUrl = /^(https:\/\/[\w.-]+([/?#]|$)|\/([\w.?#-]|$)|#|mailto:|tel:)/;
+const fixedSite = /^https:\/\/[\w.-]+\//;
+
+const addresses = /^(href|src|cite|poster|data|background|xlinkHref)$/i;
+const refusedProps =
+    /^(action|formAction|srcSet|imageSrcSet|srcDoc|ping|iconNode)$/i;
+/** Handlers of the interface components that receive a value and not an event. */
+const valueHandlers = /^on(Open|Value|Checked|Pressed)Change$/;
+const eventMembers =
+    /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|(currentTarget|target)\.(value|checked|open))$/;
+
+const files = process.argv.slice(2);
+const program = ts.createProgram(files, {
+    noLib: true,
+    noResolve: true,
+    types: [],
+    jsx: ts.JsxEmit.Preserve,
+    target: ts.ScriptTarget.ESNext,
+    moduleDetection: ts.ModuleDetectionKind.Force,
+});
+const checker = program.getTypeChecker();
+
+process.stdout.write(
+    JSON.stringify(files.flatMap((path) => check(path, program))),
+);
+
+/**
+ * @param {string} path
+ * @param {ts.Program} program
+ */
+function check(path, program) {
+    const file = program.getSourceFile(path);
+    const violations = [];
+
+    /** @param {ts.Node | number} at */
+    const refuse = (at, rule, message) => {
+        const start = typeof at === 'number' ? at : at.getStart(file);
+        const { line, character } = file.getLineAndCharacterOfPosition(start);
+        const found =
+            typeof at === 'number' ? null : at.getText(file).slice(0, 200);
+        violations.push({
+            file: path,
+            path: `${line + 1}:${character + 1}`,
+            rule,
+            message,
+            found,
+        });
+    };
+
+    for (const problem of program.getSyntacticDiagnostics(file)) {
+        refuse(
+            problem.start ?? 0,
+            'syntax',
+            ts.flattenDiagnosticMessageText(problem.messageText, ' '),
+        );
+    }
+
+    if (violations.length > 0) {
+        return violations;
+    }
+
+    for (const { index } of file.text.matchAll(/@jsx/g)) {
+        refuse(
+            index,
+            'import',
+            'A comment must not choose another JSX runtime.',
+        );
+    }
+
+    ts.forEachChild(file, visit);
+
+    return violations;
+
+    /** The declaration in this file of what a name stands for, unless it exists only as a type. */
+    function declaration(id) {
+        const symbol = ts.isShorthandPropertyAssignment(id.parent)
+            ? checker.getShorthandAssignmentValueSymbol(id.parent)
+            : ts.isExportSpecifier(id.parent)
+              ? checker.getExportSpecifierLocalTargetSymbol(id.parent)
+              : checker.getSymbolAtLocation(id);
+        const found = (symbol?.declarations ?? []).filter(
+            (node) =>
+                node.getSourceFile() === file &&
+                !ts.isTypeAliasDeclaration(node) &&
+                !ts.isInterfaceDeclaration(node),
+        );
+        const [node] = found;
+
+        return found.length !== 1 ||
+            ((ts.isImportSpecifier(node) || ts.isImportClause(node)) &&
+                ts.isTypeOnlyImportDeclaration(node))
+            ? undefined
+            : node;
+    }
+
+    /**
+     * Every expression that can give this one its value, followed through what is written in the file: constants, choices,
+     * constant objects and functions with one expression. What cannot be followed, such as a prop, stands for itself.
+     */
+    function values(expression, budget = { left: 500 }) {
+        const node = ts.skipOuterExpressions(expression);
+        const follow = (next) => values(next, budget);
+
+        if (budget.left-- <= 0) {
+            return [node];
+        }
+
+        if (ts.isConditionalExpression(node)) {
+            return [...follow(node.whenTrue), ...follow(node.whenFalse)];
+        }
+
+        if (ts.isBinaryExpression(node)) {
+            const operator = node.operatorToken.kind;
+
+            // What "&&" gives without its right side is falsy.
+            return operator === K.AmpersandAmpersandToken
+                ? follow(node.right)
+                : operator === K.BarBarToken ||
+                    operator === K.QuestionQuestionToken
+                  ? [...follow(node.left), ...follow(node.right)]
+                  : [node];
+        }
+
+        if (ts.isIdentifier(node)) {
+            const source = declaration(node);
+
+            if (source && ts.isVariableDeclaration(source)) {
+                return source.initializer && isConst(source)
+                    ? follow(source.initializer)
+                    : [node];
+            }
+
+            // const { name } = object
+            if (
+                source &&
+                ts.isBindingElement(source) &&
+                ts.isObjectBindingPattern(source.parent) &&
+                ts.isVariableDeclaration(source.parent.parent) &&
+                isConst(source.parent.parent) &&
+                source.parent.parent.initializer &&
+                !source.dotDotDotToken &&
+                !source.initializer
+            ) {
+                const name = nameOf(source.propertyName ?? source.name);
+
+                return (
+                    member(source.parent.parent.initializer, name, budget) ?? [
+                        node,
+                    ]
+                );
+            }
+
+            return source &&
+                (ts.isImportSpecifier(source) ||
+                    ts.isFunctionDeclaration(source))
+                ? [source]
+                : [node];
+        }
+
+        if (ts.isPropertyAccessExpression(node)) {
+            return member(node.expression, node.name.text, budget) ?? [node];
+        }
+
+        if (isCallTo(node, 'own')) {
+            return member(node.arguments[0], undefined, budget) ?? [node];
+        }
+
+        if (ts.isCallExpression(node)) {
+            const called = follow(node.expression);
+
+            return called.every(
+                (fn) => ts.isArrowFunction(fn) && !ts.isBlock(fn.body),
+            )
+                ? called.flatMap((fn) => follow(fn.body))
+                : [node];
+        }
+
+        return [node];
+    }
+
+    /** The values of one property of a constant object, or of all of them when the name is not known. */
+    function member(expression, name, budget) {
+        const objects = values(expression, budget);
+
+        const named = (property) =>
+            name === undefined || nameOf(property.name) === name;
+
+        // An object without the name would give what it inherits.
+        if (
+            !objects.every(
+                (object) =>
+                    isClosed(object) &&
+                    (name === undefined || object.properties.some(named)),
+            )
+        ) {
+            return undefined;
+        }
+
+        const found = objects
+            .flatMap((object) => [...object.properties])
+            .filter(named);
+
+        return found.length === 0
+            ? undefined
+            : found.flatMap((property) =>
+                  values(property.initializer ?? property.name, budget),
+              );
+    }
+
+    function handler(node, value, allowed, message) {
+        for (const fn of values(value)) {
+            if (isNothing(fn)) {
+                continue;
+            }
+
+            if (!ts.isFunctionLike(fn)) {
+                refuse(node, 'prop', message);
+                continue;
+            }
+
+            for (const parameter of fn.parameters) {
+                if (
+                    !ts.isIdentifier(parameter.name) ||
+                    parameter.dotDotDotToken
+                ) {
+                    refuse(parameter, 'prop', message);
+                } else {
+                    eachUse(parameter, (use) => {
+                        if (!allowed.test(pathFrom(use, allowed))) {
+                            refuse(use.parent, 'prop', message);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    function eachUse(parameter, use) {
+        const walk = (node) => {
+            if (isType(node)) {
+                return;
+            }
+
+            if (
+                ts.isIdentifier(node) &&
+                node !== parameter.name &&
+                isReference(node) &&
+                declaration(node) === parameter
+            ) {
+                use(node);
+            }
+
+            ts.forEachChild(node, walk);
+        };
+        ts.forEachChild(parameter.parent, walk);
+    }
+
+    function address(node, value, frame) {
+        for (const url of values(value)) {
+            const start = ts.isTemplateExpression(url)
+                ? // Ends the start of the address, so that "https://" and a hole is not a site.
+                  `${url.head.text}\0`
+                : ts.isStringLiteralLike(url)
+                  ? url.text
+                  : undefined;
+
+            if (
+                isNothing(url) ||
+                (start !== undefined &&
+                    (frame ? fixedSite : fixedUrl).test(start)) ||
+                (!frame && isCallTo(url, 'safeUrl'))
+            ) {
+                continue;
+            }
+
+            refuse(
+                node,
+                'url',
+                frame
+                    ? 'The site of an iframe is written in the code: src={`https://player.example.com/${id}`}.'
+                    : 'Pass an address from a prop through safeUrl from "@/lib/safe-url", or write its start in the code: "https://site/", "/path", "#id", "mailto:" or "tel:".',
+            );
+
+            return;
+        }
+    }
+
+    function element(node) {
+        const { tagName: tag, attributes } = node;
+        const targets =
+            ts.isIdentifier(tag) && /^[a-z]/.test(tag.text)
+                ? [tag.text]
+                : values(tag);
+        let native = false;
+        let frame = false;
+        let imported;
+
+        for (const target of targets) {
+            const name =
+                typeof target === 'string'
+                    ? target
+                    : ts.isStringLiteralLike(target)
+                      ? target.text
+                      : isHeading(target)
+                        ? 'h1'
+                        : undefined;
+
+            if (name !== undefined) {
+                native = true;
+                frame ||= name === 'iframe';
+
+                if (!elements.has(name)) {
+                    refuse(
+                        tag,
+                        'element',
+                        name === 'img'
+                            ? 'Show an image with BlockImage from "@/lib/block-image", which loads it at the right size.'
+                            : name === 'form'
+                              ? 'Send data with BlockForm from "@/lib/block-form".'
+                              : `<${name}> is not an element a block may show.`,
+                    );
+                }
+            } else if (ts.isImportSpecifier(target)) {
+                imported = (target.propertyName ?? target.name).text;
+            } else if (!ts.isFunctionLike(target)) {
+                refuse(
+                    tag,
+                    'element',
+                    'The element is not known from the code. Use a tag, an imported component or a component of this file, chosen from a constant if needed.',
+                );
+            }
+        }
+
+        // What a component of this file does with its props is checked where it uses them.
+        if (!native && !imported) {
+            return;
+        }
+
+        const blockForm = imported === 'BlockForm';
+        const prop = (name, at, value) => {
+            if (blockForm && name === 'action') {
+                if (
+                    !value ||
+                    !ts.isStringLiteral(value) ||
+                    !/^\/[\w-][\w./-]*$/.test(value.text)
+                ) {
+                    refuse(
+                        at,
+                        'prop',
+                        'Write BlockForm as <BlockForm action="/path">, with the path of a route of this site as plain text: never a prop, an expression or another site.',
+                    );
+                }
+            } else if (refusedProps.test(name)) {
+                refuse(
+                    at,
+                    'prop',
+                    `"${name}" is not allowed. Send data with BlockForm from "@/lib/block-form", and show an image with BlockImage from "@/lib/block-image".`,
+                );
+            } else if (!value) {
+                // <button disabled>
+            } else if (name === 'ref') {
+                handler(
+                    at,
+                    value,
+                    /^focus$/,
+                    'A ref can only move the focus: ref={(element) => element?.focus()}.',
+                );
+            } else if (/^on/i.test(name) && !valueHandlers.test(name)) {
+                handler(
+                    at,
+                    value,
+                    eventMembers,
+                    'A handler is a function written in this file that takes from the event only preventDefault, stopPropagation, the key, or the value, checked and open of its target: onChange={(event) => setText(event.currentTarget.value)}.',
+                );
+            } else if (
+                addresses.test(name) &&
+                // An image never runs code, whatever its address.
+                imported !== 'BlockImage'
+            ) {
+                address(at, value, frame);
+            }
+        };
+
+        if (
+            blockForm &&
+            !attributes.properties.some(
+                (attribute) =>
+                    ts.isJsxAttribute(attribute) &&
+                    attribute.name.text === 'action',
+            )
+        ) {
+            refuse(tag, 'prop', 'BlockForm needs an action.');
+        }
+
+        for (const attribute of attributes.properties) {
+            if (ts.isJsxAttribute(attribute)) {
+                const { initializer } = attribute;
+                prop(
+                    attribute.name.text,
+                    attribute,
+                    initializer && ts.isJsxExpression(initializer)
+                        ? initializer.expression
+                        : initializer,
+                );
+
+                continue;
+            }
+
+            const objects = values(attribute.expression);
+
+            if (native || blockForm || !objects.every(isClosed)) {
+                refuse(
+                    attribute,
+                    'prop',
+                    'Write the props one by one. Only a component of the interface takes a spread, of an object written in this file.',
+                );
+
+                continue;
+            }
+
+            for (const property of objects.flatMap((object) => [
+                ...object.properties,
+            ])) {
+                prop(
+                    nameOf(property.name),
+                    attribute,
+                    property.initializer ?? property.name,
+                );
+            }
+        }
+    }
+
+    function imports(node) {
+        const module = node.moduleSpecifier.text;
+        const [, names, listed] =
+            modules.find(([pattern]) => pattern.test(module)) ?? [];
+
+        if (!names) {
+            refuse(
+                node,
+                'import',
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/own and @/lib/safe-url.`,
+            );
+
+            return;
+        }
+
+        const clause = node.importClause;
+
+        if (clause?.isTypeOnly) {
+            return;
+        }
+
+        const bindings = clause?.namedBindings;
+        const imported = [
+            ...(clause?.name ? ['default'] : []),
+            ...(bindings && ts.isNamespaceImport(bindings) ? ['*'] : []),
+            ...(bindings && ts.isNamedImports(bindings)
+                ? bindings.elements
+                      .filter((specifier) => !specifier.isTypeOnly)
+                      .map(
+                          ({ propertyName, name }) =>
+                              (propertyName ?? name).text,
+                      )
+                : []),
+        ];
+
+        if (!clause || imported.some((name) => !names.test(name))) {
+            refuse(
+                node,
+                'import',
+                `From "${module}" a block may import only ${listed}, by name. For a type, use "import type".`,
+            );
+        }
+    }
+
+    function identifier(node) {
+        if (!isReference(node)) {
+            return;
+        }
+
+        const source = declaration(node);
+
+        if (!source) {
+            const parent = node.parent;
+
+            if (
+                !globals.has(node.text) &&
+                !(
+                    ts.isPropertyAccessExpression(parent) &&
+                    globalMembers.test(`${node.text}.${parent.name.text}`)
+                )
+            ) {
+                refuse(
+                    node,
+                    'global',
+                    `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.`,
+                );
+            }
+        } else if (
+            ts.isImportSpecifier(source) &&
+            /^[A-Z]/.test((source.propertyName ?? source.name).text) &&
+            // An icon is an object, so nothing can call it with props that were not checked.
+            source.parent.parent.parent.moduleSpecifier.text !==
+                'lucide-react' &&
+            !isTag(node)
+        ) {
+            refuse(
+                node,
+                'element',
+                `Use ${node.text} only as <${node.text}>, where its props can be checked.`,
+            );
+        } else if (
+            ts.isImportSpecifier(source) &&
+            (source.propertyName ?? source.name).text === 'own' &&
+            !(
+                ts.isCallExpression(node.parent) &&
+                node.parent.expression === node &&
+                node.parent.arguments.length > 0 &&
+                values(node.parent.arguments[0]).every(isClosed)
+            )
+        ) {
+            refuse(
+                node.parent,
+                'member',
+                'Call own directly, on a constant object written in this file: own(sizes, size).',
+            );
+        }
+    }
+
+    function visit(node) {
+        // Types leave nothing in the code that runs, and a closing tag repeats the opening one.
+        if (
+            isType(node) ||
+            ts.isJsxClosingElement(node) ||
+            ts.isTypeAliasDeclaration(node) ||
+            ts.isInterfaceDeclaration(node) ||
+            ts.isTypeParameterDeclaration(node)
+        ) {
+            return;
+        }
+
+        if (ts.isImportDeclaration(node)) {
+            imports(node);
+
+            return;
+        }
+
+        if (
+            !nodes.has(node.kind) &&
+            !(
+                node.kind >= K.FirstPunctuation &&
+                node.kind <= K.LastPunctuation
+            ) &&
+            node.kind !== K.EndOfFileToken
+        ) {
+            refuse(
+                node,
+                'syntax',
+                node.kind === K.ImportKeyword
+                    ? 'Import statically, at the top of the file. For a type, use "import type".'
+                    : `A block does not use this syntax (${K[node.kind]}).`,
+            );
+
+            return;
+        }
+
+        if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+            refuse(node, 'import', 'A block does not export another module.');
+
+            return;
+        }
+
+        if (ts.isFunctionDeclaration(node) && !node.body) {
+            refuse(node, 'syntax', 'A function needs a body.');
+        }
+
+        if (isName(node) && members.test(node.text)) {
+            refuse(
+                node,
+                'member',
+                `"${node.text}" leads to raw HTML, to the page or to running code. Render text and elements instead.`,
+            );
+        } else if (isName(node) && isUnsafeRead(node)) {
+            refuse(
+                node,
+                'member',
+                `"${node.text}" cannot be read from a value that is not a constant object of this file, or without calling it: it could give out a component, or change an object, unchecked. Give the prop another name.`,
+            );
+        } else if (ts.isIdentifier(node)) {
+            identifier(node);
+        } else if (ts.isElementAccessExpression(node)) {
+            if (!ts.isNumericLiteral(node.argumentExpression)) {
+                refuse(
+                    node,
+                    'member',
+                    'A computed name can read what every object inherits. Read a constant object of this file with own(sizes, size) from "@/lib/own", and an array with .at(index).',
+                );
+            }
+        } else if (
+            ts.isPropertyAccessExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === 'Object' &&
+            /^(entries|values)$/.test(node.name.text)
+        ) {
+            const call = node.parent;
+
+            if (
+                !ts.isCallExpression(call) ||
+                call.expression !== node ||
+                !call.arguments.every((argument) =>
+                    values(argument).every(isClosed),
+                )
+            ) {
+                refuse(
+                    node,
+                    'member',
+                    'Object.entries and Object.values read only a constant object written in this file.',
+                );
+            }
+        } else if (ts.isSpreadAssignment(node)) {
+            if (!values(node.expression).every(isClosed)) {
+                refuse(
+                    node,
+                    'syntax',
+                    'Only an object written in this file can be copied into another.',
+                );
+            }
+        } else if (isWrite(node)) {
+            const target = node.left ?? node.operand;
+
+            if (
+                !ts.isIdentifier(target) ||
+                ts.isFunctionDeclaration(declaration(target) ?? target)
+            ) {
+                refuse(
+                    node,
+                    'member',
+                    'A block changes only its own variables, never an object or an element.',
+                );
+            }
+        } else if (
+            ts.isForOfStatement(node) &&
+            !ts.isVariableDeclarationList(node.initializer)
+        ) {
+            refuse(node, 'syntax', 'Declare the variable in the loop.');
+        } else if (
+            ts.isJsxOpeningElement(node) ||
+            ts.isJsxSelfClosingElement(node)
+        ) {
+            element(node);
+        }
+
+        ts.forEachChild(node, visit);
+    }
+
+    function isUnsafeRead(node) {
+        const { parent } = node;
+        const read =
+            ts.isPropertyAccessExpression(parent) && parent.name === node;
+        const taken =
+            ts.isBindingElement(parent) &&
+            ts.isObjectBindingPattern(parent.parent) &&
+            (parent.propertyName ?? parent.name) === node;
+
+        if (mutators.test(node.text)) {
+            return (
+                taken ||
+                (read &&
+                    !(
+                        ts.isCallExpression(parent.parent) &&
+                        parent.parent.expression === parent
+                    ))
+            );
+        }
+
+        return (
+            componentMembers.test(node.text) &&
+            (taken || (read && !values(parent.expression).every(isClosed)))
+        );
+    }
+
+    /** One the browser cannot run anything from: `h${level}`. No element that starts with "h" loads or runs anything. */
+    function isHeading(node) {
+        return (
+            ts.isTemplateExpression(node) &&
+            node.head.text === 'h' &&
+            node.templateSpans.length === 1 &&
+            node.templateSpans[0].literal.text === ''
+        );
+    }
+
+    function isNothing(node) {
+        return (
+            node.kind === K.NullKeyword ||
+            node.kind === K.FalseKeyword ||
+            (ts.isIdentifier(node) &&
+                node.text === 'undefined' &&
+                !declaration(node))
+        );
+    }
+
+    function isCallTo(node, name) {
+        return (
+            ts.isCallExpression(node) &&
+            values(node.expression).every(
+                (called) =>
+                    ts.isImportSpecifier(called) &&
+                    (called.propertyName ?? called.name).text === name,
+            )
+        );
+    }
+}
+
+/** TypeScript counts "fetch<string>" among the types, but it is a value. */
+function isType(node) {
+    return ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node);
+}
+
+/** An object whose names are all known. */
+function isClosed(node) {
+    return (
+        ts.isObjectLiteralExpression(node) &&
+        node.properties.every(
+            (property) =>
+                ts.isShorthandPropertyAssignment(property) ||
+                (ts.isPropertyAssignment(property) &&
+                    nameOf(property.name) !== undefined),
+        )
+    );
+}
+
+function isConst(node) {
+    return (
+        (ts.getCombinedNodeFlags(node) & ts.NodeFlags.BlockScoped) ===
+        ts.NodeFlags.Const
+    );
+}
+
+function nameOf(name) {
+    return ts.isIdentifier(name) ||
+        ts.isStringLiteralLike(name) ||
+        ts.isNumericLiteral(name)
+        ? name.text
+        : undefined;
+}
+
+/** A name in the code, or a text used as one. */
+function isName(node) {
+    return (
+        ts.isIdentifier(node) ||
+        (ts.isStringLiteralLike(node) &&
+            (node.parent.name === node ||
+                node.parent.propertyName === node ||
+                node.parent.argumentExpression === node))
+    );
+}
+
+/** Whether an identifier reads or writes a variable, and does not only name a member or a declaration. */
+function isReference(node) {
+    const { parent } = node;
+
+    if (ts.isShorthandPropertyAssignment(parent)) {
+        return true;
+    }
+
+    if (ts.isExportSpecifier(parent)) {
+        return (parent.propertyName ?? parent.name) === node;
+    }
+
+    return (
+        parent.name !== node &&
+        parent.propertyName !== node &&
+        !(isTag(node) && /^[a-z]/.test(node.text))
+    );
+}
+
+function isTag(node) {
+    return (
+        (ts.isJsxOpeningLikeElement(node.parent) ||
+            ts.isJsxClosingElement(node.parent)) &&
+        node.parent.tagName === node
+    );
+}
+
+function isWrite(node) {
+    return (
+        (ts.isBinaryExpression(node) &&
+            node.operatorToken.kind >= K.FirstAssignment &&
+            node.operatorToken.kind <= K.LastAssignment) ||
+        ((ts.isPrefixUnaryExpression(node) ||
+            ts.isPostfixUnaryExpression(node)) &&
+            [K.PlusPlusToken, K.MinusMinusToken].includes(node.operator))
+    );
+}
+
+/** The members read from a variable, up to the first ones that are allowed: "currentTarget.value". */
+function pathFrom(use, allowed) {
+    const names = [];
+    let node = use;
+
+    while (
+        ts.isPropertyAccessExpression(node.parent) &&
+        node.parent.expression === node &&
+        !allowed.test(names.join('.'))
+    ) {
+        node = node.parent;
+        names.push(node.name.text);
+    }
+
+    return names.join('.');
+}

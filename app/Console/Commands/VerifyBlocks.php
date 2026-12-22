@@ -12,14 +12,14 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[Signature('narvi:verify
     {directory=blocks : Directory holding the blocks, as namespace/name}
     {--json : Print the report as JSON}
-    {--no-execute : Skip the checks that run component code (types, render, accessibility)}')]
+    {--no-execute : Skip the checks that run component code (types, render, accessibility), and without Node also those that parse it}')]
 #[Description('Check every block of the site, and the composites of its modules, against the block contract')]
 class VerifyBlocks extends Command
 {
     public function handle(Modules $modules): int
     {
         $directory = (string) $this->argument('directory');
-        $directory = str_starts_with($directory, '/') ? $directory : base_path($directory);
+        $directory = preg_match('~^(/|[a-z]:[\\\\/])~i', $directory) === 1 ? $directory : base_path($directory);
 
         $report = (new Verifier(base_path()))->verify(
             $directory,

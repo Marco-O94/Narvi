@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +22,8 @@ final class PanelErrorPage
             // During an update the assets may be missing: errors/503.blade.php needs none.
             || app()->isDownForMaintenance()
             || $request->expectsJson()
+            // What /mcp answers to a client that did not ask for JSON.
+            || $response instanceof JsonResponse
             // The browser shows a message instead, and what was typed stays on screen: see http-errors.ts.
             || ($request->inertia() && ! $request->isMethod('GET'))
             || ! self::isPanel($request)) {

@@ -7,8 +7,10 @@ use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
 use App\Site;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -171,6 +173,36 @@ class MediaVariantsTest extends TestCase
         Exceptions::assertReported(RuntimeException::class);
     }
 
+    public function test_the_copies_are_made_after_the_answer_and_a_page_shows_the_original_until_then(): void
+    {
+        $deferred = $this->holdDeferred();
+
+        $media = $this->upload(self::image(1000, 100));
+        Page::factory()->create(['path' => '/about', 'blocks' => [self::block($media->path)]]);
+
+        $this->assertNull($media->variants);
+        $this->assertSame([$media->path], Storage::disk('public')->allFiles());
+        $this->get('/about')->assertInertia(fn (Assert $page) => $page->where('images', [$media->src() => ['width' => 1000, 'height' => 100, 'variants' => []]]));
+        $this->get(route('admin.media.index'))->assertInertia(fn (Assert $page) => $page->where('media.data.0.thumbnail', $media->src()));
+
+        $this->assertCount(1, $deferred);
+        ($deferred->first())();
+        $this->get('/about')->assertInertia(fn (Assert $page) => $page->where('images', fn ($images): bool => count($images[$media->src()]['variants']) === 3));
+        $this->get(route('admin.media.index'))->assertInertia(fn (Assert $page) => $page->where('media.data.0.thumbnail', substr($media->src(), 0, -4).'-480.webp'));
+    }
+
+    public function test_an_image_deleted_before_its_copies_are_made_is_not_a_failure(): void
+    {
+        $deferred = $this->holdDeferred();
+        $media = $this->upload(self::image(1000, 100));
+        $this->delete(route('admin.media.destroy', $media))->assertSessionHasNoErrors();
+
+        ($deferred->first())();
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertDatabaseEmpty('media');
+    }
+
     public function test_an_image_too_large_to_decode_is_refused_from_its_header(): void
     {
         $bomb = substr_replace(self::image(600, 10), pack('NN', 50000, 50000), 16, 8);
@@ -193,6 +225,10 @@ class MediaVariantsTest extends TestCase
         $this->delete(route('admin.media.destroy', $media))->assertSessionHasErrors('usages/0');
         $this->assertCount(4, Storage::disk('public')->allFiles());
         $page->delete();
+
+        // It may come back.
+        $this->delete(route('admin.media.destroy', $media))->assertSessionHasErrors(['usages/0' => "The page \"$page->title\" ($page->path), in the trash, uses this image."]);
+        $page->forceDelete();
 
         $this->delete(route('admin.media.destroy', $media))->assertSessionHasNoErrors();
         $this->assertSame([], Storage::disk('public')->allFiles());
@@ -284,6 +320,17 @@ class MediaVariantsTest extends TestCase
         $this->assertSame([], array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], '"media"')));
     }
 
+    private function holdDeferred(): DeferredCallbackCollection
+    {
+        // Laravel runs what is in it once the answer is sent: here the test does.
+        $this->app->instance(DeferredCallbackCollection::class, $deferred = new class extends DeferredCallbackCollection
+        {
+            public function invokeWhen(?Closure $when = null): void {}
+        });
+
+        return $deferred;
+    }
+
     private function upload(string $bytes): Media
     {
         $path = storage_path('upload');
@@ -293,6 +340,7 @@ class MediaVariantsTest extends TestCase
             ->post(route('admin.media.store'), ['file' => new UploadedFile($path, 'photo.png', 'image/png', test: true)])
             ->assertRedirect(route('admin.media.index'))
             ->assertSessionHasNoErrors();
+        File::delete($path);
 
         return Media::query()->latest('id')->firstOrFail();
     }

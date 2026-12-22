@@ -96,6 +96,6 @@ class NoModulesTest extends TestCase
         $token = User::factory()->create()->createToken('Agent', ['read'])->plainTextToken;
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => "Bearer $token"])
             ->assertOk()
-            ->assertJsonCount(17, 'result.tools');
+            ->assertJsonCount(23, 'result.tools');
     }
 }

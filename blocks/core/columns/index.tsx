@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { own } from '@/lib/own';
 
 const counts = {
     2: 'sm:grid-cols-2',
@@ -21,7 +22,9 @@ type Props = {
 export default function Columns({ count = 2, gap = 'md', children }: Props) {
     return (
         // Without min-w-0 a wide child would stretch its column out of the page.
-        <div className={`grid *:min-w-0 ${counts[count]} ${gaps[gap]}`}>
+        <div
+            className={`grid *:min-w-0 ${own(counts, count)} ${own(gaps, gap)}`}
+        >
             {children}
         </div>
     );

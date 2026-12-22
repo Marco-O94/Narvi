@@ -24,6 +24,7 @@ vi.mock('@/routes/admin/pages', () => ({
     index: () => '',
     create: () => '',
     edit: () => '',
+    trash: () => '',
 }));
 vi.mock('@/actions/App/Http/Controllers/Admin/PageController', () => {
     const action = { form: () => ({}) };

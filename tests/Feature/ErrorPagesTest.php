@@ -59,6 +59,27 @@ class ErrorPagesTest extends TestCase
         $this->getJson('/admin/fail/500')->assertInternalServerError()->assertExactJson(['message' => 'Server Error']);
     }
 
+    public function test_a_refused_call_of_an_agent_is_answered_in_json_whatever_it_accepts(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        $this->withToken(User::factory()->create()->createToken('Agent', ['read'])->plainTextToken);
+        $call = fn () => $this->call('POST', '/mcp', server: $this->transformHeadersToServerVars(['Accept' => 'text/event-stream', 'Content-Type' => 'application/json']), content: '{"jsonrpc":"2.0","id":1,"method":"ping"}');
+
+        for ($i = 0; $i < 120; $i++) {
+            $call()->assertOk();
+        }
+
+        $call()->assertTooManyRequests()->assertHeader('Content-Type', 'application/json')->assertHeader('Retry-After');
+    }
+
+    public function test_the_headers_of_a_screen_fit_in_the_buffer_of_a_proxy(): void
+    {
+        $links = (string) $this->get('/login')->assertOk()->headers->get('Link');
+
+        // As many as there may be: the sign-in page loads more files.
+        $this->assertSame(10, substr_count($links, 'rel="'));
+    }
+
     public function test_a_refused_change_does_not_replace_the_screen_it_was_typed_in(): void
     {
         $this->routesThatFail();

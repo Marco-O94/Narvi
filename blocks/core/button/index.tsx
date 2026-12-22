@@ -1,3 +1,6 @@
+import { own } from '@/lib/own';
+import { safeUrl } from '@/lib/safe-url';
+
 const variants = {
     primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
     secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -29,11 +32,11 @@ export default function Button({
 }: Props) {
     return (
         <a
-            href={href}
+            href={safeUrl(href)}
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noopener noreferrer' : undefined}
             // The focus outline is inside the button, where its text colour always contrasts.
-            className={`inline-block self-start rounded-md text-center font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${variants[variant]} ${sizes[size]}`}
+            className={`inline-block max-w-full self-start rounded-md text-center font-medium wrap-break-word transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${own(variants, variant)} ${own(sizes, size)}`}
         >
             {label}
         </a>

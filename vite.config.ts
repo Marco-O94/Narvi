@@ -6,6 +6,12 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// laravel-vite-plugin refuses to start a server where CI, Forge, Vapor or Envoyer set their variables, and the tests
+// need one.
+if (process.env.VITEST) {
+    process.env.LARAVEL_BYPASS_ENV_CHECK = '1';
+}
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -17,7 +23,8 @@ export default defineConfig({
                 }),
             ],
         }),
-        inertia(),
+        // The renderer listens on every address by default, and whoever reaches it can stop it.
+        inertia({ ssr: { host: '127.0.0.1' } }),
         react({ compiler: true }),
         tailwindcss(),
         wayfinder({

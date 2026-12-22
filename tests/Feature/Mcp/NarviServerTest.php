@@ -60,12 +60,18 @@ class NarviServerTest extends TestCase
             'save_page' => $write,
             'publish_page' => ['destructiveHint' => false] + $write,
             'delete_page' => $write,
+            'list_deleted_pages' => $readOnly,
+            'restore_deleted_page' => ['destructiveHint' => false] + $write,
+            'purge_deleted_page' => $write,
             'list_page_revisions' => $readOnly,
             'restore_page_revision' => $write,
             'get_site' => $readOnly,
             'save_site' => $write,
             'list_site_revisions' => $readOnly,
             'restore_site_revision' => $write,
+            'list_redirects' => $readOnly,
+            'add_redirect' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
+            'delete_redirect' => $write,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');
@@ -381,12 +387,16 @@ class NarviServerTest extends TestCase
         $this->assertDatabaseEmpty('pages');
     }
 
-    public function test_an_empty_address_is_named_as_such(): void
+    public function test_a_wrong_address_is_explained_in_words(): void
     {
         $image = (object) ['id' => 'a', 'type' => 'core/image', 'version' => 1, 'props' => (object) ['src' => '', 'alt' => ''], 'children' => []];
 
         NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
             ->assertStructuredContentPaths(['ok' => false, 'violations.0.path' => '/0/props/src', 'violations.0.message' => 'The string must not be empty']);
+
+        $image->props->src = 'chair.jpg';
+        NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
+            ->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_starts_with($message, 'The text does not have the expected form. '));
     }
 
     public function test_a_tool_without_arguments_says_so(): void

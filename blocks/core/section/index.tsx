@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { own } from '@/lib/own';
 
 const widths = {
     narrow: 'max-w-2xl',
@@ -33,8 +34,12 @@ export default function Section({
     children,
 }: Props) {
     return (
-        <section className={`${paddings[padding]} ${backgrounds[background]}`}>
-            <div className={`mx-auto flex flex-col gap-6 ${widths[width]}`}>
+        <section
+            className={`${own(paddings, padding)} ${own(backgrounds, background)}`}
+        >
+            <div
+                className={`mx-auto flex flex-col gap-6 ${own(widths, width)}`}
+            >
                 {children}
             </div>
         </section>

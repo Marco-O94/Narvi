@@ -7,6 +7,8 @@ use App\Models\Page;
 use App\Models\User;
 use App\Site;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Request;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -71,6 +74,16 @@ class AppServiceProvider extends ServiceProvider
 
         // One gate for now: who signs in and who is let in are both the administrators' call.
         Gate::define('administer', fn (User $user): bool => $user->is_admin === true);
+
+        // From APP_URL: whoever asks for the email also sends the Host header, and could have the link lead to their site.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => Site::url(route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)));
+        // The signature leaves the address of the site out: see the route in routes/web.php.
+        VerifyEmail::createUrlUsing(fn (User $user): string => Site::url(URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(config()->integer('auth.verification.expire', 60)),
+            ['id' => $user->getKey(), 'hash' => sha1($user->getEmailForVerification())],
+            absolute: false,
+        )));
 
         // Read on every request, so a token stops working as soon as its user may not use the panel.
         Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid): bool {

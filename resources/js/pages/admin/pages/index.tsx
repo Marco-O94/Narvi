@@ -14,7 +14,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { create, edit, index } from '@/routes/admin/pages';
+import { create, edit, index, trash } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 
 type PageRow = {
@@ -39,9 +39,14 @@ export default function Pages({ pages }: { pages: Paginated<PageRow> }) {
                     <h1 className="text-xl font-semibold tracking-tight">
                         Pages
                     </h1>
-                    <Button asChild>
-                        <Link href={create()}>New page</Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href={trash()}>Trash</Link>
+                        </Button>
+                        <Button asChild>
+                            <Link href={create()}>New page</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <ListSearch list={pages} label="Search by title or path" />
@@ -179,9 +184,9 @@ function DeletePage({ page }: { page: PageRow }) {
             <DialogContent>
                 <DialogTitle>Delete “{page.title}”?</DialogTitle>
                 <DialogDescription>
-                    The page at {page.path}, its content and its history are
-                    removed for good. To hide it from visitors and keep it,
-                    unpublish it instead.
+                    The page at {page.path} goes to the trash: visitors stop
+                    seeing it, and another page can take its path. You can
+                    restore it from there for 30 days.
                 </DialogDescription>
                 <DialogFooter className="gap-2">
                     <DialogClose asChild>

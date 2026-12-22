@@ -19,9 +19,10 @@ php artisan narvi:verify --json
   the original in the module, then run `php artisan narvi:modules:publish`. To check another directory that holds
   `<namespace>/<name>/` blocks, pass it as the argument: `php artisan narvi:verify <directory> --json`.
 - It exits with 1 when there is a violation.
-- `--no-execute` skips the checks that run components. Blocks installed at runtime are checked the
+- `--no-execute` skips the checks that run components: `types`, `render` and `a11y`. The rules on the component source still
+  run, but they need Node: without it the report lists "Component source" in `skipped`. Blocks installed at runtime are checked the
   same way, by `install_block` and by the upload in the admin panel, not by this command. It does not prove that a block of this repository works.
-- The execution checks need the Node dependencies (`npm install`) and a POSIX system.
+- The rules on the component source need Node and its dependencies (`npm install`). The execution checks also need a POSIX system.
 
 ## Read the report
 
@@ -46,7 +47,8 @@ php artisan narvi:verify --json
 
 - `file` is relative to the project.
 - `path` is a JSON Pointer inside `file`: `/0/props/size` is the `size` prop of the first fixture. `~1` stands
-  for `/` and `~0` for `~`. It is empty when the violation is about the whole file or about `index.tsx`.
+  for `/` and `~0` for `~`. It is empty when the violation is about the whole file, and
+  `line:column` for the rules on the source of `index.tsx`.
 - `rule` is the check that failed. Look it up below.
 - `found` is the offending value, or `null`. For `required` and `additionalProperties` it is the whole object:
   the message names the property.
@@ -63,7 +65,7 @@ command again after each round.
 2. **The rest of the manifest**: `namespace`, `bind`, patterns, defaults, other files. Then the fixtures
    against `props`, then `directory`.
 3. **Blocks together, and component source**: `reference`, `version`, `children`, `cycle`, `size`, `import`,
-   `forbidden`.
+   `syntax`, `global`, `member`, `element`, `prop`, `url`.
 4. **Execution**: `types`, `render`, `a11y`. They run only when no block has any other violation, so a broken
    block hides them for all the others.
 
@@ -124,18 +126,24 @@ bound prop required in the composite.
 
 ### Component source
 
-These rules match text, except inside comments.
+`resources/js/blocks/source-rules.mjs` parses `index.tsx` and refuses what is not on its lists. `path` is `line:column`. The lists are in
+"Source rules" in `docs/blocks.md`.
 
-| Rule        | Meaning                                                                                                                                                                                                               | Fix                                                                                                                                                                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`    | A module other than `react`, `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` or `@/lib/*`                                                                                                     | Use an allowed module, or write the markup. Relative imports are refused too                                                                                                                                                             |
-| `forbidden` | Raw HTML (`dangerouslySetInnerHTML`, `innerHTML`), `eval`, network calls, a plain `<form>` or `<img>`, a `BlockForm` with an `action` that is not a plain path, `import()` or `require()`, browser storage or cookies | Remove it. Render elements and text, take data from props, import statically at the top of the file. Send a form with `<BlockForm action="/path">` from `@/lib/block-form`, and show an image with `BlockImage` from `@/lib/block-image` |
+| Rule      | Meaning                                                                                                                                                                                                                                                        | Fix                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import`  | A module or a name that is not on the list, a default or `* as` import, an export of another module, or a comment with `@jsx`                                                                                                                                  | Use a listed name, or write the markup. For a type, use `import type`. Relative imports are refused too                                                                                                             |
+| `syntax`  | The file does not parse, or uses `import()`, a class, `this`, `async`, `declare`, a computed name in an object, or a copy of an object that is not written in the file                                                                                         | Import statically. Write plain functions and constants                                                                                                                                                              |
+| `global`  | A name that the file does not declare and that is not a pure one such as `Math`: `window`, `document`, `fetch`, `localStorage`, `eval`, `setTimeout`                                                                                                           | Remove it. A block takes data only from its props                                                                                                                                                                   |
+| `member`  | `constructor`, `innerHTML`, `dangerouslySetInnerHTML`, `ownerDocument` and the like, `type` or `render` of a value that is not a constant object, a computed name such as `sizes[size]`, `own` on such a value or without calling it, or a change to an object | Render elements and text. Rename a prop called `type` or `render`. Write `own(sizes, size)`, with `own` from `@/lib/own`, on a constant object. Use `.at(index)` on an array, and state instead of a changed object |
+| `element` | An element that is not allowed, such as `<script>`, `<form>` or `<img>`, a tag that does not come from a constant, or a component of the interface used other than as a tag                                                                                    | `BlockForm` and `BlockImage` replace `<form>` and `<img>`. Choose a tag from a constant object                                                                                                                      |
+| `prop`    | A spread, a handler or a `ref` that cannot be followed or that reaches the element, `formAction`, `srcSet`, `srcDoc`, or a `BlockForm` whose `action` is not a plain path                                                                                      | Write props one by one. Write `onChange={(event) => setText(event.currentTarget.value)}` and `ref={(element) => element?.focus()}`. Write `<BlockForm action="/path">`                                              |
+| `url`     | An address (`href`, `src`, `poster`) that comes from a prop, or an `<iframe>` whose site is not written in the code                                                                                                                                            | `href={safeUrl(href)}`, with `safeUrl` from `@/lib/safe-url`. For an `<iframe>`, ``src={`https://player.example.com/${id}`}``                                                                                       |
 
 ### Execution
 
 | Rule      | Meaning                                                                                                                                                               | Fix                                                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `tooling` | The Node dependencies are missing                                                                                                                                     | Run `npm install`                                                                                                         |
+| `tooling` | Node or its dependencies are missing, or the source could not be parsed                                                                                               | Run `npm install`                                                                                                         |
 | `types`   | The component does not accept every value the schema allows, takes an undeclared prop, lacks `children` although the block accepts some, or is not the default export | Align the component's props with the schema: what is not `required` is optional, an enum is a union, a number is `number` |
 | `render`  | The component does not load, a fixture throws when rendered, or rendering takes longer than 180 seconds                                                               | Fix the component. Handle every optional prop when it is missing                                                          |
 | `a11y`    | A rendered fixture breaks an axe rule. The message links to it, and `found` is the HTML                                                                               | Fix the markup, or the fixture if its data is the cause. Never remove the fixture                                         |
@@ -145,3 +153,8 @@ at once: show it only after a click, as `blocks/core/video/index.tsx` does.
 
 Not covered: what appears only after a click is not checked, colour contrast is not checked, and `types` does not prove that the component uses every prop.
 Check both yourself.
+
+The source rules are static analysis, not a sandbox, and `ok` does not replace the review of a primitive. Say so when you hand one
+over, and name what a reviewer must look at: changes outside `index.tsx`, the sites and the `action` written in the code, `url(...)` in classes
+and styles, the `pattern` of the props with addresses, and what the block asks a visitor for. "What this does not guarantee" in
+`docs/blocks.md` has the list.

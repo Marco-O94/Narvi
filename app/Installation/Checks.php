@@ -207,6 +207,6 @@ final readonly class Checks
     {
         return User::query()->where('is_admin', true)->exists()
             ? new Check('administrator', 'ok', 'There is an administrator.')
-            : new Check('administrator', 'failed', 'There is no administrator.', 'Run "php artisan narvi:install" with --email, --name and --password, or in a terminal to be asked for them. For an account that exists, run "php artisan narvi:admin <email>".');
+            : new Check('administrator', 'failed', 'There is no administrator.', 'Run "php artisan narvi:install" with --email, --name and --password-stdin, or in a terminal to be asked for them. For an account that exists, run "php artisan narvi:admin <email>".');
     }
 }

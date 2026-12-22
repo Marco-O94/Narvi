@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Page;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -11,6 +12,8 @@ Artisan::command('inspire', function () {
 
 // An expired token is refused either way: this only removes it from the lists, a day later.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+Schedule::command('model:prune', ['--model' => [Page::class], '--chunk' => 100])->daily();
 
 Artisan::command('narvi:admin {email : Email address of an existing user} {--mark-verified : Vouch for the email address yourself}', function (string $email) {
     $user = User::query()->where('email', $email)->first();
