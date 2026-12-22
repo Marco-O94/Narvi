@@ -30,10 +30,20 @@
             }
         </style>
 
+        @if (($theme ?? '') !== '')
+            {{-- Not escaped: App\Theme makes it from its own constants and from colours it has parsed. --}}
+            <style>{!! $theme !!}</style>
+        @endif
+
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-        @fonts
+        @isset($fonts)
+            {{ $fonts }}
+        @else
+            {{-- The panel shows any theme in its previews. A browser only downloads the fonts that a text uses. --}}
+            @fonts
+        @endisset
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])

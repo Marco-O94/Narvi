@@ -15,8 +15,8 @@ use stdClass;
 /**
  * What every page of the public site shares, stored in the settings table.
  *
- * Every writer checks the text with rules() and the lists of blocks with violations(), and first compares the revision
- * its change is based on with App\RevisionConflict.
+ * Every writer checks the text with rules() and the lists of blocks and the theme with violations(), and first compares the
+ * revision its change is based on with App\RevisionConflict.
  */
 final readonly class Site
 {
@@ -28,6 +28,7 @@ final readonly class Site
      * @param  list<stdClass>  $footer
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
      * @param  bool  $discourage_search  asks search engines to leave out every page
+     * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  int  $revision  goes up by one with each change, 0 before the first
      */
     private function __construct(
@@ -38,6 +39,7 @@ final readonly class Site
         public bool $discourage_search,
         public array $header,
         public array $footer,
+        public stdClass $theme,
         public int $revision,
     ) {}
 
@@ -55,6 +57,7 @@ final readonly class Site
             discourage_search: $stored['site.discourage_search'] ?? false,
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
+            theme: Theme::fromStored($stored['site.theme'] ?? null),
             revision: $stored['site.revision'] ?? 0,
         );
     }
@@ -87,7 +90,7 @@ final readonly class Site
 
     /**
      * @param  array<string, mixed>  $values  by the names of the properties above
-     * @return list<Violation> with the name of the list as the file
+     * @return list<Violation> with the name of the list, or "theme", as the file
      */
     public static function violations(array $values, PageValidator $validator): array
     {
@@ -99,7 +102,20 @@ final readonly class Site
             }
         }
 
-        return $violations;
+        return array_key_exists('theme', $values) ? [...$violations, ...Theme::violations($values['theme'])] : $violations;
+    }
+
+    /**
+     * What the site was at a revision, by the names of the properties above.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function at(int $revision): ?array
+    {
+        $values = Revision::content(null, $revision);
+
+        // A state from before the themes had the default one: without it, restoring that state would keep the theme of today.
+        return $values === null ? null : $values + ['theme' => Theme::defaults()];
     }
 
     /**

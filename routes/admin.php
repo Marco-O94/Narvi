@@ -47,6 +47,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware('can:administer')->group(function () {
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
+        Route::post('site/theme', [SiteController::class, 'previewTheme'])->middleware(LeaveSessionUnchanged::class)->name('site.theme');
         Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
         Route::post('site/redirects', [SiteController::class, 'storeRedirect'])->name('site.redirects.store');
         Route::delete('site/redirects/{redirect}', [SiteController::class, 'destroyRedirect'])->where('redirect', '[0-9]{1,18}')->name('site.redirects.destroy');

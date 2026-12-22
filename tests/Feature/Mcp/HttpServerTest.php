@@ -18,6 +18,7 @@ use Laravel\Mcp\Server\Transport\FakeTransporter;
 use Monolog\Handler\ProcessHandler;
 use Monolog\Handler\TestHandler;
 use Narvi\Core\Modules\Modules;
+use Narvi\Core\Pages\PageValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\InstallsBlocks;
@@ -28,11 +29,11 @@ class HttpServerTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'list_page_revisions', 'list_site_revisions', 'list_deleted_pages'];
+    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'get_theme', 'list_page_revisions', 'list_site_revisions', 'list_deleted_pages'];
 
     private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision', 'restore_deleted_page'];
 
-    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'restore_site_revision', 'purge_deleted_page', 'list_redirects', 'add_redirect', 'delete_redirect'];
+    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'save_theme', 'restore_site_revision', 'purge_deleted_page', 'list_redirects', 'add_redirect', 'delete_redirect'];
 
     protected function setUp(): void
     {
@@ -148,6 +149,47 @@ class HttpServerTest extends TestCase
         $this->assertNotSame('Taken', Site::current()->name);
     }
 
+    public function test_composites_sent_with_a_page_need_the_rights_of_install_block(): void
+    {
+        $page = $this->pageWithComposite();
+        $validate = ['blocks' => $page['blocks'], 'composites' => $page['composites']];
+        $user = User::factory()->create();
+        $administrator = User::factory()->admin()->create();
+        // The last one is of a user who is no longer an administrator.
+        $tokens = [$administrator->createToken('Agent', TokenRequest::SCOPES['write']), $user->createToken('Agent', TokenRequest::SCOPES['write']), $user->createToken('Agent', TokenRequest::SCOPES['admin'])];
+
+        foreach ($tokens as $token) {
+            foreach ([['save_page', $page], ['save_page', [...$page, 'dry_run' => true]], ['validate_page', $validate]] as [$tool, $arguments]) {
+                $this->rpc($token->plainTextToken, 'tools/call', ['name' => $tool, 'arguments' => $arguments])->assertOk()
+                    ->assertJsonPath('result.structuredContent.violations.0.rule', 'forbidden')
+                    ->assertJsonPath('result.structuredContent.violations.0.message', 'Sending "composites" installs blocks and needs a token of an administrator, with the scope "admin". Without them this tool needs "'.($tool === 'save_page' ? 'write' : 'read').'".');
+            }
+        }
+
+        $this->assertSame([], $this->installedFiles());
+        $this->rpc($tokens[1]->plainTextToken, 'tools/call', ['name' => 'save_page', 'arguments' => [...$page, 'path' => '/plain', 'blocks' => [], 'composites' => []]])->assertJsonPath('result.structuredContent.ok', true);
+        $this->rpc($administrator->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken, 'tools/call', ['name' => 'save_page', 'arguments' => $page])->assertJsonPath('result.structuredContent.ok', true);
+        $this->assertCount(2, $this->installedFiles());
+    }
+
+    public function test_the_audit_log_names_the_composites_sent_with_a_page_and_never_their_content(): void
+    {
+        $token = User::factory()->admin()->create()->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken;
+        $page = $this->pageWithComposite();
+
+        $this->rpc($token, 'tools/call', ['name' => 'save_page', 'arguments' => $page])->assertJsonPath('result.structuredContent.ok', true);
+        $long = ['block' => ['type' => str_repeat('x', 5000), 'title' => 'Hidden']];
+        $this->rpc($token, 'tools/call', ['name' => 'save_page', 'arguments' => [...$page, 'composites' => ['Hidden', ['block' => ['type' => ['Hidden']]], ...array_fill(0, 12, $long)]]])->assertJsonPath('result.structuredContent.ok', false);
+
+        $handler = Log::channel('mcp')->getLogger()->getHandlers()[0];
+        $this->assertInstanceOf(TestHandler::class, $handler);
+        $targets = array_map(fn ($record): array => $record->context['target'], $handler->getRecords());
+
+        $this->assertSame(['id' => Page::query()->sole()->id, 'path' => '/team', 'composites' => ['site/title']], $targets[0]);
+        $this->assertSame(array_fill(0, 8, str_repeat('x', 100).'...'), $targets[1]['composites']);
+        $this->assertStringNotContainsString('Hidden', (string) json_encode($targets));
+    }
+
     public function test_the_calls_that_write_are_logged_with_who_made_them_and_without_content(): void
     {
         $user = User::factory()->admin()->create();
@@ -164,6 +206,7 @@ class HttpServerTest extends TestCase
         $call('delete_page', ['id' => $id, 'revision' => 1]);
         $call('save_site', ['revision' => 0, 'name' => 'Hidden name', 'language' => 'it']);
         $call('save_site', ['language' => '?', 'name' => 'Hidden name', 'Hidden argument' => 1]);
+        $call('save_theme', ['revision' => 1, 'primary' => ['light' => '#abcdef', 'dark' => '#abcdef'], 'dry_run' => true]);
         $call('remove_block', ['type' => 'site/none']);
         $call('install_block', ['block' => ['type' => 'site/none', 'title' => 'Hidden title'], 'fixtures' => []]);
         $call('save_page', ['path' => str_repeat('x', 5000), 'title' => ['Hidden title']]);
@@ -179,6 +222,7 @@ class HttpServerTest extends TestCase
             [...$who, 'tool' => 'delete_page', 'dry_run' => false, 'ok' => true, 'target' => ['id' => $id, 'path' => '/about']],
             [...$who, 'tool' => 'save_site', 'dry_run' => false, 'ok' => true, 'target' => ['settings' => 'name,language']],
             [...$who, 'tool' => 'save_site', 'dry_run' => false, 'ok' => false, 'target' => ['settings' => 'name,language']],
+            [...$who, 'tool' => 'save_theme', 'dry_run' => true, 'ok' => true, 'target' => ['settings' => 'theme']],
             [...$who, 'tool' => 'remove_block', 'dry_run' => false, 'ok' => false, 'target' => ['type' => 'site/none']],
             [...$who, 'tool' => 'install_block', 'dry_run' => false, 'ok' => false, 'target' => ['type' => 'site/none']],
             [...$who, 'tool' => 'save_page', 'dry_run' => false, 'ok' => false, 'target' => ['path' => str_repeat('x', 255).'...']],
@@ -186,6 +230,7 @@ class HttpServerTest extends TestCase
 
         $log = json_encode($lines);
         $this->assertStringNotContainsString('Hidden', $log);
+        $this->assertStringNotContainsString('abcdef', $log);
         $this->assertStringNotContainsString(explode('|', $token->plainTextToken)[1], $log);
         $this->assertStringNotContainsString($token->accessToken->token, $log);
     }
@@ -259,8 +304,49 @@ class HttpServerTest extends TestCase
 
         $this->rpc($token, 'tools/call', ['name' => 'install_block', 'arguments' => ['block' => json_decode($files['block.json']), 'fixtures' => json_decode($files['fixtures.json'])]])
             ->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
+        $this->rpc($token, 'tools/call', ['name' => 'save_page', 'arguments' => $this->pageWithComposite()])
+            ->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
 
         $this->assertSame([], $this->installedFiles());
+        $this->assertDatabaseEmpty('pages');
+    }
+
+    public function test_a_line_that_fails_after_the_blocks_moved_puts_them_back_with_the_page(): void
+    {
+        Exceptions::fake();
+        $token = User::factory()->admin()->create()->createToken('Agent', TokenRequest::SCOPES['admin'])->plainTextToken;
+        $call = fn (string $tool, array $arguments): TestResponse => $this->rpc($token, 'tools/call', ['name' => $tool, 'arguments' => $arguments]);
+        $call('save_page', $this->pageWithComposite())->assertJsonPath('result.structuredContent.ok', true);
+        $page = Page::query()->sole();
+        $installed = $this->installedFiles();
+
+        // The page and its block change together, so neither is valid with the old other one.
+        $replacement = json_decode(self::composite('site/title', [
+            'props' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['label'], 'properties' => ['label' => ['type' => 'string', 'description' => 'The title.']]],
+            'tree' => self::tree('core/heading', ['text' => ['$bind' => 'label'], 'level' => 1]),
+        ])['block.json']);
+        $replace = ['id' => $page->id, 'revision' => 1, 'path' => '/team', 'title' => 'New', 'blocks' => [self::pageBlock('site/title', ['label' => 'New'])], 'composites' => [['block' => $replacement, 'replace' => true]]];
+
+        // It opens, so the check before the call passes, and fails on the line.
+        config(['logging.channels.mcp' => ['driver' => 'monolog', 'handler' => ProcessHandler::class, 'handler_with' => ['command' => 'echo full >&2']]]);
+        Log::forgetChannel('mcp');
+
+        foreach ([['save_page', $replace], ['remove_block', ['type' => 'site/title']], ['install_block', ['block' => json_decode(self::composite('site/other')['block.json']), 'fixtures' => json_decode(self::composite('site/other')['fixtures.json'])]]] as [$tool, $arguments]) {
+            if ($tool === 'remove_block') {
+                Page::query()->delete();
+            }
+
+            $call($tool, $arguments)->assertJsonPath('result.structuredContent.violations.0.rule', 'internal');
+            $this->assertSame($installed, $this->installedFiles(), $tool);
+            $this->assertSame([], glob("$this->installed/.staging-*"));
+        }
+
+        $this->assertSame(['Hidden title', 1], [$page->refresh()->title, $page->revision]);
+        $this->assertSame([], app(PageValidator::class)->check($page->blocks));
+
+        // The lock is free again.
+        $lock = fopen("$this->installed/.lock", 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
     }
 
     public function test_no_block_changes_while_the_disk_of_the_log_is_full(): void
@@ -324,6 +410,16 @@ class HttpServerTest extends TestCase
             $this->assertStringContainsString('"argument"', $transport->sent, $tool);
             $this->assertStringNotContainsString('forbidden', $transport->sent, $tool);
         }
+    }
+
+    /**
+     * The arguments of save_page for a page with one new composite.
+     *
+     * @return array<string, mixed>
+     */
+    private function pageWithComposite(): array
+    {
+        return ['path' => '/team', 'title' => 'Hidden title', 'blocks' => [self::pageBlock('site/title', ['text' => 'Hidden text'])], 'composites' => [['block' => json_decode(self::composite('site/title')['block.json'])]]];
     }
 
     /**

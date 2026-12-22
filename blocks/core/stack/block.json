@@ -1,0 +1,77 @@
+{
+    "contract": 1,
+    "type": "core/stack",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Stack",
+    "description": "Places its child blocks one after the other, in a column or in a row, with one space between them. Use it for a group of buttons, a price beside its period, a label above a title or a row of logos. It has no look of its own: for a background put it in a core/box. For columns of a set width use core/grid.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "direction": {
+                "type": "string",
+                "enum": [
+                    "column",
+                    "row"
+                ],
+                "default": "column",
+                "description": "\"column\" goes from top to bottom, \"row\" from start to end, on more lines when there is no room."
+            },
+            "gap": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl"
+                ],
+                "default": "md",
+                "description": "Space between the blocks: \"xs\" for parts of one thing, \"md\" for most groups, \"xl\" for logos. The lines of a row that wraps are closer than that. When no block may end up alone on a line, use a core/grid with phoneColumns 2."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end",
+                    "stretch",
+                    "baseline"
+                ],
+                "description": "Alignment across the direction: left to right in a column, top to bottom in a row. Left out, a column stretches its blocks and a row centres them. Use \"baseline\" for a row of texts of different sizes."
+            },
+            "justify": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end",
+                    "between"
+                ],
+                "default": "start",
+                "description": "Where the blocks of a row stand when there is room left: \"between\" puts the first and the last at the edges. A column rarely needs it."
+            },
+            "grow": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "first",
+                    "last",
+                    "all"
+                ],
+                "default": "none",
+                "description": "Which blocks of a row take the room that is left. \"all\" makes them equally wide: with a single core/button in the row, the button is as wide as what is around it."
+            },
+            "collapse": {
+                "type": "boolean",
+                "default": false,
+                "description": "true turns a row into a column on a small screen. Use it for a row of texts or boxes, not for buttons or logos, which go on more lines by themselves."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

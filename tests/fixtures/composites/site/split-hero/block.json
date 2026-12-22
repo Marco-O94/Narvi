@@ -1,0 +1,209 @@
+{
+    "contract": 1,
+    "type": "site/split-hero",
+    "version": 1,
+    "kind": "composite",
+    "title": "Split hero",
+    "description": "The opening of a page: a badge, the main title, a text and two buttons beside an image.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "badge",
+            "title",
+            "text",
+            "primaryLabel",
+            "primaryHref",
+            "secondaryLabel",
+            "secondaryHref",
+            "image",
+            "imageAlt"
+        ],
+        "properties": {
+            "badge": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "One to three words above the title."
+            },
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The main title of the page, at level 1."
+            },
+            "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 300,
+                "description": "One or two sentences under the title."
+            },
+            "primaryLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The text of the main button."
+            },
+            "primaryHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
+            },
+            "secondaryLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "description": "The text of the second button."
+            },
+            "secondaryHref": {
+                "type": "string",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
+            },
+            "image": {
+                "type": "string",
+                "format": "image",
+                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "description": "The address of an image of the media library."
+            },
+            "imageAlt": {
+                "type": "string",
+                "pattern": "^$|\\S",
+                "description": "What the image shows, or an empty text when it only decorates."
+            }
+        }
+    },
+    "children": [],
+    "tree": {
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "type": "core/grid",
+                "version": 1,
+                "props": {
+                    "columns": "three-two",
+                    "gap": "xl",
+                    "align": "center"
+                },
+                "children": [
+                    {
+                        "type": "core/stack",
+                        "version": 1,
+                        "props": {
+                            "gap": "lg"
+                        },
+                        "children": [
+                            {
+                                "type": "core/badge",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "badge"
+                                    },
+                                    "tone": "outline"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/styled-text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "title"
+                                    },
+                                    "level": 1,
+                                    "size": "4xl",
+                                    "weight": "semibold",
+                                    "spacing": "tight"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {
+                                    "text": {
+                                        "$bind": "text"
+                                    },
+                                    "size": "lg",
+                                    "tone": "muted"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "core/stack",
+                                "version": 1,
+                                "props": {
+                                    "direction": "row",
+                                    "gap": "sm"
+                                },
+                                "children": [
+                                    {
+                                        "type": "core/button",
+                                        "version": 1,
+                                        "props": {
+                                            "label": {
+                                                "$bind": "primaryLabel"
+                                            },
+                                            "href": {
+                                                "$bind": "primaryHref"
+                                            },
+                                            "size": "lg"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "core/button",
+                                        "version": 1,
+                                        "props": {
+                                            "label": {
+                                                "$bind": "secondaryLabel"
+                                            },
+                                            "href": {
+                                                "$bind": "secondaryHref"
+                                            },
+                                            "variant": "outline",
+                                            "size": "lg"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "type": "core/box",
+                        "version": 1,
+                        "props": {
+                            "background": "muted",
+                            "rounded": "lg",
+                            "padding": "sm",
+                            "shadow": "md"
+                        },
+                        "children": [
+                            {
+                                "type": "core/image",
+                                "version": 1,
+                                "props": {
+                                    "src": {
+                                        "$bind": "image"
+                                    },
+                                    "alt": {
+                                        "$bind": "imageAlt"
+                                    },
+                                    "aspect": "portrait",
+                                    "rounded": "md"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

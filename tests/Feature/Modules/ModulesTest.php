@@ -134,6 +134,7 @@ class ModulesTest extends TestCase
         // The module has no blocks: its namespace is still its own.
         $this->modules->tool('shop', ShopReport::class);
         $this->app->forgetInstance(BlockRegistry::class);
+        $this->app->forgetInstance(Installer::class);
 
         $this->assertArrayNotHasKey('shop/old', app(BlockRegistry::class)->blocks);
         $this->assertSame(['namespace'], $rules(app(Installer::class)->install(['shop/new' => self::composite('shop/new')])));

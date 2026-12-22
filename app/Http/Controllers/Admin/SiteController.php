@@ -10,12 +10,15 @@ use App\Models\Redirect;
 use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
+use App\Theme;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 class SiteController extends Controller
@@ -32,6 +35,8 @@ class SiteController extends Controller
             ], 'redirects_'),
             'history' => Revision::history(null),
             'catalogue' => $registry->catalogue(),
+            'themeOptions' => Theme::options(),
+            'defaultTheme' => Theme::defaults(),
         ]);
     }
 
@@ -55,16 +60,10 @@ class SiteController extends Controller
         $site = Site::current();
         RevisionConflict::check('site', $request->integer('revision'), $site->revision);
 
-        $values = Revision::content(null, $restore) ?? abort(404);
+        $values = Site::at($restore) ?? abort(404);
 
         if (($violations = Site::violations($values, $validator)) !== []) {
-            $errors = [];
-
-            foreach ($violations as $violation) {
-                $errors[$violation->file.$violation->path][] = $violation->message;
-            }
-
-            throw ValidationException::withMessages($errors);
+            throw self::refusal($violations);
         }
 
         $site->save($values, "restored revision $restore");
@@ -72,6 +71,34 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
         return redirect()->route('admin.site.edit');
+    }
+
+    /**
+     * Check an unsaved theme, and derive from it what the editor needs to show it.
+     */
+    public function previewTheme(Request $request): JsonResponse
+    {
+        $theme = json_decode($request->getContent())->theme ?? null;
+
+        if (($violations = Theme::violations($theme)) !== []) {
+            throw self::refusal($violations);
+        }
+
+        return response()->json(['tokens' => Theme::tokens($theme)]);
+    }
+
+    /**
+     * @param  list<Violation>  $violations
+     */
+    private static function refusal(array $violations): ValidationException
+    {
+        $errors = [];
+
+        foreach ($violations as $violation) {
+            $errors[$violation->file.$violation->path][] = $violation->message;
+        }
+
+        return ValidationException::withMessages($errors);
     }
 
     public function storeRedirect(Request $request): RedirectResponse

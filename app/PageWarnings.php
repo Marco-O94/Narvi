@@ -1,0 +1,159 @@
+<?php
+
+namespace App;
+
+use App\Models\Page;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Pages\PageValidator;
+use stdClass;
+
+/**
+ * What the blocks of a page may hold and is likely a mistake, for whoever cannot look at the page. Nothing here stops a save.
+ */
+final class PageWarnings
+{
+    /** How many columns a core/grid has on a large screen. */
+    private const array COLUMNS = ['halves' => 2, 'thirds' => 3, 'quarters' => 4, 'sixths' => 6];
+
+    private const array SPANS = ['two' => 2, 'three' => 3];
+
+    /** @var list<Violation> */
+    private array $warnings = [];
+
+    /** @var array<string, true> */
+    private array $anchors = [];
+
+    /** @var list<array{string, string}> the address of each link and where it is */
+    private array $links = [];
+
+    private bool $hasTitle = false;
+
+    private function __construct(private readonly BlockRegistry $registry) {}
+
+    /**
+     * @param  list<stdClass>  $blocks  that passed PageValidator, with the same registry
+     * @param  string|null  $page  the path of the page, when it is known
+     * @return list<Violation> with "page" as the file. For something inside a composite the path is that of the composite
+     */
+    public static function for(array $blocks, BlockRegistry $registry, ?string $page = null): array
+    {
+        $found = new self($registry);
+
+        foreach ($blocks as $index => $block) {
+            $found->visit($block, "/$index");
+        }
+
+        foreach ($found->links as [$link, $path]) {
+            $found->follow($link, $path, $page);
+        }
+
+        return $found->warnings;
+    }
+
+    /**
+     * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
+     */
+    private function visit(stdClass $node, string $path, bool $isInside = false): void
+    {
+        if ($this->registry->blocks[$node->type]->tree !== null) {
+            $this->visit($this->registry->expand($node), $path, true);
+
+            return;
+        }
+
+        $at = fn (string $place): string => $isInside ? $path : $path.$place;
+        $props = $node->props;
+
+        if (in_array($node->type, ['core/heading', 'core/styled-text'], true) && ($props->level ?? null) == 1) {
+            if ($this->hasTitle) {
+                $this->warn($at('/props/level'), 'heading', 'The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.', 1);
+            }
+
+            $this->hasTitle = true;
+        }
+
+        if ($node->type === 'core/box' && isset($props->anchor)) {
+            if (isset($this->anchors[$props->anchor])) {
+                $this->warn($at('/props/anchor'), 'anchor', 'Another box of the page has this anchor, and a link goes to the first one.', $props->anchor);
+            }
+
+            $this->anchors[$props->anchor] = true;
+        }
+
+        $this->collectLinks($props, $at('/props'), $isInside);
+
+        foreach ($node->children as $index => $child) {
+            if ($node->type === 'core/grid') {
+                $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
+            }
+
+            $this->visit($child, $at("/children/$index"), $isInside);
+        }
+    }
+
+    private function checkSpan(stdClass $child, int $columns, string $path, bool $isInside): void
+    {
+        $isComposite = $this->registry->blocks[$child->type]->tree !== null;
+        $child = $this->registry->expand($child);
+        $span = $child->type === 'core/box' ? self::SPANS[$child->props->columnSpan ?? 'one'] ?? 1 : 1;
+
+        if ($span > $columns) {
+            $this->warn(
+                $path.($isInside || $isComposite ? '' : '/props/columnSpan'),
+                'columns',
+                "The box takes $span columns and the core/grid around it has $columns, which breaks the columns. Use \"all\" for the whole width.",
+                $child->props->columnSpan,
+            );
+        }
+    }
+
+    private function collectLinks(mixed $value, string $path, bool $isInside): void
+    {
+        foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {
+            $place = $isInside ? $path : "$path/$name";
+
+            if ($name === 'href' && is_string($item)) {
+                $this->links[] = [$item, $place];
+            } else {
+                $this->collectLinks($item, $place, $isInside);
+            }
+        }
+    }
+
+    private function follow(string $link, string $path, ?string $page): void
+    {
+        if (preg_match('~^(/[^?#]*)(?:\?[^#]*)?#(.+)$~', $link, $parts) !== 1) {
+            return;
+        }
+
+        [, $target, $anchor] = $parts;
+
+        if (isset($this->anchors[$anchor]) && ($page === null || $target === $page)) {
+            return;
+        }
+
+        if ($target !== $page) {
+            $blocks = Page::query()->firstWhere('path', $target)?->blocks;
+
+            // A page that is not there yet, a route of the application, or blocks that cannot be expanded: nothing to say.
+            if ($blocks === null || (new PageValidator($this->registry))->check($blocks) !== []) {
+                return;
+            }
+
+            $other = new self($this->registry);
+            array_map(fn (stdClass $block) => $other->visit($block, ''), $blocks);
+
+            if (isset($other->anchors[$anchor])) {
+                return;
+            }
+        }
+
+        $this->warn($path, 'anchor', "No block of the page \"$target\" has the anchor \"$anchor\", so the link opens the page at its top. Put what it leads to in a core/box with \"anchor\": \"$anchor\".", $link);
+    }
+
+    private function warn(string $path, string $rule, string $message, mixed $found): void
+    {
+        $this->warnings[] = new Violation('page', $path, $rule, $message, $found);
+    }
+}

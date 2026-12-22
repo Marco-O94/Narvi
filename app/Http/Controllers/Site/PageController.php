@@ -7,8 +7,11 @@ use App\Models\Media;
 use App\Models\Page;
 use App\Models\Redirect;
 use App\Site;
+use App\Theme;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
@@ -16,6 +19,7 @@ use Narvi\Core\Pages\PageValidator;
 use stdClass;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Throwable;
 
 class PageController extends Controller
 {
@@ -60,6 +64,7 @@ class PageController extends Controller
             ...$blocks,
             'images' => (object) Media::images($blocks),
         ])->withViewData([
+            ...$this->look($site),
             'title' => $title,
             'description' => $description,
             'language' => $site->language,
@@ -92,7 +97,7 @@ class PageController extends Controller
         $response = Inertia::render('site/placeholder', [
             'title' => $site->name,
             'canOpenPanel' => $request->user()?->isApproved() === true,
-        ])->withViewData(['title' => $site->name, 'language' => $site->language, 'noindex' => $site->discourage_search])->toResponse($request);
+        ])->withViewData([...$this->look($site), 'title' => $site->name, 'language' => $site->language, 'noindex' => $site->discourage_search])->toResponse($request);
 
         return $this->robots($response, $site->discourage_search);
     }
@@ -106,9 +111,25 @@ class PageController extends Controller
             'title' => $title,
             ...$blocks,
             'images' => (object) Media::images($blocks),
-        ])->withViewData(['title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
+        ])->withViewData([...$this->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
 
         return $this->robots($response->setStatusCode(404), true);
+    }
+
+    /**
+     * @return array{theme: string, fonts: Htmlable}
+     */
+    private function look(Site $site): array
+    {
+        return [
+            'theme' => Theme::css($site->theme),
+            // A build older than the code does not have every font. The text then shows in one of the system.
+            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($site->theme)), function (Throwable $exception): Htmlable {
+                Theme::hourly('fonts', fn () => report($exception));
+
+                return Vite::fonts();
+            }, report: false),
+        ];
     }
 
     /**

@@ -46,7 +46,8 @@ class AppServiceProvider extends ServiceProvider
             array_first($this->app->make(Modules::class)->accountPolicy) ?? DefaultAccountPolicy::class,
         ));
 
-        $this->app->bind(Installer::class, fn (): Installer => new Installer(
+        // One for the whole process: a change that is open in one place is open for the tool that runs inside it.
+        $this->app->singleton(Installer::class, fn (): Installer => new Installer(
             shipped: base_path('blocks'),
             installed: storage_path('app/blocks'),
             stored: function (): iterable {

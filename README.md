@@ -89,15 +89,15 @@ steps, updates, backups, server-side rendering and troubleshooting.
 
 ## Design
 
-Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, seventeen core blocks from headings to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
+Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
 [stored pages](docs/pages.md), the public site that shows them, the page editor of the admin panel,
-the [site settings, header and footer](docs/site.md),
+the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners and spacing of every block,
 a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
-admin panel or by an agent, [modules](docs/modules.md) with a contact form as the first one, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
+admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens.
 Not built yet: an e-commerce module, OAuth for the MCP server, caching public pages in a proxy or CDN.
 
@@ -105,7 +105,8 @@ Not built yet: an e-commerce module, OAuth for the MCP server, caching public pa
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.
 - **Primitive blocks** are React components with a schema and fixtures.
 - **Composite blocks** are JSON compositions of primitives, created at runtime without a build.
-- **AI access** goes through an MCP server; write tools support a dry run.
+- **The theme** is data too: a few choices from lists and four colours, checked for contrast. Every block follows it.
+- **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite blocks sent with the page that uses them.
 - **`php artisan narvi:verify`** is the single gate for blocks. A block installed at runtime passes the same checks,
   without the ones that run code.
 

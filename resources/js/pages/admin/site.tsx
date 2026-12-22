@@ -17,6 +17,8 @@ import { ShareImageField } from '@/components/share-image-field';
 import { LinkPreview } from '@/components/site/link-preview';
 import { Redirects } from '@/components/site/redirects';
 import type { Redirect } from '@/components/site/redirects';
+import { ThemeEditor, useThemePreview } from '@/components/site/theme-editor';
+import type { Theme, ThemeOptions } from '@/components/site/theme-editor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -33,16 +35,20 @@ type Props = {
         discourage_search: boolean;
         header: BlockInstance[];
         footer: BlockInstance[];
+        theme: Theme;
         revision: number;
     };
     redirects: Paginated<Redirect>;
     history: HistoryEntry[];
     catalogue: BlockType[];
+    themeOptions: ThemeOptions;
+    defaultTheme: Theme;
 };
 
 /** The sections of the screen, with the settings each one holds. The last two save on their own. */
 const sections = [
     { id: 'identity', title: 'Identity', settings: ['name', 'language'] },
+    { id: 'theme', title: 'Theme', settings: ['theme'] },
     { id: 'header', title: 'Header', settings: ['header'] },
     { id: 'footer', title: 'Footer', settings: ['footer'] },
     {
@@ -61,7 +67,14 @@ const holdsErrorOf = (
     // The error of a block is at header/0/props/links.
     Object.keys(errors).some((key) => settings.includes(key.split('/')[0]));
 
-export default function Site({ site, redirects, history, catalogue }: Props) {
+export default function Site({
+    site,
+    redirects,
+    history,
+    catalogue,
+    themeOptions,
+    defaultTheme,
+}: Props) {
     const form = useForm({
         name: site.name,
         description: site.description ?? '',
@@ -73,11 +86,14 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
     const [revision, setRevision] = useState(site.revision);
     const header = useBlocks('header', site.header);
     const footer = useBlocks('footer', site.footer);
+    const [theme, setTheme] = useState(site.theme);
+    const themePreview = useThemePreview(theme);
 
     const values = {
         ...form.data,
         header: header.blocks,
         footer: footer.blocks,
+        theme,
     };
     const [saved, setSaved] = useState(values);
     const dirty = JSON.stringify(values) !== JSON.stringify(saved);
@@ -115,6 +131,7 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
             onError: (errors) => {
                 header.report(errors);
                 footer.report(errors);
+                themePreview.report(errors);
 
                 const first = sections.find((section) =>
                     holdsErrorOf(section, errors),
@@ -178,7 +195,9 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
                                 ? header.preview.invalid
                                 : section.id === 'footer'
                                   ? footer.preview.invalid
-                                  : holdsErrorOf(section, form.errors),
+                                  : section.id === 'theme'
+                                    ? themePreview.invalid
+                                    : holdsErrorOf(section, form.errors),
                     }))}
                     value={section}
                     onSelect={setSection}
@@ -257,6 +276,16 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
                                     </div>
                                 </SectionCard>
                             </div>
+                        )}
+
+                        {section === 'theme' && (
+                            <ThemeEditor
+                                theme={theme}
+                                options={themeOptions}
+                                defaults={defaultTheme}
+                                preview={themePreview}
+                                onChange={setTheme}
+                            />
                         )}
 
                         {section === 'search' && (
@@ -366,7 +395,8 @@ export default function Site({ site, redirects, history, catalogue }: Props) {
                                 </h2>
                                 <p className="max-w-prose text-sm/6 text-muted-foreground">
                                     The last changes of these settings, with the
-                                    header and the footer. Redirects have none.
+                                    theme, the header and the footer. Redirects
+                                    have none.
                                 </p>
                             </div>
                             <History

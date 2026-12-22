@@ -160,7 +160,9 @@ npm run build
 ```
 
 Then deploy that checkout, or copy its `public/build` to the server. Build from the same version of the code that the server
-runs. The build runs `php artisan`, to generate the TypeScript routes, and downloads the fonts. It needs no database.
+runs. The build runs `php artisan`, to generate the TypeScript routes, and downloads one of the fonts: the others are packages of npm. It needs no database.
+
+The [fonts of the theme](site.md#fonts) are in the build too. Until a new build is in place, a site whose theme uses a font that the build does not have shows one of the system.
 
 Do not copy `public/hot`, `public/storage` or `.env` from another machine.
 

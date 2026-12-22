@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Site;
+use App\Theme;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -40,6 +41,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $site = $user === null ? null : Site::current();
 
         // Signing out forgets the key, so the Back button shows nothing of the panel. Without HTTPS the browser cannot
         // encrypt, and Inertia would stop updating the address.
@@ -48,10 +50,12 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             // Only the panel shows it.
-            'name' => $user === null ? config('app.name') : Site::current()->name,
+            'name' => $site->name ?? config('app.name'),
             'auth' => [
                 'user' => $user,
             ],
+            // For the previews of the blocks. The rest of the panel keeps its own look.
+            ...$site !== null && $request->is('admin/*') ? ['siteTheme' => Theme::tokens($site->theme)] : [],
             'moduleNavigation' => $user?->isApproved() === true ? $this->moduleNavigation($user) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

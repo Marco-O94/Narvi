@@ -20,10 +20,16 @@ it includes the blocks installed at runtime.
 ## 2. Choose the kind
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
-- **primitive** only when new markup or behaviour is needed. It is code: it needs this repository and a build.
+- **primitive** only when new markup or behaviour is needed, such as a cart, a map or a slider. It is code: it needs this repository, a review and a build.
+
+A design that no block has is not new markup: build it as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
+a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does and what they cannot do, and `tests/fixtures/composites/site/` for a pricing table, an opening beside an image and a row of logos.
 
 **A composite for one site does not need the repository.** Write its `block.json` and `fixtures.json` as steps 4 to 6
-say, then install them with the MCP tool `install_block` (`block` and `fixtures` are the content of the two files):
+say. When you build a page that uses it, send it in `composites` of `save_page`, in the same call: see "Design something new" in the `narvi-build-page` skill.
+
+Use the MCP tool `install_block` only for a block without a page: one for the header or the footer, one that people will use later from the page editor, or a change to a block that several
+pages use already (`block` and `fixtures` are the content of the two files):
 
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
 2. Call it without `dry_run`. Pages can use the block at once.
@@ -66,6 +72,7 @@ Replace the generated content in the steps below. Add no other file: the directo
 - Style choices are enums with a meaning (`"enum": ["sm", "md", "lg"]`), never CSS classes or raw CSS values.
 - Every object, nested ones included, has `properties` and `"additionalProperties": false`.
 - Every array has `items` and `maxItems`, 1000 at most. Choose the largest number that still looks right.
+- A `default` in a composite reaches its tree when the page omits the prop. In a primitive the component must fall back to the same value itself.
 - For the address of an image use `"format": "image"`, so that the page editor shows the picker of the media library.
   Copy the `pattern` of `src` in `blocks/core/image/block.json`: the format does not check the value. Name the
   alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
@@ -192,6 +199,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
+- Padding and gaps of a block that holds others follow the theme: `gap-[calc(--spacing(6)*var(--density))]`, not `gap-6`.
 - For a wider page use `@2xl:` and `@5xl:`, never `sm:`, `md:` or `lg:`: a block follows the page around it, not the window. Use the
   colours by name, such as `bg-card`, never a fixed one: see "How a block looks" in `docs/blocks.md`.
 - Class names live in the component. Map an enum value to classes there, with a constant object read by `own` from `@/lib/own`:
@@ -317,8 +325,8 @@ repository: `install_block` refuses it on a site that does not ship `acme/checkl
 - Give a bound prop limits at least as strict as those of the prop it feeds.
 - The tree is fixed: a node cannot be left out depending on a prop. A variant with and without a child
   block is two composites.
-- An optional prop that the instance omits is removed from the tree. If the target requires it, make it
-  required in the composite too.
+- An optional prop that the instance omits gives its `default` to the tree. Without one the key is removed, so when the target
+  requires it, make it required in the composite too.
 - Every node of the tree has `type`, `version`, `props` and `children`, and no `id`.
 
 ## 7. Verify
@@ -342,13 +350,14 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | `a11y`                 | An image without `alt`, a button or a link without a name        | Fix the markup. If the text must come from data, add a prop for it     |
 | `size`                 | Too many blocks or too much text once the tree is expanded       | Use fewer blocks, or bind a long prop fewer times                      |
 
-`install_block` and `remove_block` add these:
+`install_block`, `remove_block` and `composites` of `save_page` add these:
 
-| Rule        | Usual cause                                             | Fix                                                       |
-| ----------- | ------------------------------------------------------- | --------------------------------------------------------- |
-| `kind`      | The block is a primitive                                | Write a composite, or add the primitive to the repository |
-| `namespace` | The type is in `core`, or in the namespace of a module  | Use `site`                                                |
-| `shipped`   | A block of that type ships in `blocks/`                 | Choose another type                                       |
-| `pattern`   | The type is not `namespace/name` in lowercase           | Fix the type                                              |
-| `in_use`    | A page, the header, the footer or another block uses it | Take it out of every place named, then remove it          |
-| `exists`    | No block of that type was installed at runtime          | Check `source` in `list_blocks`                           |
+| Rule        | Usual cause                                                              | Fix                                                                     |
+| ----------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `kind`      | The block is a primitive                                                 | Write a composite, or add the primitive to the repository               |
+| `namespace` | The type is in `core`, or in the namespace of a module                   | Use `site`                                                              |
+| `shipped`   | A block of that type ships in `blocks/`                                  | Choose another type                                                     |
+| `pattern`   | The type is not `namespace/name` in lowercase                            | Fix the type                                                            |
+| `installed` | `composites` holds a type that is already installed with another content | Choose another type, or send `replace: true` to change it on every page |
+| `in_use`    | A page, the header, the footer or another block uses it                  | Take it out of every place named, then remove it                        |
+| `exists`    | No block of that type was installed at runtime                           | Check `source` in `list_blocks`                                         |

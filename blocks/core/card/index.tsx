@@ -8,9 +8,9 @@ const tones = {
 };
 
 const paddings = {
-    sm: 'gap-2 p-5',
-    md: 'gap-3 p-7',
-    lg: 'gap-4 p-9',
+    sm: 'gap-[calc(--spacing(2)*var(--density))] p-[calc(--spacing(5)*var(--density))]',
+    md: 'gap-[calc(--spacing(3)*var(--density))] p-[calc(--spacing(7)*var(--density))]',
+    lg: 'gap-[calc(--spacing(4)*var(--density))] p-[calc(--spacing(9)*var(--density))]',
 };
 
 type Props = {

@@ -331,11 +331,17 @@ final readonly class BlockRegistry
     }
 
     /**
-     * A composite's tree with its bindings replaced by the given props.
+     * A composite's tree with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
+     * has no component that could fall back to it.
      */
     public function tree(BlockDefinition $composite, stdClass $props): stdClass
     {
-        return self::resolve($composite->tree, $props);
+        $defaults = array_map(
+            fn (stdClass $prop): mixed => $prop->default,
+            array_filter(get_object_vars($composite->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
+        );
+
+        return self::resolve($composite->tree, (object) [...$defaults, ...get_object_vars($props)]);
     }
 
     private static function resolve(mixed $value, stdClass $props): mixed
@@ -358,7 +364,7 @@ final readonly class BlockRegistry
         $resolved = new stdClass;
 
         foreach (get_object_vars($value) as $key => $item) {
-            // Binding an optional prop the instance omits leaves the key out, as if never written.
+            // Binding an optional prop that the instance omits, and that has no default, leaves the key out, as if never written.
             if (! self::isUnbound($item, $props)) {
                 $resolved->{$key} = self::resolve($item, $props);
             }

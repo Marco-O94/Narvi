@@ -1,0 +1,86 @@
+[
+    {
+        "name": "offer",
+        "props": {
+            "background": "primary",
+            "rounded": "lg",
+            "padding": "lg"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/badge",
+                "version": 1,
+                "props": {
+                    "text": "Open for orders",
+                    "tone": "primary"
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/styled-text",
+                "version": 1,
+                "props": {
+                    "text": "A table for your kitchen, in six weeks",
+                    "level": 3,
+                    "size": "2xl",
+                    "weight": "semibold",
+                    "spacing": "tight"
+                },
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Tell us the size of the room. We answer with a drawing and a price.",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "d",
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": "Ask for a drawing",
+                    "href": "/contact"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "empty",
+        "props": {}
+    },
+    {
+        "name": "everything",
+        "props": {
+            "background": "primary",
+            "border": "highlight",
+            "rounded": "lg",
+            "shadow": "md",
+            "padding": "xl",
+            "gap": "lg",
+            "width": "lg",
+            "position": "center",
+            "columnSpan": "two",
+            "rowSpan": 2,
+            "anchor": "prices"
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "One text."
+                },
+                "children": []
+            }
+        ]
+    }
+]

@@ -1,7 +1,7 @@
 # MCP server
 
 Narvi has an [MCP](https://modelcontextprotocol.io) server, so that an AI agent can build and manage the pages of a
-site, what they share, and the composite blocks they use. The agent sends JSON, never code, and every write goes through the same checks as the rest of Narvi: see
+site, what they share, its look, and the composite blocks they use. The agent sends JSON, never code, and every write goes through the same checks as the rest of Narvi: see
 [pages.md](pages.md). The server is `App\Mcp\Servers\NarviServer`, built with
 [laravel/mcp](https://laravel.com/docs/mcp).
 
@@ -74,11 +74,11 @@ Users revoke their own tokens on the same page. Administrators see and revoke th
 
 Each scope includes the one before it.
 
-| Scope   | Who can create it | Tools it adds                                                                                                                                                                                          |
-| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `read`  | Every user        | `list_blocks`, `get_block`, `list_media`, `validate_page`, `list_pages`, `get_page`, `get_site`, `list_page_revisions`, `list_site_revisions`, `list_deleted_pages`                                    |
-| `write` | Every user        | `save_page`, `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`                                                                                                            |
-| `admin` | Administrators    | `install_block`, `remove_block`, `save_site`, `restore_site_revision`, `purge_deleted_page`, `list_redirects`, `add_redirect`, `delete_redirect`, only while the user of the token is an administrator |
+| Scope   | Who can create it | Tools it adds                                                                                                                                                                                                        |
+| ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`  | Every user        | `list_blocks`, `get_block`, `list_media`, `validate_page`, `list_pages`, `get_page`, `get_site`, `get_theme`, `list_page_revisions`, `list_site_revisions`, `list_deleted_pages`                                     |
+| `write` | Every user        | `save_page`, `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`                                                                                                                          |
+| `admin` | Administrators    | `install_block`, `remove_block`, `save_site`, `save_theme`, `restore_site_revision`, `purge_deleted_page`, `list_redirects`, `add_redirect`, `delete_redirect`, only while the user of the token is an administrator |
 
 Every scope lists all the tools. A call that the token does not allow changes nothing, and is refused like any other, also
 with `dry_run`:
@@ -102,6 +102,9 @@ with `dry_run`:
 implements `App\Mcp\Administration` needs `admin`. Add that interface to a new tool that does what the panel leaves to
 administrators.
 
+One argument needs more than its tool: `composites`, in `save_page` and `validate_page`, installs blocks. A call that sends any needs an administrator and the scope `admin`, as `install_block`
+does, also with `dry_run`. Without it, or with an empty list, `save_page` needs only `write` and `validate_page` only `read`.
+
 ### Audit log
 
 Each call over HTTP of a tool that writes, dry runs and refused calls included, adds a line to
@@ -111,15 +114,15 @@ Each call over HTTP of a tool that writes, dry runs and refused calls included, 
 [2026-12-22 09:14:04] production.INFO: Tool called over HTTP. {"user_id":1,"token_id":2,"token_name":"Laptop","tool":"save_page","dry_run":false,"ok":true,"target":{"id":12,"path":"/workshop"}}
 ```
 
-`target` holds the `id` and `path` of a page, the `type` of a block, or the names of the `settings` sent. The log never
+`target` holds the `id` and `path` of a page, the `type` of a block, or the names of the `settings` sent, which for `save_theme` is `theme`. For a page sent with `composites` it also holds their types, as a list. The log never
 holds a token, or the content of a page or a setting. Each call is one line: a line break in a value is written as `\n`.
 
 **No line, no write.** When the log cannot be written, or its disk has less than 1 MB left, a call that would write is refused with the rule `internal` and nothing changes. Calls that only read, dry runs and calls that the
 scope does not allow go on, because they write nothing. The log of the application, or the one of PHP, holds the error, and `narvi:doctor` finds the usual cause.
 
-The server first checks that it can open the file, then runs the tool and writes the line in one transaction of the database. Two cases are left. The files of a block are not in
-that transaction, so a disk that fills up between the check and the line can leave `install_block` or `remove_block` done without one. A process killed, or a database lost, between the line and the end of the transaction leaves a line for a
-change that did not happen.
+The server first checks that it can open the file. Then it runs the tool and writes the line in one transaction of the database, and the files of the blocks wait for it too: when the line cannot be written, the page and the
+blocks are again as they were. What is left is a process killed, or a database lost, at the very end: that can leave a line for a change that did not happen, or the new files of a block without the page they came with. Send
+the same call again: a block that is there already is `unchanged`.
 
 ### Limits
 
@@ -149,16 +152,17 @@ A call that is refused changes nothing. It is marked as an error (`isError`) and
 }
 ```
 
-| `file`                                      | What `path` points into                                                                                                                                                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `arguments`                                 | The arguments of the call. The rule is `argument`, `exists` (no such page, installed block or revision in the history) or `reference` (no such block)                                                                                |
-| `page`                                      | The list of blocks. The rules are in [pages.md](pages.md#validation). With an empty path and the rule `conflict`, the page itself: see [below](#revisions-and-conflicts)                                                             |
-| `<type>/block.json`, `<type>/fixtures.json` | That file of a block. The rules are in [blocks.md](blocks.md#the-gate)                                                                                                                                                               |
-| `block.json`                                | The same file, when its type is not `namespace/name`. The rule is `pattern`                                                                                                                                                          |
-| `header`, `footer`                          | That list of the site: in an answer of `save_site`, or because it uses the block or would no longer be valid                                                                                                                         |
-| `page <path>`                               | The blocks of the stored page at that path, which uses the block or would no longer be valid                                                                                                                                         |
-| `site`                                      | Nothing. The rule is `conflict`: see [below](#revisions-and-conflicts)                                                                                                                                                               |
-| `server`                                    | Nothing. With the rule `internal` the server failed, such as on a stopped database, or a storage directory or an [audit log](#audit-log) it cannot write. With `forbidden` the [scope](#scopes) of the token does not allow the tool |
+| `file`                                      | What `path` points into                                                                                                                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `arguments`                                 | The arguments of the call. The rule is `argument`, `exists` (no such page, installed block or revision in the history), `reference` (no such block), or for `composites` `unique` (two of one type) or `installed` (see [below](#composites-with-a-page)) |
+| `page`                                      | The list of blocks. The rules are in [pages.md](pages.md#validation). With an empty path and the rule `conflict`, the page itself: see [below](#revisions-and-conflicts)                                                                                  |
+| `<type>/block.json`, `<type>/fixtures.json` | That file of a block. The rules are in [blocks.md](blocks.md#the-gate)                                                                                                                                                                                    |
+| `block.json`                                | The same file, when its type is not `namespace/name`. The rule is `pattern`                                                                                                                                                                               |
+| `header`, `footer`                          | That list of the site: in an answer of `save_site`, or because it uses the block or would no longer be valid                                                                                                                                              |
+| `theme`                                     | The theme of the site. The rule is `contrast` when text on a colour would be hard to read, and the message gives the nearest shade that passes: see [site.md](site.md#contrast)                                                                           |
+| `page <path>`                               | The blocks of the stored page at that path, which uses the block or would no longer be valid                                                                                                                                                              |
+| `site`                                      | Nothing. The rule is `conflict`: see [below](#revisions-and-conflicts)                                                                                                                                                                                    |
+| `server`                                    | Nothing. With the rule `internal` the server failed, such as on a stopped database, or a storage directory or an [audit log](#audit-log) it cannot write. With `forbidden` the [scope](#scopes) of the token does not allow the tool                      |
 
 The list may not be complete: fixing one violation can reveal another. `found` is the value at `path`, and always
 `null` for the rules `argument`, `internal` and `forbidden`. For `conflict` it is the current revision.
@@ -167,12 +171,23 @@ The details of an `internal` failure are in the log of the application, never in
 
 An unknown argument is refused too, so a misspelt `dry_run` never becomes a real write.
 
+### Warnings
+
+`validate_page`, `save_page` and `save_theme` also return `warnings`, a list like `violations`. The call goes on: they name what is allowed and likely a mistake. An agent should correct each one, or tell the user why not.
+
+| Rule         | Meaning                                                                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `heading`    | A second title of level 1 in the page                                                                                                               |
+| `anchor`     | Two boxes of the page have the same `anchor`, or a link such as `/services#prices` leads to one that the page does not have                         |
+| `columns`    | A `core/box` takes more columns than its `core/grid` has                                                                                            |
+| `visibility` | In a theme: buttons in the main colour hardly show on the page, or are inverted in a band of about the same colour. See [site.md](site.md#contrast) |
+
 ## Revisions and conflicts
 
 People and other agents change the same site. A page and the site settings each have a `revision`, a number that goes up with each change:
 
-- `get_page`, `list_pages` and `get_site` return it as `revision`. So does each write, with the new one.
-- `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`, `purge_deleted_page`, `save_site` and `restore_site_revision` require the argument `revision`: the
+- `get_page`, `list_pages`, `get_site` and `get_theme` return it as `revision`. So does each write, with the new one.
+- `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`, `purge_deleted_page`, `save_site`, `save_theme` and `restore_site_revision` require the argument `revision`: the
   one that came with the content the change is based on. So does `save_page` with an `id`. Without `id` it creates a page,
   and `revision` is refused.
 - A site that was never changed is at revision 0, and a new page at 1.
@@ -196,7 +211,7 @@ When the number is not the current one, nothing is written, also with `dry_run`:
 
 On a conflict, an agent must:
 
-1. **Read again** with `get_page` or `get_site`.
+1. **Read again** with `get_page`, `get_site` or `get_theme`.
 2. **Apply its change again** to what it just read. When both changed the same thing, ask the user.
 3. **Retry** with the revision it just read.
 
@@ -211,35 +226,38 @@ that change, pass the number as `restore`. More in [pages.md](pages.md#revisions
 `dry_run` is `false` unless you send it. With `true` the tool makes every check and returns the result the call would
 have, and writes nothing.
 
-| Tool                    | Input                                                                                                                              | Output                                                                                                                                                                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_blocks`           | none                                                                                                                               | `blocks`: `type`, `version`, `kind`, `source`, `title`, `description`, `children` (accepted child types)                                                                                                                   |
-| `get_block`             | `type`                                                                                                                             | The same fields, `props` (JSON Schema), `fixtures` (examples) and, for a composite, `tree`                                                                                                                                 |
-| `install_block`         | `block`, `fixtures`, `dry_run?`                                                                                                    | `ok`, `dry_run`, `action` (`install` or `replace`), `type`                                                                                                                                                                 |
-| `remove_block`          | `type`, `dry_run?`                                                                                                                 | `ok`, `dry_run`, `action` (`remove`), `type`                                                                                                                                                                               |
-| `list_media`            | `search?`, `page?`, `per_page?`                                                                                                    | `media`: `id`, `src`, `alt`, `width`, `height`, `mime_type`, newest first, and the [paging fields](#paging)                                                                                                                |
-| `validate_page`         | `blocks`                                                                                                                           | `ok`, `violations`. Blocks that are not valid are a normal result here, not an error                                                                                                                                       |
-| `list_pages`            | `search?`, `page?`, `per_page?`                                                                                                    | `pages`: a page summary each, by path, drafts included, and the [paging fields](#paging)                                                                                                                                   |
-| `get_page`              | `id` or `path`, one of the two                                                                                                     | The page summary, `description`, `share_image`, `noindex`, `blocks`                                                                                                                                                        |
-| `save_page`             | `path`, `title`, `blocks`, `description?`, `share_image?`, `noindex?`, `keep_redirect?`, `id?`, `revision` (with `id`), `dry_run?` | `ok`, `dry_run`, `action` (`create` or `update`), `page`, `redirect` (the old path, or null)                                                                                                                               |
-| `publish_page`          | `id`, `revision`, `published`, `dry_run?`                                                                                          | `ok`, `dry_run`, `action` (`publish` or `unpublish`), `page`                                                                                                                                                               |
-| `delete_page`           | `id`, `revision`, `dry_run?`                                                                                                       | `ok`, `dry_run`, `action` (`delete`), `page`                                                                                                                                                                               |
-| `list_deleted_pages`    | `search?`, `page?`, `per_page?`                                                                                                    | `pages`: a page summary each with `deleted_at`, the last deleted first, and the [paging fields](#paging)                                                                                                                   |
-| `restore_deleted_page`  | `id`, `revision`, `dry_run?`                                                                                                       | `ok`, `dry_run`, `action` (`restore`), `page`                                                                                                                                                                              |
-| `purge_deleted_page`    | `id`, `revision`, `dry_run?`                                                                                                       | `ok`, `dry_run`, `action` (`purge`), `page`                                                                                                                                                                                |
-| `list_page_revisions`   | `id`, `page?`, `per_page?`                                                                                                         | `current` (the revision now), `revisions`: `revision`, `path`, `title`, `status`, `summary`, `user` (`id` and `name`, or null), `token` (its name, or null), `replaced_at`, newest first, and the [paging fields](#paging) |
-| `restore_page_revision` | `id`, `restore`, `revision`, `dry_run?`                                                                                            | `ok`, `dry_run`, `action` (`restore`), `page`                                                                                                                                                                              |
-| `get_site`              | none                                                                                                                               | `name`, `description`, `language`, `share_image`, `discourage_search`, `header`, `footer`, `revision`                                                                                                                      |
-| `save_site`             | `revision`, `name?`, `description?`, `language?`, `share_image?`, `discourage_search?`, `header?`, `footer?`, `dry_run?`           | `ok`, `dry_run`, `action` (`update`), `changed` (the names of the settings sent), `revision`                                                                                                                               |
-| `list_site_revisions`   | `page?`, `per_page?`                                                                                                               | The same as `list_page_revisions`, without `path`, `title` and `status`                                                                                                                                                    |
-| `restore_site_revision` | `restore`, `revision`, `dry_run?`                                                                                                  | `ok`, `dry_run`, `action` (`restore`), `revision`                                                                                                                                                                          |
-| `list_redirects`        | `search?`, `page?`, `per_page?`                                                                                                    | `redirects`: `path` and `page` (a page summary) each, by path, and the [paging fields](#paging)                                                                                                                            |
-| `add_redirect`          | `path`, `target` (the path of a page), `dry_run?`                                                                                  | `ok`, `dry_run`, `action` (`create`), `path`, `target`                                                                                                                                                                     |
-| `delete_redirect`       | `path`, `dry_run?`                                                                                                                 | `ok`, `dry_run`, `action` (`delete`), `path`, `target`                                                                                                                                                                     |
+| Tool                    | Input                                                                                                                                             | Output                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_blocks`           | none                                                                                                                                              | `blocks`: `type`, `version`, `kind`, `source`, `title`, `description`, `children` (accepted child types)                                                                                                                   |
+| `get_block`             | `type`, or `types` for several                                                                                                                    | The same fields, `props` (JSON Schema), `fixtures` (examples) and, for a composite, `tree`                                                                                                                                 |
+| `install_block`         | `block`, `fixtures`, `dry_run?`                                                                                                                   | `ok`, `dry_run`, `action` (`install` or `replace`), `type`                                                                                                                                                                 |
+| `remove_block`          | `type`, `dry_run?`                                                                                                                                | `ok`, `dry_run`, `action` (`remove`), `type`                                                                                                                                                                               |
+| `list_media`            | `search?`, `page?`, `per_page?`                                                                                                                   | `media`: `id`, `src`, `alt`, `width`, `height`, `mime_type`, newest first, and the [paging fields](#paging)                                                                                                                |
+| `validate_page`         | `blocks`, `composites?`                                                                                                                           | `ok`, `violations`, [`warnings`](#warnings). Blocks that are not valid are a normal result here, not an error                                                                                                              |
+| `list_pages`            | `search?`, `page?`, `per_page?`                                                                                                                   | `pages`: a page summary each, by path, drafts included, and the [paging fields](#paging)                                                                                                                                   |
+| `get_page`              | `id` or `path`, one of the two                                                                                                                    | The page summary, `description`, `share_image`, `noindex`, `blocks`                                                                                                                                                        |
+| `save_page`             | `path`, `title`, `blocks`, `description?`, `share_image?`, `noindex?`, `keep_redirect?`, `id?`, `revision` (with `id`), `composites?`, `dry_run?` | `ok`, `dry_run`, `action` (`create` or `update`), `page`, `redirect` (the old path, or null), `composites` (`type` and `action` of each, or an empty list), [`warnings`](#warnings)                                        |
+| `publish_page`          | `id`, `revision`, `published`, `dry_run?`                                                                                                         | `ok`, `dry_run`, `action` (`publish` or `unpublish`), `page`                                                                                                                                                               |
+| `delete_page`           | `id`, `revision`, `dry_run?`                                                                                                                      | `ok`, `dry_run`, `action` (`delete`), `page`                                                                                                                                                                               |
+| `list_deleted_pages`    | `search?`, `page?`, `per_page?`                                                                                                                   | `pages`: a page summary each with `deleted_at`, the last deleted first, and the [paging fields](#paging)                                                                                                                   |
+| `restore_deleted_page`  | `id`, `revision`, `dry_run?`                                                                                                                      | `ok`, `dry_run`, `action` (`restore`), `page`                                                                                                                                                                              |
+| `purge_deleted_page`    | `id`, `revision`, `dry_run?`                                                                                                                      | `ok`, `dry_run`, `action` (`purge`), `page`                                                                                                                                                                                |
+| `list_page_revisions`   | `id`, `page?`, `per_page?`                                                                                                                        | `current` (the revision now), `revisions`: `revision`, `path`, `title`, `status`, `summary`, `user` (`id` and `name`, or null), `token` (its name, or null), `replaced_at`, newest first, and the [paging fields](#paging) |
+| `restore_page_revision` | `id`, `restore`, `revision`, `dry_run?`                                                                                                           | `ok`, `dry_run`, `action` (`restore`), `page`                                                                                                                                                                              |
+| `get_site`              | none                                                                                                                                              | `name`, `description`, `language`, `share_image`, `discourage_search`, `header`, `footer`, `theme`, `revision`                                                                                                             |
+| `save_site`             | `revision`, `name?`, `description?`, `language?`, `share_image?`, `discourage_search?`, `header?`, `footer?`, `dry_run?`                          | `ok`, `dry_run`, `action` (`update`), `changed` (the names of the settings sent), `revision`                                                                                                                               |
+| `get_theme`             | none                                                                                                                                              | `theme`, `options` (the values of each choice, with what each one means), `revision` (that of the site)                                                                                                                    |
+| `save_theme`            | `revision`, `primary?`, `band?`, `neutral?`, `font_heading?`, `font_body?`, `radius?`, `density?`, `dry_run?`                                     | `ok`, `dry_run`, `action` (`update`), `changed` (the names sent), `theme` (the whole theme), `revision`, [`warnings`](#warnings)                                                                                           |
+| `list_site_revisions`   | `page?`, `per_page?`                                                                                                                              | The same as `list_page_revisions`, without `path`, `title` and `status`                                                                                                                                                    |
+| `restore_site_revision` | `restore`, `revision`, `dry_run?`                                                                                                                 | `ok`, `dry_run`, `action` (`restore`), `revision`                                                                                                                                                                          |
+| `list_redirects`        | `search?`, `page?`, `per_page?`                                                                                                                   | `redirects`: `path` and `page` (a page summary) each, by path, and the [paging fields](#paging)                                                                                                                            |
+| `add_redirect`          | `path`, `target` (the path of a page), `dry_run?`                                                                                                 | `ok`, `dry_run`, `action` (`create`), `path`, `target`                                                                                                                                                                     |
+| `delete_redirect`       | `path`, `dry_run?`                                                                                                                                | `ok`, `dry_run`, `action` (`delete`), `path`, `target`                                                                                                                                                                     |
 
 A page summary, also returned as `page`, is `id`, `path`, `title`, `status` (`draft` or `published`), `revision` and
 `updated_at`. In the dry run of a new page `id`, `revision` and `updated_at` are `null`. A dry run writes nothing, so it returns the current revision.
 
+- `get_block` with `types`, up to 30, answers `blocks`, a list of the same results in the same order. Prefer it to one call for each block.
 - `source` is `shipped` for a block that comes with the code, or `installed` for one added at runtime.
 - `install_block` takes the content of `block.json` and `fixtures.json` as JSON. Only a composite is accepted, and it
   goes through [the same gate](blocks.md#installing-blocks-at-runtime) as an upload in the admin panel. It is usable at
@@ -266,6 +284,263 @@ A page summary, also returned as `page`, is `id`, `path`, `title`, `status` (`dr
 - `save_site` changes only what you send, and at least one setting is needed. `header` and `footer` are each replaced as a
   whole, and `null` removes the `description` or the `share_image`. The change is public at once, on every page: see
   [site.md](site.md).
+- `save_theme` changes only what you send, on every page at once. `primary` and `band` are each `{"light": "#1d4ed8", "dark": "#93c5fd"}`, replaced as a whole. The
+  fields and the contrast check are in [site.md](site.md#theme). Set the theme before you design pages. `save_site` does not take it.
+
+## A design of its own
+
+The blocks that ship with Narvi are ready-made sections and small parts. When the user wants a look that they do not have, no code is needed. Work in this order:
+
+1. **Theme.** `get_theme`, then `save_theme`: colours, fonts, corners and spacing, which every block follows. First, because it changes every page and may already be enough.
+2. **Compose.** Use the ready-made blocks where they fit, and the [layout blocks](blocks.md#layout-blocks) `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section` for the rest.
+3. **Composites with the page.** Give a name to a part that comes back, or whose texts a person will edit later: define it as a composite block and send it in `composites`, in the call that saves the page.
+4. **A primitive, only for behaviour**, such as a cart, a map or a slider. It is code: a developer adds it to the repository, behind review and `narvi:verify`. No tool of this server can.
+
+### Composites with a page
+
+`save_page` and `validate_page` take `composites`, the definitions of up to 10 blocks. The page and its blocks are saved together or not at all: there is nothing to install first.
+
+| Field      | Required | Meaning                                                                                                                                                                                               |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `block`    | yes      | The content of [`block.json`](blocks.md#blockjson), of kind `composite`                                                                                                                               |
+| `fixtures` | no       | The content of [`fixtures.json`](blocks.md#fixturesjson). Left out, it is one example with the props of the first use of the block in `blocks`. Required for a block that only another composite uses |
+| `replace`  | no       | `true` replaces a different block of the same type, on every page that uses it. `false` unless sent                                                                                                   |
+
+They may use each other, in any order. They go through the same gate as `install_block`, which stays for a block without a page, such as one of the header or footer.
+
+Arguments of `save_page` for a page with a new design. The props of the block in the page are also its example:
+
+```json
+{
+    "path": "/our-story",
+    "title": "Our story",
+    "description": "Forty years of handmade furniture, from one workshop.",
+    "blocks": [
+        {
+            "id": "title",
+            "type": "core/section",
+            "version": 1,
+            "props": {},
+            "children": [
+                {
+                    "id": "title-text",
+                    "type": "core/heading",
+                    "version": 1,
+                    "props": {
+                        "text": "Our story",
+                        "level": 1
+                    },
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "years",
+            "type": "site/key-figure",
+            "version": 1,
+            "props": {
+                "label": "Since 1986",
+                "title": "One workshop, three generations",
+                "text": "Every table still leaves the same room, signed by the person who made it.",
+                "figure": "40 years",
+                "caption": "of furniture made by hand"
+            },
+            "children": []
+        }
+    ],
+    "composites": [
+        {
+            "block": {
+                "contract": 1,
+                "type": "site/key-figure",
+                "version": 1,
+                "kind": "composite",
+                "title": "Key figure",
+                "description": "One large figure on a coloured panel, beside the title and the sentence that explain it.",
+                "props": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["label", "title", "text", "figure", "caption"],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A word or two above the title."
+                        },
+                        "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "The title of the section, at level 2."
+                        },
+                        "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "One or two sentences below the title."
+                        },
+                        "figure": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 12,
+                            "description": "The figure, with its unit, such as \"40 years\"."
+                        },
+                        "caption": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "What the figure counts, in a few words."
+                        }
+                    }
+                },
+                "children": [],
+                "tree": {
+                    "type": "core/section",
+                    "version": 1,
+                    "props": {},
+                    "children": [
+                        {
+                            "type": "core/grid",
+                            "version": 1,
+                            "props": {
+                                "columns": "two-one",
+                                "gap": "xl",
+                                "align": "center"
+                            },
+                            "children": [
+                                {
+                                    "type": "core/stack",
+                                    "version": 1,
+                                    "props": {
+                                        "gap": "sm"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "core/styled-text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "label"
+                                                },
+                                                "size": "sm",
+                                                "weight": "semibold",
+                                                "tone": "highlight",
+                                                "spacing": "wide"
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/heading",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "title"
+                                                },
+                                                "level": 2
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "text"
+                                                },
+                                                "tone": "muted"
+                                            },
+                                            "children": []
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "core/box",
+                                    "version": 1,
+                                    "props": {
+                                        "background": "primary",
+                                        "rounded": "lg",
+                                        "padding": "lg",
+                                        "gap": "xs"
+                                    },
+                                    "children": [
+                                        {
+                                            "type": "core/styled-text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "figure"
+                                                },
+                                                "size": "4xl",
+                                                "weight": "semibold",
+                                                "font": "heading",
+                                                "spacing": "tight"
+                                            },
+                                            "children": []
+                                        },
+                                        {
+                                            "type": "core/text",
+                                            "version": 1,
+                                            "props": {
+                                                "text": {
+                                                    "$bind": "caption"
+                                                },
+                                                "tone": "muted"
+                                            },
+                                            "children": []
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "dry_run": true
+}
+```
+
+Result:
+
+```json
+{
+    "ok": true,
+    "dry_run": true,
+    "action": "create",
+    "page": {
+        "id": null,
+        "path": "/our-story",
+        "title": "Our story",
+        "status": "draft",
+        "revision": null,
+        "updated_at": null
+    },
+    "redirect": null,
+    "composites": [{ "type": "site/key-figure", "action": "install" }],
+    "warnings": []
+}
+```
+
+Send it again without `dry_run` to save both. From then on the block is in `list_blocks`, in the page editor and in the catalogue of the panel, and other pages use it without sending it again. The installed blocks are files in `storage/app/blocks`, not rows of the database: two sites that run from one checkout share them, unless each has its own `LARAVEL_STORAGE_PATH`.
+
+`action` says what happens to each composite:
+
+- `install`: it is new.
+- `unchanged`: a block with the same `block.json` is installed already, so nothing is done with it, and its fixtures stay as they are. The same call can be sent twice.
+- `replace`: a different one was installed, or one that is not valid any more and that `list_blocks` leaves out, and `replace` was `true`. Without it the call is refused with the rule `installed`. A replacement that would break another page, the header, the footer or another block is refused, but the page
+  of this call is checked with its new blocks, so both can change together.
+
+The checks run in this order, and stop at the first step that finds something:
+
+1. The arguments, and for each composite its fields, its type and whether it is installed already.
+2. The revision of the page.
+3. All the composites together, with `<type>/block.json` or `<type>/fixtures.json` as the `file`. When you left `fixtures` out, a violation in `fixtures.json` is about the props in the page.
+4. The blocks of the page, with the new composites, with `page` as the `file`.
+5. What else uses a block that is replaced, such as `page /about`.
+
+`validate_page` runs the steps 1, 3, 4 and 5. It does not know which page the blocks are for, so to change a page together with a composite that it already uses, call `save_page` with `dry_run`.
 
 ## Paging
 
@@ -408,7 +683,9 @@ Result:
         "revision": 1,
         "updated_at": "2026-12-21T22:39:19+00:00"
     },
-    "redirect": null
+    "redirect": null,
+    "composites": [],
+    "warnings": []
 }
 ```
 
@@ -433,4 +710,5 @@ personal data, and every token can read them.
   never downloads an image from an address: whoever chooses the address could make it read from the private network of
   the server (server-side request forgery).
 - Adding a primitive block, which is code.
+- `composites` in `save_site`. For a new block of the header or footer, call `install_block` first.
 - Reading the content of an old state without restoring it.

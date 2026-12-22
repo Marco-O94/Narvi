@@ -1,3 +1,4 @@
+import { PageLink } from '@/components/ui/page-link';
 import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
 
@@ -19,14 +20,14 @@ export default function Nav({ label, links, layout = 'horizontal' }: Props) {
             <ul role="list" className={`flex ${own(layouts, layout)}`}>
                 {links.map((link) => (
                     <li key={`${link.label} ${link.href}`} className="min-w-0">
-                        <a
+                        <PageLink
                             href={safeUrl(link.href)}
-                            className="inline-flex min-h-11 max-w-full items-center rounded-sm text-base font-medium text-current/80 underline-offset-4 transition-colors hover:text-current hover:underline focus-visible:outline-2 focus-visible:outline-current"
+                            className="inline-flex min-h-11 max-w-full items-center rounded-sm text-base font-medium text-current/80 underline-offset-4 transition-colors hover:text-current hover:underline focus-visible:outline-2 focus-visible:outline-current aria-[current=page]:text-current aria-[current=page]:underline aria-[current=page]:decoration-2"
                         >
                             <span className="min-w-0 wrap-break-word">
                                 {link.label}
                             </span>
-                        </a>
+                        </PageLink>
                     </li>
                 ))}
             </ul>

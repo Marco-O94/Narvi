@@ -7,11 +7,12 @@ const widths = {
     full: 'max-w-none',
 };
 
+// Above the first section of a page there is only the header, so a spacious theme adds nothing there.
 const paddings = {
     none: '',
-    sm: 'px-5 py-5 @2xl:px-8',
-    md: 'px-5 py-14 @2xl:px-8 @2xl:py-20',
-    lg: 'px-5 py-20 @2xl:px-8 @2xl:py-28',
+    sm: 'px-5 py-[calc(--spacing(5)*var(--density))] @2xl:px-8',
+    md: 'px-5 py-[calc(--spacing(14)*var(--density))] @2xl:px-8 @2xl:py-[calc(--spacing(20)*var(--density))] [main>&:first-child]:pt-[calc(--spacing(14)*min(1,var(--density)))] @2xl:[main>&:first-child]:pt-[calc(--spacing(20)*min(1,var(--density)))]',
+    lg: 'px-5 py-[calc(--spacing(20)*var(--density))] @2xl:px-8 @2xl:py-[calc(--spacing(28)*var(--density))] [main>&:first-child]:pt-[calc(--spacing(20)*min(1,var(--density)))] @2xl:[main>&:first-child]:pt-[calc(--spacing(28)*min(1,var(--density)))]',
 };
 
 const backgrounds = {
@@ -38,7 +39,7 @@ export default function Section({
             className={`${own(paddings, padding)} ${own(backgrounds, background)}`}
         >
             <div
-                className={`mx-auto flex flex-col gap-5 ${own(widths, width)}`}
+                className={`mx-auto flex flex-col gap-[calc(--spacing(5)*var(--density))] ${own(widths, width)}`}
             >
                 {children}
             </div>

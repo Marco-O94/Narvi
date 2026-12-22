@@ -1,0 +1,203 @@
+// @vitest-environment jsdom
+import { run } from 'axe-core';
+import { act, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import { ThemeEditor, useThemePreview } from '@/components/site/theme-editor';
+import type { Theme } from '@/components/site/theme-editor';
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+}));
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
+
+type Answer = {
+    onSuccess: (response: object) => void;
+    onError: (errors: object) => void;
+};
+
+const { asked } = vi.hoisted(() => ({
+    asked: [] as { theme: object; answer: Answer }[],
+}));
+
+vi.mock('@inertiajs/react', () => {
+    let data = (): object => ({});
+
+    return {
+        useHttp: () => ({
+            transform: (callback: typeof data) => {
+                data = callback;
+            },
+            submit: (_: unknown, answer: Answer) => {
+                asked.push({ ...(data() as { theme: object }), answer });
+
+                return Promise.resolve();
+            },
+            cancel: () => {},
+        }),
+        usePage: () => ({ props: {} }),
+    };
+});
+vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
+    default: { previewTheme: () => ({}) },
+}));
+vi.mock('@/actions/App/Http/Controllers/Admin/PagePreviewController', () => ({
+    default: () => ({}),
+}));
+
+const saved: Theme = {
+    // In the order in which PostgreSQL gives them back.
+    primary: { dark: '#93c5fd', light: '#1d4ed8' },
+    band: { dark: '#1a2a47', light: '#111f37' },
+    neutral: 'cool',
+    font_heading: 'inter',
+    font_body: 'inter',
+    radius: 'lg',
+    density: 'compact',
+};
+const defaults: Theme = {
+    ...saved,
+    primary: { light: '#fd9401', dark: '#fd9401' },
+    band: { light: '#111f37', dark: '#1a2a47' },
+    neutral: 'warm',
+    radius: 'md',
+};
+const options = {
+    neutral: { warm: 'Warm', cool: 'Cool' },
+    font: { inter: 'Inter' },
+    radius: { md: 'Rounded', lg: 'Very rounded' },
+    density: { compact: 'Compact' },
+};
+const tokens = (primary: string) => ({
+    tokens: {
+        light: { '--primary': primary },
+        dark: { '--primary': `${primary}-dark` },
+    },
+});
+
+let root: Root;
+let screen: HTMLElement;
+let current: Theme;
+
+function Editor() {
+    const [theme, setTheme] = useState(saved);
+    current = theme;
+
+    return (
+        <ThemeEditor
+            theme={theme}
+            options={options}
+            defaults={defaults}
+            preview={useThemePreview(theme)}
+            onChange={setTheme}
+        />
+    );
+}
+
+const field = (id: string) =>
+    screen.querySelector<HTMLInputElement>(`#theme-${id}`)!;
+const type = (id: string, value: string) => {
+    Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+    )!.set!.call(field(id), value);
+    act(() => {
+        field(id).dispatchEvent(new Event('input', { bubbles: true }));
+    });
+};
+const press = (name: string) =>
+    act(() =>
+        [...screen.querySelectorAll('button')]
+            .find((button) =>
+                [button.ariaLabel, button.textContent].includes(name),
+            )!
+            .click(),
+    );
+const shown = () =>
+    screen
+        .querySelector('[data-block]')!
+        .closest<HTMLElement>('[style*="--primary"]')
+        ?.style.getPropertyValue('--primary');
+const answer = (respond: (answer: Answer) => void) => {
+    act(() => {
+        vi.advanceTimersByTime(400);
+    });
+    act(() => respond(asked.at(-1)!.answer));
+};
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    asked.length = 0;
+    screen = document.body.appendChild(document.createElement('div'));
+    root = createRoot(screen);
+    act(() => root.render(<Editor />));
+    answer(({ onSuccess }) => onSuccess(tokens('#1d4ed8')));
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    document.body.replaceChildren();
+    vi.useRealTimers();
+});
+
+test('the preview follows a change once the server has derived its colours', () => {
+    expect(shown()).toBe('#1d4ed8');
+
+    type('primary-light', '#0f766e');
+    expect(current.primary).toEqual({ light: '#0f766e', dark: '#93c5fd' });
+    expect(shown()).toBe('#1d4ed8');
+
+    answer(({ onSuccess }) => onSuccess(tokens('#0f766e')));
+    expect(asked.at(-1)!.theme).toEqual(current);
+    expect(shown()).toBe('#0f766e');
+
+    press('Dark');
+    expect(shown()).toBe('#0f766e-dark');
+});
+
+test('a refused colour is marked at its field, and the last valid theme stays', () => {
+    type('band-light', '#dc2626');
+    answer(({ onError }) =>
+        onError({ 'theme/band/light': 'The nearest shade is #b92020.' }),
+    );
+
+    expect(field('band-light').ariaInvalid).toBe('true');
+    expect(screen.querySelector('#theme-band-light-error')!.textContent).toBe(
+        'The nearest shade is #b92020.',
+    );
+    expect(field('band-dark').ariaInvalid).toBeNull();
+    expect(shown()).toBe('#1d4ed8');
+    expect(screen.querySelector('[role="status"]')!.textContent).toContain(
+        'last valid theme',
+    );
+});
+
+test('the default comes back in the order of the saved theme, so the same theme is no change', () => {
+    press('Back to the default');
+
+    expect(current).toEqual(defaults);
+    expect(Object.keys(current)).toEqual(Object.keys(saved));
+    expect(Object.keys(current.primary)).toEqual(['dark', 'light']);
+    expect(Object.keys(current.band)).toEqual(['dark', 'light']);
+});
+
+test('every control has a name', async () => {
+    vi.useRealTimers();
+    const { violations } = await run(screen, {
+        // Not in jsdom, and the blocks of the example have their own check.
+        rules: { 'color-contrast': { enabled: false } },
+    });
+
+    expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
+});

@@ -10,9 +10,9 @@ const counts = {
 };
 
 const gaps = {
-    sm: 'gap-4',
-    md: 'gap-6',
-    lg: 'gap-10 @5xl:gap-16',
+    sm: 'gap-[calc(--spacing(4)*var(--density))]',
+    md: 'gap-[calc(--spacing(6)*var(--density))]',
+    lg: 'gap-[calc(--spacing(10)*var(--density))] @5xl:gap-[calc(--spacing(16)*var(--density))]',
 };
 
 type Props = {

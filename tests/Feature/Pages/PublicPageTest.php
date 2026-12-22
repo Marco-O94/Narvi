@@ -5,9 +5,15 @@ namespace Tests\Feature\Pages;
 use App\Models\Page;
 use App\Models\User;
 use App\Site;
+use App\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\ViteException;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -174,6 +180,51 @@ class PublicPageTest extends TestCase
         $this->get('/login')->assertSee('<html lang="en"', false)->assertSee('<title>'.config('app.name').'</title>', false);
     }
 
+    public function test_every_public_page_follows_the_theme_of_the_site(): void
+    {
+        $this->buildFonts(['instrument-sans', 'inter', 'fraunces']);
+        Page::factory()->create(['path' => '/about']);
+
+        $this->get('/about')->assertDontSee('html:root{', false)
+            ->assertSee('"Instrument Sans"', false)->assertDontSee('"Fraunces"', false);
+
+        $theme = Theme::defaults();
+        $theme->font_heading = 'fraunces';
+        $theme->primary->light = '#1d4ed8';
+        Site::current()->save(['theme' => $theme]);
+
+        foreach (['/', '/about', '/nothing'] as $address) {
+            $html = (string) $this->get($address)->getContent();
+
+            $this->assertStringContainsString('<style>html:root{', $html);
+            $this->assertStringContainsString('--primary:#1d4ed8;', $html);
+            $this->assertStringContainsString('font-family: "Fraunces"', $html);
+            $this->assertStringNotContainsString('font-family: "Inter"', $html);
+            // The fonts come from the site: a visitor asks no one else for them.
+            $this->assertDoesNotMatchRegularExpression('~url\(["\']?(https?:)?//~', $html);
+        }
+
+        $this->get('/login')->assertDontSee('html:root{', false);
+    }
+
+    public function test_a_page_is_shown_when_the_build_does_not_have_the_font_of_the_theme(): void
+    {
+        $this->buildFonts(['instrument-sans']);
+        Page::factory()->create(['path' => '/about']);
+        $theme = Theme::defaults();
+        $theme->font_body = 'inter';
+        Site::current()->save(['theme' => $theme]);
+        Exceptions::fake();
+
+        $this->get('/about')->assertOk()->assertSee('"Instrument Sans"', false);
+
+        Exceptions::assertReported(ViteException::class);
+
+        // Once an hour, and not at the rate of the visits.
+        $this->get('/about')->assertOk();
+        Exceptions::assertReportedCount(1);
+    }
+
     public function test_draft_and_unknown_pages_are_not_found(): void
     {
         Page::factory()->draft()->create(['path' => '/draft']);
@@ -226,6 +277,30 @@ class PublicPageTest extends TestCase
             ->where('blocks.0.props.text', 'Still here'));
 
         Log::shouldHaveReceived('error')->once();
+    }
+
+    /**
+     * Makes the pages read the fonts of a build that has only these.
+     *
+     * @param  list<string>  $aliases
+     */
+    private function buildFonts(array $aliases): void
+    {
+        $directory = storage_path('framework/testing/'.Str::random());
+        File::ensureDirectoryExists($directory);
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($directory));
+
+        $styles = array_map(
+            fn (string $alias): string => '@font-face { font-family: "'.Str::headline($alias).'"; src: url("/build/assets/'.$alias.'.woff2"); }',
+            array_combine($aliases, $aliases),
+        );
+        File::put("$directory/fonts-manifest.dev.json", (string) json_encode([
+            'version' => 1,
+            'families' => array_fill_keys($aliases, []),
+            'style' => ['inline' => implode($styles), 'familyStyles' => $styles],
+        ]));
+        File::put("$directory/hot", 'http://localhost');
+        Vite::useHotFile("$directory/hot");
     }
 
     /**

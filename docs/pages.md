@@ -44,6 +44,8 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 - Which blocks exist, the props they take and the children they accept: `/admin/blocks`, the MCP tool
   `list_blocks`, or `blocks/*/*/block.json` and `storage/app/blocks/*/*/block.json`.
 - Store a composite as itself, never its tree. It is expanded each time the page is shown.
+- An agent can send the composites that a page needs in the call that saves it: see [Composites with a page](mcp.md#composites-with-a-page). Such a page
+  is checked by `Installer::install()`, with the same validator and the blocks as they will be.
 
 ## Validation
 

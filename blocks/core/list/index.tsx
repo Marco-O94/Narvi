@@ -3,7 +3,7 @@ import { own } from '@/lib/own';
 
 const styles = {
     unordered: 'list-disc ps-6 marker:font-semibold marker:text-current/70',
-    ordered: 'list-decimal ps-6 marker:font-semibold marker:text-current/70',
+    ordered: 'list-decimal marker:font-semibold marker:text-current/70',
     check: '',
 };
 
@@ -19,7 +19,7 @@ export default function List({ items, style = 'unordered' }: Props) {
         // Safari drops the list semantics of a list without markers unless it has the role.
         <Tag
             role={style === 'check' ? 'list' : undefined}
-            className={`space-y-3 leading-7 ${own(styles, style)}`}
+            className={`space-y-3 leading-7 ${own(styles, style)} ${style === 'ordered' ? (items.length > 9 ? 'ps-7' : 'ps-5') : ''}`}
         >
             {items.map((item) =>
                 style === 'check' ? (

@@ -10,6 +10,7 @@ use App\Mcp\Tools\DeleteRedirect;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
+use App\Mcp\Tools\GetTheme;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListDeletedPages;
@@ -27,7 +28,9 @@ use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
+use App\Mcp\Tools\SaveTheme;
 use App\Mcp\Tools\ValidatePage;
+use App\Mcp\UnrecordedCall;
 use App\Models\User;
 use App\Site;
 use Illuminate\Log\Logger;
@@ -49,6 +52,7 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger as Monolog;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
 use RuntimeException;
@@ -61,13 +65,25 @@ use Throwable;
 
     To build a page:
     1. list_blocks: see which blocks are installed.
-    2. get_block: read the props schema and the examples of each block you will use. Do not guess props.
-    3. Draft the blocks. Each one is {"id", "type", "version", "props", "children"}, all required, with an id unique in the whole page.
-    4. validate_page: fix every violation and repeat until ok is true.
+    2. get_block: read the props schema and the examples of each block you will use, several in one call with "types". Do not guess props.
+    3. Draft the blocks. A ready-made block that fits comes first. Each one is {"id", "type", "version", "props", "children"}, all required, with an id unique in the whole page.
+    4. validate_page: fix every violation and repeat until ok is true. Correct the "warnings" too: they are allowed, and usually a mistake.
     5. save_page: a new page is saved as a draft, which visitors cannot see.
     6. publish_page: only when the user wants the page public.
 
+    For a design of its own, go in this order:
+    1. save_theme: colours, fonts, corners and spacing, for the whole site.
+    2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section.
+    3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
+    4. Only real behaviour, such as a cart, a map or a slider, needs code. You cannot add it here: say so to the user.
+
+    To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
+
+    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and tell the user which images to upload.
+
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page.
+
+    The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
@@ -75,7 +91,7 @@ use Throwable;
 
     To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once.
 
-    People and other agents work on the same site. get_page, list_pages and get_site give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
+    People and other agents work on the same site. get_page, list_pages, get_site and get_theme give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
 
     A list that grows with the site comes one page at a time: list_pages, list_media and the lists of revisions give "next_page", and while it is not null there is more. Use "search" in list_pages and list_media instead of reading everything.
 
@@ -83,7 +99,7 @@ use Throwable;
 
     delete_page moves a page to the trash for 30 days: list_deleted_pages shows it and restore_deleted_page brings it back. purge_deleted_page removes it for good, so call it only when the user asks.
 
-    When the same group of blocks is needed again and again, install_block adds it as one composite block: a JSON tree of blocks that are already installed. It cannot add new markup or behaviour. remove_block removes it again.
+    install_block adds or replaces one composite block without a page, such as one for the header or the footer. It cannot add new markup or behaviour. remove_block removes it again.
 
     A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
@@ -113,6 +129,8 @@ class NarviServer extends Server
         RestorePageRevision::class,
         GetSite::class,
         SaveSite::class,
+        GetTheme::class,
+        SaveTheme::class,
         ListSiteRevisions::class,
         RestoreSiteRevision::class,
         ListRedirects::class,
@@ -171,7 +189,7 @@ class NarviServer extends Server
     {
         $arguments = json_decode($this->rawMessage)->params->arguments ?? null;
 
-        foreach (['blocks', 'block', 'fixtures', 'header', 'footer'] as $name) {
+        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer'] as $name) {
             if (isset($arguments->{$name})) {
                 $request->params['arguments'][$name] = $arguments->{$name};
             }
@@ -199,7 +217,7 @@ class NarviServer extends Server
         }
 
         $write = ($tool->annotations()['readOnlyHint'] ?? false) !== true;
-        $refusal = $this->refusal($tool, $write);
+        $refusal = $this->refusal($tool, $write, $request);
 
         if ($refusal === null && $write && ! self::isDryRun($request)) {
             return $this->callRecorded($tool, $request, $context);
@@ -222,8 +240,8 @@ class NarviServer extends Server
     /**
      * A write that leaves no line in the audit log does not happen.
      *
-     * shortcut: the files of a block are not part of the transaction, so a log that fails after canAudit(), such as on a disk
-     * that fills up in between or a quota of the user, leaves the block changed. Record before and after when that matters.
+     * The files of a block are not part of the transaction, so the Installer keeps what they replace until it is committed, and
+     * puts it back when the log or the commit fails, such as on a disk that fills up after canAudit().
      *
      * @return iterable<JsonRpcResponse>|JsonRpcResponse
      */
@@ -233,27 +251,32 @@ class NarviServer extends Server
             return $this->refuseUnrecorded($request, new RuntimeException('The audit log of the MCP server cannot be opened, or its disk is full.'));
         }
 
-        DB::beginTransaction();
-
         try {
-            $response = parent::runMethodHandle($request, $context);
-        } catch (Throwable $exception) {
-            DB::rollBack();
+            return app(Installer::class)->together(function () use ($tool, $request, $context): iterable|JsonRpcResponse {
+                DB::beginTransaction();
 
-            throw $exception;
+                try {
+                    $response = parent::runMethodHandle($request, $context);
+
+                    try {
+                        $this->audit($tool, $request, $response);
+                    } catch (Throwable $exception) {
+                        throw new UnrecordedCall('The audit log could not be written.', previous: $exception);
+                    }
+
+                    DB::commit();
+                } catch (Throwable $exception) {
+                    DB::rollBack();
+
+                    throw $exception;
+                }
+
+                return $response;
+            });
+        } catch (UnrecordedCall $exception) {
+            // Only this one: when a file could not be put back, "nothing was changed" would not be true.
+            return $this->refuseUnrecorded($request, $exception->getPrevious() ?? $exception);
         }
-
-        try {
-            $this->audit($tool, $request, $response);
-        } catch (Throwable $exception) {
-            DB::rollBack();
-
-            return $this->refuseUnrecorded($request, $exception);
-        }
-
-        DB::commit();
-
-        return $response;
     }
 
     /**
@@ -327,14 +350,17 @@ class NarviServer extends Server
     /**
      * @return array{ok: false, violations: list<Violation>}|null null when the token allows the tool
      */
-    private function refusal(Tool $tool, bool $write): ?array
+    private function refusal(Tool $tool, bool $write, JsonRpcRequest $request): ?array
     {
         $user = request()->user();
-        $scope = match (true) {
-            $tool instanceof Administration => 'admin',
-            $write => 'write',
-            default => 'read',
-        };
+        $scope = $write ? 'write' : 'read';
+        $installs = ($tool instanceof SavePage || $tool instanceof ValidatePage) && ($request->get('arguments')['composites'] ?? []) !== [];
+
+        if ($installs && ! ($user instanceof User && $user->tokenCan('admin') && $user->can('administer'))) {
+            return self::violation('forbidden', "Sending \"composites\" installs blocks and needs a token of an administrator, with the scope \"admin\". Without them this tool needs \"$scope\".");
+        }
+
+        $scope = $tool instanceof Administration ? 'admin' : $scope;
 
         $message = match (true) {
             ! $user instanceof User || ! $user->tokenCan($scope) => "This tool needs a token with the scope \"$scope\".",
@@ -359,10 +385,15 @@ class NarviServer extends Server
             'path' => $result['page']['path'] ?? $arguments['path'] ?? null,
             'type' => $arguments['type'] ?? $arguments['block']->type ?? null,
             // Only the names that exist: a refused call can hold any other.
-            'settings' => $tool instanceof SaveSite
-                ? implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS], array_keys((array) $arguments)))
-                : null,
+            'settings' => match (true) {
+                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS], array_keys((array) $arguments))),
+                $tool instanceof SaveTheme => 'theme',
+                default => null,
+            },
         ];
+
+        $composites = array_slice(is_array($arguments['composites'] ?? null) ? $arguments['composites'] : [], 0, 10);
+        $types = array_values(array_filter(array_map(fn (mixed $composite): mixed => $composite->block->type ?? null, $composites), is_string(...)));
 
         Log::channel('mcp')->info('Tool called over HTTP.', [
             'user_id' => $token?->tokenable_id,
@@ -372,10 +403,13 @@ class NarviServer extends Server
             'dry_run' => self::isDryRun($request),
             'ok' => $response instanceof JsonRpcResponse && ($response->content['result']['isError'] ?? true) === false,
             // A refused call can hold any value here, of any length.
-            'target' => array_map(
-                fn (int|string $value): int|string => is_int($value) ? $value : Str::limit($value, 255),
-                array_filter($target, fn (mixed $value): bool => is_int($value) || (is_string($value) && $value !== '')),
-            ),
+            'target' => [
+                ...array_map(
+                    fn (int|string $value): int|string => is_int($value) ? $value : Str::limit($value, 255),
+                    array_filter($target, fn (mixed $value): bool => is_int($value) || (is_string($value) && $value !== '')),
+                ),
+                ...($types === [] ? [] : ['composites' => array_map(fn (string $type): string => Str::limit($type, 100), $types)]),
+            ],
         ]);
     }
 }

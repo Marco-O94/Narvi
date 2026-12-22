@@ -44,17 +44,19 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/install.md`                                      | Installing, updating and diagnosing a site, caches, and server-side rendering                                                                                                 |
 | `docs/pages.md`                                        | What a page holds, how it is validated, its path, its redirects, how it is published, its revisions and history, the trash. Read it before writing one                        |
-| `docs/site.md`                                         | What every page shares: name, description, language, share image, header and footer, and what search engines get                                                              |
+| `docs/site.md`                                         | What every page shares: name, description, language, share image, theme, header and footer, and what search engines get                                                       |
 | `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
 | `docs/media.md`                                        | The media library: what is accepted, how it is stored and served, what is not built                                                                                           |
 | `docs/modules.md`                                      | Modules: packages that add blocks, pages, tools and more. Read it before adding an optional feature                                                                           |
 | `docs/blocks.md`                                       | The block contract. Read it before touching a block                                                                                                                           |
-| `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, and `page.json` for page content                                                      |
+| `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, `page.json` for page content, and `theme.json` for the theme of the site              |
 | `src/Blocks/`                                          | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
 | `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contract on new accounts                                                    |
 | `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy                                                                     |
 | `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer                                                                                                          |
 | `app/Site.php`                                         | The site settings, header and footer: how to read, check and store them                                                                                                       |
+| `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
+| `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools                                                |
 | `app/StarterSite.php`, `resources/starter/`            | The starter site of `narvi:starter`, saved with the tools of the MCP server                                                                                                   |
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
 | `app/Listing.php`                                      | Search and pages of every list of the panel. The tools of the MCP server use `paginate()` of `NarviTool`                                                                      |
@@ -94,7 +96,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 - `contract` and `version` are both `1`: no other value is accepted yet.
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
-- Style choices are enums. A block never takes CSS classes as data.
+- Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
   `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address
   of a link through `safeUrl` from `@/lib/safe-url`. It reads a constant object by a prop with `own(sizes, size)` from

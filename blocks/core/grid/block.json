@@ -1,0 +1,74 @@
+{
+    "contract": 1,
+    "type": "core/grid",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Grid",
+    "description": "Places its child blocks in columns of a chosen proportion, on as many rows as they need. Use it for what core/columns cannot do: unequal columns, six of them, two on a phone, or tiles that take more than one column with the columnSpan of a core/box. For plain equal columns core/columns is enough. Put it inside a core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "columns": {
+                "type": "string",
+                "enum": [
+                    "halves",
+                    "thirds",
+                    "quarters",
+                    "sixths",
+                    "one-two",
+                    "two-one",
+                    "two-three",
+                    "three-two"
+                ],
+                "default": "halves",
+                "description": "Columns on a large screen: 2, 3, 4 or 6 of equal width, or two in that proportion, so \"two-one\" is a wide one and then a narrow one. On a tablet \"thirds\" and \"quarters\" show 2 columns, three blocks alone in \"thirds\" show 1, and \"sixths\" shows 3: change that with tabletColumns."
+            },
+            "phoneColumns": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2
+                ],
+                "default": 1,
+                "description": "Columns on a phone. Use 2 only for small things such as logos or figures."
+            },
+            "tabletColumns": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2,
+                    3
+                ],
+                "description": "Equal columns between a phone and a large screen, when the usual ones do not fit. Use 1 when a narrow column holds more than a few words, such as a panel beside a title, and 3 for three short blocks."
+            },
+            "gap": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "xs",
+                    "sm",
+                    "md",
+                    "lg",
+                    "xl"
+                ],
+                "default": "md",
+                "description": "Space between the columns and between the rows. Use \"xl\" between a text and an image, \"sm\" between tiles."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "stretch",
+                    "start",
+                    "center",
+                    "end"
+                ],
+                "default": "stretch",
+                "description": "Vertical place of the blocks of a row. \"stretch\" makes boxes equally high, \"center\" suits a text beside an image."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

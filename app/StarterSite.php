@@ -12,7 +12,6 @@ use Laravel\Mcp\Request;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
-use Narvi\Core\Pages\PageValidator;
 use RuntimeException;
 use stdClass;
 
@@ -26,7 +25,6 @@ final readonly class StarterSite
     public function __construct(
         private SavePage $savePage,
         private SaveSite $saveSite,
-        private PageValidator $validator,
         private BlockRegistry $registry,
         private Modules $modules,
     ) {}
@@ -97,7 +95,7 @@ final readonly class StarterSite
      */
     private function call(SavePage|SaveSite $tool, array $arguments): array
     {
-        return $tool->run(new Request($arguments), $this->validator)->getStructuredContent()['violations'] ?? [];
+        return app()->call([$tool, 'run'], ['request' => new Request($arguments)])->getStructuredContent()['violations'] ?? [];
     }
 
     /**
