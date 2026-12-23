@@ -20,7 +20,8 @@ export type RowMark = { at: number; side: 'in' | 'before' | 'after' };
 
 export type RowAim = { mark: RowMark | null } & (
     | { spot: Spot; where: string }
-    | { refusal: string }
+    /** "holder" is the block that refuses. */
+    | { refusal: string; holder?: string }
 );
 
 /** The parts of a row that are about the place above it, and about the one below it. The rest is about the inside. */
@@ -45,6 +46,7 @@ export function aimInRows(
         if (holder && !accepts(type, dragged.type)) {
             return {
                 refusal: `${type?.title ?? holder.type} does not take ${dragged.title}`,
+                holder: holder.id,
                 mark: null,
             };
         }

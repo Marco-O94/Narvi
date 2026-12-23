@@ -1,7 +1,7 @@
-import { Copy, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import { CopyPlus, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { blockLook, firstSentence } from '@/components/blocks/block-groups';
-import { Action, MoveActions } from '@/components/blocks/block-settings';
+import { Action } from '@/components/blocks/block-settings';
 import { ObjectFields } from '@/components/blocks/field';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
@@ -9,7 +9,6 @@ import type {
     BlockErrors,
     BlockInstance,
     BlockType,
-    Moves,
 } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
 import { SegmentButton, Segments } from '@/components/builder/segments';
@@ -47,12 +46,10 @@ export function EditTab({
     parent,
     type,
     errors,
-    moves,
     catalogue,
     part,
     onPart,
     onChange,
-    onMove,
     onSelect,
     onAddInside,
     onMenu,
@@ -63,12 +60,10 @@ export function EditTab({
     parent: BlockInstance | undefined;
     type: BlockType | undefined;
     errors: BlockErrors;
-    moves: Moves;
     catalogue: BlockType[];
     part: EditPart;
     onPart: (part: EditPart) => void;
     onChange: (props: Props) => void;
-    onMove: (blocks: BlockInstance[], label: string) => void;
     /** Go to a block that is inside it. */
     onSelect: (id: string) => void;
     onAddInside: () => void;
@@ -99,37 +94,33 @@ export function EditTab({
 
     return (
         <section aria-label={`${title} settings`}>
-            <div className="space-y-1 p-4">
+            <div className="space-y-1 px-4 pt-4 pb-3">
                 <div className="flex items-center gap-2">
-                    <Icon
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground"
-                    />
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
                     <h2 className="min-w-0 flex-1 truncate text-base/6 font-semibold">
                         {title}
                     </h2>
-                    <Action label="Duplicate" onClick={onDuplicate}>
-                        <Copy />
-                    </Action>
-                    <Action label="Delete" onClick={onDelete}>
-                        <Trash2 />
-                    </Action>
-                    <Action
-                        label="More"
-                        onClick={() => onMenu(more.current!)}
-                        ref={more}
-                    >
-                        <Ellipsis />
-                    </Action>
+                    <div className="flex md:[&_button]:size-8">
+                        <Action label="Duplicate" onClick={onDuplicate}>
+                            <CopyPlus />
+                        </Action>
+                        <Action label="Delete" onClick={onDelete}>
+                            <Trash2 />
+                        </Action>
+                        <Action
+                            label="More"
+                            onClick={() => onMenu(more.current!)}
+                            ref={more}
+                        >
+                            <Ellipsis />
+                        </Action>
+                    </div>
                 </div>
                 {type && (
                     <p className="text-xs/5 text-pretty text-muted-foreground">
                         {firstSentence(type.description)}
                     </p>
                 )}
-                <div className="-ml-2 flex">
-                    <MoveActions moves={moves} onMove={onMove} />
-                </div>
             </div>
 
             {parts.length > 1 && (

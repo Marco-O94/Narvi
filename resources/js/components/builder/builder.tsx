@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { FileText, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { FileText, Plus, Settings2, X } from 'lucide-react';
 import {
     useEffect,
     useLayoutEffect,
@@ -48,16 +48,18 @@ import { Ghost } from '@/components/builder/drag/ghost';
 import { EditTab, partOfProp } from '@/components/builder/edit-tab';
 import type { EditPart } from '@/components/builder/edit-tab';
 import { createElements } from '@/components/builder/elements';
+import { glide } from '@/components/builder/glide';
+import type { Scene } from '@/components/builder/glide';
 import { keepPlace } from '@/components/builder/keep-place';
 import { anywhere, commandOf } from '@/components/builder/keys';
 import type { Command } from '@/components/builder/keys';
-import { flip, isCalm } from '@/components/builder/motion';
+import { isCalm, watchCalm } from '@/components/builder/motion';
 import { MoveTo } from '@/components/builder/move-to';
 import { Navigator, rowsOf } from '@/components/builder/navigator';
 import type { Problem } from '@/components/builder/navigator';
 import { PageTab } from '@/components/builder/page-tab';
 import type { Point } from '@/components/builder/point-menu';
-import { AddSection } from '@/components/builder/presets';
+import { AddSection, PageEnd } from '@/components/builder/presets';
 import { PreviewBar } from '@/components/builder/preview-bar';
 import { useSave } from '@/components/builder/save';
 import type { StoredPage } from '@/components/builder/save';
@@ -167,7 +169,8 @@ export function Builder({
     const [look, setLook] = useState(resolvedAppearance);
     const { siteTheme } = usePage().props;
     const [isPreview, setPreview] = useState(false);
-    const [isDragging, setDragging] = useState(false);
+    // What was dragged last, and whether it still is.
+    const [drag, setDrag] = useState({ type: '', isNew: false, isOn: false });
     const [open, setOpen] = useState<Open | null>(null);
     const [showsChecks, setShowsChecks] = useState(false);
     // Where the library adds, when that was chosen on the page.
@@ -181,7 +184,14 @@ export function Builder({
     const stage = useRef<HTMLDivElement>(null);
     const canvasPage = useRef<HTMLDivElement>(null);
     const overlay = useRef<HTMLDivElement>(null);
-    const [refs] = useState({ scroller, stage, page: canvasPage, overlay });
+    const measure = useRef(() => {});
+    const [refs] = useState({
+        scroller,
+        stage,
+        page: canvasPage,
+        overlay,
+        measure,
+    });
     const ghost = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLElement>(null);
     const tree = useRef<HTMLUListElement>(null);
@@ -222,7 +232,7 @@ export function Builder({
         },
     });
     // Not for the sections that a page got when it opened: nothing that anybody did is lost.
-    useUnsavedChanges(
+    const leaveDialog = useUnsavedChanges(
         builder.dirty && builder.past.length + builder.future.length > 0,
     );
 
@@ -236,23 +246,54 @@ export function Builder({
         ),
     );
 
+    const scene = (): Scene => ({
+        scroller: scroller.current!,
+        stage: stage.current!,
+        page: canvasPage.current!,
+        overlay: overlay.current,
+        tree: tree.current,
+        elements,
+        measure: () => measure.current(),
+    });
+
+    /** Change what is around the page or how it is looked at, and stay where it was. "isEcho": the page itself looks different. */
+    const rearrange = (change: () => void, isEcho = false) =>
+        glide(
+            scene(),
+            () =>
+                keepPlace(
+                    scroller.current!,
+                    canvasPage.current!,
+                    elements.of(selected ?? '')[0],
+                    () => {
+                        flushSync(change);
+                        measure.current();
+                    },
+                ),
+            { isEcho },
+        );
+
+    /** One of the two gives way when there is no room for both. */
+    const showSides = (panel: boolean, navigator: boolean) =>
+        rearrange(() => {
+            setPanelOpen(panel);
+            setNavigatorOpen(navigator);
+        });
+
     const openTab = (tab: Tab) => {
         setTab(tab);
         setSpot(null);
-        setPanelOpen(true);
+        const navigator = isNavigatorOpen && !matches(oneSide);
 
-        if (matches(oneSide)) {
-            setNavigatorOpen(false);
+        if (!isPanelOpen || navigator !== isNavigatorOpen) {
+            showSides(true, navigator);
         }
     };
 
-    const toggleNavigator = () => {
-        setNavigatorOpen(!isNavigatorOpen);
+    const toggleNavigator = () =>
+        showSides(isPanelOpen && !matches(oneSide), !isNavigatorOpen);
 
-        if (matches(oneSide)) {
-            setPanelOpen(false);
-        }
-    };
+    useEffect(watchCalm, []);
 
     useEffect(() => {
         const media = window.matchMedia?.(oneSide);
@@ -334,7 +375,7 @@ export function Builder({
         setSpot(null);
         const label =
             by < 0 ? builder.past.at(by)?.label : builder.future.at(-by)?.label;
-        flip(elements, () => flushSync(() => jump(by)));
+        glide(scene(), () => flushSync(() => jump(by)));
 
         if (label) {
             say(`${by < 0 ? 'Undone' : 'Redone'}: ${label}`);
@@ -344,7 +385,7 @@ export function Builder({
     const actions = useActions({
         builder,
         catalogue,
-        elements,
+        scene,
         say,
         // The message stays while the page changes.
         onUndo: () => keys.current.step(-1),
@@ -362,8 +403,8 @@ export function Builder({
         setSpot(null);
 
         // It would cover what was just added.
-        if (isOverPage()) {
-            setPanelOpen(false);
+        if (isOverPage() && isPanelOpen) {
+            showSides(false, isNavigatorOpen);
         }
 
         focusCanvas();
@@ -395,15 +436,6 @@ export function Builder({
         onLeave,
     });
 
-    /** Change how the page is looked at, and stay where it was. */
-    const rearrange = (change: () => void) =>
-        keepPlace(
-            scroller.current!,
-            canvasPage.current!,
-            elements.of(selected ?? '')[0],
-            () => flushSync(change),
-        );
-
     const showPreview = (on: boolean) => {
         finish(false);
         setOpen(null);
@@ -412,15 +444,19 @@ export function Builder({
     };
 
     const fold = (id: string) =>
-        setFolded((folded) => {
-            const next = new Set(folded);
+        glide(scene(), () =>
+            flushSync(() =>
+                setFolded((folded) => {
+                    const next = new Set(folded);
 
-            if (!next.delete(id)) {
-                next.add(id);
-            }
+                    if (!next.delete(id)) {
+                        next.add(id);
+                    }
 
-            return next;
-        });
+                    return next;
+                }),
+            ),
+        );
     /** So that the row of a block shows. */
     const unfoldTo = (id: string, blocks: BlockInstance[]) =>
         setFolded((folded) => {
@@ -434,19 +470,19 @@ export function Builder({
     const grab = (event: PointerEvent, source: DragSource) =>
         beginDrag(event, source, {
             stage: {
-                scroller: scroller.current!,
-                stage: stage.current!,
-                page: canvasPage.current!,
+                ...scene(),
                 overlay: overlay.current!,
                 ghost: ghost.current!,
-                tree: tree.current,
-                elements,
             },
             read: () => latest.current.blocks,
             catalogue,
             onStart: () => {
                 finish(false);
-                setDragging(true);
+                setDrag({
+                    type: source.type,
+                    isNew: source.id === undefined,
+                    isOn: true,
+                });
             },
             onDrop: (spot, isInTree) => {
                 const type = typeOf(catalogue, source.type);
@@ -496,7 +532,8 @@ export function Builder({
 
                 return id;
             },
-            onEnd: () => setDragging(false),
+            onRefused: (why) => toast.info(`${why}.`),
+            onEnd: () => setDrag((drag) => ({ ...drag, isOn: false })),
         });
 
     /** Write in the first text of the block, or go to its settings. */
@@ -838,7 +875,11 @@ export function Builder({
 
     return (
         <AnchorsContext value={anchors}>
-            <div className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]">
+            {leaveDialog}
+            <div
+                data-builder=""
+                className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]"
+            >
                 <div className={isPreview ? 'hidden' : 'contents'}>
                     <TopBar
                         page={page}
@@ -872,18 +913,25 @@ export function Builder({
                             />
                         }
                         previewButton={previewButton}
-                        onPanel={() => {
-                            setPanelOpen(!isPanelOpen);
-
-                            if (matches(oneSide)) {
-                                setNavigatorOpen(false);
-                            }
-                        }}
+                        onPanel={() =>
+                            showSides(
+                                !isPanelOpen,
+                                isNavigatorOpen && !matches(oneSide),
+                            )
+                        }
                         onNavigator={toggleNavigator}
                         onPage={() => openTab('page')}
-                        onWidth={(width) => rearrange(() => setWidth(width))}
+                        onWidth={(width) =>
+                            rearrange(() => setWidth(width), true)
+                        }
                         onLook={() =>
-                            setLook(look === 'light' ? 'dark' : 'light')
+                            rearrange(
+                                () =>
+                                    setLook(
+                                        look === 'light' ? 'dark' : 'light',
+                                    ),
+                                true,
+                            )
                         }
                         onPreview={() => showPreview(true)}
                         onSave={saving.save}
@@ -896,15 +944,17 @@ export function Builder({
                     <section
                         ref={panel}
                         aria-label="Panel"
+                        data-side="left"
                         hidden={!isPanelOpen || isPreview}
                         className={cn(
-                            'flex w-80 max-w-[88vw] shrink-0 animate-in flex-col border-r bg-card duration-180 fade-in-0 slide-in-from-left-8 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-raised [&[hidden]]:hidden',
+                            'relative z-10 flex w-80 max-w-[88vw] shrink-0 flex-col border-r bg-card transition-[translate] duration-180 ease-motion max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-raised [&[hidden]]:hidden',
                             // Over the page, it would be over the place too.
-                            isDragging &&
-                                'max-lg:pointer-events-none max-lg:opacity-0',
+                            drag.isOn &&
+                                drag.isNew &&
+                                'max-lg:translate-x-[-105%]',
                         )}
                     >
-                        <div className="flex items-center gap-1 border-b p-3">
+                        <div className="flex items-center gap-1 border-b px-4 py-3">
                             <div className="flex-1">
                                 <Segments label="Panel">
                                     <SegmentButton
@@ -917,8 +967,7 @@ export function Builder({
                                         active={tab === 'edit'}
                                         onClick={() => openTab('edit')}
                                     >
-                                        <SlidersHorizontal aria-hidden="true" />{' '}
-                                        Edit
+                                        <Settings2 aria-hidden="true" /> Edit
                                     </SegmentButton>
                                     <SegmentButton
                                         active={tab === 'page'}
@@ -933,7 +982,9 @@ export function Builder({
                                 size="sm"
                                 className="px-2 lg:hidden"
                                 aria-label="Close the panel"
-                                onClick={() => setPanelOpen(false)}
+                                onClick={() =>
+                                    showSides(false, isNavigatorOpen)
+                                }
                             >
                                 <X aria-hidden="true" />
                             </Button>
@@ -943,13 +994,25 @@ export function Builder({
                                 <AddTab
                                     catalogue={catalogue}
                                     place={
-                                        chosen
-                                            ? 'where you chose on the page'
-                                            : block
-                                              ? isContainer
-                                                  ? `at the end of ${titleOf(block)}`
-                                                  : `after ${nameOf(block, catalogue)}`
-                                              : 'at the end'
+                                        chosen ? (
+                                            'where you chose on the page'
+                                        ) : block ? (
+                                            <>
+                                                {isContainer
+                                                    ? 'at the end of '
+                                                    : 'after '}
+                                                <b>
+                                                    {isContainer
+                                                        ? titleOf(block)
+                                                        : nameOf(
+                                                              block,
+                                                              catalogue,
+                                                          )}
+                                                </b>
+                                            </>
+                                        ) : (
+                                            'at the end'
+                                        )
                                     }
                                     onAdd={(type) =>
                                         insert(
@@ -967,16 +1030,14 @@ export function Builder({
                                 />
                             )}
                             {tab === 'edit' &&
-                                (located && block && actions.moves ? (
+                                (located && block ? (
                                     <EditTab
                                         block={block}
                                         parent={located.parent}
                                         type={typeOf(catalogue, block.type)}
                                         errors={errors[block.id] ?? {}}
-                                        moves={actions.moves}
                                         part={part}
                                         onPart={setPart}
-                                        onMove={actions.moved}
                                         onSelect={go}
                                         onAddInside={() => {
                                             openTab('add');
@@ -986,14 +1047,12 @@ export function Builder({
                                             });
                                         }}
                                         catalogue={catalogue}
-                                        onMenu={(button) => {
-                                            const { left, bottom } =
-                                                button.getBoundingClientRect();
+                                        onMenu={(button) =>
                                             setOpen({
                                                 what: 'menu',
-                                                at: { x: left, y: bottom },
-                                            });
-                                        }}
+                                                at: button.getBoundingClientRect(),
+                                            })
+                                        }
                                         onDuplicate={actions.duplicate}
                                         onDelete={removeBlock}
                                         onChange={(props) => {
@@ -1056,7 +1115,7 @@ export function Builder({
                         }}
                     >
                         {isRefused && (
-                            <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b p-3">
+                            <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3">
                                 <SaveErrors errors={saving.errors} />
                                 <Refusal
                                     title="Not published"
@@ -1066,6 +1125,7 @@ export function Builder({
                         )}
                         <Canvas
                             refs={refs}
+                            scene={scene}
                             tools={tools}
                             blocks={blocks}
                             catalogue={catalogue}
@@ -1077,7 +1137,7 @@ export function Builder({
                             zoom={zoom}
                             isPreview={isPreview}
                             isWriting={isWriting}
-                            isDragging={isDragging}
+                            isDragging={drag.isOn}
                             pointed={pointed}
                             onSelect={choose}
                             onGrab={(event, id) => {
@@ -1094,7 +1154,7 @@ export function Builder({
                                 setOpen({ what: 'sections', index, at })
                             }
                             onColumns={(id, columns, session) =>
-                                flip(elements, () =>
+                                glide(scene(), () =>
                                     flushSync(() =>
                                         change(
                                             'Change the columns',
@@ -1155,6 +1215,22 @@ export function Builder({
                                     `For visitors this leads to ${address}`,
                                 )
                             }
+                            end={
+                                <PageEnd
+                                    isEmpty={blocks.length === 0}
+                                    catalogue={catalogue}
+                                    onAdd={(block, title) =>
+                                        insert(
+                                            block,
+                                            {
+                                                parentId: undefined,
+                                                index: blocks.length,
+                                            },
+                                            `Add ${title}`,
+                                        )
+                                    }
+                                />
+                            }
                             footer={({ width, scale }) =>
                                 !isPreview && (
                                     <Crumbs
@@ -1203,21 +1279,20 @@ export function Builder({
                                 setOpen({ what: 'menu', at });
                             }}
                             onClose={() => {
-                                setNavigatorOpen(false);
+                                showSides(isPanelOpen, false);
                                 focusCanvas();
                             }}
                         />
                     )}
                 </div>
 
-                {isPreview && (
-                    <PreviewBar
-                        ref={leaveButton}
-                        width={width}
-                        onWidth={(width) => rearrange(() => setWidth(width))}
-                        onLeave={() => showPreview(false)}
-                    />
-                )}
+                <PreviewBar
+                    ref={leaveButton}
+                    isOn={isPreview}
+                    width={width}
+                    onWidth={(width) => rearrange(() => setWidth(width), true)}
+                    onLeave={() => showPreview(false)}
+                />
 
                 <BlockMenu
                     at={open?.what === 'menu' && block ? open.at : null}
@@ -1269,7 +1344,11 @@ export function Builder({
                     onCloseAutoFocus={giveBack}
                 />
                 <Announcer said={said} />
-                <Ghost ref={ghost} />
+                <Ghost
+                    ref={ghost}
+                    type={drag.type}
+                    title={typeOf(catalogue, drag.type)?.title ?? drag.type}
+                />
                 <ImageDialog
                     open={picking !== undefined}
                     onOpenChange={(open) => !open && setPicking(undefined)}

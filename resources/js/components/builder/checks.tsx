@@ -1,18 +1,14 @@
-import {
-    CircleAlert,
-    CircleCheck,
-    ListChecks,
-    TriangleAlert,
-} from 'lucide-react';
+import { CircleAlert, ListChecks, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { errorsByBlock, locate, typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
+import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { useChecks } from '@/components/builder/use-checks';
-import { DetailSheet } from '@/components/detail-sheet';
-import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+const heading = 'text-[15px]/5.5 font-semibold';
 
 /** The block that a pointer is about, and the prop in it. */
 function targetOf(blocks: BlockInstance[], path: string) {
@@ -47,7 +43,7 @@ export function Checks({
     /** Go to the field. */
     onOpen: (id: string, prop: string) => void;
 }) {
-    const chosen = useRef<(() => void) | null>(null);
+    const hasChosen = useRef(false);
     const toFix = [
         ...refused.map((message) => ({ path: '', message })),
         ...violations,
@@ -55,48 +51,55 @@ export function Checks({
     const count = toFix.length + warnings.length;
 
     return (
-        <DetailSheet
+        <Popover
             open={open}
             onOpenChange={setOpen}
-            title="Checks"
+            // The focus is in the field already.
             onCloseAutoFocus={(event) => {
-                if (chosen.current) {
+                if (hasChosen.current) {
                     event.preventDefault();
-                    chosen.current();
-                    chosen.current = null;
+                    hasChosen.current = false;
                 }
             }}
-            description="A draft can be saved as it is. To publish it, nothing may be left in the first list."
             trigger={
-                <Button variant="ghost" size="sm" className="max-lg:px-2">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="aria-expanded:bg-accent max-lg:px-2"
+                >
                     <ListChecks aria-hidden="true" />
                     <span className="max-lg:sr-only">Checks</span>
-                    {count > 0 && (
-                        <span
-                            className={cn(
-                                'grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs',
-                                toFix.length > 0
-                                    ? 'bg-danger-soft text-danger'
-                                    : 'bg-warning-soft text-warning',
-                            )}
-                        >
-                            {count}
-                            <span className="sr-only"> to look at</span>
-                        </span>
-                    )}
+                    <span
+                        className={cn(
+                            'grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold',
+                            toFix.length > 0
+                                ? 'bg-destructive text-white'
+                                : warnings.length > 0
+                                  ? 'bg-warning-soft text-warning'
+                                  : 'bg-success-soft text-success',
+                        )}
+                    >
+                        {count}
+                        <span className="sr-only"> to look at</span>
+                    </span>
                 </Button>
             }
         >
+            <PopoverTitle className="sr-only">Checks</PopoverTitle>
             {failed && (
-                <p role="alert" className="text-sm text-danger">
+                <p role="alert" className="text-danger">
                     The page could not be checked. Check your connection and
                     that you are still signed in.
                 </p>
             )}
             {!failed && count === 0 && (
-                <EmptyState icon={CircleCheck} title="Nothing to fix">
-                    The page can be published.
-                </EmptyState>
+                <>
+                    <h3 className={heading}>Nothing to fix</h3>
+                    <p className="text-muted-foreground">
+                        Every block has what it needs, and every link to a place
+                        of this page finds it.
+                    </p>
+                </>
             )}
             {[
                 {
@@ -114,9 +117,9 @@ export function Checks({
             ]
                 .filter(({ found }) => found.length > 0)
                 .map(({ title, found, icon: Icon, tone }) => (
-                    <section key={title} className="space-y-2">
-                        <h3 className="text-sm/5 font-medium">{title}</h3>
-                        <ul className="-mx-2">
+                    <section key={title}>
+                        <h3 className={heading}>{title}</h3>
+                        <ul>
                             {found.map(({ path, message }) => {
                                 const { block, prop } = targetOf(blocks, path);
 
@@ -124,14 +127,16 @@ export function Checks({
                                     <li key={`${path} ${message}`}>
                                         <button
                                             type="button"
-                                            className="flex w-full gap-2.5 rounded-md p-2 text-left text-sm/5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="flex w-full gap-2.5 rounded-md px-2 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lively:active:scale-97"
                                             onClick={() => {
+                                                hasChosen.current = true;
                                                 setOpen(false);
 
-                                                chosen.current = () =>
-                                                    block
-                                                        ? onOpen(block.id, prop)
-                                                        : onPage();
+                                                if (block) {
+                                                    onOpen(block.id, prop);
+                                                } else {
+                                                    onPage();
+                                                }
                                             }}
                                         >
                                             <Icon
@@ -141,8 +146,8 @@ export function Checks({
                                                     tone,
                                                 )}
                                             />
-                                            <span className="min-w-0 wrap-anywhere">
-                                                <span className="block font-medium">
+                                            <span className="min-w-0">
+                                                <span className="block font-semibold">
                                                     {block
                                                         ? [
                                                               typeOf(
@@ -166,6 +171,12 @@ export function Checks({
                         </ul>
                     </section>
                 ))}
-        </DetailSheet>
+            {count > 0 && (
+                <p className="pt-1 text-xs/4.5 text-muted-foreground">
+                    The page is checked as you work. A draft can be saved as it
+                    is. To publish it, nothing may be left to fix.
+                </p>
+            )}
+        </Popover>
     );
 }

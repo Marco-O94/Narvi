@@ -2,8 +2,10 @@ import { Bold, FileText, Italic, Link } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { LinkDialog } from '@/components/blocks/link-input';
+import { placed } from '@/components/builder/overlay';
 import { Input } from '@/components/ui/input';
 import { inlineUrl } from '@/lib/inline';
+import { cn } from '@/lib/utils';
 
 const button =
     'grid size-[34px] place-items-center outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset aria-pressed:bg-white/25';
@@ -111,8 +113,10 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
             data-format-bar=""
             role="toolbar"
             aria-label="Format of the text"
-            hidden
-            className="pointer-events-auto absolute top-0 left-0 flex items-center overflow-hidden rounded-md bg-(--navy) text-white shadow-raised [&[hidden]]:hidden"
+            className={cn(
+                placed,
+                'flex items-center overflow-hidden rounded-md bg-(--navy) text-white shadow-floating outline outline-white/30 data-shown:pointer-events-auto',
+            )}
             onBlur={(event) =>
                 !isPicking.current &&
                 !event.relatedTarget?.closest(

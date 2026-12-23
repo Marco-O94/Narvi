@@ -62,3 +62,14 @@ export function boxOf(
         height: Math.max(...rects.map((rect) => rect.bottom)) - top,
     };
 }
+
+/** Whether what an element holds stands beside each other. */
+export function isRowOf(holder: Element) {
+    const { display, flexDirection, gridTemplateColumns } =
+        getComputedStyle(holder);
+
+    return (
+        (display.endsWith('flex') && flexDirection.startsWith('row')) ||
+        (display.endsWith('grid') && gridTemplateColumns.split(' ').length > 1)
+    );
+}

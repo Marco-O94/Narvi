@@ -105,7 +105,7 @@ export const BlockMenu = ({
     <PointMenu
         at={at}
         label={`${title} actions`}
-        className="w-64"
+        className="w-68"
         onClose={onClose}
         onCloseAutoFocus={onCloseAutoFocus}
     >

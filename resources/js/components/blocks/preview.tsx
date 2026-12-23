@@ -69,7 +69,7 @@ export function usePreview(blocks: BlockInstance[]) {
     };
 }
 
-const devices = [
+export const devices = [
     { name: 'Desktop', width: 1280, icon: Monitor },
     { name: 'Tablet', width: 768, icon: Tablet },
     { name: 'Phone', width: 390, icon: Smartphone },

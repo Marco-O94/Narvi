@@ -1,11 +1,11 @@
 import { ChevronRight, CircleAlert, TriangleAlert, X } from 'lucide-react';
-import { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect } from 'react';
 import type { PointerEvent, RefObject } from 'react';
 import { blockLook } from '@/components/blocks/block-groups';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
-import { appear, ease, isCalm, play, time } from '@/components/builder/motion';
+import { placed } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -93,8 +93,6 @@ export function Navigator({
         ? selected
         : rows[0]?.id;
 
-    useSlidingRows(ref, rows.map(({ id }) => id).join());
-
     useEffect(() => {
         const tree = ref.current!;
         const row = tree.querySelector<HTMLElement>('[aria-selected=true]');
@@ -121,9 +119,10 @@ export function Navigator({
     return (
         <section
             aria-label="Navigator"
-            className="flex w-64 max-w-[88vw] shrink-0 animate-in flex-col border-l bg-card duration-180 fade-in-0 slide-in-from-right-8 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-raised"
+            data-side="right"
+            className="relative z-10 flex w-64 max-w-[88vw] shrink-0 flex-col border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-raised"
         >
-            <div className="flex items-center justify-between border-b py-2 pr-2 pl-4">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-4">
                 <h2 className="text-sm/5 font-semibold">Navigator</h2>
                 <Button
                     variant="ghost"
@@ -140,7 +139,7 @@ export function Navigator({
                 ref={ref}
                 role="tree"
                 aria-label="Blocks of the page"
-                className="group/tree relative min-h-0 flex-1 overflow-y-auto p-2"
+                className="group/tree relative min-h-0 flex-1 overflow-y-auto p-2 [overflow-anchor:none]"
                 onFocus={onFocus}
                 onPointerDown={(event: PointerEvent) => {
                     const row = rowAt(event.target);
@@ -198,8 +197,10 @@ export function Navigator({
                 <li
                     role="none"
                     data-part="tree-line"
-                    hidden
-                    className="pointer-events-none absolute top-0 left-0 z-10 h-[3px] rounded-full bg-primary shadow-[0_0_0_1px_var(--navy)] transition-[translate,width] duration-140 ease-out"
+                    className={cn(
+                        placed,
+                        'pointer-events-none z-10 bg-primary shadow-[0_0_0_1px_var(--navy)]',
+                    )}
                 />
             </ul>
             {rows.length === 0 && (
@@ -242,19 +243,19 @@ const TreeRow = memo(function TreeRow({
             aria-selected={isSelected}
             aria-expanded={isOpen}
             tabIndex={isReached ? 0 : -1}
-            style={{ paddingLeft: `${depth * 0.875}rem` }}
-            className="flex h-8 cursor-default items-center gap-1.5 rounded-md pr-2 text-sm/5 transition-[background-color,translate] duration-140 outline-none select-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset aria-selected:bg-primary/20 data-held:opacity-40 data-target:bg-primary/20 data-target:ring-2 data-target:ring-primary data-target:ring-inset max-md:h-10"
+            style={{ paddingLeft: `${0.125 + depth * 0.875}rem` }}
+            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-[13px]/5 outline-none select-none [transition:background-color_140ms,box-shadow_180ms,opacity_180ms,translate_180ms_var(--ease-motion)] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset aria-selected:bg-warning-soft data-held:opacity-30 data-target:ring-2 data-target:ring-primary data-target:ring-inset max-md:h-10"
         >
             <span
                 data-fold={isOpen === undefined ? undefined : ''}
                 // The keyboard folds with the arrows, and aria-expanded says it.
                 aria-hidden="true"
-                className="grid h-full w-6 shrink-0 place-items-center"
+                className="grid h-full w-5 shrink-0 place-items-center"
             >
                 {isOpen !== undefined && (
                     <ChevronRight
                         className={cn(
-                            'size-3.5 text-muted-foreground transition-transform duration-140',
+                            'size-3.5 text-muted-foreground transition-[rotate] duration-180 ease-motion',
                             isOpen && 'rotate-90',
                         )}
                     />
@@ -287,44 +288,3 @@ const TreeRow = memo(function TreeRow({
         </li>
     );
 });
-
-/** Rows go to their new place, and new ones come in. Only when the list is another one: not at each letter that is written. */
-function useSlidingRows(
-    tree: RefObject<HTMLUListElement | null>,
-    order: string,
-) {
-    const tops = useRef<Map<string, number>>(null);
-
-    useLayoutEffect(() => {
-        const before = tops.current;
-        const rows = [
-            ...tree.current!.querySelectorAll<HTMLElement>('[data-row]'),
-        ];
-        const now = new Map(
-            rows.map((row) => [row.dataset.row!, row.offsetTop]),
-        );
-        tops.current = now;
-
-        if (!before) {
-            return;
-        }
-
-        for (const row of rows) {
-            const was = before.get(row.dataset.row!);
-            const by = (was ?? 0) - now.get(row.dataset.row!)!;
-
-            if (was === undefined) {
-                appear(row);
-            } else if (by !== 0 && !isCalm()) {
-                play(
-                    row,
-                    [
-                        { transform: `translateY(${by}px)` },
-                        { transform: 'none' },
-                    ],
-                    { duration: time.base, easing: ease.out },
-                );
-            }
-        }
-    }, [tree, order]);
-}

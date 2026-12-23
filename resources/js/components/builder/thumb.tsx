@@ -40,12 +40,16 @@ export const hasThumb = (type: string) => Object.hasOwn(thumbs, type);
 
 const looks: Record<string, string> = {
     key: 'text-primary',
-    area: 'text-foreground/10',
-    plain: 'text-foreground/40',
+    area: 'text-muted-foreground/14',
+    plain: 'text-muted-foreground/35',
 };
 
 const Drawing = ({ bars }: { bars: Bar[] }) => (
-    <svg viewBox="0 0 56 36" aria-hidden="true" className="size-auto h-9 w-14">
+    <svg
+        viewBox="0 0 56 36"
+        aria-hidden="true"
+        className="size-auto h-13.5 w-21"
+    >
         {bars.map(([x, y, width, height, look = 'plain']) => (
             <rect
                 key={`${x} ${y}`}
@@ -64,21 +68,16 @@ export const Thumb = ({ type }: { type: string }) => (
 );
 
 /** Columns of these proportions. */
-export function ColumnsThumb({ sizes }: { sizes: number[] }) {
-    const total = sizes.reduce((sum, size) => sum + size, 0);
-    const room = 52 - (sizes.length - 1) * 2;
-
-    return (
-        <Drawing
-            bars={sizes.map((size, index): Bar => [
-                2 +
-                    index * 2 +
-                    (room * sizes.slice(0, index).reduce((a, b) => a + b, 0)) /
-                        total,
-                6,
-                (room * size) / total,
-                24,
-            ])}
-        />
-    );
-}
+export const ColumnsThumb = ({ sizes }: { sizes: number[] }) => (
+    <span aria-hidden="true" className="flex h-6 w-12 gap-0.5">
+        {sizes.map((size, index) => (
+            <span
+                // They never reorder.
+                // eslint-disable-next-line react/no-array-index-key
+                key={index}
+                className="rounded-[1px] bg-foreground/55"
+                style={{ flex: size }}
+            />
+        ))}
+    </span>
+);

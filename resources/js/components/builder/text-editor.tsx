@@ -10,6 +10,7 @@ import type { KeyboardEvent, Ref } from 'react';
 import {
     CanvasContext,
     OriginsContext,
+    TypeContext,
 } from '@/components/builder/canvas-block';
 import { labelOf } from '@/components/builder/document';
 import { EMPTY, originOf } from '@/components/builder/expand';
@@ -23,10 +24,26 @@ import type { Spot } from '@/components/builder/writing';
 import { InlineText } from '@/lib/block-text';
 import type { BlockTextProps } from '@/lib/block-text';
 
+/** What an empty text asks for, where the name of its field does not say it. */
+const hints: Record<string, string> = {
+    'core/heading text': 'Write a title',
+    'core/text text': 'Write a text',
+    'core/styled-text text': 'Write a few words',
+    'core/badge text': 'Label',
+    'core/list items': 'Write a point',
+    'core/quote text': 'The words of the person',
+    'core/faq items/question': 'Write a question',
+    'core/faq items/answer': 'Write the answer',
+    'core/card title': 'Card title',
+    'core/button label': 'Button text',
+    'core/nav links/label': 'Link',
+};
+
 /** What BlockText draws in the builder: the same text, which can be written in where it is. */
 export function EditableText({ at, ...text }: BlockTextProps) {
     const { writing } = useContext(CanvasContext)!;
     const origins = useContext(OriginsContext);
+    const type = useContext(TypeContext);
     const element = useId();
     // Null for a text that the composite fixes: nobody can change it here.
     const path = origins ? originOf(origins, at) : at;
@@ -40,8 +57,11 @@ export function EditableText({ at, ...text }: BlockTextProps) {
         return <InlineText at={at} {...text} />;
     }
 
+    const hint =
+        hints[`${type} ${at.replace(/\/\d+/g, '')}`] ?? `${labelOf(path)}…`;
+
     if (open) {
-        return <Writer key={open.session} spot={open} {...text} />;
+        return <Writer key={open.session} spot={open} hint={hint} {...text} />;
     }
 
     const Tag = text.paragraphs ? 'div' : 'span';
@@ -54,7 +74,7 @@ export function EditableText({ at, ...text }: BlockTextProps) {
             className="data-ready:cursor-text"
         >
             {text.value === EMPTY ? (
-                <span className="opacity-60">{labelOf(path)}…</span>
+                <span className="opacity-60">{hint}</span>
             ) : (
                 <InlineText at={at} {...text} />
             )}
@@ -65,9 +85,10 @@ export function EditableText({ at, ...text }: BlockTextProps) {
 /** Its content is made once and then belongs to the browser: React would move the caret. */
 function Writer({
     spot,
+    hint,
     format,
     paragraphs,
-}: Omit<BlockTextProps, 'at'> & { spot: Spot }) {
+}: Omit<BlockTextProps, 'at'> & { spot: Spot; hint: string }) {
     const { write, finish, read } = useContext(CanvasContext)!;
     const host = useRef<HTMLElement>(null);
     const before = useRef('');
@@ -173,7 +194,7 @@ function Writer({
             aria-label={labelOf(spot.path)}
             data-writing=""
             data-format={format}
-            data-placeholder={`${labelOf(spot.path)}…`}
+            data-placeholder={hint}
             // A link looks as in InlineText: the browser makes some of them, so a class on the <a> would miss those.
             className="cursor-text whitespace-pre-wrap outline-none select-text data-empty:inline-block data-empty:min-w-[4ch] data-empty:before:pointer-events-none data-empty:before:float-left data-empty:before:h-0 data-empty:before:opacity-60 data-empty:before:content-[attr(data-placeholder)] [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-4"
             onInput={() => !composing.current && store()}

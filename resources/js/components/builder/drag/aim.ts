@@ -3,10 +3,13 @@ import type { Box } from '@/components/builder/elements';
 
 /** A block on the page, as it was measured when the drag began. */
 export type ChartItem = {
+    id: string;
     /** Its position among all its siblings, those that are not on the chart included. */
     index: number;
     /** What the block says, or else what it is. */
     name: string;
+    /** What it is. */
+    title: string;
     box: Box;
     /** What a container holds. Null for a block that takes none. */
     inside: Holder | null;
@@ -45,7 +48,7 @@ export type Aim =
           where: string;
       }
     /** Why it cannot go there, and what refuses it. */
-    | { refusal: string; box?: Box };
+    | { refusal: string; id?: string };
 
 const THICK = 4;
 const LEAST = 10;
@@ -89,8 +92,8 @@ export function aimAt(
                 from < size * 0.7
             ) {
                 return {
-                    refusal: `${item.name} is ready-made: nothing goes inside`,
-                    box: item.box,
+                    refusal: `${item.title} is ready-made: nothing goes inside`,
+                    id: item.id,
                 };
             }
 
@@ -113,7 +116,7 @@ export function aimAt(
     if (!holder.takes.includes('*') && !holder.takes.includes(dragged.type)) {
         return {
             refusal: `${holder.title} does not take ${dragged.title}`,
-            box: holder.box,
+            id: holder.id,
         };
     }
 

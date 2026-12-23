@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { Builder } from '@/components/builder/builder';
+import { placeAt } from '@/components/builder/point-menu';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { BlockText } from '@/lib/block-text';
 
@@ -217,13 +218,18 @@ const on = (id: string, inside = '[data-text]') => {
 
     return element.querySelector<HTMLElement>(inside) ?? element;
 };
-const press = (element: Element, name: string, at = { x: 0, y: 0 }) =>
+const press = (
+    element: Element,
+    name: string,
+    at = { x: 0, y: 0 },
+    pointerType = 'mouse',
+) =>
     act(
         () =>
             void element.dispatchEvent(
                 new PointerEvent(name, {
                     bubbles: true,
-                    pointerType: 'mouse',
+                    pointerType,
                     clientX: at.x,
                     clientY: at.y,
                 }),
@@ -396,7 +402,7 @@ test('a press in the library adds after the selection, and undo takes it back', 
     const press = (name: string) => click(button(name));
     click(on('a'));
     press('Add');
-    press('button');
+    press('Add button');
     expect(stored()[0].children.map(({ type }) => type)).toEqual([
         'core/text',
         'core/button',
@@ -405,7 +411,7 @@ test('a press in the library adds after the selection, and undo takes it back', 
 
     // The tile that was pressed is gone, and the keys work on the new block.
     press('Add');
-    press('button');
+    press('Add button');
     key('Enter');
     expect(host()).not.toBeNull();
     key('Escape');
@@ -517,6 +523,61 @@ test('the menu of a block opens with the keys, and gives them back to the page',
     expect(texts(stored())).toEqual([['one', 'two'], ['three']]);
 });
 
+test('the menu starts at its first entry also after a click, and stays inside the window', async () => {
+    open(two());
+    click(on('a'));
+    click(button('More'));
+    await settle();
+    expect(document.activeElement?.textContent).toBe('Edit');
+    key('Escape');
+    await settle();
+
+    const placed = (height: number, y: number) => {
+        const element = document.createElement('div');
+        Object.defineProperties(element, {
+            offsetWidth: { value: 272 },
+            offsetHeight: { value: height },
+        });
+        placeAt(element, {
+            x: window.innerWidth - 50,
+            y,
+            width: 28,
+            height: 28,
+        });
+
+        return [element.style.left, element.style.top];
+    };
+    const left = `${window.innerWidth - 50 + 28 - 272}px`;
+    expect(placed(400, 100)).toEqual([left, '134px']);
+    expect(placed(400, 600)).toEqual([left, '194px']);
+    // No room under it, nor above.
+    expect(placed(500, 400)).toEqual([
+        left,
+        `${window.innerHeight - 500 - 8}px`,
+    ]);
+    expect(placed(2000, 400)).toEqual([left, '8px']);
+});
+
+test('the status says who sees the page, beside the button', async () => {
+    open(two());
+    click(button('Draft'));
+    const shown = document.querySelector('[role=dialog]')!;
+    expect(shown.textContent).toContain('until you publish');
+    expect(document.activeElement).toBe(shown);
+    key('Escape');
+    await settle();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(button('Draft'));
+});
+
+test('an empty text says what to write', () => {
+    open([block('s', 'section', {}, [block('a', 'text', { text: '' })])]);
+    expect(on('a').textContent).toBe('Write a text');
+    click(on('a'));
+    click(on('a'));
+    expect(host()?.dataset.placeholder).toBe('Write a text');
+});
+
 test('a section is added where the button of the page is, and the library adds there too', () => {
     open(two());
     click(container.querySelector('[data-gap="1"]')!);
@@ -524,8 +585,8 @@ test('a section is added where the button of the page is, and the library adds t
     expect(stored().map(({ children }) => children.length)).toEqual([2, 0, 1]);
 
     click(container.querySelector('[data-gap="0"]')!);
-    click(button('Choose from all blocks'));
-    click(button('list'));
+    click(button('Or choose from all blocks'));
+    click(button('Add list'));
     expect(stored()[0].children[0].type).toBe('core/list');
 });
 
@@ -617,6 +678,102 @@ test('a drag that begins while an empty item is written moves the block and does
     ]);
 });
 
+test('a tile has a plus and a grip, is a button with a name, and can be dragged onto the page', async () => {
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+            const { block, tile } = (this as HTMLElement).dataset;
+
+            return tile === undefined
+                ? new DOMRect(400, block === undefined ? 0 : 100, 600, 800)
+                : new DOMRect(20, 100, 130, 76);
+        });
+    open([block('s', 'section')]);
+    const tile = button('Add button')!;
+    // Both are hints on the button, so the keyboard needs no other stop: its focus shows them.
+    const hints = [...tile.querySelectorAll('span[aria-hidden]')];
+    expect(hints).toHaveLength(2);
+    hints.forEach((hint) =>
+        expect(hint.className).toContain(
+            'group-focus-visible/tile:opacity-100',
+        ),
+    );
+    expect(tile.tabIndex).toBe(0);
+    expect(
+        container.querySelector<HTMLElement>('[data-empty-block]')?.tabIndex,
+    ).toBe(0);
+
+    const frames = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    press(tile, 'pointerdown', { x: 60, y: 130 });
+    press(document.body, 'pointermove', { x: 64, y: 130 });
+    expect(tile.hasAttribute('data-held')).toBe(false);
+    press(document.body, 'pointermove', { x: 700, y: 500 });
+    expect(tile.hasAttribute('data-held')).toBe(true);
+    await frames();
+    press(document.body, 'pointerup', { x: 700, y: 500 });
+    await settle();
+    box.mockRestore();
+    expect(tile.hasAttribute('data-held')).toBe(false);
+    expect(stored()[0].children.map(({ type }) => type)).toEqual([
+        'core/button',
+    ]);
+});
+
+test('a finger that goes sideways picks a tile up, and one that goes down scrolls', async () => {
+    // jsdom has no layout, and what has no size is not picked up.
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(20, 100, 130, 76));
+    open(two());
+    const tile = button('Add button')!;
+    press(tile, 'pointerdown', { x: 60, y: 130 }, 'touch');
+    press(document.body, 'pointermove', { x: 62, y: 160 }, 'touch');
+    expect(tile.hasAttribute('data-held')).toBe(false);
+    press(document.body, 'pointercancel', { x: 62, y: 160 }, 'touch');
+
+    press(tile, 'pointerdown', { x: 60, y: 130 }, 'touch');
+    press(document.body, 'pointermove', { x: 90, y: 135 }, 'touch');
+    expect(tile.hasAttribute('data-held')).toBe(true);
+    press(document.body, 'pointercancel', { x: 90, y: 135 }, 'touch');
+    await settle();
+    box.mockRestore();
+    expect(tile.hasAttribute('data-held')).toBe(false);
+});
+
+test('Escape takes a tile back, and nothing is added', async () => {
+    // jsdom has no layout, and what has no size is not picked up.
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(20, 100, 130, 76));
+    open(two());
+    const tile = button('Add button')!;
+    press(tile, 'pointerdown', { x: 60, y: 130 });
+    press(document.body, 'pointermove', { x: 300, y: 300 });
+    expect(tile.hasAttribute('data-held')).toBe(true);
+    key('Escape');
+    await settle();
+    box.mockRestore();
+    expect(tile.hasAttribute('data-held')).toBe(false);
+    expect(button('Undo')?.getAttribute('aria-disabled')).toBe('true');
+
+    // The button goes up late, over the tile: that is the end of the drag, not a click.
+    await new Promise((done) => setTimeout(done, 120));
+    press(tile, 'pointerup', { x: 60, y: 130 });
+    click(tile);
+    expect(button('Undo')?.getAttribute('aria-disabled')).toBe('true');
+    // The next click is a real one.
+    await new Promise((done) => setTimeout(done, 80));
+    click(tile);
+    expect(button('Undo')?.getAttribute('aria-disabled')).not.toBe('true');
+});
+
+test('the end of the page adds a section', () => {
+    open([]);
+    click(button('Add a section: 1 column'));
+    expect(stored().map(({ type }) => type)).toEqual(['core/section']);
+});
+
 test('a page from before the sections is saved before it is published', () => {
     open([block('a', 'text', { text: 'one' })]);
     drawn.sent = [];
@@ -629,17 +786,17 @@ test('a page from before the sections is saved before it is published', () => {
 test('the library adds somewhere else when the chosen block is gone', () => {
     open(two());
     click(button('Add'));
-    click(button('box'));
+    click(button('Add box'));
     click(button('Add a block inside'));
     click(button('Undo'));
-    click(button('list'));
+    click(button('Add list'));
     expect(stored().flatMap(({ children }) => children)).toHaveLength(4);
 
     // A section never goes inside another block.
     click(on('a'));
     key('Escape');
     click(button('Add a block inside'));
-    click(button('section'));
+    click(button('Add section'));
     expect(stored().map(({ type }) => type)).toEqual(
         Array(stored().length).fill('core/section'),
     );

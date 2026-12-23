@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import {
     Component,
     createContext,
@@ -35,6 +36,9 @@ export const CanvasContext = createContext<CanvasTools | null>(null);
 export const OriginsContext = createContext<Record<string, string> | null>(
     null,
 );
+
+/** The type of the block that draws a text. */
+export const TypeContext = createContext('');
 
 type AnyBlock = ComponentType<Props & { children?: ReactNode }>;
 
@@ -107,13 +111,17 @@ function Drawn({ block }: { block: BlockInstance }) {
 
     return (
         <OriginsContext value={null}>
-            <Block {...(drawable(type.props, block.props) as Props)}>
-                {block.children.length > 0
-                    ? block.children.map((child) => (
-                          <CanvasBlock key={child.id} block={child} />
-                      ))
-                    : type.children.length > 0 && <Empty />}
-            </Block>
+            <TypeContext value={block.type}>
+                <Block {...(drawable(type.props, block.props) as Props)}>
+                    {block.children.length > 0
+                        ? block.children.map((child) => (
+                              <CanvasBlock key={child.id} block={child} />
+                          ))
+                        : type.children.length > 0 && (
+                              <Empty title={type.title} />
+                          )}
+                </Block>
+            </TypeContext>
         </OriginsContext>
     );
 }
@@ -132,29 +140,34 @@ function DrawnPart({ part }: { part: Part }) {
 
     return (
         <OriginsContext value={part.origins}>
-            {part.children.length === 0 ? (
-                <Block {...props} />
-            ) : (
-                <Block {...props}>
-                    {part.children.map((child, index) => (
-                        // The parts of a composite never reorder.
-                        // eslint-disable-next-line react/no-array-index-key
-                        <DrawnPart key={index} part={child} />
-                    ))}
-                </Block>
-            )}
+            <TypeContext value={part.type}>
+                {part.children.length === 0 ? (
+                    <Block {...props} />
+                ) : (
+                    <Block {...props}>
+                        {part.children.map((child, index) => (
+                            // The parts of a composite never reorder.
+                            // eslint-disable-next-line react/no-array-index-key
+                            <DrawnPart key={index} part={child} />
+                        ))}
+                    </Block>
+                )}
+            </TypeContext>
         </OriginsContext>
     );
 }
 
 /** Gives an empty container a size, to be seen and to be dropped into. */
-const Empty = () => (
-    <div
+const Empty = ({ title }: { title: string }) => (
+    <button
+        type="button"
         data-empty-block=""
-        className="col-span-full grid min-h-20 w-full cursor-pointer place-items-center rounded-md border border-dashed border-current/40 p-4 text-sm text-current/80"
+        aria-label={`Add a block in ${title}`}
+        className="flex min-h-20 w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-dashed border-current/45 font-sans text-sm/5 font-medium text-current opacity-75 outline-none hover:bg-current/6 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
+        <Plus aria-hidden="true" className="size-4" />
         Add a block
-    </div>
+    </button>
 );
 
 const Missing = ({ children }: { children: ReactNode }) => (
