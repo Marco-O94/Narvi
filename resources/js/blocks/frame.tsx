@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { publicComponents } from '@/blocks/public-components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
@@ -20,7 +20,17 @@ export function Frame({
     footer,
     images,
     children,
-}: FrameProps & { children: ReactNode }) {
+}: {
+    /** The builder draws by itself the one that it changes. */
+    header: BlockNode[] | ReactElement;
+    footer: BlockNode[] | ReactElement;
+    images: BlockImages;
+    children: ReactNode;
+}) {
+    const draw = (part: BlockNode[] | ReactElement) =>
+        Array.isArray(part) ? <Blocks blocks={part} /> : part;
+    const isEmpty = (part: BlockNode[] | ReactElement) =>
+        Array.isArray(part) && part.length === 0;
     const path = usePage().url.replace(/[?#].*$/, '');
 
     return (
@@ -28,16 +38,10 @@ export function Frame({
             <BlockImagesContext value={images}>
                 {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
                 <div className="@container flex min-h-svh flex-col">
-                    {header.length > 0 && (
-                        <header>
-                            <Blocks blocks={header} />
-                        </header>
-                    )}
+                    {!isEmpty(header) && <header>{draw(header)}</header>}
                     <main className="flex-1">{children}</main>
-                    {footer.length > 0 && (
-                        <footer className="border-t">
-                            <Blocks blocks={footer} />
-                        </footer>
+                    {!isEmpty(footer) && (
+                        <footer className="border-t">{draw(footer)}</footer>
                     )}
                 </div>
             </BlockImagesContext>

@@ -28,6 +28,8 @@ import {
     put,
 } from '@/components/builder/overlay';
 import type { Place } from '@/components/builder/overlay';
+import { onRoot, UNDER } from '@/components/builder/root';
+import type { Root } from '@/components/builder/root';
 import { isSection } from '@/components/builder/sections';
 
 /** What is dragged: a block of the page, held there or by its row in the navigator, or a new one from the library. */
@@ -53,7 +55,6 @@ const PACE = 1.4;
 const PART = 7;
 const PART_ROWS = 5;
 
-const outside = { refusal: 'Drop it on the page' };
 const home = { stays: 'It stays here' };
 
 type Target = Aim | RowAim | typeof home | { stays: string };
@@ -111,6 +112,7 @@ export function beginDrag(
         stage: scene,
         read,
         catalogue,
+        root,
         onStart,
         onDrop,
         onRefused,
@@ -120,6 +122,7 @@ export function beginDrag(
         /** The page as it is now: a text that is being written ends when the drag begins, and that can change it. */
         read: () => BlockInstance[];
         catalogue: BlockType[];
+        root: Root;
         onStart: () => void;
         /** Put it there, and say which block it is. The one who dropped it in the navigator may not see it on the page. */
         onDrop: (spot: Spot, isInTree: boolean) => string;
@@ -134,7 +137,9 @@ export function beginDrag(
         type: source.type,
         title: type?.title ?? source.type,
         isSection: isSection(source.type, catalogue),
+        root,
     };
+    const outside = { refusal: `Drop it ${onRoot(root)}` };
     const from = { x: press.clientX, y: press.clientY };
     const pointer = { ...from };
     const calm = isCalm();
@@ -323,9 +328,7 @@ export function beginDrag(
         if (pointer.y >= from.y) {
             next = [
                 under === undefined
-                    ? page.querySelector<HTMLElement>(
-                          '[data-page-end], main + footer',
-                      )
+                    ? page.querySelector<HTMLElement>(UNDER)
                     : elements.of(under)[0],
                 rowOf(under),
             ];
@@ -593,7 +596,7 @@ export function beginDrag(
 
     const staysAt = (spot: Spot) =>
         source.id !== undefined &&
-        moveTo(blocks, source.id, spot, catalogue) === blocks;
+        moveTo(blocks, source.id, spot, catalogue, root) === blocks;
 
     /** Draw where it would go, when that is another place than before. */
     const show = (next: Target) => {

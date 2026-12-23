@@ -1,5 +1,7 @@
 import type { Spot } from '@/components/builder/document';
 import type { Box } from '@/components/builder/elements';
+import { onRoot } from '@/components/builder/root';
+import type { Root } from '@/components/builder/root';
 
 /** A block on the page, as it was measured when the drag began. */
 export type ChartItem = {
@@ -17,9 +19,9 @@ export type ChartItem = {
     isComposite: boolean;
 };
 
-/** What holds blocks: the page, or a container. */
+/** What holds blocks: the page, the header or the footer, or a container. */
 export type Holder = {
-    /** Undefined for the page. */
+    /** Undefined for the page, and for the header or the footer. */
     id: string | undefined;
     title: string;
     /** The types it takes. "*" is any. */
@@ -33,7 +35,13 @@ export type Holder = {
     items: ChartItem[];
 };
 
-export type Dragged = { type: string; title: string; isSection: boolean };
+export type Dragged = {
+    type: string;
+    title: string;
+    isSection: boolean;
+    /** Where it is dragged. Left out, a page. */
+    root?: Root;
+};
 
 /** Where to draw what will happen. */
 export type Line = Box & { isUpright: boolean };
@@ -67,7 +75,7 @@ export function aimAt(
     dragged: Dragged,
 ): Aim {
     if (!isIn(page.box, x, y)) {
-        return { refusal: 'Drop it on the page' };
+        return { refusal: `Drop it ${onRoot(dragged.root ?? 'page')}` };
     }
 
     let holder = page;
@@ -232,7 +240,7 @@ export function describe(
     holder: Pick<Holder, 'id' | 'title'>,
     before: Pick<ChartItem, 'name'> | undefined,
     after: Pick<ChartItem, 'name'> | undefined,
-    { isSection }: Dragged,
+    { isSection, root = 'page' }: Dragged,
 ): string {
     const place =
         before && after
@@ -245,6 +253,10 @@ export function describe(
 
     if (holder.id !== undefined) {
         return [`In ${holder.title}`, place].filter(Boolean).join(', ');
+    }
+
+    if (root !== 'page') {
+        return [`In the ${root}`, place].filter(Boolean).join(', ');
     }
 
     return isSection

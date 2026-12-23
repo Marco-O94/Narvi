@@ -32,7 +32,7 @@
 A site is assembled from blocks, each described by a JSON Schema, and modules add optional features.
 The agent writes configuration, never code, and every write is validated.
 
-> **Status: early.** Blocks, block packages, pages, the page editor, the site header and footer, the media library,
+> **Status: early.** Blocks, block packages, pages, the visual builder, the site header and footer, the media library,
 > modules and an MCP server, local and over HTTP, exist. See [Design](#design) for what does not yet.
 
 ## How it works
@@ -92,7 +92,7 @@ In the panel, **AI** (`/admin/ai`) shows how to connect an agent to the site and
 ## Design
 
 Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
-[stored pages](docs/pages.md), the public site that shows them, the page editor of the admin panel,
+[stored pages](docs/pages.md), the public site that shows them, the visual builder of the admin panel,
 the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners and spacing of every block,
 a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,

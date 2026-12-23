@@ -30,12 +30,14 @@ import {
 import type { Spot } from '@/components/builder/document';
 import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
+import type { Root } from '@/components/builder/root';
 import type { useBuilder } from '@/components/builder/use-builder';
 
 /** What can be done to the blocks. The bar, the menu, the keys and the panel all call these, on the selected block. */
 export function useActions({
     builder: { doc, selected, change },
     catalogue,
+    root,
     scene,
     say,
     onUndo,
@@ -43,6 +45,7 @@ export function useActions({
 }: {
     builder: ReturnType<typeof useBuilder>;
     catalogue: BlockType[];
+    root: Root;
     /** What moves when the page changes. */
     scene: () => Scene;
     /** To who does not see the page. */
@@ -89,7 +92,11 @@ export function useActions({
 
     /** Put a new block on the page, and select it. */
     const insert = (block: BlockInstance, spot: Spot, label: string) => {
-        act(label, (blocks) => place(blocks, block, spot, catalogue), block.id);
+        act(
+            label,
+            (blocks) => place(blocks, block, spot, catalogue, root),
+            block.id,
+        );
         onReveal(block.id);
         say(`${titleOf(block)} added`);
     };
@@ -98,7 +105,7 @@ export function useActions({
         if (block) {
             act(label, () => after, undefined, block.id);
             onReveal(block.id);
-            say(`Moved: ${positionOf(after, block.id, catalogue)}`);
+            say(`Moved: ${positionOf(after, block.id, catalogue, root)}`);
         }
     };
 
@@ -107,7 +114,7 @@ export function useActions({
             return;
         }
 
-        const after = moveTo(blocks, block.id, spot, catalogue);
+        const after = moveTo(blocks, block.id, spot, catalogue, root);
 
         if (after === blocks) {
             toast.info('It is there already.');
@@ -218,7 +225,7 @@ export function useActions({
         separate:
             block && type?.tree
                 ? () => {
-                      const made = separate(blocks, block.id, catalogue);
+                      const made = separate(blocks, block.id, catalogue, root);
 
                       if (made) {
                           act(
@@ -227,11 +234,11 @@ export function useActions({
                               made.id,
                           );
                           undoable(
-                              `${titleOf(block)} is now separate blocks, on this page only`,
+                              `${titleOf(block)} is now separate blocks, ${root === 'page' ? 'on this page' : `in this ${root}`} only`,
                           );
                       }
                   }
                 : undefined,
-        moves: block && movesOf(blocks, block.id, catalogue),
+        moves: block && movesOf(blocks, block.id, catalogue, root),
     };
 }

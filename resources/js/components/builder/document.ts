@@ -17,10 +17,12 @@ import {
     typeOf,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
+import { onRoot } from '@/components/builder/root';
+import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
 import { plainText } from '@/lib/inline';
 
-/** All that a save sends about a page. A change copies only the way to what it changes. */
+/** All that a save sends about a page. Of the header or the footer of the site only the blocks count. A change copies only the way to what it changes. */
 export type PageDocument = {
     title: string;
     path: string;
@@ -114,7 +116,7 @@ export const labelOf = (path: string) =>
         )
         .join(' ');
 
-/** A position on the page. Without a parent it is the page itself. */
+/** A position among the blocks. Without a parent it is the page itself, or the header or the footer. */
 export type Spot = { parentId: string | undefined; index: number };
 
 /** Put a new block on the page. */
@@ -123,7 +125,8 @@ export const place = (
     block: BlockInstance,
     { parentId, index }: Spot,
     catalogue: BlockType[],
-) => inSections(insertAt(blocks, parentId, index, block), catalogue);
+    root: Root = 'page',
+) => inSections(insertAt(blocks, parentId, index, block), catalogue, root);
 
 /**
  * Give a block another place. The index counts the blocks of the new parent as they are now, with the one that moves. The same
@@ -134,6 +137,7 @@ export function moveTo(
     id: string,
     spot: Spot,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): BlockInstance[] {
     const from = locate(blocks, id);
 
@@ -146,8 +150,11 @@ export function moveTo(
     }
 
     const { block, parent, siblings, index } = from;
+    // One that the page may have made by itself.
     const holder =
-        parent?.type === 'core/section' && blocks.includes(parent)
+        root === 'page' &&
+        parent?.type === 'core/section' &&
+        blocks.includes(parent)
             ? parent
             : undefined;
 
@@ -181,6 +188,7 @@ export function moveTo(
     return inSections(
         isLeftEmpty ? remove(moved, holder.id) : moved,
         catalogue,
+        root,
     );
 }
 
@@ -189,6 +197,7 @@ export function movesOf(
     blocks: BlockInstance[],
     id: string,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): Moves {
     const place = locate(blocks, id);
     const { block, parent, siblings = [], index = 0 } = place ?? {};
@@ -199,7 +208,7 @@ export function movesOf(
         (!target || accepts(typeOf(catalogue, target.type), block.type));
     const to = (isPossible: boolean, parentId?: string, at = 0) => {
         const moved = isPossible
-            ? moveTo(blocks, id, { parentId, index: at }, catalogue)
+            ? moveTo(blocks, id, { parentId, index: at }, catalogue, root)
             : blocks;
 
         return moved === blocks ? undefined : moved;
@@ -229,11 +238,12 @@ export function positionOf(
     blocks: BlockInstance[],
     id: string,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): string {
     const { block, parent, siblings, index } = locate(blocks, id)!;
     const title = (type: string) => typeOf(catalogue, type)?.title ?? type;
 
-    return `${title(block.type)}, ${index + 1} of ${siblings.length} ${parent ? `in ${title(parent.type)}` : 'on the page'}`;
+    return `${title(block.type)}, ${index + 1} of ${siblings.length} ${parent ? `in ${title(parent.type)}` : onRoot(root)}`;
 }
 
 /** Where a click in the library puts a block: inside the selected container, after another block, or at the end of the page. */

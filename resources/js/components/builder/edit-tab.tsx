@@ -1,7 +1,7 @@
 import { CopyPlus, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { blockLook, firstSentence } from '@/components/blocks/block-groups';
-import { Action } from '@/components/blocks/block-settings';
 import { ObjectFields } from '@/components/blocks/field';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
@@ -11,9 +11,15 @@ import type {
     BlockType,
 } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
+import { useRoot } from '@/components/builder/root';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export type EditPart = 'content' | 'style';
 
@@ -72,6 +78,7 @@ export function EditTab({
     onDuplicate: () => void;
     onDelete: () => void;
 }) {
+    const root = useRoot();
     const more = useRef<HTMLButtonElement>(null);
     const title = type?.title ?? block.type;
     const Icon = blockLook(block.type).icon;
@@ -160,7 +167,7 @@ export function EditTab({
                 {!type && (
                     <p className="text-sm/6 text-muted-foreground">
                         This block is not installed. Install it, or delete it
-                        from the page.
+                        from the {root}.
                     </p>
                 )}
                 {type && names.length === 0 && !isHolder && (
@@ -236,4 +243,32 @@ const Children = ({
             <Plus aria-hidden="true" /> Add a block inside
         </Button>
     </div>
+);
+
+const Action = ({
+    ref,
+    label,
+    onClick,
+    children,
+}: {
+    ref?: Ref<HTMLButtonElement>;
+    label: string;
+    onClick: () => void;
+    children: ReactNode;
+}) => (
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <Button
+                ref={ref}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={label}
+                onClick={onClick}
+            >
+                {children}
+            </Button>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
 );

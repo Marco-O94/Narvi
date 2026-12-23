@@ -540,7 +540,7 @@ Result:
 }
 ```
 
-Send it again without `dry_run` to save both. From then on the block is in `list_blocks`, in the page editor and in the catalogue of the panel, and other pages use it without sending it again. The installed blocks are files in `storage/app/blocks`, not rows of the database: two sites that run from one checkout share them, unless each has its own `LARAVEL_STORAGE_PATH`.
+Send it again without `dry_run` to save both. From then on the block is in `list_blocks`, in the builder and in the catalogue of the panel, and other pages use it without sending it again. The installed blocks are files in `storage/app/blocks`, not rows of the database: two sites that run from one checkout share them, unless each has its own `LARAVEL_STORAGE_PATH`.
 
 `action` says what happens to each composite:
 

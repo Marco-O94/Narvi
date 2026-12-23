@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Revision;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
@@ -21,6 +22,8 @@ class SiteTest extends TestCase
     {
         $this->get(route('admin.site.edit'))->assertRedirect(route('login'));
         $this->putJson(route('admin.site.update'), self::site())->assertUnauthorized();
+        $this->get(route('admin.site.part.edit', 'header'))->assertRedirect(route('login'));
+        $this->putJson(route('admin.site.part.update', 'header'), ['revision' => 0, 'header' => []])->assertUnauthorized();
 
         $refused = [
             [User::factory()->admin()->unverified()->create(), fn ($response) => $response->assertRedirect(route('verification.notice'))],
@@ -32,6 +35,8 @@ class SiteTest extends TestCase
             $this->actingAs($user);
             $assertRefused($this->get(route('admin.site.edit')));
             $assertRefused($this->put(route('admin.site.update'), self::site()));
+            $assertRefused($this->get(route('admin.site.part.edit', 'footer')));
+            $assertRefused($this->put(route('admin.site.part.update', 'footer'), ['revision' => 0, 'footer' => []]));
             $assertRefused($this->post(route('admin.site.restore', 0), ['revision' => 0]));
             $assertRefused($this->post(route('admin.site.theme')));
         }
@@ -39,22 +44,97 @@ class SiteTest extends TestCase
         $this->assertDatabaseEmpty('settings');
     }
 
-    public function test_the_editor_receives_the_settings_and_the_catalogue(): void
+    public function test_the_screen_receives_the_settings(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
         $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site')
-            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'header' => [], 'footer' => [], 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0])
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0])
             ->where('defaultTheme.radius', 'md')
             ->has('themeOptions.font', 8)
-            ->where('history', [])
-            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks)));
+            ->where('history', []));
+    }
 
-        Site::current()->save(['header' => [self::node('a', 'core/section')]]);
+    public function test_the_builder_receives_the_header_or_the_footer_with_the_other_one_as_visitors_see_it(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $header = [self::node('a', 'core/section')];
+        Site::current()->save(['header' => $header, 'footer' => [self::node('b', 'core/divider')]]);
+
+        $response = $this->get(route('admin.site.part.edit', 'header'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/site-part')
+            ->where('part', ['name' => 'header', 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
+            ->has('history', 1)
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->where('frame.footer.0.type', 'core/divider')
+            ->missing('frame.footer.0.id'));
 
         // The browser must receive an object, not a list.
-        $this->assertStringContainsString('"props":{}', (string) $this->get(route('admin.site.edit'))->getContent());
+        $this->assertStringContainsString('"props":{}', (string) $response->getContent());
+        $this->get('/admin/site/sidebar')->assertNotFound();
+    }
+
+    public function test_a_part_is_stored_as_it_was_sent_and_nothing_else_changes(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Site::current()->save(['name' => 'Oak', 'header' => [self::node('a', 'core/section')]]);
+        // A page would get a section around it.
+        $footer = [self::node('b', 'core/text', ['text' => " Kept as typed \n"])];
+
+        $this->putJson(route('admin.site.part.update', 'footer'), ['revision' => 1, 'footer' => $footer, 'header' => [], 'name' => 'Elm'])
+            ->assertRedirect(route('admin.site.part.edit', 'footer'))
+            ->assertInertiaFlash('revision', 2);
+
+        $site = Site::current();
+        $this->assertEquals(['Oak', [self::node('a', 'core/section')], $footer, 2], [$site->name, $site->header, $site->footer, $site->revision]);
+        $this->assertSame('footer changed', Revision::history(null)[0]['summary']);
+
+        // An empty list takes it away, as for an agent.
+        $this->putJson(route('admin.site.part.update', 'footer'), ['revision' => 2, 'footer' => []])->assertRedirect();
+        $this->assertSame([], Site::current()->footer);
+    }
+
+    public function test_a_part_that_is_not_valid_or_is_based_on_an_old_revision_is_refused(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $url = route('admin.site.part.update', 'header');
+
+        $this->putJson($url, ['revision' => 0, 'header' => [self::node('a', 'core/section', children: [self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9])])]])
+            ->assertUnprocessable()->assertOnlyJsonValidationErrors(['header/0/children/0/props/level']);
+        $this->putJson($url, ['footer' => []])->assertUnprocessable()->assertOnlyJsonValidationErrors(['revision', 'header']);
+        $this->assertDatabaseEmpty('settings');
+
+        Site::current()->save(['name' => 'Oak']);
+        $this->putJson($url, ['revision' => 0, 'header' => []])
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['revision' => 'This site was changed after you opened it.']);
+    }
+
+    public function test_a_state_restored_from_the_builder_comes_back_to_it(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Site::current()->save(['header' => [self::node('a', 'core/section')]]);
+        Site::current()->save(['header' => []]);
+
+        $this->from(route('admin.site.part.edit', 'header'))->post(route('admin.site.restore', 1), ['revision' => 2])
+            ->assertRedirect(route('admin.site.part.edit', 'header'));
+        $this->assertCount(1, Site::current()->header);
+    }
+
+    public function test_the_blocks_of_a_part_are_checked_without_the_section_that_a_page_would_add(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        // As deep as a page may go: with a section around it, it would be one too deep.
+        $block = self::node('text', 'core/text', ['text' => 'Deep']);
+
+        for ($depth = 1; $depth <= BlockRegistry::MAX_DEPTH; $depth++) {
+            $block = self::node("box-$depth", 'core/box', children: [$block]);
+        }
+
+        $this->postJson(route('admin.pages.check'), ['blocks' => [$block]])->assertOk()->assertJsonCount(1, 'violations');
+        $this->postJson(route('admin.pages.check'), ['blocks' => [$block], 'part' => 'header'])->assertOk()->assertJsonCount(0, 'violations');
+        $this->putJson(route('admin.site.part.update', 'header'), ['revision' => 0, 'header' => [$block]])->assertRedirect();
     }
 
     public function test_the_settings_are_stored_with_their_blocks_untouched(): void

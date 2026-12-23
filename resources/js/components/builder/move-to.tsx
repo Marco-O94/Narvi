@@ -5,6 +5,7 @@ import { accepts, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { nameOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
+import { useRoot } from '@/components/builder/root';
 import { isSection } from '@/components/builder/sections';
 import {
     Dialog,
@@ -32,6 +33,7 @@ export function MoveTo({
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }) {
+    const root = useRoot();
     const title = (type: string) => typeOf(catalogue, type)?.title ?? type;
     // A section goes between the sections, as in a drag.
     const isBand = block !== undefined && isSection(block.type, catalogue);
@@ -90,7 +92,7 @@ export function MoveTo({
                         }
                     >
                         <ArrowUpToLine aria-hidden="true" />
-                        Top of the page
+                        Top of the {root}
                     </Target>
                     {open && inside(blocks, 0)}
                     <Target
@@ -102,7 +104,7 @@ export function MoveTo({
                         }
                     >
                         <ArrowDownToLine aria-hidden="true" />
-                        End of the page
+                        End of the {root}
                     </Target>
                 </ul>
             </DialogContent>

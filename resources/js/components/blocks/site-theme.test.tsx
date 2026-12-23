@@ -37,7 +37,7 @@ function primary(element: ReactElement) {
             ?.closest<HTMLElement>('[style*="--primary:"]')
             ?.style.getPropertyValue('--primary');
 
-    return [read(container.querySelector('[data-block]')), read(container)];
+    return [read(container.querySelector('.text-foreground')), read(container)];
 }
 
 afterEach(() => {

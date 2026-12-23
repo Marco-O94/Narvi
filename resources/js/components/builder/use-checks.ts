@@ -2,6 +2,7 @@ import { useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import PageCheckController from '@/actions/App/Http/Controllers/Admin/PageCheckController';
 import type { BlockInstance } from '@/components/blocks/tree';
+import type { Root } from '@/components/builder/root';
 
 type Found = { path: string; message: string };
 
@@ -13,8 +14,8 @@ type Checked = {
     warnings: Found[];
 };
 
-/** What is wrong with a page before it is saved. The server says it, with the rules of the MCP tools. */
-export function useChecks(blocks: BlockInstance[], path: string) {
+/** What is wrong with the blocks before it is saved. The server says it, with the rules of the MCP tools. */
+export function useChecks(blocks: BlockInstance[], path: string, root: Root) {
     const { submit, transform, cancel } = useHttp<
         Record<string, never>,
         Omit<Checked, 'blocks'>
@@ -28,7 +29,9 @@ export function useChecks(blocks: BlockInstance[], path: string) {
 
     useEffect(() => {
         const timer = setTimeout(() => {
-            transform(() => ({ blocks, path }));
+            transform(() =>
+                root === 'page' ? { blocks, path } : { blocks, part: root },
+            );
             submit(PageCheckController(), {
                 onSuccess: (found) => {
                     setChecked({ blocks, ...found });
@@ -47,7 +50,7 @@ export function useChecks(blocks: BlockInstance[], path: string) {
         };
         // The functions of useHttp change on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [blocks, path]);
+    }, [blocks, path, root]);
 
     return {
         ...checked,

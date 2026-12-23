@@ -27,6 +27,11 @@ Element.prototype.scrollIntoView = () => {};
 const drawn = vi.hoisted(() => ({
     texts: [] as string[],
     sent: [] as object[],
+    visited: [] as string[],
+    /** What the server finds in the blocks, and why it does not save them. */
+    found: null as { violations: object[]; warnings: object[] } | null,
+    asked: null as unknown,
+    refused: null as Record<string, string> | null,
 }));
 
 vi.mock('@/blocks/components', () => ({
@@ -68,11 +73,22 @@ vi.mock('@/blocks/components', () => ({
 vi.mock('@inertiajs/react', () => ({
     Form: () => null,
     Link: () => null,
-    router: { on: () => () => {} },
+    router: {
+        on: () => () => {},
+        visit: ({ url }: { url: string }) => drawn.visited.push(url),
+    },
     usePage: () => ({ url: '/admin/pages/1/edit', props: {} }),
     useHttp: () => ({
-        submit: () => Promise.resolve(),
-        transform: () => {},
+        submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
+            if (drawn.found) {
+                on.onSuccess(drawn.found);
+            }
+
+            return Promise.resolve();
+        },
+        transform: (blocks: () => object) => {
+            drawn.asked = blocks();
+        },
         cancel: () => {},
     }),
     useForm: () => {
@@ -85,7 +101,16 @@ vi.mock('@inertiajs/react', () => ({
             transform: (callback: typeof send) => {
                 send = callback;
             },
-            submit: () => drawn.sent.push(send()),
+            submit: (
+                _: unknown,
+                on: { onError: (errors: Record<string, string>) => void },
+            ) => {
+                drawn.sent.push(send());
+
+                if (drawn.refused) {
+                    on.onError(drawn.refused);
+                }
+            },
         };
     },
 }));
@@ -175,7 +200,29 @@ const block = (
 let root: Root;
 let container: HTMLElement;
 
-const open = (blocks: BlockInstance[]) =>
+/** The header or the footer of the site, with the other one around it. */
+const openPart = (name: 'header' | 'footer', blocks: BlockInstance[]) =>
+    act(() =>
+        root.render(
+            <TooltipProvider>
+                <Builder
+                    page={null}
+                    part={{ name, blocks, revision: 7 }}
+                    history={[]}
+                    catalogue={catalogue}
+                    frame={frame}
+                    canEditSite
+                />
+            </TooltipProvider>,
+        ),
+    );
+
+const frame = {
+    header: [{ type: 'core/text', props: { text: 'Top' }, children: [] }],
+    footer: [{ type: 'core/text', props: { text: 'Bottom' }, children: [] }],
+};
+
+const open = (blocks: BlockInstance[], canEditSite = false) =>
     act(() =>
         root.render(
             <TooltipProvider>
@@ -194,8 +241,8 @@ const open = (blocks: BlockInstance[]) =>
                     }}
                     history={[]}
                     catalogue={catalogue}
-                    frame={{ header: [], footer: [] }}
-                    canEditSite={false}
+                    frame={canEditSite ? frame : { header: [], footer: [] }}
+                    canEditSite={canEditSite}
                 />
             </TooltipProvider>,
         ),
@@ -204,6 +251,9 @@ const open = (blocks: BlockInstance[]) =>
 beforeEach(() => {
     drawn.texts = [];
     drawn.sent = [];
+    drawn.visited = [];
+    drawn.found = null;
+    drawn.refused = null;
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
 });
@@ -816,6 +866,128 @@ test('the button of a message says what it takes back', async () => {
     expect(texts(stored())).toEqual([['one', 'one', 'two'], ['three']]);
 });
 
+test('the header is saved with its name and its revision, and gets no section around its blocks', () => {
+    openPart('header', [block('a', 'text', { text: 'one' })]);
+    expect(button('Page')).toBeUndefined();
+    expect(button('Publish')).toBeUndefined();
+    expect(button('Unpublish')).toBeUndefined();
+
+    click(button('Add list'));
+    click(button('Save and publish'));
+    expect(drawn.sent).toEqual([
+        {
+            header: [
+                block('a', 'text', { text: 'one' }),
+                expect.objectContaining({ type: 'core/list' }),
+            ],
+            revision: 7,
+        },
+    ]);
+});
+
+test('a block of the footer moves out of its section, which stays, and says where it is', () => {
+    openPart('footer', [
+        block('s', 'section', {}, [block('a', 'text', { text: 'one' })]),
+    ]);
+    click(
+        container.querySelector('main + footer [data-block="a"] [data-text]')!,
+    );
+    key('ArrowLeft', alt);
+    expect(container.textContent).toContain(
+        'Moved: text, 2 of 2 in the footer',
+    );
+    click(button('Save and publish'));
+    expect(drawn.sent).toEqual([
+        {
+            footer: [
+                block('s', 'section'),
+                block('a', 'text', { text: 'one' }),
+            ],
+            revision: 7,
+        },
+    ]);
+});
+
+test('before the header is saved the builder says that visitors see it at once', () => {
+    openPart('header', []);
+    const save = button('Save and publish');
+    expect(
+        document.getElementById(save.getAttribute('aria-describedby')!)!
+            .textContent,
+    ).toBe('Visitors see it at once, on every page.');
+
+    click(button('Live'));
+    expect(document.body.textContent).toContain(
+        'what you save, visitors see at once',
+    );
+});
+
+test('a header with something to fix is not saved, and Checks says what', async () => {
+    drawn.found = {
+        violations: [{ path: '/0/props/text', message: 'Too long.' }],
+        warnings: [],
+    };
+    openPart('header', [block('a', 'text', { text: 'one' })]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(drawn.asked).toEqual({
+        blocks: [block('a', 'text', { text: 'one' })],
+        part: 'header',
+    });
+
+    click(button('Save and publish'));
+    await settle();
+    expect(drawn.sent).toEqual([]);
+    expect(document.body.textContent).toContain('To fix before saving');
+    expect(document.body.textContent).toContain('Too long.');
+
+    // The keys follow the same rule.
+    key('Escape');
+    key('s', mod);
+    expect(drawn.sent).toEqual([]);
+
+    // In the preview too, which ends: its bar has no Checks.
+    key('Escape');
+    click(button('Preview'));
+    expect(document.body.textContent).not.toContain('To fix before saving');
+    key('s', mod);
+    await settle();
+    expect(container.querySelector('[data-builder] > .hidden')).toBeNull();
+    expect(document.body.textContent).toContain('To fix before saving');
+    expect(drawn.sent).toEqual([]);
+
+    // What was found is about the blocks before the change: the server decides.
+    click(button('Add list'));
+    key('s', mod);
+    expect(drawn.sent).toHaveLength(1);
+});
+
+test('why the server refused the footer is shown at the block', () => {
+    drawn.refused = { 'footer/0/props/text': 'Too long.' };
+    openPart('footer', [block('a', 'text', { text: 'one' })]);
+    click(button('Save and publish'));
+    expect(button('Checks').textContent).toContain('1 to look at');
+    click(container.querySelector('main + footer [data-text]')!);
+    expect(container.textContent).toContain('Too long.');
+});
+
+test('the locked parts lead to their own builder', () => {
+    const lead = () =>
+        (
+            toast.getToasts().at(-1) as unknown as {
+                action: { label: string; onClick: () => void };
+            }
+        ).action;
+    open(two(), true);
+    click(container.querySelector('main + footer p')!);
+    expect(lead().label).toBe('Edit the footer');
+    act(() => lead().onClick());
+
+    openPart('footer', []);
+    click(container.querySelector('header:has(+ main) p')!);
+    act(() => lead().onClick());
+    expect(drawn.visited).toEqual(['/admin/site/footer', '/admin/site/header']);
+});
+
 test('axe finds nothing to mend', async () => {
     const violations = async () =>
         (
@@ -828,6 +1000,12 @@ test('axe finds nothing to mend', async () => {
                 },
             })
         ).violations.map(({ id, nodes }) => [id, nodes[0].html]);
+    openPart('header', two());
+    click(button('Navigator'));
+    expect(await violations()).toEqual([]);
+    act(() => root.unmount());
+    root = createRoot(container);
+
     open(two());
     expect(await violations()).toEqual([]);
 

@@ -7,6 +7,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
 import { placed } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
+import { useRoot } from '@/components/builder/root';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -88,6 +89,7 @@ export function Navigator({
     onFocus: () => void;
     onClose: () => void;
 }) {
+    const root = useRoot();
     // One row takes the focus, and the arrows go to the others.
     const reached = rows.some(({ id }) => id === selected)
         ? selected
@@ -138,7 +140,7 @@ export function Navigator({
             <ul
                 ref={ref}
                 role="tree"
-                aria-label="Blocks of the page"
+                aria-label={`Blocks of the ${root}`}
                 className="group/tree relative min-h-0 flex-1 overflow-y-auto p-2 [overflow-anchor:none]"
                 onFocus={onFocus}
                 onPointerDown={(event: PointerEvent) => {
@@ -205,7 +207,7 @@ export function Navigator({
             </ul>
             {rows.length === 0 && (
                 <p className="p-4 text-sm/6 text-muted-foreground">
-                    The page has no blocks yet.
+                    The {root} has no blocks yet.
                 </p>
             )}
         </section>

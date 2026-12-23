@@ -36,7 +36,7 @@ class MediaController extends Controller
     }
 
     /**
-     * The same list as JSON, for the image picker of the page editor.
+     * The same list as JSON, for the image picker of the builder.
      */
     public function library(Request $request): JsonResponse
     {

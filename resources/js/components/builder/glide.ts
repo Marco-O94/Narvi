@@ -8,6 +8,7 @@ import {
     settle,
     time,
 } from '@/components/builder/motion';
+import { HOLDER, UNDER } from '@/components/builder/root';
 
 /** What moves when the page changes, or what is around it. */
 export type Scene = {
@@ -88,9 +89,7 @@ function placesOf(scene: Scene): Places {
         add(id, elements.of(id));
     }
 
-    for (const part of page.querySelectorAll<HTMLElement>(
-        '[data-page-end], main + footer',
-    )) {
+    for (const part of page.querySelectorAll<HTMLElement>(UNDER)) {
         add(`part ${part.localName}`, [part]);
     }
 
@@ -826,8 +825,8 @@ function echoOf({ scroller, page, overlay }: Scene, { page: was }: Places) {
     const view = scroller.getBoundingClientRect();
     const copy = copyOf(page);
     copy.style.transform = '';
-    const blocks = [...page.querySelectorAll('main > *')];
-    copy.querySelectorAll('main > *').forEach((block, index) => {
+    const blocks = [...page.querySelectorAll(`${HOLDER} > *`)];
+    copy.querySelectorAll(`${HOLDER} > *`).forEach((block, index) => {
         const { top, bottom, height } = blocks[index].getBoundingClientRect();
 
         if (bottom < view.top || top > view.bottom) {

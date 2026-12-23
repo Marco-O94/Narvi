@@ -10,7 +10,13 @@ use Narvi\Core\Pages\PageValidator;
 
 class SiteRequest extends PageBlocksRequest
 {
-    protected const array LISTS = Site::BLOCKS;
+    /**
+     * The screen of the settings sends neither: each has its own. See SitePartRequest.
+     */
+    protected function lists(): array
+    {
+        return array_values(array_filter(Site::BLOCKS, $this->has(...)));
+    }
 
     public function rules(): array
     {
@@ -18,7 +24,7 @@ class SiteRequest extends PageBlocksRequest
     }
 
     /**
-     * The blocks as in a page, and the theme when it is sent, under keys such as "theme/band/light".
+     * The header, the footer and the theme when they are sent, under keys such as "theme/band/light".
      *
      * @return list<Closure(Validator): void>
      */
@@ -40,8 +46,7 @@ class SiteRequest extends PageBlocksRequest
     {
         return [
             ...$this->safe()->only(array_keys(Site::rules())),
-            'header' => $this->blocks('header'),
-            'footer' => $this->blocks('footer'),
+            ...array_map($this->blocks(...), array_combine($this->lists(), $this->lists())),
             ...$this->has('theme') ? ['theme' => $this->blocks('theme')] : [],
         ];
     }

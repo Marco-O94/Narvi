@@ -1,3 +1,5 @@
+import { HOLDER } from '@/components/builder/root';
+
 /**
  * Do what changes the size of the page, and leave where it is what the author looks at: the selected block, or the first one in
  * sight.
@@ -20,7 +22,9 @@ export function keepPlace(
         at >= top && at < bottom
             ? selected
             : [
-                  ...page.querySelectorAll<HTMLElement>('main > [data-block]'),
+                  ...page.querySelectorAll<HTMLElement>(
+                      `${HOLDER} > [data-block]`,
+                  ),
               ].find((block) => block.getBoundingClientRect().bottom > top);
     const was = anchor?.getBoundingClientRect();
     change();

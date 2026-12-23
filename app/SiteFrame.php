@@ -8,7 +8,7 @@ use Narvi\Core\Pages\PageValidator;
 use stdClass;
 
 /**
- * The header and the footer of the site as they are shown around a page, on the public site and in the page editor.
+ * The header and the footer of the site as they are shown around a page, on the public site and in the builder.
  */
 final readonly class SiteFrame
 {

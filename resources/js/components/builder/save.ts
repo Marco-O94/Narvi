@@ -1,6 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
+import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
+import type { BlockInstance } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
 
 export type StoredPage = {
@@ -11,20 +13,42 @@ export type StoredPage = {
     revision: number;
 };
 
+/** The header or the footer of the site. It is public as soon as it is saved, and it shares its revision with the other settings. */
+export type SitePart = {
+    name: 'header' | 'footer';
+    blocks: BlockInstance[];
+    revision: number;
+};
+
 type Answer = {
     flash: { revision?: unknown };
     props: unknown;
 };
 
+/** The server names the list, as for an agent: "header/0/type". The builder has only one, "blocks". */
+const ofBlocks = (errors: Record<string, string>, part: SitePart | undefined) =>
+    part
+        ? Object.fromEntries(
+              Object.entries(errors).map(([key, message]) => [
+                  key === part.name || key.startsWith(`${part.name}/`)
+                      ? `blocks${key.slice(part.name.length)}`
+                      : key,
+                  message,
+              ]),
+          )
+        : errors;
+
 /** Saving and publishing. Every write says which revision it is based on, so that nobody overwrites the work of another. */
 export function useSave({
     page,
+    part,
     doc,
     onSaved,
     onPublished,
     onRefused,
 }: {
     page: StoredPage | null;
+    part: SitePart | undefined;
     doc: PageDocument;
     onSaved: (doc: PageDocument) => void;
     onPublished: () => void;
@@ -34,7 +58,7 @@ export function useSave({
     const publishing = useForm({});
     const [keepRedirect, setKeepRedirect] = useState(true);
     // Not the prop: a refused save brings the page as it is now, and what is open here is still based on the old one.
-    const [revision, setRevision] = useState(page?.revision);
+    const [revision, setRevision] = useState((part ?? page)?.revision);
 
     // Visitors know the old path only when the page is public.
     const moves = page?.published === true && doc.path !== page.path;
@@ -62,13 +86,21 @@ export function useSave({
         }
 
         publishing.clearErrors();
-        saving.transform(() => ({
-            ...doc,
-            keep_redirect: moves && keepRedirect,
-            revision,
-        }));
+        saving.transform(() =>
+            part
+                ? { [part.name]: doc.blocks, revision }
+                : {
+                      ...doc,
+                      keep_redirect: moves && keepRedirect,
+                      revision,
+                  },
+        );
         saving.submit(
-            page ? PageController.update(page.id) : PageController.store(),
+            part
+                ? SiteController.updatePart(part.name)
+                : page
+                  ? PageController.update(page.id)
+                  : PageController.store(),
             {
                 preserveScroll: true,
                 onSuccess: ({ flash, props }: Answer) => {
@@ -76,7 +108,7 @@ export function useSave({
                     // Another request of this browser may have taken the answer, which may have been a refusal: then
                     // nothing here counts as saved, and the next save tells. A new page that has an id was saved.
                     const answer = (flash.revision ??
-                        (page ? undefined : stored?.revision)) as
+                        (page || part ? undefined : stored?.revision)) as
                         | number
                         | undefined;
 
@@ -93,7 +125,8 @@ export function useSave({
                         then(id, answer);
                     }
                 },
-                onError: onRefused,
+                onError: (errors: Record<string, string>) =>
+                    onRefused(ofBlocks(errors, part)),
             },
         );
     };
@@ -112,7 +145,7 @@ export function useSave({
             }
         },
         isBusy,
-        errors: saving.errors as Record<string, string>,
+        errors: ofBlocks(saving.errors, part),
         refusal: publishing.errors as Record<string, string>,
         revision,
         setRevision,

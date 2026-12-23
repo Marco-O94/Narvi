@@ -11,6 +11,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { Spot } from '@/components/builder/document';
 import { partOfProp } from '@/components/builder/edit-tab';
 import { defaultsOf, resolve } from '@/components/builder/expand';
+import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
 
 type Held = {
@@ -127,11 +128,12 @@ export const withStyle = (props: Props, style: Props, type: BlockType) =>
         }).filter(([, value]) => value !== undefined),
     );
 
-/** The blocks that a composite is made of, with its texts, to change on this page only. */
+/** The blocks that a composite is made of, with its texts, to change here only. */
 export function separate(
     blocks: BlockInstance[],
     id: string,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): { blocks: BlockInstance[]; id: string } | undefined {
     const place = locate(blocks, id);
     const type = place && typeOf(catalogue, place.block.type);
@@ -152,6 +154,6 @@ export function separate(
 
     return {
         id: made.id,
-        blocks: inSections(replace(blocks, made, id), catalogue),
+        blocks: inSections(replace(blocks, made, id), catalogue, root),
     };
 }

@@ -1,4 +1,5 @@
 import { keysOf } from '@/components/builder/keys';
+import { onRoot, useRoot } from '@/components/builder/root';
 import {
     Dialog,
     DialogContent,
@@ -39,7 +40,7 @@ export const Shortcuts = ({
             <DialogHeader>
                 <DialogTitle>Keyboard shortcuts</DialogTitle>
                 <DialogDescription>
-                    They work on the page and in the navigator.
+                    They work {onRoot(useRoot())} and in the navigator.
                 </DialogDescription>
             </DialogHeader>
             <dl className="divide-y text-sm/6">

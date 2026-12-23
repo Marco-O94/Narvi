@@ -9,10 +9,15 @@ use Illuminate\Foundation\Http\FormRequest;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
-class PageBlocksRequest extends FormRequest
+abstract class PageBlocksRequest extends FormRequest
 {
-    /** The fields that are lists of blocks. */
-    protected const array LISTS = ['blocks'];
+    /**
+     * @return list<string> the fields that are lists of blocks
+     */
+    protected function lists(): array
+    {
+        return ['blocks'];
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -30,7 +35,7 @@ class PageBlocksRequest extends FormRequest
     public function after(PageValidator $pages): array
     {
         return [function (Validator $validator) use ($pages): void {
-            foreach (static::LISTS as $list) {
+            foreach ($this->lists() as $list) {
                 foreach ($this->violations($list, $pages) as $violation) {
                     $validator->errors()->add($list.$violation->path, $violation->message);
                 }

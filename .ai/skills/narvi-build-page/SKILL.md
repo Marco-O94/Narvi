@@ -117,7 +117,7 @@ the ones that point to something you have not seen.
 
 ## Design something new
 
-A composite block is a JSON tree of other blocks with its own props. Define one when a part comes back, on this page or on others, or when a person will edit its texts later: the page editor then
+A composite block is a JSON tree of other blocks with its own props. Define one when a part comes back, on this page or on others, or when a person will edit its texts later: the builder then
 shows a few fields and not a tree of boxes. For a part that is used once, layout blocks written directly in the page are fine.
 
 Send the definitions in `composites` of `save_page`, up to 10. It needs the scope `admin`. In `blocks` use them like any other block, with version 1. Here `blocks` holds a `site/key-figure` with the five props:

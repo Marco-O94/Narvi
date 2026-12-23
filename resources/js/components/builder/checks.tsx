@@ -1,9 +1,11 @@
 import { CircleAlert, ListChecks, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
+import { humanise } from '@/components/blocks/schema';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { errorsByBlock, locate, typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
+import { useRoot } from '@/components/builder/root';
 import type { useChecks } from '@/components/builder/use-checks';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -22,7 +24,7 @@ function targetOf(blocks: BlockInstance[], path: string) {
     };
 }
 
-/** What stops the page from being published, and what is likely a mistake. */
+/** What stops the page from being published, or the header or the footer from being saved, and what is likely a mistake. */
 export function Checks({
     checks: { blocks, violations, warnings, failed },
     refused,
@@ -38,11 +40,13 @@ export function Checks({
     catalogue: BlockType[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Go to the settings of the page. */
+    /** Go to what is around the blocks. */
     onPage: () => void;
     /** Go to the field. */
     onOpen: (id: string, prop: string) => void;
 }) {
+    const root = useRoot();
+    const isPage = root === 'page';
     const hasChosen = useRef(false);
     const toFix = [
         ...refused.map((message) => ({ path: '', message })),
@@ -88,7 +92,7 @@ export function Checks({
             <PopoverTitle className="sr-only">Checks</PopoverTitle>
             {failed && (
                 <p role="alert" className="text-danger">
-                    The page could not be checked. Check your connection and
+                    The {root} could not be checked. Check your connection and
                     that you are still signed in.
                 </p>
             )}
@@ -97,13 +101,15 @@ export function Checks({
                     <h3 className={heading}>Nothing to fix</h3>
                     <p className="text-muted-foreground">
                         Every block has what it needs, and every link to a place
-                        of this page finds it.
+                        of {isPage ? 'this' : 'a'} page finds it.
                     </p>
                 </>
             )}
             {[
                 {
-                    title: 'To fix before publishing',
+                    title: isPage
+                        ? 'To fix before publishing'
+                        : 'To fix before saving',
                     found: toFix,
                     icon: CircleAlert,
                     tone: 'text-danger',
@@ -160,7 +166,7 @@ export function Checks({
                                                           ]
                                                               .filter(Boolean)
                                                               .join(', ')
-                                                        : 'Page'}
+                                                        : humanise(root)}
                                                 </span>
                                                 {message}
                                             </span>
@@ -173,8 +179,10 @@ export function Checks({
                 ))}
             {count > 0 && (
                 <p className="pt-1 text-xs/4.5 text-muted-foreground">
-                    The page is checked as you work. A draft can be saved as it
-                    is. To publish it, nothing may be left to fix.
+                    The {root} is checked as you work.{' '}
+                    {isPage
+                        ? 'A draft can be saved as it is. To publish it, nothing may be left to fix.'
+                        : 'Visitors see what you save at once, so nothing may be left to fix.'}
                 </p>
             )}
         </Popover>

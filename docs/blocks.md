@@ -68,7 +68,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       `properties`, `required`, `additionalProperties`;
     - not allowed: `$ref`, `$id`, `$defs`, `allOf`/`anyOf`/`oneOf`/`not`, `patternProperties`,
       and any other keyword;
-    - `"format": "image"` marks a string that holds the address of an image, and the page editor shows a picker for it.
+    - `"format": "image"` marks a string that holds the address of an image, and the builder shows a picker for it.
       It does not check the value: the block's own `pattern` does. An image chosen from the library also fills an empty
       string prop named `alt` in the same object. A component shows it with [`BlockImage`](#showing-an-image). The other formats are `date`, `time`, `date-time`, `email`, `uri`
       and `uuid`;

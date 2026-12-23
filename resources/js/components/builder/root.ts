@@ -1,0 +1,23 @@
+import { createContext, useContext } from 'react';
+
+/**
+ * Whose blocks are built: those of a page, or those of the header or the footer of the site. They are the same blocks under the
+ * same checks, but only a page gets sections around the blocks outside one, a draft, an address and a layout.
+ */
+export type Root = 'page' | 'header' | 'footer';
+
+export const RootContext = createContext<Root>('page');
+
+export const useRoot = () => useContext(RootContext);
+
+/** Where a block without a parent is. */
+export const onRoot = (root: Root) =>
+    root === 'page' ? 'on the page' : `in the ${root}`;
+
+/** The element whose children are the blocks, as Frame draws it. The page of the canvas has the root as an attribute. */
+export const HOLDER =
+    ':is([data-root=page] main, [data-root=header] header:has(+ main), [data-root=footer] main + footer)';
+
+/** What stands under the blocks, and moves with their height. */
+export const UNDER =
+    '[data-page-end], [data-root=header] main, :is([data-root=page], [data-root=header]) main + footer';

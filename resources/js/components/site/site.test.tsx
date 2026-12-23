@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
@@ -17,7 +18,9 @@ const answer = vi.hoisted(() => ({
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Form: () => null,
-    Link: () => null,
+    Link: ({ href, children }: { href: string; children: ReactNode }) => (
+        <a href={href}>{children}</a>
+    ),
     router: { on: () => () => {} },
     useForm: (initial: Record<string, unknown>) => {
         // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -57,29 +60,6 @@ vi.mock('@inertiajs/react', () => ({
         };
     },
 }));
-vi.mock('@/components/blocks/preview', async () => {
-    const { useState } = await import('react');
-
-    return {
-        usePreview: () => {
-            const [errors, report] = useState({});
-
-            return {
-                invalid: Object.keys(errors).length > 0,
-                report: (checked: { errors: object }) => report(checked.errors),
-            };
-        },
-    };
-});
-vi.mock('@/components/blocks/block-workspace', () => ({
-    BlockWorkspace: ({
-        title,
-        onChange,
-    }: {
-        title: string;
-        onChange: (blocks: object[]) => void;
-    }) => <button onClick={() => onChange([{ id: 'a' }])}>Edit {title}</button>,
-}));
 vi.mock('@/components/share-image-field', () => ({
     ShareImageField: () => null,
 }));
@@ -103,6 +83,9 @@ vi.mock('@/components/site/theme-editor', async () => {
     };
 });
 vi.mock('@/routes/admin/site', () => ({ edit: () => '/admin/site' }));
+vi.mock('@/routes/admin/site/part', () => ({
+    edit: (part: string) => `/admin/site/${part}`,
+}));
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
     default: { update: () => ({}) },
 }));
@@ -144,14 +127,11 @@ beforeEach(() => {
                     language: 'en',
                     share_image: null,
                     discourage_search: false,
-                    header: [],
-                    footer: [],
                     theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
                 redirects={{} as never}
                 history={[]}
-                catalogue={[]}
                 themeOptions={{} as never}
                 defaultTheme={{} as never}
             />,
@@ -166,8 +146,6 @@ afterEach(() => {
 
 test('one save sends the changes of every section, also from one that is not on screen', () => {
     rename('Oak & Co');
-    press('Header');
-    press('Edit Header');
     press('Theme');
     press('Round the corners');
     press('Redirects');
@@ -175,13 +153,16 @@ test('one save sends the changes of every section, also from one that is not on 
 
     press('Save');
     expect(sent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
+        // Not the header and the footer, which are saved by their own builder.
+        {
             name: 'Oak & Co',
-            header: [{ id: 'a' }],
-            footer: [],
+            description: '',
+            language: 'en',
+            share_image: '',
+            discourage_search: false,
             theme: { radius: 'lg' },
             revision: 3,
-        }),
+        },
     );
     expect(unsaved()).toBe(false);
     // Redirects save on their own.
@@ -196,13 +177,13 @@ test('one save sends the changes of every section, also from one that is not on 
 });
 
 test('a refused save opens the first section with an error and marks each one', () => {
-    answer.errors = { description: 'Too long.', 'footer/0/type': 'Unknown.' };
+    answer.errors = { description: 'Too long.', 'theme/radius': 'Unknown.' };
     press('Save');
 
-    expect(current()).toBe('Footerhas problems');
+    expect(current()).toBe('Themehas problems');
     expect(button('Search and sharing')!.textContent).toContain('has problems');
     expect(button('Identity')!.textContent).toBe('Identity');
-    expect(window.location.hash).toBe('#footer');
+    expect(window.location.hash).toBe('#theme');
 });
 
 test('a save whose answer another request took does not count as saved', () => {
@@ -217,20 +198,31 @@ test('a save whose answer another request took does not count as saved', () => {
 
 test('the address opens a section', () => {
     act(() => root.unmount());
-    window.location.hash = '#footer';
+    window.location.hash = '#history';
     root = createRoot(screen);
     act(() =>
         root.render(
             <Site
-                site={{ header: [], footer: [] } as never}
+                site={{} as never}
                 redirects={{} as never}
                 history={[]}
-                catalogue={[]}
                 themeOptions={{} as never}
                 defaultTheme={{} as never}
             />,
         ),
     );
 
-    expect(current()).toBe('Footer');
+    expect(current()).toBe('History');
+});
+
+test('the header and the footer open in the builder', () => {
+    expect(
+        [...screen.querySelectorAll('nav a')].map((link) => [
+            link.textContent,
+            link.getAttribute('href'),
+        ]),
+    ).toEqual([
+        ['Header', '/admin/site/header'],
+        ['Footer', '/admin/site/footer'],
+    ]);
 });
