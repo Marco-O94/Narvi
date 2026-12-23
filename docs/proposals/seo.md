@@ -426,15 +426,7 @@ Three things were not right:
 
 ## Questions for Marco
 
-1. Is the line between core and `modules/seo` where you want it?
-2. Do you accept `structuredData()` on `Modules`, and an event for a missing address?
-3. May a redirect lead to nothing, as a 410, or should that be a separate table?
-4. A `warning` status for `narvi:doctor`: yes, or is the message of an `ok` enough?
-5. Is more than one language a goal of Narvi?
-6. Should an owner be able to ask that only a person publishes, also against an agent with the scope `write`?
-7. Would articles be the first case for blocks with live data, before the shop?
-8. May the contact form keep what its hidden field catches, as suspected spam, instead of dropping it?
-9. Who does what? We can start with part 1 and part 7, one pull request each.
+Nine, with what we suggest for each: [seo-questions.md](seo-questions.md).
 
 ## For an agent that works on this
 
