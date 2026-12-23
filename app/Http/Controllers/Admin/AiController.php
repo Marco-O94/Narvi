@@ -20,6 +20,7 @@ class AiController extends Controller
         'media' => 'Media',
         'redirect' => 'Redirects',
         'revision' => 'History',
+        'update' => 'Updates',
     ];
 
     private const string PLACEHOLDER = 'YOUR_TOKEN';

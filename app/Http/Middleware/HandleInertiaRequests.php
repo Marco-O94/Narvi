@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Site;
 use App\Theme;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
 use Inertia\Middleware;
 use Narvi\Core\Modules\Modules;
@@ -28,7 +29,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
-        return parent::version($request);
+        // The parent reads public/build only, and a release from an archive has its own folder there.
+        return Vite::manifestHash();
     }
 
     /**

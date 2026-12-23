@@ -6,7 +6,9 @@ use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageCheckController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Middleware\LeaveSessionUnchanged;
+use App\Http\Middleware\RequirePasswordForUpdate;
 use App\Site;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +62,19 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
         Route::post('site/redirects', [SiteController::class, 'storeRedirect'])->name('site.redirects.store');
         Route::delete('site/redirects/{redirect}', [SiteController::class, 'destroyRedirect'])->where('redirect', '[0-9]{1,18}')->name('site.redirects.destroy');
+    });
+
+    Route::middleware('can:administer')->prefix('updates')->name('updates.')->group(function () {
+        Route::get('/', [UpdateController::class, 'index'])->name('index');
+        // It asks the official source, and waits for the answer.
+        Route::post('check', [UpdateController::class, 'check'])->middleware('throttle:6,1')->name('check');
+        // The name of a folder, which becomes part of a path.
+        Route::get('runs/{run}/log', [UpdateController::class, 'log'])->where('run', '[0-9]{8}-[0-9]{6}-[0-9a-z.-]+')->name('log');
+
+        Route::middleware(RequirePasswordForUpdate::class)->group(function () {
+            Route::post('/', [UpdateController::class, 'store'])->middleware('throttle:6,1')->name('store');
+            Route::put('automatic', [UpdateController::class, 'automatic'])->name('automatic');
+        });
     });
 
     // A block is shown to every visitor, on every page that uses it.

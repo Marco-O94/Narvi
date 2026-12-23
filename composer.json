@@ -31,6 +31,7 @@
         "ext-openssl": "*",
         "ext-pdo_pgsql": "*",
         "ext-session": "*",
+        "ext-sodium": "*",
         "ext-tokenizer": "*",
         "ext-xml": "*",
         "ext-zip": "*",

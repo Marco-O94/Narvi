@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use App\Updates\Installation;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -77,7 +79,7 @@ class InstallTest extends TestCase
 
             $this->assertSame([
                 'php' => 'ok', 'app_key' => 'ok', 'storage' => 'ok', 'database' => 'ok', 'migrations' => 'ok', 'storage_link' => 'ok',
-                'assets' => 'ok', 'images' => 'ok', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'starter' => 'ok',
+                'assets' => 'ok', 'images' => 'ok', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
             ], $report);
             $this->assertMatchesRegularExpression('/^APP_KEY=base64:.{44}$/m', $environment = File::get("$this->site/.env"));
             $this->assertSame(realpath("$this->site/storage/app/public"), realpath("$this->site/public/storage"));
@@ -125,6 +127,64 @@ class InstallTest extends TestCase
 
         // Now there is an administrator, and there are pages: nothing is asked.
         $this->artisan('narvi:install')->assertSuccessful();
+    }
+
+    public function test_a_person_chooses_the_automatic_updates_once_on_a_site_from_an_archive(): void
+    {
+        $this->fromArchive();
+        $question = 'Which new releases should the site install by itself, at night?';
+        User::factory()->admin()->create();
+        Page::factory()->create();
+
+        $this->artisan('narvi:install')
+            ->expectsChoice($question, 'fixes', ['all' => 'Every release, except one with a new first number', 'fixes' => 'Only the fixes of the version it has', 'off' => 'None: an administrator installs them'])
+            ->assertSuccessful();
+        $this->assertSame('fixes', Setting::automaticUpdates());
+
+        // It has an answer now.
+        $this->artisan('narvi:install')->assertSuccessful();
+    }
+
+    #[DataProvider('updateOptions')]
+    public function test_the_option_for_updates_is_checked_and_counts_only_where_the_site_can_update_itself(string $option, bool $archive, ?string $mode, string $status, string $level): void
+    {
+        if ($archive) {
+            $this->fromArchive();
+        }
+
+        config(['narvi.updates' => $mode]);
+        User::factory()->admin()->create();
+
+        $this->assertSame($status, $this->report('narvi:install', ['--updates' => $option], $status === 'failed' ? 1 : 0)['updates']);
+        $this->assertSame($level, Setting::automaticUpdates());
+    }
+
+    /**
+     * @return array<string, array{string, bool, string|null, string, string}>
+     */
+    public static function updateOptions(): array
+    {
+        return [
+            'all' => ['all', true, null, 'ok', 'all'],
+            'off' => ['off', true, 'on', 'ok', 'off'],
+            'a word that is not a level' => ['always', true, null, 'failed', 'off'],
+            'only notified' => ['all', true, 'notify', 'skipped', 'off'],
+            'git' => ['all', false, null, 'skipped', 'off'],
+        ];
+    }
+
+    public function test_without_a_terminal_nothing_is_installed_by_itself(): void
+    {
+        $this->fromArchive();
+        User::factory()->admin()->create();
+
+        $this->assertSame('skipped', $this->report('narvi:install')['updates']);
+        $this->assertSame('off', Setting::automaticUpdates());
+    }
+
+    private function fromArchive(): void
+    {
+        $this->app->instance(Installation::class, new Installation($this->site, '0.1.0', true));
     }
 
     public function test_an_agent_is_never_asked(): void

@@ -8,8 +8,10 @@ use App\Installation\Check;
 use App\Installation\Checks;
 use App\Models\Page;
 use App\Models\Setting;
+use App\Narvi;
 use App\Site;
 use App\StarterSite;
+use App\Updates\Installation;
 use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -24,6 +26,7 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\password;
+use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
 
 #[Signature('narvi:install
@@ -33,6 +36,7 @@ use function Laravel\Prompts\text;
     {--password= : Password of the first administrator. It stays in the history of the shell and in the list of processes}
     {--site-name= : Set the name of the site}
     {--close-registration : Stop new people from creating an account}
+    {--updates= : Which releases the site installs by itself at night: off, fixes or all}
     {--starter : Create a header, a footer and three draft pages, when the site has no pages}
     {--json : Print the report as JSON, and never ask anything}')]
 #[Description('Take a checkout to a working site. Safe to run again')]
@@ -40,7 +44,7 @@ class Install extends Command
 {
     use ProfileValidationRules, ReportsChecks;
 
-    public function handle(Checks $checks): int
+    public function handle(Checks $checks, Installation $site): int
     {
         $results = $checks->run([
             'app_key' => $this->generateKey(...),
@@ -55,6 +59,7 @@ class Install extends Command
             ...$results,
             $this->setting('site_name', $this->option('site-name') !== null, $migrated, $this->saveSiteName(...)),
             $this->setting('registration', $this->option('close-registration'), $migrated, $this->closeRegistration(...)),
+            $this->setting('updates', $this->option('updates') !== null || $this->wantsUpdates($migrated, $site), $migrated, fn (): Check => $this->saveUpdates($site)),
             $this->setting('starter', $this->wantsStarter($migrated), $migrated, $this->createStarter(...)),
         ]);
     }
@@ -181,6 +186,44 @@ class Install extends Command
         Setting::write(Setting::REGISTRATION_OPEN, false);
 
         return new Check('registration', 'ok', 'Registration is closed.');
+    }
+
+    /**
+     * Asked once, and only where the answer has an effect.
+     */
+    private function wantsUpdates(bool $migrated, Installation $site): bool
+    {
+        return $migrated && $this->canAsk() && $site->mode() === 'on' && Setting::read(Setting::AUTOMATIC_UPDATES) === null;
+    }
+
+    private function saveUpdates(Installation $site): Check
+    {
+        if ($site->mode() !== 'on') {
+            return new Check('updates', 'skipped', $site->fromArchive ? 'NARVI_UPDATES in .env does not let this site update itself.' : 'A site deployed with git does not update itself.');
+        }
+
+        $level = $this->option('updates') ?? select(
+            'Which new releases should the site install by itself, at night?',
+            [
+                'all' => 'Every release, except one with a new first number',
+                'fixes' => 'Only the fixes of the version it has',
+                'off' => 'None: an administrator installs them',
+            ],
+            // While Narvi is 0.x only the newest release gets fixes.
+            default: str_starts_with(Narvi::VERSION, '0.') ? 'all' : 'fixes',
+        );
+
+        if (! in_array($level, Setting::UPDATE_LEVELS, true)) {
+            return new Check('updates', 'failed', "\"$level\" is not a choice for --updates.", 'Run the command again with --updates=off, --updates=fixes or --updates=all.');
+        }
+
+        Setting::write(Setting::AUTOMATIC_UPDATES, $level);
+
+        return new Check('updates', 'ok', match ($level) {
+            'off' => 'The site installs no release by itself.',
+            'fixes' => 'The site installs the fixes of its version by itself, at night.',
+            'all' => 'The site installs every new release by itself, at night.',
+        }.' Change it in the panel, under Updates.');
     }
 
     private function wantsStarter(bool $migrated): bool

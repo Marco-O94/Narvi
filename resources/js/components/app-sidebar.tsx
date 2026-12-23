@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Blocks,
     Bot,
+    CircleArrowUp,
     FileText,
     ExternalLink,
     Globe,
@@ -38,6 +39,7 @@ import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
 import { edit as site } from '@/routes/admin/site';
+import { index as updates } from '@/routes/admin/updates';
 import { edit as signIn } from '@/routes/authentication';
 import { index as users } from '@/routes/users';
 import type { NavItem } from '@/types';
@@ -57,6 +59,7 @@ const adminNavItems: NavItem[] = [
     { title: 'Site', href: site(), icon: Globe },
     { title: 'Users', href: users(), icon: Users },
     { title: 'Sign-in', href: signIn(), icon: KeyRound },
+    { title: 'Updates', href: updates(), icon: CircleArrowUp },
 ];
 
 export function AppSidebar() {

@@ -567,7 +567,7 @@ import { BlockForm } from '@/lib/block-form';
 ## Installing blocks at runtime
 
 A composite is JSON, so a site can install one without a build and without touching the repository. A primitive is
-code: it enters only through the repository.
+code: it enters only through the repository, so a site with a primitive of its own [updates with git](updates.md#a-site-deployed-with-git).
 
 There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 

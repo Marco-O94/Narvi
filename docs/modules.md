@@ -7,7 +7,8 @@ There is no other plugin system.
 `modules/contact` is a small, complete module: a contact form, with its messages in the panel. Every example below comes from
 it, and the quickest way to start a module is to copy it.
 
-A module is code. It enters like the rest of the code, with Composer and a review, and never at runtime.
+A module is code. It enters like the rest of the code, with Composer and a review, and never at runtime. So a site with a module of its own is
+[deployed with git](install.md#with-git), and [updates with git](updates.md#a-site-deployed-with-git): the archive of a release holds only the modules of this repository.
 
 ## The package
 

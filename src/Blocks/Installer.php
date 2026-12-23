@@ -202,6 +202,34 @@ final class Installer
         });
     }
 
+    /**
+     * What is wrong now with the installed blocks, and with everything stored that uses blocks.
+     *
+     * @return array<string, string> a message by owner, place and rule
+     */
+    public function problems(): array
+    {
+        $registry = $this->registry();
+        $validator = new PageValidator($registry);
+        $problems = [];
+
+        foreach (glob("$this->installed/*/*", GLOB_ONLYDIR) ?: [] as $directory) {
+            $type = basename(dirname($directory)).'/'.basename($directory);
+
+            if (! isset($registry->blocks[$type])) {
+                $problems["installed block $type"] = 'The block is not valid, so it is left out. The log of the site says why.';
+            }
+        }
+
+        foreach (($this->stored)() as $owner => $nodes) {
+            foreach ($validator->check($nodes) as $violation) {
+                $problems["$owner $violation->path [$violation->rule]"] = $violation->message;
+            }
+        }
+
+        return $problems;
+    }
+
     private function registry(): BlockRegistry
     {
         return BlockRegistry::fromDirectory($this->shipped, $this->log, $this->installed, $this->modules);

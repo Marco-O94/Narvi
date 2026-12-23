@@ -11,7 +11,7 @@ import { keepDataFresh } from '@/lib/fresh-data';
 import { showHttpErrors } from '@/lib/http-errors';
 import { watchTravel } from '@/lib/travel';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Narvi';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
