@@ -8,6 +8,7 @@ import {
     typeOf,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { endFor } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { partOfProp } from '@/components/builder/edit-tab';
 import { defaultsOf, resolve } from '@/components/builder/expand';
@@ -68,11 +69,12 @@ export function pasteSpot(
     selected: string | null,
     copied: BlockInstance,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): Spot | undefined {
     const place = selected === null ? undefined : locate(blocks, selected);
 
     if (!place) {
-        return { parentId: undefined, index: blocks.length };
+        return endFor(blocks, copied.type, catalogue, root);
     }
 
     const { block, parent, index } = place;

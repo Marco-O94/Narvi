@@ -1,7 +1,10 @@
 import { expect, test } from 'vite-plus/test';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import {
+    arrange,
     changedPath,
+    insideOf,
+    losesContent,
     moveTo,
     movesOf,
     place,
@@ -163,6 +166,30 @@ test('a block that comes to the page gets a section, and a section or a hero doe
     expect(put('section')).toMatchObject([{ id: 'x' }]);
 });
 
+test('a new block between the sections of a header gets one, and beside a bare block it does not', () => {
+    const put = (blocks: BlockInstance[], parentId?: string) =>
+        place(
+            blocks,
+            block('x', 'text'),
+            { parentId, index: 0 },
+            catalogue,
+            'header',
+        );
+    const wrapped = {
+        id: 'section-x',
+        type: 'core/section',
+        children: [{ id: 'x' }],
+    };
+    const section = block('s', 'section');
+
+    expect(put([])).toMatchObject([wrapped]);
+    expect(put([section])).toMatchObject([wrapped, { id: 's' }]);
+    expect(put([section], 's')).toMatchObject([
+        { id: 's', children: [{ id: 'x' }] },
+    ]);
+    expect(put([block('a', 'text')])).toMatchObject([{ id: 'x' }, { id: 'a' }]);
+});
+
 test('a move takes the block to where the page shows it', () => {
     const blocks = [
         block('s', 'section', [
@@ -219,6 +246,84 @@ test('a click in the library adds beside the selection, or inside a container', 
     expect(spot('gone', 'text')).toEqual({ parentId: undefined, index: 2 });
 });
 
+test('with nothing selected a block goes into the last section of a header, and under the ones of a page', () => {
+    const more = [...catalogue, type('stack', { children: ['*'] })];
+    const spot = (
+        blocks: BlockInstance[],
+        name = 'text',
+        root: 'page' | 'header' = 'header',
+    ) => spotFor(blocks, null, `core/${name}`, more, root);
+    const end = (index: number) => ({ parentId: undefined, index });
+    const bar = block('s', 'section', [
+        block('x', 'box', [block('a', 'text')]),
+    ]);
+
+    expect(spot([bar])).toEqual({ parentId: 's', index: 1 });
+    expect(spot([bar], 'hero')).toEqual(end(1));
+    expect(spot([bar], 'text', 'page')).toEqual(end(1));
+    // The last one that takes it.
+    expect(spot([bar, block('t', 'text')])).toEqual({
+        parentId: 's',
+        index: 1,
+    });
+    expect(spot([block('t', 'text')])).toEqual(end(1));
+    expect(spot([])).toEqual(end(0));
+    // A stack that is all a section holds is its row.
+    expect(
+        spot([
+            block('s', 'section', [block('r', 'stack', [block('a', 'text')])]),
+        ]),
+    ).toEqual({ parentId: 'r', index: 1 });
+});
+
+test('the content of a tab goes with its label', () => {
+    const more = [...catalogue, type('stack', { children: ['*'] })];
+    const tabs = (...children: BlockInstance[]) =>
+        block('t', 'tabs', children, { labels: ['A', 'B', 'C'] });
+    const after = (from: BlockInstance, order: number[], name = 'labels') =>
+        arrange([from], 't', { name, order }, {}, more)[0].children.map(
+            ({ id, type, children }) =>
+                ['a', 'b', 'c', 'd'].includes(id)
+                    ? id
+                    : `${type}(${children.map(({ id }) => id).join('')})`,
+        );
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => block(id, 'text'));
+
+    expect(after(tabs(a, b, c), [1, 2, 0])).toEqual(['b', 'c', 'a']);
+    expect(after(tabs(a, b, c), [0, 2])).toEqual(['a', 'c']);
+    expect(after(tabs(a, b, c), [0, -1, 1, 2])).toEqual([
+        'a',
+        'core/stack()',
+        'b',
+        'c',
+    ]);
+    // The last label shows what is left over: it stays with it.
+    expect(after(tabs(a, b, c, d), [1, 0, 2])).toEqual(['b', 'a', 'c', 'd']);
+    expect(after(tabs(a, b, c, d), [2, 0, 1])).toEqual([
+        'core/stack(cd)',
+        'a',
+        'b',
+    ]);
+    // A label without a content gets an empty one, or the next ones would move to it.
+    expect(after(tabs(a), [2, 1, 0])).toEqual([
+        'core/stack()',
+        'core/stack()',
+        'a',
+    ]);
+    // Another list, and another block.
+    expect(after(tabs(a, b), [1, 0], 'items')).toEqual(['a', 'b']);
+    expect(after({ ...tabs(a, b), type: 'core/box' }, [1, 0])).toEqual([
+        'a',
+        'b',
+    ]);
+
+    const empty = tabs(a, block('e', 'stack'));
+    expect(insideOf(empty)).toEqual({ parentId: 'e', index: 0 });
+    expect(insideOf(tabs(a, b))).toEqual({ parentId: 't', index: 2 });
+    expect(losesContent(empty, tabs(a))).toBe(false);
+    expect(losesContent(empty, tabs())).toBe(true);
+});
+
 test('a new block has something to write in', () => {
     const list = type('list', {
         props: {
@@ -244,8 +349,26 @@ test('a new block has something to write in', () => {
         },
     });
 
-    expect(startBlock(list).props).toEqual({ items: ['', ''] });
-    expect(startBlock(heading).props).toMatchObject({ level: 2 });
+    expect(startBlock(list, []).props).toEqual({ items: ['', ''] });
+    expect(startBlock(heading, []).props).toMatchObject({ level: 2 });
+
+    const tabs = type('tabs', {
+        children: ['*'],
+        props: {
+            type: 'object',
+            required: ['labels'],
+            properties: {
+                labels: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    minItems: 2,
+                },
+            },
+        },
+    });
+    expect(
+        startBlock(tabs, [type('stack')]).children.map(({ type }) => type),
+    ).toEqual(['core/stack', 'core/stack']);
 });
 
 test('a section never goes into the one above', () => {

@@ -98,7 +98,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
       a `core/box` for each tile, and in a group highlight only one: `background: "primary"` or `border: "highlight"`.
     - For behaviour there are `core/tabs`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
       everybody must read does not go in a closed tab or in the second slide.
-        - `core/tabs` takes one child block for each of its `labels`, in the same order. For more under one label use a `core/stack`.
+        - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
         - On a site that is not in English also write the props that name a button or a unit, such as `nextLabel`, `buttonLabel` and `daysLabel`: their defaults are in English.

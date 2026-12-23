@@ -1,11 +1,17 @@
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import type { Order } from '@/components/blocks/field';
 import { valueAt, withValue } from '@/components/blocks/schema';
 import { locate, typeOf } from '@/components/blocks/tree';
-import type { BlockType } from '@/components/blocks/tree';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { CanvasTools } from '@/components/builder/canvas-block';
-import { holderOf, setProps } from '@/components/builder/document';
+import {
+    arrange,
+    holderOf,
+    losesContent,
+    setProps,
+} from '@/components/builder/document';
 import type { PageDocument } from '@/components/builder/document';
 import type { Elements } from '@/components/builder/elements';
 import type { Change } from '@/components/builder/use-builder';
@@ -19,6 +25,7 @@ export function useWriting({
     latest,
     change,
     onLeave,
+    onLost,
 }: {
     catalogue: BlockType[];
     elements: Elements;
@@ -27,6 +34,8 @@ export function useWriting({
     change: Change;
     /** The text that is finished had the focus. */
     onLeave: RefObject<() => void>;
+    /** An emptied label took the content of its tab with it. */
+    onLost: RefObject<() => void>;
 }) {
     const finish = useCallback(
         (wantsNext: boolean) => {
@@ -83,15 +92,46 @@ export function useWriting({
                 return;
             }
 
+            const setItems = (order: Order, label: string) => {
+                const value = order.map((from) =>
+                    from < 0 ? '' : items[from],
+                );
+                const edit = (blocks: BlockInstance[]) =>
+                    arrange(
+                        blocks,
+                        id,
+                        { name: holder.path, order },
+                        withValue(
+                            locate(blocks, id)!.block.props,
+                            holder.path,
+                            value,
+                        ) as typeof block.props,
+                        catalogue,
+                    );
+                const { blocks } = latest.current;
+                const after = locate(edit(blocks), id)!.block;
+                flushSync(() =>
+                    change(
+                        label,
+                        (doc) => ({ ...doc, blocks: edit(doc.blocks) }),
+                        { key: `write/${spot.session}`, at: 0 },
+                    ),
+                );
+
+                if (losesContent(block, after)) {
+                    onLost.current();
+                }
+            };
+
             // One of a list: another one follows it, and an empty one ends the list.
             const items = valueAt(block.props, holder.path) as unknown[];
+            const places = items.map((_, at) => at);
             const index = Number(holder.key);
 
             if (isEmpty) {
                 if (items.length > (holder.schema?.minItems ?? 1)) {
-                    setValue(
-                        holder.path,
-                        items.toSpliced(index, 1),
+                    setItems(
+                        places.toSpliced(index, 1),
                         'Remove from the list',
                     );
                 }
@@ -99,11 +139,7 @@ export function useWriting({
                 wantsNext &&
                 items.length < (holder.schema?.maxItems ?? Infinity)
             ) {
-                setValue(
-                    holder.path,
-                    items.toSpliced(index + 1, 0, ''),
-                    'Add to the list',
-                );
+                setItems(places.toSpliced(index + 1, 0, -1), 'Add to the list');
                 const text = elements
                     .of(id)
                     .map((element) =>
@@ -118,7 +154,7 @@ export function useWriting({
                 }
             }
         },
-        [catalogue, change, elements, latest, onLeave, writing],
+        [catalogue, change, elements, latest, onLeave, onLost, writing],
     );
 
     const tools: CanvasTools = useMemo(

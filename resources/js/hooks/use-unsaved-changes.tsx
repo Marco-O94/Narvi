@@ -9,16 +9,18 @@ import {
     DialogFooter,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { guardTravel } from '@/lib/travel';
 
 /**
  * Asks before leaving a screen with changes that are not saved. Render what it returns: it is the dialog that asks.
  *
  * Closing or reloading the tab still shows the browser's own question: a page cannot put its own there.
  *
- * shortcut: the Back button inside the panel does not ask, because Inertia has no event for it. Add it when it has one.
+ * Back and Forward ask too, in the browsers that allow it: see watchTravel().
  */
 export function useUnsavedChanges(dirty: boolean): ReactNode {
-    const [target, setTarget] = useState<URL | null>(null);
+    // A visit to an address, or so many steps in the history.
+    const [target, setTarget] = useState<URL | number | null>(null);
     const leaving = useRef(false);
 
     useEffect(() => {
@@ -47,8 +49,17 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
         };
         window.addEventListener('beforeunload', warn);
 
+        const release = guardTravel((steps) => {
+            if (!leaving.current) {
+                setTarget(steps);
+            }
+
+            return !leaving.current;
+        });
+
         return () => {
             stop();
+            release();
             window.removeEventListener('beforeunload', warn);
         };
     }, [dirty]);
@@ -70,16 +81,24 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
                     <Button
                         variant="destructive"
                         onClick={() => {
-                            if (target) {
-                                leaving.current = true;
-                                // A visit that fails leaves the screen open, and it must ask again.
-                                router.visit(target, {
-                                    onFinish: () => {
-                                        leaving.current = false;
-                                    },
-                                });
-                                setTarget(null);
+                            if (target === null) {
+                                return;
                             }
+
+                            leaving.current = true;
+                            // What fails leaves the screen open, and it must ask again.
+                            const onFinish = () => {
+                                leaving.current = false;
+                            };
+
+                            if (typeof target === 'number') {
+                                window.history.go(target);
+                                setTimeout(onFinish, 1000);
+                            } else {
+                                router.visit(target, { onFinish });
+                            }
+
+                            setTarget(null);
                         }}
                     >
                         Leave

@@ -1,5 +1,12 @@
-import { ArrowDown, ArrowUp, ChevronRight, Plus, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronRight,
+    GripVertical,
+    Plus,
+    X,
+} from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageInput } from '@/components/blocks/image-input';
 import { LinkInput } from '@/components/blocks/link-input';
@@ -13,6 +20,7 @@ import {
 } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
+import { dragItem } from '@/components/builder/drag/item';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -44,6 +52,9 @@ const inputTypes: Record<string, string> = {
 const text = (value: unknown) =>
     typeof value === 'string' ? value : JSON.stringify(value);
 
+/** The items of a list after a change: where each was before it, or -1 for a new one. */
+export type Order = number[];
+
 /** The fields of an object: the props of a block, or a nested object. */
 export function ObjectFields({
     schema,
@@ -59,7 +70,8 @@ export function ObjectFields({
     errors: BlockErrors;
     /** Which fields to show. */
     only?: (name: string) => boolean;
-    onChange: (value: Props) => void;
+    /** "arranged" is the list of which an item was added, removed or moved. */
+    onChange: (value: Props, arranged?: { name: string; order: Order }) => void;
 }) {
     return Object.entries(schema.properties ?? {}).map(([name, property]) => {
         if (!only(name)) {
@@ -88,7 +100,7 @@ export function ObjectFields({
                               }
                             : errors
                     }
-                    onChange={(next, alt) => {
+                    onChange={(next, { alt, order } = {}) => {
                         const { [name]: _, ...others } = value;
 
                         if (
@@ -105,6 +117,7 @@ export function ObjectFields({
                                 (!required && isBlank(property, next))
                                 ? others
                                 : { ...value, ...others, [name]: next },
+                            order && { name, order },
                         );
                     }}
                 />
@@ -120,8 +133,15 @@ type FieldProps = {
     required: boolean;
     path: string;
     errors: BlockErrors;
-    /** alt is the alternative text of an image chosen from the library. */
-    onChange: (value: unknown, alt?: string | null) => void;
+    onChange: (
+        value: unknown,
+        more?: {
+            /** The alternative text of an image chosen from the library. */
+            alt?: string | null;
+            /** What became of the items of a list. */
+            order?: Order;
+        },
+    ) => void;
 };
 
 function Field({ value: given, ...others }: FieldProps) {
@@ -191,7 +211,7 @@ function Field({ value: given, ...others }: FieldProps) {
                             value={fields as Props}
                             path={path}
                             errors={errors}
-                            onChange={onChange}
+                            onChange={(next) => onChange(next)}
                         />
                     )
                 )}
@@ -365,7 +385,7 @@ function Field({ value: given, ...others }: FieldProps) {
                         <ImageInput
                             {...field}
                             label={label}
-                            onPick={onChange}
+                            onPick={(src, alt) => onChange(src, { alt })}
                         />
                     );
                 }
@@ -392,6 +412,9 @@ function Field({ value: given, ...others }: FieldProps) {
     );
 }
 
+const dragged =
+    'relative data-dragged:z-10 data-dragged:scale-[1.02] data-dragged:rounded-lg data-dragged:bg-card data-dragged:shadow-floating';
+
 function Items(props: FieldProps) {
     const { label, schema, value, path, errors, onChange } = props;
     const items = (value ?? schema.default ?? []) as unknown[];
@@ -400,10 +423,27 @@ function Items(props: FieldProps) {
     // By position: the new ones, and those that the author opened.
     const [open, setOpen] = useState<boolean[]>([]);
 
+    const arrange = (order: Order) => {
+        setOpen(order.map((from) => from < 0 || open[from]));
+        onChange(
+            order.map((from) =>
+                from < 0 ? (initialValue(itemSchema) ?? null) : items[from],
+            ),
+            { order },
+        );
+    };
+    const places = items.map((_, index) => index);
+    const moved = (from: number, to: number) =>
+        places.toSpliced(from, 1).toSpliced(to, 0, from);
+    // The values can change between the press on a grip and the drop.
+    const drop = useRef<(from: number, to: number) => void>(() => {});
+    useLayoutEffect(() => {
+        drop.current = (from, to) => flushSync(() => arrange(moved(from, to)));
+    });
+
     const remove = (index: number) => {
-        setOpen(open.toSpliced(index, 1));
         // Now, so that the button below is not disabled any more.
-        flushSync(() => onChange(items.toSpliced(index, 1)));
+        flushSync(() => arrange(places.toSpliced(index, 1)));
 
         // The last button of the list is gone, and the focus with it.
         if (index === items.length - 1) {
@@ -412,10 +452,7 @@ function Items(props: FieldProps) {
     };
 
     const move = (index: number, by: -1 | 1, item: Element) => {
-        const swapped = <T,>(list: T[]) =>
-            list.with(index, list[index + by]).with(index + by, list[index]);
-        setOpen(swapped(items.map((_, index) => open[index])));
-        flushSync(() => onChange(swapped(items)));
+        flushSync(() => arrange(moved(index, index + by)));
 
         // The next press moves the same one.
         const next = by < 0 ? 'previousElementSibling' : 'nextElementSibling';
@@ -427,6 +464,21 @@ function Items(props: FieldProps) {
             {items.map((item, index) => {
                 const itemLabel = `${itemSchema.title ?? label} ${index + 1}`;
                 const itemPath = `${path}/${index}`;
+                const grip = items.length > 1 && (
+                    // Not a button: the keyboard moves an item with the arrows beside it.
+                    <span
+                        aria-hidden="true"
+                        title="Drag to move"
+                        onPointerDown={(event) =>
+                            dragItem(event, (from, to) =>
+                                drop.current(from, to),
+                            )
+                        }
+                        className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground select-none group-data-dragged/item:cursor-grabbing hover:text-foreground pointer-coarse:w-8"
+                    >
+                        <GripVertical className="size-4" />
+                    </span>
+                );
                 const buttons = (
                     <div className="flex shrink-0 *:w-7 *:text-muted-foreground">
                         {(
@@ -499,10 +551,14 @@ function Items(props: FieldProps) {
                                 setOpen(all);
                             }}
                             data-item=""
-                            className="rounded-lg border"
+                            className={cn(
+                                dragged,
+                                'group/item rounded-lg border',
+                            )}
                         >
-                            <div className="flex items-center pr-1">
-                                <CollapsibleTrigger className="group flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                            <div className="flex items-center px-1">
+                                {grip}
+                                <CollapsibleTrigger className="group flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
                                     <ChevronRight
                                         aria-hidden="true"
                                         className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
@@ -539,8 +595,14 @@ function Items(props: FieldProps) {
                     <div
                         key={index}
                         data-item=""
-                        className="flex items-start gap-1"
+                        className={cn(
+                            dragged,
+                            // Some way into the margin, so that the text keeps its room.
+                            'group/item -ml-2 flex items-start gap-1',
+                        )}
                     >
+                        {/* Beside the control, under the label. */}
+                        <div className="pt-7">{grip}</div>
                         <div className="min-w-0 flex-1">
                             <Field
                                 label={itemLabel}
@@ -553,7 +615,6 @@ function Items(props: FieldProps) {
                                 onChange={(next) => change(next ?? null)}
                             />
                         </div>
-                        {/* Beside the control, under the label. */}
                         <div className="pt-7">{buttons}</div>
                     </div>
                 );
@@ -564,12 +625,7 @@ function Items(props: FieldProps) {
                 variant="outline"
                 size="sm"
                 disabled={items.length >= (schema.maxItems ?? Infinity)}
-                onClick={() => {
-                    const all = [...open];
-                    all[items.length] = true;
-                    setOpen(all);
-                    onChange([...items, initialValue(itemSchema) ?? null]);
-                }}
+                onClick={() => arrange([...places, -1])}
             >
                 <Plus /> Add {itemSchema.title?.toLowerCase() ?? 'item'}
             </Button>

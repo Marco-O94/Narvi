@@ -243,23 +243,29 @@ export const hideAll = (overlay: HTMLElement) =>
         .querySelectorAll(':scope > [data-shown]')
         .forEach((part) => part.removeAttribute('data-shown'));
 
-/** The buttons that add a section, one before each block of the page. Under the last one the page has its own: see PageEnd. */
+/** The buttons that add a section, one before each block. Under the last one a page has its own: see PageEnd. */
 export const Gaps = ({
     names,
+    hasLast,
     onAdd,
 }: {
     /** Of the blocks of the page. */
     names: string[];
+    /** One more, after the last block. */
+    hasLast: boolean;
     onAdd: (index: number, button: HTMLElement) => void;
 }) =>
-    names.map((name, index) => (
+    [
+        ...names.map((name) => `before ${name}`),
+        ...(hasLast ? [`after ${names.at(-1)}`] : []),
+    ].map((where, index) => (
         <button
             // Each is a position.
             // eslint-disable-next-line react/no-array-index-key
             key={index}
             type="button"
             data-gap={index}
-            aria-label={`Add a section before ${name}`}
+            aria-label={`Add a section ${where}`}
             title="Add a section here"
             aria-haspopup="menu"
             // With the keyboard it is in the menu of a block.
@@ -397,7 +403,7 @@ export function BlockBar({
             <div
                 onPointerDown={onGrab}
                 title="Drag to move"
-                className="mr-0.5 flex h-7 max-w-48 cursor-grab touch-none items-center gap-1 rounded-sm bg-primary pr-2 pl-1 text-xs font-semibold text-primary-foreground transition-colors duration-140 ease-[ease] select-none hover:bg-primary-hover pointer-coarse:h-10"
+                className="mr-0.5 flex h-7 max-w-48 cursor-grab touch-none items-center gap-1 rounded-sm bg-primary pr-2 pl-1 text-xs/5 font-medium text-primary-foreground transition-colors duration-140 ease-[ease] select-none hover:bg-primary-hover pointer-coarse:h-10"
             >
                 <GripVertical aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{title}</span>

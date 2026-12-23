@@ -1,9 +1,8 @@
 import { CopyPlus, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { blockLook, firstSentence } from '@/components/blocks/block-groups';
 import { ObjectFields } from '@/components/blocks/field';
-import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type {
     BlockErrors,
@@ -69,7 +68,8 @@ export function EditTab({
     catalogue: BlockType[];
     part: EditPart;
     onPart: (part: EditPart) => void;
-    onChange: (props: Props) => void;
+    /** "arranged" is the list of which an item was added, removed or moved. */
+    onChange: ComponentProps<typeof ObjectFields>['onChange'];
     /** Go to a block that is inside it. */
     onSelect: (id: string) => void;
     onAddInside: () => void;
@@ -101,7 +101,7 @@ export function EditTab({
 
     return (
         <section aria-label={`${title} settings`}>
-            <div className="space-y-1 px-4 pt-4 pb-3">
+            <div className="px-4 pt-4 pb-3">
                 <div className="flex items-center gap-2">
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     <h2 className="min-w-0 flex-1 truncate text-base/6 font-semibold">
@@ -124,7 +124,7 @@ export function EditTab({
                     </div>
                 </div>
                 {type && (
-                    <p className="text-xs/5 text-pretty text-muted-foreground">
+                    <p className="text-xs/4.5 text-pretty text-muted-foreground">
                         {firstSentence(type.description)}
                     </p>
                 )}

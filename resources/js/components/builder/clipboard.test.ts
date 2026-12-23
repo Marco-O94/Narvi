@@ -57,6 +57,9 @@ test('a copy goes after the selection, into an empty container, and never where 
     expect(spot('a', 'section')).toEqual({ parentId: undefined, index: 1 });
     expect(spot(null, 'text')).toEqual({ parentId: undefined, index: 2 });
     expect(spot('b', 'text')).toBeUndefined();
+    expect(
+        pasteSpot(blocks, null, block('new', 'text'), catalogue, 'header'),
+    ).toEqual({ parentId: 't', index: 0 });
 });
 
 test('a copied style takes only the choices that the other block has', () => {

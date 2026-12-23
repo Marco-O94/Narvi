@@ -47,18 +47,26 @@ class PageController extends Controller
     }
 
     /**
-     * The pages that a link can lead to, as JSON, for the link picker of the builder.
+     * The pages that a link can lead to, and the anchors on each, as JSON, for the link picker of the builder.
      */
     public function links(Request $request): JsonResponse
     {
         return response()->json(Listing::page(
             $request,
-            Page::query()->select(['id', 'title', 'path', 'published_at'])->orderBy('path'),
+            Page::query()
+                ->select(['id', 'title', 'path', 'published_at'])
+                // The database reads the blocks: they may be large, and those of a draft unfinished.
+                ->selectRaw(<<<'SQL'
+                    jsonb_path_query_array(blocks, 'strict $.** ? (exists(@.props.anchor)).props.anchor ? (@.type() == "string" && @ != "")') as anchors
+                    SQL)
+                ->withCasts(['anchors' => 'array'])
+                ->orderBy('path'),
             ['title', 'path'],
             fn (Page $page): array => [
                 'title' => $page->title,
                 'path' => $page->path,
                 'published' => $page->published_at !== null,
+                'anchors' => array_values(array_unique($page->getAttribute('anchors'))),
             ],
         ));
     }

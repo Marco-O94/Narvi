@@ -16,18 +16,32 @@ class PageRequest extends PageBlocksRequest
 
     public function rules(): array
     {
+        $page = $this->route('page');
+
+        return [
+            ...($page === null ? [] : ['revision' => ['required', 'integer']]),
+            ...self::written($page instanceof Page ? $page : null),
+            'noindex' => ['boolean:strict'],
+            'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
+            'keep_redirect' => ['boolean:strict'],
+        ];
+    }
+
+    /**
+     * The rules of what is written about a page, which the builder also checks before a save.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function written(?Page $page): array
+    {
         // PostgreSQL refuses NUL characters in text.
         $noNul = 'not_regex:/\x00/';
 
         return [
-            ...($this->route('page') === null ? [] : ['revision' => ['required', 'integer']]),
             'title' => ['required', 'string', 'max:255', $noNul],
-            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($this->route('page'))->withoutTrashed()],
+            'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
             'description' => ['nullable', 'string', $noNul],
             'share_image' => ['nullable', new LibraryImage],
-            'noindex' => ['boolean:strict'],
-            'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
-            'keep_redirect' => ['boolean:strict'],
         ];
     }
 

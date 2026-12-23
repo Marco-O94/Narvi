@@ -220,7 +220,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Add**: drag a block from the panel onto the page, or click it to add it after the selected block, or at the end. A block that is dropped between the sections gets
   [a section of its own](#blocks-outside-a-section).
 - **Change**: click a block to select it. Its props are in the panel, under Content and Style: Style holds the choices (`enum`) that can be left out. Click a selected text to write in it where it is,
-  or a selected image to choose another. The arrows beside an item of a list, in the panel, move it up and down. Bold, italic and links are the ones of [`"format": "inline"`](blocks.md), and nothing else that is pasted stays.
+  or a selected image to choose another. An item of a list, in the panel, is dragged by its grip, and the arrows beside it move it up and down. The labels of `core/tabs` take their contents with them: a label that moves, goes or is new moves, removes or adds a child block. Bold, italic and links are the ones of [`"format": "inline"`](blocks.md), and nothing else that is pasted stays.
 - **Move**: drag a block, or use the arrows of its bar and of the panel, or **Move to** in its menu, which lists every place that takes it. On a touch screen, drag the handle of the bar. Escape cancels.
 - **The menu of a block** opens with the right button, with the three dots of its bar, or with Shift+F10. It duplicates, copies, cuts, pastes and deletes, on this page or on the next one that opens in the same browser tab.
   **Copy the style** takes the choices under Style, and another block takes those that it has too.
@@ -231,7 +231,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
 - **Page** in the panel holds the title, the path, the layout, the share image and what search engines get.
-- **Checks** lists what stops the page from being published, and what is likely a mistake. A click goes to the field.
+- **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake. It follows what is on screen, saved or not. A click goes to the field.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
 - **Preview** shows the page without the builder. Its links and forms do nothing.
@@ -246,18 +246,18 @@ Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z a
 
 The panel builds the form of a block from its `props` schema:
 
-| Schema                                                          | Control                                                                                         |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `enum`, `const`                                                 | a select                                                                                        |
-| `string` with `"format": "image"`                               | an input for the address, and a picker of the [media library](media.md)                         |
-| a name that ends in `href`, such as `buttonHref`                | an input for the address, and a picker of the pages of the site and of the anchors of this page |
-| `string` with another `format`, or a `maxLength` of 200 or less | a one-line input. `"format": "inline"` alone does not make it one                               |
-| any other `string`                                              | a text area                                                                                     |
-| `boolean`                                                       | a checkbox                                                                                      |
-| `integer`, `number`                                             | a number input                                                                                  |
-| `object`                                                        | a group of fields, with Add and Remove when optional                                            |
-| `array`                                                         | a list of items, up to `maxItems`                                                               |
-| several types                                                   | the control of the first type listed other than `null`                                          |
+| Schema                                                          | Control                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `enum`, `const`                                                 | a select                                                                                   |
+| `string` with `"format": "image"`                               | an input for the address, and a picker of the [media library](media.md)                    |
+| a name that ends in `href`, such as `buttonHref`                | an input for the address, and a picker of the pages of the site and of the anchors on each |
+| `string` with another `format`, or a `maxLength` of 200 or less | a one-line input. `"format": "inline"` alone does not make it one                          |
+| any other `string`                                              | a text area                                                                                |
+| `boolean`                                                       | a checkbox                                                                                 |
+| `integer`, `number`                                             | a number input                                                                             |
+| `object`                                                        | a group of fields, with Add and Remove when optional                                       |
+| `array`                                                         | a list of items, up to `maxItems`                                                          |
+| several types                                                   | the control of the first type listed other than `null`                                     |
 
 The label is `title`, or the prop name, and `description` is the help text. An optional prop left empty, or
 a value equal to its default, is not stored. A list with a `default` starts from it, and is stored also when emptied.
@@ -266,6 +266,10 @@ The builder draws the page in the browser: `resources/js/components/builder/expa
 The [header and the footer](site.md#in-the-builder) of the site are edited with the same builder: `resources/js/components/builder/root.ts` says whose blocks are open.
 
 `POST /admin/pages/check` takes the `path` and the `blocks` as they are on screen and answers `{"violations": [], "warnings": []}`, as `validate_page` does over MCP. It stores nothing. The builder asks it shortly after each change.
+With `fields`, any of `title`, `path`, `description` and `share_image`, and the `id` of the page when it has one, the answer also has `fields`: why a save would refuse each of these, by name.
+
+Leaving with changes that are not saved asks first, also with Back and Forward. Two cases do not ask: Back and Forward in Safari, and in Firefox when Back or Forward opened the screen. There the browser does not say reliably
+how far it goes. Closing or reloading the tab shows the question of the browser itself.
 
 ## Not built yet
 

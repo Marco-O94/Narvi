@@ -35,7 +35,7 @@ export function Checks({
     onOpen,
 }: {
     checks: ReturnType<typeof useChecks>;
-    /** Why the page itself, such as its path, was not saved. */
+    /** Why the page itself, such as its path, cannot be saved. */
     refused: string[];
     catalogue: BlockType[];
     open: boolean;
@@ -48,11 +48,9 @@ export function Checks({
     const root = useRoot();
     const isPage = root === 'page';
     const hasChosen = useRef(false);
-    const toFix = [
-        ...refused.map((message) => ({ path: '', message })),
-        ...violations,
-    ];
-    const count = toFix.length + warnings.length;
+    const ofPage = refused.map((message) => ({ path: '', message }));
+    const toFix = ofPage.length + violations.length;
+    const count = toFix + warnings.length;
 
     return (
         <Popover
@@ -76,7 +74,7 @@ export function Checks({
                     <span
                         className={cn(
                             'grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold',
-                            toFix.length > 0
+                            toFix > 0
                                 ? 'bg-destructive text-white'
                                 : warnings.length > 0
                                   ? 'bg-warning-soft text-warning'
@@ -107,10 +105,14 @@ export function Checks({
             )}
             {[
                 {
-                    title: isPage
-                        ? 'To fix before publishing'
-                        : 'To fix before saving',
-                    found: toFix,
+                    title: 'To fix before saving',
+                    found: isPage ? ofPage : [...ofPage, ...violations],
+                    icon: CircleAlert,
+                    tone: 'text-danger',
+                },
+                {
+                    title: 'To fix before publishing',
+                    found: isPage ? violations : [],
                     icon: CircleAlert,
                     tone: 'text-danger',
                 },
@@ -181,7 +183,7 @@ export function Checks({
                 <p className="pt-1 text-xs/4.5 text-muted-foreground">
                     The {root} is checked as you work.{' '}
                     {isPage
-                        ? 'A draft can be saved as it is. To publish it, nothing may be left to fix.'
+                        ? 'The blocks of a draft can be saved unfinished. To publish it, nothing may be left to fix.'
                         : 'Visitors see what you save at once, so nothing may be left to fix.'}
                 </p>
             )}

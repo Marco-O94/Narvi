@@ -42,7 +42,7 @@ export function Crumbs({
     return (
         <div
             data-side="bottom"
-            className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-card px-3 text-xs"
+            className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-card px-3 text-xs/5"
         >
             <nav
                 aria-label="Selected block"
@@ -59,7 +59,7 @@ export function Crumbs({
                                         index === path.length - 1 || undefined
                                     }
                                     onClick={() => onSelect(id)}
-                                    className="rounded-md px-1.5 py-1 text-muted-foreground transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-semibold aria-[current]:text-foreground"
+                                    className="rounded-sm px-1.5 py-1 text-muted-foreground transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-semibold aria-[current]:text-foreground"
                                 >
                                     {title}
                                 </button>

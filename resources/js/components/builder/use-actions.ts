@@ -33,6 +33,14 @@ import type { Scene } from '@/components/builder/glide';
 import type { Root } from '@/components/builder/root';
 import type { useBuilder } from '@/components/builder/use-builder';
 
+/** Say that something is gone, with a way to take it back. */
+export const undoable = (text: string, onUndo: () => void) =>
+    toast.success(text, {
+        duration: 6000,
+        icon: createElement(CircleCheck, { className: 'size-4' }),
+        action: { label: 'Undo', onClick: onUndo },
+    });
+
 /** What can be done to the blocks. The bar, the menu, the keys and the panel all call these, on the selected block. */
 export function useActions({
     builder: { doc, selected, change },
@@ -82,13 +90,6 @@ export function useActions({
                 ),
             { over },
         );
-
-    const undoable = (text: string) =>
-        toast.success(text, {
-            duration: 6000,
-            icon: createElement(CircleCheck, { className: 'size-4' }),
-            action: { label: 'Undo', onClick: onUndo },
-        });
 
     /** Put a new block on the page, and select it. */
     const insert = (block: BlockInstance, spot: Spot, label: string) => {
@@ -143,11 +144,11 @@ export function useActions({
             (blocks) => remove(blocks, block.id),
             found?.parent?.id ?? null,
         );
-        undoable(`${titleOf(block)} deleted`);
+        undoable(`${titleOf(block)} deleted`, onUndo);
     };
 
     const pasteAt =
-        held.block && pasteSpot(blocks, selected, held.block, catalogue);
+        held.block && pasteSpot(blocks, selected, held.block, catalogue, root);
 
     return {
         act,
@@ -235,6 +236,7 @@ export function useActions({
                           );
                           undoable(
                               `${titleOf(block)} is now separate blocks, ${root === 'page' ? 'on this page' : `in this ${root}`} only`,
+                              onUndo,
                           );
                       }
                   }
