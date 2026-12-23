@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Blocks,
+    Bot,
     FileText,
     ExternalLink,
     Globe,
@@ -32,6 +33,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { dashboard, home } from '@/routes';
+import { ai } from '@/routes/admin';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
@@ -48,6 +50,7 @@ const contentNavItems: NavItem[] = [
 
 const buildNavItems: NavItem[] = [
     { title: 'Blocks', href: blocks(), icon: Blocks },
+    { title: 'AI', href: ai(), icon: Bot },
 ];
 
 const adminNavItems: NavItem[] = [

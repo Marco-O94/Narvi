@@ -1,8 +1,6 @@
-import { useHttp } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
-import type { ComponentProps } from 'react';
-import InputError from '@/components/input-error';
-import { Pagination } from '@/components/pagination';
+import { useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { Library } from '@/components/blocks/library';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,8 +36,11 @@ export function ImageInput({
                 />
             )}
             <Input {...input} type="text" className="min-w-40 flex-1" />
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
+            <ImageDialog
+                open={open}
+                onOpenChange={setOpen}
+                onPick={onPick}
+                trigger={
                     <Button
                         type="button"
                         variant="outline"
@@ -47,126 +48,81 @@ export function ImageInput({
                     >
                         Choose
                     </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-3xl">
-                    <DialogTitle>Choose an image</DialogTitle>
-                    <DialogDescription>
-                        The images uploaded on the Media page.
-                    </DialogDescription>
-                    <Library
-                        onPick={(src, alt) => {
-                            onPick(src, alt);
-                            setOpen(false);
-                        }}
-                    />
-                </DialogContent>
-            </Dialog>
+                }
+            />
         </div>
+    );
+}
+
+/** Asks for an image of the media library. */
+export function ImageDialog({
+    trigger,
+    open,
+    onOpenChange,
+    onPick,
+}: {
+    trigger?: ReactNode;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onPick: OnPick;
+}) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+            <DialogContent className="sm:max-w-3xl">
+                <DialogTitle>Choose an image</DialogTitle>
+                <DialogDescription>
+                    The images uploaded on the Media page.
+                </DialogDescription>
+                <Images
+                    onPick={(src, alt) => {
+                        onPick(src, alt);
+                        onOpenChange(false);
+                    }}
+                />
+            </DialogContent>
+        </Dialog>
     );
 }
 
 type Loaded = { linked: boolean; media: Paginated<MediaItem> };
 
-function Library({ onPick }: { onPick: OnPick }) {
-    const { submit, processing } = useHttp<Record<string, never>, Loaded>({});
-    const [loaded, setLoaded] = useState<Loaded | null>(null);
-    const [failed, setFailed] = useState(false);
-    const [search, setSearch] = useState('');
-
-    const load = (url: string) => {
-        setFailed(false);
-        submit({ url, method: 'get' })
-            .then(setLoaded)
-            .catch(() => setFailed(true));
-    };
-    const find = () => load(library.url({ query: { search } }));
-
-    useEffect(() => {
-        load(library.url());
-        // The functions of useHttp change on every render.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    return (
-        <>
-            {/* Not a form: its submit would reach the form of the editor. */}
-            <div role="search" className="flex gap-2">
-                <Input
-                    type="search"
-                    value={search}
-                    maxLength={255}
-                    aria-label="Search by file name or alternative text"
-                    placeholder="File name or alternative text"
-                    onChange={(event) => setSearch(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-
-                            if (!processing) {
-                                find();
-                            }
-                        }
-                    }}
-                />
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={processing}
-                    onClick={find}
-                >
-                    Search
-                </Button>
-            </div>
-
-            {failed && (
-                <div role="alert">
-                    <InputError message="The library could not be loaded. Check your connection and that you are still signed in." />
-                </div>
-            )}
-            <p
-                role="status"
-                className="text-sm text-muted-foreground empty:hidden"
-            >
-                {processing && 'Loading…'}
-                {!processing &&
-                    !failed &&
-                    loaded?.media.data.length === 0 &&
-                    (loaded.media.search
-                        ? 'No image matches the search.'
-                        : 'No images yet. Upload one on the Media page.')}
-            </p>
-
-            {loaded && !failed && (
-                <>
-                    {!loaded.linked && <StorageLinkAlert />}
-                    <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
-                        {loaded.media.data.map(
-                            ({ id, src, thumbnail, name, alt }) => (
-                                <li key={id}>
-                                    <button
-                                        type="button"
-                                        title={name}
-                                        onClick={() => onPick(src, alt)}
-                                        className="block w-full overflow-hidden rounded-lg border bg-muted transition-colors outline-none hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                    >
-                                        <img
-                                            src={thumbnail}
-                                            alt={alt ?? name}
-                                            loading="lazy"
-                                            className="aspect-square w-full object-contain text-xs"
-                                        />
-                                    </button>
-                                </li>
-                            ),
-                        )}
-                    </ul>
-                    <Pagination
-                        list={loaded.media}
-                        label="Images"
-                        onSelect={(url) => !processing && load(url)}
-                    />
-                </>
-            )}
-        </>
-    );
-}
+const Images = ({ onPick }: { onPick: OnPick }) => (
+    <Library<Loaded>
+        label="Images"
+        hint="File name or alternative text"
+        empty={{
+            search: 'No image matches the search.',
+            all: 'No images yet. Upload one on the Media page.',
+        }}
+        address={(search) =>
+            library.url(search ? { query: { search } } : undefined)
+        }
+        listOf={({ media }) => media}
+    >
+        {({ linked, media }) => (
+            <>
+                {!linked && <StorageLinkAlert />}
+                <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
+                    {media.data.map(({ id, src, thumbnail, name, alt }) => (
+                        <li key={id}>
+                            <button
+                                type="button"
+                                title={name}
+                                onClick={() => onPick(src, alt)}
+                                className="block w-full overflow-hidden rounded-lg border bg-muted transition-colors outline-none hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            >
+                                <img
+                                    src={thumbnail}
+                                    alt={alt ?? name}
+                                    loading="lazy"
+                                    className="aspect-square w-full object-contain text-xs"
+                                />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </>
+        )}
+    </Library>
+);

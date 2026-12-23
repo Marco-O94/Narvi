@@ -16,7 +16,7 @@
             "src": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Address of the image file: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
             },
             "alt": {
@@ -26,8 +26,9 @@
             },
             "caption": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
-                "description": "Plain text shown under the image, such as a credit or context. Do not repeat the alt text. Leave the prop out for no caption."
+                "description": "Text shown under the image, such as a credit or context. Do not repeat the alt text. Leave the prop out for no caption. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
             },
             "aspect": {
                 "type": "string",

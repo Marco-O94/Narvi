@@ -48,9 +48,15 @@ class PageWarningsTest extends TestCase
             'nothing' => [[$title(), self::block('core/box', ['anchor' => 'prices']), $link('/services#prices'), $link('/services?a=1#prices'), $link('/about#team'), $link('/about'), $link('/later#x'), $link('https://example.com/#x')], []],
             'a link to an anchor that is not there' => [[$link('/services#prices'), $link('/about#prices'), self::block('core/box', ['anchor' => 'team']), $link('/about#teams')], ['/0/props/href [anchor]', '/1/props/href [anchor]', '/3/props/href [anchor]']],
             'a link in a list' => [[self::block('core/nav', ['label' => 'Main', 'links' => [['label' => 'A', 'href' => '/'], ['label' => 'B', 'href' => '/services#b']]])], ['/0/props/links/1/href [anchor]']],
+            'a link inside a text' => [[self::block('core/text', ['text' => 'See [the prices](/services#prices).']), self::block('core/styled-text', ['text' => '[not a link](/services#prices)'])], ['/0/props/text [anchor]']],
+            'HTML in a text' => [[self::block('core/list', ['items' => ['a < b > c', 'a <br/> b']]), self::block('core/hero', ['title' => '<b>Hello</b>', 'text' => '<strong class="x">Hi</strong>', 'buttonLabel' => 'Go', 'buttonHref' => '/'])], ['/0/props/items/1 [html]', '/1 [html]']],
             'two boxes with one anchor' => [[self::block('core/box', ['anchor' => 'a']), self::block('core/section', [], [self::block('core/box', ['anchor' => 'a'])])], ['/1/children/0/props/anchor [anchor]']],
             'two titles of level 1, one in a composite' => [[$title(), $hero()], ['/1 [heading]', '/1 [anchor]']],
             'a box wider than its grid' => [[$wide('halves', 'three'), $wide('one-two', 'three'), $wide('thirds', 'three'), $wide('halves', 'two'), $wide('halves', 'all')], ['/0/children/1/props/columnSpan [columns]', '/1/children/1/props/columnSpan [columns]']],
+            'tabs with more or fewer children than labels' => [
+                [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
+                ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],
+            ],
         ];
     }
 

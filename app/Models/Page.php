@@ -24,8 +24,9 @@ use stdClass;
 /**
  * A page of the public site.
  *
- * Every writer checks "blocks" with Narvi\Core\Pages\PageValidator and "path" with App\Rules\PagePath, and first
- * compares the revision its change is based on with App\RevisionConflict.
+ * Every writer checks "blocks" with blockViolations() and "path" with App\Rules\PagePath, stores what
+ * Narvi\Core\Pages\PageValidator::inSections() gives, and first compares the revision its change is based on with
+ * App\RevisionConflict.
  *
  * @property int $id
  * @property string $path
@@ -33,6 +34,7 @@ use stdClass;
  * @property string|null $description
  * @property string|null $share_image the address of an image of the media library, for links to the page on social networks
  * @property bool $noindex asks search engines to leave the page out
+ * @property string $layout one of LAYOUTS
  * @property list<stdClass> $blocks
  * @property Carbon|null $published_at null means draft
  * @property int $revision goes up by one with each change
@@ -40,7 +42,7 @@ use stdClass;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['path', 'title', 'description', 'share_image', 'noindex', 'blocks', 'published_at'])]
+#[Fillable(['path', 'title', 'description', 'share_image', 'noindex', 'layout', 'blocks', 'published_at'])]
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
@@ -49,8 +51,11 @@ class Page extends Model
     /** How long a page stays in the trash. */
     public const int TRASH_DAYS = 30;
 
+    /** What is around the blocks: the header and the footer of the site, or nothing. */
+    public const array LAYOUTS = ['template', 'blank'];
+
     /** @var array<string, mixed> */
-    protected $attributes = ['revision' => 1, 'noindex' => false];
+    protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template'];
 
     /**
      * @return array<string, string>
@@ -167,7 +172,7 @@ class Page extends Model
 
     private function summary(): string
     {
-        $changed = array_intersect(['blocks', 'title', 'description', 'share_image', 'noindex', 'path'], array_keys($this->getDirty()));
+        $changed = array_intersect(['blocks', 'title', 'description', 'share_image', 'noindex', 'layout', 'path'], array_keys($this->getDirty()));
 
         return implode(', ', array_filter([
             $changed === [] ? null : str_replace('_', ' ', implode(', ', $changed)).' changed',
@@ -192,6 +197,66 @@ class Page extends Model
      */
     public function publicationViolations(PageValidator $validator): array
     {
+        return [...$this->pathViolations(), ...$validator->check($this->blocks)];
+    }
+
+    /**
+     * Why the page cannot be stored in the state this model has now, such as one of the history: a public page must be one
+     * that can be published, and a draft may be unfinished.
+     *
+     * @return list<Violation> as publicationViolations()
+     */
+    public function stateViolations(PageValidator $validator): array
+    {
+        return $this->published_at !== null
+            ? $this->publicationViolations($validator)
+            : [...$this->pathViolations(), ...$validator->storable($this->blocks)];
+    }
+
+    /**
+     * Why these blocks cannot replace those of the page. To save a public page is to publish it.
+     *
+     * @param  mixed  $blocks  decoded JSON that may not even fit the model
+     * @return list<Violation>
+     */
+    public function blockViolations(mixed $blocks, PageValidator $validator): array
+    {
+        return $this->published_at === null
+            ? $validator->storable($blocks)
+            : $this->withWayOut($validator->check($blocks));
+    }
+
+    /**
+     * Say with the violations in the blocks of a public page that a draft would be saved.
+     *
+     * @param  list<Violation>  $violations
+     * @return list<Violation>
+     */
+    public function withWayOut(array $violations): array
+    {
+        return $this->published_at !== null && array_any($violations, fn (Violation $violation): bool => $violation->file === 'page')
+            ? [...$violations, new Violation('page', '', 'published', 'The page is public, so visitors would see this at once. Fix the violations, or turn the page back into a draft first: a draft can be saved unfinished.')]
+            : $violations;
+    }
+
+    /**
+     * What the page was at a revision, or null when the history does not hold it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function at(int $revision): ?array
+    {
+        $values = Revision::content($this->id, $revision);
+
+        // A state from before the layouts had the header and the footer: without it, restoring that state would keep the layout of today.
+        return $values === null ? null : $values + ['layout' => 'template'];
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function pathViolations(): array
+    {
         $violations = [];
 
         foreach (Validator::make(
@@ -202,6 +267,6 @@ class Page extends Model
             $violations[] = new Violation('page', '', 'path', $message.($this->trashed() ? ' Move what uses it, then restore the page.' : ' Save the page at another path.'), $this->path);
         }
 
-        return [...$violations, ...$validator->check($this->blocks)];
+        return $violations;
     }
 }

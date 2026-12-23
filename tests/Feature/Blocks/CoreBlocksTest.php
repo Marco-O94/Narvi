@@ -20,8 +20,9 @@ class CoreBlocksTest extends TestCase
 
         $this->assertSame(
             [
-                'badge', 'box', 'button', 'call-to-action', 'card', 'columns', 'divider', 'faq', 'feature-grid', 'grid', 'heading', 'hero',
-                'hero-with-image', 'image', 'list', 'nav', 'quote', 'section', 'stack', 'styled-text', 'text', 'video',
+                'badge', 'box', 'button', 'call-to-action', 'card', 'carousel', 'columns', 'countdown', 'divider', 'faq', 'feature-grid', 'gallery',
+                'grid', 'heading', 'hero', 'hero-with-image', 'icon', 'image', 'list', 'map', 'nav', 'quote', 'section', 'spacer', 'stack',
+                'styled-text', 'tabs', 'text', 'video',
             ],
             // The others are copies of the blocks of modules.
             array_map(basename(...), array_values(array_filter($report->blocks, fn (string $block): bool => str_starts_with($block, 'blocks/core/')))),
@@ -42,6 +43,25 @@ class CoreBlocksTest extends TestCase
     }
 
     /** Designs that no shipped block has, made of the layout blocks: an agent can add them to a running site. */
+    public function test_a_link_with_a_space_of_unicode_is_refused_because_the_page_would_not_show_it(): void
+    {
+        $registry = app(BlockRegistry::class);
+        $isAccepted = fn (string $type, string $href): bool => $registry->check(
+            (object) ['type' => $type, 'version' => 1, 'props' => (object) ['href' => $href, ...$type === 'core/button' ? ['label' => 'Go'] : ['text' => 'Go']], 'children' => []],
+            'page',
+            '',
+        ) === [];
+
+        foreach (['core/button', 'core/styled-text'] as $type) {
+            $this->assertTrue($isAccepted($type, '/listino-2027'), $type);
+
+            foreach (["\u{00A0}", "\u{2028}", "\u{3000}", "\u{FEFF}"] as $space) {
+                $this->assertFalse($isAccepted($type, "/listino{$space}2027"), $type.' '.bin2hex($space));
+                $this->assertFalse($isAccepted($type, "https://example.com/{$space}y"), $type.' '.bin2hex($space));
+            }
+        }
+    }
+
     public function test_designs_made_of_the_layout_blocks_can_be_installed(): void
     {
         $designs = [];
@@ -69,5 +89,32 @@ class CoreBlocksTest extends TestCase
         $video = (object) ['id' => 'a', 'type' => 'core/video', 'version' => 1, 'props' => (object) ['provider' => 'youtube', 'videoId' => $id, 'title' => 'x'], 'children' => []];
 
         $this->assertSame($accepted, app(BlockRegistry::class)->check($video, 'page', '') === []);
+    }
+
+    /** Without the offset each visitor would count to a different moment. */
+    #[TestWith(['2027-06-12T18:00:00+02:00', true])]
+    #[TestWith(['2027-06-12T18:00:00Z', true])]
+    #[TestWith(['2027-06-12T18:00:00', false])]
+    #[TestWith(['2027-06-31T18:00:00Z', false])]
+    #[TestWith(['2027-06-12T18:00:60Z', false])]
+    #[TestWith(['2027-06-12', false])]
+    public function test_a_countdown_takes_only_a_moment_with_its_offset(string $date, bool $accepted): void
+    {
+        $countdown = (object) ['id' => 'a', 'type' => 'core/countdown', 'version' => 1, 'props' => (object) ['date' => $date, 'endedText' => 'x'], 'children' => []];
+
+        $this->assertSame($accepted, app(BlockRegistry::class)->check($countdown, 'page', '') === []);
+    }
+
+    /** The component writes the coordinates into the address of the map. */
+    #[TestWith([44.49381, 11.34325, true])]
+    #[TestWith([-85, 180, true])]
+    #[TestWith([90, 0, false])]
+    #[TestWith([0, 181, false])]
+    #[TestWith(['44.5', 0, false])]
+    public function test_a_map_takes_only_coordinates(mixed $latitude, mixed $longitude, bool $accepted): void
+    {
+        $map = (object) ['id' => 'a', 'type' => 'core/map', 'version' => 1, 'props' => (object) ['title' => 'x', 'address' => 'x', 'latitude' => $latitude, 'longitude' => $longitude], 'children' => []];
+
+        $this->assertSame($accepted, app(BlockRegistry::class)->check($map, 'page', '') === []);
     }
 }

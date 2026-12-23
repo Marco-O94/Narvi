@@ -108,10 +108,11 @@ final class Installer
      * @param  array<string, array<string, string>>  $blocks  by type, the content of block.json and fixtures.json
      * @param  array<string, mixed>  $pending  lists of blocks that the same change stores, by owner as in $stored. They are checked with the new blocks, in place of what that owner has now
      * @param  (Closure(BlockRegistry): list<Violation>)|null  $commit  stores them, with the blocks there are now. Called under the lock, after every check and before any file moves. Violations or an exception stop the change. Not called on a dry run
-     * @param  (Closure(BlockRegistry): void)|null  $inspect  given the blocks as they will be, once every check has passed, also on a dry run
+     * @param  (Closure(BlockRegistry): list<Violation>)|null  $inspect  given the blocks as they will be, once every check has passed, also on a dry run. Violations stop the change
+     * @param  list<string>  $drafts  the owners in $pending whose blocks nobody sees yet, so they may be unfinished
      * @return list<Violation> with <type>/<file>, or the owner of the stored blocks, as the file
      */
-    public function install(array $blocks, bool $dryRun = false, array $pending = [], ?Closure $commit = null, ?Closure $inspect = null): array
+    public function install(array $blocks, bool $dryRun = false, array $pending = [], ?Closure $commit = null, ?Closure $inspect = null, array $drafts = []): array
     {
         $violations = [];
 
@@ -128,7 +129,7 @@ final class Installer
             return $violations;
         }
 
-        return $this->locked(function (string $staging) use ($blocks, $dryRun, $pending, $commit, $inspect): array {
+        return $this->locked(function (string $staging) use ($blocks, $dryRun, $pending, $commit, $inspect, $drafts): array {
             foreach ($blocks as $type => $contents) {
                 $this->files->makeDirectory("$staging/$type", recursive: true);
 
@@ -147,8 +148,8 @@ final class Installer
                 $future = new BlockRegistry([...$current->blocks, ...$staged]);
                 $after = new PageValidator($future);
 
-                foreach ($pending as $nodes) {
-                    array_push($violations, ...$after->check($nodes));
+                foreach ($pending as $owner => $nodes) {
+                    array_push($violations, ...in_array($owner, $drafts, true) ? $after->storable($nodes) : $after->check($nodes));
                 }
 
                 if ($violations === [] && array_intersect_key($staged, $current->blocks) !== []) {
@@ -156,7 +157,7 @@ final class Installer
                 }
 
                 if ($violations === [] && $inspect !== null) {
-                    $inspect($future);
+                    $violations = $inspect($future);
                 }
             }
 

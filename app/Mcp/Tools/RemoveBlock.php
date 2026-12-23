@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Blocks\Installer;
 
 #[Name('remove_block')]
-#[Description('Remove a block with source "installed" for good. Refused while a stored page, drafts included, the header or footer of the site, or another installed block uses it: the violations say where. A block with source "shipped" cannot be removed here. To be able to put it back, read it with get_block first.')]
+#[Description('Remove for good a block that was added to the site. Only one with source "installed" can be removed. Refused while a stored page, drafts included, the header or footer of the site, or another installed block uses it: the violations say where. A block with source "shipped" stays. To be able to put it back, read it with get_block first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

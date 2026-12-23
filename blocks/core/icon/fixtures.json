@@ -1,0 +1,56 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "name": "truck",
+            "size": "lg",
+            "background": "soft"
+        }
+    },
+    {
+        "name": "only-required",
+        "props": {
+            "name": "check"
+        }
+    },
+    {
+        "name": "solid",
+        "props": {
+            "name": "shield-check",
+            "size": "md",
+            "tone": "highlight",
+            "background": "solid",
+            "align": "center"
+        }
+    },
+    {
+        "name": "solid-default",
+        "props": {
+            "name": "heart",
+            "size": "lg",
+            "tone": "default",
+            "background": "solid",
+            "align": "end",
+            "label": "Our favourite"
+        }
+    },
+    {
+        "name": "solid-muted",
+        "props": {
+            "name": "clock",
+            "size": "sm",
+            "tone": "muted",
+            "background": "solid",
+            "align": "start"
+        }
+    },
+    {
+        "name": "muted",
+        "props": {
+            "name": "leaf",
+            "tone": "muted",
+            "background": "none",
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+    }
+]

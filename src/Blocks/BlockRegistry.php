@@ -177,6 +177,7 @@ final readonly class BlockRegistry
             'description' => $block->description,
             'props' => $block->props,
             'children' => $block->children,
+            'tree' => $block->tree,
         ], array_values($this->blocks));
     }
 
@@ -215,13 +216,18 @@ final readonly class BlockRegistry
         }
 
         $block = $this->blocks[$node->type] ?? null;
+        // A draft may keep a block that is not installed, so what is inside that one is counted too.
+        $violations = $block === null
+            ? [new Violation($file, $path.'/type', 'reference', 'No block of this type is installed.', $node->type)]
+            : $this->schemas->check($node->props, $block->props, $file, $path.'/props');
 
-        if ($block === null) {
-            return [new Violation($file, $path.'/type', 'reference', 'No block of this type is installed.', $node->type)];
+        // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
+        if ($block !== null && $node->version != $block->version) {
+            $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
         }
 
-        // Only primitives stay once expanded, so only their props reach the browser.
-        if ($block->tree === null && ($bytes -= strlen((string) json_encode($node->props))) < 0) {
+        // Only primitives reach the browser, so a composite counts as what it becomes, unless something is wrong and it is not expanded.
+        if (($block?->tree === null || $violations !== [] || $node->children !== []) && ($bytes -= strlen((string) json_encode($node->props))) < 0) {
             $stopped = true;
 
             return [new Violation($file, $path, 'size', sprintf(
@@ -230,15 +236,8 @@ final readonly class BlockRegistry
             ))];
         }
 
-        $violations = $this->schemas->check($node->props, $block->props, $file, $path.'/props');
-
-        // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
-        if ($node->version != $block->version) {
-            $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
-        }
-
         foreach ($node->children as $index => $child) {
-            if (! in_array('*', $block->children, true) && ! in_array($child->type, $block->children, true)) {
+            if ($block !== null && ! in_array('*', $block->children, true) && ! in_array($child->type, $block->children, true)) {
                 $violations[] = new Violation(
                     $file,
                     "$path/children/$index/type",
@@ -252,7 +251,7 @@ final readonly class BlockRegistry
         }
 
         // A composite is only as valid as the tree these props turn it into.
-        if ($block->tree !== null && $violations === []) {
+        if ($block?->tree !== null && $violations === []) {
             foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
                 $violations[] = new Violation($file, $path, $inner->rule, "Once \"$block->type\" is expanded, at $inner->path: $inner->message", $inner->found);
             }

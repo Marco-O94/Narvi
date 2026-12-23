@@ -1,0 +1,932 @@
+[
+    {
+        "name": "nothing",
+        "input": "",
+        "tokens": [],
+        "plain": "",
+        "valid": true
+    },
+    {
+        "name": "a text without markers",
+        "input": "Just a text.",
+        "tokens": ["Just a text."],
+        "plain": "Just a text.",
+        "valid": true
+    },
+    {
+        "name": "bold",
+        "input": "a **b c** d",
+        "tokens": [
+            "a ",
+            {
+                "bold": ["b c"]
+            },
+            " d"
+        ],
+        "plain": "a b c d",
+        "valid": true
+    },
+    {
+        "name": "italic",
+        "input": "a *b c* d",
+        "tokens": [
+            "a ",
+            {
+                "italic": ["b c"]
+            },
+            " d"
+        ],
+        "plain": "a b c d",
+        "valid": true
+    },
+    {
+        "name": "a link",
+        "input": "See [our work](/work).",
+        "tokens": [
+            "See ",
+            {
+                "link": ["our work"],
+                "href": "/work"
+            },
+            "."
+        ],
+        "plain": "See our work.",
+        "valid": true
+    },
+    {
+        "name": "bold and italic at once",
+        "input": "***both***",
+        "tokens": [
+            {
+                "bold": [
+                    {
+                        "italic": ["both"]
+                    }
+                ]
+            }
+        ],
+        "plain": "both",
+        "valid": true
+    },
+    {
+        "name": "italic inside bold",
+        "input": "**a *b* c**",
+        "tokens": [
+            {
+                "bold": [
+                    "a ",
+                    {
+                        "italic": ["b"]
+                    },
+                    " c"
+                ]
+            }
+        ],
+        "plain": "a b c",
+        "valid": true
+    },
+    {
+        "name": "bold inside italic",
+        "input": "*a **b** c*",
+        "tokens": [
+            {
+                "italic": [
+                    "a ",
+                    {
+                        "bold": ["b"]
+                    },
+                    " c"
+                ]
+            }
+        ],
+        "plain": "a b c",
+        "valid": true
+    },
+    {
+        "name": "italic ends first of three stars",
+        "input": "***a* b**",
+        "tokens": [
+            {
+                "bold": [
+                    {
+                        "italic": ["a"]
+                    },
+                    " b"
+                ]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "bold ends first of three stars",
+        "input": "***a** b*",
+        "tokens": [
+            {
+                "italic": [
+                    {
+                        "bold": ["a"]
+                    },
+                    " b"
+                ]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "three stars end both, italic inside",
+        "input": "**a *b***",
+        "tokens": [
+            {
+                "bold": [
+                    "a ",
+                    {
+                        "italic": ["b"]
+                    }
+                ]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "three stars end both, bold inside",
+        "input": "*a **b***",
+        "tokens": [
+            {
+                "italic": [
+                    "a ",
+                    {
+                        "bold": ["b"]
+                    }
+                ]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "three stars end one and start the other",
+        "input": "*a***b**",
+        "tokens": [
+            {
+                "italic": ["a"]
+            },
+            {
+                "bold": ["b"]
+            }
+        ],
+        "plain": "ab",
+        "valid": true
+    },
+    {
+        "name": "markers inside a word",
+        "input": "un**believ**able",
+        "tokens": [
+            "un",
+            {
+                "bold": ["believ"]
+            },
+            "able"
+        ],
+        "plain": "unbelievable",
+        "valid": true
+    },
+    {
+        "name": "two in a row",
+        "input": "*a* *b*",
+        "tokens": [
+            {
+                "italic": ["a"]
+            },
+            " ",
+            {
+                "italic": ["b"]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "bold inside a link",
+        "input": "[a **b**](/x)",
+        "tokens": [
+            {
+                "link": [
+                    "a ",
+                    {
+                        "bold": ["b"]
+                    }
+                ],
+                "href": "/x"
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "a link inside bold",
+        "input": "**see [this](/x) now**",
+        "tokens": [
+            {
+                "bold": [
+                    "see ",
+                    {
+                        "link": ["this"],
+                        "href": "/x"
+                    },
+                    " now"
+                ]
+            }
+        ],
+        "plain": "see this now",
+        "valid": true
+    },
+    {
+        "name": "a link inside italic at both ends",
+        "input": "*[this](/x)*",
+        "tokens": [
+            {
+                "italic": [
+                    {
+                        "link": ["this"],
+                        "href": "/x"
+                    }
+                ]
+            }
+        ],
+        "plain": "this",
+        "valid": true
+    },
+    {
+        "name": "a pair does not cross the edge of a link",
+        "input": "*a [b* c](/x)",
+        "tokens": [
+            "*a ",
+            {
+                "link": ["b* c"],
+                "href": "/x"
+            }
+        ],
+        "plain": "*a b* c",
+        "valid": true
+    },
+    {
+        "name": "stars with spaces around them",
+        "input": "5 * 3 * 2",
+        "tokens": ["5 * 3 * 2"],
+        "plain": "5 * 3 * 2",
+        "valid": true
+    },
+    {
+        "name": "a star before a space does not start",
+        "input": "* a*",
+        "tokens": ["* a*"],
+        "plain": "* a*",
+        "valid": true
+    },
+    {
+        "name": "a star after a space does not end",
+        "input": "*a *",
+        "tokens": ["*a *"],
+        "plain": "*a *",
+        "valid": true
+    },
+    {
+        "name": "a star without its pair",
+        "input": "a *b",
+        "tokens": ["a *b"],
+        "plain": "a *b",
+        "valid": true
+    },
+    {
+        "name": "bold without its pair",
+        "input": "a **b",
+        "tokens": ["a **b"],
+        "plain": "a **b",
+        "valid": true
+    },
+    {
+        "name": "two stars do not end one",
+        "input": "*a**",
+        "tokens": ["*a**"],
+        "plain": "*a**",
+        "valid": true
+    },
+    {
+        "name": "one star does not end two",
+        "input": "**a*",
+        "tokens": ["**a*"],
+        "plain": "**a*",
+        "valid": true
+    },
+    {
+        "name": "the last star started counts",
+        "input": "*a *b*",
+        "tokens": [
+            "*a ",
+            {
+                "italic": ["b"]
+            }
+        ],
+        "plain": "*a b",
+        "valid": true
+    },
+    {
+        "name": "an unpaired star inside bold",
+        "input": "**a *b**",
+        "tokens": [
+            {
+                "bold": ["a *b"]
+            }
+        ],
+        "plain": "a *b",
+        "valid": true
+    },
+    {
+        "name": "four stars are not a marker",
+        "input": "****a****",
+        "tokens": ["****a****"],
+        "plain": "****a****",
+        "valid": true
+    },
+    {
+        "name": "a rule of stars",
+        "input": "*****",
+        "tokens": ["*****"],
+        "plain": "*****",
+        "valid": true
+    },
+    {
+        "name": "a pair does not cross a blank line",
+        "input": "**a\n\nb**",
+        "tokens": ["**a\n\nb**"],
+        "plain": "**a\n\nb**",
+        "valid": true
+    },
+    {
+        "name": "a blank line can hold spaces",
+        "input": "*a\n \t\nb*",
+        "tokens": ["*a\n \t\nb*"],
+        "plain": "*a\n \t\nb*",
+        "valid": true
+    },
+    {
+        "name": "a link does not cross a blank line",
+        "input": "[a\n\nb](/x)",
+        "tokens": ["[a\n\nb](/x)"],
+        "plain": "[a\n\nb](/x)",
+        "valid": true
+    },
+    {
+        "name": "each paragraph has its pairs",
+        "input": "*a*\n\n**b**",
+        "tokens": [
+            {
+                "italic": ["a"]
+            },
+            "\n\n",
+            {
+                "bold": ["b"]
+            }
+        ],
+        "plain": "a\n\nb",
+        "valid": true
+    },
+    {
+        "name": "a pair crosses a single line break",
+        "input": "**a\nb**",
+        "tokens": [
+            {
+                "bold": ["a\nb"]
+            }
+        ],
+        "plain": "a\nb",
+        "valid": true
+    },
+    {
+        "name": "escaped stars",
+        "input": "\\*a\\* \\**b*",
+        "tokens": [
+            "*a* *",
+            {
+                "italic": ["b"]
+            }
+        ],
+        "plain": "*a* *b",
+        "valid": true
+    },
+    {
+        "name": "an escaped bracket",
+        "input": "\\[a](javascript:x)",
+        "tokens": ["[a](javascript:x)"],
+        "plain": "[a](javascript:x)",
+        "valid": true
+    },
+    {
+        "name": "an escaped parenthesis",
+        "input": "[a]\\(foo)",
+        "tokens": ["[a](foo)"],
+        "plain": "[a](foo)",
+        "valid": true
+    },
+    {
+        "name": "an escaped backslash",
+        "input": "\\\\*a*",
+        "tokens": [
+            "\\",
+            {
+                "italic": ["a"]
+            }
+        ],
+        "plain": "\\a",
+        "valid": true
+    },
+    {
+        "name": "a backslash before anything else",
+        "input": "C:\\new \\d and \\",
+        "tokens": ["C:\\new \\d and \\"],
+        "plain": "C:\\new \\d and \\",
+        "valid": true
+    },
+    {
+        "name": "an escaped bracket in the text of a link",
+        "input": "[a \\] b](/x)",
+        "tokens": [
+            {
+                "link": ["a ] b"],
+                "href": "/x"
+            }
+        ],
+        "plain": "a ] b",
+        "valid": true
+    },
+    {
+        "name": "brackets in the text of a link",
+        "input": "[a [1] b](/x)",
+        "tokens": [
+            {
+                "link": ["a [1] b"],
+                "href": "/x"
+            }
+        ],
+        "plain": "a [1] b",
+        "valid": true
+    },
+    {
+        "name": "a link inside a link",
+        "input": "[a [b](/x) c](/y)",
+        "tokens": [
+            "[a ",
+            {
+                "link": ["b"],
+                "href": "/x"
+            },
+            " c](/y)"
+        ],
+        "plain": "[a b c](/y)",
+        "valid": true
+    },
+    {
+        "name": "brackets alone",
+        "input": "a [b] (c) [d",
+        "tokens": ["a [b] (c) [d"],
+        "plain": "a [b] (c) [d",
+        "valid": true
+    },
+    {
+        "name": "an address that does not end",
+        "input": "[a](/x",
+        "tokens": ["[a](/x"],
+        "plain": "[a](/x",
+        "valid": true
+    },
+    {
+        "name": "a link without a text",
+        "input": "[](/x) [ ](/x)",
+        "tokens": ["[](/x) [ ](/x)"],
+        "plain": "[](/x) [ ](/x)",
+        "valid": true
+    },
+    {
+        "name": "two links",
+        "input": "[a](/x)[b](/y)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x"
+            },
+            {
+                "link": ["b"],
+                "href": "/y"
+            }
+        ],
+        "plain": "ab",
+        "valid": true
+    },
+    {
+        "name": "HTML is text",
+        "input": "<b>a</b> <script>alert(1)</script> a < b &amp;",
+        "tokens": ["<b>a</b> <script>alert(1)</script> a < b &amp;"],
+        "plain": "<b>a</b> <script>alert(1)</script> a < b &amp;",
+        "valid": true
+    },
+    {
+        "name": "underscores and other Markdown",
+        "input": "_a_ __b__ `c` # d\n- e ~~f~~",
+        "tokens": ["_a_ __b__ `c` # d\n- e ~~f~~"],
+        "plain": "_a_ __b__ `c` # d\n- e ~~f~~",
+        "valid": true
+    },
+    {
+        "name": "an image is a link after an exclamation mark",
+        "input": "![a](/x)",
+        "tokens": [
+            "!",
+            {
+                "link": ["a"],
+                "href": "/x"
+            }
+        ],
+        "plain": "!a",
+        "valid": true
+    },
+    {
+        "name": "letters outside ASCII",
+        "input": "**è** [日本](/x) 👋 *ñ*",
+        "tokens": [
+            {
+                "bold": ["è"]
+            },
+            " ",
+            {
+                "link": ["日本"],
+                "href": "/x"
+            },
+            " 👋 ",
+            {
+                "italic": ["ñ"]
+            }
+        ],
+        "plain": "è 日本 👋 ñ",
+        "valid": true
+    },
+    {
+        "name": "a star after a space that is not ASCII",
+        "input": "a* b*",
+        "tokens": [
+            "a",
+            {
+                "italic": [" b"]
+            }
+        ],
+        "plain": "a b",
+        "valid": true
+    },
+    {
+        "name": "a web address is accepted",
+        "input": "[a](https://example.com/a?b=c#d)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "https://example.com/a?b=c#d"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "the home page is accepted",
+        "input": "[a](/)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "an anchor of a page is accepted",
+        "input": "[a](/about#team)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/about#team"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "an email address is accepted",
+        "input": "[a](mailto:info@example.com)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "mailto:info@example.com"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "a phone number is accepted",
+        "input": "[a](tel:+441234567890)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "tel:+441234567890"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "escaped parentheses is accepted",
+        "input": "[a](/a_%28b%29)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/a_%28b%29"
+            }
+        ],
+        "plain": "a",
+        "valid": true
+    },
+    {
+        "name": "a script is refused",
+        "input": "[a](javascript:alert)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "javascript:alert"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a script in capitals is refused",
+        "input": "[a](JaVaScRiPt:alert)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "JaVaScRiPt:alert"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "an encoded scheme is refused",
+        "input": "[a](javascript&#58;alert)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "javascript&#58;alert"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a percent encoded scheme is refused",
+        "input": "[a](java%0ascript:alert)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "java%0ascript:alert"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "another site without a scheme is refused",
+        "input": "[a](//example.com)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "//example.com"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a backslash after the slash is refused",
+        "input": "[a](/\\example.com)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/\\example.com"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "data is refused",
+        "input": "[a](data:text/html,x)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "data:text/html,x"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "http is refused",
+        "input": "[a](http://example.com)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "http://example.com"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "an anchor alone is refused",
+        "input": "[a](#team)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "#team"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a relative path is refused",
+        "input": "[a](foo)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "foo"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "nothing is refused",
+        "input": "[a]()",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": ""
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a space is refused",
+        "input": "[a](see below)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "see below"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a space before is refused",
+        "input": "[a](  /x)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "  /x"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a line break is refused",
+        "input": "[a](/a\nb)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/a\nb"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "an opening parenthesis is refused",
+        "input": "[a](/a_(b)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/a_(b"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "https without a site is refused",
+        "input": "[a](https:///x)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "https:///x"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "email with more than an address is refused",
+        "input": "[a](mailto:a@b.c?subject=x)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "mailto:a@b.c?subject=x"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a no-break space in an address is refused",
+        "input": "[a](/x\u00a02027)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x\u00a02027"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a line separator in an address is refused",
+        "input": "[a](/x\u20282027)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x\u20282027"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "an ideographic space in an address is refused",
+        "input": "[a](/x\u30002027)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x\u30002027"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "a byte order mark in an address is refused",
+        "input": "[a](/x\ufeff2027)",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x\ufeff2027"
+            }
+        ],
+        "plain": "a",
+        "valid": false
+    },
+    {
+        "name": "one bad link among good ones",
+        "input": "[a](/x) **[b](foo)**",
+        "tokens": [
+            {
+                "link": ["a"],
+                "href": "/x"
+            },
+            " ",
+            {
+                "bold": [
+                    {
+                        "link": ["b"],
+                        "href": "foo"
+                    }
+                ]
+            }
+        ],
+        "plain": "a b",
+        "valid": false
+    }
+]

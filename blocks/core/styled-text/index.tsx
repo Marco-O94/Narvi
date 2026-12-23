@@ -1,3 +1,4 @@
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
 
@@ -80,10 +81,12 @@ export default function StyledText({
                     }
                     className={`inline-flex min-h-11 max-w-full items-center rounded-sm underline-offset-4 hover:underline hover:decoration-2 focus-visible:outline-2 focus-visible:outline-current ${family === 'body' ? 'underline decoration-1' : ''}`}
                 >
-                    <span className="min-w-0 wrap-break-word">{text}</span>
+                    <span className="min-w-0 wrap-break-word">
+                        <BlockText at="text" value={text} />
+                    </span>
                 </a>
             ) : (
-                text
+                <BlockText at="text" value={text} />
             )}
         </Tag>
     );

@@ -1,0 +1,231 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "A chair before it is painted"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Shelves made of oak"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The team around a table"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Tools on the wall"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The front of the shop"
+                }
+            ],
+            "aspect": "landscape",
+            "rounded": "md",
+            "enlarge": true
+        }
+    },
+    {
+        "name": "only-required",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light"
+                }
+            ]
+        }
+    },
+    {
+        "name": "captions-in-two-columns",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light",
+                    "caption": "Every day starts at **seven**."
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "",
+                    "caption": "The same oak, *two years* later. [See the works](/works)"
+                }
+            ],
+            "columns": "two",
+            "aspect": "natural",
+            "gap": "lg",
+            "rounded": "none",
+            "enlarge": true,
+            "enlargeLabel": "Ingrandisci",
+            "previousLabel": "Precedente",
+            "nextLabel": "Successiva",
+            "closeLabel": "Chiudi"
+        }
+    },
+    {
+        "name": "portraits",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "A chair before it is painted"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Shelves made of oak"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The team around a table"
+                }
+            ],
+            "columns": "four",
+            "aspect": "portrait",
+            "gap": "sm",
+            "rounded": "full"
+        }
+    },
+    {
+        "name": "fullest",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 1",
+                    "caption": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 2"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 3"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 4"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 5"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 6"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 7"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 8"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 9"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 10"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 11"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 12"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 13"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 14"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 15"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 16"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 17"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 18"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 19"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 20"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 21"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 22"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 23"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Work 24"
+                }
+            ],
+            "columns": "four",
+            "aspect": "square",
+            "gap": "none",
+            "enlarge": true
+        }
+    },
+    {
+        "name": "portrait-frames",
+        "props": {
+            "images": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "A chair before it is painted"
+                },
+                {
+                    "src": "/images/example.svg",
+                    "alt": "Shelves made of oak"
+                }
+            ],
+            "columns": "three",
+            "aspect": "portrait",
+            "gap": "md",
+            "enlarge": false
+        }
+    }
+]

@@ -115,5 +115,16 @@
                 }
             ]
         }
+    },
+    {
+        "name": "formatted",
+        "props": {
+            "items": [
+                {
+                    "question": "Can I choose the wood?",
+                    "answer": "Yes: **oak, walnut or ash**. See [the samples](/samples)."
+                }
+            ]
+        }
     }
 ]

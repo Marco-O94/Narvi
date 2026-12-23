@@ -2,6 +2,7 @@
 
 namespace Narvi\Core\Pages;
 
+use Closure;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
@@ -10,6 +11,8 @@ use stdClass;
 /**
  * The single gate for page content: whoever writes the blocks of a page, or of the header or footer of the site,
  * checks them here first.
+ *
+ * check() says whether visitors can see them. A draft may be unfinished, so it only has to pass storable().
  */
 final readonly class PageValidator
 {
@@ -25,6 +28,40 @@ final readonly class PageValidator
      * @return list<Violation> with "page" as the file, and JSON Pointers into the list of blocks
      */
     public function check(mixed $blocks): array
+    {
+        return $this->violations($blocks);
+    }
+
+    /**
+     * Check what the database and the editor need to open the blocks of a draft again: their shape, their ids and the limits
+     * on size. What is missing or wrong in their props is for check(), before visitors see them.
+     *
+     * @param  mixed  $blocks  as in check()
+     * @return list<Violation> as in check()
+     */
+    public function storable(mixed $blocks): array
+    {
+        return $this->violations($blocks, ofBlocks: fn (Violation $violation): bool => $violation->rule === 'size');
+    }
+
+    /**
+     * The blocks of a page as they are stored, with a section around those that have none.
+     *
+     * @param  list<stdClass>  $blocks  that passed storable()
+     * @return array{list<stdClass>, list<string>, list<Violation>} the blocks, the ids of the added sections, and what makes the result too big to store
+     */
+    public function inSections(array $blocks): array
+    {
+        [$wrapped, $added] = Sections::wrap($blocks, $this->registry);
+
+        return [$wrapped, $added, $added === [] ? [] : $this->storable($wrapped)];
+    }
+
+    /**
+     * @param  (Closure(Violation): bool)|null  $ofBlocks  which violations of the installed blocks count, by default all
+     * @return list<Violation>
+     */
+    private function violations(mixed $blocks, ?Closure $ofBlocks = null): array
     {
         // Valid JSON that json_encode or PostgreSQL refuses: numbers that overflow, such as 1e999, and "\u0000".
         $json = json_encode($blocks);
@@ -44,10 +81,12 @@ final readonly class PageValidator
         $bytes = BlockRegistry::MAX_BYTES;
 
         foreach ($blocks as $index => $block) {
+            $found = $this->registry->check($block, 'page', "/$index", $budget, $bytes);
+
             array_push(
                 $violations,
                 ...$this->checkIds($block, "/$index", $ids),
-                ...$this->registry->check($block, 'page', "/$index", $budget, $bytes),
+                ...$ofBlocks === null ? $found : array_values(array_filter($found, $ofBlocks)),
             );
         }
 

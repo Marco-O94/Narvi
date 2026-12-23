@@ -1,3 +1,4 @@
+import type { BlockNode } from '@/blocks/render';
 import { initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 
@@ -19,6 +20,8 @@ export type BlockType = {
     description: string;
     props: PropSchema;
     children: string[];
+    /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for a primitive. */
+    tree?: BlockNode | null;
 };
 
 /** Messages of one block, by JSON Pointer inside it. "" is the block itself. */
@@ -41,12 +44,43 @@ export function accepted(
         return catalogue;
     }
 
-    const types =
-        catalogue.find(({ type }) => type === parent.type)?.children ?? [];
+    return catalogue.filter(({ type }) =>
+        accepts(typeOf(catalogue, parent.type), type),
+    );
+}
 
-    return types.includes('*')
-        ? catalogue
-        : catalogue.filter(({ type }) => types.includes(type));
+export const typeOf = (
+    catalogue: BlockType[],
+    wanted: string,
+): BlockType | undefined => catalogue.find(({ type }) => type === wanted);
+
+/** Whether a block of a type goes inside one of another type. */
+export const accepts = (parent: BlockType | undefined, type: string) =>
+    parent !== undefined &&
+    (parent.children.includes('*') || parent.children.includes(type));
+
+/** Every block of a list with all that is inside it, in the order of the page. */
+export const walk = (blocks: BlockInstance[]): BlockInstance[] =>
+    blocks.flatMap((block) => [block, ...walk(block.children)]);
+
+/** Where a block is. */
+export type Place = {
+    block: BlockInstance;
+    parent: BlockInstance | undefined;
+    siblings: BlockInstance[];
+    index: number;
+};
+
+export function locate(blocks: BlockInstance[], id: string): Place | undefined {
+    const [parent, block] = [undefined, ...trail(blocks, id)].slice(-2);
+
+    if (!block) {
+        return undefined;
+    }
+
+    const siblings = parent?.children ?? blocks;
+
+    return { block, parent, siblings, index: siblings.indexOf(block) };
 }
 
 /** The block and its ancestors, outermost first. Empty when it is not there. */
@@ -62,24 +96,33 @@ export function trail(blocks: BlockInstance[], id: string): BlockInstance[] {
     return [];
 }
 
-/** Edit the list that holds a block. */
+/** Edit the list that holds a block. Only what holds that list is copied: a block that did not change stays the same object. */
 function editSiblings(
     blocks: BlockInstance[],
     id: string,
     edit: (siblings: BlockInstance[], index: number) => BlockInstance[],
 ): BlockInstance[] {
-    const index = blocks.findIndex((block) => block.id === id);
+    for (const [index, block] of blocks.entries()) {
+        if (block.id === id) {
+            return edit(blocks, index);
+        }
 
-    return index === -1
-        ? blocks.map((block) => ({
-              ...block,
-              children: editSiblings(block.children, id, edit),
-          }))
-        : edit(blocks, index);
+        const children = editSiblings(block.children, id, edit);
+
+        if (children !== block.children) {
+            return blocks.with(index, { ...block, children });
+        }
+    }
+
+    return blocks;
 }
 
-export const replace = (blocks: BlockInstance[], block: BlockInstance) =>
-    editSiblings(blocks, block.id, (list, index) => list.with(index, block));
+export const replace = (
+    blocks: BlockInstance[],
+    block: BlockInstance,
+    /** The one that it takes the place of, when that is another one. */
+    id = block.id,
+) => editSiblings(blocks, id, (list, index) => list.with(index, block));
 
 export const remove = (blocks: BlockInstance[], id: string) =>
     editSiblings(blocks, id, (list, index) => list.toSpliced(index, 1));
@@ -107,6 +150,22 @@ export const insertAfter = (
         list.toSpliced(index + 1, 0, block),
     );
 
+/** Put a block at a position of a parent, or of the page. */
+export const insertAt = (
+    blocks: BlockInstance[],
+    parentId: string | undefined,
+    index: number,
+    block: BlockInstance,
+) =>
+    parentId === undefined
+        ? blocks.toSpliced(index, 0, block)
+        : editSiblings(blocks, parentId, (list, at) =>
+              list.with(at, {
+                  ...list[at],
+                  children: list[at].children.toSpliced(index, 0, block),
+              }),
+          );
+
 /** Swap a block with the one before (-1) or after (1) it. */
 export const move = (blocks: BlockInstance[], id: string, offset: -1 | 1) =>
     editSiblings(blocks, id, (list, index) =>
@@ -114,6 +173,55 @@ export const move = (blocks: BlockInstance[], id: string, offset: -1 | 1) =>
             .with(index, list[index + offset])
             .with(index + offset, list[index]),
     );
+
+export type Moves = Record<
+    'up' | 'down' | 'into' | 'out',
+    BlockInstance[] | undefined
+>;
+
+/** The blocks after each move that a block can make. Undefined for one that is not possible. */
+export function moves(
+    blocks: BlockInstance[],
+    id: string,
+    catalogue: BlockType[],
+): Moves {
+    const place = locate(blocks, id);
+
+    if (!place) {
+        return {
+            up: undefined,
+            down: undefined,
+            into: undefined,
+            out: undefined,
+        };
+    }
+
+    const { block, parent, siblings, index } = place;
+    const previous = index > 0 ? siblings[index - 1] : undefined;
+    const grandparent = trail(blocks, id).at(-3);
+    const fits = (target: BlockInstance | undefined) =>
+        accepted(catalogue, target).some(({ type }) => type === block.type);
+
+    return {
+        up: previous && move(blocks, id, -1),
+        down: index < siblings.length - 1 ? move(blocks, id, 1) : undefined,
+        into:
+            previous && fits(previous)
+                ? append(remove(blocks, id), previous.id, block)
+                : undefined,
+        out:
+            parent && fits(grandparent)
+                ? insertAfter(remove(blocks, id), parent.id, block)
+                : undefined,
+    };
+}
+
+/** A copy of a block with new ids, for it and for all that is inside it. */
+export const copyOf = (block: BlockInstance): BlockInstance => ({
+    ...block,
+    id: crypto.randomUUID(),
+    children: block.children.map(copyOf),
+});
 
 /**
  * Turn the server's errors, keyed by position ("blocks/0/children/1/props/level"), into errors by block id,

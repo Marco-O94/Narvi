@@ -14,9 +14,10 @@
         "properties": {
             "text": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 1000,
-                "description": "The words, exactly as they were said or written, as plain text without quotation marks around them. One to three sentences read best."
+                "description": "The words, exactly as they were said or written, without quotation marks around them. One to three sentences read best. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
             },
             "author": {
                 "type": "string",

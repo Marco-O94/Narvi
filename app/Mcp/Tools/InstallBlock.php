@@ -18,7 +18,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('install_block')]
-#[Description('Install a composite block, or replace one with source "installed": a JSON tree of blocks that are already installed, usable in pages at once, without a build. Only kind "composite" is accepted, outside the "core" namespace and those of the modules, and a block with source "shipped" cannot be replaced. Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
+#[Description('Add a block made of other blocks, or replace one that was added. It is a composite block: a JSON tree of blocks that are already installed, usable in pages at once, without a build. Only kind "composite" is accepted, outside the "core" namespace and those of the modules, and only a block with source "installed" can be replaced, never one with source "shipped". Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

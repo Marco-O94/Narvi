@@ -192,7 +192,7 @@ abstract class NarviTool extends Tool
     }
 
     /**
-     * @return array{id: int|null, path: string, title: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
+     * @return array{id: int|null, path: string, title: string, layout: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
      */
     protected function summary(Page $page): array
     {
@@ -201,6 +201,7 @@ abstract class NarviTool extends Tool
             'id' => $page->getKey(),
             'path' => $page->path,
             'title' => $page->title,
+            'layout' => $page->layout,
             'status' => $page->published_at === null ? 'draft' : 'published',
             'revision' => $page->getKey() === null ? null : $page->revision,
             'updated_at' => $page->updated_at?->toIso8601String(),

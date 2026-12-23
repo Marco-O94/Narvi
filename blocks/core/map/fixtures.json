@@ -1,0 +1,66 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "title": "Our workshop in Bologna",
+            "address": "Piazza Maggiore 6, 40124 Bologna, Italy",
+            "latitude": 44.49381,
+            "longitude": 11.34325,
+            "aspect": "wide"
+        }
+    },
+    {
+        "name": "only-required",
+        "props": {
+            "title": "Our workshop in Bologna",
+            "address": "Piazza Maggiore 6, 40124 Bologna, Italy",
+            "latitude": 44.49381,
+            "longitude": 11.34325
+        }
+    },
+    {
+        "name": "square-area",
+        "props": {
+            "title": "Our workshop in Bologna",
+            "address": "Piazza Maggiore 6, 40124 Bologna, Italy",
+            "latitude": 44.49381,
+            "longitude": 11.34325,
+            "zoom": "area",
+            "aspect": "square",
+            "buttonLabel": "Mostra la mappa",
+            "linkLabel": "Apri in OpenStreetMap"
+        }
+    },
+    {
+        "name": "south-west-city",
+        "props": {
+            "title": "Buenos Aires",
+            "address": "Plaza de Mayo, Buenos Aires",
+            "latitude": -34.60837,
+            "longitude": -58.37217,
+            "zoom": "city",
+            "aspect": "landscape"
+        }
+    },
+    {
+        "name": "street",
+        "props": {
+            "title": "Our workshop in Bologna",
+            "address": "Piazza Maggiore 6, 40124 Bologna, Italy",
+            "latitude": 85,
+            "longitude": 180,
+            "zoom": "street"
+        }
+    },
+    {
+        "name": "longest",
+        "props": {
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "latitude": -85,
+            "longitude": -180,
+            "buttonLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "linkLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+    }
+]

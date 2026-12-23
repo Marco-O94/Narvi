@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
-import { components } from '@/blocks/components';
+import { publicComponents } from '@/blocks/public-components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
 import { CurrentPageContext } from '@/components/ui/page-link';
@@ -50,7 +50,7 @@ export function Blocks({ blocks }: { blocks: BlockNode[] }) {
         // The blocks come from the server and never reorder here.
         // eslint-disable-next-line react/no-array-index-key
         <BlockBoundary key={index}>
-            <RenderBlock node={block} components={components} />
+            <RenderBlock node={block} components={publicComponents} />
         </BlockBoundary>
     ));
 }

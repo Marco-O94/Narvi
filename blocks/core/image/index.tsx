@@ -1,4 +1,5 @@
 import { BlockImage } from '@/lib/block-image';
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const aspects = {
@@ -52,7 +53,7 @@ export default function Image({
             />
             {caption && (
                 <figcaption className="mt-3 text-sm wrap-break-word text-current/80">
-                    {caption}
+                    <BlockText at="caption" value={caption} format="inline" />
                 </figcaption>
             )}
         </figure>

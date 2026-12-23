@@ -25,8 +25,10 @@ const modules = [
     [/^@\/lib\/utils$/, /^cn$/, 'cn'],
     [/^@\/lib\/block-form$/, /^BlockForm$/, 'BlockForm'],
     [/^@\/lib\/block-image$/, /^BlockImage$/, 'BlockImage'],
+    [/^@\/lib\/block-text$/, /^BlockText$/, 'BlockText'],
     [/^@\/lib\/own$/, /^own$/, 'own'],
     [/^@\/lib\/safe-url$/, /^safeUrl$/, 'safeUrl'],
+    [/^@\/lib\/use-now$/, /^useNow$/, 'useNow'],
 ];
 
 /** The only names from outside the file. None reaches the page, the network or the code of the block. */
@@ -635,7 +637,7 @@ function check(path, program) {
             refuse(
                 node,
                 'import',
-                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/own and @/lib/safe-url.`,
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
             );
 
             return;

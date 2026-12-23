@@ -32,9 +32,10 @@
             },
             "firstText": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 300,
-                "description": "One or two sentences under the title of the first card. Keep the three about as long as each other."
+                "description": "One or two sentences under the title of the first card. Keep the three about as long as each other. Takes **bold**, *italic* and [text](/path)."
             },
             "secondTitle": {
                 "type": "string",
@@ -44,9 +45,10 @@
             },
             "secondText": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 300,
-                "description": "One or two sentences under the title of the second card. Keep the three about as long as each other."
+                "description": "One or two sentences under the title of the second card. Keep the three about as long as each other. Takes **bold**, *italic* and [text](/path)."
             },
             "thirdTitle": {
                 "type": "string",
@@ -56,9 +58,10 @@
             },
             "thirdText": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 300,
-                "description": "One or two sentences under the title of the third card. Keep the three about as long as each other."
+                "description": "One or two sentences under the title of the third card. Keep the three about as long as each other. Takes **bold**, *italic* and [text](/path)."
             }
         }
     },

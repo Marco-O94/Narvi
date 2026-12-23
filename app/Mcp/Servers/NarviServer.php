@@ -66,22 +66,24 @@ use Throwable;
     To build a page:
     1. list_blocks: see which blocks are installed.
     2. get_block: read the props schema and the examples of each block you will use, several in one call with "types". Do not guess props.
-    3. Draft the blocks. A ready-made block that fits comes first. Each one is {"id", "type", "version", "props", "children"}, all required, with an id unique in the whole page.
+    3. Draft the blocks. A ready-made block that fits comes first. Each one is {"id", "type", "version", "props", "children"}, all required, with an id unique in the whole page. In a prop with "format": "inline" write **bold**, *italic* and [text](/path).
     4. validate_page: fix every violation and repeat until ok is true. Correct the "warnings" too: they are allowed, and usually a mistake.
-    5. save_page: a new page is saved as a draft, which visitors cannot see.
+    5. save_page: a new page is saved as a draft, which visitors cannot see. A draft is saved even when it is unfinished: "publishable" says whether it can be published, and "violations" what is left to fix.
     6. publish_page: only when the user wants the page public.
 
     For a design of its own, go in this order:
     1. save_theme: colours, fonts, corners and spacing, for the whole site.
     2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section.
     3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
-    4. Only real behaviour, such as a cart, a map or a slider, needs code. You cannot add it here: say so to the user.
+    4. Tabs, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
     When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and tell the user which images to upload.
 
-    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page.
+    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
+
+    A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
     The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
 
@@ -151,6 +153,48 @@ class NarviServer extends Server
     }
 
     /**
+     * Every tool a client sees, those of the modules included, with what callOverHttp() asks for it.
+     *
+     * @return list<array{name: string, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
+     */
+    public static function catalogue(): array
+    {
+        // Never started, so it reads and writes nothing.
+        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool): array {
+            $arguments = (array) ($tool->toArray()['inputSchema']['properties'] ?? []);
+
+            return [
+                'name' => $tool->name(),
+                'description' => $tool->description(),
+                'scope' => self::scope($tool),
+                'writes' => self::writes($tool),
+                'dryRun' => isset($arguments['dry_run']),
+                'installs' => self::takesComposites($tool),
+            ];
+        })->all());
+    }
+
+    private static function writes(Tool $tool): bool
+    {
+        return ($tool->annotations()['readOnlyHint'] ?? false) !== true;
+    }
+
+    private static function scope(Tool $tool): string
+    {
+        return match (true) {
+            $tool instanceof Administration => 'admin',
+            self::writes($tool) => 'write',
+            default => 'read',
+        };
+    }
+
+    /** With "composites" the call also installs blocks, which needs the scope "admin". */
+    private static function takesComposites(Tool $tool): bool
+    {
+        return $tool instanceof SavePage || $tool instanceof ValidatePage;
+    }
+
+    /**
      * The stdio transport of the package passes on whatever it could read, which for a long message is a part
      * of it. A message ends with a newline.
      */
@@ -216,8 +260,8 @@ class NarviServer extends Server
             return parent::runMethodHandle($request, $context);
         }
 
-        $write = ($tool->annotations()['readOnlyHint'] ?? false) !== true;
-        $refusal = $this->refusal($tool, $write, $request);
+        $write = self::writes($tool);
+        $refusal = $this->refusal($tool, $request);
 
         if ($refusal === null && $write && ! self::isDryRun($request)) {
             return $this->callRecorded($tool, $request, $context);
@@ -350,17 +394,15 @@ class NarviServer extends Server
     /**
      * @return array{ok: false, violations: list<Violation>}|null null when the token allows the tool
      */
-    private function refusal(Tool $tool, bool $write, JsonRpcRequest $request): ?array
+    private function refusal(Tool $tool, JsonRpcRequest $request): ?array
     {
         $user = request()->user();
-        $scope = $write ? 'write' : 'read';
-        $installs = ($tool instanceof SavePage || $tool instanceof ValidatePage) && ($request->get('arguments')['composites'] ?? []) !== [];
+        $scope = self::scope($tool);
+        $installs = self::takesComposites($tool) && ($request->get('arguments')['composites'] ?? []) !== [];
 
         if ($installs && ! ($user instanceof User && $user->tokenCan('admin') && $user->can('administer'))) {
             return self::violation('forbidden', "Sending \"composites\" installs blocks and needs a token of an administrator, with the scope \"admin\". Without them this tool needs \"$scope\".");
         }
-
-        $scope = $tool instanceof Administration ? 'admin' : $scope;
 
         $message = match (true) {
             ! $user instanceof User || ! $user->tokenCan($scope) => "This tool needs a token with the scope \"$scope\".",

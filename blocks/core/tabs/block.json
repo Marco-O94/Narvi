@@ -1,0 +1,50 @@
+{
+    "contract": 1,
+    "type": "core/tabs",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Tabs",
+    "description": "Several contents in the same place, of which the visitor chooses one with a row of labels. Each child block is the content of one label, in the same order: for more blocks under one label group them in a core/stack. Use it for alternatives, such as plans or opening hours by season. What everybody must read does not belong in a closed tab, and for questions with answers use core/faq. Put it inside a core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "label",
+            "labels"
+        ],
+        "properties": {
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "Name of the group for screen readers, such as \"Prices by season\". It is not shown."
+            },
+            "labels": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "The labels to press, one for each child block, in the same order. The first is open when the page loads. With more children than labels the last label shows the ones left over.",
+                "items": {
+                    "type": "string",
+                    "title": "Label",
+                    "pattern": "\\S",
+                    "maxLength": 40,
+                    "description": "One to three words."
+                }
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center"
+                ],
+                "default": "start",
+                "description": "Where the row of labels stands. Use \"center\" under a centred title."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

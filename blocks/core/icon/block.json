@@ -1,0 +1,141 @@
+{
+    "contract": 1,
+    "type": "core/icon",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Icon",
+    "description": "One simple icon from a closed list, in the colours of the site. Use it above the title of a card or beside a short text in a core/stack, to help the eye find a point. It does not replace words: write what it stands for next to it. For a logo or a drawing of the site use core/image.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "name"
+        ],
+        "properties": {
+            "name": {
+                "type": "string",
+                "enum": [
+                    "activity",
+                    "arrow-right",
+                    "award",
+                    "badge-check",
+                    "bell",
+                    "book-open",
+                    "briefcase",
+                    "building-2",
+                    "calendar",
+                    "camera",
+                    "car",
+                    "chart-column",
+                    "check",
+                    "circle-help",
+                    "clock",
+                    "cloud",
+                    "code",
+                    "coffee",
+                    "compass",
+                    "credit-card",
+                    "download",
+                    "euro",
+                    "file-text",
+                    "flag",
+                    "gift",
+                    "globe",
+                    "graduation-cap",
+                    "hammer",
+                    "handshake",
+                    "headphones",
+                    "heart",
+                    "house",
+                    "info",
+                    "key",
+                    "laptop",
+                    "leaf",
+                    "lightbulb",
+                    "lock",
+                    "mail",
+                    "map-pin",
+                    "message-circle",
+                    "music",
+                    "package",
+                    "paintbrush",
+                    "phone",
+                    "plane",
+                    "recycle",
+                    "rocket",
+                    "scissors",
+                    "search",
+                    "settings",
+                    "shield-check",
+                    "shopping-bag",
+                    "smartphone",
+                    "sparkles",
+                    "star",
+                    "store",
+                    "sun",
+                    "target",
+                    "thumbs-up",
+                    "ticket",
+                    "timer",
+                    "trophy",
+                    "truck",
+                    "umbrella",
+                    "users",
+                    "utensils",
+                    "wallet",
+                    "wifi",
+                    "wrench",
+                    "zap"
+                ],
+                "description": "Which icon. Choose the one that shows the subject itself, such as \"truck\" for delivery, \"clock\" for opening hours, \"shield-check\" for a warranty. In a group use a different one for each item."
+            },
+            "size": {
+                "type": "string",
+                "enum": [
+                    "md",
+                    "sm",
+                    "lg"
+                ],
+                "default": "md",
+                "description": "\"sm\" beside a line of text, \"md\" above the title of a card, \"lg\" alone."
+            },
+            "tone": {
+                "type": "string",
+                "enum": [
+                    "highlight",
+                    "default",
+                    "muted"
+                ],
+                "default": "highlight",
+                "description": "Colour: \"highlight\" is that of the brand, \"default\" that of the text around it, \"muted\" the same and quieter."
+            },
+            "background": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "soft",
+                    "solid"
+                ],
+                "default": "none",
+                "description": "A rounded surface behind the icon: \"soft\" is a light tint, \"solid\" is filled with the colour of the tone."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end"
+                ],
+                "default": "start",
+                "description": "Where the icon stands in the width there is. Use \"center\" above a centred text."
+            },
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "What the icon says, for screen readers, only when no text near it says the same. Leave it out in every other case: the icon is then skipped."
+            }
+        }
+    },
+    "children": []
+}

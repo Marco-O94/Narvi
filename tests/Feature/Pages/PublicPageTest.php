@@ -161,6 +161,17 @@ class PublicPageTest extends TestCase
         Log::shouldHaveReceived('error')->twice();
     }
 
+    public function test_a_blank_page_shows_only_its_blocks(): void
+    {
+        Site::current()->save(['header' => [self::node('a', 'core/section')], 'footer' => [self::node('a', 'core/section')]]);
+        Page::factory()->create(['path' => '/', 'layout' => 'blank', 'blocks' => [self::node('b', 'core/section')]]);
+        Page::factory()->create(['path' => '/about']);
+
+        $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->where('header', [])->where('footer', [])->has('blocks', 1));
+        $this->get('/about')->assertOk()->assertInertia(fn (Assert $page) => $page->has('header', 1)->has('footer', 1));
+        $this->get('/nope')->assertNotFound()->assertInertia(fn (Assert $page) => $page->has('header', 1)->has('footer', 1));
+    }
+
     public function test_the_html_head_uses_the_settings_of_the_site(): void
     {
         Site::current()->save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);

@@ -37,7 +37,7 @@ class PageCompositesTest extends TestCase
         $arguments = self::page(['blocks' => $blocks, 'composites' => $composites]);
         $expected = array_map(fn (string $type): array => ['type' => $type, 'action' => 'install'], ['site/split-hero', 'site/pricing', 'site/logo-row']);
 
-        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContent(['ok' => true, 'violations' => [], 'warnings' => []]);
+        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContent(['ok' => true, 'violations' => [], 'wrapped' => [], 'warnings' => []]);
         NarviServer::tool(SavePage::class, [...$arguments, 'dry_run' => true])->assertOk()->assertStructuredContentPaths(['dry_run' => true, 'page.id' => null, 'composites' => $expected]);
         $this->assertNothingSaved();
 
@@ -138,7 +138,7 @@ class PageCompositesTest extends TestCase
             'a composite that the gate refuses' => [['composites' => [self::sent('site/title', ['tree' => self::tree('site/missing')])]], 'site/title/block.json', '/tree/type', 'reference'],
             'a composite in core' => [['composites' => [self::sent('core/title')], 'blocks' => [self::pageBlock('core/title')]], 'core/title/block.json', '/type', 'namespace'],
             'a shipped block, also with replace' => [['composites' => [(object) ['block' => (object) ['type' => 'core/heading'], 'fixtures' => [], 'replace' => true]]], 'core/heading/block.json', '/type', 'shipped'],
-            'a page that is not valid with the new block' => [['composites' => [$withField('fixtures', [(object) ['name' => 'default', 'props' => (object) ['text' => 'Hi']]])], 'blocks' => [self::pageBlock('site/title', ['text' => ''])]], 'page', '/0/props/text', 'minLength'],
+            'two blocks with one id' => [['blocks' => [self::pageBlock('site/title'), self::pageBlock('site/title')]], 'page', '/1/id', 'unique'],
             'blocks that no page can hold' => [['composites' => [$withField('fixtures', [(object) ['name' => 'default', 'props' => (object) ['text' => 'Hi']]])], 'blocks' => INF], 'page', '', 'storage'],
             'a taken path' => [['path' => '/taken'], 'arguments', '/path', 'argument'],
             'two of one type' => [['composites' => [$title, $title]], 'arguments', '/composites/1/block/type', 'unique'],
@@ -151,6 +151,29 @@ class PageCompositesTest extends TestCase
             'a replace that is not a boolean' => [['composites' => [$withField('replace', 'true')]], 'arguments', '/composites/0/replace', 'argument'],
             'fixtures that JSON cannot hold' => [['composites' => [$withField('fixtures', [INF])]], 'arguments', '/composites/0/fixtures', 'argument'],
         ];
+    }
+
+    public function test_only_a_draft_may_use_a_new_block_without_what_it_needs(): void
+    {
+        $title = self::sent('site/title');
+        $title->fixtures = [(object) ['name' => 'default', 'props' => (object) ['text' => 'Hi']]];
+        $arguments = self::page(['blocks' => [self::pageBlock('site/title', ['text' => ''])], 'composites' => [$title]]);
+        $published = Page::factory()->published()->create(['path' => '/public', 'blocks' => []]);
+
+        NarviServer::tool(SavePage::class, [...$arguments, 'id' => $published->id, 'revision' => 1, 'path' => '/public'])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['violations.0.path' => '/0/props/text', 'violations.0.rule' => 'minLength', 'violations.1.rule' => 'published']);
+        $this->assertSame([], $this->installedFiles());
+
+        NarviServer::tool(SavePage::class, $arguments)
+            ->assertOk()
+            ->assertStructuredContentPaths(['publishable' => false, 'violations.0.path' => '/0/props/text', 'wrapped' => ['section-a']]);
+        $this->assertCount(2, $this->installedFiles());
+
+        // An unfinished draft does not stop somebody else from replacing the block.
+        $title->replace = true;
+        $title->block->title = 'New title';
+        NarviServer::tool(SavePage::class, self::page(['path' => '/other', 'composites' => [$title]]))->assertOk();
     }
 
     public function test_a_stale_revision_changes_nothing(): void
@@ -204,7 +227,7 @@ class PageCompositesTest extends TestCase
 
         $other->delete();
         NarviServer::tool(SavePage::class, $arguments)->assertOk();
-        $this->assertSame('People', $page->refresh()->blocks[0]->props->label);
+        $this->assertSame('People', $page->refresh()->blocks[0]->children[0]->props->label);
     }
 
     public function test_a_block_that_is_no_longer_valid_is_overwritten_only_when_asked(): void

@@ -1,0 +1,68 @@
+import { keysOf } from '@/components/builder/keys';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+
+const shortcuts: [what: string, ...keys: string[]][] = [
+    ['Select the block before or after', '↑', '↓'],
+    ['Select the parent, or the first block inside', '←', '→'],
+    ['Write in the block, or go to its settings', 'Enter'],
+    ['Finish writing, then select the parent', 'Escape'],
+    ['Move up or down', 'Alt+↑', 'Alt+↓'],
+    ['Move out of the parent, or into the block above', 'Alt+←', 'Alt+→'],
+    ['Duplicate', 'Mod+D'],
+    ['Copy, cut, paste', 'Mod+C', 'Mod+X', 'Mod+V'],
+    ['Delete', 'Delete'],
+    ['Undo, redo', 'Mod+Z', 'Shift+Mod+Z'],
+    ['Bold, italic, link, while you write', 'Mod+B', 'Mod+I', 'Mod+K'],
+    ['Save', 'Mod+S'],
+    ['Open the menu of the block', 'Shift+F10'],
+    ['Cancel a drag, or leave the preview', 'Escape'],
+    ['Show these keys', '?'],
+];
+
+export const Shortcuts = ({
+    open,
+    onClose,
+    onCloseAutoFocus,
+}: {
+    open: boolean;
+    onClose: () => void;
+    onCloseAutoFocus: (event: Event) => void;
+}) => (
+    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogHeader>
+                <DialogTitle>Keyboard shortcuts</DialogTitle>
+                <DialogDescription>
+                    They work on the page and in the navigator.
+                </DialogDescription>
+            </DialogHeader>
+            <dl className="divide-y text-sm/6">
+                {shortcuts.map(([what, ...keys]) => (
+                    <div
+                        key={what}
+                        className="flex items-center justify-between gap-4 py-1.5"
+                    >
+                        <dt>{what}</dt>
+                        <dd className="flex shrink-0 gap-1">
+                            {keys.map((key) => (
+                                <Keys key={key}>{keysOf(key)}</Keys>
+                            ))}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </DialogContent>
+    </Dialog>
+);
+
+const Keys = ({ children }: { children: string }) => (
+    <kbd className="rounded-sm border bg-muted px-1.5 font-sans text-xs/5 whitespace-nowrap">
+        {children}
+    </kbd>
+);

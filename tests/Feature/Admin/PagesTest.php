@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Pages\PageValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 use Tests\TestCase;
@@ -68,7 +69,9 @@ class PagesTest extends TestCase
             ->where('page.blocks.0.type', 'core/section')
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
             ->has('catalogue.0', fn (Assert $block) => $block
-                ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children'])));
+                ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children', 'tree']))
+            ->has('frame', fn (Assert $frame) => $frame->hasAll(['header', 'footer']))
+            ->where('canEditSite', false));
 
         // The browser must receive an object, not a list.
         $this->assertStringContainsString('"props":{}', (string) $response->getContent());
@@ -119,6 +122,27 @@ class PagesTest extends TestCase
         $this->assertSoftDeleted($page);
     }
 
+    public function test_the_check_says_what_validate_page_says(): void
+    {
+        $blocks = [
+            self::node('a', 'core/heading', ['text' => 'Hello', 'level' => 1]),
+            self::node('b', 'core/text', ['text' => 'See <b>[the prices](/about#prices)</b>.']),
+        ];
+        $broken = [self::node('a', 'core/heading', ['level' => 1])];
+
+        $this->postJson(route('admin.pages.check'), ['blocks' => []])->assertUnauthorized();
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson(route('admin.pages.check'), ['path' => '/about', 'blocks' => $blocks])
+            ->assertOk()
+            ->assertJsonPath('violations', [])
+            ->assertJsonPath('warnings.*.rule', ['html', 'anchor']);
+        $this->postJson(route('admin.pages.check'), ['path' => '/about', 'blocks' => $broken])
+            ->assertOk()
+            ->assertExactJson(['violations' => json_decode((string) json_encode($this->app->make(PageValidator::class)->check($broken)), true), 'warnings' => []]);
+        $this->postJson(route('admin.pages.check'), [])->assertOk()->assertJsonCount(1, 'violations');
+    }
+
     public function test_a_page_is_published_and_unpublished(): void
     {
         $this->actingAs(User::factory()->create());
@@ -127,7 +151,7 @@ class PagesTest extends TestCase
         $this->put(route('admin.pages.publish', $page), ['revision' => 1])->assertRedirect()->assertInertiaFlash('revision', 2);
         $this->get('/about')->assertOk();
 
-        $this->delete(route('admin.pages.unpublish', $page), ['revision' => 2])->assertRedirect();
+        $this->delete(route('admin.pages.unpublish', $page), ['revision' => 2])->assertRedirect()->assertInertiaFlash('revision', 3);
         $this->get('/about')->assertNotFound();
     }
 
@@ -163,7 +187,7 @@ class PagesTest extends TestCase
     public function test_invalid_blocks_are_refused_with_the_path_of_each_violation(): void
     {
         $this->actingAs(User::factory()->create());
-        $page = Page::factory()->create(['path' => '/about', 'title' => 'Before']);
+        $page = Page::factory()->published()->create(['path' => '/about', 'title' => 'Before']);
         $blocks = [self::node('a', 'core/section', children: [
             self::node('b', 'core/heading', ['text' => 'Hello', 'level' => 9]),
             self::node('b', 'core/removed'),
@@ -175,11 +199,12 @@ class PagesTest extends TestCase
             ->withHeader('X-Inertia', 'true')
             ->call('PUT', route('admin.pages.update', $page), server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(self::page(['revision' => 1, 'blocks' => $blocks])))
             ->assertRedirect(route('admin.pages.edit', $page))
-            ->assertSessionHasErrors($paths);
+            ->assertSessionHasErrors([...$paths, 'blocks']);
 
+        // In a draft only what could not be opened again.
         $this->flushHeaders()->postJson(route('admin.pages.store'), self::page(['path' => '/new', 'blocks' => $blocks]))
             ->assertUnprocessable()
-            ->assertOnlyJsonValidationErrors($paths);
+            ->assertOnlyJsonValidationErrors(['blocks/0/children/1/id']);
 
         $this->assertSame('Before', Page::query()->sole()->title);
     }
@@ -258,6 +283,19 @@ class PagesTest extends TestCase
         $this->assertDatabaseEmpty('pages');
     }
 
+    public function test_the_link_picker_finds_the_pages_of_the_site(): void
+    {
+        $this->getJson(route('admin.pages.links'))->assertUnauthorized();
+
+        $this->actingAs(User::factory()->create());
+        Page::factory()->create(['title' => 'About us', 'path' => '/about', 'published_at' => null]);
+        Page::factory()->create(['title' => 'Prices', 'path' => '/prices', 'published_at' => now()]);
+
+        $this->getJson(route('admin.pages.links'))->assertJsonPath('data.*.path', ['/about', '/prices']);
+        $this->getJson(route('admin.pages.links', ['search' => 'price']))
+            ->assertJsonPath('data', [['title' => 'Prices', 'path' => '/prices', 'published' => true]]);
+    }
+
     public function test_what_the_panel_asks_for_in_the_background_does_not_take_what_a_save_left_for_the_next_screen(): void
     {
         config(['session.driver' => 'database']);
@@ -272,7 +310,9 @@ class PagesTest extends TestCase
 
         $this->postJson(route('admin.pages.preview'), ['blocks' => []])->assertOk();
         $this->postJson(route('admin.pages.preview'), ['blocks' => 'none'])->assertUnprocessable();
+        $this->postJson(route('admin.pages.check'), ['blocks' => []])->assertOk();
         $this->getJson(route('admin.media.library'))->assertOk();
+        $this->getJson(route('admin.pages.links'))->assertOk();
         // A link of the menu under the pointer.
         $this->get(route('admin.media.index'), ['Purpose' => 'prefetch'])->assertOk();
 

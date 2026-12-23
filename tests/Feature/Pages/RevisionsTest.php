@@ -355,7 +355,7 @@ class RevisionsTest extends TestCase
     public function test_a_state_that_is_no_longer_valid_is_not_restored(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $page = Page::factory()->draft()->create(['path' => '/about', 'blocks' => [self::node('site/removed')]]);
+        $page = Page::factory()->published()->create(['path' => '/about', 'blocks' => [self::node('site/removed')]]);
         $page->update(['path' => '/team', 'blocks' => []]);
         Page::factory()->create(['path' => '/about']);
         Site::current()->save(['footer' => [self::node('site/removed')]]);

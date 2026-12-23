@@ -16,7 +16,7 @@ final class SchemaValidator
     public const string SCHEMA_PREFIX = 'narvi://schemas/';
 
     /** The pattern of an address in the core blocks, which other blocks copy. */
-    private const string ADDRESS = '^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$';
+    private const string ADDRESS = "^(https://[^\\s\\p{Z}\u{FEFF}/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\u{FEFF}\\\\]*$";
 
     private Validator $validator;
 
@@ -42,6 +42,7 @@ final class SchemaValidator
             'allowDataKeyword' => false,
         ]), $resolver));
         $this->validator->setMaxErrors(50);
+        $this->validator->parser()->getFormatResolver()?->registerCallable('string', 'inline', [InlineText::class, 'isValid']);
 
         $this->formatter = new ErrorFormatter;
     }
@@ -94,6 +95,7 @@ final class SchemaValidator
             $error->keyword(),
             // The pattern alone says little to a person who filled in a field.
             match (true) {
+                $error->keyword() === 'format' && $error->args()['format'] === 'inline' => (string) InlineText::violation((string) $error->data()->value()),
                 $error->keyword() !== 'pattern' => $this->formatter->formatErrorMessage($error),
                 $error->data()->value() === '' => 'The string must not be empty',
                 ($error->args()['pattern'] ?? null) === self::ADDRESS => 'The text does not have the expected form. It must be a path of this site, such as "/contact", or an address that starts with "https://".'

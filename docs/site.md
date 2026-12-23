@@ -21,7 +21,7 @@ There is no draft: a change is public at once, on every page.
 ## What a visitor gets
 
 - The page is the header blocks in `<header>`, the blocks of the page in `<main>`, and the footer blocks in `<footer>`.
-  An empty header or footer adds nothing.
+  An empty header or footer adds nothing, and a page with the [layout](pages.md#layout) `blank` has only `<main>`.
 - The title is `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
 - The meta description is the one of the page, or that of the site. With neither, there is no tag.
 - `<html lang>` is the language of the site. The admin panel and the sign-in pages stay in the language of the application.
@@ -109,7 +109,7 @@ the log says so, at most once an hour. Only `.woff2` files are built. Figures ar
 Each is a list of [block instances](blocks.md#block-instance), checked by `PageValidator` with the same rules and limits
 as [the blocks of a page](pages.md#validation). An `id` is unique in its own list only.
 
-- Set them once, and do not repeat them in the blocks of a page.
+- Set them once, and do not repeat them in the blocks of a page. Only a page with the [layout](pages.md#layout) `blank` does not show them.
 - Put a `core/nav` in them for the links, inside a `core/section` that gives the margins. Give each `core/nav` a different
   `label`. For several groups of links side by side use a `core/columns`.
 - Do not use a level 1 heading: that is the title of the page.

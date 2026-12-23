@@ -34,9 +34,10 @@
                         },
                         "answer": {
                             "type": "string",
+                            "format": "inline",
                             "pattern": "\\S",
                             "maxLength": 2000,
-                            "description": "The answer, as plain text, not blank. Answer in the first sentence. A line break is shown as a space. No HTML, Markdown or links."
+                            "description": "The answer, not blank. Answer in the first sentence. A line break is shown as a space. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
                         }
                     }
                 }

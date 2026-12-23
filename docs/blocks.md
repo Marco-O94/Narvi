@@ -72,6 +72,8 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       It does not check the value: the block's own `pattern` does. An image chosen from the library also fills an empty
       string prop named `alt` in the same object. A component shows it with [`BlockImage`](#showing-an-image). The other formats are `date`, `time`, `date-time`, `email`, `uri`
       and `uuid`;
+    - `"format": "inline"` marks a string whose sentences may hold bold, italic and links, written as in [Text with bold, italic and links](#text-with-bold-italic-and-links).
+      It checks the addresses of the links;
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
@@ -200,13 +202,42 @@ Three whole ones, a pricing table, an opening beside an image and a row of logos
 
 What they cannot do yet:
 
-- **Icons.** No block shows one that the page chooses.
 - **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
 - **A tile that is one link.** Put a `core/button`, or a `core/styled-text` with an `href`, inside it.
 - **Another image in the dark theme.**
 - **Text over an image.** Its contrast cannot be checked.
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
-- **Behaviour**, such as a slider, a map or a cart. That is a primitive: code, which enters through the repository.
+- **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive: code, which enters through the repository.
+
+## Blocks with behaviour
+
+| Block            | What it does                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `core/tabs`      | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost |
+| `core/carousel`  | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                           |
+| `core/gallery`   | Up to 24 images in equal columns, which can open larger in a window                                                               |
+| `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                 |
+| `core/map`       | An address, and a map of the place once the visitor asks for it                                                                   |
+| `core/countdown` | The time left until a date, and a sentence after it                                                                               |
+| `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                          |
+
+- What is hidden, in a closed tab or in a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
+- The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.
+- The public site downloads the code of these blocks, except the spacer, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
+
+### The map
+
+`core/map` shows the address, a button and a link. Only the button puts the page of OpenStreetMap that is made to be embedded in an `<iframe>`. The reasons:
+
+- **The visitor chooses first.** Until then the browser asks nothing of anybody, so no other site learns who visits the page. `core/video` works in the same way.
+- **No script of others runs in the page.** The map is a page of its own in a frame. Its address starts with a constant, and only the checked numbers are added to it.
+- **No key and no account**, which Google Maps and most others need, so the block works on a new site.
+- **The coordinates are required.** To find the point of an address the site would have to send it to another service. The address is a text for people.
+- A picture of the map in place of the button was left out: its tiles are requests to the same site.
+
+Without the map its place is an empty box, so no shape is higher than 512 pixels, however wide the block is.
+
+The frame shows the attribution that OpenStreetMap asks for. A site that sends a `Content-Security-Policy` must allow `frame-src https://www.openstreetmap.org`.
 
 ## Block instance
 
@@ -237,6 +268,46 @@ Each one says where and why:
 ```
 
 `path` is a JSON Pointer inside `file`. For the [source rules](#source-rules) it is `line:column` in `index.tsx`.
+
+## Text with bold, italic and links
+
+A text is always one string. When its prop has `"format": "inline"`, a few markers have a meaning inside it, a small part of Markdown:
+
+| Written             | Shown                                                               |
+| ------------------- | ------------------------------------------------------------------- |
+| `**bold**`          | **bold**                                                            |
+| `*italic*`          | _italic_. `***both***`, and one inside the other, also work         |
+| `[text](/services)` | a link. Its text may hold bold and italic, and never another link   |
+| `\*`                | a star. A backslash does the same before `[`, `]`, `(`, `)` and `\` |
+
+- **The address of a link** is a path of this site such as `/services` or `/about#team`, or starts with `https://`, `mailto:` or `tel:`, as in `core/styled-text`. No spaces of any kind
+  and no parentheses: write `%20`, `%28` and `%29`. Any other address is a violation with the rule `format`, so a text such as `[note](see below)` is written `\[note](see below)`.
+- An opening marker has no space after it and a closing one has none before it: `5 * 3 * 2` stays as it is. So does a marker without its pair, and a run of four or more stars.
+- A pair can cross a line break, and never a blank line.
+- **Nothing else has a meaning**: no underscores, titles, lists, code or images, and no HTML. `<b>` is shown as it is typed, and `save_page` [warns](mcp.md#warnings) about it.
+- `maxLength` counts the markers and the addresses too.
+
+The core blocks that take it: `core/text`, `core/list` (each item), `core/faq` (the answer), `core/quote` (the words), `core/image` and `core/gallery` (the captions), and the texts of `core/hero`, `core/hero-with-image`,
+`core/call-to-action` and `core/feature-grid`. Titles, labels, buttons and `core/styled-text`, which has a weight and an `href` of its own, show every character as typed.
+
+A component shows any text that people edit with `BlockText`, from `@/lib/block-text`:
+
+```tsx
+import { BlockText } from '@/lib/block-text';
+
+<h3><BlockText at="title" value={title} /></h3>
+<BlockText at="text" value={text} format="inline" paragraphs />
+<li key={index}><BlockText at={`items/${index}`} value={item} format="inline" /></li>
+```
+
+- It returns React nodes and never reads HTML, and it adds no element of its own, but `strong`, `em` and `a` for the markers. With `paragraphs` a blank line starts a new `<p>`: space them
+  with `[&_p+p]:mt-4`, and not with `space-y-4`, because in the page builder they have another element around them.
+- `at` is where the value is in the props. The page builder uses it to write the text in place, so a list that holds texts uses the index as its key, or the text would lose the focus at each letter.
+- Write `format="inline"` exactly where `block.json` does. In a composite, give the format to its own prop too when the tree binds it to such a text: `narvi:verify` checks the value in any case, but only the
+  declaration tells an agent and the editor that the prop takes the markers.
+- A link that did not pass the checks is shown as its text.
+
+`Narvi\Core\Blocks\InlineText` checks the links and `resources/js/lib/inline.ts` reads the whole text. `tests/fixtures/inline.json` holds both to the same grammar.
 
 ## Slots
 
@@ -340,6 +411,8 @@ export default function Heading({ text, level = 2 }: Props) {
   the size of a text and the height of what is pressed do not.
 - **The space between blocks comes from what holds them.** `core/section` and `core/card` set it. A block that must stand further from the
   one before adds `not-first:mt-*`, which `core/columns` removes from the blocks that it puts side by side.
+- **The time comes from `useNow`**, from `@/lib/use-now`: milliseconds that are new at each second, with one timer for the page. It is `null` on the server and in the first render, so that both write the same
+  HTML: draw something without the time then.
 - **Movement is only a CSS transition**, which is off for people who ask for less motion.
 
 ## Source rules
@@ -349,7 +422,7 @@ component may use, and refuses the rest:
 
 | Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `own` and `safeUrl` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                                                                    |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                                             |
 | `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
 | `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
 | `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
@@ -358,7 +431,8 @@ component may use, and refuses the rest:
 | `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                          |
 
 `safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
-Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong.
+Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong. Copy it from `href` of `core/button`: it names the spaces of Unicode (`\\p{Z}` and `\ufeff`),
+which `\s` holds in JavaScript and not in PHP. Without them the server takes a link that `safeUrl` does not show.
 
 ```tsx
 import { safeUrl } from '@/lib/safe-url';
@@ -485,7 +559,7 @@ import { BlockForm } from '@/lib/block-form';
 - `types` proves the component accepts every value the schema allows. It does not prove the
   component uses every prop.
 - An `<iframe>` in the first render stops the accessibility check, which cannot look inside it. Show the frame only once the
-  visitor asks for it, as `core/video` does, which also keeps the other site from tracking everyone. What appears after a click
+  visitor asks for it, as `core/video` and `core/map` do, which also keeps the other site from tracking everyone. What appears after a click
   is not checked: test it in `resources/js/blocks/`, as `video.test.tsx` does.
 - The checks that run components need a POSIX system.
 - The source rules are not a sandbox: see [What this does not guarantee](#what-this-does-not-guarantee).

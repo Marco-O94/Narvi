@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Mcp\Servers\NarviServer;
+use App\Models\Revision;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AiController extends Controller
+{
+    /** By the last word of the name of a tool, without its plural. Any other is in "Other". */
+    private const array AREAS = [
+        'page' => 'Pages',
+        'site' => 'Site and theme',
+        'theme' => 'Site and theme',
+        'block' => 'Blocks',
+        'media' => 'Media',
+        'redirect' => 'Redirects',
+        'revision' => 'History',
+    ];
+
+    private const string PLACEHOLDER = 'YOUR_TOKEN';
+
+    /**
+     * Show how an agent works on the site: how to connect it, and the tools it gets.
+     */
+    public function __invoke(): Response
+    {
+        $endpoint = url('/mcp');
+        $header = 'Bearer '.self::PLACEHOLDER;
+
+        return Inertia::render('admin/ai', [
+            'groups' => $this->groups(),
+            'revisionsKept' => Revision::KEPT,
+            'placeholder' => self::PLACEHOLDER,
+            'connect' => [
+                'local' => [
+                    'server' => 'php artisan mcp:start narvi',
+                    'claude' => 'claude mcp add narvi -- php artisan mcp:start narvi',
+                    'config' => ['mcpServers' => ['narvi' => [
+                        'command' => 'php',
+                        'args' => ['artisan', 'mcp:start', 'narvi'],
+                    ]]],
+                ],
+                'http' => [
+                    'endpoint' => $endpoint,
+                    'claude' => "claude mcp add --transport http narvi $endpoint --header \"Authorization: $header\"",
+                    'config' => ['mcpServers' => ['narvi' => [
+                        'type' => 'http',
+                        'url' => $endpoint,
+                        'headers' => ['Authorization' => $header],
+                    ]]],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * @return list<array{title: string, tools: list<array<string, mixed>>}>
+     */
+    private function groups(): array
+    {
+        $groups = array_fill_keys([...array_values(self::AREAS), 'Other'], []);
+
+        foreach (NarviServer::catalogue() as $tool) {
+            $area = self::AREAS[rtrim(Str::afterLast($tool['name'], '_'), 's')] ?? 'Other';
+            // The rest tells the agent how to call it.
+            $summary = Str::match('/^.*?(?=[.:!?](?:\s|$))/s', $tool['description']);
+
+            $groups[$area][] = [...$tool, 'description' => $summary === '' ? $tool['description'] : $summary];
+        }
+
+        $groups = array_filter($groups);
+
+        return array_map(
+            fn (string $title, array $tools): array => ['title' => $title, 'tools' => $tools],
+            array_keys($groups),
+            array_values($groups),
+        );
+    }
+}

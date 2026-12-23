@@ -1,0 +1,79 @@
+{
+    "contract": 1,
+    "type": "core/map",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Map",
+    "description": "A place on a map of OpenStreetMap, with its address. The map loads from there only when the visitor asks for it: until then the address and a button are shown. You need the coordinates of the place: ask for them or for a link to the place on a map, and never guess them. Put it inside a core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "title",
+            "address",
+            "latitude",
+            "longitude"
+        ],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 150,
+                "description": "What the map shows, such as \"Our workshop in Bologna\", in the language of the page. It is visible, and names the map for screen readers."
+            },
+            "address": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 200,
+                "description": "The address as people write it, on one line. It is always visible, so it must be enough without the map."
+            },
+            "latitude": {
+                "type": "number",
+                "minimum": -85,
+                "maximum": 85,
+                "description": "North of the equator, in decimal degrees with at least 4 decimals, such as 44.4938. Negative in the south. On most maps it is the first of the two numbers."
+            },
+            "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180,
+                "description": "East of Greenwich, in decimal degrees with at least 4 decimals, such as 11.3433. Negative in the west. On most maps it is the second of the two numbers."
+            },
+            "zoom": {
+                "type": "string",
+                "enum": [
+                    "street",
+                    "area",
+                    "city"
+                ],
+                "default": "street",
+                "description": "How much is around the place: \"street\" a few streets, \"area\" a district, \"city\" a whole city."
+            },
+            "aspect": {
+                "type": "string",
+                "enum": [
+                    "landscape",
+                    "wide",
+                    "square"
+                ],
+                "default": "landscape",
+                "description": "Shape of the frame, never higher than 512 pixels: landscape 4:3, wide 21:9, square 1:1. A phone shows \"wide\" as \"landscape\". Use \"wide\" across the whole page, \"square\" in a narrow column."
+            },
+            "buttonLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 40,
+                "default": "Show the map",
+                "description": "The button that loads the map, in the language of the page."
+            },
+            "linkLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Open in OpenStreetMap",
+                "description": "The link that opens the same place on the site of OpenStreetMap, in the language of the page."
+            }
+        }
+    },
+    "children": []
+}

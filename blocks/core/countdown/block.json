@@ -1,0 +1,84 @@
+{
+    "contract": 1,
+    "type": "core/countdown",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Countdown",
+    "description": "The time left until a date, counted in the browser of the visitor. When it is over, a sentence takes its place. Use it for one real date, such as an opening or the end of an offer, and never to rush people with a date that is not true. The date itself is not shown: write it in the title.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "date",
+            "endedText"
+        ],
+        "properties": {
+            "date": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]\\d\\d:\\d\\d)$",
+                "description": "When it ends: date, time and offset from UTC, such as \"2027-06-12T18:00:00+02:00\". The offset is that of the place, on that day."
+            },
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "Text above the figures that says what happens and when, such as \"Doors open on 12 June at 18:00\"."
+            },
+            "units": {
+                "type": "string",
+                "enum": [
+                    "days-hours-minutes",
+                    "days",
+                    "with-seconds"
+                ],
+                "default": "days-hours-minutes",
+                "description": "What is counted. Use \"days\" when the date is far, \"with-seconds\" only for an event of the same day."
+            },
+            "endedText": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 200,
+                "description": "The sentence shown when the date has passed, such as \"The doors are open: come in\". Write one that stays true for months."
+            },
+            "daysLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "default": "Days",
+                "description": "The word under the days, in the language of the page."
+            },
+            "hoursLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "default": "Hours",
+                "description": "The word under the hours, in the language of the page."
+            },
+            "minutesLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "default": "Minutes",
+                "description": "The word under the minutes, in the language of the page."
+            },
+            "secondsLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 20,
+                "default": "Seconds",
+                "description": "The word under the seconds, in the language of the page."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center"
+                ],
+                "default": "start",
+                "description": "Where the figures stand. Use \"center\" under a centred title."
+            }
+        }
+    },
+    "children": []
+}

@@ -19,7 +19,7 @@ use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_site')]
-#[Description('Change what every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another.')]
+#[Description('Change the name, the language, the header, the footer and what else every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

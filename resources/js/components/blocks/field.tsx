@@ -1,9 +1,12 @@
-import { ChevronRight, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Plus, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageInput } from '@/components/blocks/image-input';
+import { LinkInput } from '@/components/blocks/link-input';
 import {
     firstText,
+    fits,
+    humanise,
     initialValue,
     isBlank,
     schemaType,
@@ -40,78 +43,71 @@ const inputTypes: Record<string, string> = {
 const text = (value: unknown) =>
     typeof value === 'string' ? value : JSON.stringify(value);
 
-/** Names from HTML, for who does not know it. */
-const plain: Record<string, string> = {
-    href: 'link',
-    src: 'image',
-    alt: 'alternative text',
-};
-
-/** "newTab" becomes "New tab", and "buttonHref" becomes "Button link". */
-const humanise = (name: string) => {
-    const words = name
-        .replace(/[A-Z]/g, ' $&')
-        .toLowerCase()
-        .replace(/\b(href|src|alt)\b/g, (word) => plain[word]);
-
-    return words[0].toUpperCase() + words.slice(1);
-};
-
 /** The fields of an object: the props of a block, or a nested object. */
 export function ObjectFields({
     schema,
     value,
     path,
     errors,
+    only = () => true,
     onChange,
 }: {
     schema: PropSchema;
     value: Props;
     path: string;
     errors: BlockErrors;
+    /** Which fields to show. */
+    only?: (name: string) => boolean;
     onChange: (value: Props) => void;
 }) {
     return Object.entries(schema.properties ?? {}).map(([name, property]) => {
+        if (!only(name)) {
+            return null;
+        }
+
         const required = schema.required?.includes(name) ?? false;
         const missing = required && value[name] === undefined && errors[path];
 
         return (
-            <Field
-                key={name}
-                label={property.title ?? humanise(name)}
-                schema={property}
-                value={value[name]}
-                required={required}
-                path={`${path}/${name}`}
-                // The server reports a missing prop on the object that lacks it.
-                errors={
-                    missing
-                        ? {
-                              ...errors,
-                              [`${path}/${name}`]: 'This field is required.',
-                          }
-                        : errors
-                }
-                onChange={(next, alt) => {
-                    const { [name]: _, ...others } = value;
-
-                    if (
-                        alt &&
-                        !value.alt &&
-                        schema.properties?.alt &&
-                        schemaType(schema.properties.alt) === 'string'
-                    ) {
-                        others.alt = alt;
+            // The builder finds the field of a problem by its path.
+            <div key={name} data-path={`${path}/${name}`} className="min-w-0">
+                <Field
+                    label={property.title ?? humanise(name)}
+                    schema={property}
+                    value={value[name]}
+                    required={required}
+                    path={`${path}/${name}`}
+                    // The server reports a missing prop on the object that lacks it.
+                    errors={
+                        missing
+                            ? {
+                                  ...errors,
+                                  [`${path}/${name}`]:
+                                      'This field is required.',
+                              }
+                            : errors
                     }
+                    onChange={(next, alt) => {
+                        const { [name]: _, ...others } = value;
 
-                    onChange(
-                        next === undefined ||
-                            (!required && isBlank(property, next))
-                            ? others
-                            : { ...value, ...others, [name]: next },
-                    );
-                }}
-            />
+                        if (
+                            alt &&
+                            !value.alt &&
+                            schema.properties?.alt &&
+                            schemaType(schema.properties.alt) === 'string'
+                        ) {
+                            others.alt = alt;
+                        }
+
+                        onChange(
+                            next === undefined ||
+                                (!required && isBlank(property, next))
+                                ? others
+                                : { ...value, ...others, [name]: next },
+                        );
+                    }}
+                />
+            </div>
         );
     });
 }
@@ -127,8 +123,10 @@ type FieldProps = {
     onChange: (value: unknown, alt?: string | null) => void;
 };
 
-function Field(props: FieldProps) {
-    const { label, schema, value, required, path, errors, onChange } = props;
+function Field({ value: given, ...others }: FieldProps) {
+    const value = fits(others.schema, given) ? given : undefined;
+    const props = { ...others, value };
+    const { label, schema, required, path, errors, onChange } = props;
     const id = useId();
     const error = errors[path];
     const type = schemaType(schema);
@@ -343,7 +341,13 @@ function Field(props: FieldProps) {
                     );
                 }
 
-                return schema.format ||
+                if (/href$/i.test(path)) {
+                    return (
+                        <LinkInput {...field} label={label} onPick={onChange} />
+                    );
+                }
+
+                return (schema.format && schema.format !== 'inline') ||
                     // A pattern for all of the value, such as an address, is not for prose.
                     /^\^.*\$$/.test(schema.pattern ?? '') ||
                     (schema.maxLength ?? Infinity) <= 200 ? (
@@ -378,28 +382,76 @@ function Items(props: FieldProps) {
         }
     };
 
+    const move = (index: number, by: -1 | 1, item: Element) => {
+        const swapped = <T,>(list: T[]) =>
+            list.with(index, list[index + by]).with(index + by, list[index]);
+        setOpen(swapped(items.map((_, index) => open[index])));
+        flushSync(() => onChange(swapped(items)));
+
+        // The next press moves the same one.
+        const next = by < 0 ? 'previousElementSibling' : 'nextElementSibling';
+        item[next]?.querySelector<HTMLElement>(`[data-move="${by}"]`)?.focus();
+    };
+
     return (
         <>
             {items.map((item, index) => {
                 const itemLabel = `${itemSchema.title ?? label} ${index + 1}`;
                 const itemPath = `${path}/${index}`;
-                const removeButton = (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground"
-                        aria-label={`Remove ${itemLabel}`}
-                        onClick={() => remove(index)}
-                    >
-                        <X />
-                    </Button>
+                const buttons = (
+                    <div className="flex shrink-0 *:w-7 *:text-muted-foreground">
+                        {(
+                            [
+                                [-1, 'up', ArrowUp],
+                                [1, 'down', ArrowDown],
+                            ] as const
+                        ).map(([by, direction, Icon]) => {
+                            const isEnd = !(index + by in items);
+
+                            return (
+                                <Button
+                                    key={by}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="aria-disabled:opacity-40"
+                                    data-move={by}
+                                    aria-label={`Move ${itemLabel} ${direction}`}
+                                    // Not disabled: at the end of the list the button would lose the focus.
+                                    aria-disabled={isEnd}
+                                    onClick={({ currentTarget }) =>
+                                        !isEnd &&
+                                        move(
+                                            index,
+                                            by,
+                                            currentTarget.closest(
+                                                '[data-item]',
+                                            )!,
+                                        )
+                                    }
+                                >
+                                    <Icon />
+                                </Button>
+                            );
+                        })}
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove ${itemLabel}`}
+                            onClick={() => remove(index)}
+                        >
+                            <X />
+                        </Button>
+                    </div>
                 );
                 const change = (next: unknown) =>
                     onChange(items.with(index, next));
 
                 if (!itemSchema.enum && schemaType(itemSchema) === 'object') {
-                    const fields = (item ?? initialValue(itemSchema)) as Props;
+                    const fields = (
+                        fits(itemSchema, item) ? item : initialValue(itemSchema)
+                    ) as Props;
 
                     return (
                         <Collapsible
@@ -417,6 +469,7 @@ function Items(props: FieldProps) {
                                 all[index] = next;
                                 setOpen(all);
                             }}
+                            data-item=""
                             className="rounded-lg border"
                         >
                             <div className="flex items-center pr-1">
@@ -430,7 +483,7 @@ function Items(props: FieldProps) {
                                             itemLabel}
                                     </span>
                                 </CollapsibleTrigger>
-                                {removeButton}
+                                {buttons}
                             </div>
                             <CollapsibleContent>
                                 <fieldset className="min-w-0 space-y-5 border-t p-4">
@@ -454,7 +507,11 @@ function Items(props: FieldProps) {
                 return (
                     // As above.
                     // eslint-disable-next-line react/no-array-index-key
-                    <div key={index} className="flex items-start gap-1">
+                    <div
+                        key={index}
+                        data-item=""
+                        className="flex items-start gap-1"
+                    >
                         <div className="min-w-0 flex-1">
                             <Field
                                 label={itemLabel}
@@ -468,7 +525,7 @@ function Items(props: FieldProps) {
                             />
                         </div>
                         {/* Beside the control, under the label. */}
-                        <div className="pt-7">{removeButton}</div>
+                        <div className="pt-7">{buttons}</div>
                     </div>
                 );
             })}

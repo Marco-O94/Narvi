@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 class PageBlocksRequest extends FormRequest
@@ -30,11 +31,19 @@ class PageBlocksRequest extends FormRequest
     {
         return [function (Validator $validator) use ($pages): void {
             foreach (static::LISTS as $list) {
-                foreach ($pages->check($this->blocks($list)) as $violation) {
+                foreach ($this->violations($list, $pages) as $violation) {
                     $validator->errors()->add($list.$violation->path, $violation->message);
                 }
             }
         }];
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    protected function violations(string $list, PageValidator $pages): array
+    {
+        return $pages->check($this->blocks($list));
     }
 
     /**

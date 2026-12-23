@@ -34,6 +34,7 @@
             },
             "text": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 300,
                 "description": "One or two sentences under the title."
@@ -46,7 +47,7 @@
             },
             "primaryHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
             },
             "secondaryLabel": {
@@ -57,13 +58,13 @@
             },
             "secondaryHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
             },
             "image": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "The address of an image of the media library."
             },
             "imageAlt": {

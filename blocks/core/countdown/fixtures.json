@@ -1,0 +1,62 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "date": "2036-06-12T18:00:00+02:00",
+            "title": "The new workshop opens on 12 June 2036 at 18:00",
+            "endedText": "The new workshop is open: come in."
+        }
+    },
+    {
+        "name": "only-required",
+        "props": {
+            "date": "2036-06-12T18:00:00Z",
+            "endedText": "It has started."
+        }
+    },
+    {
+        "name": "days",
+        "props": {
+            "date": "2036-06-12T00:00:00-05:00",
+            "endedText": "The day has come.",
+            "units": "days",
+            "align": "center"
+        }
+    },
+    {
+        "name": "with-seconds",
+        "props": {
+            "date": "2036-06-12T18:00:00+02:00",
+            "title": "Il laboratorio apre il 12 giugno alle 18",
+            "endedText": "Il laboratorio è aperto.",
+            "units": "with-seconds",
+            "daysLabel": "Giorni",
+            "hoursLabel": "Ore",
+            "minutesLabel": "Minuti",
+            "secondsLabel": "Secondi",
+            "align": "start"
+        }
+    },
+    {
+        "name": "ended",
+        "props": {
+            "date": "2020-01-01T00:00:00Z",
+            "title": "The first day of 2020",
+            "endedText": "It has started.",
+            "units": "days-hours-minutes"
+        }
+    },
+    {
+        "name": "longest",
+        "props": {
+            "date": "9999-12-31T23:59:59+14:00",
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "endedText": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "units": "with-seconds",
+            "daysLabel": "xxxxxxxxxxxxxxxxxxxx",
+            "hoursLabel": "xxxxxxxxxxxxxxxxxxxx",
+            "minutesLabel": "xxxxxxxxxxxxxxxxxxxx",
+            "secondsLabel": "xxxxxxxxxxxxxxxxxxxx"
+        }
+    }
+]

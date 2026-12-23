@@ -152,7 +152,7 @@ bound prop required in the composite.
 | `a11y`    | A rendered fixture breaks an axe rule. The message links to it, and `found` is the HTML                                                                               | Fix the markup, or the fixture if its data is the cause. Never remove the fixture                                         |
 
 A `render` violation on `verify.test.tsx` with "Respondable target must be a frame" means that a component renders an `<iframe>`
-at once: show it only after a click, as `blocks/core/video/index.tsx` does.
+at once: show it only after a click, as `blocks/core/video/index.tsx` and `blocks/core/map/index.tsx` do.
 
 Not covered: what appears only after a click is not checked, colour contrast is not checked, and `types` does not prove that the component uses every prop.
 Check both yourself.

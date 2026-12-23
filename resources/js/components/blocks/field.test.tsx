@@ -21,6 +21,14 @@ const submit = vi.fn(({ url }: { url: string }) => {
         active: false,
     });
 
+    if (url.startsWith('/admin/pages/links')) {
+        return Promise.resolve({
+            data: [{ title: 'About us', path: '/about', published: false }],
+            links: [],
+            search,
+        });
+    }
+
     return Promise.resolve({
         linked: true,
         media: {
@@ -182,6 +190,38 @@ test('removing the last item of a list moves the focus to the button that adds o
     editor.container.remove();
 });
 
+test('an item moves up and down, and the focus goes with it', () => {
+    const editor = edit(
+        {
+            links: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: { label: { type: 'string', maxLength: 20 } },
+                },
+            },
+        },
+        { links: [{ label: 'a' }, { label: 'b' }, { label: 'c' }] },
+    );
+    document.body.append(editor.container);
+    const labels = () =>
+        (editor.value().links as Props[]).map(({ label }) => label).join('');
+
+    editor.click('a');
+    editor.click('Move Links 1 down');
+    expect(labels()).toBe('bac');
+    expect(document.activeElement?.ariaLabel).toBe('Move Links 2 down');
+    // The one that was open stays open.
+    expect(editor.container.querySelector('input')!.value).toBe('a');
+
+    editor.click('Move Links 2 down');
+    editor.click('Move Links 3 down');
+    expect(labels()).toBe('bca');
+    editor.click('Move Links 3 up');
+    expect(labels()).toBe('bac');
+    editor.container.remove();
+});
+
 const image: Record<string, PropSchema> = {
     src: { type: 'string', format: 'image' },
     alt: { type: 'string' },
@@ -267,4 +307,42 @@ test('the address of an image can be typed', () => {
     expect(editor.container.querySelector('input')!.value).toBe(
         '/images/a.jpg',
     );
+});
+
+test('a value that an unfinished draft holds in the wrong form can be replaced', () => {
+    const editor = edit(
+        {
+            tags: { type: 'array', items: { type: 'string', maxLength: 20 } },
+            links: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: { label: { type: 'string', maxLength: 20 } },
+                },
+            },
+            cta: { type: 'object', properties: { label: { type: 'string' } } },
+        },
+        { tags: 'one', links: ['two'], cta: [] },
+    );
+
+    editor.click('Add Cta');
+    expect(editor.value()).toEqual({ tags: 'one', links: ['two'], cta: {} });
+});
+
+test('a text with bold, italic and links has more than one line', () => {
+    const { container } = edit({ text: { type: 'string', format: 'inline' } });
+
+    expect(container.querySelector('textarea')).not.toBeNull();
+});
+
+test('a link is typed, or is a page of the site', async () => {
+    const editor = edit({ buttonHref: { type: 'string' } }, {});
+    editor.click('Button link: choose a page of this site');
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    act(() =>
+        [...document.querySelectorAll('button')]
+            .find(({ textContent }) => textContent.includes('/about, draft'))!
+            .click(),
+    );
+    expect(editor.value()).toEqual({ buttonHref: '/about' });
 });

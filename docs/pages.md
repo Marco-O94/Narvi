@@ -8,11 +8,21 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 | `title`        | string, 255 at most | Shown in the browser tab, before the name of the site. It does not print a heading                                                                                                              |
 | `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                   |
 | `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                    |
+| `layout`       | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                   |
 | `share_image`  | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. JPEG or PNG, about 1200 × 630 pixels: some apps do not show the other types |
 | `noindex`      | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                       |
 | `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                               |
 | `revision`     | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                            |
 | `deleted_at`   | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                   |
+
+## Layout
+
+- `template`: visitors see the header and the footer of the site around the blocks. Every page has it unless you choose the other one, those saved before the choice existed included.
+- `blank`: visitors see only the blocks, so the page holds everything it needs, also the name of the site and a way back. For a landing page with one goal.
+
+The theme, the title, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
+
+In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
 
 ## Blocks
 
@@ -47,10 +57,28 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 - An agent can send the composites that a page needs in the call that saves it: see [Composites with a page](mcp.md#composites-with-a-page). Such a page
   is checked by `Installer::install()`, with the same validator and the blocks as they will be.
 
+### Blocks outside a section
+
+Only a section sets the width of the page and the space at its sides. So a page is always stored with one around each block at its top level:
+
+- Blocks that follow each other and are not sections go together into one new `core/section`, with no props. Its `id` is `section-` and the id of the first of them, with a number at the end when that one is taken.
+- A composite whose tree starts with a section, such as `core/hero`, is one already. A block that is not installed is left alone.
+- Both the panel and `save_page` do it, whose answer lists the new ids in `wrapped`. Doing it twice changes nothing.
+- The header and the footer are never changed, and neither is a state brought back from the history. A page stored before this rule changes the next time somebody saves it.
+
+In code: `[$blocks, $wrapped, $violations] = $validator->inSections($blocks)`, once the blocks are checked. `$violations` is empty unless the section makes the page too deep.
+
 ## Validation
 
-`Narvi\Core\Pages\PageValidator` is the single gate. Everything that writes `blocks`, or the [header or footer](site.md) of the site, calls it first and
-stores nothing unless the answer is `[]`:
+`Narvi\Core\Pages\PageValidator` is the single gate, with two answers:
+
+| Method       | Says                                                                                                                                         | Needed by                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `check()`    | Everything that is wrong. `[]` means that visitors can see the blocks                                                                        | A public page, publishing one, and the [header or footer](site.md) of the site          |
+| `storable()` | Only what would stop the blocks from being opened again: the rules of `schemas/page.json`, `storage`, `unique` and `size` in the table below | A draft, which can be saved unfinished: a prop missing, a wrong value, an unknown block |
+
+Whoever writes the blocks of a page calls `$page->blockViolations($blocks, $validator)`, which picks one of the two by whether the page is public, and stores nothing unless the answer is `[]`. To save a public page is to publish it, so it is refused with
+any violation, and with one more with the rule `published`, which says the way out: fix them, or make the page a draft first.
 
 ```php
 $violations = app(PageValidator::class)->check($blocks); // list<Violation>
@@ -83,7 +111,8 @@ into the list of blocks:
 | `version`                        | The instance names a version other than the installed one                                                  |
 | `children`                       | The parent does not accept a child of that type                                                            |
 | `size`                           | The page, once expanded, is more than 5000 blocks or 1 MB of props, or a block nests deeper than 64 levels |
-| the rules of the block's `props` | A prop is missing, unknown or not valid                                                                    |
+| the rules of the block's `props` | A prop is missing, unknown or not valid. `format` on a text is a link whose address is not accepted        |
+| `published`                      | Never alone: the page is public, so it is not saved with the other violations                              |
 
 The 5000 blocks and the 1 MB (1,048,576 bytes of JSON) are counted from the top of the page: each top-level block that
 goes over a limit is reported. A text counts each time the tree of a composite repeats it.
@@ -129,8 +158,8 @@ panel the box under the path is checked, and an agent asks for it with `keep_red
 ## Publishing
 
 - `published_at` set: anyone can see the page. There is no scheduling: a date in the future publishes it now.
-- Publishing checks the saved path and blocks again, with `Page::publicationViolations()`, and is refused with the
-  violations when the page is no longer valid. A path that the application now uses has the rule `path`.
+- **A draft can be saved unfinished, and is published only without violations.** Publishing checks the saved path and blocks, with `Page::publicationViolations()`, and is refused with the
+  violations it finds: what is unfinished, or a block that was changed since. A path that the application now uses has the rule `path`.
 - `published_at` null: a draft. Its path answers 404.
 - With no published page at `/`, the site shows a [placeholder](site.md#what-a-visitor-gets) there.
 
@@ -146,7 +175,7 @@ Nobody overwrites a change they have not seen. A new page is at `revision` 1, an
 deleting included, carries the revision it is based on. When the page has changed since, the write is refused as a
 **conflict** and nothing is written:
 
-- In the panel the editor says so and offers to reload. What was typed stays on screen until then.
+- In the panel the editor says so and offers to reload. What was typed stays on screen until then. Copy the blocks that you want to keep first: they can be pasted after the reload.
 - Over MCP the violation has the rule `conflict`: see [mcp.md](mcp.md#revisions-and-conflicts).
 
 In code, compare the revision that the request was based on, then change the model:
@@ -163,9 +192,9 @@ first one writes. They also keep the history. Never write to the table with a qu
 token), when, and a summary such as `blocks changed` or `published`. A command and the local MCP server have no user. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 
-**Restoring** brings back a whole state: path, title, description, share image, blocks, and whether the page is public and hidden from search engines. So it can
-publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. The old state goes through the checks of
-[publishing](#publishing), and is refused with the violations when a block it uses was removed or its path is taken.
+**Restoring** brings back a whole state: path, title, description, share image, layout, blocks, and whether the page is public and hidden from search engines. So it can
+publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
+[publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
 
 ## The trash
@@ -176,41 +205,69 @@ Deleting a page, in the panel or with `delete_page`, moves it to the trash, at `
 - **Its path is free** for a new page or a redirect.
 - **Its images are not**: the [media library](media.md) does not delete an image that a page of the trash uses, because the page may come back. The blocks are free: one that only the trash uses can be
   removed or replaced.
-- **Restoring** brings it back with its history, public or draft as it was, and with the redirects to it whose path nothing took. It goes through the checks of [publishing](#publishing): when another page
-  or a route has its path, or a block is no longer valid, it is refused with the violations and stays in the trash. Any user who edits pages can do it.
+- **Restoring** brings it back with its history, public or draft as it was, and with the redirects to it whose path nothing took. When another page
+  or a route has its path, or it was public and no longer passes the checks of [publishing](#publishing), it is refused with the violations and stays in the trash. Any user who edits pages can do it.
 - **Removing it for good**, with its history and its redirects, is for administrators only, in the panel and [over MCP](mcp.md#scopes).
 - **After 30 days** it is removed for good, by a [scheduled task](install.md#requirements): `php artisan model:prune --model='App\Models\Page'`.
 
-In code: `$page->delete()`, `$page->restore()` after `publicationViolations()`, `$page->forceDelete()`. `Page::query()` leaves the trash out, and `Page::onlyTrashed()` reads it.
+In code: `$page->delete()`, `$page->restore()` after `stateViolations()`, `$page->forceDelete()`. `Page::query()` leaves the trash out, and `Page::onlyTrashed()` reads it.
 
 ## Editing pages in the admin panel
 
-Any signed-in, verified and approved user edits pages at `/admin/pages`, 50 on each screen, searched by title or path. A new page is a draft: publish it from the
-editor, once its changes are saved, or from the list. Unpublish it from the list. Saving a published page changes the public site at once.
+Any signed-in, verified and approved user edits pages at `/admin/pages`, 50 on each screen, searched by title or path. A page opens in the **builder**: the page itself, with the
+theme of the site, and a panel beside it. The builder writes the same JSON as an agent does [over MCP](mcp.md), and the same rules check it. Nothing can be made only in one of the two.
 
-The editor has three sections, with one Save for the first two: **Content**, the blocks, **Settings**, the title, the path and what search engines get, and **History**,
-the last changes, each with a button that restores the state before it. A preview of what is open, saved or not, stays beside them.
+- **Add**: drag a block from the panel onto the page, or click it to add it after the selected block, or at the end. A block that is dropped between the sections gets
+  [a section of its own](#blocks-outside-a-section).
+- **Change**: click a block to select it. Its props are in the panel, under Content and Style: Style holds the choices (`enum`) that can be left out. Click a selected text to write in it where it is,
+  or a selected image to choose another. The arrows beside an item of a list, in the panel, move it up and down. Bold, italic and links are the ones of [`"format": "inline"`](blocks.md), and nothing else that is pasted stays.
+- **Move**: drag a block, or use the arrows of its bar and of the panel, or **Move to** in its menu, which lists every place that takes it. On a touch screen, drag the handle of the bar. Escape cancels.
+- **The menu of a block** opens with the right button, with the three dots of its bar, or with Shift+F10. It duplicates, copies, cuts, pastes and deletes, on this page or on the next one that opens in the same browser tab.
+  **Copy the style** takes the choices under Style, and another block takes those that it has too.
+- **The plus** between two sections adds one there: one to three columns, a ready-made section, or a block from the library. Columns are a `core/grid` of boxes.
+- **The line between two columns** of a selected `core/grid` moves to the widths that its `columns` prop allows: a third, two fifths, half, three fifths and two thirds.
+- **The navigator** is the page as a list, with what has something to fix. Its rows are dragged like the blocks.
+- **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
+  **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
+- **Header and footer** are shown and locked. A click leads an administrator to the [Site](site.md) page, where they are changed. A [blank page](#layout) has none.
+- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get.
+- **Checks** lists what stops the page from being published, and what is likely a mistake. A click goes to the field.
+- **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
+- The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
+- **Preview** shows the page without the builder. Its links and forms do nothing.
+- **Reduce motion**, in the menu of the zoom, stops the movements of the panel in this browser tab. The setting of the system does the same.
+- **Ask an agent** gives the first words for an agent that is connected [over MCP](mcp.md). It runs no model.
 
-The editor builds the form of a block from its `props` schema:
+**Save draft** keeps a page that is not finished. **Publish** saves and then publishes. While something is left to fix it opens Checks and publishes nothing. Unpublish a page from its status in the top bar, or from the list.
+Saving a published page changes the public site at once.
 
-| Schema                                                          | Control                                                                 |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `enum`, `const`                                                 | a select                                                                |
-| `string` with `"format": "image"`                               | an input for the address, and a picker of the [media library](media.md) |
-| `string` with another `format`, or a `maxLength` of 200 or less | a one-line input                                                        |
-| any other `string`                                              | a text area                                                             |
-| `boolean`                                                       | a checkbox                                                              |
-| `integer`, `number`                                             | a number input                                                          |
-| `object`                                                        | a group of fields, with Add and Remove when optional                    |
-| `array`                                                         | a list of items, up to `maxItems`                                       |
-| several types                                                   | the control of the first type listed other than `null`                  |
+Everything can be done with the keyboard. On the page and in the navigator the arrows select a block, Enter writes in it, Escape goes to what is around it, Delete removes it, and Alt with the arrows moves it.
+Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves. The question mark lists all the keys.
 
-The label is `title`, or the prop name, and `description` is the help text. An optional prop left empty, or a
-checkbox left at its default, is not stored. A list with a `default` starts from it, and is stored also when emptied.
+The panel builds the form of a block from its `props` schema:
 
-The preview posts the unsaved blocks to `/admin/pages/preview`, which stores nothing. It answers with the expanded
+| Schema                                                          | Control                                                                                         |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `enum`, `const`                                                 | a select                                                                                        |
+| `string` with `"format": "image"`                               | an input for the address, and a picker of the [media library](media.md)                         |
+| a name that ends in `href`, such as `buttonHref`                | an input for the address, and a picker of the pages of the site and of the anchors of this page |
+| `string` with another `format`, or a `maxLength` of 200 or less | a one-line input. `"format": "inline"` alone does not make it one                               |
+| any other `string`                                              | a text area                                                                                     |
+| `boolean`                                                       | a checkbox                                                                                      |
+| `integer`, `number`                                             | a number input                                                                                  |
+| `object`                                                        | a group of fields, with Add and Remove when optional                                            |
+| `array`                                                         | a list of items, up to `maxItems`                                                               |
+| several types                                                   | the control of the first type listed other than `null`                                          |
+
+The label is `title`, or the prop name, and `description` is the help text. An optional prop left empty, or
+a value equal to its default, is not stored. A list with a `default` starts from it, and is stored also when emptied.
+
+The builder draws the page in the browser: `resources/js/components/builder/expand.ts` expands composites as `BlockRegistry::expand()` does, and `tests/fixtures/expand.json` holds the two together.
+The editor of the header and the footer posts the unsaved blocks to `/admin/pages/preview`, which stores nothing. It answers with the expanded
 tree, or with status 422 and the violations, the same way a refused save does: each key is `blocks` followed by the
 path of the violation, such as `blocks/0/props/level`.
+
+`POST /admin/pages/check` takes the `path` and the `blocks` as they are on screen and answers `{"violations": [], "warnings": []}`, as `validate_page` does over MCP. It stores nothing. The builder asks it shortly after each change.
 
 ## Not built yet
 

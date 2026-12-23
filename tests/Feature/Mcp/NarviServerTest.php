@@ -95,7 +95,7 @@ class NarviServerTest extends TestCase
             {"id": "a", "type": "core/section", "version": 1, "props": '.$props.', "children": []}
         ]}}')['structuredContent'];
 
-        $this->assertSame(['ok' => true, 'violations' => [], 'warnings' => []], $call('{}'));
+        $this->assertSame(['ok' => true, 'violations' => [], 'wrapped' => [], 'warnings' => []], $call('{}'));
         $this->assertSame('/0/props', $call('[]')['violations'][0]['path']);
     }
 
@@ -172,9 +172,9 @@ class NarviServerTest extends TestCase
 
     public function test_get_block_refuses_an_unknown_type(): void
     {
-        NarviServer::tool(GetBlock::class, ['type' => 'core/carousel'])
+        NarviServer::tool(GetBlock::class, ['type' => 'core/missing'])
             ->assertHasErrors()
-            ->assertStructuredContentPaths(['ok' => false, 'violations.0.rule' => 'reference', 'violations.0.found' => 'core/carousel'])
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.rule' => 'reference', 'violations.0.found' => 'core/missing'])
             ->assertSee('core/heading');
     }
 
@@ -273,12 +273,23 @@ class NarviServerTest extends TestCase
     {
         NarviServer::tool(SavePage::class, ['path' => '/about', 'title' => 'About', 'blocks' => [self::heading()]])
             ->assertOk()
-            ->assertStructuredContentPaths(['ok' => true, 'dry_run' => false, 'action' => 'create', 'page.status' => 'draft']);
+            ->assertStructuredContentPaths(['ok' => true, 'dry_run' => false, 'action' => 'create', 'page.status' => 'draft', 'page.layout' => 'template', 'wrapped' => ['section-title'], 'publishable' => true, 'violations' => []]);
 
         $page = Page::sole();
         $this->assertSame('/about', $page->path);
         $this->assertNull($page->published_at);
-        $this->assertEquals([self::heading()], $page->blocks);
+        $this->assertEquals([(object) ['id' => 'section-title', 'type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => [self::heading()]]], $page->blocks);
+    }
+
+    public function test_the_layout_is_kept_when_it_is_left_out(): void
+    {
+        $arguments = ['path' => '/offer', 'title' => 'Offer', 'blocks' => []];
+
+        NarviServer::tool(SavePage::class, [...$arguments, 'layout' => 'blank'])->assertOk()->assertStructuredContentPath('page.layout', 'blank');
+        $page = Page::sole();
+        NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1])->assertOk()->assertStructuredContentPath('page.layout', 'blank');
+        NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1, 'layout' => null])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/layout');
+        NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1, 'layout' => 'wide'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/layout');
     }
 
     public function test_save_page_updates_a_published_page_and_keeps_it_published(): void
@@ -300,7 +311,7 @@ class NarviServerTest extends TestCase
 
     public function test_save_page_returns_every_violation_and_writes_nothing(): void
     {
-        NarviServer::tool(SavePage::class, ['path' => '/login', 'title' => '', 'blocks' => [self::heading(level: 9)]])
+        NarviServer::tool(SavePage::class, ['path' => '/login', 'title' => '', 'blocks' => [self::heading(), self::heading()]])
             ->assertHasErrors()
             ->assertStructuredContentCount(3, 'violations')
             ->assertStructuredContentPaths([
@@ -308,7 +319,7 @@ class NarviServerTest extends TestCase
                 'violations.0.path' => '/path',
                 'violations.1.path' => '/title',
                 'violations.2.file' => 'page',
-                'violations.2.path' => '/0/props/level',
+                'violations.2.path' => '/1/id',
             ]);
 
         $this->assertDatabaseEmpty('pages');
@@ -564,7 +575,8 @@ class NarviServerTest extends TestCase
             ->assertOk()
             ->assertStructuredContentPaths(['action' => 'update', 'page.path' => '/moved']);
         NarviServer::tool(SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [self::heading(level: 9)], ...$dry])
-            ->assertHasErrors();
+            ->assertOk()
+            ->assertStructuredContentPaths(['publishable' => false, 'violations.0.path' => '/0/props/level']);
         NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => 1, 'published' => true, ...$dry])
             ->assertOk()
             ->assertStructuredContentPath('page.status', 'published');
