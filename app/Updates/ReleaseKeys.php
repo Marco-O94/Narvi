@@ -20,6 +20,8 @@ final readonly class ReleaseKeys
      * @var array<string, string>
      */
     public const array KEYS = [
+        '2026a' => 'n8Y3YjEOrZY6KeYLyKam5DmStonhEArN2iRmx2RXFcw=',
+        '2026b' => 'Z/sP69T5kAvFU5bC+I5dW92XYjdbh8Klb6akzOUx4f0=',
     ];
 
     /**
