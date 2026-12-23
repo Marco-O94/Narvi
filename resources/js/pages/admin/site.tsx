@@ -97,7 +97,7 @@ export default function Site({
     };
     const [saved, setSaved] = useState(values);
     const dirty = JSON.stringify(values) !== JSON.stringify(saved);
-    useUnsavedChanges(dirty);
+    const leaveDialog = useUnsavedChanges(dirty);
 
     const [section, setSection] = useSection();
     const savesOnItsOwn = section === 'redirects' || section === 'history';
@@ -150,6 +150,7 @@ export default function Site({
     return (
         <>
             <Head title="Site" />
+            {leaveDialog}
 
             <Page wide>
                 <PageHeader

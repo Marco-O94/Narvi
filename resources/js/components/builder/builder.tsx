@@ -222,7 +222,7 @@ export function Builder({
         },
     });
     // Not for the sections that a page got when it opened: nothing that anybody did is lost.
-    useUnsavedChanges(
+    const leaveDialog = useUnsavedChanges(
         builder.dirty && builder.past.length + builder.future.length > 0,
     );
 
@@ -838,6 +838,7 @@ export function Builder({
 
     return (
         <AnchorsContext value={anchors}>
+            {leaveDialog}
             <div className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]">
                 <div className={isPreview ? 'hidden' : 'contents'}>
                     <TopBar
