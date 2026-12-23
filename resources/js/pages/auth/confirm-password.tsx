@@ -64,5 +64,6 @@ export default function ConfirmPassword() {
 
 ConfirmPassword.layout = {
     title: 'Confirm password',
-    description: 'What comes next can change who has access.',
+    description:
+        'What comes next can change who has access, or the site itself.',
 };

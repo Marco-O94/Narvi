@@ -57,7 +57,7 @@ class AiTest extends TestCase
 
         $groups = array_column($this->areas(User::factory()->create()), 'tools', 'title');
 
-        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Other'], array_keys($groups));
+        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Updates', 'Other'], array_keys($groups));
         $this->assertSame(['shop_total'], array_column($groups['Other'], 'name'));
         $this->assertSame(['list_page_revisions', 'restore_page_revision', 'list_site_revisions', 'restore_site_revision'], array_column($groups['History'], 'name'));
     }

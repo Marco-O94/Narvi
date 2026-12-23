@@ -10,6 +10,7 @@ parameters:
         - database/
         - modules/
         - routes/
+        - release/
         - src/
 
     level: 7

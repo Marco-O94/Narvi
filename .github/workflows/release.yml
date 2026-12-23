@@ -1,0 +1,302 @@
+name: release
+
+# A tag publishes a release. By hand and once a week the same scripts run with a key made on the spot, and publish nothing.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two releases at once would both extend the same index, and the second would lose the first.
+concurrency:
+  group: release-${{ github.event_name == 'push' && 'publish' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: sodium
+          coverage: none
+
+      - name: Check that the tag is on main
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Check that the tag, the version and the changelog agree
+        if: github.event_name == 'push'
+        run: php release/check.php "$GITHUB_REF_NAME"
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/tests.yml
+
+  # The packages of npm and Composer run here, so it has no access to the key.
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: narvi
+          POSTGRES_USER: narvi
+          POSTGRES_PASSWORD: narvi
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U narvi -d narvi"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: ctype, curl, dom, fileinfo, gd, iconv, mbstring, openssl, pdo_pgsql, session, sodium, tokenizer, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Pretend to be a release, with a key made now
+        if: github.event_name != 'push'
+        run: |
+          line=$(php release/keys.php try "$RUNNER_TEMP/try.key")
+          php release/pretend.php 9.0.0 "$line"
+
+      - name: Build the archive
+        run: |
+          mkdir "$RUNNER_TEMP/archive"
+          sh release/build.sh "$RUNNER_TEMP/archive"
+
+      - name: Install it and open the site and the panel
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          php release/try.php "$RUNNER_TEMP"/archive/narvi-*.zip "$RUNNER_TEMP/site"
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5434
+          DB_DATABASE: narvi
+          DB_USERNAME: narvi
+          DB_PASSWORD: narvi
+
+      - name: Sign it with the key made now
+        if: github.event_name != 'push'
+        run: NARVI_RELEASE_KEY=$(cat "$RUNNER_TEMP/try.key") php release/sign.php "$RUNNER_TEMP/archive" --first
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive
+          if-no-files-found: error
+
+  # The release before this one, or a copy of this one while there is none, updates to it with the real engine.
+  rehearse:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        # No newer than the pg_dump of the runner.
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: narvi
+          POSTGRES_USER: narvi
+          POSTGRES_PASSWORD: narvi
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U narvi -d narvi"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: ctype, curl, dom, fileinfo, gd, iconv, mbstring, openssl, pcntl, pdo_pgsql, posix, session, sodium, tokenizer, xml, zip
+          coverage: none
+
+      - name: Get the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive
+
+      - name: Get the release before
+        run: |
+          releases=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)
+          if [ "$releases" != 0 ]; then
+            gh release download --pattern 'narvi-*.zip' --dir "$RUNNER_TEMP/before"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      - name: Update, fail, go back and recover
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          before=
+          if [ -d "$RUNNER_TEMP/before" ]; then before=$(echo "$RUNNER_TEMP"/before/narvi-*.zip); fi
+          php release/rehearse.php "$RUNNER_TEMP"/archive/narvi-*.zip "$RUNNER_TEMP/site" "$before"
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5434
+          DB_DATABASE: narvi
+          DB_USERNAME: narvi
+          DB_PASSWORD: narvi
+
+      - name: Show the logs of the site
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP"/site/engine.log "$RUNNER_TEMP"/site/narvi/storage/updates/runs/*/log.txt
+
+  # The only job that can read the key. It runs PHP and the scripts of release/: no package of npm or Composer.
+  # A prerelease, such as v0.2.0-rc.1, is not in the index, so no site sees it.
+  sign:
+    if: github.event_name == 'push' && !contains(github.ref_name, '-')
+    needs: rehearse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: sodium
+          coverage: none
+
+      - name: Get the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive
+
+      # Only a repository without a release starts a new index. A download that fails must stop here, or the index would
+      # lose every release before this one.
+      - name: Get the index of the latest release
+        run: |
+          releases=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)
+          if [ "$releases" != 0 ]; then
+            gh release download --pattern releases.json --output "$RUNNER_TEMP/previous.json"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      - name: Sign
+        run: |
+          if [ -f "$RUNNER_TEMP/previous.json" ]; then previous=$RUNNER_TEMP/previous.json; else previous=--first; fi
+          php release/sign.php "$RUNNER_TEMP/archive" "$previous"
+        env:
+          NARVI_RELEASE_KEY: ${{ secrets.NARVI_RELEASE_KEY }}
+
+      - name: Keep the index
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: index
+          path: ${{ runner.temp }}/archive/releases.json
+          if-no-files-found: error
+
+  publish:
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.rehearse.result == 'success' && (needs.sign.result == 'success' || contains(github.ref_name, '-')) }}
+    needs: [rehearse, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: sodium
+          coverage: none
+
+      # By name: no other artifact of this run is published.
+      - name: Get the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive
+          path: ${{ runner.temp }}/files
+
+      - name: Get the index
+        if: ${{ !contains(github.ref_name, '-') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: index
+          path: ${{ runner.temp }}/files
+
+      # The build may have been changed since it was signed, and who installs by hand checks nothing.
+      - name: Check that the archive is the one that was signed
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: php release/verify.php "$RUNNER_TEMP/files"
+
+      # A draft first: once a release is published, its files and its tag may not change any more.
+      - name: Publish
+        run: |
+          cd "$RUNNER_TEMP/files"
+          awk '/^## /{entry++; next} entry==1' "$GITHUB_WORKSPACE/CHANGELOG.md" > ../notes.md
+          { echo; echo '### SHA-256'; echo; sha256sum narvi-*.zip | sed 's/^/    /'; } >> ../notes.md
+          case "$GITHUB_REF_NAME" in
+            *-*) set -- narvi-*.zip; kind=--prerelease; publish=--prerelease ;;
+            *) set -- narvi-*.zip releases.json; kind=--latest=false; publish=--latest ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "$kind" --title "$GITHUB_REF_NAME" --notes-file ../notes.md "$@"
+          gh release download "$GITHUB_REF_NAME" --dir ../published
+          for file in "$@"; do cmp "$file" "../published/$file"; done
+          gh release edit "$GITHUB_REF_NAME" --draft=false "$publish"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

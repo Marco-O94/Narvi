@@ -1,21 +1,20 @@
 # Installing Narvi
 
-One checkout of this repository on one server is a whole site: the public pages, the admin panel and the API of the panel.
-There is no front end to deploy on its own. For a machine to develop on, start from the [README](../README.md#local-development).
+One copy of Narvi on one server is a whole site: the public pages, the admin panel and the API of the panel.
+There is no front end to deploy on its own. For a machine to develop on, start from the [README](../README.md#quick-start).
 
 ## Requirements
 
 - PHP 8.5 or later, for the web server and for the command line, with the `ext-*` extensions listed in
-  [composer.json](../composer.json). `zip` is there for block packages.
+  [composer.json](../composer.json). `zip` is there for block packages and updates, and `sodium` checks the signature of an update.
 - One of the PHP extensions `gd` and `imagick`, with support for JPEG, PNG and WebP, for the
   [smaller copies](media.md#smaller-copies) of the images. Composer does not ask for it, because a site works without: visitors
   then download the originals, and `narvi:install` and `narvi:doctor` report the check `images` as failed.
-- PostgreSQL. No other database works.
-- Composer.
-- Node.js 22.22.2 or later (of version 24, 24.15 or later), only on the machine that builds the assets, runs `narvi:verify` or the tests, and on the server only for
+- PostgreSQL 16 or later. No other database works. Its program `pg_dump`, at least as new as the server, copies the database before an update that changes it.
+- Only for a site [deployed with git](#with-git): Composer.
+- Also only with git: Node.js 22.22.2 or later (of version 24, 24.15 or later), on the machine that builds the assets, runs `narvi:verify` or the tests, and on the server only for
   [server-side rendering](#server-side-rendering).
 - A web server whose root is `public/`. Never serve the directory above it: it holds `.env`.
-
 - HTTPS, if agents connect with [access tokens](mcp.md#over-http): a token sent over plain HTTP can be read and used by
   others. It is also what keeps passwords and sessions safe on a public site.
 
@@ -29,7 +28,7 @@ Write the path that `command -v php` prints: cron looks for programs in few dire
 from `cd` to `schedule:run`, to see what it says.
 
 Once a day it removes for good the pages that have been in the [trash](pages.md#the-trash) for 30 days, and from the lists the access tokens that
-expired. Without it the site works, but the trash is never emptied. Expired tokens are refused in any case.
+expired. It also looks for [updates](updates.md) and installs them. Without it the site works, but the trash is never emptied and the button for updates is off. Expired tokens are refused in any case.
 
 ## Install
 
@@ -37,26 +36,29 @@ Run the commands as the user that runs PHP for the web server. Files made by ano
 later by the site.
 
 1. Create an empty PostgreSQL database.
-2. Get the code and its PHP dependencies, and create the configuration:
+2. Download the archive `narvi-<version>.zip` of the newest [release](https://github.com/Marco-O94/Narvi/releases/latest), and unpack it. It holds the packages and the assets, so the server needs no Composer and no Node:
 
     ```sh
-    git clone https://github.com/Marco-O94/Narvi.git narvi
+    curl -fLO https://github.com/Marco-O94/Narvi/releases/download/v0.1.0/narvi-0.1.0.zip
+    sha256sum narvi-0.1.0.zip   # must be the SHA-256 at the end of the notes of the release
+    unzip -q narvi-0.1.0.zip
     cd narvi
-    composer install --no-dev
     cp .env.example .env
     ```
 
+    A site with a [module](modules.md) or a primitive block of its own, or with [server-side rendering](#server-side-rendering), is installed [with git](#with-git) instead.
+
 3. Edit `.env`: see [Environment](#environment). `narvi:install` fills in `APP_KEY`.
-4. Provide the [assets](#assets).
-5. Install:
+4. Install:
 
     ```sh
     php artisan narvi:install
     ```
 
-6. Point the web server at `public/`, with every path that is not a file sent to `public/index.php`. For nginx and PHP-FPM,
+5. Point the web server at `public/`, with every path that is not a file sent to `public/index.php`. For nginx and PHP-FPM,
    use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the two changes below. `public/.htaccess` does it for
    Apache, which needs `mod_rewrite`, and `mod_headers` for the headers that keep other sites from framing the panel.
+6. Add the line of [cron](#requirements).
 7. Open `/admin` and sign in. The dashboard lists what is left to set up.
 
 In the nginx example:
@@ -64,22 +66,48 @@ In the nginx example:
 - Delete the line `location = /robots.txt { ... }`. Narvi writes that file itself, and with the line it answers 404, so search engines ignore it.
 - Add `client_max_body_size 12m;` to the `server` block. Without it nginx refuses an [image](media.md#setup) over 1 MB. A proxy in front needs it too.
 
+### With git
+
+Choose it when the site has code of its own, or when you deploy with git anyway. The panel then says when a release is out, and you [update with git](updates.md#a-site-deployed-with-git). In place of step 2:
+
+```sh
+git clone --branch v0.1.0 https://github.com/Marco-O94/Narvi.git narvi
+cd narvi
+composer install --no-dev
+cp .env.example .env
+```
+
+Then provide the [assets](#assets) before step 4.
+
+### From git to an archive
+
+A site without code of its own can move to the archive of the same version, and then update from the panel. [Back up](#backup-and-restore), run `php artisan down` in the old folder, unpack the archive in a new one, and there:
+
+```sh
+cp /path/to/old/.env .env
+cp -Rp /path/to/old/storage/app storage/
+php artisan narvi:install --no-interaction
+```
+
+The database stays the same. When the site keeps composites in `blocks/site/`, copy them to `releases/<version>/blocks/site/`. Point the web server at the new `public/` and cron at the new folder, and keep the old one until you have seen the site work.
+
 ### `narvi:install`
 
 It checks the server, generates `APP_KEY` when there is none, runs the migrations, links `public/storage` to the uploaded
 files and creates the first administrator, already verified and approved. Run it again at any time: it repairs what is
 missing and leaves the rest. When there is an administrator it creates no account, whatever the options say.
 
-| Option                 | What it does                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `--email=`, `--name=`  | The first administrator. In a terminal, the command asks for those you leave out                            |
-| `--password-stdin`     | Reads the password of the administrator from the standard input. Prefer it to `--password`                  |
-| `--password=`          | The same password, visible to others: see below                                                             |
-| `--site-name=`         | Sets the [name of the site](site.md)                                                                        |
-| `--close-registration` | Stops new people from creating an account. An administrator changes it back at `/settings/users`            |
-| `--starter`            | Creates the [starter site](#narvistarter), when the site has no pages. In a terminal, the command offers it |
-| `--json`               | Prints the report as JSON and never asks                                                                    |
-| `--no-interaction`     | Never asks                                                                                                  |
+| Option                 | What it does                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--email=`, `--name=`  | The first administrator. In a terminal, the command asks for those you leave out                                                                            |
+| `--password-stdin`     | Reads the password of the administrator from the standard input. Prefer it to `--password`                                                                  |
+| `--password=`          | The same password, visible to others: see below                                                                                                             |
+| `--site-name=`         | Sets the [name of the site](site.md)                                                                                                                        |
+| `--close-registration` | Stops new people from creating an account. An administrator changes it back at `/settings/users`                                                            |
+| `--starter`            | Creates the [starter site](#narvistarter), when the site has no pages. In a terminal, the command offers it                                                 |
+| `--updates=`           | Which [releases the site installs by itself](updates.md#automatic-updates): `off`, `fixes` or `all`. In a terminal, the command asks a site from an archive |
+| `--json`               | Prints the report as JSON and never asks                                                                                                                    |
+| `--no-interaction`     | Never asks                                                                                                                                                  |
 
 An agent runs:
 
@@ -141,8 +169,8 @@ the `fix` of each failure.
 
 ## Assets
 
-`public/build` holds the JavaScript, the styles and the fonts. It is not in the repository, and no page works without it.
-There are two ways to get it.
+`public/build` holds the JavaScript, the styles and the fonts. An archive has it. It is not in the repository, and no page works without it.
+With git there are two ways to get it.
 
 **Build on the server**, with Node:
 
@@ -182,6 +210,7 @@ The variables of `.env` that matter. Leave the others as they are in `.env.examp
 | `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password                                                      |
 | `TRUSTED_PROXIES`                                                 | The proxies in front of the site: see [Behind a proxy](#behind-a-proxy). Empty by default: nobody is trusted                                                  |
 | `INERTIA_SSR_ENABLED`                                             | `true` for [server-side rendering](#server-side-rendering). Off by default                                                                                    |
+| `NARVI_UPDATES`, `NARVI_PG_DUMP`                                  | Optional: see [the settings of updates](updates.md#settings)                                                                                                  |
 
 If you run `php artisan optimize` or `config:cache`, run it again after every change to `.env`. See [Caches](#caches).
 
@@ -218,52 +247,32 @@ counts calls by user. On Laravel Cloud, Forge domains and Vapor the framework tr
 
 ## Update
 
-[Back up](#backup-and-restore) first.
-
-```sh
-php artisan down --render="errors::503" --retry=60
-php artisan optimize:clear     # before the build, which reads the routes
-git pull
-composer install --no-dev
-npm ci && npm run build        # or copy the public/build of this version
-php artisan migrate --force
-php artisan narvi:media:variants   # as the user of the web server
-php artisan optimize           # optional, see Caches
-php artisan narvi:doctor
-sudo systemctl reload php8.5-fpm   # with PHP-FPM: see below
-php artisan up
-```
-
-`--render` prepares the maintenance page before the update starts, so visitors see it, with the status 503, also while the packages or the database cannot be used.
-
-`narvi:media:variants` makes the [smaller copies](media.md#smaller-copies) of the images uploaded before they existed. It does nothing when
-none is missing.
-
-**The reload** is what makes PHP run the new code when it does not look for changed files (`opcache.validate_timestamps=0`). Without it the old
-code runs with the new assets and blocks, and nothing says so. In the default configuration of PHP it is not needed, and does no harm. The name of the service depends on the system, and the
-command needs the rights of an administrator of the server. Where there is no systemd, such as in a container, send `USR2` to the main process of PHP-FPM: `kill -USR2 <pid>`.
-With Apache and `mod_php`, reload Apache. With FrankenPHP, restart it.
-
-When the update changes a [module](modules.md) installed from outside this repository, run `php artisan narvi:modules:publish` before the build.
-
-With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer.
+See [updates.md](updates.md): the button, the terminal and automatic updates of a site from an archive, and the commands for a [site deployed with git](updates.md#a-site-deployed-with-git).
 
 ## Backup and restore
 
 Three things hold a site: the database, `.env` with its `APP_KEY`, and `storage/app/`, with the uploaded images and the blocks installed at runtime. The rest comes from the
-repository. Keep the backup away from the server and from the public: it holds every secret of the site. To make one, as the user of the web server:
+release. `storage/updates/` need not be in it. Keep the backup away from the server and from the public: it holds every secret of the site. To make one, as the user of the web server:
 
 ```sh
 umask 077
 pg_dump --format=custom --no-owner --file=/backup/narvi.dump "postgresql://USER@HOST:PORT/DATABASE"
 tar -czf /backup/narvi-files.tar.gz .env storage/app
-git rev-parse HEAD > /backup/narvi-version
+cp current /backup/narvi-version             # with git: git rev-parse HEAD > /backup/narvi-version
 ```
 
 `pg_dump` asks for the password, or reads it from `~/.pgpass`. It must be at least as new as the server. A page saved or an image uploaded between the first two commands is in only one of them:
 run `php artisan down` before and `php artisan up` after when that matters.
 
-To restore, on a server that meets the [requirements](#requirements), with an empty database and an empty directory:
+To restore, on a server that meets the [requirements](#requirements), with an empty database, unpack the archive of the version in `narvi-version`, and in its folder `narvi`:
+
+```sh
+tar -xzf /backup/narvi-files.tar.gz        # .env and storage/app
+pg_restore --no-owner --exit-on-error --dbname="postgresql://USER@HOST:PORT/DATABASE" /backup/narvi.dump
+php artisan narvi:install --no-interaction # makes the link to the images and checks the site
+```
+
+With git, in an empty directory:
 
 ```sh
 git clone https://github.com/Marco-O94/Narvi.git narvi
@@ -276,7 +285,7 @@ npm ci && npm run build                    # or copy the public/build of this ve
 php artisan narvi:install --no-interaction # makes the link to the images and checks the site
 ```
 
-When the address or the database changed, correct `.env` before the last two lines. Then point the web server at `public/` as in [Install](#install), and set up [cron](#requirements) again.
+When the address or the database changed, correct `.env` before the last line, with git before the last two. Then point the web server at `public/` as in [Install](#install), and set up [cron](#requirements) again.
 Accounts, passwords, access tokens, pages, their history, images and blocks are as they were. Try it once before you need it.
 
 ## Error pages

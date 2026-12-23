@@ -26,6 +26,7 @@ administrator. Without a terminal it cannot ask, so it fails there: finish with
 | `php artisan narvi:install`           | Checks the site, repairs what is missing, creates the first administrator                              |
 | `php artisan narvi:starter`           | Creates a header, a footer and three draft pages. `--dry-run` only checks. Add `--json` for the result |
 | `php artisan narvi:doctor`            | The same checks, read-only. Add `--json` for a report with a fix per failure                           |
+| `php artisan narvi:update --check` | Looks for a new release. Without the option it installs it, only on a site from an archive: never on a checkout |
 | `php artisan narvi:media:variants`    | Makes the smaller copies of the uploaded images that miss them. Add `--json` for the result            |
 | `composer test`                       | Pint, PHPStan, then the PHP tests. Needs PostgreSQL running                                            |
 | `npm run check`                       | Formatting and lint of the frontend. `npm run check:fix` applies the fixes                             |
@@ -42,7 +43,8 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 
 | Path                                                   | What it holds                                                                                                                                                                 |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/install.md`                                      | Installing, updating and diagnosing a site, caches, and server-side rendering                                                                                                 |
+| `docs/updates.md`                                      | Updating a site, automatic updates, recovery, and how a release is made. Read it before touching `app/Updates/` or `release/` |
+| `docs/install.md`                                      | Installing and diagnosing a site, caches, and server-side rendering                                                                                                 |
 | `docs/pages.md`                                        | What a page holds, how it is validated, its path, its redirects, how it is published, its revisions and history, the trash. Read it before writing one                        |
 | `docs/site.md`                                         | What every page shares: name, description, language, share image, theme, header and footer, and what search engines get                                                       |
 | `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
@@ -76,6 +78,9 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `routes/admin.php`                                     | The panel routes that manage content, under `/admin`                                                                                                                          |
 | `resources/js/blocks/`                                 | React renderer of a block tree, the components of the build, the source rules and the test that `narvi:verify` runs                                                           |
 | `app/Mcp/`, `routes/ai.php`                            | The MCP server and its tools. A tool for administrators implements `App\Mcp\Administration`                                                                                   |
+| `app/Narvi.php` | The version, and where the site and its assets are, with git or from an archive. It uses no framework |
+| `app/Updates/` | The updates: the signature and the index, the checks, the steps and the way back. Only `Updater` writes to `releases/` and `current` |
+| `release/` | The scripts that build, sign and rehearse a release, run by `.github/workflows/release.yml` |
 | `app/Installation/`                                    | The checks shared by `narvi:install`, `narvi:doctor` and the dashboard                                                                                                        |
 | `app/Console/Commands/`                                | The artisan commands                                                                                                                                                          |
 | `resources/js/`                                        | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                                                                                   |
@@ -123,6 +128,13 @@ After you change a block or a page in `modules/`, run `php artisan narvi:modules
 - Comments explain a "why" that the code cannot show.
 - Write the least code that solves the task: no option or abstraction that nobody asked for.
 
+## Releases
+
+- Each change that a site notices is one line without markup at the top of `CHANGELOG.md`, because the panel shows it as plain text.
+- **A migration leaves the previous release working**: add in one release, remove in the next. It never sets `$withinTransaction = false`: an update runs all of them in one transaction. It creates no type, function or sequence of its own: going back would leave them.
+- `release/skeleton/artisan` and `release/skeleton/public/index.php` are on the sites for good. No update replaces them, so every release must work under the first ones.
+- An old release writes the files in `releases/.update/` and `storage/updates/` that a new one reads. What an update believes is in the first, because the web server may write in the second. Add fields to them, never rename or remove one.
+
 ## Laravel Boost
 
 [Laravel Boost](https://laravel.com/docs/boost) is a development dependency: `php artisan boost:install` sets it up for your
@@ -140,6 +152,8 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Push, or write to a production repository or database.
 - Weaken, skip or bypass `narvi:verify`. When it fails, fix the block, not the verifier.
 - Add a feature that lets AI write or run code at runtime.
+- Let anything but a release signed by the project replace code: no setting, variable, option or tool for another address or key, or to skip the signature.
+- Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.
 - Add AI or tool credit lines to code, commits or pull requests.
 
 ===

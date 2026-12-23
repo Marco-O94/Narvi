@@ -57,21 +57,22 @@ composer test                 # lint, static analysis, tests
 
 Then sign in at `http://localhost:8000/admin`. When something does not work, `php artisan narvi:doctor` says what and how to fix it.
 
-On a server, `php artisan narvi:install` takes a checkout to a working site: [docs/install.md](docs/install.md) has the
-steps, updates, backups, server-side rendering and troubleshooting.
+A server needs only PHP and PostgreSQL: unpack the archive of a [release](https://github.com/Marco-O94/Narvi/releases) and run `php artisan narvi:install`. [docs/install.md](docs/install.md) has the
+steps, backups, server-side rendering and troubleshooting, and [docs/updates.md](docs/updates.md) the updates.
 
 ## Requirements
 
 - PHP 8.5+
 - The PHP extension GD or Imagick, to make smaller copies of the images
-- PostgreSQL (pages are stored as JSONB; no other database is supported)
+- PostgreSQL 16+ (pages are stored as JSONB; no other database is supported)
 - Node.js 22.22.2+, or 24.15+ of version 24, only to build assets or to enable server-side rendering
 
 ## Documentation
 
 | Document                           | Covers                                                     |
 | ---------------------------------- | ---------------------------------------------------------- |
-| [docs/install.md](docs/install.md) | Installing, updating, backing up and diagnosing a site     |
+| [docs/install.md](docs/install.md) | Installing, backing up and diagnosing a site               |
+| [docs/updates.md](docs/updates.md) | Updating a site, automatic updates, and making a release   |
 | [docs/blocks.md](docs/blocks.md)   | The block contract and the source rules                    |
 | [docs/pages.md](docs/pages.md)     | Pages, paths, publishing, history, the trash and redirects |
 | [docs/site.md](docs/site.md)       | Site settings, header, footer and what search engines get  |
@@ -100,7 +101,7 @@ a [history](docs/pages.md#revisions-and-history) of both with restore, and write
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
-and over HTTP with access tokens.
+and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
 Not built yet: an e-commerce module, OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.
@@ -109,6 +110,7 @@ Not built yet: an e-commerce module, OAuth for the MCP server, caching public pa
 - **Composite blocks** are JSON compositions of primitives, created at runtime without a build.
 - **The theme** is data too: a few choices from lists and four colours, checked for contrast. Every block follows it.
 - **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite blocks sent with the page that uses them.
+- **Updates** come only from archives that the project signed. The panel asks for one, and the command line installs it.
 - **`php artisan narvi:verify`** is the single gate for blocks. A block installed at runtime passes the same checks,
   without the ones that run code.
 

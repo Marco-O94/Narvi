@@ -6,6 +6,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LeaveSessionUnchanged;
 use App\Http\PanelErrorPage;
+use App\Narvi;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,7 +15,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -49,3 +50,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(fn (Response $response, Throwable $exception, Request $request): Response => PanelErrorPage::render($response, $request));
     })->create();
+
+// The releases of a site installed from an archive share these. From the path alone, so that a release that is not the
+// current one yet finds them too.
+if (Narvi::fromArchive()) {
+    $app->useEnvironmentPath(Narvi::root());
+    $app->useStoragePath(Narvi::root().'/storage');
+    $app->usePublicPath(Narvi::root().'/public');
+}
+
+return $app;

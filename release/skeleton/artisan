@@ -1,0 +1,15 @@
+#!/usr/bin/env php
+<?php
+
+// Runs the release that the file "current" names. Every release must work under this file as the first one shipped it: an
+// update does not replace it.
+
+$version = is_file(__DIR__.'/current') ? trim((string) file_get_contents(__DIR__.'/current')) : '';
+
+if (preg_match('/\A\d+\.\d+\.\d+(-[0-9a-z.]+)?\z/', $version) !== 1 || ! is_file(__DIR__."/releases/$version/artisan")) {
+    fwrite(STDERR, 'The file "current" does not name a release in releases/.'.PHP_EOL);
+
+    exit(1);
+}
+
+require __DIR__."/releases/$version/artisan";
