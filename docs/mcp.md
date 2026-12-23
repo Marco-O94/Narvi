@@ -77,11 +77,11 @@ Users revoke their own tokens on the same page. Administrators see and revoke th
 
 Each scope includes the one before it.
 
-| Scope   | Who can create it | Tools it adds                                                                                                                                                                                                        |
-| ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`  | Every user        | `list_blocks`, `get_block`, `list_media`, `validate_page`, `list_pages`, `get_page`, `get_site`, `get_theme`, `list_page_revisions`, `list_site_revisions`, `list_deleted_pages`                                     |
-| `write` | Every user        | `save_page`, `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`                                                                                                                          |
-| `admin` | Administrators    | `install_block`, `remove_block`, `save_site`, `save_theme`, `restore_site_revision`, `purge_deleted_page`, `list_redirects`, `add_redirect`, `delete_redirect`, only while the user of the token is an administrator |
+| Scope   | Who can create it | Tools it adds                                                                                                                                                                                                                       |
+| ------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`  | Every user        | `list_blocks`, `get_block`, `list_media`, `validate_page`, `list_pages`, `get_page`, `get_site`, `get_theme`, `list_page_revisions`, `list_site_revisions`, `list_deleted_pages`                                                    |
+| `write` | Every user        | `save_page`, `publish_page`, `delete_page`, `restore_page_revision`, `restore_deleted_page`                                                                                                                                         |
+| `admin` | Administrators    | `install_block`, `remove_block`, `save_site`, `save_theme`, `restore_site_revision`, `purge_deleted_page`, `list_redirects`, `add_redirect`, `delete_redirect`, `get_updates`, only while the user of the token is an administrator |
 
 Every scope lists all the tools. A call that the token does not allow changes nothing, and is refused like any other, also
 with `dry_run`:
@@ -258,6 +258,7 @@ have, and writes nothing.
 | `list_redirects`        | `search?`, `page?`, `per_page?`                                                                                                                              | `redirects`: `path` and `page` (a page summary) each, by path, and the [paging fields](#paging)                                                                                                                                                                  |
 | `add_redirect`          | `path`, `target` (the path of a page), `dry_run?`                                                                                                            | `ok`, `dry_run`, `action` (`create`), `path`, `target`                                                                                                                                                                                                           |
 | `delete_redirect`       | `path`, `dry_run?`                                                                                                                                           | `ok`, `dry_run`, `action` (`delete`), `path`, `target`                                                                                                                                                                                                           |
+| `get_updates`           | none                                                                                                                                                         | `installed`, `installation` (`archive` or `git`), `available` (a version, or null), `security`, `checked_at`, `automatic` (`off`, `fixes` or `all`), `releases`: `version`, `date`, `security`, `notes`, newest first                                            |
 
 A page summary, also returned as `page`, is `id`, `path`, `title`, [`layout`](pages.md#layout) (`template` or `blank`), `status` (`draft` or `published`), `revision` and
 `updated_at`. In the dry run of a new page `id`, `revision` and `updated_at` are `null`. A dry run writes nothing, so it returns the current revision.
@@ -289,6 +290,7 @@ A page summary, also returned as `page`, is `id`, `path`, `title`, [`layout`](pa
   application may have changed since. A path no longer free has `file` `page`, an empty `path` and the rule `path`.
 - `delete_page` moves the page to [the trash](pages.md#the-trash) and frees its path. `list_deleted_pages` finds it and `restore_deleted_page` brings it back, public or draft as it was, unless another page
   has its path, or it was public and a block is no longer valid. After 30 days it is gone. `purge_deleted_page` does that at once.
+- `get_updates` reads the result of the last daily check. No tool installs, asks for or configures an [update](updates.md): an administrator does it in the panel or in the terminal.
 - `add_redirect` leads to a page and follows it when it moves. The rules are in [pages.md](pages.md#redirects). A redirect has no revision and no history.
 - `restore_page_revision` brings back the path, title, description, share image, layout and blocks, and also whether the page was public or hidden from search engines. When that state was public it is refused
   with the violations of `publish_page` if it is no longer valid. That of a draft may be unfinished. Its dry run shows the `page` it would give.

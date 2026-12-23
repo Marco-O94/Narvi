@@ -47,6 +47,7 @@ export function ConfirmDialog({
     tone = 'danger',
     data,
     conflictHint,
+    disabled = false,
     children,
 }: {
     trigger?: ReactNode;
@@ -62,6 +63,8 @@ export function ConfirmDialog({
     data?: Record<string, string | number | boolean>;
     /** Added to the error about the revision: what to do when something else changed it. */
     conflictHint?: string;
+    /** While something in the children is still to be agreed to. */
+    disabled?: boolean;
     /** Between the description and the buttons, inside the form. As a function it shows the errors itself. */
     children?: ReactNode | ((errors: Record<string, string>) => ReactNode);
 }) {
@@ -117,7 +120,7 @@ export function ConfirmDialog({
                                             ? 'destructive'
                                             : 'default'
                                     }
-                                    disabled={processing}
+                                    disabled={processing || disabled}
                                 >
                                     {confirmLabel}
                                 </Button>

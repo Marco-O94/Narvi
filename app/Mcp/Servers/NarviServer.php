@@ -11,6 +11,7 @@ use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\GetTheme;
+use App\Mcp\Tools\GetUpdates;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListDeletedPages;
@@ -32,6 +33,7 @@ use App\Mcp\Tools\SaveTheme;
 use App\Mcp\Tools\ValidatePage;
 use App\Mcp\UnrecordedCall;
 use App\Models\User;
+use App\Narvi;
 use App\Site;
 use Illuminate\Log\Logger;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +61,7 @@ use RuntimeException;
 use Throwable;
 
 #[Name('Narvi')]
-#[Version('0.1.0')]
+#[Version(Narvi::VERSION)]
 #[Instructions(<<<'MARKDOWN'
     Narvi is a CMS. A page is a list of blocks, and you build it with JSON only: never HTML, CSS or code.
 
@@ -103,6 +105,8 @@ use Throwable;
 
     install_block adds or replaces one composite block without a page, such as one for the header or the footer. It cannot add new markup or behaviour. remove_block removes it again.
 
+    get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
+
     A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
     The rule "forbidden" means that the access token does not allow the tool: do not try again, tell the user which scope is missing.
@@ -138,6 +142,7 @@ class NarviServer extends Server
         ListRedirects::class,
         AddRedirect::class,
         DeleteRedirect::class,
+        GetUpdates::class,
     ];
 
     private string $rawMessage = '';

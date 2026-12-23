@@ -5,18 +5,23 @@ namespace App\Providers;
 use App\DefaultAccountPolicy;
 use App\Models\Page;
 use App\Models\User;
+use App\Narvi;
 use App\Site;
+use App\Updates\Installation;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -26,6 +31,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Modules\AccountPolicy;
 use Narvi\Core\Modules\Modules;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -41,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
             storage_path('app/blocks'),
             $this->app->make(Modules::class)->composites(),
         ));
+
+        $this->app->bind(Installation::class, fn (): Installation => new Installation(Narvi::root(), Narvi::VERSION, Narvi::fromArchive()));
 
         $this->app->bind(AccountPolicy::class, fn (): AccountPolicy => $this->app->make(
             array_first($this->app->make(Modules::class)->accountPolicy) ?? DefaultAccountPolicy::class,
@@ -72,6 +80,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Vite::useBuildDirectory(Narvi::buildDirectory());
+
+        // What /up looks at. An update asks it whether the new release works.
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::select('select 1');
+            is_file(public_path(Narvi::buildDirectory().'/manifest.json')) || throw new RuntimeException('The front-end assets are missing.');
+        });
 
         // One gate for now: who signs in and who is let in are both the administrators' call.
         Gate::define('administer', fn (User $user): bool => $user->is_admin === true);

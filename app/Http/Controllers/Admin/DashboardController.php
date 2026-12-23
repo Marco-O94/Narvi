@@ -9,6 +9,9 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use App\Updates\Index;
+use App\Updates\Installation;
+use App\Updates\Status;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,7 +24,7 @@ class DashboardController extends Controller
     /**
      * Show what the site holds, and to an administrator what is left to do.
      */
-    public function __invoke(Request $request, BlockRegistry $registry, Modules $modules): Response
+    public function __invoke(Request $request, BlockRegistry $registry, Modules $modules, Installation $installation, Index $index, Status $updates): Response
     {
         // count(column) leaves out the rows where it is null.
         $pages = Page::query()->toBase()->selectRaw('count(*) as total, count(published_at) as published, count(published_at) filter (where path = ?) as home', ['/'])->sole();
@@ -52,8 +55,36 @@ class DashboardController extends Controller
                     'published' => $page->published_at !== null,
                     'updatedAt' => $page->updated_at,
                 ]),
-            'administration' => $request->user()?->can('administer') === true ? $this->administration($modules, $pages->home > 0) : null,
+            'administration' => $request->user()?->can('administer') === true ? [
+                ...$this->administration($modules, $pages->home > 0),
+                'update' => $this->update($installation, $index, $updates),
+            ] : null,
         ]);
+    }
+
+    /**
+     * The release that waits, from what the site already knows: the dashboard contacts nobody.
+     *
+     * @return array{version: string, state: 'available'|'security'|'failed'}|null
+     */
+    private function update(Installation $installation, Index $index, Status $updates): ?array
+    {
+        if ($installation->mode() === 'off') {
+            return null;
+        }
+
+        $releases = $index->newerThan($installation->version);
+        $failure = $updates->failure();
+
+        // A newer release is the way out of a failure, unless the site waits for a person on the server.
+        if ($failure !== null && ($failure['state'] === 'broken' || version_compare($releases[0]['version'] ?? '0', $failure['to'], '<='))) {
+            return ['version' => $failure['to'], 'state' => 'failed'];
+        }
+
+        return $releases === [] ? null : [
+            'version' => $releases[0]['version'],
+            'state' => array_any($releases, fn (array $release): bool => $release['security']) ? 'security' : 'available',
+        ];
     }
 
     /**

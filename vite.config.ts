@@ -87,6 +87,8 @@ export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            // A release builds in build/<version>: see App\Narvi::buildDirectory().
+            buildDirectory: process.env.NARVI_BUILD_DIRECTORY ?? 'build',
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

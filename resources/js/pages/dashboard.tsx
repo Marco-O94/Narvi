@@ -14,6 +14,7 @@ import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
 import { edit as site } from '@/routes/admin/site';
+import { index as updates } from '@/routes/admin/updates';
 import { index as users } from '@/routes/users';
 
 type SetupStep = 'homePage' | 'header' | 'registrationClosed' | 'storageLink';
@@ -47,6 +48,10 @@ type Props = {
         pendingAccounts: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
+        update: {
+            version: string;
+            state: 'available' | 'security' | 'failed';
+        } | null;
     } | null;
 };
 
@@ -109,7 +114,21 @@ export default function Dashboard({
         ...moduleSummaries,
     ];
     const pending = administration?.pendingAccounts ?? 0;
+    const update = administration?.update;
     const waiting = [
+        ...(update
+            ? [
+                  {
+                      title: {
+                          available: `Narvi ${update.version} is available`,
+                          security: `Narvi ${update.version} fixes a security problem`,
+                          failed: `The update to Narvi ${update.version} failed`,
+                      }[update.state],
+                      href: updates.url(),
+                      action: 'Review',
+                  },
+              ]
+            : []),
         ...(pending > 0
             ? [
                   {

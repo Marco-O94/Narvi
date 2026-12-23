@@ -78,6 +78,7 @@ class DashboardTest extends TestCase
                     'pendingAccounts' => 1,
                     'setup' => ['homePage' => false, 'header' => false, 'registrationClosed' => false, 'storageLink' => false],
                     'moduleSetup' => [],
+                    'update' => null,
                 ]));
 
         $home->update(['published_at' => now()]);

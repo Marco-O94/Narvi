@@ -5,6 +5,7 @@ namespace App\Installation;
 use App\MediaVariants;
 use App\Models\Media;
 use App\Models\User;
+use App\Narvi;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
@@ -214,9 +215,13 @@ final readonly class Checks
 
     private function assets(): Check
     {
-        return is_file(public_path('build/manifest.json'))
+        $directory = Narvi::buildDirectory();
+
+        return is_file(public_path("$directory/manifest.json"))
             ? new Check('assets', 'ok', 'The front-end assets are built.')
-            : new Check('assets', 'failed', 'public/build/manifest.json is missing, so no page can be shown.', 'Run "npm ci" and "npm run build", or copy a public/build made elsewhere from the same version of the code.');
+            : new Check('assets', 'failed', "public/$directory/manifest.json is missing, so no page can be shown.", Narvi::fromArchive()
+                ? "Copy public/$directory from the archive of this version."
+                : 'Run "npm ci" and "npm run build", or copy a public/build made elsewhere from the same version of the code.');
     }
 
     private function administrator(): Check

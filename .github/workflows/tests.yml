@@ -5,6 +5,7 @@ on:
     branches:
       - main
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -16,12 +17,20 @@ concurrency:
 
 jobs:
   ci:
+    # The branch protection of main asks for a check named "ci".
+    name: ${{ matrix.postgres == 19 && 'ci' || format('ci (PostgreSQL {0})', matrix.postgres) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    strategy:
+      fail-fast: false
+      matrix:
+        # The version of compose.yaml, and the oldest that Narvi supports.
+        postgres: [19, 16]
+
     services:
       postgres:
-        image: postgres:19-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_DB: narvi
           POSTGRES_USER: narvi
@@ -44,7 +53,7 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'
-          extensions: ctype, curl, dom, fileinfo, gd, iconv, imagick, mbstring, openssl, pdo_pgsql, session, tokenizer, xml, zip
+          extensions: ctype, curl, dom, fileinfo, gd, iconv, imagick, mbstring, openssl, pcntl, pdo_pgsql, posix, session, sodium, tokenizer, xml, zip
           tools: composer:v2
           coverage: none
 
