@@ -1,18 +1,33 @@
 import { flushSync } from 'react-dom';
-import { typeOf } from '@/components/blocks/tree';
+import { accepts, locate, trail, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { moveTo } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { aimAt } from '@/components/builder/drag/aim';
 import type { Aim, Dragged, Holder } from '@/components/builder/drag/aim';
 import { chartOf } from '@/components/builder/drag/chart';
-import { showNote } from '@/components/builder/drag/ghost';
+import { ghostPart, showNote } from '@/components/builder/drag/ghost';
 import { aimInRows } from '@/components/builder/drag/rows';
 import type { RowAim, RowBox } from '@/components/builder/drag/rows';
-import { boxOf } from '@/components/builder/elements';
-import type { Elements } from '@/components/builder/elements';
-import { ease, flip, isCalm, play, time } from '@/components/builder/motion';
-import { drawLine, drawTarget, hideAll } from '@/components/builder/overlay';
+import { boxOf, isRowOf } from '@/components/builder/elements';
+import type { Box } from '@/components/builder/elements';
+import { backgroundOf, copyOf, glide, paint } from '@/components/builder/glide';
+import type { Flight, Scene } from '@/components/builder/glide';
+import {
+    ease,
+    isCalm,
+    isMoving,
+    play,
+    run,
+    time,
+} from '@/components/builder/motion';
+import {
+    drawLine,
+    drawPlaces,
+    hideAll,
+    put,
+} from '@/components/builder/overlay';
+import type { Place } from '@/components/builder/overlay';
 import { isSection } from '@/components/builder/sections';
 
 /** What is dragged: a block of the page, held there or by its row in the navigator, or a new one from the library. */
@@ -20,31 +35,28 @@ export type DragSource =
     | { id: string; type: string; row?: HTMLElement }
     | { id?: undefined; type: string; tile: HTMLElement };
 
-export type DragStage = {
-    /** What scrolls. */
-    scroller: HTMLElement;
-    /** Everything on the page is placed from its corner. */
-    stage: HTMLElement;
-    /** The page itself, at its scale. */
-    page: HTMLElement;
-    /** The lines and frames over it. */
+export type DragStage = Scene & {
     overlay: HTMLElement;
     /** The copy that follows the pointer. */
     ghost: HTMLElement;
-    /** The rows of the navigator, while it is open. */
-    tree: HTMLElement | null;
-    elements: Elements;
 };
 
-/** Pixels before a press is a drag, and before the block leaves its place. */
+/** Pixels before a press is a drag. */
 const START = 5;
+/** Before the block leaves its place, in pixels or in milliseconds. So near to where it was taken it goes back. */
 const LIFT = 12;
-/** Near the top or the bottom the page scrolls, at most this fast in pixels for each second. */
+const WAIT = 150;
+/** Near the top or the bottom the page scrolls, at most this fast in pixels for each millisecond. */
 const NEAR = 64;
-const PACE = 1100;
-/** How far the neighbours of the gap move apart. */
+const PACE = 1.4;
+/** How far the neighbours of the gap move apart, in pixels of the screen. */
 const PART = 7;
 const PART_ROWS = 5;
+
+const outside = { refusal: 'Drop it on the page' };
+const home = { stays: 'It stays here' };
+
+type Target = Aim | RowAim | typeof home | { stays: string };
 
 /** What scrolls when the pointer is near its top or its bottom. */
 type Area = {
@@ -72,19 +84,36 @@ const areaOf = (element: HTMLElement): Area => {
     };
 };
 
+const isInside = (
+    area: Pick<Area, 'left' | 'right' | 'top' | 'bottom'> | null | undefined,
+    { x, y }: { x: number; y: number },
+) =>
+    Boolean(area) &&
+    x >= area!.left &&
+    x <= area!.right &&
+    y >= area!.top &&
+    y <= area!.bottom;
+
+const clamp = (value: number, least: number, most: number) =>
+    Math.max(least, Math.min(value, most));
+
+/** How much of a distance is left behind after some milliseconds, for what follows with a delay. */
+const soften = (passed: number, delay: number) => 1 - Math.exp(-passed / delay);
+
 /**
- * Follow a press until it is let go. The page is measured once, when the drag begins. After that a move of the pointer only
- * stores two numbers, and one loop writes transforms: nothing in it reads the layout.
+ * Follow a press until it is let go. The page is measured when the drag begins and when the block leaves it. After that a move of
+ * the pointer only stores two numbers, and one loop writes transforms: nothing in it reads the layout.
  */
 export function beginDrag(
     press: PointerEvent,
     source: DragSource,
     {
-        stage: { scroller, stage, page, overlay, ghost, tree, elements },
+        stage: scene,
         read,
         catalogue,
         onStart,
         onDrop,
+        onRefused,
         onEnd,
     }: {
         stage: DragStage;
@@ -94,9 +123,12 @@ export function beginDrag(
         onStart: () => void;
         /** Put it there, and say which block it is. The one who dropped it in the navigator may not see it on the page. */
         onDrop: (spot: Spot, isInTree: boolean) => string;
+        /** It was let go over a block that does not take it. */
+        onRefused: (why: string) => void;
         onEnd: () => void;
     },
 ) {
+    const { scroller, stage, page, overlay, ghost, tree, elements } = scene;
     const type = typeOf(catalogue, source.type);
     const dragged: Dragged = {
         type: source.type,
@@ -112,24 +144,53 @@ export function beginDrag(
     let state: 'pressed' | 'held' | 'lifted' = 'pressed';
     let blocks: BlockInstance[] = [];
     let chart: Holder | null = null;
+    /** What holds blocks, by its id. */
+    let holders = new Map<string, Holder>();
     let origin = { left: 0, top: 0 };
+    let scale = 1;
     let scrolled = 0;
     let onPage: Area | null = null;
     let inTree: Area | null = null;
+    /** The navigator with its title. */
+    let beside: Area | null = null;
     let rolling: Area | null = null;
     let rows: RowBox[] = [];
     let rowElements: HTMLElement[] = [];
     let pace = 0;
     let request = 0;
+    let started = 0;
     let last = 0;
-    let aim: Aim | RowAim | null = null;
+    let aim: Target | null = null;
     let isInTree = false;
     let shown = '';
-    let parted: HTMLElement[] = [];
-    let home = { left: 0, top: 0, width: 0, height: 0 };
-    let copy = { x: 0, y: 0, tilt: 0, scale: 1, gripX: 0, gripY: 0 };
+    let parted = new Map<HTMLElement, string>();
+    /** The block under it, which stays where it is when the block leaves. */
+    let next: [HTMLElement | null | undefined, HTMLElement | undefined] = [
+        null,
+        undefined,
+    ];
+    /** Where the block was. Over that place it stays, until the pointer has left it. */
+    let old: { box: Box | undefined; isEntered: boolean } = {
+        box: undefined,
+        isEntered: false,
+    };
+    let copy: Copy = {
+        x: 0,
+        y: 0,
+        tilt: 0,
+        scale: 1,
+        goal: 1,
+        width: 0,
+        height: 0,
+        gripX: 0,
+        gripY: 0,
+        offX: 0,
+        offY: 0,
+        note: null,
+    };
+    let note: { width: number; height: number } | null = null;
 
-    const hidden = () =>
+    const blockElements = () =>
         source.id === undefined ? [] : elements.of(source.id);
     const originals = () =>
         source.id === undefined
@@ -137,74 +198,107 @@ export function beginDrag(
             : source.row
               ? [source.row]
               : elements.of(source.id);
+    const allRows = () => [
+        ...(tree?.querySelectorAll<HTMLElement>('[data-row]') ?? []),
+    ];
     const rowOf = (id: string | undefined) =>
-        [...(tree?.querySelectorAll<HTMLElement>('[data-row]') ?? [])].find(
-            (row) => row.dataset.row === id,
+        allRows().find((row) => row.dataset.row === id);
+    /** The row of the block, and those of what is in it. */
+    const ownRows = () => {
+        const all = allRows();
+        const at = all.findIndex((row) => row.dataset.row === source.id);
+
+        if (at === -1) {
+            return [];
+        }
+
+        const depth = Number(all[at].dataset.depth);
+        const end = all.findIndex(
+            (row, index) => index > at && Number(row.dataset.depth) <= depth,
         );
 
-    const hold = () => {
-        const box = boxOf(originals());
+        return all.slice(at, end === -1 ? undefined : end);
+    };
 
-        if (!box) {
+    const hold = () => {
+        const seen = boxOf(originals());
+
+        if (!seen) {
             stop();
 
             return;
         }
 
         state = 'held';
-        home = box;
-        onStart();
-        hideAll(overlay);
 
-        const scale =
-            source.id === undefined
-                ? 1.04
-                : Math.min(
-                      1,
-                      280 / box.width,
-                      Math.sqrt(40_000 / (box.width * box.height)),
-                  );
-        // The point under the pointer stays under it.
-        copy = {
-            x: box.left,
-            y: box.top,
-            tilt: 0,
-            scale,
-            gripX: (from.x - box.left) * scale,
-            gripY: (from.y - box.top) * scale,
-        };
-        fillGhost(
-            ghost,
-            originals(),
-            box,
-            source.id === undefined || source.row ? null : page,
-        );
-        showNote(ghost, dragged, 'It stays here', false);
-        document.documentElement.style.cursor = 'grabbing';
-        document.body.style.userSelect = 'none';
-
-        rowOf(source.id)?.setAttribute('data-held', '');
-
-        if (source.id === undefined) {
-            source.tile.style.opacity = '0.4';
-            measure();
+        // The page is measured at rest, and what is on its way goes on.
+        if (isMoving()) {
+            glide(scene, () => take(seen));
+        } else {
+            take(seen);
         }
 
-        last = performance.now();
+        started = performance.now();
+        last = started;
         request = requestAnimationFrame(draw);
+    };
+
+    const take = (seen: Box) => {
+        onStart();
+        hideAll(overlay);
+        const { left, top, width, height } = boxOf(originals()) ?? seen;
+        // The handle is beside its block: the nearest point of the block then comes under the pointer.
+        const gripX = clamp(from.x - left, 0, width);
+        const gripY = clamp(from.y - top, 0, height);
+        copy = {
+            ...copy,
+            ...from,
+            width,
+            height,
+            gripX,
+            gripY,
+            offX: seen.left + gripX - from.x,
+            offY: seen.top + gripY - from.y,
+            goal:
+                source.id === undefined
+                    ? 1.04
+                    : source.row
+                      ? 1
+                      : Math.min(
+                            1,
+                            280 / width,
+                            Math.sqrt(40_000 / (width * height)),
+                        ),
+        };
+        fillGhost(ghost, originals(), copy, source, page);
+
+        if (source.id === undefined) {
+            source.tile.dataset.held = '';
+            measure();
+        } else {
+            showNote(ghost, home.stays, false);
+            rowOf(source.id)?.setAttribute('data-held', '');
+            blockElements().forEach((element) => {
+                element.style.transition = `opacity ${time.base}ms`;
+                element.style.opacity = '0.3';
+            });
+        }
     };
 
     const measure = () => {
         blocks = read();
         const corner = stage.getBoundingClientRect();
         origin = { left: corner.left, top: corner.top };
+        scale = corner.width / (page.offsetWidth || corner.width) || 1;
         onPage = areaOf(scroller);
         scrolled = onPage.scroll;
         chart = chartOf(blocks, catalogue, elements, page, origin);
+        holders = new Map(holdersIn(chart).map((held) => [held.id!, held]));
 
         if (tree) {
             inTree = areaOf(tree);
-            rowElements = [...tree.querySelectorAll<HTMLElement>('[data-row]')];
+            beside = areaOf(tree.closest('section') ?? tree);
+            rowElements = allRows().filter((row) => row.offsetHeight > 0);
             rows = rowElements.map((row) => ({
                 id: row.dataset.row!,
                 depth: Number(row.dataset.depth),
@@ -217,287 +311,500 @@ export function beginDrag(
         state = 'lifted';
     };
 
-    /** The block leaves the page, which closes around the place it had. */
-    const lift = () =>
-        flip(elements, () => {
-            hidden().forEach((element) => {
-                element.style.display = 'none';
-            });
+    /**
+     * The block leaves the page with the copy, and its place closes. What the pointer goes to stays where it is: on the way down the
+     * part above comes down, and on the way up the part below comes up.
+     */
+    const lift = () => {
+        const id = source.id!;
+        const under =
+            pointer.y < from.y ? undefined : blockUnder(read(), id, elements);
+
+        if (pointer.y >= from.y) {
+            next = [
+                under === undefined
+                    ? page.querySelector<HTMLElement>(
+                          '[data-page-end], main + footer',
+                      )
+                    : elements.of(under)[0],
+                rowOf(under),
+            ];
+        }
+
+        old = {
+            box: 'row' in source ? undefined : boxOf(blockElements()),
+            isEntered: false,
+        };
+        glide(scene, () => {
+            holdStill(() => {
+                for (const element of [...blockElements(), ...ownRows()]) {
+                    element.style.display = 'none';
+                }
+            }, true);
             measure();
         });
+    };
+
+    /** Do what changes the height of the page and of the tree, and keep what is next where it is. */
+    const holdStill = (change: () => void, canPush = false) => {
+        const areas = (
+            [
+                [scroller, next[0], stage, 'top'],
+                [tree, next[1], tree, 'paddingTop'],
+            ] as const
+        ).flatMap(([area, element, pushed, side]) =>
+            area && element && pushed
+                ? [
+                      {
+                          area,
+                          pushed,
+                          side,
+                          element,
+                          was: element.getBoundingClientRect().top,
+                      },
+                  ]
+                : [],
+        );
+        change();
+
+        for (const { area, pushed, side, element, was } of areas) {
+            const off = () => element.getBoundingClientRect().top - was;
+            area.scrollTop += off();
+
+            // It cannot scroll so far.
+            if (canPush && off() < -0.5) {
+                pushed.style[side] =
+                    side === 'top'
+                        ? `${-off()}px`
+                        : `calc(0.5rem + ${-off()}px)`;
+            }
+        }
+    };
+
+    /** The page stays as far as it can. */
+    const letGo = () => {
+        scroller.scrollTop -= parseFloat(stage.style.top) || 0;
+        stage.style.top = '';
+
+        if (tree) {
+            tree.scrollTop -=
+                parseFloat(
+                    /([\d.]+)px/.exec(tree.style.paddingTop)?.[1] ?? '',
+                ) || 0;
+            tree.style.paddingTop = '';
+        }
+    };
 
     const draw = (now: number) => {
-        const passed = Math.min(64, now - last);
+        const passed = clamp(now - last, 1, 50);
         last = now;
         request = requestAnimationFrame(draw);
 
         if (
             state === 'held' &&
-            Math.hypot(pointer.x - from.x, pointer.y - from.y) > LIFT
+            (Math.hypot(pointer.x - from.x, pointer.y - from.y) > LIFT ||
+                now - started > WAIT)
         ) {
             lift();
         }
 
-        if (chart && onPage) {
-            const isOver =
-                inTree !== null &&
-                pointer.x >= inTree.left &&
-                pointer.x <= inTree.right;
-            roll(isOver ? inTree! : onPage, passed);
-
-            if (isOver) {
-                showInTree(
-                    aimInRows(
-                        rows,
-                        pointer.y - inTree!.top + inTree!.scroll,
-                        { ...dragged, id: source.id },
-                        blocks,
-                        catalogue,
-                    ),
-                );
-            } else {
-                show(
-                    pointer.y < onPage.top || pointer.y > onPage.bottom
-                        ? { refusal: 'Drop it on the page' }
-                        : aimAt(
-                              chart,
-                              {
-                                  x: pointer.x - origin.left,
-                                  y:
-                                      pointer.y -
-                                      origin.top +
-                                      onPage.scroll -
-                                      scrolled,
-                              },
-                              dragged,
-                          ),
-                );
-            }
+        if (chart) {
+            roll(passed);
+            show(find());
         }
 
-        const near = calm ? 1 : 1 - Math.exp(-passed / 14);
-        const x = pointer.x - copy.gripX;
-        const step = (x - copy.x) * near;
-        copy.x += step;
-        copy.y += (pointer.y - copy.gripY - copy.y) * near;
-
-        if (!calm) {
-            const lean = Math.max(-4, Math.min(4, (step / passed) * 3));
-            copy.tilt += (lean - copy.tilt) * (1 - Math.exp(-passed / 90));
-        }
-
-        writeGhost(ghost, copy, pointer);
+        follow(now, passed);
     };
 
-    /** Scroll what is under the pointer, when that is near an end of it. */
-    const roll = (area: Area, passed: number) => {
-        if (area !== rolling) {
+    /** The copy closes most of the distance in two frames: enough to take the steps out of the pointer, too little to feel late. */
+    const follow = (now: number, passed: number) => {
+        const near = calm ? 1 : soften(passed, 14);
+        const step = (pointer.x - copy.x) * near;
+        copy.x += step;
+        copy.y += (pointer.y - copy.y) * near;
+
+        if (!calm) {
+            const lean = clamp((step / passed) * 3, -4, 4);
+            copy.tilt += (lean - copy.tilt) * soften(passed, 90);
+        }
+
+        const up = calm
+            ? 1
+            : 1 - (1 - clamp((now - started) / time.slow, 0, 1)) ** 3;
+        copy.scale = 1 + (copy.goal - 1) * up;
+        ghostPart(ghost, 'copy').style.transform =
+            `translate(${copy.x - copy.gripX + copy.offX * (1 - up)}px, ${copy.y - copy.gripY + copy.offY * (1 - up)}px) rotate(${copy.tilt.toFixed(3)}deg) scale(${copy.scale})`;
+
+        const words = ghostPart(ghost, 'note');
+        // Only when it says something else.
+        note ??= { width: words.offsetWidth, height: words.offsetHeight };
+        ghost.dataset.up = '';
+
+        // The words are under the copy, and beside the navigator when it is over that.
+        const { width, height } = note;
+        const left = copy.x - copy.gripX * copy.goal;
+        const edge = Math.min(beside?.left ?? 0, left);
+        const isBeside = isInside(beside, pointer) && edge > width + 20;
+        const wanted = {
+            x: isBeside
+                ? edge - width - 12
+                : clamp(left, 8, innerWidth - width - 8),
+            y: clamp(
+                isBeside
+                    ? copy.y - height / 2
+                    : copy.y + (copy.height - copy.gripY) * copy.goal + 10,
+                8,
+                innerHeight - height - 8,
+            ),
+        };
+        copy.note ??= wanted;
+        const soft = calm ? 1 : soften(passed, 45);
+        copy.note = {
+            x: copy.note.x + (wanted.x - copy.note.x) * soft,
+            y: copy.note.y + (wanted.y - copy.note.y) * soft,
+        };
+        words.style.transform = `translate(${copy.note.x}px, ${copy.note.y}px)`;
+    };
+
+    /** Scroll what is under the pointer, when that is near an end of it: faster nearer to the edge, and slower before the end. */
+    const roll = (passed: number) => {
+        const area = [inTree, onPage].find((area) =>
+            isInside(
+                area && {
+                    ...area,
+                    top: area.top - 20,
+                    bottom: area.bottom + 20,
+                },
+                pointer,
+            ),
+        );
+        const depth = !area
+            ? 0
+            : pointer.y < area.top + NEAR
+              ? Math.max(-1, (pointer.y - area.top - NEAR) / NEAR)
+              : pointer.y > area.bottom - NEAR
+                ? Math.min(1, (pointer.y - area.bottom + NEAR) / NEAR)
+                : 0;
+
+        if (area && depth !== 0 && area !== rolling) {
             rolling = area;
             pace = 0;
         }
 
+        const left = !area
+            ? 0
+            : depth > 0
+              ? area.most - area.scroll
+              : area.scroll;
         const wanted =
-            pointer.y < area.top + NEAR
-                ? (pointer.y - area.top - NEAR) / NEAR
-                : pointer.y > area.bottom - NEAR
-                  ? (pointer.y - area.bottom + NEAR) / NEAR
-                  : 0;
-        pace +=
-            (Math.max(-1, Math.min(1, wanted)) * PACE - pace) *
-            (1 - Math.exp(-passed / 120));
+            Math.sign(depth) *
+            Math.min(PACE * depth * depth, Math.max(0, left) / 180);
+        pace += (wanted - pace) * soften(passed, 110);
 
-        if (Math.abs(pace) > 5) {
-            const next = Math.max(
-                0,
-                Math.min(area.most, area.scroll + (pace * passed) / 1000),
-            );
+        if (rolling && Math.abs(pace) >= 0.01) {
+            const to = clamp(rolling.scroll + pace * passed, 0, rolling.most);
 
-            if (next !== area.scroll) {
-                area.scroll = next;
-                area.element.scrollTop = next;
+            if (to !== rolling.scroll) {
+                rolling.scroll = to;
+                rolling.element.scrollTop = to;
             }
         }
+    };
+
+    /** Whether the pointer is back where it took the block, or has not left its old place yet. */
+    const isHome = () => {
+        if (source.id === undefined) {
+            return false;
+        }
+
+        const { box } = old;
+        const isOver =
+            box !== undefined &&
+            isInside(
+                {
+                    ...box,
+                    right: box.left + box.width,
+                    bottom: box.top + box.height,
+                },
+                pointer,
+            );
+
+        if (isOver) {
+            old.isEntered = true;
+        } else if (old.isEntered) {
+            old.box = undefined;
+        }
+
+        return (
+            isOver || Math.hypot(pointer.x - from.x, pointer.y - from.y) < LIFT
+        );
+    };
+
+    const find = (): Target => {
+        isInTree = isInside(beside, pointer);
+
+        if (isInTree) {
+            if (isHome()) {
+                return home;
+            }
+
+            const next = aimInRows(
+                rows,
+                pointer.y - inTree!.top + inTree!.scroll,
+                { ...dragged, id: source.id },
+                blocks,
+                catalogue,
+            );
+
+            return 'spot' in next && staysAt(next.spot) ? home : next;
+        }
+
+        if (!isInside(onPage, pointer)) {
+            return outside;
+        }
+
+        if (isHome()) {
+            return type?.children.length
+                ? { stays: 'A block cannot go inside itself' }
+                : home;
+        }
+
+        const { box } = chart!;
+        const next = aimAt(
+            chart!,
+            {
+                // Beside the page it is the nearest place on it.
+                x: clamp(
+                    pointer.x - origin.left,
+                    box.left,
+                    box.left + box.width,
+                ),
+                y: clamp(
+                    pointer.y - origin.top + onPage!.scroll - scrolled,
+                    box.top,
+                    box.top + box.height,
+                ),
+            },
+            dragged,
+        );
+
+        return 'spot' in next && staysAt(next.spot) ? home : next;
     };
 
     const staysAt = (spot: Spot) =>
         source.id !== undefined &&
         moveTo(blocks, source.id, spot, catalogue) === blocks;
 
-    /** The same in the navigator: a line between two rows, or a row that takes the block. */
-    const showInTree = (next: RowAim) => {
-        const { mark } = next;
-        const key = `row ${mark?.at} ${mark?.side} ${'refusal' in next ? next.refusal : next.where}`;
+    /** Draw where it would go, when that is another place than before. */
+    const show = (next: Target) => {
+        aim = next;
+        const mark = 'mark' in next ? next.mark : null;
+        const spot = 'spot' in next ? next.spot : null;
+        const says =
+            'stays' in next
+                ? next.stays
+                : 'refusal' in next
+                  ? next.refusal
+                  : next.where;
+        const line = 'line' in next ? next.line : null;
+        const refused =
+            'refusal' in next
+                ? 'mark' in next
+                    ? next.holder
+                    : next.id
+                : undefined;
+        const key = [
+            says,
+            spot?.parentId,
+            spot?.index,
+            line?.left,
+            line?.top,
+            refused,
+            mark?.at,
+            mark?.side,
+        ].join('/');
 
         if (key === shown) {
             return;
         }
 
         shown = key;
-        aim = next;
-        isInTree = true;
-        unpart();
-        drawLine(overlay, null);
-        drawTarget(overlay, null, '', false);
+        note = null;
+        showNote(ghost, says, refused !== undefined);
+        drawPlaces(overlay, placesAt(spot, refused));
+        drawLine(overlay, line, spot?.parentId);
         drawRows(mark);
-        showNote(
-            ghost,
-            dragged,
-            'refusal' in next
-                ? next.refusal
-                : staysAt(next.spot)
-                  ? 'It stays here'
-                  : next.where,
-            'refusal' in next,
-        );
+
+        // Over a block that refuses, the others wait. Elsewhere they go home.
+        if (!calm && refused === undefined) {
+            part(
+                line && 'at' in next
+                    ? neighboursOf(next as Extract<Aim, { spot: Spot }>)
+                    : new Map(),
+            );
+        }
     };
 
+    /** What is around the place, and what one can go into from there. All the containers of the page at once are only noise. */
+    const placesAt = (
+        spot: Spot | null,
+        refused: string | undefined,
+    ): Place[] => {
+        const placeOf = (
+            id: string | undefined,
+            kind: Place['kind'],
+        ): Place[] => {
+            const holder = id === undefined ? undefined : holders.get(id);
+            const box = holder?.box ?? boxes(chart!).get(id ?? '');
+
+            return id !== undefined && box
+                ? [
+                      {
+                          id,
+                          kind,
+                          box,
+                          title: holder?.title ?? '',
+                          isEmpty: holder?.items.length === 0,
+                      },
+                  ]
+                : [];
+        };
+
+        if (refused !== undefined) {
+            return placeOf(refused, 'refused');
+        }
+
+        if (!spot) {
+            return [];
+        }
+
+        const { parentId } = spot;
+        const around =
+            parentId === undefined ? [] : trail(blocks, parentId).slice(0, -1);
+        const inside =
+            parentId === undefined
+                ? blocks
+                : (locate(blocks, parentId)?.block.children ?? []);
+
+        return [
+            ...(dragged.isSection
+                ? []
+                : [
+                      ...around,
+                      ...inside.filter(
+                          (block) =>
+                              block.id !== source.id &&
+                              holders.has(block.id) &&
+                              accepts(
+                                  typeOf(catalogue, block.type),
+                                  dragged.type,
+                              ),
+                      ),
+                  ].flatMap(({ id }) => placeOf(id, 'open'))),
+            ...placeOf(parentId, 'target'),
+        ];
+    };
+
+    /** The same in the navigator: a line between two rows, or a row that takes the block. */
     const drawRows = (mark: RowAim['mark']) => {
         const line = tree?.querySelector<HTMLElement>('[data-part=tree-line]');
+
+        if (!line) {
+            return;
+        }
+
         rowElements.forEach((row, index) =>
             row.toggleAttribute(
                 'data-target',
                 mark?.side === 'in' && mark.at === index,
             ),
         );
+        const isGap = mark !== null && mark.side !== 'in';
+        const gap = !isGap ? 0 : mark.side === 'after' ? mark.at + 1 : mark.at;
+        rowElements.forEach((row, index) => {
+            const by = isGap && !calm ? shiftAt(index - gap, PART_ROWS) : 0;
+            row.style.translate = by === 0 ? '' : `0px ${by}px`;
+        });
 
-        if (!line) {
+        if (!isGap) {
+            put(line, null);
+
             return;
         }
 
-        if (!mark || mark.side === 'in') {
-            line.hidden = true;
-
-            return;
-        }
-
-        const { at, side } = mark;
-        const { top, height, depth } = rows[at];
-        const left = 8 + depth * 14;
-        line.hidden = false;
-        line.style.translate = `${left}px ${top + (side === 'after' ? height : 0) - 1.5}px`;
-        line.style.width = `calc(100% - ${left + 8}px)`;
-
-        if (!calm) {
-            const gap = side === 'after' ? at + 1 : at;
-
-            for (const [index, by] of [
-                [gap - 1, -PART_ROWS],
-                [gap, PART_ROWS],
-            ]) {
-                if (rowElements[index]) {
-                    rowElements[index].style.translate = `0px ${by}px`;
-                    parted.push(rowElements[index]);
-                }
-            }
-        }
+        const { top, height, depth } = rows[mark.at];
+        const left = 16 + depth * 14;
+        put(
+            line,
+            {
+                left,
+                top: top + (mark.side === 'after' ? height : 0) - 1.5,
+                width: tree!.clientWidth - left - 12,
+                height: 3,
+            },
+            time.base,
+        );
     };
 
-    /** Draw where it would go, when that is another place than before. */
-    const show = (next: Aim) => {
-        const key =
-            'refusal' in next
-                ? `${next.refusal}${next.box?.top}`
-                : `${next.spot.parentId}/${next.at}/${next.line?.top}`;
-
-        if (key === shown) {
-            return;
-        }
-
-        shown = key;
-        aim = next;
-        unpart();
-
-        if (isInTree) {
-            isInTree = false;
-            drawRows(null);
-        }
-
-        if ('refusal' in next) {
-            drawLine(overlay, null);
-            drawTarget(overlay, next.box ?? null, '', true);
-            showNote(ghost, dragged, next.refusal, true);
-
-            return;
-        }
-
-        drawLine(overlay, next.line);
-        drawTarget(
-            overlay,
-            next.holder.id === undefined ? null : next.holder.box,
-            next.holder.title,
-            false,
-        );
-        showNote(
-            ghost,
-            dragged,
-            staysAt(next.spot) ? 'It stays here' : next.where,
-            false,
-        );
-
-        if (!calm && next.holder.id !== undefined) {
-            partAt(next);
-        }
-    };
-
-    const partAt = ({ holder, at, line }: Extract<Aim, { spot: Spot }>) => {
+    /** The blocks beside the gap, and how far each goes. */
+    const neighboursOf = ({
+        holder,
+        at,
+        line,
+    }: Extract<Aim, { spot: Spot }>) => {
+        const moved = new Map<HTMLElement, string>();
         const siblings =
-            findChildren(blocks, holder.id!)?.map(({ id }) => id) ?? [];
+            holder.id === undefined
+                ? blocks
+                : (locate(blocks, holder.id)?.block.children ?? []);
 
-        for (const [step, index] of [at - 1, at - 2, at - 3].entries()) {
-            push(siblings, holder, index, -PART / 2 ** step, line);
-        }
+        for (const [index, item] of holder.items.entries()) {
+            const by = shiftAt(index - at, PART / scale);
 
-        for (const [step, index] of [at, at + 1, at + 2].entries()) {
-            push(siblings, holder, index, PART / 2 ** step, line);
-        }
-    };
+            // Beside each other only those of the same row: another one stays.
+            if (
+                by === 0 ||
+                (holder.isRow &&
+                    (item.box.top > line!.top + line!.height ||
+                        item.box.top + item.box.height < line!.top))
+            ) {
+                continue;
+            }
 
-    const push = (
-        siblings: string[],
-        { items, isRow }: Holder,
-        index: number,
-        by: number,
-        line: { top: number; height: number } | null,
-    ) => {
-        const item = items[index];
-
-        // Only those beside it: another row stays.
-        if (
-            !item ||
-            !line ||
-            (isRow &&
-                (item.box.top > line.top + line.height ||
-                    item.box.top + item.box.height < line.top))
-        ) {
-            return;
-        }
-
-        for (const element of elements.of(siblings[item.index])) {
-            element.style.transition = `translate ${time.fast}ms ${ease.out}`;
-            element.style.translate = isRow ? `${by}px 0px` : `0px ${by}px`;
-            parted.push(element);
-        }
-    };
-
-    const unpart = () => {
-        parted.forEach((element) => {
-            element.style.translate = '';
-        });
-        parted = [];
-    };
-
-    const restore = () => {
-        hidden().forEach((element) => {
-            element.style.display = '';
-        });
-
-        for (const id of elements.ids()) {
-            for (const element of elements.of(id)) {
-                element.style.transition = '';
-                element.style.translate = '';
+            for (const element of elements.of(siblings[item.index].id)) {
+                moved.set(
+                    element,
+                    holder.isRow ? `${by}px 0px` : `0px ${by}px`,
+                );
             }
         }
+
+        return moved;
     };
+
+    const part = (moved: Map<HTMLElement, string>) => {
+        for (const element of new Set([...parted.keys(), ...moved.keys()])) {
+            element.style.transition = `translate ${time.slow}ms ${ease.out}`;
+            element.style.translate = moved.get(element) ?? '';
+        }
+
+        parted = new Map([...parted, ...moved]);
+    };
+
+    /** The page as it was, with all of its blocks. */
+    const restore = () => {
+        for (const element of [...blockElements(), ...ownRows()]) {
+            element.style.display = '';
+        }
+
+        for (const element of [...blockElements(), ...parted.keys()]) {
+            element.style.transition = '';
+            element.style.translate = '';
+            element.style.opacity = '';
+        }
+    };
+
+    let released = false;
 
     const stop = () => {
         stopping.abort();
@@ -507,17 +814,15 @@ export function beginDrag(
             return;
         }
 
-        document.documentElement.style.cursor = '';
-        document.body.style.userSelect = '';
-
-        if (source.id === undefined) {
-            source.tile.style.opacity = '';
+        for (const name of ['data-held', 'data-up', 'data-refused']) {
+            ghost.removeAttribute(name);
         }
 
+        originals().forEach((element) => element.removeAttribute('data-held'));
         rowOf(source.id)?.removeAttribute('data-held');
-        unpart();
         drawRows(null);
-        hideAll(overlay);
+        drawPlaces(overlay, []);
+        drawLine(overlay, null);
         // The click that follows the drag is none.
         const swallow = (event: Event) => {
             event.preventDefault();
@@ -527,47 +832,98 @@ export function beginDrag(
             capture: true,
             once: true,
         });
-        setTimeout(
-            () => window.removeEventListener('click', swallow, true),
-            50,
-        );
-    };
+        const forget = () =>
+            setTimeout(
+                () => window.removeEventListener('click', swallow, true),
+                50,
+            );
 
-    const cancel = () => {
-        const wasHeld = state !== 'pressed';
-        stop();
-
-        if (wasHeld) {
-            flip(elements, () => {
-                restore();
-                flushSync(onEnd);
+        // After Escape the button is still down: the click comes when it goes up, however late.
+        if (released) {
+            forget();
+        } else {
+            window.addEventListener('pointerup', forget, {
+                capture: true,
+                once: true,
             });
-            land(ghost, copy, home, originals());
         }
     };
 
+    /** How the copy becomes the block. "dim": how much of the block is seen when it starts. */
+    const flightTo = (goal: Flight['goal'], dim: number): Flight => ({
+        goal,
+        land: (goal, box) =>
+            land(ghost, copy, goal, box, {
+                dim,
+                isNew: source.id === undefined,
+            }),
+    });
+
+    const cancel = () => {
+        if (state === 'pressed') {
+            stop();
+
+            return;
+        }
+
+        const [first] = originals();
+        const dim =
+            state === 'lifted' || !first
+                ? 0
+                : Number(getComputedStyle(first).opacity);
+        stop();
+        glide(
+            scene,
+            () => {
+                letGo();
+                holdStill(restore);
+                flushSync(onEnd);
+            },
+            { flight: flightTo(originals, dim) },
+        );
+    };
+
     const drop = () => {
-        if (state !== 'lifted' || !aim || 'refusal' in aim) {
+        // A quick one: the last move may not have been drawn.
+        if (state === 'lifted') {
+            show(find());
+        }
+
+        if (state !== 'lifted' || !aim || !('spot' in aim)) {
+            const why =
+                aim && 'refusal' in aim && aim !== outside ? aim.refusal : null;
             cancel();
+
+            if (why) {
+                onRefused(why);
+            }
 
             return;
         }
 
         const { spot } = aim;
-        stop();
+        const inNavigator = isInTree;
         let id = '';
-        flip(elements, () => {
-            restore();
-            // Drawn now, so that the copy knows where to fly.
-            flushSync(() => {
-                id = onDrop(spot, isInTree);
-                onEnd();
-            });
-        });
+        stop();
+        glide(
+            scene,
+            () => {
+                letGo();
+                restore();
+                // Drawn now, so that the copy knows where to fly.
+                flushSync(() => {
+                    id = onDrop(spot, inNavigator);
+                    onEnd();
+                });
+            },
+            {
+                flight: flightTo(() => {
+                    const row = inNavigator ? rowOf(id) : undefined;
 
-        const row = isInTree ? rowOf(id) : undefined;
-        const target = row ? [row] : elements.of(id);
-        land(ghost, copy, boxOf(target) ?? home, target);
+                    return row ? [row] : elements.of(id);
+                }, 0),
+            },
+        );
     };
 
     window.addEventListener(
@@ -580,9 +936,16 @@ export function beginDrag(
             pointer.x = event.clientX;
             pointer.y = event.clientY;
 
+            const across = Math.abs(pointer.x - from.x);
+            const down = Math.abs(pointer.y - from.y);
+
             if (
                 state === 'pressed' &&
-                Math.hypot(pointer.x - from.x, pointer.y - from.y) > START
+                Math.hypot(across, down) >= START &&
+                // A finger that goes up or down scrolls the library, and the browser is about to take the press back.
+                (press.pointerType === 'mouse' ||
+                    source.id !== undefined ||
+                    across > down)
             ) {
                 hold();
             }
@@ -591,11 +954,34 @@ export function beginDrag(
     );
     window.addEventListener(
         'pointerup',
-        (event) => event.pointerId === press.pointerId && drop(),
+        (event) => {
+            if (event.pointerId !== press.pointerId) {
+                return;
+            }
+
+            released = true;
+
+            if (state === 'pressed') {
+                stop();
+            } else {
+                drop();
+            }
+        },
         { signal },
     );
-    window.addEventListener('pointercancel', cancel, { signal });
-    window.addEventListener('blur', cancel, { signal });
+
+    for (const name of ['pointercancel', 'blur', 'resize']) {
+        window.addEventListener(
+            name,
+            () => {
+                // No release follows these.
+                released = true;
+                cancel();
+            },
+            { signal },
+        );
+    }
+
     window.addEventListener(
         'keydown',
         (event) => {
@@ -607,11 +993,21 @@ export function beginDrag(
         },
         { signal, capture: true },
     );
-    // The wheel scrolls too. The event comes when the layout is clean, so this reads without a new one.
+    // It lies over what would scroll.
+    ghostPart(ghost, 'shield').addEventListener(
+        'wheel',
+        ({ deltaX, deltaY }) =>
+            (isInside(inTree, pointer) ? tree! : scroller).scrollBy(
+                deltaX,
+                deltaY,
+            ),
+        { signal, passive: true },
+    );
+    // The event comes when the layout is clean, so this reads without a new one.
     scroller.addEventListener(
         'scroll',
         () => {
-            if (onPage && Math.abs(pace) <= 5) {
+            if (onPage && Math.abs(pace) < 0.01) {
                 onPage.scroll = scroller.scrollTop;
             }
         },
@@ -620,7 +1016,7 @@ export function beginDrag(
     tree?.addEventListener(
         'scroll',
         () => {
-            if (inTree && Math.abs(pace) <= 5) {
+            if (inTree && Math.abs(pace) < 0.01) {
                 inTree.scroll = tree.scrollTop;
             }
         },
@@ -628,126 +1024,192 @@ export function beginDrag(
     );
 }
 
-function findChildren(
+/** The three on each side of a gap part, the nearest one most. "from" counts from the first one after it. */
+const shiftAt = (from: number, by: number) => {
+    const step = from < 0 ? -1 - from : from;
+
+    return step > 2 ? 0 : ((from < 0 ? -1 : 1) * by) / 2 ** step;
+};
+
+const holdersIn = ({ items }: Holder): Holder[] =>
+    items.flatMap(({ inside }) =>
+        inside ? [inside, ...holdersIn(inside)] : [],
+    );
+
+const boxes = ({ items }: Holder): Map<string, Box> =>
+    new Map(
+        items.flatMap(({ id, box, inside }): [string, Box][] => [
+            [id, box],
+            ...(inside ? boxes(inside) : []),
+        ]),
+    );
+
+/** The block that is under this one on the screen. */
+function blockUnder(
     blocks: BlockInstance[],
     id: string,
-): BlockInstance[] | undefined {
-    for (const block of blocks) {
-        const found =
-            block.id === id ? block.children : findChildren(block.children, id);
+    elements: Scene['elements'],
+): string | undefined {
+    const { parent, siblings, index } = locate(blocks, id)!;
+    const holder = elements.of(id)[0]?.parentElement;
+    const isBeside = parent !== undefined && holder && isRowOf(holder);
+    const next = isBeside ? undefined : siblings[index + 1];
 
-        if (found) {
-            return found;
-        }
-    }
-
-    return undefined;
+    return next?.id ?? (parent && blockUnder(blocks, parent.id, elements));
 }
 
 type Copy = {
+    /** Where the pointer is for the copy, a little behind the real one. */
     x: number;
     y: number;
     tilt: number;
     scale: number;
+    /** The scale once it is up. */
+    goal: number;
+    width: number;
+    height: number;
+    /** The point of the copy under the pointer. */
     gripX: number;
     gripY: number;
+    /** How far that point was from the pointer when it was taken. */
+    offX: number;
+    offY: number;
+    note: { x: number; y: number } | null;
 };
 
 /** Put a picture of the block in the copy that follows the pointer. */
 function fillGhost(
     ghost: HTMLElement,
     originals: HTMLElement[],
-    box: { width: number; height: number },
-    page: HTMLElement | null,
+    { width, height, gripX, gripY }: Copy,
+    source: DragSource,
+    page: HTMLElement,
 ) {
-    const holder = ghost.querySelector<HTMLElement>('[data-part=copy]')!;
-    holder.getAnimations?.().forEach((animation) => animation.cancel());
+    const holder = ghostPart(ghost, 'copy');
+    const paper = ghostPart(ghost, 'paper');
+    const isBlock = source.id !== undefined && !source.row;
+    const scale =
+        page.getBoundingClientRect().width / (page.offsetWidth || 1) || 1;
 
-    const copies = originals.map((element) => {
-        const clone = element.cloneNode(true) as HTMLElement;
-
-        for (const inner of [clone, ...clone.querySelectorAll('[id]')]) {
-            inner.removeAttribute('id');
-        }
-
-        clone.style.margin = '0';
-        clone.style.opacity = '';
-
-        return clone;
-    });
-    let inside: HTMLElement[] = copies;
-
-    if (page) {
-        // The colours and the size of the site.
-        const site = document.createElement('div');
-        const width = originals[0].offsetWidth || box.width;
-        site.className = '@container font-sans text-foreground origin-top-left';
-        site.style.cssText = page.style.cssText;
-        site.style.width = `${width}px`;
-        site.style.transform = `scale(${box.width / width})`;
-        site.style.color = getComputedStyle(originals[0]).color;
-        site.append(...copies);
-        inside = [site];
+    if (isBlock) {
+        const [first] = originals;
+        paper.style.background = backgroundOf(first);
+        paper.style.borderRadius = `${(parseFloat(getComputedStyle(first).borderTopLeftRadius) || 0) * scale}px`;
+        paper.replaceChildren(
+            paint(page, scale, originals, first.parentElement, {
+                width,
+                height,
+            }),
+        );
+    } else {
+        const clone = copyOf(originals[0]);
+        clone.className +=
+            ' absolute! inset-0 size-full! bg-card! translate-0!';
+        paper.style.background = '';
+        paper.style.borderRadius = '';
+        paper.replaceChildren(clone);
     }
 
-    holder.replaceChildren(...inside);
-    holder.style.width = `${box.width}px`;
-    holder.style.height = `${box.height}px`;
+    paper.toggleAttribute('data-row', Boolean(source.id && source.row));
+    holder.getAnimations?.().forEach((animation) => animation.cancel());
+    holder.style.width = `${width}px`;
+    holder.style.height = `${height}px`;
+    holder.style.transformOrigin = `${gripX}px ${gripY}px`;
+    ghost.dataset.held = '';
     ghost.hidden = false;
 }
 
-function writeGhost(
-    ghost: HTMLElement,
-    copy: Copy,
-    at: { x: number; y: number },
-) {
-    const [holder, note] = ghost.children as unknown as HTMLElement[];
-    holder.style.transform = `translate(${copy.x}px, ${copy.y}px) rotate(${copy.tilt}deg) scale(${copy.scale})`;
-    const left = Math.min(at.x + 16, innerWidth - note.offsetWidth - 8);
-    note.style.transform = `translate(${left}px, ${at.y + 20}px)`;
-}
-
-/** The copy flies to where the block is now, and the block appears under it. */
+/** The copy flies to the block and becomes it. */
 function land(
     ghost: HTMLElement,
     copy: Copy,
-    box: { left: number; top: number; width: number },
-    target: HTMLElement[],
+    goal: HTMLElement[],
+    box: Box | undefined,
+    { dim, isNew }: { dim: number; isNew: boolean },
 ) {
-    const holder = ghost.querySelector<HTMLElement>('[data-part=copy]')!;
-    const note = ghost.querySelector<HTMLElement>('[data-part=note]')!;
-    const scale = box.width / (parseFloat(holder.style.width) || box.width);
-    note.hidden = true;
-
-    const flight = play(
-        holder,
-        [
-            { opacity: 1, transform: holder.style.transform },
-            {
-                opacity: 0,
-                transform: isCalm()
-                    ? holder.style.transform
-                    : `translate(${box.left}px, ${box.top}px) scale(${scale})`,
-            },
-        ],
-        { duration: time.slow, easing: ease.out },
-    );
-    target.forEach((element) =>
-        play(element, [{ opacity: 0 }, { opacity: 1 }], {
-            duration: time.slow,
-            easing: ease.out,
-        }),
-    );
-
+    const holder = ghostPart(ghost, 'copy');
     const clear = () => {
-        ghost.hidden = true;
-        holder.replaceChildren();
+        // A new drag may have it.
+        if (!ghost.hasAttribute('data-held')) {
+            ghost.hidden = true;
+            ghostPart(ghost, 'paper').replaceChildren();
+        }
     };
 
-    if (flight) {
-        // Not when it is cancelled: a new drag has the copy then.
-        flight.onfinish = clear;
-    } else {
+    if (isCalm()) {
         clear();
+
+        return;
+    }
+
+    const view = goal[0]
+        ?.closest('[data-canvas], [role=tree], .overflow-y-auto')
+        ?.getBoundingClientRect();
+
+    if (
+        !box ||
+        !view ||
+        box.top > view.bottom ||
+        box.top + box.height < view.top
+    ) {
+        run(holder, [{ opacity: 1 }, { opacity: 0 }], {
+            duration: time.base,
+            easing: 'ease',
+            fill: 'forwards',
+            after: clear,
+        });
+
+        return;
+    }
+
+    const scale = Math.min(box.width / copy.width, box.height / copy.height);
+    const to = (start: number, size: number, own: number, grip: number) =>
+        start + size / 2 - grip - (own / 2 - grip) * scale;
+    const x = to(box.left, box.width, copy.width, copy.gripX);
+    const y = to(box.top, box.height, copy.height, copy.gripY);
+    const isTile = goal[0].hasAttribute('data-tile');
+    run(
+        holder,
+        [
+            { transform: holder.style.transform },
+            {
+                transform: `translate(${x}px, ${y}px) rotate(0deg) scale(${scale})`,
+            },
+        ],
+        { fill: 'forwards', after: clear },
+    );
+    play(
+        holder,
+        [
+            { opacity: 1 },
+            { opacity: 1, offset: isTile ? 0.9 : 0.5 },
+            { opacity: 0 },
+        ],
+        { duration: time.slow, fill: 'forwards' },
+    );
+
+    if (isTile) {
+        return;
+    }
+
+    for (const element of goal) {
+        run(
+            element,
+            [
+                { opacity: dim },
+                { opacity: dim, offset: 0.35 },
+                { opacity: 1, offset: 0.8 },
+                { opacity: 1 },
+            ],
+            { easing: 'linear' },
+        );
+
+        if (isNew) {
+            run(
+                element,
+                [{ transform: 'scale(0.92)' }, { transform: 'none' }],
+                { easing: ease.settle },
+            );
+        }
     }
 }

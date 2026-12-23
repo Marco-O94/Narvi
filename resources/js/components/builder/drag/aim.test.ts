@@ -15,8 +15,10 @@ const leaf = (
     place: ReturnType<typeof box>,
     more: Partial<ChartItem> = {},
 ): ChartItem => ({
+    id: name,
     index,
     name,
+    title: name,
     box: place,
     inside: null,
     isComposite: false,

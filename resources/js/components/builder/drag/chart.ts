@@ -2,7 +2,7 @@ import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { ChartItem, Holder } from '@/components/builder/drag/aim';
 import { nameOf } from '@/components/builder/document';
-import { boxOf } from '@/components/builder/elements';
+import { boxOf, isRowOf } from '@/components/builder/elements';
 import type { Box, Elements } from '@/components/builder/elements';
 
 /** Measure the page once, when a drag begins. Left and top count from the origin. What is hidden is left out. */
@@ -45,8 +45,10 @@ const itemsOf = (
 
         return [
             {
+                id: block.id,
                 index,
                 name: nameOf(block, catalogue),
+                title: type?.title ?? block.type,
                 box,
                 isComposite: type?.kind === 'composite',
                 inside: type?.children.length
@@ -95,10 +97,6 @@ function contentOf(
             left: outer.left + start,
             width: outer.width - start - end,
         },
-        isRow:
-            (style.display.endsWith('flex') &&
-                style.flexDirection.startsWith('row')) ||
-            (style.display.endsWith('grid') &&
-                style.gridTemplateColumns.split(' ').length > 1),
+        isRow: isRowOf(holder),
     };
 }

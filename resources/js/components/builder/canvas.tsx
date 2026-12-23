@@ -17,8 +17,10 @@ import { ColumnHandle, seamOf } from '@/components/builder/column-handle';
 import { blockAt, boxOf } from '@/components/builder/elements';
 import type { Box } from '@/components/builder/elements';
 import { FormatBar } from '@/components/builder/format-bar';
+import { glide, isGliding } from '@/components/builder/glide';
+import type { Scene } from '@/components/builder/glide';
 import { keepPlace } from '@/components/builder/keep-place';
-import { isMoving } from '@/components/builder/motion';
+import { isMoving, time } from '@/components/builder/motion';
 import {
     BlockBar,
     drawFrame,
@@ -27,6 +29,8 @@ import {
     partOf,
     placeBar,
     put,
+    putBar,
+    REACH,
 } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
 import { EditableText } from '@/components/builder/text-editor';
@@ -52,10 +56,24 @@ export type CanvasRefs = {
     stage: RefObject<HTMLDivElement | null>;
     page: RefObject<HTMLDivElement | null>;
     overlay: RefObject<HTMLDivElement | null>;
+    /** Read the size of the page and of the room for it now. The browser tells of it only at the next frame. */
+    measure: RefObject<() => void>;
 };
+
+/** The room for the page. While the panel slides the scroller goes on under it, with that much padding. */
+function roomOf(scroller: HTMLElement) {
+    const { paddingLeft, paddingRight } = getComputedStyle(scroller);
+
+    return (
+        scroller.clientWidth -
+        (parseFloat(paddingLeft) || 0) -
+        (parseFloat(paddingRight) || 0)
+    );
+}
 
 export function Canvas({
     refs,
+    scene,
     tools,
     blocks,
     catalogue,
@@ -80,9 +98,12 @@ export function Canvas({
     onImage,
     onLocked,
     onLink,
+    end,
     footer,
 }: {
     refs: CanvasRefs;
+    /** What moves when the page changes. */
+    scene: () => Scene;
     tools: CanvasTools;
     blocks: BlockInstance[];
     catalogue: BlockType[];
@@ -117,6 +138,8 @@ export function Canvas({
     onColumns: (id: string, columns: string, session: number) => void;
     /** A link that is pressed in the preview. */
     onLink: (address: string) => void;
+    /** After the last block. */
+    end: ReactNode;
     /** What is under the page. */
     footer: (shown: { width: number; scale: number }) => ReactNode;
 }) {
@@ -146,8 +169,9 @@ export function Canvas({
     const passing = useRef(0);
     const titleOf = (type: string) => typeOf(catalogue, type)?.title ?? type;
 
-    /** Put the frames and the bars where the blocks are now. */
-    const draw = () => {
+    /** Put the frames and the bars where the blocks are now. They glide to another block, and hold on to one that is moved. */
+    const drawnAt = useRef(0);
+    const draw = (isStill = false) => {
         const overlay = refs.overlay.current;
         const stage = refs.stage.current;
         const scroller = refs.scroller.current;
@@ -157,14 +181,8 @@ export function Canvas({
         }
 
         const corner = stage.getBoundingClientRect();
-        const box =
-            selectedId === undefined
-                ? undefined
-                : boxOf(elements.of(selectedId), corner);
-        drawFrame(overlay, 'selected', box ?? null);
-
-        const bar = partOf(overlay, 'bar');
-        const format = partOf(overlay, 'format');
+        const chosen = selectedId === undefined ? [] : elements.of(selectedId);
+        const box = boxOf(chosen, corner);
         const around = scroller.getBoundingClientRect();
         const view: Box = {
             left: around.left - corner.left,
@@ -172,46 +190,41 @@ export function Canvas({
             width: scroller.clientWidth,
             height: scroller.clientHeight,
         };
-        const place = (part: HTMLElement | null, beside: Box | undefined) => {
-            if (!part) {
-                return;
-            }
+        const spotFor = (part: HTMLElement | null, beside: Element[]) => {
+            const block = boxOf(beside, corner);
 
-            const isInView =
-                beside &&
-                beside.top < view.top + view.height &&
-                beside.top + beside.height > view.top;
-
-            if (!isInView) {
-                part.hidden = true;
-
-                return;
-            }
-
-            part.hidden = false;
-            const texts = [
-                ...stage.querySelectorAll(
-                    '[data-text], [data-writing], img, a',
-                ),
-            ].flatMap((text) => boxOf([text], corner) ?? []);
-            const { left, top } = placeBar(
-                { width: part.offsetWidth },
-                beside,
-                view,
-                texts,
-            );
-            part.style.translate = `${left}px ${top}px`;
+            return part &&
+                block &&
+                block.top < view.top + view.height &&
+                block.top + block.height > view.top
+                ? placeBar(
+                      { width: part.offsetWidth, height: part.offsetHeight },
+                      block,
+                      boxOf([beside[0].parentElement!], corner) ?? block,
+                      view,
+                      corner.width,
+                      textsNear(stage, beside, block, corner),
+                  )
+                : null;
         };
 
-        const spot = writing.current();
         const written = stage.querySelector('[data-writing]');
-        place(bar, spot ? undefined : box);
-        place(
-            format,
-            spot && written?.getAttribute('data-format') === 'inline'
-                ? boxOf([written], corner)
-                : undefined,
-        );
+        const bar = partOf(overlay, 'bar');
+        const format = partOf(overlay, 'format');
+        drawnAt.current = scroller.scrollTop;
+        // Read first, write after.
+        const barSpot = writing.current() ? null : spotFor(bar, chosen);
+        const formatSpot =
+            written?.getAttribute('data-format') === 'inline'
+                ? spotFor(format, [written])
+                : null;
+        drawFrame(overlay, 'selected', box ?? null, isStill ? 0 : time.base);
+        putBar(bar, barSpot);
+
+        if (format) {
+            putBar(format, formatSpot);
+        }
+
         hover(hovered.current);
 
         // The first press selects and the second one writes: only there the pointer says so.
@@ -219,24 +232,14 @@ export function Canvas({
             text.toggleAttribute('data-ready', blockAt(text) === selectedId);
         }
 
-        placeGaps(overlay, stage, corner);
-        placeColumns(overlay, corner);
+        placeGaps(overlay, corner);
+        placeColumns(overlay, corner, isStill);
     };
 
-    const placeGaps = (
-        overlay: HTMLElement,
-        stage: HTMLElement,
-        corner: DOMRect,
-    ) => {
-        const boxes = blocks.map(({ id }) => boxOf(elements.of(id), corner));
-        const last = boxes.findLast(Boolean);
-        const empty = stage.querySelector('[data-empty-page]');
-        const end = last
-            ? last.top + last.height
-            : empty
-              ? empty.getBoundingClientRect().bottom - corner.top - 40
-              : 0;
-        gaps.current = [...boxes.map((box) => box?.top ?? -1000), end];
+    const placeGaps = (overlay: HTMLElement, corner: DOMRect) => {
+        gaps.current = blocks.map(
+            ({ id }) => boxOf(elements.of(id), corner)?.top ?? -1000,
+        );
         overlay
             .querySelectorAll<HTMLElement>(':scope > [data-gap]')
             .forEach((gap, index) => {
@@ -244,11 +247,19 @@ export function Canvas({
             });
     };
 
-    const placeColumns = (overlay: HTMLElement, corner: DOMRect) => {
+    const placeColumns = (
+        overlay: HTMLElement,
+        corner: DOMRect,
+        isStill: boolean,
+    ) => {
         const handle = partOf(overlay, 'columns');
-        const element = grid && elements.of(grid.id)[0];
+        // An empty grid has a button where the line would be.
+        const element =
+            grid && grid.children.length > 0
+                ? elements.of(grid.id)[0]
+                : undefined;
         const box = element && boxOf([element], corner);
-        const seam = box && seamOf(element, grid.props.columns);
+        const seam = box && seamOf(element!, grid!.props.columns);
 
         if (handle) {
             put(
@@ -261,6 +272,7 @@ export function Canvas({
                           height: box.height,
                       }
                     : null,
+                isStill ? 0 : time.base,
             );
         }
     };
@@ -269,7 +281,14 @@ export function Canvas({
         hovered.current = what;
         const overlay = refs.overlay.current;
 
-        if (!overlay) {
+        if (!overlay || isDragging) {
+            return;
+        }
+
+        // It waits for the page.
+        if (isMoving() && !isGliding()) {
+            again.current();
+
             return;
         }
 
@@ -281,6 +300,7 @@ export function Canvas({
                 overlay,
                 'hover',
                 (locked && boxOf([locked], corner)) ?? null,
+                time.fast,
                 what === 'header' ? 'Header, locked' : 'Footer, locked',
             );
             partOf(overlay, 'hover').dataset.locked = '';
@@ -295,6 +315,7 @@ export function Canvas({
             overlay,
             'hover',
             (shown && boxOf(elements.of(what), corner)) || null,
+            time.fast,
             element && titleOf(element.dataset.type!),
         );
     };
@@ -322,13 +343,18 @@ export function Canvas({
     useEffect(() => () => clearTimeout(passing.current), []);
 
     const again = useRef(() => {});
+    const drawn = useRef(selectedId);
     useLayoutEffect(() => {
-        draw();
-
-        // Drawn from where the blocks are on their way.
-        if (isMoving()) {
+        if (!isMoving() || isGliding()) {
+            draw();
+        } else if (selectedId !== drawn.current) {
+            // The page is measured at rest, and goes on from where it is.
+            glide(scene(), draw);
+        } else {
             again.current();
         }
+
+        drawn.current = selectedId;
     });
 
     useLayoutEffect(() => hover(pointed), [pointed]);
@@ -363,7 +389,11 @@ export function Canvas({
         for (const element of page.querySelectorAll<HTMLElement>(
             'a[href], button, input, select, textarea, summary, iframe, video',
         )) {
-            if (element.tabIndex >= 0) {
+            // These are of the builder.
+            if (
+                element.tabIndex >= 0 &&
+                !element.closest('[data-empty-block], [data-page-end]')
+            ) {
                 element.dataset.tabIndex =
                     element.getAttribute('tabindex') ?? '';
                 element.tabIndex = -1;
@@ -372,10 +402,34 @@ export function Canvas({
     });
 
     // The latest one, for what the browser says between two draws.
-    const latest = useRef({ draw, selectedId });
-    useEffect(() => {
-        latest.current = { draw, selectedId };
+    const latest = useRef({ draw, selectedId, isDragging });
+    useLayoutEffect(() => {
+        latest.current = { draw, selectedId, isDragging };
     });
+
+    // What a new panel leaves changes the width of the page, and that changes its height.
+    const known = useRef(0);
+    useLayoutEffect(() => {
+        refs.measure.current = () => {
+            for (let pass = 0; pass < 2; pass += 1) {
+                const room = roomOf(refs.scroller.current!);
+                const height = refs.page.current!.offsetHeight;
+                known.current = room;
+                flushSync(() =>
+                    setSize((size) =>
+                        size.room === room && size.height === height
+                            ? size
+                            : { room, height },
+                    ),
+                );
+            }
+
+            // The page was scrolled back to where it was, and the bar may have another place there.
+            if (drawnAt.current !== refs.scroller.current!.scrollTop) {
+                latest.current.draw();
+            }
+        };
+    }, [refs]);
 
     useEffect(() => {
         const scroller = refs.scroller.current!;
@@ -385,33 +439,35 @@ export function Canvas({
             cancelAnimationFrame(request);
             request = requestAnimationFrame(() =>
                 // The frames are at the end of the way already.
-                isMoving() ? later() : latest.current.draw(),
+                isMoving() ? later() : latest.current.draw(true),
             );
         };
         again.current = later;
-        let known = 0;
         const observer = new ResizeObserver(() => {
-            const room = scroller.clientWidth;
-            const measure = () =>
+            // During a drag the page is as it was measured.
+            if (latest.current.isDragging) {
+                return;
+            }
+
+            const room = roomOf(scroller);
+
+            if (known.current !== 0 && known.current !== room) {
+                // The window gave it another room.
+                keepPlace(
+                    scroller,
+                    page,
+                    elements.of(latest.current.selectedId ?? '')[0],
+                    refs.measure.current,
+                );
+            } else {
+                known.current = room;
                 setSize((size) =>
                     size.room === room && size.height === page.offsetHeight
                         ? size
                         : { room, height: page.offsetHeight },
                 );
-
-            if (known !== 0 && known !== room) {
-                // The panel, the navigator or the window gave it another room.
-                keepPlace(
-                    scroller,
-                    page,
-                    elements.of(latest.current.selectedId ?? '')[0],
-                    () => flushSync(measure),
-                );
-            } else {
-                measure();
             }
 
-            known = room;
             later();
         });
         observer.observe(scroller);
@@ -469,8 +525,11 @@ export function Canvas({
     const onClick = (event: MouseEvent) => {
         const target = event.target as Element;
 
-        // The builder opens a tab, to show what is in it.
-        if (refs.scroller.current!.hasAttribute('data-revealing')) {
+        if (
+            // The builder opens a tab, to show what is in it.
+            refs.scroller.current!.hasAttribute('data-revealing') ||
+            target.closest('[data-page-end]')
+        ) {
             return;
         }
 
@@ -550,6 +609,12 @@ export function Canvas({
         onSelect(id);
     };
 
+    const onPoint = (event: PointerEvent) => {
+        if (!isDragging && event.pointerType === 'mouse') {
+            pass(blockAt(event.target) ?? lockedAt(event.target) ?? null);
+        }
+    };
+
     /** Show the button of the line between two sections that the pointer comes near to. */
     const onNear = (event: PointerEvent) => {
         const overlay = refs.overlay.current;
@@ -573,12 +638,6 @@ export function Canvas({
             );
     };
 
-    const under = (button: HTMLElement): Point => {
-        const { left, bottom } = button.getBoundingClientRect();
-
-        return { x: left, y: bottom };
-    };
-
     return (
         <>
             <div
@@ -599,8 +658,9 @@ export function Canvas({
                     }
                 }}
                 onPointerMove={onNear}
+                onPointerLeave={() => !isDragging && pass(null)}
                 className={cn(
-                    'relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset data-pointer:ring-0!',
+                    'relative min-h-0 flex-1 overflow-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset data-pointer:ring-0!',
                     isPreview
                         ? 'bg-background'
                         : 'bg-[#ebe6dc] dark:bg-[#0c0b0b]',
@@ -664,20 +724,20 @@ export function Canvas({
                                   },
                                   onDragStart: (event: MouseEvent) =>
                                       event.preventDefault(),
-                                  onPointerMove: (event: PointerEvent) => {
-                                      if (
-                                          !isDragging &&
-                                          event.pointerType === 'mouse'
-                                      ) {
-                                          pass(
-                                              blockAt(event.target) ??
-                                                  lockedAt(event.target) ??
-                                                  null,
-                                          );
-                                      }
-                                  },
-                                  onPointerLeave: () =>
-                                      !isDragging && pass(null),
+                                  onPointerMove: onPoint,
+                                  // After a drag the browser says it of a pointer that stays where it is.
+                                  onPointerOver: onPoint,
+                                  onPointerLeave: (event: PointerEvent) =>
+                                      !isDragging &&
+                                      // On a button over the page the pointer is still on its block.
+                                      !(
+                                          event.relatedTarget instanceof
+                                              Element &&
+                                          event.relatedTarget.closest(
+                                              '[data-overlay]',
+                                          )
+                                      ) &&
+                                      pass(null),
                               })}
                     >
                         <div
@@ -704,15 +764,7 @@ export function Canvas({
                                         ))}
                                     </CanvasContext>
                                 </BlockTextContext>
-                                {blocks.length === 0 && !isPreview && (
-                                    <p
-                                        data-empty-page=""
-                                        className="px-16 pt-16 pb-24 text-center text-muted-foreground"
-                                    >
-                                        This page is empty. Start with a
-                                        section, or drag a block here.
-                                    </p>
-                                )}
+                                {!isPreview && end}
                             </Frame>
                         </div>
                     </div>
@@ -744,14 +796,16 @@ export function Canvas({
                                         moves?.down &&
                                         (() => onMove(moves.down!, 'Move down'))
                                     }
-                                    onMore={(button) => onMenu(under(button))}
+                                    onMore={(button) =>
+                                        onMenu(button.getBoundingClientRect())
+                                    }
                                 />
                             }
                         >
                             <Gaps
                                 names={blocks.map(({ type }) => titleOf(type))}
                                 onAdd={(index, button) =>
-                                    onAdd(index, under(button))
+                                    onAdd(index, button.getBoundingClientRect())
                                 }
                             />
                             {grid && (
@@ -781,6 +835,50 @@ export function Canvas({
             {footer({ width, scale })}
         </>
     );
+}
+
+/** The lines and the pictures around a block, that its bar could hide. A picture can bear that better. */
+function textsNear(
+    stage: HTMLElement,
+    block: Element[],
+    { top, height }: Box,
+    corner: DOMRect,
+) {
+    const isNear = (box: DOMRect) =>
+        box.width > 0 &&
+        box.height > 0 &&
+        box.bottom - corner.top > top - REACH &&
+        box.top - corner.top < top + height + REACH;
+
+    return [
+        ...stage.querySelectorAll('[data-text], [data-writing], a, img'),
+    ].flatMap((text) => {
+        if (
+            block.some((element) => element.contains(text)) ||
+            !isNear(text.getBoundingClientRect())
+        ) {
+            return [];
+        }
+
+        // The element of a title is as wide as its section: only its lines count.
+        const lines = document.createRange();
+        lines.selectNodeContents(text);
+        const isImage = text.matches('img');
+
+        return (
+            isImage
+                ? [text.getBoundingClientRect()]
+                : [...(lines.getClientRects?.() ?? [])]
+        )
+            .filter(isNear)
+            .map((line) => ({
+                left: line.left - corner.left,
+                top: line.top - corner.top,
+                width: line.width,
+                height: line.height,
+                weight: isImage ? 0.3 : 1,
+            }));
+    });
 }
 
 /** The text for a press beside its last word: what was pressed, or what is around it, says nothing else. */

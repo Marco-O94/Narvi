@@ -8,7 +8,6 @@ import { ColumnsThumb, hasThumb, Thumb } from '@/components/builder/thumb';
 import {
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
 const layouts = [
@@ -46,6 +45,49 @@ export function sectionOf(
     };
 }
 
+/** Under the last block: a section for what comes next. */
+export const PageEnd = ({
+    isEmpty,
+    catalogue,
+    onAdd,
+}: {
+    /** The page has no blocks. */
+    isEmpty: boolean;
+    catalogue: BlockType[];
+    onAdd: (block: BlockInstance, title: string) => void;
+}) => (
+    <div
+        data-page-end=""
+        className="grid justify-items-center gap-3 border-y-[1.5px] border-dashed px-4 py-8 font-sans text-sm/5 font-medium text-muted-foreground"
+    >
+        <p>
+            {isEmpty
+                ? 'This page is empty. Start with a section, or drag a block here.'
+                : 'Add a section'}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+            {layouts.map((layout) => (
+                <button
+                    key={layout.label}
+                    type="button"
+                    aria-label={`Add a section: ${layout.label}`}
+                    onClick={() => {
+                        const block = sectionOf(layout, catalogue);
+
+                        if (block) {
+                            onAdd(block, 'Section');
+                        }
+                    }}
+                    className="grid min-w-21 justify-items-center gap-2 rounded-md border bg-card px-2.5 pt-3 pb-2 text-xs/4 text-card-foreground transition-[background-color,border-color,scale] duration-140 ease-[ease] outline-none hover:border-input hover:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 lively:active:scale-97"
+                >
+                    <ColumnsThumb sizes={layout.sizes} />
+                    {layout.label}
+                </button>
+            ))}
+        </div>
+    </div>
+);
+
 /** What to add between two sections. */
 export function AddSection({
     at,
@@ -65,17 +107,17 @@ export function AddSection({
 }) {
     const ready = groupBlocks(catalogue.filter(({ type }) => hasThumb(type)));
     const look =
-        'flex-col justify-start gap-1.5 border p-2 text-center text-xs/4 font-medium';
+        'flex-col justify-start gap-2 rounded-md! border px-1 pt-3 pb-2 text-center text-xs/4 font-medium focus:border-input focus:bg-background [&_svg]:h-auto! [&_svg]:w-full!';
 
     return (
         <PointMenu
             at={at}
             label="Add a section here"
-            className="w-88 p-3"
+            className="w-80 p-4"
             onClose={onClose}
             onCloseAutoFocus={onCloseAutoFocus}
         >
-            <DropdownMenuLabel className="px-0 pt-0">
+            <DropdownMenuLabel className="p-0 pb-3 text-[15px]/5.5 font-semibold">
                 Add a section here
             </DropdownMenuLabel>
             <div role="group" className="grid grid-cols-4 gap-2">
@@ -108,9 +150,11 @@ export function AddSection({
                         </DropdownMenuItem>
                     ))}
             </div>
-            <DropdownMenuSeparator className="my-2" />
-            <DropdownMenuItem onSelect={onAll}>
-                Choose from all blocks
+            <DropdownMenuItem
+                onSelect={onAll}
+                className="mt-3 w-fit px-0 py-0 font-medium underline decoration-input underline-offset-4 focus:bg-transparent focus:decoration-current focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+                Or choose from all blocks
             </DropdownMenuItem>
         </PointMenu>
     );

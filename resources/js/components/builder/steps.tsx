@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react';
+import { menuLook } from '@/components/builder/point-menu';
 import type { Step } from '@/components/builder/use-builder';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,6 +10,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
 /** What was done since the page was opened, the last change first, to go back to any of it. */
 export const Steps = ({
@@ -26,18 +28,21 @@ export const Steps = ({
             <Button
                 variant="ghost"
                 size="sm"
-                className="px-1 max-lg:hidden"
-                aria-label="Changes of this visit"
-                title="Changes of this visit"
+                className="-ml-1 w-5 has-[>svg]:px-0 aria-expanded:bg-accent max-[52rem]:hidden"
+                aria-label="History of this visit"
+                title="History of this visit"
             >
                 <ChevronDown aria-hidden="true" />
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-            align="end"
-            className="max-h-[60svh] w-64 overflow-y-auto"
+            align="start"
+            sideOffset={6}
+            className={cn(menuLook, 'max-h-[60svh] w-80 overflow-y-auto p-4')}
         >
-            <DropdownMenuLabel>Changes of this visit</DropdownMenuLabel>
+            <DropdownMenuLabel className="p-0 pb-2 text-[15px]/5.5 font-semibold">
+                History of this visit
+            </DropdownMenuLabel>
             <DropdownMenuRadioGroup
                 value={String(past.length)}
                 onValueChange={(at) => onStep(Number(at) - past.length)}
@@ -45,20 +50,22 @@ export const Steps = ({
                 {[...past, ...future.toReversed()]
                     .map(({ label }, index) => ({ label, at: index + 1 }))
                     .toReversed()
-                    .concat({ label: 'As it was opened', at: 0 })
+                    .concat({ label: 'Page opened', at: 0 })
                     .map(({ label, at }) => (
                         <DropdownMenuRadioItem
                             key={at}
                             value={String(at)}
-                            className={
-                                at > past.length ? 'text-muted-foreground' : ''
-                            }
+                            // The colour says which one it is.
+                            className={cn(
+                                'pl-2 data-[state=checked]:bg-warning-soft data-[state=checked]:font-semibold [&>span:first-child]:hidden',
+                                at > past.length && 'text-muted-foreground',
+                            )}
                         >
                             {label}
                         </DropdownMenuRadioItem>
                     ))}
             </DropdownMenuRadioGroup>
-            <p className="px-2 pt-2 pb-1 text-xs/4 text-muted-foreground">
+            <p className="pt-3 text-xs/4.5 text-muted-foreground">
                 The last 30, until you leave the page. Each save is also kept
                 under History.
             </p>

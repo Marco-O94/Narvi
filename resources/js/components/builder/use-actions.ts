@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react';
+import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import { humanise } from '@/components/blocks/schema';
@@ -26,22 +28,23 @@ import {
     setProps,
 } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
-import type { Elements } from '@/components/builder/elements';
-import { flip } from '@/components/builder/motion';
+import { glide } from '@/components/builder/glide';
+import type { Scene } from '@/components/builder/glide';
 import type { useBuilder } from '@/components/builder/use-builder';
 
 /** What can be done to the blocks. The bar, the menu, the keys and the panel all call these, on the selected block. */
 export function useActions({
     builder: { doc, selected, change },
     catalogue,
-    elements,
+    scene,
     say,
     onUndo,
     onReveal,
 }: {
     builder: ReturnType<typeof useBuilder>;
     catalogue: BlockType[];
-    elements: Elements;
+    /** What moves when the page changes. */
+    scene: () => Scene;
     /** To who does not see the page. */
     say: (text: string) => void;
     onUndo: () => void;
@@ -61,18 +64,26 @@ export function useActions({
         label: string,
         edit: (blocks: BlockInstance[]) => BlockInstance[],
         select?: string | null,
+        /** The block that passes over the others. */
+        over?: string,
     ) =>
-        flip(elements, () =>
-            flushSync(() =>
-                change(label, (doc) => ({ ...doc, blocks: edit(doc.blocks) }), {
-                    select,
-                }),
-            ),
+        glide(
+            scene(),
+            () =>
+                flushSync(() =>
+                    change(
+                        label,
+                        (doc) => ({ ...doc, blocks: edit(doc.blocks) }),
+                        { select },
+                    ),
+                ),
+            { over },
         );
 
     const undoable = (text: string) =>
-        toast(text, {
+        toast.success(text, {
             duration: 6000,
+            icon: createElement(CircleCheck, { className: 'size-4' }),
             action: { label: 'Undo', onClick: onUndo },
         });
 
@@ -85,7 +96,7 @@ export function useActions({
 
     const moved = (after: BlockInstance[], label: string) => {
         if (block) {
-            act(label, () => after);
+            act(label, () => after, undefined, block.id);
             onReveal(block.id);
             say(`Moved: ${positionOf(after, block.id, catalogue)}`);
         }

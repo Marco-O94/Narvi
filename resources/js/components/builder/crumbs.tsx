@@ -37,8 +37,15 @@ export function Crumbs({
     }, [selected, shown]);
 
     return (
-        <div className="flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-card px-3 text-xs">
-            <nav aria-label="Selected block" className="min-w-0">
+        <div
+            data-side="bottom"
+            className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-card px-3 text-xs"
+        >
+            <nav
+                aria-label="Selected block"
+                data-slide="start"
+                className="min-w-0"
+            >
                 <ol ref={list} className="flex items-center overflow-hidden">
                     {path.map(({ id, title }, index) => (
                         <Fragment key={id}>
@@ -49,7 +56,7 @@ export function Crumbs({
                                         index === path.length - 1 || undefined
                                     }
                                     onClick={() => onSelect(id)}
-                                    className="rounded-md px-1.5 py-1 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-semibold aria-[current]:text-foreground"
+                                    className="rounded-md px-1.5 py-1 text-muted-foreground transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-semibold aria-[current]:text-foreground"
                                 >
                                     {title}
                                 </button>

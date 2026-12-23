@@ -51,7 +51,11 @@ vi.mock('@inertiajs/react', () => ({
     useHttp: () => ({ submit, processing: false }),
 }));
 
-function edit(properties: Record<string, PropSchema>, initial: Props = {}) {
+function edit(
+    properties: Record<string, PropSchema>,
+    initial: Props = {},
+    required: string[] = [],
+) {
     const container = document.createElement('div');
     let current = initial;
 
@@ -61,7 +65,7 @@ function edit(properties: Record<string, PropSchema>, initial: Props = {}) {
 
         return (
             <ObjectFields
-                schema={{ type: 'object', properties }}
+                schema={{ type: 'object', properties, required }}
                 value={value}
                 path=""
                 errors={{}}
@@ -118,6 +122,22 @@ test('an optional object is added, also with its defaults, and removed', () => {
 
     editor.click('Remove Cta');
     expect(editor.value()).toEqual({});
+});
+
+test('one of a few numbers is a row of buttons, and pressing the chosen one keeps it', () => {
+    const editor = edit(
+        { level: { type: 'integer', enum: [1, 2, 3] } },
+        { level: 2 },
+        ['level'],
+    );
+    const group = editor.container.querySelector('[role=radiogroup]')!;
+    expect(group.getAttribute('aria-label')).toBe('Level');
+    expect(group.querySelector('[aria-checked=true]')?.textContent).toBe('2');
+
+    editor.click('3');
+    expect(editor.value()).toEqual({ level: 3 });
+    editor.click('3');
+    expect(editor.value()).toEqual({ level: 3 });
 });
 
 test('a list shows its default and can be emptied', () => {

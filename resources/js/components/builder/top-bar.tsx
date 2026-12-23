@@ -1,10 +1,8 @@
 import { Link } from '@inertiajs/react';
 import {
     ArrowLeft,
-    ChevronDown,
     ExternalLink,
     Eye,
-    EyeOff,
     History as HistoryIcon,
     ListTree,
     Moon,
@@ -13,12 +11,13 @@ import {
     Sun,
     Undo2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
-import { DeviceSwitch } from '@/components/blocks/preview';
 import { AskAgent } from '@/components/builder/agent';
+import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { StoredPage } from '@/components/builder/save';
+import { DeviceSegments } from '@/components/builder/segments';
 import { Steps } from '@/components/builder/steps';
 import type { Step as StepType } from '@/components/builder/use-builder';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -27,14 +26,12 @@ import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
+import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/pages';
+
+/** A button that is only an icon is a square, larger on a phone. */
+const icon = 'md:has-[>svg]:px-2';
 
 export function TopBar({
     page,
@@ -107,9 +104,10 @@ export function TopBar({
         // Not a <header>: the page on the canvas has its own.
         <section
             aria-label="Builder"
-            className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5"
+            data-side="top"
+            className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5"
         >
-            <div className="flex min-w-0 flex-1 items-center gap-2 max-md:basis-full">
+            <div className="flex min-w-0 flex-1 items-center gap-1 max-md:basis-full">
                 <Button variant="ghost" size="sm" asChild>
                     <Link href={index()}>
                         <ArrowLeft aria-hidden="true" />
@@ -119,6 +117,7 @@ export function TopBar({
                 <Button
                     variant={isPanelOpen ? 'secondary' : 'ghost'}
                     size="sm"
+                    className={icon}
                     aria-label="Panel"
                     title="Panel"
                     aria-pressed={isPanelOpen}
@@ -129,6 +128,7 @@ export function TopBar({
                 <Button
                     variant={isNavigatorOpen ? 'secondary' : 'ghost'}
                     size="sm"
+                    className={icon}
                     aria-label="Navigator"
                     title="Navigator"
                     aria-pressed={isNavigatorOpen}
@@ -140,7 +140,7 @@ export function TopBar({
                     type="button"
                     title="Settings of the page"
                     onClick={onPage}
-                    className="min-w-0 rounded-md px-1.5 py-0.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1"
+                    className="min-w-0 rounded-md px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1"
                 >
                     <h1 className="max-w-56 truncate text-sm/5 font-semibold">
                         {title || 'New page'}
@@ -155,18 +155,19 @@ export function TopBar({
                     onRevision={onRevision}
                 />
                 {isDirty && (
-                    <span className="text-xs text-warning">
+                    <span className="ml-2 text-xs text-warning">
                         Unsaved<span className="max-xl:sr-only"> changes</span>
                     </span>
                 )}
             </div>
 
             <div className="flex items-center gap-1 max-md:hidden">
-                <DeviceSwitch width={width} onChange={onWidth} />
+                <DeviceSegments width={width} onWidth={onWidth} />
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="px-2 max-lg:hidden"
+                    // The name of the page needs the room.
+                    className={cn(icon, 'max-[52rem]:hidden')}
                     aria-label={`Show the site in its ${other} colours`}
                     title={`Show the site in its ${other} colours`}
                     onClick={onLook}
@@ -179,7 +180,7 @@ export function TopBar({
                 </Button>
             </div>
 
-            <div className="flex flex-1 items-center justify-end gap-1">
+            <div className="flex flex-1 items-center justify-end gap-1 max-md:gap-0">
                 <Step
                     label="Undo"
                     step={past.at(-1)}
@@ -195,6 +196,7 @@ export function TopBar({
                     <Redo2 aria-hidden="true" />
                 </Step>
                 <Steps past={past} future={future} onStep={onStep} />
+                <Divider />
                 {page && revision !== undefined && (
                     <DetailSheet
                         open={showsHistory}
@@ -205,7 +207,7 @@ export function TopBar({
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                className="max-lg:px-2"
+                                className="aria-expanded:bg-accent max-lg:has-[>svg]:px-2"
                             >
                                 <HistoryIcon aria-hidden="true" />
                                 <span className="max-lg:sr-only">History</span>
@@ -227,16 +229,18 @@ export function TopBar({
                     ref={previewButton}
                     variant="ghost"
                     size="sm"
-                    className="px-2"
+                    className={icon}
                     aria-label="Preview"
                     title="Preview"
                     onClick={onPreview}
                 >
                     <Eye aria-hidden="true" />
                 </Button>
+                <Divider />
                 <Button
                     ref={saveButton}
                     size="sm"
+                    className="max-md:mr-1"
                     variant={page?.published ? 'default' : 'outline'}
                     disabled={isBusy}
                     onClick={onSave}
@@ -247,10 +251,8 @@ export function TopBar({
                     <>
                         <Button
                             size="sm"
+                            className="md:ml-1"
                             disabled={isBusy}
-                            // It can be pressed, to say why it does not publish.
-                            aria-disabled={isBusy || violations > 0}
-                            className="aria-disabled:pointer-events-auto"
                             aria-describedby="publish-hint"
                             title={
                                 violations > 0
@@ -273,6 +275,14 @@ export function TopBar({
     );
 }
 
+/** Between the groups of buttons. */
+const Divider = () => (
+    <span
+        aria-hidden="true"
+        className="mx-1.5 h-5 w-px shrink-0 bg-border max-xl:mx-0.5 max-lg:hidden"
+    />
+);
+
 const Step = ({
     label,
     step,
@@ -287,7 +297,7 @@ const Step = ({
     <Button
         variant="ghost"
         size="sm"
-        className="px-2 aria-disabled:opacity-40"
+        className={cn(icon, 'aria-disabled:opacity-40')}
         aria-label={step ? `${label}: ${step.label}` : label}
         title={step ? `${label}: ${step.label}` : label}
         // Not disabled: after the last step the button would lose the focus.
@@ -313,60 +323,95 @@ function Status({
     revision: number | undefined;
     onRevision: (revision: number) => void;
 }) {
+    const [isOpen, setOpen] = useState(false);
     const [asking, setAsking] = useState(false);
-
-    if (!page?.published) {
-        return (
-            <StatusBadge tone="neutral">
-                Draft
-                <Revision revision={revision} />
-            </StatusBadge>
-        );
-    }
+    const asksNext = useRef(false);
+    const state = page?.published ? 'Published' : 'Draft';
 
     return (
         <>
-            <DropdownMenu>
-                <DropdownMenuTrigger className="group flex items-center gap-1 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                    <StatusBadge tone="positive">
-                        Published
-                        <Revision revision={revision} />
-                    </StatusBadge>
-                    <ChevronDown
-                        aria-hidden="true"
-                        className="size-3.5 text-muted-foreground"
-                    />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                    <DropdownMenuItem asChild>
-                        <a href={page.path} target="_blank" rel="noreferrer">
-                            <ExternalLink aria-hidden="true" />
-                            View the public page (new tab)
-                        </a>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setAsking(true)}>
-                        <EyeOff aria-hidden="true" />
-                        Unpublish
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <ConfirmDialog
-                open={asking}
-                onOpenChange={setAsking}
-                title={`Unpublish “${page.title}”?`}
-                description={`Visitors who open ${page.path} get “not found”. The page stays here as a draft, and you can publish it again.`}
-                confirmLabel="Unpublish page"
-                tone="default"
-                data={revision === undefined ? {} : { revision }}
-                form={{
-                    ...PageController.unpublish.form(page.id),
-                    onSuccess: ({ flash }) => {
-                        if (typeof flash.revision === 'number') {
-                            onRevision(flash.revision);
-                        }
-                    },
+            <Popover
+                open={isOpen}
+                onOpenChange={setOpen}
+                // Not before: when the question closes, the focus goes back to where it was.
+                onCloseAutoFocus={() => {
+                    setAsking(asksNext.current);
+                    asksNext.current = false;
                 }}
-            />
+                trigger={
+                    <button
+                        type="button"
+                        title="Status of the page"
+                        className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                        <StatusBadge
+                            tone={page?.published ? 'positive' : 'neutral'}
+                        >
+                            {state}
+                            <Revision revision={revision} />
+                        </StatusBadge>
+                    </button>
+                }
+            >
+                <PopoverTitle>
+                    {state}
+                    {revision !== undefined && `, revision ${revision}`}
+                </PopoverTitle>
+                <p>
+                    {!page
+                        ? 'It is not saved yet. Once it is, only people of the panel see it until you publish.'
+                        : page.published
+                          ? `Anyone can see it at ${page.path}. What you save shows there at once.`
+                          : `Only people of the panel see it. ${page.path} answers “not found” until you publish.`}
+                </p>
+                <p className="text-muted-foreground">
+                    Each save and each publication adds one to the revision, and
+                    History keeps the state before it.
+                </p>
+                {page?.published && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                        <Button variant="outline" size="sm" asChild>
+                            <a
+                                href={page.path}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <ExternalLink aria-hidden="true" />
+                                View it (new tab)
+                            </a>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                asksNext.current = true;
+                                setOpen(false);
+                            }}
+                        >
+                            Unpublish
+                        </Button>
+                    </div>
+                )}
+            </Popover>
+            {page && (
+                <ConfirmDialog
+                    open={asking}
+                    onOpenChange={setAsking}
+                    title={`Unpublish “${page.title}”?`}
+                    description={`Visitors who open ${page.path} get “not found”. The page stays here as a draft, and you can publish it again.`}
+                    confirmLabel="Unpublish page"
+                    tone="default"
+                    data={revision === undefined ? {} : { revision }}
+                    form={{
+                        ...PageController.unpublish.form(page.id),
+                        onSuccess: ({ flash }) => {
+                            if (typeof flash.revision === 'number') {
+                                onRevision(flash.revision);
+                            }
+                        },
+                    }}
+                />
+            )}
         </>
     );
 }

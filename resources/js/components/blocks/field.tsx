@@ -32,6 +32,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 
 const inputTypes: Record<string, string> = {
@@ -254,6 +255,34 @@ function Field({ value: given, ...others }: FieldProps) {
                             JSON.stringify(option) === JSON.stringify(value),
                     );
                     const { required: _, ...trigger } = control;
+
+                    // A few numbers, one of which must be chosen, such as the level of a title.
+                    if (type === 'integer' && required) {
+                        return (
+                            <ToggleGroup
+                                {...trigger}
+                                type="single"
+                                size="sm"
+                                aria-label={label}
+                                value={String(selected)}
+                                // Pressing the current one again gives nothing.
+                                onValueChange={(index) =>
+                                    index && onChange(options[Number(index)])
+                                }
+                                className="gap-0.5 bg-muted p-0.5"
+                            >
+                                {options.map((option, index) => (
+                                    <ToggleGroupItem
+                                        key={text(option)}
+                                        value={String(index)}
+                                        className="flex-1 rounded-sm! hover:bg-transparent data-[state=on]:bg-card data-[state=on]:shadow-xs"
+                                    >
+                                        {text(option)}
+                                    </ToggleGroupItem>
+                                ))}
+                            </ToggleGroup>
+                        );
+                    }
 
                     return (
                         <Select

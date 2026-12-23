@@ -1,24 +1,28 @@
 import type { Ref } from 'react';
-import { DeviceSwitch } from '@/components/blocks/preview';
+import { DeviceSegments } from '@/components/builder/segments';
 import { Button } from '@/components/ui/button';
 
 /** All that is left of the builder while the page is previewed. */
 export const PreviewBar = ({
     ref,
+    isOn,
     width,
     onWidth,
     onLeave,
 }: {
     ref: Ref<HTMLButtonElement>;
+    isOn: boolean;
     width: number;
     onWidth: (width: number) => void;
     onLeave: () => void;
 }) => (
+    // Visible at once when it comes, or it could not take the focus.
     <section
         aria-label="Preview"
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 animate-in items-center gap-2 rounded-xl border bg-card p-1.5 whitespace-nowrap shadow-raised duration-280 fade-in-0 slide-in-from-bottom-4"
+        inert={!isOn}
+        className="invisible fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-lg border bg-card p-1.5 whitespace-nowrap opacity-0 shadow-floating transition-[opacity,visibility] duration-180 ease-[ease] not-inert:visible not-inert:opacity-100 not-inert:transition-opacity not-inert:duration-280"
     >
-        <DeviceSwitch width={width} onChange={onWidth} />
+        <DeviceSegments width={width} onWidth={onWidth} />
         <Button ref={ref} size="sm" onClick={onLeave}>
             Back to the editor
         </Button>

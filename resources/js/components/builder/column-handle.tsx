@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { ease, play, time } from '@/components/builder/motion';
 import type { Box } from '@/components/builder/elements';
+import { placed } from '@/components/builder/overlay';
+import { cn } from '@/lib/utils';
 
 /** The two columns that a grid can have, by how much of the room the first one takes. The schema of core/grid has these and no others. */
 const splits = [
@@ -58,7 +60,6 @@ export function ColumnHandle({
     return (
         <div
             data-part="columns"
-            hidden
             role="slider"
             tabIndex={0}
             aria-label="Width of the columns"
@@ -67,7 +68,10 @@ export function ColumnHandle({
             aria-valuemax={splits.length}
             aria-valuenow={at + 1}
             aria-valuetext={splits[at]?.words}
-            className="group/seam pointer-events-auto absolute top-0 left-0 grid w-5 cursor-col-resize touch-none place-items-center transition-[translate] duration-180 outline-none [&[hidden]]:hidden"
+            className={cn(
+                placed,
+                'group/seam grid w-5 cursor-col-resize touch-none place-items-center outline-none data-shown:pointer-events-auto',
+            )}
             onKeyDown={(event) => {
                 const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
 
