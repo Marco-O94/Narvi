@@ -34,5 +34,12 @@
             "author": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "role": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
         }
+    },
+    {
+        "name": "formatted",
+        "props": {
+            "text": "They listened, and the table is *exactly* what we wanted.",
+            "author": "Anna Rossi"
+        }
     }
 ]

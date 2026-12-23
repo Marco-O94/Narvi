@@ -30,5 +30,11 @@
             "size": "sm",
             "align": "end"
         }
+    },
+    {
+        "name": "formatted",
+        "props": {
+            "text": "Every table is **made to order**, from *solid* oak. See [how we work](/workshop#steps) or write to [our workshop](mailto:info@example.com).\n\nA star \\* or a \\[bracket\\] can be shown too."
+        }
     }
 ]

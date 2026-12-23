@@ -162,6 +162,33 @@ class PageValidatorTest extends TestCase
         $this->assertSame(['size', 'reference'], array_column($this->check([$deep, self::node('a', 'demo/nope')]), 'rule'));
     }
 
+    public function test_a_draft_has_the_limits_also_in_what_is_not_installed_or_not_valid(): void
+    {
+        $long = str_repeat('a', BlockRegistry::MAX_BYTES);
+        $deep = self::node('d', 'demo/nope');
+
+        for ($level = 0; $level < 65; $level++) {
+            $deep = self::node("d$level", 'demo/nope', children: [$deep]);
+        }
+
+        $many = fn (string $id): array => self::node($id, 'demo/nope', children: array_map(
+            fn (int $index): array => self::node("$id-$index", 'demo/nope'),
+            range(1, 199),
+        ));
+
+        foreach ([
+            'props' => [self::node('a', 'demo/nope', ['text' => $long])],
+            'props inside' => [self::node('a', 'demo/nope', children: [self::node('b', 'demo/title', ['text' => $long])])],
+            'props of a composite that is not expanded' => [self::node('a', 'demo/intro', ['nope' => $long])],
+            'depth' => [$deep],
+            'number' => array_map(fn (int $index): array => $many("m$index"), range(1, 26)),
+        ] as $name => $blocks) {
+            $this->assertSame(['size'], array_unique(array_column($this->storable($blocks), 'rule')), $name);
+        }
+
+        $this->assertSame([], $this->storable([$many('a'), self::node('b', 'demo/nope', ['text' => 'Hello'])]));
+    }
+
     public function test_a_version_written_as_a_decimal_is_the_same_version(): void
     {
         $blocks = json_decode('[{"id": "a", "type": "demo/box", "version": 1.0, "props": {}, "children": []}]');
@@ -194,6 +221,14 @@ class PageValidatorTest extends TestCase
     private function check(mixed $blocks): array
     {
         return (new PageValidator($this->registry))->check(json_decode((string) json_encode($blocks)));
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function storable(mixed $blocks): array
+    {
+        return (new PageValidator($this->registry))->storable(json_decode((string) json_encode($blocks)));
     }
 
     /**

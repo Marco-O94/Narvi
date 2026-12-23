@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
-use App\Models\Revision;
 use App\RevisionConflict;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -18,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_page_revision')]
-#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. It is refused when the old state is no longer valid, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
+#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, layout, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. A state that was public is refused when it can no longer be published, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -57,13 +56,13 @@ class RestorePageRevision extends NarviTool
         RevisionConflict::check('page', $request->get('revision'), $page->revision);
 
         $restore = $request->get('restore');
-        $content = Revision::content($page->id, $restore);
+        $content = $page->at($restore);
 
         if ($content === null) {
             return $this->refuseMissingRevision($restore, 'list_page_revisions');
         }
 
-        if (($violations = $page->fill($content)->publicationViolations($validator)) !== []) {
+        if (($violations = $page->fill($content)->stateViolations($validator)) !== []) {
             return $this->refuse($violations);
         }
 

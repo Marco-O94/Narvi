@@ -25,7 +25,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_page')]
-#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. A published page stays published, so the change is public at once. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "warnings" in the result lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
+#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -49,6 +49,8 @@ class SavePage extends NarviTool
                 ->description('The image shown with a link to the page on social networks and in chats: the src of a JPEG or PNG from list_media, best about 1200 x 630 pixels. Without one the page uses that of the site. In an update, leave it out to keep the current one, or send null to remove it.'),
             'noindex' => $schema->boolean()
                 ->description('true asks search engines to leave the page out, and takes it out of /sitemap.xml: for a page that only people with the link should find, such as a thank-you page. false for a new page. In an update, leave it out to keep the current value.'),
+            'layout' => $schema->string()->enum(Page::LAYOUTS)
+                ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. A new page has "template". In an update, leave it out to keep the current one.'),
             'keep_redirect' => $schema->boolean()->default(false)
                 ->description('For an update that changes the path of a published page: true sends the visitors of the old path to the new one, with a permanent redirect (301). Without it the old path answers 404. "redirect" in the result is the old path, or null when no redirect is made.'),
             'blocks' => $this->blocksSchema($schema)->required(),
@@ -80,6 +82,7 @@ class SavePage extends NarviTool
             'description' => ['nullable', 'string', self::NO_NUL],
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],
+            'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
             'keep_redirect' => ['boolean:strict'],
             'blocks' => ['present'],
             'composites' => [],
@@ -91,7 +94,7 @@ class SavePage extends NarviTool
 
         // With blocks to install, the Installer checks the page: only it knows them.
         if ($install === [] && $refused === [] && array_key_exists('blocks', $request->all())) {
-            array_push($violations, ...$validator->check($request->get('blocks')));
+            array_push($violations, ...$page->blockViolations($request->get('blocks'), $validator));
         }
 
         if ($violations !== []) {
@@ -105,16 +108,28 @@ class SavePage extends NarviTool
         $dryRun = $request->get('dry_run', false);
         $action = $page->exists ? 'update' : 'create';
         $owner = $page->exists ? "page $page->path" : 'page';
-        $page->fill($request->all(['path', 'title', 'description', 'share_image', 'noindex']));
+        $page->fill($request->all(['path', 'title', 'description', 'share_image', 'noindex', 'layout']));
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
 
-        // The blocks only here: a value that is not checked yet may not even fit the model.
-        $save = fn (): bool => $page->fill(['blocks' => $request->get('blocks')])->save(['keep_redirect' => $redirect !== null]);
-
+        $blocks = $request->get('blocks');
+        $wrapped = [];
+        $unfinished = [];
         $warnings = [];
-        $warn = function (BlockRegistry $blocks) use ($request, $page, &$warnings): void {
-            $warnings = PageWarnings::for($request->get('blocks'), $blocks, $page->path);
+        // The blocks are filled only here: a value that is not checked yet may not even fit the model.
+        $prepare = function (BlockRegistry $future) use ($blocks, $page, &$wrapped, &$unfinished, &$warnings): array {
+            $validator = new PageValidator($future);
+            [$stored, $wrapped, $refused] = $validator->inSections($blocks);
+
+            if ($refused === []) {
+                $page->fill(['blocks' => $stored]);
+                // The blocks as they were sent, because the caller has to find the paths in them.
+                $unfinished = $validator->check($blocks);
+                $warnings = $unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [];
+            }
+
+            return $refused;
         };
+        $save = fn (): bool => $page->save(['keep_redirect' => $redirect !== null]);
 
         if ($install !== []) {
             $commit = function (BlockRegistry $current) use ($request, $save, $installer): array {
@@ -128,18 +143,18 @@ class SavePage extends NarviTool
                 return $refused;
             };
             $violations = $installer->together(fn (): array => DB::transaction(
-                fn (): array => $installer->install($install, $dryRun, [$owner => $request->get('blocks')], $commit, $warn),
+                fn (): array => $installer->install($install, $dryRun, [$owner => $blocks], $commit, $prepare, $page->published_at === null ? [$owner] : []),
             ));
-
-            if ($violations !== []) {
-                return $this->refuse($violations);
-            }
         } else {
-            $warn($registry);
+            $violations = $prepare($registry);
 
-            if (! $dryRun) {
+            if ($violations === [] && ! $dryRun) {
                 $save();
             }
+        }
+
+        if ($violations !== []) {
+            return $this->refuse($page->withWayOut($violations));
         }
 
         return Response::structured([
@@ -149,6 +164,9 @@ class SavePage extends NarviTool
             'page' => $this->summary($page),
             'redirect' => $redirect,
             'composites' => $composites,
+            'wrapped' => $wrapped,
+            'publishable' => $unfinished === [],
+            'violations' => $unfinished,
             'warnings' => $warnings,
         ]);
     }

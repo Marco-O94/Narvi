@@ -1,9 +1,10 @@
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const sizes = {
-    sm: 'space-y-3 text-sm/6',
-    md: 'space-y-4 text-base/7',
-    lg: 'space-y-5 text-lg/8 @2xl:text-xl/8',
+    sm: '[&_p+p]:mt-3 text-sm/6',
+    md: '[&_p+p]:mt-4 text-base/7',
+    lg: '[&_p+p]:mt-5 text-lg/8 @2xl:text-xl/8',
 };
 
 const aligns = {
@@ -35,14 +36,7 @@ export default function Text({
         <div
             className={`w-full max-w-prose text-pretty wrap-break-word ${own(sizes, size)} ${own(aligns, align)} ${own(tones, tone)}`}
         >
-            {text
-                .trim()
-                .split(/\n\s*\n/)
-                .map((paragraph, index) => (
-                    // Paragraphs have no identity of their own, and they hold no state.
-                    // eslint-disable-next-line react/no-array-index-key
-                    <p key={index}>{paragraph}</p>
-                ))}
+            <BlockText at="text" value={text} format="inline" paragraphs />
         </div>
     );
 }

@@ -1,0 +1,229 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "label": "What we make",
+            "show": "three"
+        },
+        "children": [
+            {
+                "id": "c20",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Tables"
+                },
+                "children": [
+                    {
+                        "id": "c19",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Made to measure, in oak or ash."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c22",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Chairs"
+                },
+                "children": [
+                    {
+                        "id": "c21",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Made to measure, in oak or ash."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c24",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Shelves"
+                },
+                "children": [
+                    {
+                        "id": "c23",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Made to measure, in oak or ash."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c26",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Lamps"
+                },
+                "children": [
+                    {
+                        "id": "c25",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Made to measure, in oak or ash."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c28",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Beds"
+                },
+                "children": [
+                    {
+                        "id": "c27",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Made to measure, in oak or ash."
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "testimonials",
+        "props": {
+            "label": "What our clients say"
+        },
+        "children": [
+            {
+                "id": "c29",
+                "type": "core/quote",
+                "version": 1,
+                "props": {
+                    "text": "They listened, and then they built exactly that.",
+                    "author": "Ada Rossi"
+                },
+                "children": []
+            },
+            {
+                "id": "c30",
+                "type": "core/quote",
+                "version": 1,
+                "props": {
+                    "text": "Ten years later it looks like new.",
+                    "author": "Luca Bianchi"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "images-that-touch",
+        "props": {
+            "label": "The workshop",
+            "show": "two",
+            "gap": "none",
+            "previousLabel": "Precedente",
+            "nextLabel": "Successiva"
+        },
+        "children": [
+            {
+                "id": "c31",
+                "type": "core/image",
+                "version": 1,
+                "props": {
+                    "src": "/images/example.svg",
+                    "alt": "The workshop in the morning light"
+                },
+                "children": []
+            },
+            {
+                "id": "c32",
+                "type": "core/image",
+                "version": 1,
+                "props": {
+                    "src": "/images/example.svg",
+                    "alt": "A chair before it is painted"
+                },
+                "children": []
+            },
+            {
+                "id": "c33",
+                "type": "core/image",
+                "version": 1,
+                "props": {
+                    "src": "/images/example.svg",
+                    "alt": "Shelves made of oak"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "small-gap",
+        "props": {
+            "label": "Steps",
+            "show": "one",
+            "gap": "sm"
+        },
+        "children": [
+            {
+                "id": "c34",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "First we visit."
+                },
+                "children": []
+            },
+            {
+                "id": "c35",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Then we draw."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "large-gap",
+        "props": {
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "show": "two",
+            "gap": "lg"
+        },
+        "children": [
+            {
+                "id": "c36",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "without-children",
+        "props": {
+            "label": "Nothing yet"
+        }
+    }
+]

@@ -7,23 +7,21 @@ use App\Models\Media;
 use App\Models\Page;
 use App\Models\Redirect;
 use App\Site;
+use App\SiteFrame;
 use App\Theme;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
-use Narvi\Core\Pages\PageValidator;
-use stdClass;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Throwable;
 
 class PageController extends Controller
 {
-    public function __construct(private readonly PageValidator $validator, private readonly BlockRegistry $registry) {}
+    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame) {}
 
     /**
      * Show the published page at the requested path.
@@ -54,8 +52,8 @@ class PageController extends Controller
         $description = in_array($page->description, [null, ''], true) ? $site->description : $page->description;
         $noindex = $page->noindex || $site->discourage_search;
         $blocks = [
-            ...$this->frame($site),
-            'blocks' => array_map($this->registry->expand(...), $this->validBlocks("page $page->path", $page->blocks)),
+            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site),
+            'blocks' => array_map($this->registry->expand(...), $this->frame->validBlocks("page $page->path", $page->blocks)),
         ];
 
         $response = Inertia::render('site/page', [
@@ -105,7 +103,7 @@ class PageController extends Controller
     private function notFound(Request $request, Site $site): SymfonyResponse
     {
         $title = "Page not found · $site->name";
-        $blocks = $this->frame($site);
+        $blocks = $this->frame->of($site);
 
         $response = Inertia::render('site/not-found', [
             'title' => $title,
@@ -142,44 +140,5 @@ class PageController extends Controller
         }
 
         return $response;
-    }
-
-    /**
-     * @return array{header: list<stdClass>, footer: list<stdClass>}
-     */
-    private function frame(Site $site): array
-    {
-        return [
-            'header' => array_map($this->registry->expand(...), $this->validBlocks('header', $site->header)),
-            'footer' => array_map($this->registry->expand(...), $this->validBlocks('footer', $site->footer)),
-        ];
-    }
-
-    /**
-     * The blocks that are still valid: one may have been changed or removed since they were saved,
-     * and losing one block is better for a visitor than losing the page.
-     *
-     * @param  string  $owner  where the blocks are stored, for the log
-     * @param  list<stdClass>  $blocks
-     * @return list<stdClass>
-     */
-    private function validBlocks(string $owner, array $blocks): array
-    {
-        $violations = $this->validator->check($blocks);
-
-        if ($violations === []) {
-            return $blocks;
-        }
-
-        Log::error("The $owner has blocks that are not valid, left out of the public site.", ['violations' => $violations]);
-
-        return array_values(array_filter(
-            $blocks,
-            fn (int $index): bool => ! array_any(
-                $violations,
-                fn ($violation): bool => $violation->path === '' || str_starts_with($violation->path.'/', "/$index/"),
-            ),
-            ARRAY_FILTER_USE_KEY,
-        ));
     }
 }

@@ -1,3 +1,4 @@
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const tones = {
@@ -16,7 +17,7 @@ export default function Badge({ text, tone = 'muted' }: Props) {
         <p
             className={`w-fit max-w-full rounded-full px-3 py-1 text-sm/5 font-semibold wrap-break-word ${own(tones, tone)}`}
         >
-            {text}
+            <BlockText at="text" value={text} />
         </p>
     );
 }

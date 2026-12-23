@@ -33,7 +33,7 @@ class ListRedirects extends NarviTool implements Administration
             return $this->refuse($violations);
         }
 
-        $redirects = Redirect::query()->whereHas('page')->with('page:id,path,title,published_at,revision,updated_at')->orderBy('path');
+        $redirects = Redirect::query()->whereHas('page')->with('page:id,path,title,layout,published_at,revision,updated_at')->orderBy('path');
 
         return Response::structured($this->paginate(
             $request,

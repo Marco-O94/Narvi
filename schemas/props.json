@@ -63,7 +63,8 @@
                         "email",
                         "uri",
                         "uuid",
-                        "image"
+                        "image",
+                        "inline"
                     ]
                 },
                 "items": { "$ref": "#/$defs/schema" },

@@ -1,3 +1,4 @@
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
 
@@ -39,7 +40,9 @@ export default function Button({
             // The focus outline is inside the button, where its text colour always contrasts.
             className={`inline-flex w-fit max-w-full items-center justify-center rounded-md text-center font-semibold transition-colors not-first:mt-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${own(variants, variant)} ${own(sizes, size)}`}
         >
-            <span className="min-w-0 wrap-break-word">{label}</span>
+            <span className="min-w-0 wrap-break-word">
+                <BlockText at="label" value={label} />
+            </span>
         </a>
     );
 }

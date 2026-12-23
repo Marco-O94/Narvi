@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Page;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\InlineText;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
@@ -81,7 +82,16 @@ final class PageWarnings
             $this->anchors[$props->anchor] = true;
         }
 
-        $this->collectLinks($props, $at('/props'), $isInside);
+        if ($node->type === 'core/tabs' && count($node->children) !== count($props->labels)) {
+            $this->warn(
+                $at('/props/labels'),
+                'tabs',
+                'The tabs have '.count($props->labels).' labels and '.count($node->children).' child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.',
+                $props->labels,
+            );
+        }
+
+        $this->readTexts($props, $this->registry->blocks[$node->type]->props, $at('/props'), $isInside);
 
         foreach ($node->children as $index => $child) {
             if ($node->type === 'core/grid') {
@@ -108,15 +118,28 @@ final class PageWarnings
         }
     }
 
-    private function collectLinks(mixed $value, string $path, bool $isInside): void
+    /**
+     * Collect the links of the props, those inside a text included, and look for HTML where Markdown is meant.
+     */
+    private function readTexts(mixed $value, ?stdClass $schema, string $path, bool $isInside): void
     {
+        if (is_string($value) && ($schema->format ?? null) === 'inline') {
+            foreach (InlineText::links($value) as $link) {
+                $this->links[] = [$link, $path];
+            }
+
+            if (preg_match('~</?[a-z][a-z0-9]*(\s[^<>]*)?/?>~i', $value, $tag) === 1) {
+                $this->warn($path, 'html', 'HTML is shown as it is typed. For bold write **text**, for italic *text*, and for a link [text](/path).', $tag[0]);
+            }
+        }
+
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {
             $place = $isInside ? $path : "$path/$name";
 
             if ($name === 'href' && is_string($item)) {
                 $this->links[] = [$item, $place];
             } else {
-                $this->collectLinks($item, $place, $isInside);
+                $this->readTexts($item, is_array($value) ? $schema?->items : $schema->properties->{$name} ?? null, $place, $isInside);
             }
         }
     }

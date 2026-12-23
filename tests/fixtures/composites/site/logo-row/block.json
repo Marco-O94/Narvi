@@ -29,7 +29,7 @@
             "firstLogo": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "The first logo, from the media library."
             },
             "firstName": {
@@ -41,7 +41,7 @@
             "secondLogo": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "The second logo, from the media library."
             },
             "secondName": {
@@ -53,7 +53,7 @@
             "thirdLogo": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "The third logo, from the media library."
             },
             "thirdName": {
@@ -65,7 +65,7 @@
             "fourthLogo": {
                 "type": "string",
                 "format": "image",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "The fourth logo, from the media library."
             },
             "fourthName": {

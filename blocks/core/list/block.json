@@ -20,9 +20,10 @@
                 "description": "The points, in order. Three to seven read best. Write them all in the same form, such as all short phrases.",
                 "items": {
                     "type": "string",
+                    "format": "inline",
                     "pattern": "\\S",
                     "maxLength": 300,
-                    "description": "One point, as plain text, not blank. No HTML or Markdown, and no dash or number at the start: the block adds the marker."
+                    "description": "One point, not blank, with no dash or number at the start: the block adds the marker. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
                 }
             },
             "style": {

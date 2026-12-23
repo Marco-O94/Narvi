@@ -1,3 +1,4 @@
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const sizes = {
@@ -28,7 +29,7 @@ export default function Heading({ text, level, align = 'start' }: Props) {
         <Tag
             className={`w-full font-semibold text-balance wrap-break-word not-first:mt-6 ${own(sizes, level)} ${own(aligns, align)}`}
         >
-            {text}
+            <BlockText at="text" value={text} />
         </Tag>
     );
 }

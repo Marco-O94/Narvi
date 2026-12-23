@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const tones = {
@@ -33,7 +34,7 @@ export default function Card({
         >
             {title && (
                 <h3 className="text-xl/7 font-semibold text-balance wrap-break-word">
-                    {title}
+                    <BlockText at="title" value={title} />
                 </h3>
             )}
             {children}

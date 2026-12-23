@@ -53,9 +53,10 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `src/Blocks/`                                          | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
 | `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contract on new accounts                                                    |
 | `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy                                                                     |
-| `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer                                                                                                          |
+| `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, and `Sections`, which puts a section around the blocks outside one                                      |
 | `app/Site.php`                                         | The site settings, header and footer: how to read, check and store them                                                                                                       |
 | `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
+| `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the editor                                                                               |
 | `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools                                                |
 | `app/StarterSite.php`, `resources/starter/`            | The starter site of `narvi:starter`, saved with the tools of the MCP server                                                                                                   |
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
@@ -67,7 +68,8 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `storage/app/blocks/`                                  | The composites installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
 | `storage/app/public/media/`                            | The uploaded images and their smaller copies, served at `/storage/media/`. Not in the repository: only `MediaController` and `MediaVariants` write there                      |
 | `resources/js/pages/modules/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
-| `resources/js/components/motion.tsx`                   | Every movement of the panel, off for who asked for less. Not for blocks, layouts or the public site                                                                           |
+| `resources/js/components/motion.tsx`                   | Every movement of the panel but those of the builder, off for who asked for less. Not for blocks, layouts or the public site                                                   |
+| `resources/js/components/builder/`                     | The page builder of the panel: the page as React draws it, the drag, the text written in place. It changes page JSON and nothing else                                         |
 | `resources/js/pages/site/`                             | The public site. It uses no panel layout                                                                                                                                      |
 | `app/Http/Controllers/Site/SearchEngineController.php` | `/sitemap.xml` and `/robots.txt`. The other tags are in `resources/views/app.blade.php`                                                                                       |
 | `app/Http/PanelErrorPage.php`                          | The error pages of the panel, in production only                                                                                                                              |
@@ -99,7 +101,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 - Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
   `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address
-  of a link through `safeUrl` from `@/lib/safe-url`. It reads a constant object by a prop with `own(sizes, size)` from
+  of a link through `safeUrl` from `@/lib/safe-url`. It shows a text that people edit with `BlockText` from `@/lib/block-text`. It reads a constant object by a prop with `own(sizes, size)` from
   `@/lib/own`, never `sizes[size]`. `narvi:verify` parses the source and refuses what is not on its lists:
   see "Source rules" in [docs/blocks.md](docs/blocks.md#source-rules).
 

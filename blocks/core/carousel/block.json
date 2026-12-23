@@ -1,0 +1,61 @@
+{
+    "contract": 1,
+    "type": "core/carousel",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Carousel",
+    "description": "A row of slides that the visitor moves with a finger, the keyboard or two buttons. Each child block is one slide. It never moves by itself. Use it for testimonials, images or cards that are nice to have: many visitors see only the first slide, so what matters belongs in a core/grid. Put it inside a core/section.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "label"
+        ],
+        "properties": {
+            "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 80,
+                "description": "What the slides are, for screen readers, such as \"What our clients say\". It is not shown: write a core/heading above the carousel when it needs a title."
+            },
+            "show": {
+                "type": "string",
+                "enum": [
+                    "one",
+                    "two",
+                    "three"
+                ],
+                "default": "one",
+                "description": "Slides visible at once on a large screen. A small screen shows fewer, down to one with the edge of the next."
+            },
+            "gap": {
+                "type": "string",
+                "enum": [
+                    "md",
+                    "sm",
+                    "lg",
+                    "none"
+                ],
+                "default": "md",
+                "description": "Space between the slides. Use \"none\" only for images that touch."
+            },
+            "previousLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Previous",
+                "description": "Name of the button that goes back, for screen readers, in the language of the page."
+            },
+            "nextLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Next",
+                "description": "Name of the button that goes on, for screen readers, in the language of the page."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

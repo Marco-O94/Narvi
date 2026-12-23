@@ -32,7 +32,7 @@ class ListPages extends NarviTool
             return $this->refuse($violations);
         }
 
-        $pages = Page::query()->select(['id', 'path', 'title', 'published_at', 'revision', 'updated_at'])->orderBy('path');
+        $pages = Page::query()->select(['id', 'path', 'title', 'layout', 'published_at', 'revision', 'updated_at'])->orderBy('path');
 
         return Response::structured($this->paginate(
             $request,

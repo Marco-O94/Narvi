@@ -32,7 +32,7 @@ class ListDeletedPages extends NarviTool
             return $this->refuse($violations);
         }
 
-        $pages = Page::onlyTrashed()->select(['id', 'path', 'title', 'published_at', 'revision', 'updated_at', 'deleted_at'])->latest('deleted_at')->latest('id');
+        $pages = Page::onlyTrashed()->select(['id', 'path', 'title', 'layout', 'published_at', 'revision', 'updated_at', 'deleted_at'])->latest('deleted_at')->latest('id');
 
         return Response::structured($this->paginate(
             $request,

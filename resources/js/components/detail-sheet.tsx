@@ -19,6 +19,7 @@ export function DetailSheet({
     title,
     description,
     footer,
+    onCloseAutoFocus,
     children,
 }: {
     /** The button that opens it. It gets the focus back. */
@@ -28,6 +29,8 @@ export function DetailSheet({
     title: string;
     description: ReactNode;
     footer?: ReactNode;
+    /** When the focus goes back to the trigger. Prevent it to send the focus elsewhere. */
+    onCloseAutoFocus?: (event: Event) => void;
     children: ReactNode;
 }) {
     const phone = useIsMobile();
@@ -41,6 +44,7 @@ export function DetailSheet({
                     'gap-0 outline-none',
                     !phone && 'w-full sm:max-w-md',
                 )}
+                onCloseAutoFocus={onCloseAutoFocus}
                 // Not the first control: that can be the one that deletes, or a field that opens the keyboard of a phone.
                 onOpenAutoFocus={(event) => {
                     event.preventDefault();

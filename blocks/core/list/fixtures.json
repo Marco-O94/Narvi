@@ -70,5 +70,15 @@
             ],
             "style": "check"
         }
+    },
+    {
+        "name": "formatted",
+        "props": {
+            "items": [
+                "**Free delivery** in Italy",
+                "A [warranty](/warranty) of *ten years*"
+            ],
+            "style": "check"
+        }
     }
 ]

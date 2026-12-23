@@ -1,0 +1,83 @@
+import { typeOf, walk } from '@/components/blocks/tree';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+
+const SECTION = 'core/section';
+
+/** The primitive that a block starts with, through composites. Undefined when one of them is not installed. */
+function startOf(type: string, catalogue: BlockType[]): string | undefined {
+    const seen = new Set<string>();
+
+    // A composite that contains itself has no end. The server refuses it.
+    while (type !== SECTION && !seen.has(type)) {
+        seen.add(type);
+        const definition = typeOf(catalogue, type);
+
+        if (!definition?.tree) {
+            return definition?.type;
+        }
+
+        type = definition.tree.type;
+    }
+
+    return type === SECTION ? type : undefined;
+}
+
+/** Whether a block is a band across the page by itself: a section, or a composite that starts with one. */
+export const isSection = (type: string, catalogue: BlockType[]) =>
+    startOf(type, catalogue) === SECTION;
+
+/**
+ * Give a section to the blocks of a page that stand outside one, as src/Pages/Sections.php does when it stores the page:
+ * tests/fixtures/sections.json holds the two together. A page that needs nothing comes back as the same list.
+ */
+export function inSections(
+    blocks: BlockInstance[],
+    catalogue: BlockType[],
+): BlockInstance[] {
+    const section = typeOf(catalogue, SECTION);
+    const isLoose = ({ type }: BlockInstance) =>
+        // An unknown block may be a section.
+        ![undefined, SECTION].includes(startOf(type, catalogue));
+
+    if (!section || !blocks.some(isLoose)) {
+        return blocks;
+    }
+
+    const taken = new Set(walk(blocks).map(({ id }) => id));
+    const wrapped: BlockInstance[] = [];
+    let current: BlockInstance | null = null;
+
+    for (const block of blocks) {
+        if (!isLoose(block)) {
+            wrapped.push(block);
+            current = null;
+            continue;
+        }
+
+        if (!current) {
+            current = {
+                id: freeId(block.id, taken),
+                type: SECTION,
+                version: section.version,
+                props: {},
+                children: [],
+            };
+            taken.add(current.id);
+            wrapped.push(current);
+        }
+
+        current.children.push(block);
+    }
+
+    return wrapped;
+}
+
+function freeId(first: string, taken: Set<string>): string {
+    let id = `section-${first}`.slice(0, 64);
+
+    for (let number = 2; taken.has(id); number++) {
+        id = `${`section-${first}`.slice(0, 64 - `-${number}`.length)}-${number}`;
+    }
+
+    return id;
+}

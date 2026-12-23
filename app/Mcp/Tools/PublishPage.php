@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('publish_page')]
-#[Description('Make a page public, or turn it back into a draft, which visitors cannot open. The content does not change. Publishing is refused when the saved page is no longer valid: a block was changed or removed, or the application now uses its path (rule "path"). Fix it with save_page.')]
+#[Description('Make a page public, or turn it back into a draft, which visitors cannot open. The content does not change. Publishing is refused while the saved page has violations: a draft is unfinished, a block was changed or removed, or the application now uses its path (rule "path"). Fix them with save_page.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent]

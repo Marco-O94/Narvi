@@ -137,7 +137,7 @@ class BlocksTest extends TestCase
         $page = ['title' => 'Team', 'path' => '/team', 'description' => null, 'blocks' => [self::pageBlock('site/title')]];
         $types = fn (): array => array_column($this->get(route('admin.pages.create'))->inertiaProps('catalogue'), 'type');
 
-        $this->postJson(route('admin.pages.store'), $page)->assertJsonValidationErrors(['blocks/0/type']);
+        $this->postJson(route('admin.pages.check'), $page)->assertOk()->assertJsonPath('violations.0.path', '/0/type');
 
         $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/title' => self::composite('site/title')])])
             ->assertSessionHasNoErrors()
@@ -147,11 +147,11 @@ class BlocksTest extends TestCase
         $this->postJson(route('admin.pages.store'), $page)->assertRedirect();
         $stored = Page::query()->sole();
         $this->put(route('admin.pages.publish', $stored), ['revision' => 1])->assertSessionHasNoErrors();
-        $this->get('/team')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.type', 'core/heading')->where('blocks.0.props.text', 'Team'));
+        $this->get('/team')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.0.type', 'core/heading')->where('blocks.0.children.0.props.text', 'Team'));
 
         $this->from(route('admin.blocks.index'))->delete(route('admin.blocks.destroy', ['site', 'title']))
             ->assertRedirect(route('admin.blocks.index'))
-            ->assertSessionHasErrors(['violations/0' => 'page /team /0/type: The page /team uses this block.']);
+            ->assertSessionHasErrors(['violations/0' => 'page /team /0/children/0/type: The page /team uses this block.']);
 
         $stored->refresh()->delete();
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertSessionHasNoErrors();

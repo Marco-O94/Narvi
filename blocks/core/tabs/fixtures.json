@@ -1,0 +1,236 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "label": "Opening hours by season",
+            "labels": [
+                "Summer",
+                "Winter",
+                "Holidays"
+            ]
+        },
+        "children": [
+            {
+                "id": "c1",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "From May to September we are open **every day**, from 9 to 19."
+                },
+                "children": []
+            },
+            {
+                "id": "c2",
+                "type": "core/list",
+                "version": 1,
+                "props": {
+                    "items": [
+                        "Tuesday to Friday, 10 to 17",
+                        "Saturday, 10 to 13",
+                        "Closed on Sunday and Monday"
+                    ]
+                },
+                "children": []
+            },
+            {
+                "id": "c3",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "We are closed from 24 December to 6 January."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "centred",
+        "props": {
+            "label": "Plans",
+            "labels": [
+                "Monthly",
+                "Yearly"
+            ],
+            "align": "center"
+        },
+        "children": [
+            {
+                "id": "c5",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Monthly"
+                },
+                "children": [
+                    {
+                        "id": "c4",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "12 euros a month."
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c7",
+                "type": "core/card",
+                "version": 1,
+                "props": {
+                    "title": "Yearly"
+                },
+                "children": [
+                    {
+                        "id": "c6",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "120 euros a year."
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "more-children-than-labels",
+        "props": {
+            "label": "Plans",
+            "labels": [
+                "One",
+                "Two"
+            ]
+        },
+        "children": [
+            {
+                "id": "c8",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "First."
+                },
+                "children": []
+            },
+            {
+                "id": "c9",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Second."
+                },
+                "children": []
+            },
+            {
+                "id": "c10",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Third."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "without-children",
+        "props": {
+            "label": "Plans",
+            "labels": [
+                "One",
+                "Two"
+            ]
+        }
+    },
+    {
+        "name": "longest",
+        "props": {
+            "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "labels": [
+                "0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "2xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "3xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "4xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "6xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "7xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            ]
+        },
+        "children": [
+            {
+                "id": "c11",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 1"
+                },
+                "children": []
+            },
+            {
+                "id": "c12",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 2"
+                },
+                "children": []
+            },
+            {
+                "id": "c13",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 3"
+                },
+                "children": []
+            },
+            {
+                "id": "c14",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 4"
+                },
+                "children": []
+            },
+            {
+                "id": "c15",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 5"
+                },
+                "children": []
+            },
+            {
+                "id": "c16",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 6"
+                },
+                "children": []
+            },
+            {
+                "id": "c17",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 7"
+                },
+                "children": []
+            },
+            {
+                "id": "c18",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Content 8"
+                },
+                "children": []
+            }
+        ]
+    }
+]

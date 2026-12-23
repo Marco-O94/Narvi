@@ -1,0 +1,380 @@
+{
+    "catalogue": [
+        {
+            "type": "test/text",
+            "version": 1,
+            "kind": "primitive",
+            "title": "test/text",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    },
+                    "tone": {
+                        "type": "string",
+                        "default": "plain"
+                    }
+                }
+            },
+            "children": [],
+            "tree": null
+        },
+        {
+            "type": "test/box",
+            "version": 1,
+            "kind": "primitive",
+            "title": "test/box",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+            },
+            "children": ["*"],
+            "tree": null
+        },
+        {
+            "type": "test/card",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/card",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "string",
+                        "default": "md"
+                    }
+                }
+            },
+            "children": [],
+            "tree": {
+                "type": "test/box",
+                "version": 1,
+                "props": {
+                    "size": {
+                        "$bind": "size"
+                    },
+                    "items": [
+                        {
+                            "label": {
+                                "$bind": "title"
+                            }
+                        },
+                        {
+                            "$bind": "note"
+                        },
+                        "fixed"
+                    ],
+                    "note": {
+                        "$bind": "note"
+                    }
+                },
+                "children": [
+                    {
+                        "type": "test/text",
+                        "version": 1,
+                        "props": {
+                            "text": {
+                                "$bind": "title"
+                            }
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Fixed"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "type": "test/pair",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/pair",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "first": {
+                        "type": "string"
+                    },
+                    "second": {
+                        "type": "string",
+                        "default": "Second"
+                    }
+                }
+            },
+            "children": [],
+            "tree": {
+                "type": "test/box",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/card",
+                        "version": 1,
+                        "props": {
+                            "title": {
+                                "$bind": "first"
+                            },
+                            "note": "Always"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/card",
+                        "version": 1,
+                        "props": {
+                            "title": {
+                                "$bind": "second"
+                            },
+                            "size": "lg"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        }
+    ],
+    "cases": [
+        {
+            "name": "a primitive",
+            "node": {
+                "type": "test/text",
+                "props": {
+                    "text": "A"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/text",
+                "props": {
+                    "text": "A"
+                },
+                "children": []
+            }
+        },
+        {
+            "name": "a primitive with children",
+            "node": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/card",
+                        "props": {
+                            "title": "A"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/box",
+                        "props": {
+                            "size": "md",
+                            "items": [
+                                {
+                                    "label": "A"
+                                },
+                                "fixed"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "A"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "Fixed"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a default, and an optional prop left out",
+            "node": {
+                "type": "test/card",
+                "props": {
+                    "title": "A"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {
+                    "size": "md",
+                    "items": [
+                        {
+                            "label": "A"
+                        },
+                        "fixed"
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "A"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "Fixed"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "every prop given",
+            "node": {
+                "type": "test/card",
+                "props": {
+                    "title": "A",
+                    "note": "B",
+                    "size": "sm"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {
+                    "size": "sm",
+                    "items": [
+                        {
+                            "label": "A"
+                        },
+                        "B",
+                        "fixed"
+                    ],
+                    "note": "B"
+                },
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "A"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "Fixed"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a composite in a composite",
+            "node": {
+                "type": "test/pair",
+                "props": {
+                    "first": "A"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/box",
+                        "props": {
+                            "size": "md",
+                            "items": [
+                                {
+                                    "label": "A"
+                                },
+                                "Always",
+                                "fixed"
+                            ],
+                            "note": "Always"
+                        },
+                        "children": [
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "A"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "Fixed"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "type": "test/box",
+                        "props": {
+                            "size": "lg",
+                            "items": [
+                                {
+                                    "label": "Second"
+                                },
+                                "fixed"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "Second"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "Fixed"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

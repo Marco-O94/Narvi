@@ -1,0 +1,545 @@
+[
+    {
+        "name": "an empty page",
+        "blocks": [],
+        "stored": [],
+        "wrapped": []
+    },
+    {
+        "name": "sections stay as they are",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "c",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "wrapped": []
+    },
+    {
+        "name": "one loose block",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "a",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-a"]
+    },
+    {
+        "name": "blocks that follow each other share a section",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/grid",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "c",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "d",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "a",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "id": "b",
+                        "type": "core/grid",
+                        "version": 1,
+                        "props": {},
+                        "children": [
+                            {
+                                "id": "c",
+                                "type": "core/text",
+                                "version": 1,
+                                "props": {},
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "id": "d",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-a"]
+    },
+    {
+        "name": "a section between them starts another",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "a",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "b",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-c",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "c",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-a", "section-c"]
+    },
+    {
+        "name": "a composite that starts with a section is one",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/hero",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "a",
+                "type": "core/hero",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-b",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "b",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-b"]
+    },
+    {
+        "name": "a composite that starts with a composite is looked into",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "test/nested-section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "test/nested-text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "a",
+                "type": "test/nested-section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-b",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "b",
+                        "type": "test/nested-text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-b"]
+    },
+    {
+        "name": "an unknown block is left alone",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "test/unknown",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "a",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "b",
+                "type": "test/unknown",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-c",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "c",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-a", "section-c"]
+    },
+    {
+        "name": "an id that is taken gets a number, also deep in the page",
+        "blocks": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "section-a-2",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-a-3",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "a",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "section-a",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "section-a-2",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-a-3"]
+    },
+    {
+        "name": "a long id is cut",
+        "blocks": [
+            {
+                "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": [
+            "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+    },
+    {
+        "name": "two long ids that are cut alike",
+        "blocks": [
+            {
+                "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "m",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "m",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-2",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": [
+            "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-2"
+        ]
+    }
+]

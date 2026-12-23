@@ -1,0 +1,157 @@
+import { useSyncExternalStore } from 'react';
+import type { Props } from '@/components/blocks/schema';
+import {
+    accepts,
+    locate,
+    replace,
+    trail,
+    typeOf,
+} from '@/components/blocks/tree';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import type { Spot } from '@/components/builder/document';
+import { partOfProp } from '@/components/builder/edit-tab';
+import { defaultsOf, resolve } from '@/components/builder/expand';
+import { inSections, isSection } from '@/components/builder/sections';
+
+type Held = {
+    block?: BlockInstance;
+    /** The choices of the Style tab, with undefined for one that was left out. */
+    style?: Props;
+};
+
+// Not state of the builder: what is copied on a page can be pasted on the next one that opens.
+let held: Held = {};
+const listeners = new Set<() => void>();
+const none: Held = {};
+
+const KEY = 'narvi.copied';
+
+// Who has to reload the page, because someone else changed it, copies first what is not saved.
+try {
+    const block = sessionStorage.getItem(KEY);
+    held = block === null ? held : { block: JSON.parse(block) };
+} catch {
+    // On the server, or where the browser keeps nothing.
+}
+
+export const hold = (what: Held) => {
+    held = { ...held, ...what };
+
+    if (what.block) {
+        try {
+            sessionStorage.setItem(KEY, JSON.stringify(what.block));
+        } catch {
+            // It is still here until the page is loaded again.
+        }
+    }
+
+    listeners.forEach((listener) => listener());
+};
+
+export const copied = () => held;
+
+export const useHeld = () =>
+    useSyncExternalStore(
+        (listener) => {
+            listeners.add(listener);
+
+            return () => void listeners.delete(listener);
+        },
+        copied,
+        () => none,
+    );
+
+/** Where a copied block goes: into the selected one when that is an empty container, or else after it. Undefined when its parent refuses it. */
+export function pasteSpot(
+    blocks: BlockInstance[],
+    selected: string | null,
+    copied: BlockInstance,
+    catalogue: BlockType[],
+): Spot | undefined {
+    const place = selected === null ? undefined : locate(blocks, selected);
+
+    if (!place) {
+        return { parentId: undefined, index: blocks.length };
+    }
+
+    const { block, parent, index } = place;
+    const fits = (target: BlockInstance) =>
+        accepts(typeOf(catalogue, target.type), copied.type);
+
+    // A section goes after the section of the selection, and not in the middle of it.
+    if (isSection(copied.type, catalogue)) {
+        const [holder] = trail(blocks, block.id);
+
+        return { parentId: undefined, index: blocks.indexOf(holder) + 1 };
+    }
+
+    if (block.children.length === 0 && block.id !== copied.id && fits(block)) {
+        return { parentId: block.id, index: 0 };
+    }
+
+    return !parent || fits(parent)
+        ? { parentId: parent?.id, index: index + 1 }
+        : undefined;
+}
+
+const styleNames = (type: BlockType) =>
+    Object.keys(type.props.properties ?? {}).filter(
+        (name) => partOfProp(type, name) === 'style',
+    );
+
+export const styleOf = (block: BlockInstance, type: BlockType): Props =>
+    Object.fromEntries(
+        styleNames(type).map((name) => [name, block.props[name]]),
+    );
+
+/** The names of the choices that a block takes from a copied style: another block can have other choices under the same name. */
+export const fitting = (style: Props, type: BlockType) =>
+    styleNames(type).filter((name) => {
+        const choices = type.props.properties![name].enum;
+
+        return (
+            Object.hasOwn(style, name) &&
+            (style[name] === undefined ||
+                !choices ||
+                choices.includes(style[name]))
+        );
+    });
+
+export const withStyle = (props: Props, style: Props, type: BlockType) =>
+    Object.fromEntries(
+        Object.entries({
+            ...props,
+            ...Object.fromEntries(
+                fitting(style, type).map((name) => [name, style[name]]),
+            ),
+        }).filter(([, value]) => value !== undefined),
+    );
+
+/** The blocks that a composite is made of, with its texts, to change on this page only. */
+export function separate(
+    blocks: BlockInstance[],
+    id: string,
+    catalogue: BlockType[],
+): { blocks: BlockInstance[]; id: string } | undefined {
+    const place = locate(blocks, id);
+    const type = place && typeOf(catalogue, place.block.type);
+
+    if (!place || !type?.tree) {
+        return undefined;
+    }
+
+    const given = { ...defaultsOf(type), ...place.block.props };
+    const make = (node: NonNullable<BlockType['tree']>): BlockInstance => ({
+        id: crypto.randomUUID(),
+        type: node.type,
+        version: typeOf(catalogue, node.type)?.version ?? 1,
+        props: resolve(node.props, given) as Props,
+        children: node.children.map(make),
+    });
+    const made = make(type.tree);
+
+    return {
+        id: made.id,
+        blocks: inSections(replace(blocks, made, id), catalogue),
+    };
+}

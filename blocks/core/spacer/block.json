@@ -1,0 +1,27 @@
+{
+    "contract": 1,
+    "type": "core/spacer",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Spacer",
+    "description": "An empty space between two blocks. Use it rarely, for one place that needs more room than the others: the space between blocks comes from the \"gap\" of core/grid, core/stack and core/box, and that around a part of the page from the \"padding\" of core/section. Never put two in a row.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "size": {
+                "type": "string",
+                "enum": [
+                    "md",
+                    "xs",
+                    "sm",
+                    "lg",
+                    "xl"
+                ],
+                "default": "md",
+                "description": "Height of the space, which follows the density of the site theme: from \"xs\", about a line of text, to \"xl\", about that between two sections."
+            }
+        }
+    },
+    "children": []
+}

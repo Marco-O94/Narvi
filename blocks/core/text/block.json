@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Text",
-    "description": "One or more paragraphs of plain text. Use it for body copy, introductions and small notes. Do not use it for titles (core/heading) or links (core/button). HTML and Markdown are shown as typed, not interpreted.",
+    "description": "One or more paragraphs of text, with bold, italic and links inside the sentences. Use it for body copy, introductions and small notes. Do not use it for titles (core/heading), lists (core/list) or the main action (core/button).",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -12,8 +12,9 @@
         "properties": {
             "text": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
-                "description": "The plain text, not blank. A blank line (\"\\n\\n\") starts a new paragraph; a single line break is shown as a space. No HTML or Markdown."
+                "description": "The text, not blank. A blank line (\"\\n\\n\") starts a new paragraph; a single line break is shown as a space. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
             },
             "size": {
                 "type": "string",

@@ -9,8 +9,12 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
+use App\Site;
+use App\SiteFrame;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,9 +46,26 @@ class PageController extends Controller
         ]);
     }
 
-    public function create(BlockRegistry $registry): Response
+    /**
+     * The pages that a link can lead to, as JSON, for the link picker of the page editor.
+     */
+    public function links(Request $request): JsonResponse
     {
-        return $this->editor(null, $registry);
+        return response()->json(Listing::page(
+            $request,
+            Page::query()->select(['id', 'title', 'path', 'published_at'])->orderBy('path'),
+            ['title', 'path'],
+            fn (Page $page): array => [
+                'title' => $page->title,
+                'path' => $page->path,
+                'published' => $page->published_at !== null,
+            ],
+        ));
+    }
+
+    public function create(BlockRegistry $registry, SiteFrame $frame): Response
+    {
+        return $this->editor(null, $registry, $frame);
     }
 
     public function store(PageRequest $request): RedirectResponse
@@ -57,9 +78,9 @@ class PageController extends Controller
         return redirect()->route('admin.pages.edit', $page);
     }
 
-    public function edit(Page $page, BlockRegistry $registry): Response
+    public function edit(Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        return $this->editor($page, $registry);
+        return $this->editor($page, $registry, $frame);
     }
 
     public function update(PageRequest $request, Page $page): RedirectResponse
@@ -92,7 +113,7 @@ class PageController extends Controller
     public function publish(RevisionRequest $request, Page $page, PageValidator $validator): RedirectResponse
     {
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuseInvalid($page, $validator);
+        $this->refuse($page->publicationViolations($validator));
 
         $page->update(['published_at' => $page->published_at ?? now()]);
 
@@ -112,6 +133,8 @@ class PageController extends Controller
 
         $page->update(['published_at' => null]);
 
+        // The editor stays open here too.
+        Inertia::flash('revision', $page->revision);
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':title is now a draft.', ['title' => $page->title])]);
 
         return back();
@@ -124,8 +147,8 @@ class PageController extends Controller
     {
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
 
-        $page->fill(Revision::content($page->id, $restore) ?? abort(404));
-        $this->refuseInvalid($page, $validator);
+        $page->fill($page->at($restore) ?? abort(404));
+        $this->refuse($page->stateViolations($validator));
         $page->save(['summary' => "restored revision $restore"]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
@@ -163,7 +186,7 @@ class PageController extends Controller
     {
         $page = Page::onlyTrashed()->findOrFail($trashed);
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuseInvalid($page, $validator);
+        $this->refuse($page->stateViolations($validator));
 
         $page->restore();
 
@@ -190,9 +213,12 @@ class PageController extends Controller
         return back(fallback: route('admin.pages.trash'));
     }
 
-    private function refuseInvalid(Page $page, PageValidator $validator): void
+    /**
+     * @param  list<Violation>  $violations
+     */
+    private function refuse(array $violations): void
     {
-        if (($violations = $page->publicationViolations($validator)) !== []) {
+        if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
                 $errors[$violation->rule === 'path' ? 'path' : 'blocks'.$violation->path][] = $violation->message;
 
@@ -201,7 +227,7 @@ class PageController extends Controller
         }
     }
 
-    private function editor(?Page $page, BlockRegistry $registry): Response
+    private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
         return Inertia::render('admin/pages/edit', [
             'page' => $page === null ? null : [
@@ -211,12 +237,15 @@ class PageController extends Controller
                 'description' => $page->description,
                 'share_image' => $page->share_image,
                 'noindex' => $page->noindex,
+                'layout' => $page->layout,
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
                 'revision' => $page->revision,
             ],
             'history' => $page === null ? [] : Revision::history($page->id),
             'catalogue' => $registry->catalogue(),
+            'frame' => $frame->of(Site::current()),
+            'canEditSite' => Gate::allows('administer'),
         ]);
     }
 }

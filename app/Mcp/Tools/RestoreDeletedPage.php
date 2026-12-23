@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_deleted_page')]
-#[Description('Bring a page back from the trash with its content, its history and the redirects to it that nothing replaced, public or draft as it was: when the status is "published" visitors see it at once. It is refused when another page took its path (rule "path"), or when a block it uses was changed or removed. Call it with dry_run first.')]
+#[Description('Bring a page back from the trash with its content, its history and the redirects to it that nothing replaced, public or draft as it was: when the status is "published" visitors see it at once. It is refused when another page took its path (rule "path"), or when it was public and can no longer be published, such as when a block it uses was removed. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent]
@@ -53,7 +53,7 @@ class RestoreDeletedPage extends NarviTool
 
         RevisionConflict::check('page', $request->get('revision'), $page->revision, 'list_deleted_pages');
 
-        if (($violations = $page->publicationViolations($validator)) !== []) {
+        if (($violations = $page->stateViolations($validator)) !== []) {
             return $this->refuse($violations);
         }
 

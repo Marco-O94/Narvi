@@ -23,9 +23,10 @@
             },
             "text": {
                 "type": "string",
+                "format": "inline",
                 "pattern": "\\S",
                 "maxLength": 300,
-                "description": "One sentence that removes a doubt or says what happens next."
+                "description": "One sentence that removes a doubt or says what happens next. Takes **bold**, *italic* and [text](/path)."
             },
             "buttonLabel": {
                 "type": "string",
@@ -35,7 +36,7 @@
             },
             "buttonHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\" or bare \"#anchor\". Encode spaces as %20."
             }
         }

@@ -1,0 +1,30 @@
+[
+    {
+        "name": "default",
+        "props": {}
+    },
+    {
+        "name": "xs",
+        "props": {
+            "size": "xs"
+        }
+    },
+    {
+        "name": "sm",
+        "props": {
+            "size": "sm"
+        }
+    },
+    {
+        "name": "lg",
+        "props": {
+            "size": "lg"
+        }
+    },
+    {
+        "name": "xl",
+        "props": {
+            "size": "xl"
+        }
+    }
+]

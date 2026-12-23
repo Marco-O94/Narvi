@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
 const styles = {
@@ -21,9 +22,11 @@ export default function List({ items, style = 'unordered' }: Props) {
             role={style === 'check' ? 'list' : undefined}
             className={`space-y-3 leading-7 ${own(styles, style)} ${style === 'ordered' ? (items.length > 9 ? 'ps-7' : 'ps-5') : ''}`}
         >
-            {items.map((item) =>
+            {items.map((item, index) =>
                 style === 'check' ? (
-                    <li key={item} className="flex gap-3">
+                    // The points hold no state. With the text as the key, the builder would lose the one being written at each letter.
+                    // eslint-disable-next-line react/no-array-index-key
+                    <li key={index} className="flex gap-3">
                         <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
                             <Check
                                 aria-hidden="true"
@@ -31,11 +34,22 @@ export default function List({ items, style = 'unordered' }: Props) {
                                 className="size-3"
                             />
                         </span>
-                        <span className="min-w-0 wrap-break-word">{item}</span>
+                        <span className="min-w-0 wrap-break-word">
+                            <BlockText
+                                at={`items/${index}`}
+                                value={item}
+                                format="inline"
+                            />
+                        </span>
                     </li>
                 ) : (
-                    <li key={item} className="wrap-break-word">
-                        {item}
+                    // eslint-disable-next-line react/no-array-index-key
+                    <li key={index} className="wrap-break-word">
+                        <BlockText
+                            at={`items/${index}`}
+                            value={item}
+                            format="inline"
+                        />
                     </li>
                 ),
             )}

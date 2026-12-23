@@ -77,7 +77,7 @@
             },
             "firstHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
             },
             "secondName": {
@@ -106,7 +106,7 @@
             },
             "secondHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
             },
             "thirdName": {
@@ -135,7 +135,7 @@
             },
             "thirdHref": {
                 "type": "string",
-                "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the button goes: an https:// address, or a path of this site such as \"/contact\"."
             }
         }

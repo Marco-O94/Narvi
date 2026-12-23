@@ -218,6 +218,14 @@
     }
 }
 
+/* The same, chosen in the builder. */
+:root[data-calm] :is(*, ::before, ::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
 /* The focus rings are shadows, which forced colours, such as the high contrast of Windows, remove. */
 @media (forced-colors: active) {
     :focus-visible {

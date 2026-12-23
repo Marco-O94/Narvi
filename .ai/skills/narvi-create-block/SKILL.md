@@ -20,7 +20,7 @@ it includes the blocks installed at runtime.
 ## 2. Choose the kind
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
-- **primitive** only when new markup or behaviour is needed, such as a cart, a map or a slider. It is code: it needs this repository, a review and a build.
+- **primitive** only when new markup or behaviour is needed, such as a cart. It is code: it needs this repository, a review and a build.
 
 A design that no block has is not new markup: build it as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
 a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does and what they cannot do, and `tests/fixtures/composites/site/` for a pricing table, an opening beside an image and a row of logos.
@@ -76,6 +76,8 @@ Replace the generated content in the steps below. Add no other file: the directo
 - For the address of an image use `"format": "image"`, so that the page editor shows the picker of the media library.
   Copy the `pattern` of `src` in `blocks/core/image/block.json`: the format does not check the value. Name the
   alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
+- For a text whose sentences may hold bold, italic and links use `"format": "inline"`, and `BlockText` with `format="inline"` in the component. In a composite, set it on the prop that the tree binds to such a text, such as the `text` of
+  `core/text`: nothing checks that you did, but without it nobody knows that the prop takes the markers. See "Text with bold, italic and links" in `docs/blocks.md`.
 - Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props.
 - List in `required` only what the block cannot render without. For the rest, declare a valid `default`
   and use the same value in the component: validation never writes the default into the data.
@@ -192,13 +194,17 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `own` and `safeUrl` from `@/lib/`.
-- Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` from `@/lib/`.
+- Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
+  or the server accepts addresses that `safeUrl` does not show.
+- A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.
+- Something of another site, such as a map, loads only after the visitor asks for it: see "The map" in `docs/blocks.md`.
 - Do not name a prop `type` or `render`: `narvi:verify` does not let a component read them.
 - No raw HTML, `eval`, network calls, dynamic imports, browser storage, `window`, `document` or timers. A block that must send a form uses `BlockForm`
-  from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`.
+  from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`. One that needs the time uses `useNow` from `@/lib/use-now`, which gives `null` on the server.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
+- Show a text from a prop with `<BlockText at="title" value={title} />` from `@/lib/block-text`, where `at` is its place in the props, such as `items/2/answer`: people then write it in place in the page builder. In a list of texts use the index as the `key`.
 - Padding and gaps of a block that holds others follow the theme: `gap-[calc(--spacing(6)*var(--density))]`, not `gap-6`.
 - For a wider page use `@2xl:` and `@5xl:`, never `sm:`, `md:` or `lg:`: a block follows the page around it, not the window. Use the
   colours by name, such as `bg-card`, never a fixed one: see "How a block looks" in `docs/blocks.md`.
@@ -232,6 +238,7 @@ It has a `tree` and no `index.tsx`. This one uses only core blocks, so `install_
                 },
                 "lead": {
                     "type": "string",
+                    "format": "inline",
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "One sentence that says what the page is about."

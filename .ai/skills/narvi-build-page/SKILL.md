@@ -28,7 +28,7 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
 3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
 4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
-5. **Code, only for behaviour** that no block has, such as a cart, a map or a slider. You cannot add it here: tell the user that a developer must write a primitive block in the
+5. **Code, only for behaviour** that no block has, such as a cart. You cannot add it here: tell the user that a developer must write a primitive block in the
    repository, with the `narvi-create-block` skill and a review. Never fake it with something that only looks like it.
 
 ## Set the look
@@ -86,20 +86,30 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - An email address or a phone number is a `core/styled-text` with the `href` `mailto:info@example.com` or `tel:+441234567890`. A button takes neither.
     - Look at the width of a tablet too: a `core/grid` with a panel or a list in its narrow column needs `tabletColumns: 1`.
     - Do not repeat the header or the footer of the site: every page already shows them. See
-      [below](#the-header-and-the-footer).
+      [below](#the-header-and-the-footer). Only a page saved with `layout: "blank"` shows neither, such as a landing page with one goal: it then holds everything itself.
+    - In a prop with `"format": "inline"` write `**bold**`, `*italic*` and `[text](/path)`, and nothing else: no HTML, no other Markdown. The address is a path of the site, or starts with `https://`, `mailto:` or `tel:`,
+      without spaces or parentheses. A backslash gives the character itself: `\*`, `\[`. In the other props every character is shown as typed.
+    - Put every block in a section. One left at the top of the page gets a `core/section` around it when it is saved, and `wrapped` in the answer names the new one: read the page again before you change it.
     - Start from the ready-made sections: `core/hero` or `core/hero-with-image`, `core/feature-grid` and `core/call-to-action`. They
       are sections already, so put them at the top level of the page. Use single blocks for the rest.
     - For blocks side by side use a `core/columns` inside a `core/section`, with a `core/card` for each group.
     - For a design these cannot make, such as a wide and a narrow column, tiles of different sizes, a pricing table or a large figure, use `core/box`, `core/stack`,
       `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`. Do not rebuild a card or a hero with them. In a `core/grid` use
       a `core/box` for each tile, and in a group highlight only one: `background: "primary"` or `border: "highlight"`.
+    - For behaviour there are `core/tabs`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
+      everybody must read does not go in a closed tab or in the second slide.
+        - `core/tabs` takes one child block for each of its `labels`, in the same order. For more under one label use a `core/stack`.
+        - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
+        - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
+        - On a site that is not in English also write the props that name a button or a unit, such as `nextLabel`, `buttonLabel` and `daysLabel`: their defaults are in English.
+    - Space comes from the `gap` and the `padding` of what holds the blocks. `core/spacer` is for the one place where that is not enough.
     - Write real content. If you miss a fact, such as a price or an address, ask: do not invent it.
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
-   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
-   and the `revision` in the result.
+   and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
 6. **Call `publish_page`** with that `id`, that `revision` and `published: true`, only if the user wants the page public.
 
 Say what you built, its path, and whether it is a draft or public. Links and image addresses are not checked: name
@@ -142,6 +152,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
                         },
                         "text": {
                             "type": "string",
+                            "format": "inline",
                             "minLength": 1,
                             "maxLength": 300,
                             "description": "One or two sentences below the title."
@@ -154,6 +165,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
                         },
                         "caption": {
                             "type": "string",
+                            "format": "inline",
                             "minLength": 1,
                             "maxLength": 80,
                             "description": "What the figure counts, in a few words."
@@ -270,7 +282,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 1. **Choose the props first**: only what changes from one use to the next, usually the texts, the images and the links. Fix the rest in the tree. `{"$bind": "title"}` takes the value of a prop, also for a style
    choice such as the `variant` of a button: declare a prop with the same `enum`. When the page omits an optional prop, the tree gets its `default`.
 2. **Use the namespace `site`**, a name that says what the block is for, and a `description` that tells another agent when to use it. Check `list_blocks` for the type first: sites that run from one checkout share their installed blocks.
-3. **Leave `fixtures` out** when the page uses the block: its props in the page are then the example. Send them for a block that only another composite uses. The rules for props, trees and fixtures are in the
+3. **Leave `fixtures` out** when the page uses the block: its props in the page are then the example. Send them for a block that only another composite uses. A prop bound to the `text` of a `core/text` takes `"format": "inline"` like it. The rules for props, trees and fixtures are in the
    `narvi-create-block` skill, steps 4 to 6.
 4. **Call `save_page` with `dry_run: true`** and fix every violation, then without. The page and the blocks are saved together or not at all. `composites` in the answer says what happened to each.
 5. **Look at the page**, if you can open addresses, or ask the user to look: the checks do not see whether the design is good. In light and in dark, and as narrow as a phone.
@@ -285,7 +297,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 
 ## The header and the footer
 
-They belong to the site, not to a page: set them **once** with `save_site`, and every page shows them. The rules are in
+They belong to the site, not to a page: set them **once** with `save_site`, and every page shows them, except those with `layout: "blank"`. The rules are in
 [docs/site.md](../../../docs/site.md).
 
 1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
@@ -317,7 +329,7 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
 To change the `path` of a published page, also send `keep_redirect: true`, unless the user wants the old address to stop working. The answer gives the old path in
 `redirect`.
 
-If the page is published, visitors see the change at once. Check it first with `dry_run: true`.
+If the page is published, visitors see the change at once, and it is refused with any violation. Check it first with `dry_run: true`.
 
 ### When it is refused with `conflict`
 
@@ -373,6 +385,8 @@ A refused call changes nothing and returns `"ok": false` with a list:
 
 | Rule                  | What to do                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `published`           | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                |
+| `format`              | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                             |
 | `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                     |
 | `version`             | Use the version from `list_blocks`                                                                                                                                  |
 | `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                    |
@@ -391,5 +405,5 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                  |
 | any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`             |
 
-Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a map or a slider,
+Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a cart,
 say so. Do not force it into a block made for something else.

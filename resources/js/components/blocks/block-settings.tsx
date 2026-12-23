@@ -5,22 +5,15 @@ import {
     IndentIncrease,
     Trash2,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { blockLook } from '@/components/blocks/block-groups';
 import { ObjectFields } from '@/components/blocks/field';
-import {
-    accepted,
-    append,
-    insertAfter,
-    move,
-    remove,
-    replace,
-    trail,
-} from '@/components/blocks/tree';
+import { moves, replace, typeOf } from '@/components/blocks/tree';
 import type {
     BlockErrors,
     BlockInstance,
     BlockType,
+    Moves,
 } from '@/components/blocks/tree';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -46,22 +39,9 @@ export function BlockSettings({
     onChange: (blocks: BlockInstance[]) => void;
     onRemove: () => void;
 }) {
-    const find = (wanted: string) =>
-        catalogue.find(({ type }) => type === wanted);
-    const type = find(block.type);
+    const type = typeOf(catalogue, block.type);
     const title = type?.title ?? block.type;
     const Icon = blockLook(block.type).icon;
-
-    const ancestors = trail(blocks, block.id);
-    const parent = ancestors.at(-2);
-    const grandparent = ancestors.at(-3);
-    const siblings = parent?.children ?? blocks;
-    const index = siblings.indexOf(block);
-    const previous = index > 0 ? siblings[index - 1] : undefined;
-
-    const accepts = (target: BlockInstance | undefined) =>
-        accepted(catalogue, target).some(({ type }) => type === block.type);
-    const without = remove(blocks, block.id);
 
     return (
         <section aria-label={`${title} settings`} className="space-y-5">
@@ -78,56 +58,10 @@ export function BlockSettings({
                     {title}
                 </h2>
                 <div className="flex">
-                    <Action
-                        label="Move up"
-                        onClick={
-                            index > 0
-                                ? () => onChange(move(blocks, block.id, -1))
-                                : undefined
-                        }
-                    >
-                        <ArrowUp />
-                    </Action>
-                    <Action
-                        label="Move down"
-                        onClick={
-                            index < siblings.length - 1
-                                ? () => onChange(move(blocks, block.id, 1))
-                                : undefined
-                        }
-                    >
-                        <ArrowDown />
-                    </Action>
-                    <Action
-                        label="Move into the block above"
-                        onClick={
-                            previous && accepts(previous)
-                                ? () =>
-                                      onChange(
-                                          append(without, previous.id, block),
-                                      )
-                                : undefined
-                        }
-                    >
-                        <IndentIncrease />
-                    </Action>
-                    <Action
-                        label="Move out of its parent"
-                        onClick={
-                            parent && accepts(grandparent)
-                                ? () =>
-                                      onChange(
-                                          insertAfter(
-                                              without,
-                                              parent.id,
-                                              block,
-                                          ),
-                                      )
-                                : undefined
-                        }
-                    >
-                        <IndentDecrease />
-                    </Action>
+                    <MoveActions
+                        moves={moves(blocks, block.id, catalogue)}
+                        onMove={(moved) => onChange(moved)}
+                    />
                     <Action label="Remove" onClick={onRemove}>
                         <Trash2 />
                     </Action>
@@ -160,12 +94,44 @@ export function BlockSettings({
     );
 }
 
+const directions = [
+    { to: 'up', label: 'Move up', icon: ArrowUp },
+    { to: 'down', label: 'Move down', icon: ArrowDown },
+    { to: 'into', label: 'Move into the block above', icon: IndentIncrease },
+    { to: 'out', label: 'Move out of its parent', icon: IndentDecrease },
+] as const;
+
+/** The buttons that give a block another place without a drag. */
+export function MoveActions({
+    moves,
+    onMove,
+}: {
+    moves: Moves;
+    onMove: (blocks: BlockInstance[], label: string) => void;
+}) {
+    return directions.map(({ to, label, icon: Icon }) => {
+        const moved = moves[to];
+
+        return (
+            <Action
+                key={to}
+                label={label}
+                onClick={moved && (() => onMove(moved, label))}
+            >
+                <Icon />
+            </Action>
+        );
+    });
+}
+
 /** aria-disabled, not disabled: a button that disables itself when pressed would lose the keyboard focus. */
-function Action({
+export function Action({
+    ref,
     label,
     onClick,
     children,
 }: {
+    ref?: Ref<HTMLButtonElement>;
     label: string;
     /** Undefined when the action is not possible. */
     onClick: (() => void) | undefined;
@@ -175,6 +141,7 @@ function Action({
         <Tooltip>
             <TooltipTrigger asChild>
                 <Button
+                    ref={ref}
                     type="button"
                     variant="ghost"
                     size="icon"

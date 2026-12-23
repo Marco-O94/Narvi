@@ -35,7 +35,7 @@
                         },
                         "href": {
                             "type": "string",
-                            "pattern": "^(https://[^\\s/\\\\]|/(?![/\\\\]))[^\\s\\\\]*$",
+                            "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                             "description": "Where the link goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
                         }
                     }

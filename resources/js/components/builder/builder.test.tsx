@@ -1,0 +1,689 @@
+// @vitest-environment jsdom
+import axe from 'axe-core';
+import { act } from 'react';
+import type { ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { Builder } from '@/components/builder/builder';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { BlockText } from '@/lib/block-text';
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
+
+Element.prototype.scrollIntoView = () => {};
+
+const drawn = vi.hoisted(() => ({
+    texts: [] as string[],
+    sent: [] as object[],
+}));
+
+vi.mock('@/blocks/components', () => ({
+    components: {
+        'core/section': ({ children }: { children?: ReactNode }) => (
+            <section>{children}</section>
+        ),
+        'core/text': ({ text, note }: { text: string; note?: string }) => {
+            drawn.texts.push(text);
+
+            if (text === 'fail') {
+                throw new Error('It cannot draw this.');
+            }
+
+            return (
+                <p>
+                    <BlockText at="text" value={text} format="inline" />
+                    {note && <BlockText at="note" value={note} />}
+                </p>
+            );
+        },
+        'core/list': ({ items }: { items: string[] }) => (
+            <ul>
+                {items.map((item, index) => (
+                    // eslint-disable-next-line react/no-array-index-key
+                    <li key={index}>
+                        <BlockText at={`items/${index}`} value={item} />
+                    </li>
+                ))}
+            </ul>
+        ),
+        'core/button': ({ label }: { label: string }) => (
+            <a href="/away">
+                <BlockText at="label" value={label} />
+            </a>
+        ),
+    },
+}));
+vi.mock('@inertiajs/react', () => ({
+    Form: () => null,
+    Link: () => null,
+    router: { on: () => () => {} },
+    usePage: () => ({ url: '/admin/pages/1/edit', props: {} }),
+    useHttp: () => ({
+        submit: () => Promise.resolve(),
+        transform: () => {},
+        cancel: () => {},
+    }),
+    useForm: () => {
+        let send = () => ({});
+
+        return {
+            errors: {},
+            clearErrors: () => {},
+            processing: false,
+            transform: (callback: typeof send) => {
+                send = callback;
+            },
+            submit: () => drawn.sent.push(send()),
+        };
+    },
+}));
+
+const text = { type: 'string', format: 'inline' };
+const type = (name: string, more: Partial<BlockType>): BlockType => ({
+    type: `core/${name}`,
+    version: 1,
+    kind: 'primitive',
+    title: name,
+    description: 'For the test.',
+    props: { type: 'object', properties: {} },
+    children: [],
+    tree: null,
+    ...more,
+});
+const catalogue = [
+    type('section', { children: ['*'] }),
+    type('grid', { children: ['*'] }),
+    type('box', { children: ['*'] }),
+    type('text', {
+        props: {
+            type: 'object',
+            required: ['text'],
+            properties: { text, note: { type: 'string' } },
+        },
+    }),
+    type('list', {
+        props: {
+            type: 'object',
+            required: ['items'],
+            properties: {
+                items: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    maxItems: 9,
+                },
+            },
+        },
+    }),
+    type('button', {
+        props: {
+            type: 'object',
+            required: ['label'],
+            properties: { label: { type: 'string' } },
+        },
+    }),
+    type('call', {
+        kind: 'composite',
+        props: {
+            type: 'object',
+            required: ['title'],
+            properties: { title: text },
+        },
+        tree: {
+            type: 'core/section',
+            props: {},
+            children: [
+                {
+                    type: 'core/text',
+                    props: { text: { $bind: 'title' } },
+                    children: [],
+                },
+                {
+                    type: 'core/button',
+                    props: { label: 'Fixed' },
+                    children: [],
+                },
+            ],
+        },
+    }),
+];
+
+const block = (
+    id: string,
+    name: string,
+    props: object = {},
+    children: BlockInstance[] = [],
+): BlockInstance => ({
+    id,
+    type: `core/${name}`,
+    version: 1,
+    props: { ...props },
+    children,
+});
+
+let root: Root;
+let container: HTMLElement;
+
+const open = (blocks: BlockInstance[]) =>
+    act(() =>
+        root.render(
+            <TooltipProvider>
+                <Builder
+                    page={{
+                        id: 1,
+                        title: 'A page',
+                        path: '/a',
+                        description: null,
+                        share_image: null,
+                        noindex: false,
+                        layout: 'template',
+                        published: false,
+                        revision: 1,
+                        blocks,
+                    }}
+                    history={[]}
+                    catalogue={catalogue}
+                    frame={{ header: [], footer: [] }}
+                    canEditSite={false}
+                />
+            </TooltipProvider>,
+        ),
+    );
+
+beforeEach(() => {
+    drawn.texts = [];
+    drawn.sent = [];
+    container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+});
+
+const on = (id: string, inside = '[data-text]') => {
+    const element = container.querySelector(`main [data-block="${id}"]`)!;
+
+    return element.querySelector<HTMLElement>(inside) ?? element;
+};
+const press = (element: Element, name: string, at = { x: 0, y: 0 }) =>
+    act(
+        () =>
+            void element.dispatchEvent(
+                new PointerEvent(name, {
+                    bubbles: true,
+                    pointerType: 'mouse',
+                    clientX: at.x,
+                    clientY: at.y,
+                }),
+            ),
+    );
+const click = (element: Element) => {
+    const event = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        detail: 1,
+    });
+    act(() => {
+        element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        element.dispatchEvent(event);
+    });
+
+    return event;
+};
+const key = (name: string, held: KeyboardEventInit = {}) =>
+    act(
+        () =>
+            void document.activeElement!.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: name,
+                    ...held,
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            ),
+    );
+const mod = { ctrlKey: true };
+const alt = { altKey: true };
+const button = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>('button, [role=menuitem]')].find(
+        (element) =>
+            (element.ariaLabel ?? element.textContent).trim().startsWith(name),
+    )!;
+/** Menus and dialogs give the focus back in a later task. */
+const settle = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+const rows = () => [
+    ...container.querySelectorAll<HTMLElement>('[role=tree] [data-row]'),
+];
+const row = () =>
+    container.querySelector('[role=tree] [aria-selected=true]')?.textContent;
+const host = () => container.querySelector<HTMLElement>('[data-writing]');
+const write = (value: string) =>
+    act(() => {
+        host()!.textContent = value;
+        host()!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+const stored = () => {
+    const save = [...container.querySelectorAll('button')].find(
+        ({ textContent }) => textContent === 'Save draft',
+    )!;
+    click(save);
+
+    return (drawn.sent.at(-1) as { blocks: BlockInstance[] }).blocks;
+};
+
+test('the first press selects, the second writes, and the other blocks are not drawn again', () => {
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: 'one' }),
+            block('b', 'text', { text: 'two' }),
+        ]),
+    ]);
+    click(on('a'));
+    expect(host()).toBeNull();
+    expect(container.textContent).toContain('text');
+
+    click(on('a'));
+    expect(host()?.textContent).toBe('one');
+
+    drawn.texts = [];
+    write('one more');
+    expect(new Set(drawn.texts)).toEqual(new Set(['one more']));
+    // React must leave alone what is being written.
+    expect(host()?.textContent).toBe('one more');
+
+    key('Escape');
+    expect(host()).toBeNull();
+    expect(stored()[0].children.map(({ props }) => props.text)).toEqual([
+        'one more',
+        'two',
+    ]);
+});
+
+test('a text of a ready-made block is written in its own props, and a fixed one cannot be', () => {
+    open([block('c', 'call', { title: 'Title' })]);
+    click(on('c'));
+    click(on('c'));
+    write('Better');
+    key('Enter');
+    expect(stored()[0]).toEqual({
+        ...block('c', 'call'),
+        props: { title: 'Better' },
+    });
+
+    const link = container.querySelector('main a')!;
+    expect(link.querySelector('[data-text]')).toBeNull();
+    // And it leads nowhere.
+    expect(click(link).defaultPrevented).toBe(true);
+    expect(host()).toBeNull();
+});
+
+test('Enter in a list adds an item, and in an empty one ends it', () => {
+    open([block('s', 'section', {}, [block('l', 'list', { items: ['one'] })])]);
+    click(on('l'));
+    click(on('l'));
+    key('Enter');
+    expect(host()?.textContent).toBe('');
+
+    write('two');
+    key('Enter');
+    key('Enter');
+    expect(host()).toBeNull();
+    expect(stored()[0].children[0].props.items).toEqual(['one', 'two']);
+});
+
+test('an optional text that is left empty is taken out, and a required one stays', () => {
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: 'one', note: 'x' }),
+        ]),
+    ]);
+
+    for (const path of ['note', 'text']) {
+        const target = () => on('a', `[data-text="${path}"]`);
+        click(target());
+
+        if (!host()) {
+            click(target());
+        }
+
+        write('');
+        key('Escape');
+    }
+
+    expect(stored()[0].children[0].props).toEqual({ text: '' });
+});
+
+test('a block that fails, or is not installed, leaves the rest of the page', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: 'fail' }),
+            block('b', 'text', { text: 'fine' }),
+        ]),
+        block('x', 'gone'),
+    ]);
+
+    const page = container.querySelector('main')!.textContent;
+    expect(page).toContain('cannot be shown');
+    expect(page).toContain('fine');
+    expect(page).toContain('core/gone is not installed');
+    // What cannot be drawn is still selected, to mend it or to delete it.
+    click(on('x'));
+    key('Delete');
+    expect(container.querySelector('main')!.textContent).not.toContain('gone');
+});
+
+test('a press in the library adds after the selection, and undo takes it back', () => {
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: 'one' }),
+            block('b', 'text', { text: 'two' }),
+        ]),
+    ]);
+    const press = (name: string) => click(button(name));
+    click(on('a'));
+    press('Add');
+    press('button');
+    expect(stored()[0].children.map(({ type }) => type)).toEqual([
+        'core/text',
+        'core/button',
+        'core/text',
+    ]);
+
+    // The tile that was pressed is gone, and the keys work on the new block.
+    press('Add');
+    press('button');
+    key('Enter');
+    expect(host()).not.toBeNull();
+    key('Escape');
+    press('Undo');
+
+    press('Undo');
+    expect(stored()[0].children).toHaveLength(2);
+});
+
+const two = () => [
+    block('s', 'section', {}, [
+        block('a', 'text', { text: 'one' }),
+        block('b', 'text', { text: 'two' }),
+    ]),
+    block('t', 'section', {}, [block('c', 'text', { text: 'three' })]),
+];
+const texts = (blocks: BlockInstance[]) =>
+    blocks.map(({ children }) => children.map(({ props }) => props.text));
+
+test('the keys do on the page what the menu does', () => {
+    open(two());
+    click(on('a'));
+
+    key('d', mod);
+    expect(texts(stored())).toEqual([['one', 'one', 'two'], ['three']]);
+    // The copy is selected, and the block around it after it is gone.
+    key('Delete');
+    expect(texts(stored())).toEqual([['one', 'two'], ['three']]);
+    key('z', mod);
+    key('z', { ...mod, shiftKey: true });
+    key('z', mod);
+    key('z', mod);
+
+    key('ArrowRight');
+    key('ArrowDown', alt);
+    expect(texts(stored())).toEqual([['two', 'one'], ['three']]);
+    key('x', mod);
+    key('ArrowDown');
+    expect(texts(stored())).toEqual([['two'], ['three']]);
+    key('v', mod);
+    expect(texts(stored())).toEqual([['two', 'one'], ['three']]);
+});
+
+test('a key is left to the field and to the button that has the focus', () => {
+    open(two());
+    click(on('a'));
+    const field = container.querySelector('textarea')!;
+    act(() => field.focus());
+    key('Delete');
+    key('d', mod);
+    act(() => button('Panel').focus());
+    key('Delete');
+    expect(texts(stored())).toEqual([['one', 'two'], ['three']]);
+
+    act(() => field.focus());
+    key('Escape');
+    key('Delete');
+    expect(texts(stored())).toEqual([['two'], ['three']]);
+});
+
+test('the keys that save work while a text is written', () => {
+    open(two());
+    click(on('a'));
+    click(on('a'));
+    write('changed');
+    drawn.sent = [];
+    key('s', mod);
+    expect(drawn.sent).toHaveLength(1);
+    expect(
+        texts((drawn.sent[0] as { blocks: BlockInstance[] }).blocks),
+    ).toEqual([['changed', 'two'], ['three']]);
+});
+
+test('the navigator goes through the page with the keys, and shows the block that is selected', () => {
+    open(two());
+    click(button('Navigator'));
+    expect(rows()).toHaveLength(5);
+
+    click(on('b'));
+    expect(row()).toContain('two');
+    act(() => rows()[2].focus());
+    key('ArrowLeft');
+    expect(row()).toContain('section');
+    key('ArrowLeft');
+    expect(rows()).toHaveLength(3);
+    key('ArrowRight');
+    expect(rows()).toHaveLength(5);
+
+    // The focus stays in the tree when its row goes.
+    key('ArrowDown');
+    key('Delete');
+    expect(rows()).toHaveLength(4);
+    expect(document.activeElement).toBe(rows()[0]);
+});
+
+test('the menu of a block opens with the keys, and gives them back to the page', async () => {
+    open(two());
+    click(on('a'));
+    key('F10', { shiftKey: true });
+    await settle();
+    expect(document.activeElement?.closest('[role=menu]')).not.toBeNull();
+
+    click(button('Duplicate'));
+    await settle();
+    expect(texts(stored())).toEqual([['one', 'one', 'two'], ['three']]);
+    expect(button('Duplicate')).toBeDefined();
+    act(() => container.querySelector<HTMLElement>('[data-canvas]')!.focus());
+    key('Delete');
+    expect(texts(stored())).toEqual([['one', 'two'], ['three']]);
+});
+
+test('a section is added where the button of the page is, and the library adds there too', () => {
+    open(two());
+    click(container.querySelector('[data-gap="1"]')!);
+    click(button('1 column'));
+    expect(stored().map(({ children }) => children.length)).toEqual([2, 0, 1]);
+
+    click(container.querySelector('[data-gap="0"]')!);
+    click(button('Choose from all blocks'));
+    click(button('list'));
+    expect(stored()[0].children[0].type).toBe('core/list');
+});
+
+test('the preview has nothing of the builder, and a link in it leads nowhere', () => {
+    open([
+        block('s', 'section', {}, [block('l', 'button', { label: 'Go' })]),
+        block('e', 'section'),
+    ]);
+    click(on('l'));
+    click(button('Preview'));
+    expect(container.querySelector('[role=tree], [data-part=bar]')).toBeNull();
+    expect(container.querySelector('[data-text]')).toBeNull();
+    expect(click(container.querySelector('main a')!).defaultPrevented).toBe(
+        true,
+    );
+    key('Delete');
+    key('Escape');
+    expect(container.querySelector('[data-part=bar]')).not.toBeNull();
+    expect(stored()).toHaveLength(2);
+});
+
+test('a ready-made block becomes the blocks it is made of', async () => {
+    open([block('c', 'call', { title: 'Title' })]);
+    click(on('c'));
+    key('ContextMenu');
+    click(button('Turn into separate blocks'));
+    await settle();
+    const [section] = stored();
+    expect(section.type).toBe('core/section');
+    expect(section.children.map(({ props }) => props)).toEqual([
+        { text: 'Title' },
+        { label: 'Fixed' },
+    ]);
+});
+
+test('a press in a label that is being written only places the caret', () => {
+    open([block('s', 'section', {}, [block('l', 'button', { label: 'Go' })])]);
+    click(on('l'));
+    click(on('l'));
+    expect(click(host()!).defaultPrevented).toBe(true);
+    expect(host()?.textContent).toBe('Go');
+});
+
+test('a drag that begins while an empty item is written moves the block and does not bring the item back', async () => {
+    // jsdom has no layout: each block is a band of 100 pixels, inside the page of 1000.
+    const tops: Record<string, [number, number]> = {
+        s: [0, 400],
+        l: [50, 100],
+        a: [200, 100],
+        t: [400, 400],
+        c: [500, 100],
+    };
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+            const [top, height] = tops[
+                (this as HTMLElement).dataset.block ?? ''
+            ] ?? [0, 1000];
+
+            return new DOMRect(0, top, 1000, height);
+        });
+    open([
+        block('s', 'section', {}, [
+            block('l', 'list', { items: ['one'] }),
+            block('a', 'text', { text: 'two' }),
+        ]),
+        block('t', 'section', {}, [block('c', 'text', { text: 'three' })]),
+    ]);
+    click(on('l'));
+    click(on('l'));
+    key('Enter');
+    expect(host()?.textContent).toBe('');
+
+    const frames = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    press(on('c'), 'pointerdown', { x: 500, y: 550 });
+    press(document.body, 'pointermove', { x: 500, y: 540 });
+    await frames();
+    press(document.body, 'pointermove', { x: 500, y: 290 });
+    await frames();
+    press(document.body, 'pointerup', { x: 500, y: 290 });
+    await settle();
+    box.mockRestore();
+
+    expect(stored()[0].children.map(({ id, props }) => [id, props])).toEqual([
+        ['l', { items: ['one'] }],
+        ['a', { text: 'two' }],
+        ['c', { text: 'three' }],
+    ]);
+});
+
+test('a page from before the sections is saved before it is published', () => {
+    open([block('a', 'text', { text: 'one' })]);
+    drawn.sent = [];
+    click(button('Publish'));
+    expect(drawn.sent).toMatchObject([
+        { blocks: [{ type: 'core/section', children: [{ id: 'a' }] }] },
+    ]);
+});
+
+test('the library adds somewhere else when the chosen block is gone', () => {
+    open(two());
+    click(button('Add'));
+    click(button('box'));
+    click(button('Add a block inside'));
+    click(button('Undo'));
+    click(button('list'));
+    expect(stored().flatMap(({ children }) => children)).toHaveLength(4);
+
+    // A section never goes inside another block.
+    click(on('a'));
+    key('Escape');
+    click(button('Add a block inside'));
+    click(button('section'));
+    expect(stored().map(({ type }) => type)).toEqual(
+        Array(stored().length).fill('core/section'),
+    );
+});
+
+test('the button of a message says what it takes back', async () => {
+    open(two());
+    click(on('a'));
+    key('d', mod);
+    click(on('b'));
+    key('Delete');
+    const { action } = toast.getToasts().at(-1) as unknown as {
+        action: { onClick: () => void };
+    };
+    act(() => action.onClick());
+    expect(container.textContent).toContain('Undone: Delete text');
+    expect(texts(stored())).toEqual([['one', 'one', 'two'], ['three']]);
+});
+
+test('axe finds nothing to mend', async () => {
+    const violations = async () =>
+        (
+            await axe.run(document.body, {
+                rules: {
+                    // jsdom has no layout.
+                    'color-contrast': { enabled: false },
+                    // The page on the canvas has its own landmarks, so what is around it cannot be one.
+                    region: { enabled: false },
+                },
+            })
+        ).violations.map(({ id, nodes }) => [id, nodes[0].html]);
+    open(two());
+    expect(await violations()).toEqual([]);
+
+    click(button('Navigator'));
+    click(on('a'));
+    expect(await violations()).toEqual([]);
+
+    key('ContextMenu');
+    await settle();
+    expect(await violations()).toEqual([]);
+    key('Escape');
+    await settle();
+
+    click(button('Preview'));
+    expect(await violations()).toEqual([]);
+});
