@@ -1,9 +1,31 @@
-# Proposal: search engines, AI readers and site migrations
+# Proposal: search engines, AI readers and content people can trust
 
 Status: **for discussion**. Nothing here is built. Written from reading the code at `f46776d`; the application was not run and no page was measured.
 
 Each part says what exists, what is missing, a possible change, the files it touches and how to check it. The parts are independent: each can
 be one pull request, and any of them can be refused without the others.
+
+## The principle: make trust visible
+
+Google describes good content with E-E-A-T: experience, expertise, authoritativeness and trustworthiness. [Its guide](https://developers.google.com/search/docs/fundamentals/creating-helpful-content) says three things that shape this proposal:
+
+- **Trust is the most important of the four**, and the others contribute to it.
+- **E-E-A-T is not a ranking factor by itself**, and no tag or setting gives it to a page. The platform cannot create trust. It can make sure that what earns it is stored, shown to visitors and stated in the markup.
+- **"Extensive automation to produce content on many topics"** is on its list of warning signs, and so is changing the date of a page that did not change. Narvi is a CMS that an agent operates, so it should make the honest way the easy one.
+
+So the platform needs a place for each signal, in three layers that always agree because they come from the same data:
+
+| Aspect            | Stored                                                    | Shown to visitors                              | In the markup                                                         | Parts          |
+| ----------------- | --------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------- | -------------- |
+| Experience        | who made a picture and when, the author's first-hand role | credit under the picture, a line on the author | `ImageObject` with `creator` and `creditText`                         | 12, 20         |
+| Expertise         | author, role, qualifications, subjects, profiles, sources | byline, author page, list of sources           | `author`, `ProfilePage`, `Person` with `sameAs`, `citation`           | 12             |
+| Authoritativeness | one identity of the site and its official profiles        | About page, the same name everywhere           | `Organization` with `sameAs` and `logo`                               | 4, 15, 16      |
+| Trustworthiness   | contacts, true dates, reviewer, policies                  | contacts, updated date, "reviewed by"          | `LocalBusiness`, `dateModified`, `reviewedBy`, `publishingPrinciples` | 12, 13, 16, 17 |
+
+Rules for all of it: nothing goes in the markup that a visitor cannot see, an empty field prints nothing, and each signal is a field with a schema, so an agent fills it in and `seo_audit` reports what is missing. Schema.org defines all these
+properties; Google documents that it uses only some of them, such as `author`, the dates, `sameAs` and the image credit.
+
+For "AEO" and "GEO", the same company says that [optimizing for its AI answers is still SEO](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), and that structured data is useful but not required for them. So nothing here writes text for machines: it makes visible what is true.
 
 ## What is already there
 
@@ -12,19 +34,28 @@ Twitter tags, `/sitemap.xml`, `/robots.txt`, `noindex` for a page and for the si
 
 ## Summary
 
-| #   | Part                                                                  | Where           | Size   | Priority     |
-| --- | --------------------------------------------------------------------- | --------------- | ------ | ------------ |
-| 1   | [The first image loads at once](#1-the-first-image-loads-at-once)     | core            | small  | high         |
-| 2   | [Content without JavaScript](#2-content-without-javascript)           | core            | small  | high         |
-| 3   | [Redirects from an old site](#3-redirects-from-an-old-site)           | core            | medium | high         |
-| 4   | [Structured data](#4-structured-data)                                 | core and module | medium | high         |
-| 5   | [A share image of the right size](#5-a-share-image-of-the-right-size) | core            | small  | medium       |
-| 6   | [A title for search engines](#6-a-title-for-search-engines)           | core            | small  | medium       |
-| 7   | [The words of the 404 page](#7-the-words-of-the-404-page)             | core            | small  | medium       |
-| 8   | [A log of missing addresses](#8-a-log-of-missing-addresses)           | module          | medium | medium       |
-| 9   | [An SEO check](#9-an-seo-check)                                       | module          | medium | medium       |
-| 10  | [Pages as Markdown](#10-pages-as-markdown)                            | core or module  | medium | low          |
-| 11  | [More than one language](#11-more-than-one-language)                  | core            | large  | decide early |
+| #   | Part                                                                                 | Where           | Size   | Priority     |
+| --- | ------------------------------------------------------------------------------------ | --------------- | ------ | ------------ |
+| 1   | [The first image loads at once](#1-the-first-image-loads-at-once)                    | core            | small  | high         |
+| 2   | [Content without JavaScript](#2-content-without-javascript)                          | core            | small  | high         |
+| 3   | [Redirects from an old site](#3-redirects-from-an-old-site)                          | core            | medium | high         |
+| 4   | [Structured data](#4-structured-data)                                                | core and module | medium | high         |
+| 5   | [A share image of the right size](#5-a-share-image-of-the-right-size)                | core            | small  | medium       |
+| 6   | [A title for search engines](#6-a-title-for-search-engines)                          | core            | small  | medium       |
+| 7   | [The words of the 404 page](#7-the-words-of-the-404-page)                            | core            | small  | medium       |
+| 8   | [A log of missing addresses](#8-a-log-of-missing-addresses)                          | module          | medium | medium       |
+| 9   | [An SEO check](#9-an-seo-check)                                                      | module          | medium | medium       |
+| 10  | [Pages as Markdown](#10-pages-as-markdown)                                           | core or module  | medium | low          |
+| 11  | [More than one language](#11-more-than-one-language)                                 | core            | large  | decide early |
+| 12  | [Articles, authors and dates](#12-articles-authors-and-dates)                        | module          | large  | high         |
+| 13  | [A person answers for the content](#13-a-person-answers-for-the-content)             | core            | medium | high         |
+| 14  | [A choice for each kind of AI crawler](#14-a-choice-for-each-kind-of-ai-crawler)     | core            | small  | high         |
+| 15  | [Site icon and ownership](#15-site-icon-and-ownership)                               | core            | small  | high         |
+| 16  | [The facts of the business in one place](#16-the-facts-of-the-business-in-one-place) | module          | medium | medium       |
+| 17  | [Pages to check again](#17-pages-to-check-again)                                     | module          | small  | medium       |
+| 18  | [What search engines report](#18-what-search-engines-report)                         | module          | medium | medium       |
+| 19  | [Tools for agents in the browser](#19-tools-for-agents-in-the-browser)               | module          | medium | later        |
+| 20  | [Credit for pictures and testimonials](#20-credit-for-pictures-and-testimonials)     | core            | small  | medium       |
 
 **Core or module.** `AGENTS.md` says that an optional feature is a module. The rule used here: what corrects something every site already has is core, and
 what a site can do without is a module, `modules/seo`. The module needs two things that `Narvi\Core\Modules\Modules` does not offer today: a way to add structured data to
@@ -106,7 +137,7 @@ A site with some years of links loses them on the day it moves.
 In the core, from what it already knows:
 
 - `WebSite` on the home page: name, address, language.
-- `WebPage` on each page: title, description, `dateModified`, share image.
+- `WebPage` on each page: title, description, share image. No `dateModified` from `updated_at`, which also changes when somebody only moves a block: see [part 12](#12-articles-authors-and-dates) for a true date.
 - `BreadcrumbList` when the parents of the path are published pages. A parent does not have to exist, so a missing one is left out.
 
 The extension point, one method of `Modules`:
@@ -122,7 +153,7 @@ public function structuredData(string $module, Closure $data): void
 
 In `modules/seo`:
 
-- `Organization` or `LocalBusiness`: type from a list, legal name, address, coordinates, telephone, opening hours, profiles. Stored in a table of the module, edited in its own panel page and with its own tools `seo_get_business` and `seo_save_business`.
+- `Organization` or `LocalBusiness`, from [the facts of the business](#16-the-facts-of-the-business-in-one-place).
 - `FAQPage` from `core/faq` blocks, read after composites are expanded. Google [no longer shows FAQ results](https://developers.google.com/search/updates) since May 2026, so this only describes the content to other readers. Low value: do it last or not at all.
 
 Other modules gain from the same method: a shop would add `Product`, a calendar `Event`.
@@ -194,6 +225,10 @@ Other modules gain from the same method: a shop would add `Product`, a calendar 
 | `orphan`      | a published page that no page, header or footer links to          |
 | `alt`         | an empty alternative text: a question, since it may be decorative |
 
+From the principle above, as questions and never as errors: `about`, no page that says who runs the site; `contact`, no way to reach them; `author`, an article without one; `review`, a page past the date it had to be [checked again](#17-pages-to-check-again).
+
+The agent can also propose links to an orphan from pages on the same subject. A person or the agent then writes them in the text: the CMS never adds links by itself.
+
 No score and no keyword count: they push people to write for the number. The agent reads the list, writes better texts and saves them with `save_page`, with its dry run and its history. So **the CMS needs no AI provider and no key of its own**.
 
 `PageWarnings` already walks the blocks and collects the links, but only follows those with an anchor. A public way to read links and headings from it avoids a second walk.
@@ -218,8 +253,6 @@ We lean to 2, if the contract is going to change anyway, and otherwise to wait.
 
 **`llms.txt`** could list those pages. Google [says it does not need it](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) for Search, and we know of no measured benefit elsewhere. Cheap once the Markdown exists, not worth it before.
 
-**AI crawlers in `/robots.txt`** are a choice of the owner: one setting, "allow" as today or "refuse the crawlers that train models", with the list of names kept in the code.
-
 ## 11. More than one language
 
 **Today.** One language for each site, "Not built" in `docs/site.md`. Sites for tourism, which we work on most, nearly always need two or more.
@@ -233,14 +266,128 @@ We do not propose a design here, only to decide early whether it is a goal, beca
 
 If the answer is no, a site for each language still works, and only `hreflang` between sites is missing.
 
+## 12. Articles, authors and dates
+
+**Today.** Everything is a page. There is no author, no date that a visitor can see, no category, no list that updates itself and no feed.
+
+**Change.** A module, `modules/articles`, on top of the pages and not beside them: an article is a page with one more row, so paths, history, trash and tools stay the same.
+
+- **Author:** name, role, a short text on what they know, qualifications, subjects, a picture, public profiles, and a page of the site about them, marked up as [`ProfilePage`](https://developers.google.com/search/docs/appearance/structured-data/profile-page). A real person, or the organization when nobody signs. An author is not a user of the panel: many never sign in, and an account must not become public by itself.
+- **Two dates written by people:** published, and updated. The second changes only when somebody says that the content changed. `updated_at` stays for the machine. Google asks for [a visible date that agrees with the structured one](https://developers.google.com/search/docs/appearance/publication-dates).
+- **Reviewed by**, optional, another of the authors, with a date, for subjects such as health, money or safety, where Google gives more weight to these signals.
+- **Sources**, optional: a list of titles and addresses, shown at the end.
+- Blocks `articles/byline`, `articles/list`, `articles/author` and `articles/sources`, categories, an RSS feed, and [`Article` data](https://developers.google.com/search/docs/appearance/structured-data/article) through part 4.
+
+It waits for something that `docs/modules.md` already names under "Planned: e-commerce": a block receives only the props stored in the page, so a list cannot show live data. Articles are a smaller case than a shop to design it on.
+
+**Check.** Moving a block does not change the updated date; the visible date and the structured one agree; an article without an author can be saved and is in the report of part 9.
+
+## 13. A person answers for the content
+
+**Today.** The history already says which access token made a change: a very good base. But a token with the scope `write` publishes at once, and nothing says whether a person has read the page.
+
+**Change.**
+
+- A site setting, off by default: **a person publishes**. With it, a call over the MCP server saves drafts, and `publish_page` and changes to a public page are refused with a rule that says why. The local server is included, or the setting protects nothing.
+- For a public page the agent needs somewhere to leave its change: a proposed version next to the public one, which a person compares and accepts. This is the larger half, and can come second.
+- The instructions of the server and `narvi-build-page` say what an agent must never make up: an author, a qualification, a review, a first-hand experience, a price, a source. They already say it for prices, addresses and quotations. When a fact is missing, it asks.
+- The skill asks the owner for what only they know, before it writes: cases, numbers, pictures, mistakes. That is the experience no model has.
+
+**Files.** `app/Site.php`, `app/Mcp/Servers/NarviServer.php`, `app/Mcp/Tools/PublishPage.php`, `app/Mcp/Tools/SavePage.php`, `app/Mcp/Tools/RestorePageRevision.php`, `.ai/skills/narvi-build-page/SKILL.md`, `docs/mcp.md`.
+
+**Check.** With the setting on, no tool can change what a visitor sees on a page, restoring a revision and recovering from the trash included.
+
+## 14. A choice for each kind of AI crawler
+
+**Today.** `/robots.txt` has one group, for everybody. An owner who does not want to train models has no way to say it, and a single "block AI" switch would also take the site out of the answers.
+
+**Change.** Two settings, both on "allow" as today, because the companies use different names for each purpose:
+
+| Setting            | Names                                                | When refused                                    |
+| ------------------ | ---------------------------------------------------- | ----------------------------------------------- |
+| Search and answers | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | the site is less visible, or absent, in answers |
+| Training           | `GPTBot`, `ClaudeBot`                                | the content is not used for future models       |
+
+Sources: [OpenAI](https://developers.openai.com/api/docs/bots), [Anthropic](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler), [Perplexity](https://docs.perplexity.ai/docs/resources/perplexity-crawlers). The fetchers that act for a person, such as `ChatGPT-User`, are a third kind: we would leave them alone, and some do not follow `/robots.txt` anyway.
+
+A crawler follows only the group that names it, so a named group must repeat the private paths. The names live in the code, with a link to each source.
+
+**Files.** `SearchEngineController::robots()`, `app/Site.php`, `resources/js/pages/admin/site.tsx`, `docs/site.md`.
+
+**Check.** `SearchEnginesTest`: refusing training leaves search allowed; no group opens `/admin`.
+
+## 15. Site icon and ownership
+
+**Today.** `/favicon.ico` is a file of the repository, so every site shows the same icon until somebody replaces it on the server. There is no field for the codes that prove to Google and Bing who owns the site.
+
+**Change.** `icon` in the site settings, an image of the library, square, with PNG copies made by `MediaVariants`. And two fields for the verification codes: only the code, checked against letters, digits, `-`, `_` and `=`, never a whole tag.
+
+**Files.** `app/Site.php`, `app/MediaVariants.php`, `resources/views/app.blade.php`, `resources/js/pages/admin/site.tsx`, `docs/site.md`.
+
+**Check.** `SearchEnginesTest`: the tags are there, on the home page and on the page of a site without pages; a pasted tag is refused with a message that says what to send.
+
+## 16. The facts of the business in one place
+
+**Today.** An address or an opening time is typed in each block that shows it. When it changes, some page keeps the old one.
+
+**Change.** One record in `modules/seo`: name, legal name, tax number, address, coordinates, telephone, email, opening hours with exceptions, official profiles, and the pages of the site that say who it is, how to reach it and how it works (about, contacts, policies). It feeds the `Organization` or `LocalBusiness` data of part 4, and two tools, `seo_get_business` and `seo_save_business`, so an agent reads the facts before it writes and does not guess.
+
+A block that shows them live waits for the same design as part 12. Until then, the check of part 9 can say that a telephone number in a page is not the one of the record.
+
+**Check.** The structured data has only fields that are filled in; a change of the hours is in the page data at the next request.
+
+## 17. Pages to check again
+
+**Today.** Nothing says that a page with prices, times or a season is old.
+
+**Change.** An optional date on a page, "check again by", in a table of `modules/seo`. The dashboard counts those that are due, with `summary()`, and `seo_audit` lists them. Whoever checks says **still right**, which only moves the date, or changes the page. Only a real change of the content touches the updated date of part 12.
+
+**Check.** Confirming a page changes neither its content, nor its revision, nor any date that visitors or engines see.
+
+## 18. What search engines report
+
+**Today.** Whoever writes, person or agent, does not see what happens to a page after it is published.
+
+**Change.** Two separate things in the module, both off until configured:
+
+- **Search Console**, read-only: clicks, impressions and queries of each page. Since December 2026 [its API also has the data of Google's AI features](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms), by page and not by query. A tool, `seo_page_performance`, lets the agent work on pages that people look for, instead of guessing. The credentials are encrypted, and the numbers come from a daily job, never from a public request.
+- **[IndexNow](https://www.indexnow.org/documentation)**: tells Bing and others when a page is published, changed or removed, from the queue. Google does not take part. Not for a draft, a page with `noindex` or a site with `discourage_search`.
+
+**Check.** With fake HTTP: an error of either service never stops a page from being saved or shown.
+
+## 19. Tools for agents in the browser
+
+[WebMCP](https://developer.chrome.com/docs/ai/webmcp) lets a page declare what an agent in the browser can do on it, such as sending a form. Narvi already describes its blocks with schemas, so it would suit it, and `BlockForm` is the one place to add it. It is still a proposal on trial in Chrome: worth following, not building on.
+
+## 20. Credit for pictures and testimonials
+
+**Today.** An image has a name and an alternative text, and nothing on who made it. The WebP copies lose the metadata of the original, credit included. A quotation has an author and a role, with no way to say where it comes from.
+
+**Change.**
+
+- On `media`: `credit`, `creator`, `taken_on` and `license_url`, all optional. `BlockImage` cannot show a credit by itself, so `core/image` and `core/gallery` get a choice, `showCredit`, and the text comes with `Media::images()`. The markup follows Google's [image metadata](https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata).
+- On `core/quote`: an optional `source`, a link to where the words can be checked. No `Review` markup for the testimonials a business shows about itself: Google does not give stars for those.
+
+**Files.** A migration, `app/Models/Media.php`, `app/Http/Controllers/Admin/MediaController.php`, `resources/js/lib/block-image.tsx`, `blocks/core/image/`, `blocks/core/gallery/`, `blocks/core/quote/`, `docs/media.md`.
+
+**Check.** `narvi:verify`; a credit changed in the library changes on every page; an image without one prints nothing.
+
+## What we would leave out
+
+- Texts written for AI systems, or a page for each way to ask the same question: made to manipulate results, Google treats them as spam.
+- A "GEO score" or an "E-E-A-T score": neither exists, and Google gives no such number.
+- Invented authors, reviews or experiences, and dates moved to look fresh.
+- FAQ blocks added only for their markup.
+
 ## Suggested order
 
-1. Parts 1 and 7: small, and nobody has to decide anything.
+1. Parts 1, 7, 14 and 15: small, and little to decide.
 2. Parts 3 and 5, before the first site moves to Narvi.
-3. Part 2, once the status of a check is decided.
-4. Part 4: the core, then the extension point, then `modules/seo`.
-5. Parts 6, 8 and 9.
-6. Parts 10 and 11 after a talk.
+3. Part 2, once the status of a check is decided, and the first half of part 13.
+4. Part 4, then 16, 9 and 17, which share `modules/seo`.
+5. Part 12, once a block can show live data.
+6. Parts 6, 8, 18 and 20.
+7. Parts 10, 11 and 19 after a talk.
 
 ## Questions for Marco
 
@@ -249,7 +396,9 @@ If the answer is no, a site for each language still works, and only `hreflang` b
 3. May a redirect lead to nothing, as a 410, or should that be a separate table?
 4. A `warning` status for `narvi:doctor`: yes, or is the message of an `ok` enough?
 5. Is more than one language a goal of Narvi?
-6. Who does what? We can start with part 1 and part 7, one pull request each.
+6. Should an owner be able to ask that only a person publishes, also against an agent with the scope `write`?
+7. Would articles be the first case for blocks with live data, before the shop?
+8. Who does what? We can start with part 1 and part 7, one pull request each.
 
 ## For an agent that works on this
 
