@@ -1,6 +1,6 @@
 # Proposal: search engines, AI readers and content people can trust
 
-Status: **for discussion**. Nothing here is built. Written from reading the code at `f46776d`; the application was not run and no page was measured.
+Status: **for discussion**. Nothing here is built. Written from reading the code at `f46776d`; the starter site was then run on one computer, for the numbers in [part 21](#21-one-interface-for-people-and-agents). No real site was measured.
 
 Each part says what exists, what is missing, a possible change, the files it touches and how to check it. The parts are independent: each can
 be one pull request, and any of them can be refused without the others.
@@ -56,6 +56,7 @@ Twitter tags, `/sitemap.xml`, `/robots.txt`, `noindex` for a page and for the si
 | 18  | [What search engines report](#18-what-search-engines-report)                         | module          | medium | medium       |
 | 19  | [Tools for agents in the browser](#19-tools-for-agents-in-the-browser)               | module          | medium | later        |
 | 20  | [Credit for pictures and testimonials](#20-credit-for-pictures-and-testimonials)     | core            | small  | medium       |
+| 21  | [One interface for people and agents](#21-one-interface-for-people-and-agents)       | core and module | medium | high         |
 
 **Core or module.** `AGENTS.md` says that an optional feature is a module. The rule used here: what corrects something every site already has is core, and
 what a site can do without is a module, `modules/seo`. The module needs two things that `Narvi\Core\Modules\Modules` does not offer today: a way to add structured data to
@@ -86,7 +87,7 @@ of the lead image, and LCP measured before and after on the same page.
 
 **Today.** Server-side rendering is off by default, and `docs/install.md` says it clearly: without it the content is sent as JSON, and a crawler needs JavaScript. Google
 runs it. [A study by Vercel and MERJ](https://vercel.com/blog/the-rise-of-the-ai-crawler) of December 2024 found that the crawlers of OpenAI, Anthropic and Perplexity did not. For a CMS built for
-agents this matters. And when the renderer stops, pages lose their HTML and nothing says so.
+agents this matters. And when the renderer stops, pages lose their HTML and nothing says so. On the starter site, the body of the home page without JavaScript has no text and no link with rendering off, and 658 characters and 7 links with it on.
 
 **Change.** Not a second renderer, only making the state visible:
 
@@ -357,7 +358,7 @@ A block that shows them live waits for the same design as part 12. Until then, t
 
 ## 19. Tools for agents in the browser
 
-[WebMCP](https://developer.chrome.com/docs/ai/webmcp) lets a page declare what an agent in the browser can do on it, such as sending a form. Narvi already describes its blocks with schemas, so it would suit it, and `BlockForm` is the one place to add it. It is still a proposal on trial in Chrome: worth following, not building on.
+[WebMCP](https://developer.chrome.com/docs/ai/webmcp) lets a page declare what an agent in the browser can do on it, such as sending a form. Narvi already describes its blocks with schemas, so it would suit it, and `BlockForm` is the one place to add it. It is still a proposal on trial in Chrome: worth following, not building on. The interface of [part 21](#21-one-interface-for-people-and-agents) comes first, because every agent can use it today.
 
 ## 20. Credit for pictures and testimonials
 
@@ -372,8 +373,42 @@ A block that shows them live waits for the same design as part 12. Until then, t
 
 **Check.** `narvi:verify`; a credit changed in the library changes on every page; an image without one prints nothing.
 
+## 21. One interface for people and agents
+
+An agent that visits a site for somebody reads [the HTML, the accessibility tree and screenshots](https://web.dev/articles/ai-agent-site-ux). What helps it helps people too: real links and buttons, labels, a layout that does not move. So we propose **one interface for everybody**, and no second site for agents.
+
+**Today.** A very good start. Measured on the three pages of `narvi:starter`, published, in Chrome 159:
+
+| Check                                                                                                                          | Result                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Lighthouse 13.9.1, [Agentic Browsing](https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring), home and contact | both audits that apply pass: accessibility tree and layout shift |
+| axe on home, contact and 404, at 1280 and 390 pixels                                                                           | no violation                                                     |
+| Menu, headings, fields and buttons                                                                                             | found by role and name; the current page is marked               |
+| Contact form with JavaScript                                                                                                   | sent, and the confirmation is in a `status` region               |
+
+Lighthouse passes also with server-side rendering off, because it runs JavaScript: it does not replace the check of [part 2](#2-content-without-javascript).
+
+Three things were not right:
+
+1. **A message can be lost while the visitor reads that it was sent.** The form has a hidden field, `website`, and the server drops what fills it in. It is out of the accessibility tree, but an agent that works on the HTML can fill in every field, and so can a browser extension.
+2. **Without JavaScript the form works and does not say so.** With rendering on, the message is stored, and the page comes back without a confirmation. Whoever sent it may send it again.
+3. **There is no link to skip to the content.** It matters most to people who use a keyboard, on a site with a long menu.
+
+**Change.**
+
+- Store such a message as suspected spam: out of the count of unread messages, in its own list, deleted after some days. The answer stays the same for everybody, so a bot still learns nothing.
+- `MessageController::store()` also leaves the result in the session, and the first render of `BlockForm` reads it. The same way brings back the errors.
+- A first link in `Frame` to `<main id="content" tabindex="-1">`, visible on focus. Its words need the language of the site, as those in [part 7](#7-the-words-of-the-404-page).
+- Rules in `docs/blocks.md` for the blocks to come, such as search, filters, a large menu or a cart: each state that matters has an address, each result is said in the text, and nothing appears only on hover.
+- A test in a browser on the starter site, in CI: find the contact page from the menu and send the form, by role and name only, with JavaScript and without. axe already runs on each fixture, not on a whole page.
+
+**Files.** `modules/contact/src/`, `resources/js/lib/block-form.tsx`, `resources/js/blocks/frame.tsx`, `docs/blocks.md`, `.github/workflows/tests.yml`.
+
+**Check.** `ContactTest`: a message with `website` filled in is stored apart and not counted as unread. In a browser without JavaScript, a sent form shows its confirmation and a refused one its errors.
+
 ## What we would leave out
 
+- A second site, or other content, for agents.
 - Texts written for AI systems, or a page for each way to ask the same question: made to manipulate results, Google treats them as spam.
 - A "GEO score" or an "E-E-A-T score": neither exists, and Google gives no such number.
 - Invented authors, reviews or experiences, and dates moved to look fresh.
@@ -383,7 +418,7 @@ A block that shows them live waits for the same design as part 12. Until then, t
 
 1. Parts 1, 7, 14 and 15: small, and little to decide.
 2. Parts 3 and 5, before the first site moves to Narvi.
-3. Part 2, once the status of a check is decided, and the first half of part 13.
+3. Part 2, once the status of a check is decided, part 21, and the first half of part 13.
 4. Part 4, then 16, 9 and 17, which share `modules/seo`.
 5. Part 12, once a block can show live data.
 6. Parts 6, 8, 18 and 20.
@@ -398,7 +433,8 @@ A block that shows them live waits for the same design as part 12. Until then, t
 5. Is more than one language a goal of Narvi?
 6. Should an owner be able to ask that only a person publishes, also against an agent with the scope `write`?
 7. Would articles be the first case for blocks with live data, before the shop?
-8. Who does what? We can start with part 1 and part 7, one pull request each.
+8. May the contact form keep what its hidden field catches, as suspected spam, instead of dropping it?
+9. Who does what? We can start with part 1 and part 7, one pull request each.
 
 ## For an agent that works on this
 
