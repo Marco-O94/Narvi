@@ -13,6 +13,8 @@ import type { BlockNode } from '@/blocks/render';
 import { ImageDialog } from '@/components/blocks/image-input';
 import { AnchorsContext } from '@/components/blocks/link-input';
 import { usePreviewWidth } from '@/components/blocks/preview';
+import type { Order } from '@/components/blocks/field';
+import type { Props } from '@/components/blocks/schema';
 import {
     humanise,
     schemaAt,
@@ -36,8 +38,11 @@ import { Canvas } from '@/components/builder/canvas';
 import { Checks } from '@/components/builder/checks';
 import { Crumbs } from '@/components/builder/crumbs';
 import {
+    arrange,
     changedPath,
     imagePaths,
+    insideOf,
+    losesContent,
     moveTo,
     nameOf,
     place,
@@ -73,7 +78,7 @@ import { inSections, isSection } from '@/components/builder/sections';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
 import { TopBar } from '@/components/builder/top-bar';
-import { useActions } from '@/components/builder/use-actions';
+import { undoable, useActions } from '@/components/builder/use-actions';
 import { useBuilder } from '@/components/builder/use-builder';
 import type { Edit } from '@/components/builder/use-builder';
 import { useChecks } from '@/components/builder/use-checks';
@@ -225,7 +230,10 @@ export function Builder({
         onLeave.current = focusCanvas;
     });
 
-    const checks = useChecks(blocks, doc.path, root);
+    const checks = useChecks(doc, root, {
+        id: page?.id,
+        saved: builder.saved,
+    });
     const saving = useSave({
         page,
         part: sitePart,
@@ -457,6 +465,32 @@ export function Builder({
         }
     }, [doc]);
 
+    const sayLost = () =>
+        undoable('Tab removed, with what it showed', () =>
+            keys.current.step(-1),
+        );
+    const onLost = useRef(sayLost);
+
+    /** An item of a list in the settings of a block was added, removed or moved. */
+    const arrangeList = (
+        block: BlockInstance,
+        props: Props,
+        list: { name: string; order: Order },
+    ) => {
+        const edit = (blocks: BlockInstance[]) =>
+            arrange(blocks, block.id, list, props, catalogue);
+        const after = locate(edit(blocks), block.id)!.block;
+        change(`Change ${titleOf(block)}`, (doc) => ({
+            ...doc,
+            blocks: edit(doc.blocks),
+        }));
+
+        if (losesContent(block, after)) {
+            // Once the page has changed: a change takes the messages of the ones before it away.
+            queueMicrotask(sayLost);
+        }
+    };
+
     const { tools, finish } = useWriting({
         catalogue,
         elements,
@@ -464,6 +498,7 @@ export function Builder({
         latest,
         change,
         onLeave,
+        onLost,
     });
 
     const showPreview = (on: boolean) => {
@@ -519,7 +554,7 @@ export function Builder({
                 const type = typeOf(catalogue, source.type);
 
                 if (source.id === undefined) {
-                    const block = startBlock(type!);
+                    const block = startBlock(type!, catalogue);
 
                     if (isInTree) {
                         setTimeout(() => reveal(block.id), 300);
@@ -877,9 +912,28 @@ export function Builder({
 
     const isContainer =
         block && (typeOf(catalogue, block.type)?.children.length ?? 0) > 0;
-    const ofPage = Object.keys(saving.errors).filter(isOfPage);
-    const isRefused =
-        Object.keys({ ...saving.errors, ...saving.refusal }).length > 0;
+    // What a save refused, for as long as it is still so.
+    const pageErrors = {
+        ...Object.fromEntries(
+            Object.entries(saving.errors).filter(
+                ([key]) => isOfPage(key) && !checks.follows(key),
+            ),
+        ),
+        ...checks.fields,
+    };
+    const leftOf = (errors: Record<string, string>) =>
+        Object.fromEntries(
+            Object.entries(errors).filter(
+                ([key]) =>
+                    key === 'revision' ||
+                    (isOfPage(key)
+                        ? key in pageErrors
+                        : checks.violations.length > 0),
+            ),
+        );
+    const notSaved = leftOf(saving.errors);
+    const notPublished = leftOf(saving.refusal);
+    const isRefused = Object.keys({ ...notSaved, ...notPublished }).length > 0;
 
     // Its block may be gone since.
     const chosen =
@@ -897,16 +951,17 @@ export function Builder({
                 (accepts(typeOf(catalogue, holder.type), type) &&
                     !isSection(type, catalogue)))
             ? chosen
-            : spotFor(blocks, selected, type, catalogue);
+            : spotFor(blocks, selected, type, catalogue, root);
     };
 
     // The anchors of a header or a footer have the address of whichever page is open.
-    const anchors = (sitePart ? [] : walk(blocks)).flatMap(
-        ({ props: { anchor } }) =>
-            typeof anchor === 'string' && anchor !== ''
-                ? [`${doc.path}#${anchor}`]
-                : [],
-    );
+    const anchors = {
+        path: sitePart ? null : doc.path,
+        anchors: (sitePart ? [] : walk(blocks)).flatMap(
+            ({ props: { anchor } }) =>
+                typeof anchor === 'string' && anchor !== '' ? [anchor] : [],
+        ),
+    };
 
     const setDoc = (label: string, values: Partial<PageDocument>) => {
         const edit: Edit = (doc) => ({ ...doc, ...values });
@@ -938,15 +993,16 @@ export function Builder({
                             past={builder.past}
                             future={builder.future}
                             onStep={step}
-                            violations={checks.violations.length}
+                            violations={
+                                checks.violations.length +
+                                Object.keys(checks.fields).length
+                            }
                             onViolations={() => setShowsChecks(true)}
                             saveButton={saveButton}
                             checks={
                                 <Checks
                                     checks={checks}
-                                    refused={ofPage.map(
-                                        (key) => saving.errors[key],
-                                    )}
+                                    refused={Object.values(pageErrors)}
                                     catalogue={catalogue}
                                     open={showsChecks}
                                     onOpenChange={setShowsChecks}
@@ -1066,7 +1122,7 @@ export function Builder({
                                         }
                                         onAdd={(type) =>
                                             insert(
-                                                startBlock(type),
+                                                startBlock(type, catalogue),
                                                 spotOf(type.type),
                                                 `Add ${type.title}`,
                                             )
@@ -1091,11 +1147,7 @@ export function Builder({
                                             onSelect={go}
                                             onAddInside={() => {
                                                 openTab('add');
-                                                setSpot({
-                                                    parentId: block.id,
-                                                    index: block.children
-                                                        .length,
-                                                });
+                                                setSpot(insideOf(block));
                                             }}
                                             catalogue={catalogue}
                                             onMenu={(button) =>
@@ -1106,7 +1158,17 @@ export function Builder({
                                             }
                                             onDuplicate={actions.duplicate}
                                             onDelete={removeBlock}
-                                            onChange={(props) => {
+                                            onChange={(props, list) => {
+                                                if (list) {
+                                                    arrangeList(
+                                                        block,
+                                                        props,
+                                                        list,
+                                                    );
+
+                                                    return;
+                                                }
+
                                                 const path = changedPath(
                                                     block.props,
                                                     props,
@@ -1139,7 +1201,7 @@ export function Builder({
                                 {tab === 'page' && (
                                     <PageTab
                                         doc={doc}
-                                        errors={saving.errors}
+                                        errors={pageErrors}
                                         redirect={
                                             page && saving.moves
                                                 ? {
@@ -1167,10 +1229,10 @@ export function Builder({
                         >
                             {isRefused && (
                                 <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3">
-                                    <SaveErrors errors={saving.errors} />
+                                    <SaveErrors errors={notSaved} />
                                     <Refusal
                                         title="Not published"
-                                        errors={saving.refusal}
+                                        errors={notPublished}
                                     />
                                 </div>
                             )}
@@ -1278,20 +1340,24 @@ export function Builder({
                                     )
                                 }
                                 end={
-                                    <PageEnd
-                                        isEmpty={blocks.length === 0}
-                                        catalogue={catalogue}
-                                        onAdd={(block, title) =>
-                                            insert(
-                                                block,
-                                                {
-                                                    parentId: undefined,
-                                                    index: blocks.length,
-                                                },
-                                                `Add ${title}`,
-                                            )
-                                        }
-                                    />
+                                    // A header or a footer is mostly one section, and what is under it is not its own: there
+                                    // the plus at its end adds another one.
+                                    (!sitePart || blocks.length === 0) && (
+                                        <PageEnd
+                                            isEmpty={blocks.length === 0}
+                                            catalogue={catalogue}
+                                            onAdd={(block, title) =>
+                                                insert(
+                                                    block,
+                                                    {
+                                                        parentId: undefined,
+                                                        index: blocks.length,
+                                                    },
+                                                    `Add ${title}`,
+                                                )
+                                            }
+                                        />
+                                    )
                                 }
                                 footer={({ width, scale }) =>
                                     !isPreview && (

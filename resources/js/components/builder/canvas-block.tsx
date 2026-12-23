@@ -163,7 +163,7 @@ const Empty = ({ title }: { title: string }) => (
         type="button"
         data-empty-block=""
         aria-label={`Add a block in ${title}`}
-        className="flex min-h-20 w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-dashed border-current/45 font-sans text-sm/5 font-medium text-current opacity-75 outline-none hover:bg-current/6 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex min-h-20 w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-dashed border-current/45 font-sans text-base/6 text-current opacity-75 outline-none hover:bg-current/6 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
         <Plus aria-hidden="true" className="size-4" />
         Add a block

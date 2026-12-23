@@ -113,7 +113,7 @@ export function TopBar({
         <section
             aria-label="Builder"
             data-side="top"
-            className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5"
+            className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5 xl:gap-x-4"
         >
             <div className="flex min-w-0 flex-1 items-center gap-1 max-md:basis-full">
                 <Button variant="ghost" size="sm" asChild>
@@ -147,7 +147,7 @@ export function TopBar({
                     <ListTree aria-hidden="true" />
                 </Button>
                 {part ? (
-                    <div className="min-w-0 px-1.5 py-0.5 max-sm:flex-1">
+                    <div className="min-w-0 px-1.5 py-0.5 max-sm:flex-1 xl:mr-1.5 xl:ml-1">
                         <h1 className="truncate text-sm/5 font-semibold">
                             {humanise(part.name)}
                         </h1>
@@ -160,7 +160,7 @@ export function TopBar({
                         type="button"
                         title="Settings of the page"
                         onClick={onPage}
-                        className="min-w-0 rounded-md px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1"
+                        className="min-w-0 rounded-sm px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1 xl:mr-1.5 xl:ml-1"
                     >
                         <h1 className="max-w-56 truncate text-sm/5 font-semibold">
                             {title || 'New page'}

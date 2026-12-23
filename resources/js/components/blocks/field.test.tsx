@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vite-plus/test';
 import { ObjectFields } from '@/components/blocks/field';
+import { AnchorsContext } from '@/components/blocks/link-input';
 import { isBlank } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 
@@ -23,7 +25,20 @@ const submit = vi.fn(({ url }: { url: string }) => {
 
     if (url.startsWith('/admin/pages/links')) {
         return Promise.resolve({
-            data: [{ title: 'About us', path: '/about', published: false }],
+            data: [
+                {
+                    title: 'About us',
+                    path: '/about',
+                    published: false,
+                    anchors: ['team'],
+                },
+                {
+                    title: 'Prices',
+                    path: '/prices',
+                    published: true,
+                    anchors: [],
+                },
+            ],
             links: [],
             search,
         });
@@ -55,22 +70,27 @@ function edit(
     properties: Record<string, PropSchema>,
     initial: Props = {},
     required: string[] = [],
+    around = (fields: ReactNode) => fields,
 ) {
     const container = document.createElement('div');
     let current = initial;
+    let last: { name: string; order: number[] } | undefined;
 
     function Editor() {
         const [value, setValue] = useState(initial);
         current = value;
 
-        return (
+        return around(
             <ObjectFields
                 schema={{ type: 'object', properties, required }}
                 value={value}
                 path=""
                 errors={{}}
-                onChange={setValue}
-            />
+                onChange={(next, arranged) => {
+                    setValue(next);
+                    last = arranged;
+                }}
+            />,
         );
     }
 
@@ -79,6 +99,8 @@ function edit(
     return {
         container,
         value: () => current,
+        /** What the last change did to a list. */
+        arranged: () => last,
         click: (name: string) =>
             act(() =>
                 [...container.querySelectorAll('button')]
@@ -242,6 +264,71 @@ test('an item moves up and down, and the focus goes with it', () => {
     editor.container.remove();
 });
 
+test('an item is dragged by its grip, and says where each one came from', () => {
+    const editor = edit(
+        { points: { type: 'array', maxItems: 5, items: { type: 'string' } } },
+        { points: ['a', 'b', 'c'] },
+    );
+    document.body.append(editor.container);
+    const items = [
+        ...editor.container.querySelectorAll<HTMLElement>('[data-item]'),
+    ];
+    items.forEach((item, index) => {
+        item.getBoundingClientRect = () => new DOMRect(0, index * 50, 200, 40);
+    });
+    const send = (target: EventTarget, name: string, clientY = 0) =>
+        act(
+            () =>
+                void target.dispatchEvent(
+                    new PointerEvent(name, {
+                        bubbles: true,
+                        button: 0,
+                        clientY,
+                    }),
+                ),
+        );
+    const grab = () =>
+        send(
+            items[0].querySelector('[title="Drag to move"]')!,
+            'pointerdown',
+            20,
+        );
+    const points = () => (editor.value().points as string[]).join('');
+
+    grab();
+    send(window, 'pointermove', 70);
+    expect(items[0].style.translate).toBe('0px 50px');
+    expect(items[1].style.translate).toBe('0px -50px');
+    expect(items[2].style.translate).toBe('');
+    // It stays in its list.
+    send(window, 'pointermove', 900);
+    expect(items[0].style.translate).toBe('0px 108px');
+    expect(points()).toBe('abc');
+
+    act(
+        () =>
+            void window.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape' }),
+            ),
+    );
+    send(window, 'pointerup', 900);
+    expect(points()).toBe('abc');
+    expect(items.map(({ style }) => style.translate)).toEqual(['', '', '']);
+
+    grab();
+    send(window, 'pointermove', 120);
+    send(window, 'pointerup', 120);
+    expect(points()).toBe('bca');
+    expect(editor.arranged()).toEqual({ name: 'points', order: [1, 2, 0] });
+    expect(items[0].hasAttribute('data-dragged')).toBe(false);
+
+    editor.click(' Add item');
+    expect(editor.arranged()!.order).toEqual([0, 1, 2, -1]);
+    editor.click('Remove Points 2');
+    expect(editor.arranged()!.order).toEqual([0, 2, 3]);
+    editor.container.remove();
+});
+
 const image: Record<string, PropSchema> = {
     src: { type: 'string', format: 'image' },
     alt: { type: 'string' },
@@ -365,4 +452,40 @@ test('a link is typed, or is a page of the site', async () => {
             .click(),
     );
     expect(editor.value()).toEqual({ buttonHref: '/about' });
+});
+
+test('a link goes to a place on another page, and those of the open page are the ones on the screen', async () => {
+    const open = async (path: string | null, anchors: string[]) => {
+        const editor = edit(
+            { buttonHref: { type: 'string' } },
+            {},
+            [],
+            (fields) => (
+                <AnchorsContext value={{ path, anchors }}>
+                    {fields}
+                </AnchorsContext>
+            ),
+        );
+        editor.click('Button link: choose a page of this site');
+        await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+        return editor;
+    };
+    const find = (name: string) =>
+        [...document.querySelectorAll('button')].find(
+            (button) => (button.ariaLabel ?? button.textContent) === name,
+        );
+
+    const header = await open(null, []);
+    expect(find('Anchors on Prices')).toBeUndefined();
+    expect(find('/about#team')).toBeUndefined();
+    act(() => find('Anchors on About us')!.click());
+    expect(find('Anchors on About us')!.ariaExpanded).toBe('true');
+    act(() => find('/about#team')!.click());
+    expect(header.value()).toEqual({ buttonHref: '/about#team' });
+
+    const about = await open('/about', ['now']);
+    expect(find('Anchors on About us')).toBeUndefined();
+    act(() => find('/about#now')!.click());
+    expect(about.value()).toEqual({ buttonHref: '/about#now' });
 });

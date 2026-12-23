@@ -149,6 +149,8 @@ export function Canvas({
     const { elements, writing, finish } = tools;
     const [size, setSize] = useState({ room: 0, height: 0 });
     const hovered = useRef<string | null>(null);
+    /** Where the mouse is in the window, also during a drag. */
+    const mouse = useRef<{ x: number; y: number } | null>(null);
     const margin = isPreview ? 0 : MARGIN;
     const room = Math.max(0, size.room - margin * 2);
     const width =
@@ -174,7 +176,7 @@ export function Canvas({
 
     /** Put the frames and the bars where the blocks are now. They glide to another block, and hold on to one that is moved. */
     const drawnAt = useRef(0);
-    const draw = (isStill = false) => {
+    const draw = (isStill = false, hasMoved = isGliding()) => {
         const overlay = refs.overlay.current;
         const stage = refs.stage.current;
         const scroller = refs.scroller.current;
@@ -228,7 +230,8 @@ export function Canvas({
             putBar(format, formatSpot);
         }
 
-        hover(hovered.current);
+        // Another block may be under the mouse now.
+        hover(hasMoved ? under() : hovered.current);
 
         // The first press selects and the second one writes: only there the pointer says so.
         for (const text of stage.querySelectorAll('[data-text]')) {
@@ -240,9 +243,12 @@ export function Canvas({
     };
 
     const placeGaps = (overlay: HTMLElement, corner: DOMRect) => {
-        gaps.current = blocks.map(
-            ({ id }) => boxOf(elements.of(id), corner)?.top ?? -1000,
-        );
+        const boxes = blocks.map(({ id }) => boxOf(elements.of(id), corner));
+        const last = boxes.at(-1);
+        gaps.current = [
+            ...boxes.map((box) => box?.top ?? -1000),
+            ...(last ? [last.top + last.height] : []),
+        ];
         overlay
             .querySelectorAll<HTMLElement>(':scope > [data-gap]')
             .forEach((gap, index) => {
@@ -280,6 +286,18 @@ export function Canvas({
         }
     };
 
+    /** What the mouse is on now that the page has changed, without waiting for the browser to say it. */
+    const under = () => {
+        const { x, y } = mouse.current ?? { x: -1, y: -1 };
+        const target = document
+            .elementsFromPoint?.(x, y)
+            .find((element) => !element.closest('[data-overlay]'));
+
+        return refs.page.current!.contains(target ?? null)
+            ? (blockAt(target!) ?? lockedHover(target!))
+            : pointed;
+    };
+
     const hover = (what: string | null) => {
         hovered.current = what;
         const overlay = refs.overlay.current;
@@ -297,14 +315,15 @@ export function Canvas({
 
         const corner = refs.stage.current!.getBoundingClientRect();
 
-        if (what === 'header' || what === 'footer') {
-            const locked = lockedPart(refs.page.current!, what);
+        if (what === LOCKED.header || what === LOCKED.footer) {
+            const part = what === LOCKED.header ? 'header' : 'footer';
+            const locked = lockedPart(refs.page.current!, part);
             drawFrame(
                 overlay,
                 'hover',
                 (locked && boxOf([locked], corner)) ?? null,
                 time.fast,
-                what === 'header' ? 'Header, locked' : 'Footer, locked',
+                part === 'header' ? 'Header, locked' : 'Footer, locked',
             );
             partOf(overlay, 'hover').dataset.locked = '';
 
@@ -438,14 +457,22 @@ export function Canvas({
         const scroller = refs.scroller.current!;
         const page = refs.page.current!;
         let request = 0;
-        const later = () => {
+        const later = (hasMoved = false) => {
             cancelAnimationFrame(request);
             request = requestAnimationFrame(() =>
                 // The frames are at the end of the way already.
-                isMoving() ? later() : latest.current.draw(true),
+                isMoving() ? later(true) : latest.current.draw(true, hasMoved),
             );
         };
-        again.current = later;
+        const soon = () => later();
+        again.current = soon;
+        const onMouse = ({
+            pointerType,
+            clientX: x,
+            clientY: y,
+        }: globalThis.PointerEvent) => {
+            mouse.current = pointerType === 'mouse' ? { x, y } : null;
+        };
         const observer = new ResizeObserver(() => {
             // During a drag the page is as it was measured.
             if (latest.current.isDragging) {
@@ -478,14 +505,22 @@ export function Canvas({
 
         // An image that arrives, a carousel that scrolls, an answer that opens: they move blocks without a change of the page.
         const events = ['load', 'scroll', 'toggle', 'transitionend'];
-        events.forEach((name) => scroller.addEventListener(name, later, true));
+        events.forEach((name) => scroller.addEventListener(name, soon, true));
+        const onAway = () => {
+            mouse.current = null;
+        };
+        const { documentElement } = document;
+        window.addEventListener('pointermove', onMouse, { passive: true });
+        documentElement.addEventListener('pointerleave', onAway);
 
         return () => {
             cancelAnimationFrame(request);
             observer.disconnect();
             events.forEach((name) =>
-                scroller.removeEventListener(name, later, true),
+                scroller.removeEventListener(name, soon, true),
             );
+            window.removeEventListener('pointermove', onMouse);
+            documentElement.removeEventListener('pointerleave', onAway);
         };
     }, [refs, elements]);
 
@@ -495,6 +530,11 @@ export function Canvas({
                 part !== root &&
                 lockedPart(refs.page.current!, part)?.contains(target as Node),
         );
+    const lockedHover = (target: EventTarget) => {
+        const part = lockedAt(target);
+
+        return part ? LOCKED[part] : null;
+    };
 
     const onPointerDown = (event: PointerEvent) => {
         const target = event.target as Element;
@@ -615,8 +655,17 @@ export function Canvas({
     };
 
     const onPoint = (event: PointerEvent) => {
-        if (!isDragging && event.pointerType === 'mouse') {
-            pass(blockAt(event.target) ?? lockedAt(event.target) ?? null);
+        const isStill =
+            event.clientX === mouse.current?.x &&
+            event.clientY === mouse.current.y;
+
+        if (
+            !isDragging &&
+            event.pointerType === 'mouse' &&
+            // A block on its way passes under a mouse that nobody moves.
+            !(isMoving() && isStill)
+        ) {
+            pass(blockAt(event.target) ?? lockedHover(event.target));
         }
     };
 
@@ -819,6 +868,7 @@ export function Canvas({
                         >
                             <Gaps
                                 names={blocks.map(({ type }) => titleOf(type))}
+                                hasLast={root !== 'page' && blocks.length > 0}
                                 onAdd={(index, button) =>
                                     onAdd(index, button.getBoundingClientRect())
                                 }
@@ -854,7 +904,7 @@ export function Canvas({
 
 /** Between the header and the footer that are changed: they go around every page, so none is shown. */
 const AnyPage = () => (
-    <div className="grid h-full min-h-80 place-items-center px-5 text-center text-sm/6 text-muted-foreground">
+    <div className="grid h-full min-h-80 place-items-center border-t border-dashed px-5 text-center text-sm/6 text-muted-foreground">
         The content of each page goes here.
     </div>
 );
@@ -925,6 +975,9 @@ function textBeside(target: Element, id: string): HTMLElement | null {
 }
 
 /** The header or the footer that Frame draws around <main>, and not one that a block has. */
+/** What the mouse is on when it is a locked part: no block has such an id, and one may well be called "header". */
+const LOCKED = { header: ' header', footer: ' footer' } as const;
+
 const lockedPart = (page: HTMLElement, part: 'header' | 'footer') =>
     page.querySelector(
         part === 'header' ? 'header:has(+ main)' : 'main + footer',

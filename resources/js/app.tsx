@@ -9,10 +9,13 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { keepDataFresh } from '@/lib/fresh-data';
 import { showHttpErrors } from '@/lib/http-errors';
+import { watchTravel } from '@/lib/travel';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
+
+watchTravel();
 
 void createInertiaApp({
     resolve: async (name, page) => {

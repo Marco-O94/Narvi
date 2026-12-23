@@ -1,4 +1,4 @@
-import { FileText, Hash } from 'lucide-react';
+import { ChevronDown, FileText, Hash } from 'lucide-react';
 import { createContext, useContext, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Library } from '@/components/blocks/library';
@@ -14,10 +14,18 @@ import { Input } from '@/components/ui/input';
 import { links } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 
-/** The addresses of the anchors on the page that is open, such as "/about#team". */
-export const AnchorsContext = createContext<string[]>([]);
+/** The page that is open and the anchors on it now, saved or not. The header and the footer have no page. */
+export const AnchorsContext = createContext<{
+    path: string | null;
+    anchors: string[];
+}>({ path: null, anchors: [] });
 
-type LinkedPage = { title: string; path: string; published: boolean };
+type LinkedPage = {
+    title: string;
+    path: string;
+    published: boolean;
+    anchors: string[];
+};
 
 /** The address of a link: typed, or a page of this site. */
 export function LinkInput({
@@ -56,7 +64,7 @@ export function LinkInput({
     );
 }
 
-/** Asks for a page of this site, or for an anchor of the one that is open. */
+/** Asks for a page of this site, or for an anchor on one. */
 export function LinkDialog({
     trigger,
     onPick,
@@ -70,7 +78,7 @@ export function LinkDialog({
     onCloseAutoFocus?: (event: Event) => void;
 }) {
     const [open, setOpen] = useState(false);
-    const anchors = useContext(AnchorsContext);
+    const here = useContext(AnchorsContext);
     const pick = (address: string) => {
         onPick(address);
         setOpen(false);
@@ -107,37 +115,111 @@ export function LinkDialog({
                 >
                     {({ data }) => (
                         <ul className="-mx-2 max-h-[40svh] overflow-auto p-1">
-                            {data.map(({ title, path, published }) => (
-                                <Target key={path} onClick={() => pick(path)}>
-                                    <FileText aria-hidden="true" />
-                                    <span className="truncate">{title}</span>
-                                    <span className="truncate font-normal text-muted-foreground">
-                                        {path}
-                                        {!published && ', draft'}
-                                    </span>
-                                </Target>
+                            {data.map((page) => (
+                                <PageTarget
+                                    key={page.path}
+                                    page={page}
+                                    // Those of the open page are below, as they are now.
+                                    anchors={
+                                        page.path === here.path
+                                            ? []
+                                            : page.anchors
+                                    }
+                                    onPick={pick}
+                                />
                             ))}
                         </ul>
                     )}
                 </Library>
-                {anchors.length > 0 && (
+                {here.anchors.length > 0 && (
                     <section className="space-y-2 border-t pt-4">
                         <h3 className="text-sm/5 font-medium">On this page</h3>
                         <ul className="-mx-2 max-h-[20svh] overflow-auto p-1">
-                            {anchors.map((address) => (
-                                <Target
-                                    key={address}
-                                    onClick={() => pick(address)}
-                                >
-                                    <Hash aria-hidden="true" />
-                                    <span className="truncate">{address}</span>
-                                </Target>
+                            {here.anchors.map((anchor) => (
+                                <Anchor
+                                    key={anchor}
+                                    address={`${here.path}#${anchor}`}
+                                    onPick={pick}
+                                />
                             ))}
                         </ul>
                     </section>
                 )}
             </DialogContent>
         </Dialog>
+    );
+}
+
+const Anchor = ({
+    address,
+    onPick,
+}: {
+    address: string;
+    onPick: (address: string) => void;
+}) => (
+    <li>
+        <Target onClick={() => onPick(address)}>
+            <Hash aria-hidden="true" />
+            <span className="truncate">{address}</span>
+        </Target>
+    </li>
+);
+
+/** A page, and under it the places on it that a link can lead to. */
+function PageTarget({
+    page: { title, path, published },
+    anchors,
+    onPick,
+}: {
+    page: LinkedPage;
+    anchors: string[];
+    onPick: (address: string) => void;
+}) {
+    const [isOpen, setOpen] = useState(false);
+
+    return (
+        <li>
+            <div className="flex items-center gap-1">
+                <Target onClick={() => onPick(path)}>
+                    <FileText aria-hidden="true" />
+                    <span className="truncate">{title}</span>
+                    <span className="truncate font-normal text-muted-foreground">
+                        {path}
+                        {!published && ', draft'}
+                    </span>
+                </Target>
+                {anchors.length > 0 && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={isOpen}
+                        aria-label={`Anchors on ${title}`}
+                        title={`Anchors on ${title}`}
+                        className="group shrink-0 text-muted-foreground"
+                        onClick={() => setOpen(!isOpen)}
+                    >
+                        <Hash aria-hidden="true" />
+                        {anchors.length}
+                        <ChevronDown
+                            aria-hidden="true"
+                            className="transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none"
+                        />
+                    </Button>
+                )}
+            </div>
+            {isOpen && (
+                <ul className="pl-6">
+                    {anchors.map((anchor) => (
+                        <Anchor
+                            key={anchor}
+                            address={`${path}#${anchor}`}
+                            onPick={onPick}
+                        />
+                    ))}
+                </ul>
+            )}
+        </li>
     );
 }
 
@@ -148,13 +230,11 @@ const Target = ({
     onClick: () => void;
     children: ReactNode;
 }) => (
-    <li>
-        <button
-            type="button"
-            onClick={onClick}
-            className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
-        >
-            {children}
-        </button>
-    </li>
+    <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+    >
+        {children}
+    </button>
 );

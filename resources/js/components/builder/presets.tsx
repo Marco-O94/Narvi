@@ -148,7 +148,9 @@ export function AddSection({
                         <DropdownMenuItem
                             key={type.type}
                             className={look}
-                            onSelect={() => onAdd(startBlock(type), type.title)}
+                            onSelect={() =>
+                                onAdd(startBlock(type, catalogue), type.title)
+                            }
                         >
                             <Thumb type={type.type} />
                             {type.title}

@@ -211,15 +211,15 @@ What they cannot do yet:
 
 ## Blocks with behaviour
 
-| Block            | What it does                                                                                                                      |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `core/tabs`      | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost |
-| `core/carousel`  | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                           |
-| `core/gallery`   | Up to 24 images in equal columns, which can open larger in a window                                                               |
-| `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                 |
-| `core/map`       | An address, and a map of the place once the visitor asks for it                                                                   |
-| `core/countdown` | The time left until a date, and a sentence after it                                                                               |
-| `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                          |
+| Block            | What it does                                                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core/tabs`      | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost. They are matched by position alone: move or remove a child with its label |
+| `core/carousel`  | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                                                                                                      |
+| `core/gallery`   | Up to 24 images in equal columns, which can open larger in a window                                                                                                                                          |
+| `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                                                                                            |
+| `core/map`       | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
+| `core/countdown` | The time left until a date, and a sentence after it                                                                                                                                                          |
+| `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
 - What is hidden, in a closed tab or in a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
 - The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.

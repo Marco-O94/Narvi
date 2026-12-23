@@ -142,6 +142,28 @@ class PagesTest extends TestCase
         $this->postJson(route('admin.pages.check'), [])->assertOk()->assertJsonCount(1, 'violations');
     }
 
+    public function test_the_check_says_why_a_save_would_refuse_what_is_written_about_a_page(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['path' => '/about']);
+        Page::factory()->create(['path' => '/taken']);
+        $check = fn (array $sent) => $this->postJson(route('admin.pages.check'), ['blocks' => [], ...$sent])->assertOk();
+
+        $check([])->assertJsonMissingPath('fields');
+        $this->assertSame('{}', json_encode(json_decode((string) $check(['id' => $page->id, 'fields' => ['title' => 'About', 'path' => '/about', 'description' => '', 'share_image' => '']])->getContent())->fields));
+
+        // The same words as a save, and only about what was sent.
+        foreach ([['path' => 'About us'], ['path' => '/taken'], ['path' => '/login'], ['title' => ' '], ['share_image' => '/none.png']] as $fields) {
+            $refused = $this->putJson(route('admin.pages.update', $page), ['title' => 'About', 'path' => '/about', 'blocks' => [], 'revision' => 1, ...$fields])
+                ->assertUnprocessable();
+            $check(['id' => $page->id, 'fields' => $fields])
+                ->assertJsonPath('fields', array_map(fn (array $messages): string => $messages[0], $refused->json('errors')));
+        }
+
+        $check(['fields' => ['path' => '/about']])->assertJsonCount(1, 'fields');
+        $check(['id' => 'x', 'fields' => ['path' => ['a']]])->assertJsonCount(1, 'fields');
+    }
+
     public function test_a_page_is_published_and_unpublished(): void
     {
         $this->actingAs(User::factory()->create());
@@ -259,12 +281,23 @@ class PagesTest extends TestCase
         $this->getJson(route('admin.pages.links'))->assertUnauthorized();
 
         $this->actingAs(User::factory()->create());
-        Page::factory()->create(['title' => 'About us', 'path' => '/about', 'published_at' => null]);
+        // An unfinished draft: a list where a box takes a text, a box without an anchor, and one anchor twice.
+        Page::factory()->create(['title' => 'About us', 'path' => '/about', 'published_at' => null, 'blocks' => [
+            self::node('a', 'core/section', children: [
+                self::node('b', 'core/box', ['anchor' => 'team'], [self::node('c', 'core/box', ['anchor' => 'jobs'])]),
+                self::node('d', 'core/box', ['anchor' => 'team']),
+                self::node('e', 'core/box', ['anchor' => '']),
+                self::node('f', 'core/box', ['anchor' => ['no']]),
+                self::node('g', 'core/box'),
+            ]),
+        ]]);
         Page::factory()->create(['title' => 'Prices', 'path' => '/prices', 'published_at' => now()]);
 
-        $this->getJson(route('admin.pages.links'))->assertJsonPath('data.*.path', ['/about', '/prices']);
+        $this->getJson(route('admin.pages.links'))
+            ->assertJsonPath('data.*.path', ['/about', '/prices'])
+            ->assertJsonPath('data.0.anchors', ['team', 'jobs']);
         $this->getJson(route('admin.pages.links', ['search' => 'price']))
-            ->assertJsonPath('data', [['title' => 'Prices', 'path' => '/prices', 'published' => true]]);
+            ->assertJsonPath('data', [['title' => 'Prices', 'path' => '/prices', 'published' => true, 'anchors' => []]]);
     }
 
     public function test_what_the_panel_asks_for_in_the_background_does_not_take_what_a_save_left_for_the_next_screen(): void

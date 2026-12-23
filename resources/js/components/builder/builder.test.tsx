@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { Builder } from '@/components/builder/builder';
 import { placeAt } from '@/components/builder/point-menu';
+import { settle as settleMotion } from '@/components/builder/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { BlockText } from '@/lib/block-text';
 
@@ -29,7 +30,11 @@ const drawn = vi.hoisted(() => ({
     sent: [] as object[],
     visited: [] as string[],
     /** What the server finds in the blocks, and why it does not save them. */
-    found: null as { violations: object[]; warnings: object[] } | null,
+    found: null as {
+        violations: object[];
+        warnings: object[];
+        fields?: Record<string, string>;
+    } | null,
     asked: null as unknown,
     refused: null as Record<string, string> | null,
 }));
@@ -62,6 +67,23 @@ vi.mock('@/blocks/components', () => ({
                     </li>
                 ))}
             </ul>
+        ),
+        'core/tabs': ({
+            labels,
+            children,
+        }: {
+            labels: string[];
+            children?: ReactNode;
+        }) => (
+            <div>
+                {labels.map((label, index) => (
+                    // eslint-disable-next-line react/no-array-index-key
+                    <b key={index}>
+                        <BlockText at={`labels/${index}`} value={label} />
+                    </b>
+                ))}
+                {children}
+            </div>
         ),
         'core/button': ({ label }: { label: string }) => (
             <a href="/away">
@@ -147,6 +169,21 @@ const catalogue = [
                     type: 'array',
                     items: { type: 'string' },
                     maxItems: 9,
+                },
+            },
+        },
+    }),
+    type('stack', { children: ['*'] }),
+    type('tabs', {
+        children: ['*'],
+        props: {
+            type: 'object',
+            required: ['labels'],
+            properties: {
+                labels: {
+                    type: 'array',
+                    items: { type: 'string', title: 'Label', maxLength: 40 },
+                    maxItems: 8,
                 },
             },
         },
@@ -398,6 +435,93 @@ test('Enter in a list adds an item, and in an empty one ends it', () => {
     key('Enter');
     expect(host()).toBeNull();
     expect(stored()[0].children[0].props.items).toEqual(['one', 'two']);
+});
+
+test('a tab that is removed takes its content with it, and the message brings both back', async () => {
+    open([
+        block('s', 'section', {}, [
+            block('t', 'tabs', { labels: ['One', 'Two'] }, [
+                block('a', 'text', { text: 'first' }),
+                block('b', 'text', { text: 'second' }),
+            ]),
+        ]),
+    ]);
+    const tabs = () => stored()[0].children[0];
+    const inside = () => tabs().children.map(({ id }) => id);
+
+    click(on('t'));
+    click(button('Move Label 1 down'));
+    expect(inside()).toEqual(['b', 'a']);
+    click(button('Remove Label 1'));
+    await settle();
+    expect(inside()).toEqual(['a']);
+    const { title, action } = toast.getToasts().at(-1) as unknown as {
+        title: string;
+        action: { onClick: () => void };
+    };
+    expect(title).toBe('Tab removed, with what it showed');
+    act(() => action.onClick());
+    expect(inside()).toEqual(['b', 'a']);
+
+    // The same when a label is emptied on the page.
+    click(on('t', '[data-text="labels/1"]'));
+    write('');
+    key('Enter');
+    expect(tabs().props.labels).toEqual(['Two']);
+    expect(inside()).toEqual(['b']);
+});
+
+test('a grip pressed while a label is empty ends the writing first, and labels and contents stay together', () => {
+    open([
+        block('s', 'section', {}, [
+            block('t', 'tabs', { labels: ['One', 'Two', 'Three'] }, [
+                block('a', 'text', { text: 'first' }),
+                block('b', 'text', { text: 'second' }),
+                block('c', 'text', { text: 'third' }),
+            ]),
+        ]),
+    ]);
+    const boxes = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+            const index = [
+                ...container.querySelectorAll('[data-item]'),
+            ].indexOf(this);
+
+            return new DOMRect(0, Math.max(index, 0) * 50, 200, 40);
+        });
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const dragLast = () => {
+        const grip = [
+            ...container.querySelectorAll('[data-item] [title="Drag to move"]'),
+        ].at(-1)!;
+        press(grip, 'pointerdown', { x: 0, y: 120 });
+        press(document.body, 'pointermove', { x: 0, y: 5 });
+        press(document.body, 'pointerup', { x: 0, y: 5 });
+    };
+    const tabs = () => {
+        const { props, children } = stored()[0].children[0];
+
+        return [props.labels, children.map(({ id }) => id)];
+    };
+
+    click(on('t'));
+    click(on('t', '[data-text="labels/0"]'));
+    write('');
+    // The emptied one goes, and what was pressed is not where it was: nothing is dragged.
+    dragLast();
+    expect(tabs()).toEqual([
+        ['Two', 'Three'],
+        ['b', 'c'],
+    ]);
+
+    dragLast();
+    expect(tabs()).toEqual([
+        ['Three', 'Two'],
+        ['c', 'b'],
+    ]);
+    focused.mockRestore();
+    boxes.mockRestore();
 });
 
 test('an optional text that is left empty is taken out, and a required one stays', () => {
@@ -906,6 +1030,111 @@ test('a block of the footer moves out of its section, which stays, and says wher
             revision: 7,
         },
     ]);
+});
+
+test('the header has no band under it, and what is added goes into its section', () => {
+    openPart('header', [
+        block('s', 'section', {}, [block('a', 'text', { text: 'one' })]),
+    ]);
+    const saved = () => {
+        click(button('Save and publish'));
+
+        return (drawn.sent.at(-1) as { header: BlockInstance[] }).header;
+    };
+
+    expect(container.querySelector('[data-page-end]')).toBeNull();
+    click(button('Add list'));
+    expect(saved()[0].children.map(({ type }) => type)).toEqual([
+        'core/text',
+        'core/list',
+    ]);
+
+    // Between the sections it gets its own, as on a page.
+    click(button('Add a section after section'));
+    click(button('Or choose from all blocks'));
+    click(button('Add list'));
+    expect(
+        saved().map(({ type, children }) => [type, children.length]),
+    ).toEqual([
+        ['core/section', 2],
+        ['core/section', 1],
+    ]);
+});
+
+test('Checks follows the path of the page while it is typed', async () => {
+    const checked = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    const type = (value: string) =>
+        act(() => {
+            const field = document.querySelector<HTMLInputElement>('#path')!;
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                'value',
+            )!.set!.call(field, value);
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    drawn.found = { violations: [], warnings: [], fields: {} };
+    open(two());
+    click(button('Page'));
+
+    drawn.found.fields = { path: 'Not a path.' };
+    type('a b');
+    await checked();
+    expect(drawn.asked).toMatchObject({
+        id: 1,
+        fields: { title: 'A page', path: 'a b' },
+    });
+    expect(document.querySelector('#path-error')?.textContent).toBe(
+        'Not a path.',
+    );
+    // A page that cannot be saved cannot be published.
+    click(button('Publish'));
+    expect(drawn.sent).toEqual([]);
+    expect(document.body.textContent).toContain('To fix before saving');
+    key('Escape');
+
+    drawn.found = { violations: [], warnings: [], fields: {} };
+    type('/b');
+    await checked();
+    expect(document.querySelector('#path-error')).toBeNull();
+});
+
+test('after a change the outline is on what is under the pointer now', () => {
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: 'one' }),
+            block('l', 'list', { items: ['two'] }),
+        ]),
+    ]);
+    const boxes = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, 0, 100, 50));
+    const outlined = () =>
+        container.querySelector('[data-part=hover] [data-part=tag]')
+            ?.textContent;
+    act(
+        () =>
+            void window.dispatchEvent(
+                new PointerEvent('pointermove', {
+                    pointerType: 'mouse',
+                    clientX: 5,
+                    clientY: 5,
+                }),
+            ),
+    );
+    press(on('a'), 'pointerover', { x: 5, y: 5 });
+    expect(outlined()).toBe('text');
+
+    // The text moves away, and the list comes to where the mouse is.
+    Element.prototype.animate = () => ({ cancel: () => {} }) as Animation;
+    document.elementsFromPoint = () => [on('l')];
+    click(on('a'));
+    key('ArrowDown', alt);
+    expect(outlined()).toBe('list');
+    settleMotion();
+    Reflect.deleteProperty(Element.prototype, 'animate');
+    Reflect.deleteProperty(document, 'elementsFromPoint');
+    boxes.mockRestore();
 });
 
 test('before the header is saved the builder says that visitors see it at once', () => {

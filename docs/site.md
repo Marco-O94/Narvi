@@ -163,7 +163,10 @@ The header and the footer are built like a page: the same library, drag, writing
 
 - **There is no draft.** The button says **Save and publish**: visitors see the change at once, on every page. While something is left to fix it opens Checks and saves nothing, and the server refuses the same.
 - A save sends one list and the revision, such as `{"header": [], "revision": 7}` to `PUT /admin/site/header`, and stores it as `save_site` does when it gets only that list. Nothing else changes, and a violation is keyed by the list and the path, such as `header/0/children/0/props/links`.
-- A block outside a section stays there: only [a page](pages.md#blocks-outside-a-section) gets one around it.
+- A block outside a section stays there: only [a page](pages.md#blocks-outside-a-section) gets one around it. A block that is clicked in the library with nothing selected goes at the end of the last section, or of the
+  `core/stack` that is all this section holds. When the list is empty, or a new block is put or dropped between two sections, it gets a section of its own.
+  A block that is moved out of its section stands without one.
+- The way to a second section is the plus that shows at the end of the last one, the Section of the library and the menu of a block. The space under the header is of the page.
 - There is no Page tab: path, layout, publishing and search are of a page.
 - The other one of the two is shown and locked, and a click leads to its builder. Between them is a note in the place of the page.
 - **History** is that of the site. Restoring a state brings back all the settings, not only this list.

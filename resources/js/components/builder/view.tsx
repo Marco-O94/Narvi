@@ -42,7 +42,7 @@ export function ViewMenu({
             <DropdownMenuTrigger
                 title="Zoom and motion"
                 data-slide="end"
-                className="shrink-0 rounded-md px-1.5 py-1 text-muted-foreground tabular-nums transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="shrink-0 rounded-sm px-1.5 py-1 text-muted-foreground tabular-nums transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 {Math.round(width)} px, shown at {Math.round(scale * 100)}%
             </DropdownMenuTrigger>

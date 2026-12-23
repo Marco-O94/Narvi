@@ -5,6 +5,7 @@ import {
     schemaType,
     firstText,
 } from '@/components/blocks/schema';
+import type { Order } from '@/components/blocks/field';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import {
     accepts,
@@ -15,6 +16,7 @@ import {
     replace,
     trail,
     typeOf,
+    walk,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
 import { onRoot } from '@/components/builder/root';
@@ -42,8 +44,11 @@ const starts: Record<string, Props> = {
     'core/video': { provider: 'youtube' },
 };
 
-/** A new block with something to write in: a list that needs items starts with empty ones. */
-export function startBlock(type: BlockType): BlockInstance {
+/** A new block with something to write in: a list that needs items starts with empty ones, and each tab with an empty content. */
+export function startBlock(
+    type: BlockType,
+    catalogue: BlockType[],
+): BlockInstance {
     const block = newBlock(type);
     const lists = Object.entries(type.props.properties ?? {}).filter(
         ([name, schema]) =>
@@ -52,7 +57,7 @@ export function startBlock(type: BlockType): BlockInstance {
             (block.props[name] as unknown[]).length === 0,
     );
 
-    return {
+    const start = {
         ...block,
         props: {
             ...block.props,
@@ -67,7 +72,80 @@ export function startBlock(type: BlockType): BlockInstance {
             ),
         },
     };
+
+    return arranged(
+        start,
+        'labels',
+        (start.props.labels as unknown[] | undefined)?.map((_, at) => at) ?? [],
+        catalogue,
+    );
 }
+
+/**
+ * The content of a tab is the child at the position of its label, so the children follow what happens to the labels. The last
+ * label also shows the children left over: they are its content too, in a stack once it is not the last one.
+ */
+export function arranged(
+    block: BlockInstance,
+    name: string,
+    order: Order,
+    catalogue: BlockType[],
+): BlockInstance {
+    const labels = block.props.labels;
+
+    if (
+        block.type !== 'core/tabs' ||
+        name !== 'labels' ||
+        !Array.isArray(labels) ||
+        labels.length === 0
+    ) {
+        return block;
+    }
+
+    const stack = typeOf(catalogue, 'core/stack');
+    const contentOf = (at: number) =>
+        block.children.slice(at, at === labels.length - 1 ? undefined : at + 1);
+
+    return {
+        ...block,
+        children: order.flatMap((from, at) => {
+            const content = from < 0 ? [] : contentOf(from);
+            const isAsItWas =
+                content.length === 1 ||
+                (content.length > 1 && at === order.length - 1);
+
+            return isAsItWas || !stack
+                ? content
+                : [{ ...newBlock(stack), children: content }];
+        }),
+    };
+}
+
+/** Change the props of a block of which an item of a list was added, removed or moved, and what goes with that item. */
+export const arrange = (
+    blocks: BlockInstance[],
+    id: string,
+    { name, order }: { name: string; order: Order },
+    props: Props,
+    catalogue: BlockType[],
+) => {
+    const found = locate(blocks, id)?.block;
+
+    return found
+        ? replace(blocks, {
+              ...arranged(found, name, order, catalogue),
+              props,
+          })
+        : blocks;
+};
+
+/** Whether a tab that goes takes something with it that nobody sees go. */
+export const losesContent = (before: BlockInstance, after: BlockInstance) => {
+    const inside = (block: BlockInstance) =>
+        walk(block.children).filter(({ type }) => type !== 'core/stack').length;
+
+    return inside(after) < inside(before);
+};
 
 /** The name of a block in the messages of the builder: what it says, or else what it is. */
 export function nameOf(block: BlockInstance, catalogue: BlockType[]): string {
@@ -119,14 +197,29 @@ export const labelOf = (path: string) =>
 /** A position among the blocks. Without a parent it is the page itself, or the header or the footer. */
 export type Spot = { parentId: string | undefined; index: number };
 
-/** Put a new block on the page. */
+/**
+ * Put a new block on the page. Between sections, or in an empty list, it gets one also in a header or a footer: without it the
+ * block would touch the edges.
+ */
 export const place = (
     blocks: BlockInstance[],
     block: BlockInstance,
     { parentId, index }: Spot,
     catalogue: BlockType[],
     root: Root = 'page',
-) => inSections(insertAt(blocks, parentId, index, block), catalogue, root);
+) => {
+    const [placed] =
+        parentId === undefined &&
+        blocks.every(({ type }) => isSection(type, catalogue))
+            ? inSections([block], catalogue)
+            : [block];
+
+    return inSections(
+        insertAt(blocks, parentId, index, placed),
+        catalogue,
+        root,
+    );
+};
 
 /**
  * Give a block another place. The index counts the blocks of the new parent as they are now, with the one that moves. The same
@@ -246,18 +339,62 @@ export function positionOf(
     return `${title(block.type)}, ${index + 1} of ${siblings.length} ${parent ? `in ${title(parent.type)}` : onRoot(root)}`;
 }
 
-/** Where a click in the library puts a block: inside the selected container, after another block, or at the end of the page. */
+/**
+ * Where a block goes while nothing is selected. A page gives it a section of its own, under the last one. A header or a footer is
+ * mostly one section, and gives none: there it goes at the end of the last block that takes it, or of the stack that is all it holds.
+ */
+export function endFor(
+    blocks: BlockInstance[],
+    type: string,
+    catalogue: BlockType[],
+    root: Root,
+): Spot {
+    const takes = (holder: BlockInstance) =>
+        accepts(typeOf(catalogue, holder.type), type);
+    let last =
+        root === 'page' || isSection(type, catalogue)
+            ? undefined
+            : blocks.findLast(takes);
+
+    while (
+        last?.children.length === 1 &&
+        last.children[0].type === 'core/stack' &&
+        takes(last.children[0])
+    ) {
+        [last] = last.children;
+    }
+
+    return {
+        parentId: last?.id,
+        index: (last?.children ?? blocks).length,
+    };
+}
+
+/** The end of a container. Of tabs it is the first one that is still empty: at the end the last label would show the block. */
+export function insideOf(block: BlockInstance): Spot {
+    const empty =
+        block.type === 'core/tabs' &&
+        block.children.find(
+            ({ type, children }) =>
+                type === 'core/stack' && children.length === 0,
+        );
+    const holder = empty || block;
+
+    return { parentId: holder.id, index: holder.children.length };
+}
+
+/** Where a click in the library puts a block: inside the selected container, after another block, or at the end. */
 export function spotFor(
     blocks: BlockInstance[],
     selected: string | null,
     type: string,
     catalogue: BlockType[],
+    root: Root = 'page',
 ): Spot {
     const chain = selected === null ? [] : trail(blocks, selected);
-    const end = { parentId: undefined, index: blocks.length };
 
     if (chain.length === 0) {
-        return end;
+        return endFor(blocks, type, catalogue, root);
     }
 
     // A section goes after the section of the selection, and not in the middle of it.
@@ -266,12 +403,12 @@ export function spotFor(
             if (accepts(typeOf(catalogue, holder.type), type)) {
                 const next = chain[chain.indexOf(holder) + 1];
 
-                return {
-                    parentId: holder.id,
-                    index: next
-                        ? holder.children.indexOf(next) + 1
-                        : holder.children.length,
-                };
+                return next
+                    ? {
+                          parentId: holder.id,
+                          index: holder.children.indexOf(next) + 1,
+                      }
+                    : insideOf(holder);
             }
         }
     }
