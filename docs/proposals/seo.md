@@ -349,10 +349,10 @@ A block that shows them live waits for the same design as part 12. Until then, t
 
 **Today.** Whoever writes, person or agent, does not see what happens to a page after it is published.
 
-**Change.** Two separate things in the module, both off until configured:
+**Change.** Two separate things, both off until configured, in the section that [the proposal on measurement](measurement.md#4-the-section-integrations) describes:
 
 - **Search Console**, read-only: clicks, impressions and queries of each page. Since December 2026 [its API also has the data of Google's AI features](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms), by page and not by query. A tool, `seo_page_performance`, lets the agent work on pages that people look for, instead of guessing. The credentials are encrypted, and the numbers come from a daily job, never from a public request.
-- **[IndexNow](https://www.indexnow.org/documentation)**: tells Bing and others when a page is published, changed or removed, from the queue. Google does not take part. Not for a draft, a page with `noindex` or a site with `discourage_search`.
+- **[IndexNow](https://www.indexnow.org/documentation)**: tells Bing and others when a page is published, changed or removed. The scheduler sends it, since Narvi needs no queue worker. Google does not take part. Not for a draft, a page with `noindex` or a site with `discourage_search`.
 
 **Check.** With fake HTTP: an error of either service never stops a page from being saved or shown.
 
