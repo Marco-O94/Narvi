@@ -7,7 +7,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
-use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -255,34 +254,6 @@ class PagesTest extends TestCase
         ];
     }
 
-    public function test_the_preview_expands_composites_without_storing_anything(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $installed = $this->app->make(BlockRegistry::class)->blocks;
-        $this->app->instance(BlockRegistry::class, new BlockRegistry([...$installed, 'site/title' => new BlockDefinition(
-            type: 'site/title',
-            version: 1,
-            kind: 'composite',
-            title: 'Title',
-            description: 'The title of a page.',
-            props: json_decode('{"type": "object", "additionalProperties": false, "properties": {"text": {"type": "string"}}}'),
-            children: [],
-            fixtures: [],
-            tree: json_decode('{"type": "core/heading", "version": 1, "props": {"text": {"$bind": "text"}, "level": 1}, "children": []}'),
-            directory: '',
-        )]));
-
-        $this->postJson(route('admin.pages.preview'), ['blocks' => [
-            self::node('a', 'core/section', children: [self::node('b', 'site/title', ['text' => 'Team'])]),
-        ]])->assertOk()->assertExactJson(['blocks' => [[
-            'type' => 'core/section',
-            'props' => [],
-            'children' => [['type' => 'core/heading', 'props' => ['text' => 'Team', 'level' => 1], 'children' => []]],
-        ]]]);
-
-        $this->assertDatabaseEmpty('pages');
-    }
-
     public function test_the_link_picker_finds_the_pages_of_the_site(): void
     {
         $this->getJson(route('admin.pages.links'))->assertUnauthorized();
@@ -299,7 +270,7 @@ class PagesTest extends TestCase
     public function test_what_the_panel_asks_for_in_the_background_does_not_take_what_a_save_left_for_the_next_screen(): void
     {
         config(['session.driver' => 'database']);
-        $this->actingAs(User::factory()->create())->withCredentials();
+        $this->actingAs(User::factory()->admin()->create())->withCredentials();
         $page = Page::factory()->create();
 
         $refused = $this->put(route('admin.pages.update', $page), ['title' => 'A', 'path' => '/a', 'blocks' => 'none', 'revision' => 1])->assertRedirect();
@@ -308,9 +279,8 @@ class PagesTest extends TestCase
         DB::table('sessions')->where('id', $id)->update(['last_activity' => $before = now()->subHour()->getTimestamp()]);
         $payload = DB::table('sessions')->where('id', $id)->value('payload');
 
-        $this->postJson(route('admin.pages.preview'), ['blocks' => []])->assertOk();
-        $this->postJson(route('admin.pages.preview'), ['blocks' => 'none'])->assertUnprocessable();
         $this->postJson(route('admin.pages.check'), ['blocks' => []])->assertOk();
+        $this->postJson(route('admin.site.theme'))->assertUnprocessable();
         $this->getJson(route('admin.media.library'))->assertOk();
         $this->getJson(route('admin.pages.links'))->assertOk();
         // A link of the menu under the pointer.
@@ -334,15 +304,6 @@ class PagesTest extends TestCase
         $this->assertSame(route('authentication.edit'), json_decode((string) base64_decode((string) $payload), true)['url']['intended'] ?? null);
     }
 
-    public function test_the_preview_returns_the_violations_of_invalid_blocks(): void
-    {
-        $this->actingAs(User::factory()->create());
-
-        $this->postJson(route('admin.pages.preview'), ['blocks' => [self::node('a', 'core/heading', ['text' => 'Hello', 'level' => 9])]])
-            ->assertUnprocessable()
-            ->assertOnlyJsonValidationErrors(['blocks/0/props/level' => 'enum']);
-    }
-
     private function assertNoRouteAnswers(string $redirect): void
     {
         $page = Page::factory()->draft()->create(['path' => '/about', 'title' => 'Before']);
@@ -354,7 +315,7 @@ class PagesTest extends TestCase
         $this->put(route('admin.pages.update', $page), self::page())->assertRedirect($redirect);
         $this->put(route('admin.pages.publish', $page))->assertRedirect($redirect);
         $this->delete(route('admin.pages.unpublish', $page))->assertRedirect($redirect);
-        $this->post(route('admin.pages.preview'), ['blocks' => []])->assertRedirect($redirect);
+        $this->post(route('admin.pages.check'), ['blocks' => []])->assertRedirect($redirect);
         $this->post(route('admin.pages.restore', [$page, 1]))->assertRedirect($redirect);
         $this->delete(route('admin.pages.destroy', $page))->assertRedirect($redirect);
 

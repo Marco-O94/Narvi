@@ -150,11 +150,24 @@ A header:
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
-  History. The first five are one form with one **Save**, whichever of them is open. Header and Footer use the same block editor
-  and preview as a page. The errors of a refused save are keyed by the list and the path, such as
-  `header/0/children/0/props/links` or `theme/band/light`, and the screen opens the first section that has one.
+  History. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
+  the setting and the path, such as `theme/band/light`, and the screen opens the first section that has one.
+- **Header** and **Footer** open the [builder of a page](pages.md#editing-pages-in-the-admin-panel) on that list, at `/admin/site/header` and `/admin/site/footer`:
+  see [In the builder](#in-the-builder).
 - **Code** checks the text with `Site::rules()` and the lists and the theme with `Site::violations()`, compares the revision, then calls
   `Site::current()->save()` with only the keys to change.
+
+### In the builder
+
+The header and the footer are built like a page: the same library, drag, writing in place, settings, navigator, undo, keys, widths and preview. What differs follows from what they are:
+
+- **There is no draft.** The button says **Save and publish**: visitors see the change at once, on every page. While something is left to fix it opens Checks and saves nothing, and the server refuses the same.
+- A save sends one list and the revision, such as `{"header": [], "revision": 7}` to `PUT /admin/site/header`, and stores it as `save_site` does when it gets only that list. Nothing else changes, and a violation is keyed by the list and the path, such as `header/0/children/0/props/links`.
+- A block outside a section stays there: only [a page](pages.md#blocks-outside-a-section) gets one around it.
+- There is no Page tab: path, layout, publishing and search are of a page.
+- The other one of the two is shown and locked, and a click leads to its builder. Between them is a note in the place of the page.
+- **History** is that of the site. Restoring a state brings back all the settings, not only this list.
+- `POST /admin/pages/check` with `"part": "header"` or `"footer"` checks the blocks without the section that a page would add.
 
 `App\Rules\LanguageTag` checks that the tag is well formed, not that the language exists.
 
@@ -164,7 +177,7 @@ They work as [those of a page](pages.md#revisions-and-history): each write carri
 site has changed since, and stores the state before it. The last 50 are kept. The eight settings share one revision, so a change
 of the footer conflicts with one of the name.
 
-An administrator restores a state under **History** in `/admin/site`, an agent with `restore_site_revision`. It brings back the eight settings together,
+An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back the eight settings together,
 and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the themes existed brings back the default one. A share image that was deleted since is left out of the pages.
 Redirects are not settings, and have no history.
 

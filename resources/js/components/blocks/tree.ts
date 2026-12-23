@@ -35,20 +35,6 @@ export const newBlock = (type: BlockType): BlockInstance => ({
     children: [],
 });
 
-/** The blocks a parent accepts. No parent means the page, which accepts any. */
-export function accepted(
-    catalogue: BlockType[],
-    parent: BlockInstance | undefined,
-): BlockType[] {
-    if (!parent) {
-        return catalogue;
-    }
-
-    return catalogue.filter(({ type }) =>
-        accepts(typeOf(catalogue, parent.type), type),
-    );
-}
-
 export const typeOf = (
     catalogue: BlockType[],
     wanted: string,
@@ -127,29 +113,6 @@ export const replace = (
 export const remove = (blocks: BlockInstance[], id: string) =>
     editSiblings(blocks, id, (list, index) => list.toSpliced(index, 1));
 
-export const append = (
-    blocks: BlockInstance[],
-    parentId: string | undefined,
-    block: BlockInstance,
-) =>
-    parentId === undefined
-        ? [...blocks, block]
-        : editSiblings(blocks, parentId, (list, index) =>
-              list.with(index, {
-                  ...list[index],
-                  children: [...list[index].children, block],
-              }),
-          );
-
-export const insertAfter = (
-    blocks: BlockInstance[],
-    id: string,
-    block: BlockInstance,
-) =>
-    editSiblings(blocks, id, (list, index) =>
-        list.toSpliced(index + 1, 0, block),
-    );
-
 /** Put a block at a position of a parent, or of the page. */
 export const insertAt = (
     blocks: BlockInstance[],
@@ -166,55 +129,11 @@ export const insertAt = (
               }),
           );
 
-/** Swap a block with the one before (-1) or after (1) it. */
-export const move = (blocks: BlockInstance[], id: string, offset: -1 | 1) =>
-    editSiblings(blocks, id, (list, index) =>
-        list
-            .with(index, list[index + offset])
-            .with(index + offset, list[index]),
-    );
-
+/** The blocks after each move that a block can make. Undefined for one that is not possible. */
 export type Moves = Record<
     'up' | 'down' | 'into' | 'out',
     BlockInstance[] | undefined
 >;
-
-/** The blocks after each move that a block can make. Undefined for one that is not possible. */
-export function moves(
-    blocks: BlockInstance[],
-    id: string,
-    catalogue: BlockType[],
-): Moves {
-    const place = locate(blocks, id);
-
-    if (!place) {
-        return {
-            up: undefined,
-            down: undefined,
-            into: undefined,
-            out: undefined,
-        };
-    }
-
-    const { block, parent, siblings, index } = place;
-    const previous = index > 0 ? siblings[index - 1] : undefined;
-    const grandparent = trail(blocks, id).at(-3);
-    const fits = (target: BlockInstance | undefined) =>
-        accepted(catalogue, target).some(({ type }) => type === block.type);
-
-    return {
-        up: previous && move(blocks, id, -1),
-        down: index < siblings.length - 1 ? move(blocks, id, 1) : undefined,
-        into:
-            previous && fits(previous)
-                ? append(remove(blocks, id), previous.id, block)
-                : undefined,
-        out:
-            parent && fits(grandparent)
-                ? insertAfter(remove(blocks, id), parent.id, block)
-                : undefined,
-    };
-}
 
 /** A copy of a block with new ids, for it and for all that is inside it. */
 export const copyOf = (block: BlockInstance): BlockInstance => ({

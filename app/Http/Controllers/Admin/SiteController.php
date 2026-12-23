@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RevisionRequest;
+use App\Http\Requests\Admin\SitePartRequest;
 use App\Http\Requests\Admin\SiteRequest;
 use App\Listing;
 use App\Models\Redirect;
 use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
+use App\SiteFrame;
 use App\Theme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,10 +25,10 @@ use Narvi\Core\Pages\PageValidator;
 
 class SiteController extends Controller
 {
-    public function edit(Request $request, BlockRegistry $registry): Response
+    public function edit(Request $request): Response
     {
         return Inertia::render('admin/site', [
-            'site' => get_object_vars(Site::current()),
+            'site' => array_diff_key(get_object_vars(Site::current()), array_flip(Site::BLOCKS)),
             'redirects' => Listing::page($request, Redirect::query()->whereHas('page')->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,
@@ -34,7 +36,6 @@ class SiteController extends Controller
                 'published' => $redirect->page->published_at !== null,
             ], 'redirects_'),
             'history' => Revision::history(null),
-            'catalogue' => $registry->catalogue(),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
         ]);
@@ -50,6 +51,35 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Site saved.')]);
 
         return redirect()->route('admin.site.edit');
+    }
+
+    /**
+     * The builder of the header or of the footer.
+     *
+     * @param  'header'|'footer'  $part
+     */
+    public function editPart(string $part, BlockRegistry $registry, SiteFrame $frame): Response
+    {
+        $site = Site::current();
+
+        return Inertia::render('admin/site-part', [
+            'part' => ['name' => $part, 'blocks' => $site->{$part}, 'revision' => $site->revision],
+            'history' => Revision::history(null),
+            'catalogue' => $registry->catalogue(),
+            'frame' => $frame->of($site),
+        ]);
+    }
+
+    public function updatePart(SitePartRequest $request, string $part): RedirectResponse
+    {
+        $site = Site::current();
+        RevisionConflict::check('site', $request->integer('revision'), $site->revision);
+
+        // The builder stays open, as the screen of the settings does.
+        Inertia::flash('revision', $site->save([$part => $request->blocks($part)]));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $part === 'header' ? __('Header saved. Visitors see it now.') : __('Footer saved. Visitors see it now.')]);
+
+        return redirect()->route('admin.site.part.edit', $part);
     }
 
     /**
@@ -70,7 +100,8 @@ class SiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
-        return redirect()->route('admin.site.edit');
+        // The builder of the header or of the footer, or the settings.
+        return back(fallback: route('admin.site.edit'));
     }
 
     /**

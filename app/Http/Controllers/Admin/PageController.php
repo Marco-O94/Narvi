@@ -47,7 +47,7 @@ class PageController extends Controller
     }
 
     /**
-     * The pages that a link can lead to, as JSON, for the link picker of the page editor.
+     * The pages that a link can lead to, as JSON, for the link picker of the builder.
      */
     public function links(Request $request): JsonResponse
     {

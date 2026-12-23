@@ -5,14 +5,13 @@ use App\Http\Controllers\Admin\BlockController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageCheckController;
 use App\Http\Controllers\Admin\PageController;
-use App\Http\Controllers\Admin\PagePreviewController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Middleware\LeaveSessionUnchanged;
+use App\Site;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admin.')->group(function () {
-    Route::post('pages/preview', PagePreviewController::class)->middleware(LeaveSessionUnchanged::class)->name('pages.preview');
     Route::post('pages/check', PageCheckController::class)->middleware(LeaveSessionUnchanged::class)->name('pages.check');
 
     Route::whereNumber('page')->group(function () {
@@ -53,6 +52,10 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware('can:administer')->group(function () {
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
+        Route::whereIn('part', Site::BLOCKS)->group(function () {
+            Route::get('site/{part}', [SiteController::class, 'editPart'])->name('site.part.edit');
+            Route::put('site/{part}', [SiteController::class, 'updatePart'])->name('site.part.update');
+        });
         Route::post('site/theme', [SiteController::class, 'previewTheme'])->middleware(LeaveSessionUnchanged::class)->name('site.theme');
         Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
         Route::post('site/redirects', [SiteController::class, 'storeRedirect'])->name('site.redirects.store');

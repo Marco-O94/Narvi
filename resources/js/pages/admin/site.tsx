@@ -1,9 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
-import { BlockWorkspace } from '@/components/blocks/block-workspace';
-import { usePreview } from '@/components/blocks/preview';
-import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
@@ -13,6 +10,7 @@ import { Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
+import type { SectionNavItem } from '@/components/section-nav';
 import { ShareImageField } from '@/components/share-image-field';
 import { LinkPreview } from '@/components/site/link-preview';
 import { Redirects } from '@/components/site/redirects';
@@ -24,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { edit } from '@/routes/admin/site';
+import { edit as editPart } from '@/routes/admin/site/part';
 import type { Paginated } from '@/types';
 
 type Props = {
@@ -33,24 +32,23 @@ type Props = {
         language: string;
         share_image: string | null;
         discourage_search: boolean;
-        header: BlockInstance[];
-        footer: BlockInstance[];
         theme: Theme;
         revision: number;
     };
     redirects: Paginated<Redirect>;
     history: HistoryEntry[];
-    catalogue: BlockType[];
     themeOptions: ThemeOptions;
     defaultTheme: Theme;
 };
 
-/** The sections of the screen, with the settings each one holds. The last two save on their own. */
-const sections = [
+type Section = SectionNavItem & { settings: string[] };
+
+/** The sections of the screen, with the settings each one holds. Header and Footer open the builder, and the last two save on their own. */
+const sections: Section[] = [
     { id: 'identity', title: 'Identity', settings: ['name', 'language'] },
     { id: 'theme', title: 'Theme', settings: ['theme'] },
-    { id: 'header', title: 'Header', settings: ['header'] },
-    { id: 'footer', title: 'Footer', settings: ['footer'] },
+    { id: 'header', title: 'Header', settings: [], href: editPart('header') },
+    { id: 'footer', title: 'Footer', settings: [], href: editPart('footer') },
     {
         id: 'search',
         title: 'Search and sharing',
@@ -60,18 +58,14 @@ const sections = [
     { id: 'history', title: 'History', settings: [] },
 ];
 
-const holdsErrorOf = (
-    { settings }: (typeof sections)[number],
-    errors: Record<string, string>,
-) =>
-    // The error of a block is at header/0/props/links.
+const holdsErrorOf = ({ settings }: Section, errors: Record<string, string>) =>
+    // The error of a colour is at theme/band/light.
     Object.keys(errors).some((key) => settings.includes(key.split('/')[0]));
 
 export default function Site({
     site,
     redirects,
     history,
-    catalogue,
     themeOptions,
     defaultTheme,
 }: Props) {
@@ -84,17 +78,10 @@ export default function Site({
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
-    const header = useBlocks('header', site.header);
-    const footer = useBlocks('footer', site.footer);
     const [theme, setTheme] = useState(site.theme);
     const themePreview = useThemePreview(theme);
 
-    const values = {
-        ...form.data,
-        header: header.blocks,
-        footer: footer.blocks,
-        theme,
-    };
+    const values = { ...form.data, theme };
     const [saved, setSaved] = useState(values);
     const dirty = JSON.stringify(values) !== JSON.stringify(saved);
     const leaveDialog = useUnsavedChanges(dirty);
@@ -129,8 +116,6 @@ export default function Site({
                 }
             },
             onError: (errors) => {
-                header.report(errors);
-                footer.report(errors);
                 themePreview.report(errors);
 
                 const first = sections.find((section) =>
@@ -191,14 +176,11 @@ export default function Site({
                     items={sections.map((section) => ({
                         id: section.id,
                         title: section.title,
+                        href: section.href,
                         invalid:
-                            section.id === 'header'
-                                ? header.preview.invalid
-                                : section.id === 'footer'
-                                  ? footer.preview.invalid
-                                  : section.id === 'theme'
-                                    ? themePreview.invalid
-                                    : holdsErrorOf(section, form.errors),
+                            section.id === 'theme'
+                                ? themePreview.invalid
+                                : holdsErrorOf(section, form.errors),
                     }))}
                     value={section}
                     onSelect={setSection}
@@ -361,24 +343,6 @@ export default function Site({
                         )}
                     </form>
 
-                    {section === 'header' && (
-                        <BlockWorkspace
-                            title="Header"
-                            blocks={header.blocks}
-                            catalogue={catalogue}
-                            preview={header.preview}
-                            onChange={header.setBlocks}
-                        />
-                    )}
-                    {section === 'footer' && (
-                        <BlockWorkspace
-                            title="Footer"
-                            blocks={footer.blocks}
-                            catalogue={catalogue}
-                            preview={footer.preview}
-                            onChange={footer.setBlocks}
-                        />
-                    )}
                     {section === 'redirects' && (
                         <Redirects redirects={redirects} />
                     )}
@@ -423,7 +387,7 @@ function useSection() {
     useEffect(() => {
         const id = window.location.hash.slice(1);
 
-        if (sections.some((section) => section.id === id)) {
+        if (sections.some((section) => section.id === id && !section.href)) {
             setChosen(id);
         }
     }, []);
@@ -436,32 +400,6 @@ function useSection() {
     });
 
     return [chosen ?? sections[0].id, setChosen] as const;
-}
-
-/** One list of blocks of the site, with the check and the preview the page editor uses. */
-function useBlocks(name: 'header' | 'footer', initial: BlockInstance[]) {
-    const [blocks, setBlocks] = useState(initial);
-    const preview = usePreview(blocks);
-
-    return {
-        blocks,
-        setBlocks,
-        preview,
-        /** Show the errors of a refused save that belong to this list. */
-        report: (errors: Record<string, string>) =>
-            preview.report({
-                blocks,
-                errors: Object.fromEntries(
-                    Object.entries(errors)
-                        .filter(([key]) => key.split('/')[0] === name)
-                        // The editor expects the keys that the preview gives.
-                        .map(([key, message]) => [
-                            `blocks${key.slice(name.length)}`,
-                            message,
-                        ]),
-                ),
-            }),
-    };
 }
 
 Site.layout = {

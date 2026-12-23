@@ -111,6 +111,21 @@ test('the edge of a container is the place beside it', () => {
     });
 });
 
+test('a block outside a section stays there in a header', () => {
+    const text = {
+        type: 'core/text',
+        title: 'Text',
+        isSection: false,
+        root: 'header' as const,
+    };
+
+    expect(at(400, 5, text)).toMatchObject({
+        spot: { parentId: undefined, index: 0 },
+        where: 'In the header, before Section',
+    });
+    expect(at(900, 100, text)).toEqual({ refusal: 'Drop it in the header' });
+});
+
 test('an empty container takes the first block', () => {
     expect(at(400, 850)).toMatchObject({
         spot: { parentId: 'Empty', index: 0 },

@@ -66,12 +66,12 @@ one, and those images are shown as uploaded, or with the copies they still have.
 
 ## Finding an image
 
-The Media page and the picker of the page editor show 50 images at a time, newest first, and search the name of the file
+The Media page and the picker of the builder show 50 images at a time, newest first, and search the name of the file
 and the alternative text. Describe an image to find it later.
 
 ## Alternative text
 
-`alt` is the default alternative text of an image, 1000 characters at most. The picker of the page editor copies it to
+`alt` is the default alternative text of an image, 1000 characters at most. The picker of the builder copies it to
 the block when the block has none. Changing it later does not change the pages.
 
 ## Deleting
@@ -86,6 +86,6 @@ The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](m
 
 ## Not built yet
 
-- Smaller copies in the previews of the page editor, which load the original files.
+- Smaller copies in the previews of the builder, which load the original files.
 - Removing the metadata of the original.
 - Files other than images, and folders.

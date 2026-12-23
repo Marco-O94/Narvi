@@ -163,7 +163,7 @@ final readonly class BlockRegistry
     }
 
     /**
-     * What the block editor of the admin panel needs to know about each block.
+     * What the builder of the admin panel needs to know about each block.
      *
      * @return list<array<string, mixed>>
      */

@@ -14,9 +14,12 @@ import {
 import { useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
+import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
+import { humanise } from '@/components/blocks/schema';
 import { AskAgent } from '@/components/builder/agent';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
-import type { StoredPage } from '@/components/builder/save';
+import type { SitePart, StoredPage } from '@/components/builder/save';
+import { useRoot } from '@/components/builder/root';
 import { DeviceSegments } from '@/components/builder/segments';
 import { Steps } from '@/components/builder/steps';
 import type { Step as StepType } from '@/components/builder/use-builder';
@@ -28,13 +31,16 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
+import { home } from '@/routes';
 import { index } from '@/routes/admin/pages';
+import { edit as editSite } from '@/routes/admin/site';
 
 /** A button that is only an icon is a square, larger on a phone. */
 const icon = 'md:has-[>svg]:px-2';
 
 export function TopBar({
     page,
+    part,
     title,
     path,
     isDirty,
@@ -64,6 +70,8 @@ export function TopBar({
     onRevision,
 }: {
     page: StoredPage | null;
+    /** The header or the footer of the site, instead of a page. */
+    part: SitePart | undefined;
     title: string;
     path: string;
     isDirty: boolean;
@@ -109,9 +117,11 @@ export function TopBar({
         >
             <div className="flex min-w-0 flex-1 items-center gap-1 max-md:basis-full">
                 <Button variant="ghost" size="sm" asChild>
-                    <Link href={index()}>
+                    <Link href={part ? editSite() : index()}>
                         <ArrowLeft aria-hidden="true" />
-                        <span className="max-lg:sr-only">Pages</span>
+                        <span className="max-lg:sr-only">
+                            {part ? 'Site' : 'Pages'}
+                        </span>
                     </Link>
                 </Button>
                 <Button
@@ -136,24 +146,39 @@ export function TopBar({
                 >
                     <ListTree aria-hidden="true" />
                 </Button>
-                <button
-                    type="button"
-                    title="Settings of the page"
-                    onClick={onPage}
-                    className="min-w-0 rounded-md px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1"
-                >
-                    <h1 className="max-w-56 truncate text-sm/5 font-semibold">
-                        {title || 'New page'}
-                    </h1>
-                    <span className="block max-w-56 truncate text-xs/4 text-muted-foreground">
-                        {path}
-                    </span>
-                </button>
-                <Status
-                    page={page}
-                    revision={revision}
-                    onRevision={onRevision}
-                />
+                {part ? (
+                    <div className="min-w-0 px-1.5 py-0.5 max-sm:flex-1">
+                        <h1 className="truncate text-sm/5 font-semibold">
+                            {humanise(part.name)}
+                        </h1>
+                        <span className="block truncate text-xs/4 text-muted-foreground">
+                            On every page
+                        </span>
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        title="Settings of the page"
+                        onClick={onPage}
+                        className="min-w-0 rounded-md px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1"
+                    >
+                        <h1 className="max-w-56 truncate text-sm/5 font-semibold">
+                            {title || 'New page'}
+                        </h1>
+                        <span className="block max-w-56 truncate text-xs/4 text-muted-foreground">
+                            {path}
+                        </span>
+                    </button>
+                )}
+                {part ? (
+                    <PartStatus revision={revision} />
+                ) : (
+                    <Status
+                        page={page}
+                        revision={revision}
+                        onRevision={onRevision}
+                    />
+                )}
                 {isDirty && (
                     <span className="ml-2 text-xs text-warning">
                         Unsaved<span className="max-xl:sr-only"> changes</span>
@@ -197,12 +222,16 @@ export function TopBar({
                 </Step>
                 <Steps past={past} future={future} onStep={onStep} />
                 <Divider />
-                {page && revision !== undefined && (
+                {(page || part) && revision !== undefined && (
                     <DetailSheet
                         open={showsHistory}
                         onOpenChange={setShowsHistory}
                         title="History"
-                        description="What was saved before, to go back to it."
+                        description={
+                            part
+                                ? 'What was saved before of the site. Going back brings back all its settings: also the name, the theme and the rest.'
+                                : 'What was saved before, to go back to it.'
+                        }
                         trigger={
                             <Button
                                 variant="ghost"
@@ -218,13 +247,15 @@ export function TopBar({
                             entries={history}
                             revision={revision}
                             restore={(restore) =>
-                                PageController.restore([page.id, restore])
+                                page
+                                    ? PageController.restore([page.id, restore])
+                                    : SiteController.restore(restore)
                             }
                         />
                     </DetailSheet>
                 )}
                 {checks}
-                {page && <AskAgent page={page} revision={revision} />}
+                {(page || part) && <AskAgent page={page} revision={revision} />}
                 <Button
                     ref={previewButton}
                     variant="ghost"
@@ -241,13 +272,31 @@ export function TopBar({
                     ref={saveButton}
                     size="sm"
                     className="max-md:mr-1"
-                    variant={page?.published ? 'default' : 'outline'}
+                    variant={part || page?.published ? 'default' : 'outline'}
                     disabled={isBusy}
+                    {...(part && {
+                        'aria-describedby': 'publish-hint',
+                        title:
+                            violations > 0
+                                ? `${violations} to fix first`
+                                : 'Visitors see it at once, on every page',
+                    })}
                     onClick={onSave}
                 >
-                    {page?.published ? 'Save' : 'Save draft'}
+                    {part
+                        ? 'Save and publish'
+                        : page?.published
+                          ? 'Save'
+                          : 'Save draft'}
                 </Button>
-                {!page?.published && (
+                {part && (
+                    <span id="publish-hint" className="sr-only">
+                        {violations > 0
+                            ? `${violations} to fix first. Press it to see them.`
+                            : 'Visitors see it at once, on every page.'}
+                    </span>
+                )}
+                {!part && !page?.published && (
                     <>
                         <Button
                             size="sm"
@@ -312,6 +361,46 @@ const Revision = ({ revision }: { revision: number | undefined }) =>
     revision !== undefined && (
         <span className="max-2xl:hidden">, revision {revision}</span>
     );
+
+/** What saving the header or the footer does. */
+const PartStatus = ({ revision }: { revision: number | undefined }) => {
+    const root = useRoot();
+
+    return (
+        <Popover
+            trigger={
+                <button
+                    type="button"
+                    title={`Status of the ${root}`}
+                    className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    <StatusBadge tone="positive">
+                        Live
+                        <Revision revision={revision} />
+                    </StatusBadge>
+                </button>
+            }
+        >
+            <PopoverTitle>Live, revision {revision}</PopoverTitle>
+            <p>
+                Every page shows this {root}, but for those with a blank layout.
+                It has no draft: what you save, visitors see at once.
+            </p>
+            <p className="text-muted-foreground">
+                The revision counts the changes of all the settings of the site,
+                and History keeps the state before each.
+            </p>
+            <div className="pt-1">
+                <Button variant="outline" size="sm" asChild>
+                    <a href={home.url()} target="_blank" rel="noreferrer">
+                        <ExternalLink aria-hidden="true" />
+                        View the site (new tab)
+                    </a>
+                </Button>
+            </div>
+        </Popover>
+    );
+};
 
 /** Whether visitors see the page, and what follows from it. */
 function Status({

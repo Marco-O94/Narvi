@@ -175,7 +175,7 @@ Nobody overwrites a change they have not seen. A new page is at `revision` 1, an
 deleting included, carries the revision it is based on. When the page has changed since, the write is refused as a
 **conflict** and nothing is written:
 
-- In the panel the editor says so and offers to reload. What was typed stays on screen until then. Copy the blocks that you want to keep first: they can be pasted after the reload.
+- In the panel the editor says so and offers to reload. What was typed stays on screen until then. Copy the blocks that you want to keep first: they can be pasted after the reload. A page, or the site, that the Back button brings back is loaded again, so a change of your own is never such a conflict.
 - Over MCP the violation has the rule `conflict`: see [mcp.md](mcp.md#revisions-and-conflicts).
 
 In code, compare the revision that the request was based on, then change the model:
@@ -229,7 +229,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **The navigator** is the page as a list, with what has something to fix. Its rows are dragged like the blocks.
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
-- **Header and footer** are shown and locked. A click leads an administrator to the [Site](site.md) page, where they are changed. A [blank page](#layout) has none.
+- **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
 - **Page** in the panel holds the title, the path, the layout, the share image and what search engines get.
 - **Checks** lists what stops the page from being published, and what is likely a mistake. A click goes to the field.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
@@ -263,9 +263,7 @@ The label is `title`, or the prop name, and `description` is the help text. An o
 a value equal to its default, is not stored. A list with a `default` starts from it, and is stored also when emptied.
 
 The builder draws the page in the browser: `resources/js/components/builder/expand.ts` expands composites as `BlockRegistry::expand()` does, and `tests/fixtures/expand.json` holds the two together.
-The editor of the header and the footer posts the unsaved blocks to `/admin/pages/preview`, which stores nothing. It answers with the expanded
-tree, or with status 422 and the violations, the same way a refused save does: each key is `blocks` followed by the
-path of the violation, such as `blocks/0/props/level`.
+The [header and the footer](site.md#in-the-builder) of the site are edited with the same builder: `resources/js/components/builder/root.ts` says whose blocks are open.
 
 `POST /admin/pages/check` takes the `path` and the `blocks` as they are on screen and answers `{"violations": [], "warnings": []}`, as `validate_page` does over MCP. It stores nothing. The builder asks it shortly after each change.
 

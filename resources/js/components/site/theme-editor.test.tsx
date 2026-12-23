@@ -52,9 +52,6 @@ vi.mock('@inertiajs/react', () => {
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
     default: { previewTheme: () => ({}) },
 }));
-vi.mock('@/actions/App/Http/Controllers/Admin/PagePreviewController', () => ({
-    default: () => ({}),
-}));
 
 const saved: Theme = {
     // In the order in which PostgreSQL gives them back.
@@ -126,7 +123,7 @@ const press = (name: string) =>
     );
 const shown = () =>
     screen
-        .querySelector('[data-block]')!
+        .querySelector('.text-foreground')!
         .closest<HTMLElement>('[style*="--primary"]')
         ?.style.getPropertyValue('--primary');
 const answer = (respond: (answer: Answer) => void) => {

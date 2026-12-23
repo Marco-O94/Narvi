@@ -28,7 +28,7 @@ a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does
 **A composite for one site does not need the repository.** Write its `block.json` and `fixtures.json` as steps 4 to 6
 say. When you build a page that uses it, send it in `composites` of `save_page`, in the same call: see "Design something new" in the `narvi-build-page` skill.
 
-Use the MCP tool `install_block` only for a block without a page: one for the header or the footer, one that people will use later from the page editor, or a change to a block that several
+Use the MCP tool `install_block` only for a block without a page: one for the header or the footer, one that people will use later from the builder, or a change to a block that several
 pages use already (`block` and `fixtures` are the content of the two files):
 
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
@@ -73,7 +73,7 @@ Replace the generated content in the steps below. Add no other file: the directo
 - Every object, nested ones included, has `properties` and `"additionalProperties": false`.
 - Every array has `items` and `maxItems`, 1000 at most. Choose the largest number that still looks right.
 - A `default` in a composite reaches its tree when the page omits the prop. In a primitive the component must fall back to the same value itself.
-- For the address of an image use `"format": "image"`, so that the page editor shows the picker of the media library.
+- For the address of an image use `"format": "image"`, so that the builder shows the picker of the media library.
   Copy the `pattern` of `src` in `blocks/core/image/block.json`: the format does not check the value. Name the
   alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
 - For a text whose sentences may hold bold, italic and links use `"format": "inline"`, and `BlockText` with `format="inline"` in the component. In a composite, set it on the prop that the tree binds to such a text, such as the `text` of

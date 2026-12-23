@@ -7,6 +7,7 @@ import {
     groupBlocks,
 } from '@/components/blocks/block-groups';
 import type { BlockType } from '@/components/blocks/tree';
+import { useRoot } from '@/components/builder/root';
 import { hasThumb, Thumb } from '@/components/builder/thumb';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -31,6 +32,7 @@ export function AddTab({
     onAdd: (type: BlockType) => void;
     onGrab: (event: PointerEvent<HTMLElement>, type: BlockType) => void;
 }) {
+    const root = useRoot();
     const [search, setSearch] = useState('');
     const words = search.toLowerCase().trim();
     const groups = groupBlocks(
@@ -57,7 +59,8 @@ export function AddTab({
                     />
                 </div>
                 <p className="text-xs/4.5 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
-                    Drag a block onto the page, or click it to add it {place}.
+                    Drag a block {root === 'page' ? 'onto' : 'into'} the {root},
+                    or click it to add it {place}.
                 </p>
             </div>
             {groups.length === 0 && (

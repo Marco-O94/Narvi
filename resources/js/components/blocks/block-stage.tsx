@@ -13,8 +13,6 @@ export function BlockStage({
     crop = false,
     padded = false,
     inert,
-    selected,
-    onSelect,
 }: {
     tree: BlockNode[];
     /** In pixels. */
@@ -25,9 +23,6 @@ export function BlockStage({
     padded?: boolean;
     /** Nothing inside takes the focus or a click. */
     inert?: boolean;
-    /** The position of the outlined block. */
-    selected?: number;
-    onSelect?: (index: number) => void;
 }) {
     const outer = useRef<HTMLDivElement>(null);
     const inner = useRef<HTMLDivElement>(null);
@@ -67,27 +62,14 @@ export function BlockStage({
                       'mx-auto shadow-card ring-1 ring-border',
             )}
             style={
-                {
-                    ...(!crop && {
-                        height: size.content * scale,
-                        maxWidth: width,
-                    }),
-                    // Of the panel: inside, this colour is the one of the site.
-                    '--outline-color': 'var(--primary)',
-                } as CSSProperties
+                crop
+                    ? undefined
+                    : { height: size.content * scale, maxWidth: width }
             }
             // Following a link or sending a form would leave the panel and lose what is not saved.
             onClickCapture={(event) => {
-                const target = event.target as Element;
-
-                if (target.closest('a')) {
+                if ((event.target as Element).closest('a')) {
                     event.preventDefault();
-                }
-
-                const block = target.closest<HTMLElement>('[data-block]');
-
-                if (block) {
-                    onSelect?.(Number(block.dataset.block));
                 }
             }}
             onSubmitCapture={(event) => {
@@ -109,7 +91,6 @@ export function BlockStage({
                         width,
                         minHeight: crop && scale ? size.height / scale : 0,
                         transform: `translateX(${Math.max(0, (size.width - width) / 2)}px) scale(${scale || 1})`,
-                        '--outline': `${2 / (scale || 1)}px`,
                     } as CSSProperties
                 }
             >
@@ -123,17 +104,9 @@ export function BlockStage({
                 >
                     <StageBoundary tree={tree}>
                         {tree.map((node, index) => (
-                            <div
-                                // The expanded tree carries no ids.
-                                // eslint-disable-next-line react/no-array-index-key
-                                key={index}
-                                data-block={index}
-                                className={cn(
-                                    onSelect && 'cursor-pointer',
-                                    index === selected &&
-                                        'relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:outline-(length:--outline) after:-outline-offset-(--outline) after:outline-(color:--outline-color) after:outline-solid',
-                                )}
-                            >
+                            // The expanded tree carries no ids.
+                            // eslint-disable-next-line react/no-array-index-key
+                            <div key={index}>
                                 <RenderBlock
                                     node={node}
                                     components={components}

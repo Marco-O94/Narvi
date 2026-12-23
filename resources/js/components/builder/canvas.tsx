@@ -9,6 +9,7 @@ import type {
 import { flushSync } from 'react-dom';
 import { Frame } from '@/blocks/frame';
 import type { BlockNode } from '@/blocks/render';
+import { humanise } from '@/components/blocks/schema';
 import { locate, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
 import { CanvasBlock, CanvasContext } from '@/components/builder/canvas-block';
@@ -33,6 +34,7 @@ import {
     REACH,
 } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
+import { useRoot } from '@/components/builder/root';
 import { EditableText } from '@/components/builder/text-editor';
 import type { Zoom } from '@/components/builder/view';
 import { BlockTextContext } from '@/lib/block-text';
@@ -143,6 +145,7 @@ export function Canvas({
     /** What is under the page. */
     footer: (shown: { width: number; scale: number }) => ReactNode;
 }) {
+    const root = useRoot();
     const { elements, writing, finish } = tools;
     const [size, setSize] = useState({ room: 0, height: 0 });
     const hovered = useRef<string | null>(null);
@@ -487,8 +490,10 @@ export function Canvas({
     }, [refs, elements]);
 
     const lockedAt = (target: EventTarget) =>
-        (['header', 'footer'] as const).find((part) =>
-            lockedPart(refs.page.current!, part)?.contains(target as Node),
+        (['header', 'footer'] as const).find(
+            (part) =>
+                part !== root &&
+                lockedPart(refs.page.current!, part)?.contains(target as Node),
         );
 
     const onPointerDown = (event: PointerEvent) => {
@@ -638,6 +643,19 @@ export function Canvas({
             );
     };
 
+    const built = (
+        <>
+            <BlockTextContext value={isPreview ? null : EditableText}>
+                <CanvasContext value={tools}>
+                    {blocks.map((block) => (
+                        <CanvasBlock key={block.id} block={block} />
+                    ))}
+                </CanvasContext>
+            </BlockTextContext>
+            {!isPreview && end}
+        </>
+    );
+
     return (
         <>
             <div
@@ -645,7 +663,7 @@ export function Canvas({
                 data-canvas=""
                 tabIndex={0}
                 role="group"
-                aria-label={isPreview ? 'Preview' : 'Page'}
+                aria-label={isPreview ? 'Preview' : humanise(root)}
                 aria-describedby={isPreview ? undefined : 'canvas-keys'}
                 onKeyDown={(event) => {
                     delete event.currentTarget.dataset.pointer;
@@ -679,6 +697,7 @@ export function Canvas({
                 >
                     <div
                         ref={refs.page}
+                        data-root={root}
                         data-preview={isPreview ? '' : undefined}
                         className={cn(
                             'absolute top-0 left-0 origin-top-left font-sans ring-border data-preview:[&_[data-empty-block]]:hidden',
@@ -748,23 +767,19 @@ export function Canvas({
                             )}
                         >
                             <Frame
-                                header={frame?.header ?? []}
-                                footer={frame?.footer ?? []}
                                 images={noImages}
+                                header={
+                                    root === 'header'
+                                        ? built
+                                        : (frame?.header ?? [])
+                                }
+                                footer={
+                                    root === 'footer'
+                                        ? built
+                                        : (frame?.footer ?? [])
+                                }
                             >
-                                <BlockTextContext
-                                    value={isPreview ? null : EditableText}
-                                >
-                                    <CanvasContext value={tools}>
-                                        {blocks.map((block) => (
-                                            <CanvasBlock
-                                                key={block.id}
-                                                block={block}
-                                            />
-                                        ))}
-                                    </CanvasContext>
-                                </BlockTextContext>
-                                {!isPreview && end}
+                                {root === 'page' ? built : <AnyPage />}
                             </Frame>
                         </div>
                     </div>
@@ -837,6 +852,13 @@ export function Canvas({
     );
 }
 
+/** Between the header and the footer that are changed: they go around every page, so none is shown. */
+const AnyPage = () => (
+    <div className="grid h-full min-h-80 place-items-center px-5 text-center text-sm/6 text-muted-foreground">
+        The content of each page goes here.
+    </div>
+);
+
 /** The lines and the pictures around a block, that its bar could hide. A picture can bear that better. */
 function textsNear(
     stage: HTMLElement,
@@ -902,7 +924,7 @@ function textBeside(target: Element, id: string): HTMLElement | null {
     return null;
 }
 
-/** The header or the footer that Frame draws around <main>, and not one that a block of the page has. */
+/** The header or the footer that Frame draws around <main>, and not one that a block has. */
 const lockedPart = (page: HTMLElement, part: 'header' | 'footer') =>
     page.querySelector(
         part === 'header' ? 'header:has(+ main)' : 'main + footer',

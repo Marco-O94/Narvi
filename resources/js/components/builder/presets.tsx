@@ -4,6 +4,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { startBlock } from '@/components/builder/document';
 import { PointMenu } from '@/components/builder/point-menu';
 import type { Point } from '@/components/builder/point-menu';
+import { useRoot } from '@/components/builder/root';
 import { ColumnsThumb, hasThumb, Thumb } from '@/components/builder/thumb';
 import {
     DropdownMenuItem,
@@ -46,7 +47,7 @@ export function sectionOf(
 }
 
 /** Under the last block: a section for what comes next. */
-export const PageEnd = ({
+export function PageEnd({
     isEmpty,
     catalogue,
     onAdd,
@@ -55,38 +56,42 @@ export const PageEnd = ({
     isEmpty: boolean;
     catalogue: BlockType[];
     onAdd: (block: BlockInstance, title: string) => void;
-}) => (
-    <div
-        data-page-end=""
-        className="grid justify-items-center gap-3 border-y-[1.5px] border-dashed px-4 py-8 font-sans text-sm/5 font-medium text-muted-foreground"
-    >
-        <p>
-            {isEmpty
-                ? 'This page is empty. Start with a section, or drag a block here.'
-                : 'Add a section'}
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
-            {layouts.map((layout) => (
-                <button
-                    key={layout.label}
-                    type="button"
-                    aria-label={`Add a section: ${layout.label}`}
-                    onClick={() => {
-                        const block = sectionOf(layout, catalogue);
+}) {
+    const root = useRoot();
 
-                        if (block) {
-                            onAdd(block, 'Section');
-                        }
-                    }}
-                    className="grid min-w-21 justify-items-center gap-2 rounded-md border bg-card px-2.5 pt-3 pb-2 text-xs/4 text-card-foreground transition-[background-color,border-color,scale] duration-140 ease-[ease] outline-none hover:border-input hover:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 lively:active:scale-97"
-                >
-                    <ColumnsThumb sizes={layout.sizes} />
-                    {layout.label}
-                </button>
-            ))}
+    return (
+        <div
+            data-page-end=""
+            className="grid justify-items-center gap-3 border-y-[1.5px] border-dashed px-4 py-8 font-sans text-sm/5 font-medium text-muted-foreground"
+        >
+            <p>
+                {isEmpty
+                    ? `This ${root} is empty. Start with a section, or drag a block here.`
+                    : 'Add a section'}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+                {layouts.map((layout) => (
+                    <button
+                        key={layout.label}
+                        type="button"
+                        aria-label={`Add a section: ${layout.label}`}
+                        onClick={() => {
+                            const block = sectionOf(layout, catalogue);
+
+                            if (block) {
+                                onAdd(block, 'Section');
+                            }
+                        }}
+                        className="grid min-w-21 justify-items-center gap-2 rounded-md border bg-card px-2.5 pt-3 pb-2 text-xs/4 text-card-foreground transition-[background-color,border-color,scale] duration-140 ease-[ease] outline-none hover:border-input hover:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 lively:active:scale-97"
+                    >
+                        <ColumnsThumb sizes={layout.sizes} />
+                        {layout.label}
+                    </button>
+                ))}
+            </div>
         </div>
-    </div>
-);
+    );
+}
 
 /** What to add between two sections. */
 export function AddSection({

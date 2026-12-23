@@ -1,8 +1,10 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { humanise } from '@/components/blocks/schema';
 import { trail, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { useRoot } from '@/components/builder/root';
 
 /** Under the page: what the selected block is inside of, and how large the page is shown. */
 export function Crumbs({
@@ -18,8 +20,9 @@ export function Crumbs({
     onSelect: (id: string | null) => void;
     children: ReactNode;
 }) {
+    const root = useRoot();
     const path = [
-        { id: null, title: 'Page' },
+        { id: null, title: humanise(root) },
         ...(selected === null ? [] : trail(blocks, selected)).map(
             ({ id, type }) => ({
                 id,

@@ -1,5 +1,6 @@
 import { typeOf, walk } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import type { Root } from '@/components/builder/root';
 
 const SECTION = 'core/section';
 
@@ -28,18 +29,20 @@ export const isSection = (type: string, catalogue: BlockType[]) =>
 
 /**
  * Give a section to the blocks of a page that stand outside one, as src/Pages/Sections.php does when it stores the page:
- * tests/fixtures/sections.json holds the two together. A page that needs nothing comes back as the same list.
+ * tests/fixtures/sections.json holds the two together. A page that needs nothing comes back as the same list, and
+ * so do the blocks of a header or a footer, which the server stores as they are.
  */
 export function inSections(
     blocks: BlockInstance[],
     catalogue: BlockType[],
+    root: Root = 'page',
 ): BlockInstance[] {
     const section = typeOf(catalogue, SECTION);
     const isLoose = ({ type }: BlockInstance) =>
         // An unknown block may be a section.
         ![undefined, SECTION].includes(startOf(type, catalogue));
 
-    if (!section || !blocks.some(isLoose)) {
+    if (root !== 'page' || !section || !blocks.some(isLoose)) {
         return blocks;
     }
 
