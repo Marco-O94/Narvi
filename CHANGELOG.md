@@ -3,7 +3,7 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
-## [0.2.0] - 2026-12-24
+## [0.2.1] - 2026-12-24
 
 ### Added
 
