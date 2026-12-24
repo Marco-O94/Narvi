@@ -1206,6 +1206,7 @@ Pages, feeds and a cart ask the same methods, so they cannot say two different t
 
 ## Not built
 
+- [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page tells an agent in the browser what it can do there, such as sending a form: it is still on trial in Chrome. `BlockForm` is the one place to add it.
 - `hreflang` for the public pages of a module: each says its language, and not where the other versions are.
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
 - In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a list of the articles in the panel, tools that delete, and the texts on an author or the name of a category in more than one language.
