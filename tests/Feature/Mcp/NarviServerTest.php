@@ -556,6 +556,7 @@ class NarviServerTest extends TestCase
             }
         };
         (new NarviServer($transport))->start();
+        request()->attributes->set('of the message before', true);
 
         foreach (['{"jsonrpc": "2.0", "id": 1, ', "\"method\": \"ping\"}\n", "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\n"] as $part) {
             $transport->receive($part);
@@ -563,6 +564,7 @@ class NarviServerTest extends TestCase
 
         $this->assertSame([1, 2], array_map(fn (string $sent): mixed => json_decode($sent)->id, $transport->sent));
         $this->assertStringNotContainsString('error', implode($transport->sent));
+        $this->assertFalse(request()->attributes->has('of the message before'));
     }
 
     public function test_a_dry_run_writes_nothing(): void

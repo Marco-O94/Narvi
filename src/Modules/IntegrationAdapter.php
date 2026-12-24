@@ -30,9 +30,12 @@ interface IntegrationAdapter
     public function schema(): array;
 
     /**
-     * What only goes in: it is stored encrypted, and neither the panel nor a tool shows it again.
+     * What only goes in: it is stored encrypted, and neither the panel nor a tool shows it again. The name of a setting cannot be that of a secret.
      *
-     * @return array<string, array{label: string, hint?: string, required?: bool}> by name. Required unless it says otherwise
+     * When a setting says to which host a secret goes, name it in "for": with another value there the stored secret is forgotten and typed again.
+     * An agent can propose that setting, and must not have the secret sent to a host of its choice.
+     *
+     * @return array<string, array{label: string, hint?: string, required?: bool, for?: string}> by name. Required unless it says otherwise
      */
     public function secrets(): array;
 }

@@ -40,6 +40,8 @@ export type Integration = {
         hint: string | null;
         required: boolean;
         saved: boolean;
+        /** The setting that says to whom it goes: with another value the saved one is forgotten. */
+        for: string | null;
     }[];
     testable: boolean;
     connected_at: string | null;
@@ -348,29 +350,41 @@ function IntegrationForm({
                         errors={errors}
                         onChange={(next) => setSettings(next)}
                     />
-                    {secrets.map(({ name, label, hint, required, saved }) => (
-                        <FieldRow
-                            key={name}
-                            id={`secret-${name}`}
-                            label={label}
-                            hint={[
-                                hint,
-                                saved && 'Saved. Leave it empty to keep it.',
-                            ]
-                                .filter(Boolean)
-                                .join(' ')}
-                            required={required && !saved}
-                            error={errors[`secrets.${name}`]}
-                        >
-                            {(control) => (
-                                <PasswordInput
-                                    {...control}
-                                    name={`secrets[${name}]`}
-                                    autoComplete="off"
-                                />
-                            )}
-                        </FieldRow>
-                    ))}
+                    {secrets.map((secret) => {
+                        const { name, label, hint, required, saved } = secret;
+                        const isKept =
+                            saved &&
+                            (secret.for === null ||
+                                settings[secret.for] ===
+                                    integration.settings?.[secret.for]);
+
+                        return (
+                            <FieldRow
+                                key={name}
+                                id={`secret-${name}`}
+                                label={label}
+                                hint={[
+                                    hint,
+                                    isKept
+                                        ? 'Saved. Leave it empty to keep it.'
+                                        : saved &&
+                                          `The saved one was for another “${schema.properties?.[secret.for ?? '']?.title ?? humanise(secret.for ?? '')}”, and is deleted when you save. Type one for the new.`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                                required={required && !isKept}
+                                error={errors[`secrets.${name}`]}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        name={`secrets[${name}]`}
+                                        autoComplete="off"
+                                    />
+                                )}
+                            </FieldRow>
+                        );
+                    })}
                     {visitor_data !== null && (
                         <div className="space-y-2">
                             <div className="flex items-start gap-3">

@@ -4,8 +4,10 @@ namespace Narvi\Contact;
 
 use App\Http\Controllers\Controller;
 use App\Listing;
+use App\Measurement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,13 +16,19 @@ class MessageController extends Controller
     /**
      * Store what a visitor sends.
      */
-    public function store(MessageRequest $request): RedirectResponse
+    public function store(MessageRequest $request, Measurement $measurement): RedirectResponse
     {
-        (new Message($request->validated()))->forceFill(['is_spam' => $request->isSuspected()])->save();
+        $isSpam = $request->isSuspected();
+        $id = (string) Str::uuid();
+        (new Message($request->validated()))->forceFill(['is_spam' => $isSpam])->save();
+
+        if (! $isSpam) {
+            $measurement->confirm('form_sent', ['form' => '/contact/messages'], $measurement->visit($request), $id);
+        }
 
         // The same answer for everybody, so a bot does not learn to leave the field empty. Without JavaScript the form reads
         // it from the page that comes next.
-        Inertia::flash('sent', '/contact/messages');
+        Inertia::flash(['sent' => '/contact/messages', 'sent_id' => $id]);
 
         return back();
     }

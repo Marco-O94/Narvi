@@ -8,6 +8,8 @@ import { CurrentPageContext } from '@/components/ui/page-link';
 import { BlockImagesContext, LeadImageContext } from '@/lib/block-image';
 import type { BlockImages } from '@/lib/block-image';
 import { FormResultContext } from '@/lib/block-form';
+import { MeasurementContext } from '@/lib/consent';
+import type { Measurement } from '@/lib/measure';
 
 export type FrameProps = {
     header: BlockNode[];
@@ -17,6 +19,8 @@ export type FrameProps = {
     lead?: string | null;
     /** The first link of the page, over the header. The panel gives none. */
     skip?: SkipWords | null;
+    /** What measures the page, or null when nothing does. The panel gives none. */
+    measurement?: Measurement | null;
 };
 
 /** The language of the words, when it is not that of the site. */
@@ -32,6 +36,7 @@ export function Frame({
     images,
     lead = null,
     skip = null,
+    measurement,
     children,
 }: {
     /** The builder draws by itself the one that it changes. */
@@ -40,6 +45,7 @@ export function Frame({
     images: BlockImages;
     lead?: string | null;
     skip?: SkipWords | null;
+    measurement?: Measurement | null;
     children: ReactNode;
 }) {
     const draw = (part: BlockNode[] | ReactElement) =>
@@ -59,37 +65,39 @@ export function Frame({
                         errors: props.errors,
                     }}
                 >
-                    <LeadImageContext value={lead}>
-                        {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
-                        <div className="@container relative flex min-h-svh flex-col">
-                            {hasSkip && (
-                                <a
-                                    href={`#${contentId}`}
-                                    lang={skip.lang ?? undefined}
-                                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-5 focus:font-semibold focus:text-primary-foreground focus:outline-2 focus:-outline-offset-4 focus:outline-current"
+                    <MeasurementContext value={measurement}>
+                        <LeadImageContext value={lead}>
+                            {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
+                            <div className="@container relative flex min-h-svh flex-col">
+                                {hasSkip && (
+                                    <a
+                                        href={`#${contentId}`}
+                                        lang={skip.lang ?? undefined}
+                                        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-5 focus:font-semibold focus:text-primary-foreground focus:outline-2 focus:-outline-offset-4 focus:outline-current"
+                                    >
+                                        {skip.words}
+                                    </a>
+                                )}
+                                {!isEmpty(header) && (
+                                    <header>{draw(header)}</header>
+                                )}
+                                <main
+                                    className="flex-1 outline-none"
+                                    {...(hasSkip && {
+                                        id: contentId,
+                                        tabIndex: -1,
+                                    })}
                                 >
-                                    {skip.words}
-                                </a>
-                            )}
-                            {!isEmpty(header) && (
-                                <header>{draw(header)}</header>
-                            )}
-                            <main
-                                className="flex-1 outline-none"
-                                {...(hasSkip && {
-                                    id: contentId,
-                                    tabIndex: -1,
-                                })}
-                            >
-                                {children}
-                            </main>
-                            {!isEmpty(footer) && (
-                                <footer className="border-t">
-                                    {draw(footer)}
-                                </footer>
-                            )}
-                        </div>
-                    </LeadImageContext>
+                                    {children}
+                                </main>
+                                {!isEmpty(footer) && (
+                                    <footer className="border-t">
+                                        {draw(footer)}
+                                    </footer>
+                                )}
+                            </div>
+                        </LeadImageContext>
+                    </MeasurementContext>
                 </FormResultContext>
             </BlockImagesContext>
         </CurrentPageContext>

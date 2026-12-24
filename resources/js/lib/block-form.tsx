@@ -49,7 +49,14 @@ export function BlockForm({
             method="post"
             options={{ preserveScroll: true }}
             onStart={() => setResult(noResult)}
-            onSuccess={() => measure('form_sent', { form: action })}
+            onSuccess={({ flash }) =>
+                measure(
+                    'form_sent',
+                    { form: action },
+                    // The server says it too, with the same one.
+                    flash?.sent_id as string | undefined,
+                )
+            }
             resetOnSuccess
             className={className}
         >

@@ -55,6 +55,9 @@ final class Modules
     /** @var array<string, class-string<AccountPolicy>> at most one */
     public private(set) array $accountPolicy = [];
 
+    /** @var array<string, class-string<ConsentPolicy>> at most one */
+    public private(set) array $consentPolicy = [];
+
     /** @var array<string, Closure(Page, Site): list<array<string, mixed>>> by module */
     public private(set) array $structuredData = [];
 
@@ -78,6 +81,9 @@ final class Modules
 
     /** @var array<string, array<string, class-string<IntegrationAdapter>>> by module and name */
     public private(set) array $integrations = [];
+
+    /** @var array<string, Closure(): void> by module */
+    public private(set) array $turningOff = [];
 
     /**
      * Say which modules there are. All are off until load().
@@ -214,6 +220,17 @@ final class Modules
     }
 
     /**
+     * Say how visitors are asked before a tool measures them. Only one module can, and without one no tool of measurement() is loaded.
+     *
+     * @param  class-string<ConsentPolicy>  $policy
+     */
+    public function consentPolicy(string $module, string $policy): void
+    {
+        $this->refuseUnless($this->consentPolicy === [], $module, 'a consent policy');
+        $this->consentPolicy[$this->name($module)] = $policy;
+    }
+
+    /**
      * Add structured data to the public pages that search engines may list. The core encodes it: a module gives arrays, never HTML.
      *
      * @param  Closure(Page, Site): list<array<string, mixed>>  $data  nodes of schema.org, each with its "@type". The site is in the language of the page
@@ -284,7 +301,8 @@ final class Modules
     }
 
     /**
-     * Add a tool that measures the visits. A page loads its script only while the adapter gives settings.
+     * Add a tool that measures the visits. A page names its script only while the adapter gives settings, and loads it once the visitor agrees: see
+     * consentPolicy().
      *
      * @param  class-string<MeasurementAdapter>  $adapter
      * @param  string  $script  the path of the TypeScript file, which reaches the build once published
@@ -320,6 +338,18 @@ final class Modules
     }
 
     /**
+     * Delete what must not stay while the module is off, when nothing of it runs: personal data that its schedule deletes after some days. What
+     * else it stored stays.
+     *
+     * @param  Closure(): void  $delete  in the transaction that turns it off
+     */
+    public function turningOff(string $module, Closure $delete): void
+    {
+        $this->refuseUnless(! isset($this->turningOff[$this->name($module)]), $module, 'what it deletes when it is turned off');
+        $this->turningOff[$module] = $delete;
+    }
+
+    /**
      * The Composer packages that say they are a module, by the name they declare.
      *
      * @return array<string, list<array{package: string, version: string}>> more than one when two claim the same name
@@ -346,7 +376,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->measurement, ...$this->integrations]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->measurement, ...$this->integrations, ...$this->turningOff]);
         sort($names);
 
         return $names;

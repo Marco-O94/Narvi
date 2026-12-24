@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
 use InvalidArgumentException;
 use Narvi\Core\Blocks\BlockRegistry;
-use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\Markdown;
 use stdClass;
@@ -35,6 +34,7 @@ final readonly class PublicPage
         private LiveData $liveData,
         private StructuredData $structuredData,
         private Modules $modules,
+        private Measurement $measurement,
     ) {}
 
     /**
@@ -71,7 +71,7 @@ final readonly class PublicPage
         $url = Site::url($page->path).($number > 1 ? "?page=$number" : '');
         $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1)) : $lead;
         // What is under /admin is a preview, and nobody visits it.
-        $measurement = $request->is('admin/*') ? [] : $this->measurement();
+        $measurement = $request->is('admin/*') ? null : $this->measurement->forPage();
 
         $own = [
             'title' => $title,
@@ -80,7 +80,7 @@ final readonly class PublicPage
             'images' => (object) $images,
             'lead' => $lead,
             'skip' => $this->words('skip', $site),
-            ...$measurement === [] ? [] : ['measurement' => $measurement],
+            ...$measurement === null ? [] : ['measurement' => $measurement],
         ];
 
         if (($taken = array_intersect_key($props, $own + ['measurement' => []])) !== []) {
@@ -257,42 +257,6 @@ final readonly class PublicPage
             is_int($block->data->page ?? null) ? $block->data->page : 1,
             self::pageShown($block->children),
         ), 1);
-    }
-
-    /**
-     * The tools that measure this page, as resources/js/lib/measure.ts connects them. It loads the script of none before the
-     * purpose is allowed.
-     *
-     * @return list<array{script: string, purpose: string, settings: stdClass}>
-     */
-    private function measurement(): array
-    {
-        $connected = [];
-
-        foreach ($this->modules->measurement as $module => $adapters) {
-            foreach ($adapters as $name => ['adapter' => $class]) {
-                try {
-                    $adapter = app($class);
-
-                    if (($settings = $adapter->settings()) === null) {
-                        continue;
-                    }
-
-                    $settings = (object) json_decode(json_encode($settings, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
-                    $violations = (new SchemaValidator)->check($settings, (object) json_decode(json_encode($adapter->schema(), JSON_THROW_ON_ERROR)), 'settings');
-
-                    if ($violations !== []) {
-                        throw new UnexpectedValueException("The settings of the measurement \"$module/$name\" are not those of its schema. At \"{$violations[0]->path}\": {$violations[0]->message}");
-                    }
-
-                    $connected[] = ['script' => "$module/$name", 'purpose' => $adapter->purpose()->value, 'settings' => $settings];
-                } catch (Throwable $exception) {
-                    Theme::hourly("measurement-$module-$name", fn () => report($exception));
-                }
-            }
-        }
-
-        return $connected;
     }
 
     /**

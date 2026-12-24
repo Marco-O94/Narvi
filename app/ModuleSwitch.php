@@ -13,7 +13,8 @@ use Narvi\Core\Modules\Modules;
 
 /**
  * Turns an included module on or off for the site, from the panel or from the terminal. The next request, or the next command,
- * has or has not what it adds: this process goes on as it started. Its tables and its data stay.
+ * has or has not what it adds: this process goes on as it started. Its tables and its data stay, but for what it deletes itself with
+ * Modules::turningOff().
  */
 final readonly class ModuleSwitch
 {
@@ -36,6 +37,10 @@ final readonly class ModuleSwitch
                 ['modules' => [...$site->modules, $module => $on]],
                 "module “{$this->modules->included[$module]['title']}” turned ".($on ? 'on' : 'off'),
             );
+
+            if (! $on && isset($this->modules->turningOff[$module])) {
+                $this->modules->turningOff[$module]();
+            }
 
             // "php artisan optimize" wrote the routes and the configuration of the modules that were on then.
             foreach (array_filter([app()->getCachedRoutesPath(), app()->getCachedConfigPath()], file_exists(...)) as $file) {

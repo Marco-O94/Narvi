@@ -18,7 +18,7 @@ export default function NotFound({
     home: string;
 }) {
     return (
-        <Frame {...frame}>
+        <Frame {...frame} measurement={null}>
             <Head title={title} />
             <div
                 lang={lang ?? undefined}

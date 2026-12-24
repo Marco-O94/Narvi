@@ -1,0 +1,105 @@
+{
+    "contract": 1,
+    "type": "measurement/consent",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Consent question",
+    "description": "Asks visitors whether tools for statistics or advertising may measure them, with a yes and a no that are as easy as each other. It appears over the page, wherever it is put, and only while a connected tool needs an answer. Put it once in the footer of the site, and in a page without header and footer. An administrator writes its words in the panel, under Consent.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": [],
+    "data": {
+        "source": "measurement/question",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "title",
+                "text",
+                "statistics",
+                "statisticsText",
+                "marketing",
+                "marketingText",
+                "refuse",
+                "selected",
+                "accept",
+                "saved"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 100
+                },
+                "text": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 1000
+                },
+                "statistics": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 60
+                },
+                "statisticsText": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 300
+                },
+                "marketing": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 60
+                },
+                "marketingText": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 300
+                },
+                "refuse": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 40
+                },
+                "selected": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 40
+                },
+                "accept": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 40
+                },
+                "saved": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 100
+                },
+                "policy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "href"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "role": "none",
+                            "maxLength": 60
+                        },
+                        "href": {
+                            "type": "string",
+                            "role": "none",
+                            "maxLength": 2000
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

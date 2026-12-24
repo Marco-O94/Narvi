@@ -19,6 +19,7 @@ use stdClass;
  * @property int|null $page_id null means the site
  * @property int $revision the number of the stored state
  * @property stdClass $content
+ * @property string|null $public_path where visitors found the page in that state, from "content". Null for a draft and for the site
  * @property string $summary what the change that replaced it did
  * @property int|null $user_id who made that change, null for a command or the local MCP server
  * @property string|null $token_name the access token that made it, over HTTP

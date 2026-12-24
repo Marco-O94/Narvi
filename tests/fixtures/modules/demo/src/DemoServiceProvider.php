@@ -95,7 +95,7 @@ class DemoCounter implements MeasurementAdapter
 
     public function purpose(): Purpose
     {
-        return Purpose::Necessary;
+        return Purpose::Statistics;
     }
 
     public function schema(): array
@@ -108,8 +108,18 @@ class DemoCounter implements MeasurementAdapter
         return [];
     }
 
+    public function names(): array
+    {
+        return [];
+    }
+
     public function hosts(): array
     {
         return [];
+    }
+
+    public function leaves(): array
+    {
+        return ['_demo_'];
     }
 }

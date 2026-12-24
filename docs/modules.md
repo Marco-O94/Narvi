@@ -74,7 +74,7 @@ A module has nothing to check. It does everything in its provider, and nothing i
 
 - **Its tables always exist.** Narvi runs `database/migrations/` of every included module, on or off, so an update has one set of migrations for every site, and turning a module on changes only a setting. It finds them next to `src/`, so **the provider lies directly in `src/`**: from `src/Providers/` they are not found, and nothing says so. Do
   not call `loadMigrationsFrom()`. The migrations follow [the rules of the releases](updates.md#making-a-release) like those of the core.
-- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form.
+- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete).
 - **Its files are in every build**: `narvi:modules:publish`, `narvi:modules` and `narvi:verify` look at every included module, because nothing is built on a server.
 - **A page that uses one of its blocks** keeps it, and visitors see the rest: a block that holds nothing else, such as a section around the form, goes with it. The builder shows a notice in its place. Until
   the block is taken out or the module is on again, a public page cannot be saved, and a draft can. The same holds for a block of the site that shows [data of the module](#sourcemodule-name-answer). The panel and the command say which pages, drafts, proposed versions, blocks and parts of the site these are before they turn a module off.
@@ -296,13 +296,15 @@ $modules->measurement('stats', CounterAdapter::class, __DIR__.'/../resources/js/
 
 The class implements `Narvi\Core\Modules\MeasurementAdapter`:
 
-| Method       | What it gives                                                                                                                      |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `title()`    | The name of the tool, for people                                                                                                   |
-| `purpose()`  | `Purpose::Necessary`, `Statistics` or `Marketing`. The first only where the owner of the site stated that nobody needs to be asked |
-| `schema()`   | The schema of the settings, in the subset of [props](blocks.md#blockjson)                                                          |
-| `settings()` | The settings, or `null` while the tool is not connected. **Every visitor can read them**: never a secret                           |
-| `hosts()`    | The sites that the browser talks to, for a `Content-Security-Policy`. Nothing reads it yet                                         |
+| Method       | What it gives                                                                                                                                                                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title()`    | The name of the tool. Visitors read it in the question about consent                                                                                                                                                                                                                    |
+| `purpose()`  | `Purpose::Statistics` or `Purpose::Marketing`. With `Necessary` the tool is not loaded and the log says so: only the owner of a site can state that a tool needs no consent                                                                                                             |
+| `schema()`   | The schema of the settings, in the subset of [props](blocks.md#blockjson)                                                                                                                                                                                                               |
+| `settings()` | The settings, or `null` while the tool is not connected. **Every visitor can read them**: never a secret                                                                                                                                                                                |
+| `hosts()`    | The sites that the browser talks to, for a `Content-Security-Policy`: Narvi sends none, and the panel shows this list to a site that does                                                                                                                                               |
+| `names()`    | How the tool calls each event, by our name, such as `['cart_add' => 'add_to_cart']`. An agent reads it. An event that the tool does not get is not there                                                                                                                                |
+| `leaves()`   | How the names start of what the tool leaves in the browser, such as `['_pk_']`: cookies, and entries of the local and the session storage. They are deleted when a visitor refuses or withdraws. Give also what it left with other settings than those of now: nobody else deletes that |
 
 The script is a TypeScript file, which enters through the repository once [published](#publishing):
 
@@ -310,21 +312,44 @@ The script is a TypeScript file, which enters through the repository once [publi
 import type { MeasurementScript } from '@/lib/measure';
 
 const start: MeasurementScript = (settings) => {
-    // Load the tool here. It can be async.
-    return (event) => {
-        if (event.name === 'cart_add') {
-            // Tell the tool, in its words: event.fields.sku
-        }
+    // Load the tool here, from an address that is written in this file. It can be async.
+    return {
+        send: (event, page) => {
+            if (event.name === 'cart_add') {
+                // Tell the tool, in its words: event.fields.sku, page.address
+            }
+        },
+        // Optional: the visitor withdrew. Send nothing more, not even while the page closes.
+        stop: () => {},
     };
 };
 
 export default start;
 ```
 
-- A page names a script only while its module is active and `settings()` gives some that match the schema. The browser downloads it after the page has loaded, and the events wait for it.
-- **Until there is a way to ask for consent, only a `necessary` script is downloaded.** The others get nothing, and what happened before is not kept for them: see `allowed` in `resources/js/lib/measure.ts`.
+- A page names a script only while its module is active and `settings()` gives some that match the schema.
+- **The script is downloaded, and gets events, only after the visitor agreed to its purpose**, or when the owner of the site exempted the tool. The module that is the [consent policy](#consentpolicymodule-class) asks. Without one no tool is ever loaded.
+- `page` is where it happened: `address`, `title` and `referrer`. **Give it to the tool in place of what the browser says**, which can hold an email or a code after the `?`: this address keeps only the `utm_` parameters of a campaign. On the first page `referrer` is only the site that the visitor came from.
+- **A yes is for the settings of that moment.** After a change of what `settings()` gives, visitors are asked again and the tool waits.
+- `load()`, `decimal()`, `products()` and `total()` of `@/lib/measure-tool` load the script of a tool, turn cents into the amount that most tools want (with the digits of `schemas/currencies.json`, the list of ISO 4217 that PHP reads too), and read the products of an event of a shop. Turn off what the tool measures by itself, such as each new address: Narvi already says it.
+- What happened before the visitor agreed is not kept. The page on which they agree is sent as a `page_view`.
+- After a withdrawal the script gets `stop()`, what it `leaves()` is deleted, and the page is loaded again without it. No tool hears that this page closes.
+- The script is downloaded after the page has loaded, and the events wait for it.
 - A script that cannot be reached or that throws writes to the console, and stops neither the page nor the other tools.
 - The page that says "not found" and what the panel shows in a frame, such as the two versions of a page, are not measured.
+
+`App\Measurement` is the same in PHP: `tools()` lists what is connected, `forPage()` is what a page gives to the browser, and `events()` is the list of events with their schemas.
+
+### `consentPolicy($module, $class)`
+
+How visitors are asked before a tool measures them. Only one module can add it, and `modules/measurement` does. The class implements `Narvi\Core\Modules\ConsentPolicy`:
+
+| Method                       | What it gives                                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version()`                  | The version of the question. When it changes, an earlier choice counts no more and visitors are asked again                                                |
+| `isExempt($tool, $settings)` | Whether the owner of the site stated that nobody needs to be asked about `<module>/<script>` with these settings. It counts only for a tool for statistics |
+
+When it throws, the log says so and nothing measures the page.
 
 ### `integration($module, $name, $adapter)`
 
@@ -336,14 +361,14 @@ $modules->integration('stats', 'counter', CounterAdapter::class);
 
 The class implements `Narvi\Core\Modules\IntegrationAdapter`:
 
-| Method          | What it gives                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title()`       | The name of the service. A group is in alphabetical order, so none is recommended                                                                                                                               |
-| `description()` | What the site gets from it, in one sentence                                                                                                                                                                     |
-| `group()`       | `IntegrationGroup::Statistics`, `SearchEngines`, `Advertising` or `ProductFeeds`. A group without integrations is not shown                                                                                     |
-| `visitorData()` | Which data of visitors goes to whom, such as "The address of each page that a visitor opens goes to Acme.". A person confirms this text each time they save. `null` when nothing about visitors leaves the site |
-| `schema()`      | The settings, in the subset of [props](blocks.md#blockjson). **Agents read them**, and with `measurement()` every visitor: never a secret                                                                       |
-| `secrets()`     | What only goes in, by name: `['key' => ['label' => 'Key', 'hint' => '...', 'required' => false]]`. `hint` can be left out, and a secret is required unless it says otherwise                                    |
+| Method          | What it gives                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title()`       | The name of the service. A group is in alphabetical order, so none is recommended                                                                                                                                                                                                                                                                                                                                                  |
+| `description()` | What the site gets from it, in one sentence                                                                                                                                                                                                                                                                                                                                                                                        |
+| `group()`       | `IntegrationGroup::Statistics`, `SearchEngines`, `Advertising` or `ProductFeeds`. A group without integrations is not shown                                                                                                                                                                                                                                                                                                        |
+| `visitorData()` | Which data of visitors goes to whom, such as "The address of each page that a visitor opens goes to Acme.". A person confirms this text each time they save. `null` when nothing about visitors leaves the site                                                                                                                                                                                                                    |
+| `schema()`      | The settings, in the subset of [props](blocks.md#blockjson). **Agents read them**, and with `measurement()` every visitor: never a secret                                                                                                                                                                                                                                                                                          |
+| `secrets()`     | What only goes in, by name: `['key' => ['label' => 'Key', 'hint' => '...', 'required' => false]]`. `hint` can be left out, and a secret is required unless it says otherwise. No secret has the name of a setting. When a setting says to which host the secret goes, name it: `'for' => 'address'`. With another value there the stored secret is deleted and typed again, so nobody has it sent to a host that an agent proposed |
 
 `App\Models\Integration` is what was connected. Ask for it each time, also in a command of the schedule:
 
@@ -365,6 +390,16 @@ $answer->successful() ? $connection->worked() : $connection->failed('Acme refuse
 - **Disconnect** deletes the secrets and the state, and keeps the settings. A module that is turned off keeps its connections.
 - One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
 - The secrets are encrypted with `APP_KEY`. When that changes they are asked again.
+
+### `turningOff($module, $delete)`
+
+Deletes what must not stay while the module is off, in the transaction that turns it off. The schedule of a module that is off does not run, so personal data that it deletes after some days would stay without a limit.
+
+```php
+$modules->turningOff('stats', fn () => WaitingEvent::query()->delete());
+```
+
+Delete only that. What a person wrote or set stays, for when the module is turned on again.
 
 ### `accountPolicy($module, $class)`
 
@@ -489,7 +524,7 @@ never deleted for you.
 
 `php artisan narvi:modules` lists the modules, whether each is on, and what it adds, or would add. With `--json` it prints
 `{ "ok", "modules", "problems" }`, and each module has `name`, `package`, `version`, `title`, `on`, `switchable` (false for one that is always on), `blocks`, `pages`, `tools`, `navigation`,
-`summaries`, `setup_steps`, `account_policy`, `structured_data`, `head`, `starter_pages`, `sources`, `page_tab`, `sitemap`, `measurement` and `integrations`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
+`summaries`, `setup_steps`, `account_policy`, `consent_policy`, `structured_data`, `head`, `starter_pages`, `sources`, `page_tab`, `sitemap`, `measurement` and `integrations`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
 module that adds nothing, or a name that no package or more than one declares.
 
 ## Adding and removing one
@@ -670,6 +705,133 @@ In the builder the fields are in the **Page** tab, under **Article**, and are sa
 - **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
 - Nothing is at `/articles` until you make a page there: `narvi:starter` adds a draft with a list and a link to the feed.
 
+## The measurement module
+
+`modules/measurement` starts off. It has the [tools](#the-tools) that an administrator can connect, and asks visitors before one of them measures them. None is connected by itself, and **while no connected tool needs a yes, visitors see neither the question nor the button**.
+
+| Block                 | What it shows                                                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `measurement/consent` | The question, over the page and first for the keyboard, so nothing moves. **Refuse** and **Accept** look the same and take one press each. With tools for both purposes, visitors can also tick one of them. Nothing is ticked before, but what they already agreed to for every tool in it |
+| `measurement/choices` | A button that opens the question again, to change or withdraw the answer                                                                                                                                                                                                                    |
+
+Put both in the footer of the site, and in that of each language that has its own. A page that hides the footer needs them too. In the builder they show an example that stores nothing.
+
+- **Purposes**: `necessary`, `statistics` and `marketing`. Visitors are asked about the last two, and only for those that a connected tool has.
+- **The choice** is in the cookie `narvi_consent` for 180 days, as JSON: `version`, `date`, the `purposes` that the visitor agreed to, the `tools` that the question named, each as `<name>@<version of its settings>`, and `signal`, which is the next point. The server stores nothing about it. Visitors are asked again when the words or the policy page change, when another tool is connected, and **when the settings of a tool change**, such as the recordings of PostHog or the address of Matomo: until they answer, that tool waits. The settings that only the server reads do not count.
+- **A browser that sends Global Privacy Control or Do Not Track has already refused**: the question does not come by itself. Its visitor can still open it with the button and agree. A signal that is turned on after a yes takes the yes back, and what the tools left is deleted. The server reads the same signals, `Sec-GPC` and `DNT`. A tool that the owner signed as exempt is the exception: it needs no yes, so it also measures these browsers.
+- **A refusal, now or later, deletes** the cookies and the storage entries that the tool said it leaves. A page cannot delete a cookie of another site, one that only the server reads, or one for a path other than `/`. Another tab that is open keeps the script it loaded until it is closed or loaded again, but Narvi gives it no more events.
+- Without JavaScript nothing measures, so nobody is asked, and the button is not shown: its place stays empty.
+
+**The panel** (`/admin/measurement/consent`) is for administrators and asks for the password. It has the words of the question in each language of the site, the policy page, which the question links in the language of the visitor, and the connected tools with what they leave and the sites they talk to. Without other words the question is in English or in Italian.
+
+- **A tool that needs no consent**: an administrator states it there, for a tool for statistics only, with a dialog that they sign. The name of the account and the date are kept. The statement is for the settings of that moment: after a change of them visitors are asked, until somebody signs again. Nothing exempts a tool by default, and advertising always needs a yes.
+- **Whether a tool needs consent, and what the policy must say, is a legal choice of the owner of the site.** Narvi keeps the choice and does not judge it: neither the words nor the defaults are legal advice.
+- No tool of the MCP server changes any of this. `measurement_list_events` only [reads](mcp.md#tools-of-modules) the events and the connected tools.
+
+### The tools
+
+A person connects each one in **Integrations**, and confirms which data of visitors goes to whom. An agent can only [propose](mcp.md) the settings. None is recommended, and a page loads only those that are connected.
+
+- The settings in the table reach the browser of every visitor. The property ID of Google Analytics, the domain of Plausible and the project ID of PostHog stay on the server: they are only for the [results](#results).
+- All but Google Ads can have a key, which is a secret: for the results, or for the [events from the server](#events-from-the-server). It is never shown again, and no tool of the MCP server takes one.
+- The key of Matomo, Plausible and Umami is for the server at that address. When the address changes it is deleted, and a person types one for the new.
+
+| Tool                 | Settings                                                                          | Without consent, if the owner signs                                                                        |
+| -------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Google Analytics     | The measurement ID                                                                | Can be signed, but it always leaves the cookies `_ga`                                                      |
+| Matomo               | The address, the number of the site, `cookies`                                    | Without `cookies` it leaves nothing new and does not read the features of the browser                      |
+| Plausible            | The address, the name of the script, such as `pa-AbC123`                          | It leaves nothing                                                                                          |
+| PostHog              | The region (`eu` or `us`), the project key, `cookies`, `recordings`               | Without `cookies` it leaves nothing new. PostHog must have its cookieless mode on, or it drops every event |
+| Umami                | The address, the ID of the site                                                   | It leaves nothing                                                                                          |
+| Google Ads           | The conversion ID, a label for forms, for contacts and for orders, `personalised` | Never                                                                                                      |
+| Meta                 | The ID of the pixel                                                               | Never                                                                                                      |
+| OpenAI (ChatGPT Ads) | The ID of the pixel                                                               | Never                                                                                                      |
+| TikTok               | The ID of the pixel                                                               | Never                                                                                                      |
+
+That a tool leaves nothing in the browser does not mean that it needs no consent.
+
+| Event            | Google Analytics | Matomo    | Plausible              | PostHog, Umami  | Google Ads                     | Meta               | OpenAI                 | TikTok             |
+| ---------------- | ---------------- | --------- | ---------------------- | --------------- | ------------------------------ | ------------------ | ---------------------- | ------------------ |
+| `page_view`      | `page_view`      | page view | `pageview`             | their page view | `page_view` (1)                | `PageView`         | `page_viewed`          | page view          |
+| `contact_click`  | `contact_click`  | event     | `contact_click`        | the same        | conversion (2)                 | `Contact`          | custom `contact_click` | `Contact`          |
+| `outbound_click` | `click`          | outlink   | `Outbound Link: Click` | the same        | -                              | -                  | -                      | -                  |
+| `file_download`  | `file_download`  | event     | `File Download`        | the same        | -                              | -                  | -                      | `Download`         |
+| `form_sent`      | `generate_lead`  | event     | `Form: Submission`     | the same        | conversion (2)                 | `Lead`             | `lead_created`         | `SubmitForm`       |
+| `product_view`   | `view_item`      | event     | `product_view`         | the same        | `view_item` (1)                | `ViewContent`      | `contents_viewed`      | `ViewContent`      |
+| `cart_add`       | `add_to_cart`    | event     | `cart_add`             | the same        | `add_to_cart` (1)              | `AddToCart`        | `items_added`          | `AddToCart`        |
+| `checkout_start` | `begin_checkout` | cart      | `checkout_start`       | the same        | `begin_checkout` (1)           | `InitiateCheckout` | `checkout_started`     | `InitiateCheckout` |
+| `purchase`       | `purchase`       | order     | `purchase`             | the same        | conversion (2), `purchase` (1) | `Purchase`         | `order_created`        | `Purchase`         |
+
+(1) Only with `personalised`. (2) Only with its label. In Plausible each name must also be a goal of the site before it shows.
+
+- **What a tool measures by itself is off**: clicks, pages, recordings, errors. Only the events above leave the page, with one exception seen in a trial: the script of Google Analytics also sends its own `user_engagement`, the time a page was used. Two things are only in the panel of the tool, so its owner turns them off there: "Enhanced measurement" of Google Analytics, which counts pages, links and files a second time, and "Automatic advanced matching" of Meta, OpenAI and TikTok, which reads what visitors type.
+- **Recordings** of PostHog are off, and need `cookies`. The setting says what they collect: what a visitor sees and does, so also the **whole address** of each page, with what follows the `?`.
+- **PostHog** reads the address in many properties, such as `$pathname` and `utm_term`. Narvi removes them all and gives its own.
+- **Meta and TikTok read the address of the page by themselves**, with what follows the `?`, and Narvi cannot change it. The others get it without, but for the recordings of PostHog.
+- **Google** ([consent mode](https://developers.google.com/tag-platform/security/guides/consent)): the four signals start as denied. Google Analytics grants `analytics_storage`. Google Ads grants `ad_storage` and `ad_user_data`, and `ad_personalization` only with `personalised`. The script itself loads only after the yes, so Google gets no signal from who refused.
+- **An address** that a person types (Matomo, Plausible, Umami) must begin with `https://` and holds no code. The browser of each visitor runs the script that this server gives, so connect only a server that you trust.
+- **Test** sends an event to Matomo, which counts as one visit. For the others it asks for the script or the settings that a browser would, and counts nothing. Plausible and PostHog say whether the code is right. Google, Meta, OpenAI and TikTok, and Umami for its ID, answer the same to a wrong one, and the panel says so.
+
+### Results
+
+Once a day, at 05:30, the scheduler reads what the statistics tools counted, and keeps it for 180 days. A person adds the key under Integrations, in the settings of the tool:
+
+| Tool             | What it needs                                                                                                  | What it says for each page |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Google Analytics | The property ID, and the JSON key of a service account that is a viewer of the property                        | Every event                |
+| Matomo           | An auth token                                                                                                  | Page views                 |
+| Plausible        | The domain, and a key of the Stats API, which in the cloud needs the Business plan. Goals for the other events | Every event with a goal    |
+| PostHog          | The project ID, and a personal API key with "Query Read"                                                       | Every event                |
+| Umami            | An API key of Umami 3                                                                                          | Page views                 |
+
+The panel shows them on the page **Results** and beside each published page in the builder, and an agent reads them with [`measurement_results` and `measurement_changes`](mcp.md#tools-of-modules).
+
+- They are counts of the events of Narvi, and not of people: page views add up over days and pages, and visits do not.
+- **Each tool keeps its own numbers.** They are never added, and those of two tools are never compared.
+- **A day before the tool counted anything has no number**, and is not a 0. A new tool shows the days since its first number, and compares only once there are enough of them. It is the same while a service refuses to give the earlier days.
+- The last 28 days stand next to the 28 before, and the 7 days after a change next to the 7 before it. "No clear change" means that chance alone can explain the difference: less than twice the square root of the sum of the two. A clear difference does not say what caused it.
+- **Visitors who did not agree are missing**, unless the owner stated that the tool needs no consent. How many are missing changes with the words of the question, so a jump on such a day is not a change of the visits.
+- What changed comes from the history of the pages and of the site. Changes of a draft are left out, and so are the settings that neither visitors nor search engines meet, such as who may publish. A page that went to the trash is listed, and disappears with its earlier changes once it is removed for good. The history keeps the last 50 changes of each page.
+- **A page has the numbers of the days on which it was at an address**, also before it moved without a redirect. Its first address counts from before Narvi knew it too, for a site that had the same tool before, but never from days when another page was there. A page that was removed for good is not known any more.
+- The first reading asks for 30 days, and each later one for more, up to 56. The last 3 are read again, because the tools correct them.
+- What a tool counted without a page, such as the "Others" of Matomo and the "(other)" of Google, is only in the numbers of the site.
+- When a tool does not answer, the last numbers stay with their days, and the panel says why. After a change of the site that it counts, the old numbers go away.
+- The property ID, the domain and the project ID are for the server only: visitors do not get them.
+
+### Events from the server
+
+Some browsers block Meta, OpenAI and TikTok. With a key of their API for events in the settings of the tool, the server says too that a form was sent, with the id that the browser gives, so the tool counts it once.
+
+- **The same choice counts.** The server reads it from the cookie `narvi_consent` that comes with the form. Without a yes for that tool, for that purpose and to the present question, nothing is kept and nothing is sent.
+- Spam is never said. Whoever sent it gets the same answer as the others.
+- The tool gets what its script already gets in the browser: the page without its query, the IP address, the browser, and the tool's own cookies. **Never what the visitor wrote**, also not hashed. The panel says so before a person connects the tool.
+- Nobody waits for the tool. The event is kept encrypted, and the scheduler sends it within a minute, so it needs no queue worker. After an error it tries again for about 13 hours, five times in all. What it knew of the visitor is then deleted, also when it was sent. Its id stays 30 days, so that nothing is sent twice. A tool that refuses holds up no other. When the module is turned off all of it is deleted, and what waited is never sent.
+- **Test** does not try this key, because a test would count, and says so. The first error of a real event shows in the panel.
+
+### An event that the server confirms
+
+A module that takes a form, or an order, says it with `App\Measurement`. It names no tool, and it does nothing without one:
+
+```php
+$measurement->confirm('form_sent', ['form' => '/contact/messages'], $measurement->visit($request), $id = (string) Str::uuid());
+Inertia::flash(['sent' => '/contact/messages', 'sent_id' => $id]);
+```
+
+`BlockForm` gives `sent_id` to the tools of the browser. Call it once the form is really accepted, and never for spam.
+
+An order is paid later, and a payment service says so without the visitor. A shop does this:
+
+1. In the request in which the visitor orders, `$visit = $measurement->visit($request)`. Store it with the order in a column with the cast `encrypted:array`: it holds an IP address and cookies. It is `null` when no tool may hear of it: one that the visitor agreed to, and that takes events from the server with the key that it needs.
+2. When the payment is confirmed, and after the transaction is committed: `$measurement->confirm('purchase', ['order' => $order->code, 'items' => [['sku' => 'CHAIR-1', 'quantity' => 2, 'value' => 12900]], 'value' => 25800, 'currency' => 'EUR'], $visit, $order->code)`. Amounts are in cents.
+3. Empty that column. Do it also for an order that is never paid.
+4. On the page that thanks for the order, a block calls `measure('purchase', ...)` with the same `order`. Its code is the id for the tools, so the order counts once.
+
+- `confirm()` takes only `form_sent` and `purchase`, with the fields of `schemas/events.json`. It never throws: a wrong field goes to the log, without its value.
+- The same id said twice is sent once, so a payment service may repeat itself.
+- It sends `App\Events\EventConfirmed`. A module that listens writes with `defer()` and calls no service: somebody is waiting for the answer.
+- An adapter whose service takes events from the server implements `Narvi\Core\Modules\ServerMeasurementAdapter` in place of `MeasurementAdapter`: `hearsServer()` says whether it can now, such as once its key is there. For the others `visit()` keeps nothing.
+- An event carries the time at which `confirm()` was called. What is older than 7 days is given up, because Meta and OpenAI refuse it.
+
 ## Planned: e-commerce
 
 Not built. It will be a module, and nothing of it will be in the core:
@@ -691,11 +853,13 @@ Not built. It will be a module, and nothing of it will be in the core:
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
 - In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a list of the articles in the panel, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
-- A module of this repository that uses `measurement`: `tests/fixtures/modules/demo/` proves it.
+- In the measurement module: Google Tag Manager, which runs code that nobody reviewed, a PostHog on your own server, the script of Plausible before the one with a name for each site (`script.js`), and the click codes of the ads in the address that Google Analytics gets. The events of a shop are ready in the browser and on the server, and nothing sends them yet.
+- In the measurement module: a proof of the choice of each visitor on the server, a history of the words and of the statements, and words in languages other than English and Italian.
+- In the results of the measurement module: charts, visits or people, where visitors came from, a choice of the days, the numbers of Google Ads, Meta, OpenAI and TikTok, a button that reads them at once, and more than the 100000 busiest rows of a day in Google Analytics, 50000 in PostHog and 10000 in Plausible and Umami.
+- In the events from the server: those to Google and to the statistics tools, refunds, and the data of a customer, such as a hashed email address.
 - Modules from elsewhere in the Marketplace: it lists only those that come with the code of the site.
 - Turning a module on refuses nothing: neither a page at a path that the module takes, nor another module that replaces the account policy, is looked for.
 - Signing in to a service to connect it (OAuth): an integration has settings and secrets that a person types.
 - Who connected an integration and when each setting changed: only the present state is kept.
-- Asking visitors for consent, so no script for statistics or marketing is downloaded.
 - A redirect to an address of a module: a redirect leads only to a page.
 - An image that only a module uses is not counted as used in the media library, so it can be deleted there.

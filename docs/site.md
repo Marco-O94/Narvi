@@ -292,5 +292,5 @@ Redirects are not settings, and have no history.
 - Verification codes of other services than Google and Bing.
 - In the Markdown of a page: the address of a video, the order of a numbered list, a mention of a form, and the pages of the modules.
 - A tag in a page that leads to its Markdown, and a choice to turn the Markdown off alone.
-- A tool that measures the visits: a module [can add one](modules.md#measurementmodule-adapter-script), which an administrator [connects](modules.md#integrationmodule-name-adapter). Without it the pages make no request for that.
+- A tool that measures the visits: a module [can add one](modules.md#measurementmodule-adapter-script), which an administrator [connects](modules.md#integrationmodule-name-adapter) and [visitors agree to](modules.md#the-measurement-module). Without it the pages make no request for that.
 - Marking the link of the current page in `core/nav`: a block does not know the address of the page.

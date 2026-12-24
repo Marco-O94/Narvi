@@ -44,7 +44,7 @@ class DemoStatistics implements MeasurementAdapter, TestableIntegration
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key'], 'backupKey' => ['label' => 'Second key', 'required' => false]];
+        return ['key' => ['label' => 'Key'], 'backupKey' => ['label' => 'Second key', 'required' => false, 'for' => 'property']];
     }
 
     public function sendTest(Integration $connection): array
@@ -66,8 +66,18 @@ class DemoStatistics implements MeasurementAdapter, TestableIntegration
         return $connection === null ? null : (array) $connection->settings;
     }
 
+    public function names(): array
+    {
+        return ['cart_add' => 'add_to_cart'];
+    }
+
     public function hosts(): array
     {
         return ['https://demo.example'];
+    }
+
+    public function leaves(): array
+    {
+        return ['_demo_'];
     }
 }

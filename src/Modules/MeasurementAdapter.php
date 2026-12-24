@@ -10,7 +10,7 @@ interface MeasurementAdapter
     /** The name of the tool, for people. */
     public function title(): string;
 
-    /** Necessary only where the owner of the site stated it: a visitor is not asked about it. */
+    /** Statistics or Marketing, never Necessary: only the owner of a site states that a tool needs no consent, in the panel. */
     public function purpose(): Purpose;
 
     /**
@@ -29,9 +29,26 @@ interface MeasurementAdapter
     public function settings(): ?array;
 
     /**
+     * How the tool calls each event, by the name in schemas/events.json, for whoever reads its numbers. An event that the
+     * tool does not get is not there.
+     *
+     * @return array<string, string>
+     */
+    public function names(): array;
+
+    /**
      * The sites that the browser of a visitor talks to, such as "https://stats.example.com", for a Content-Security-Policy.
      *
      * @return list<string>
      */
     public function hosts(): array;
+
+    /**
+     * How the names start of what the tool leaves in the browser, such as "_pk_": cookies, and what is in the local and the session storage.
+     * It is deleted when a visitor refuses or withdraws, and the owner reads it. Give also what it left with other settings than those of now, or
+     * nobody deletes that. Empty when it never leaves anything.
+     *
+     * @return list<non-empty-string>
+     */
+    public function leaves(): array;
 }

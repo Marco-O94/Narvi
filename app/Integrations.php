@@ -29,7 +29,7 @@ final readonly class Integrations
     /**
      * By group and then in alphabetical order, so that none is recommended. Never a secret, only whether there is one.
      *
-     * @return list<array{name: string, group: IntegrationGroup, title: string, description: string, visitor_data: string|null, schema: stdClass, settings: stdClass|null, secrets: list<array{name: string, label: string, hint: string|null, required: bool, saved: bool}>, testable: bool, connected_at: string|null, worked_at: string|null, failed_at: string|null, error: string|null, proposal: stdClass|null, proposed_at: string|null}>
+     * @return list<array{name: string, group: IntegrationGroup, title: string, description: string, visitor_data: string|null, schema: stdClass, settings: stdClass|null, secrets: list<array{name: string, label: string, hint: string|null, required: bool, saved: bool, for: string|null}>, testable: bool, connected_at: string|null, worked_at: string|null, failed_at: string|null, error: string|null, proposal: stdClass|null, proposed_at: string|null}>
      */
     public function all(): array
     {
@@ -59,6 +59,7 @@ final readonly class Integrations
                         'hint' => $about['hint'] ?? null,
                         'required' => $about['required'] ?? true,
                         'saved' => isset($saved[$secret]),
+                        'for' => $about['for'] ?? null,
                     ], array_keys($adapter->secrets()), $adapter->secrets()),
                     'testable' => $adapter instanceof TestableIntegration,
                     'connected_at' => $connection->connected_at?->toIso8601String(),

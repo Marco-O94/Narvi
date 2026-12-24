@@ -201,7 +201,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.

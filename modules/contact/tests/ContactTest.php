@@ -11,6 +11,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Contact\ContactServiceProvider;
 use Narvi\Contact\ListContactMessages;
@@ -112,7 +113,7 @@ class ContactTest extends TestCase
             $this->from('/contact')->post('/contact/messages', [...self::MESSAGE, 'website' => $website])
                 ->assertRedirect('/contact')
                 ->assertSessionHasNoErrors()
-                ->assertSessionHas('inertia.flash_data', ['sent' => '/contact/messages']);
+                ->assertSessionHas('inertia.flash_data', fn (array $flash): bool => $flash['sent'] === '/contact/messages' && Str::isUuid($flash['sent_id']) && count($flash) === 2);
         }
 
         [$message, $suspected] = Message::query()->orderBy('id')->get()->all();

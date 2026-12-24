@@ -29,10 +29,12 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\AccountPolicy;
+use Narvi\Core\Modules\ConsentPolicy;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Modules\Publisher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use stdClass;
 use Tests\fixtures\modules\demo\src\DemoStatistics;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
@@ -105,6 +107,7 @@ class ModulesTest extends TestCase
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],
             'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, DemoAccounts::class)],
+            'consent policy' => [fn (Modules $modules, string $name) => $modules->consentPolicy($name, DemoConsent::class)],
         ];
     }
 
@@ -114,6 +117,14 @@ class ModulesTest extends TestCase
 
         $this->expectException(LogicException::class);
         $this->modules->accountPolicy('forum', DemoAccounts::class);
+    }
+
+    public function test_only_one_module_says_how_visitors_are_asked(): void
+    {
+        $this->modules->consentPolicy('demo', DemoConsent::class);
+
+        $this->expectException(LogicException::class);
+        $this->modules->consentPolicy('shop', DemoConsent::class);
     }
 
     public function test_the_composites_of_a_module_are_used_from_its_package(): void
@@ -130,8 +141,8 @@ class ModulesTest extends TestCase
         foreach (['blocks', './blocks'] as $directory) {
             Artisan::call('narvi:verify', ['directory' => $directory, '--json' => true, '--no-execute' => true]);
             $report = json_decode(Artisan::output(), true);
-            // The published blocks of modules/articles, whose sources nobody registers here.
-            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || ! str_starts_with($violation['file'], 'blocks/articles/')));
+            // The published blocks of modules/articles and modules/measurement, whose sources nobody registers here.
+            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement)/#', $violation['file']) !== 1));
             $this->assertStringEndsWith('demo/blocks/demo/title', implode(' ', $report['blocks']));
         }
 
@@ -233,6 +244,7 @@ class ModulesTest extends TestCase
             'summaries' => ['Orders'],
             'setup_steps' => ['Add a product'],
             'account_policy' => DemoAccounts::class,
+            'consent_policy' => null,
             'structured_data' => false,
             'head' => false,
             'starter_pages' => [],
@@ -473,5 +485,18 @@ class ClosedAccounts extends DemoAccounts
     public function allowsRegistration(): bool
     {
         return false;
+    }
+}
+
+class DemoConsent implements ConsentPolicy
+{
+    public function version(): string
+    {
+        return '1';
+    }
+
+    public function isExempt(string $tool, stdClass $settings): bool
+    {
+        return true;
     }
 }

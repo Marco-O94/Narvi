@@ -82,7 +82,14 @@ const integration = (changed: Partial<Integration> = {}): Integration => ({
     },
     settings: null,
     secrets: [
-        { name: 'key', label: 'Key', hint: null, required: true, saved: false },
+        {
+            name: 'key',
+            label: 'Key',
+            hint: null,
+            required: true,
+            saved: false,
+            for: null,
+        },
     ],
     testable: true,
     connected_at: null,
@@ -148,6 +155,15 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
                     hint: null,
                     required: true,
                     saved: true,
+                    for: null,
+                },
+                {
+                    name: 'token',
+                    label: 'Token',
+                    hint: null,
+                    required: true,
+                    saved: true,
+                    for: 'property',
                 },
             ],
         }),
@@ -159,8 +175,18 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
     const sheet = document.querySelector('[role="dialog"]')!;
     expect(sheet.querySelector<HTMLInputElement>('input')!.value).toBe('A-2');
     expect(sheet.querySelector('input[type="password"]')).not.toBeNull();
+    // The saved token does not go to who the agent proposes.
+    expect(
+        [...sheet.querySelectorAll('input[type="password"]')].map(
+            (input) => (input as HTMLInputElement).required,
+        ),
+    ).toEqual([false, true]);
+    expect(sheet.textContent).toContain('was for another “Property”');
     expect(sheet.textContent).toContain('Addresses go to Demo. I confirm it.');
 
+    sheet.querySelectorAll<HTMLInputElement>(
+        'input[type="password"]',
+    )[1].value = 'new';
     act(() => sheet.querySelector('form')!.requestSubmit());
     expect(sent).toHaveBeenLastCalledWith('update demo/statistics', {
         settings: { property: 'A-2' },

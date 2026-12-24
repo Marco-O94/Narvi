@@ -83,15 +83,15 @@ class IntegrationsTest extends TestCase
             ->where('integrations.0.group', 'Statistics')
             ->where('integrations.0.settings', ['property' => 'A-1'])
             ->where('integrations.0.secrets', [
-                ['name' => 'key', 'label' => 'Key', 'hint' => null, 'required' => true, 'saved' => true],
-                ['name' => 'backupKey', 'label' => 'Second key', 'hint' => null, 'required' => false, 'saved' => false],
+                ['name' => 'key', 'label' => 'Key', 'hint' => null, 'required' => true, 'saved' => true, 'for' => null],
+                ['name' => 'backupKey', 'label' => 'Second key', 'hint' => null, 'required' => false, 'saved' => false, 'for' => 'property'],
             ]));
         NarviServer::tool(ListIntegrations::class)->assertOk()->assertDontSee(self::KEY)
             ->assertStructuredContentPath('integrations.0.group', 'statistics')
             ->assertStructuredContentPath('integrations.0.secrets.0.saved', true);
 
         // The same class measures the visits.
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('measurement.0.settings', ['property' => 'A-1']));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('measurement.tools.0.settings', ['property' => 'A-1']));
 
         // Left empty, the secret is kept.
         $this->connect(['settings' => ['property' => 'A-2'], 'secrets' => ['key' => '']])->assertSessionHasNoErrors();
@@ -103,6 +103,19 @@ class IntegrationsTest extends TestCase
         $this->assertNull(DB::table('integrations')->value('secrets'));
         $this->assertSame('A-2', $connection->refresh()->settings->property);
         $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('measurement'));
+    }
+
+    public function test_a_secret_for_one_host_does_not_go_to_another(): void
+    {
+        $this->connect(['secrets' => ['key' => self::KEY, 'backupKey' => 'for-a-1']]);
+        $this->connect(['settings' => ['property' => 'A-1', 'anonymous' => false], 'secrets' => []])->assertSessionHasNoErrors();
+        $this->assertSame(['key' => self::KEY, 'backupKey' => 'for-a-1'], Integration::connected('demo/statistics')?->secrets);
+
+        // What an agent could propose.
+        $this->connect(['settings' => ['property' => 'A-2'], 'secrets' => []])->assertSessionHasNoErrors();
+        $this->assertSame(['key' => self::KEY], Integration::connected('demo/statistics')?->secrets);
+        $this->connect(['settings' => ['property' => 'A-3'], 'secrets' => ['backupKey' => 'for-a-3']]);
+        $this->assertSame('for-a-3', Integration::connected('demo/statistics')?->secrets['backupKey'] ?? null);
     }
 
     public function test_what_is_not_valid_or_not_confirmed_connects_nothing(): void

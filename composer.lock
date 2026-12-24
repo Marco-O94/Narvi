@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3f49d2653a3943665371cd5a1128ca79",
+    "content-hash": "284dccb68bc332539862583dde05a6ee",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3064,6 +3064,53 @@
                 "MIT"
             ],
             "description": "A contact form for Narvi, with its messages in the admin panel.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "narvi/measurement",
+            "version": "0.1.2",
+            "dist": {
+                "type": "path",
+                "url": "modules/measurement"
+            },
+            "require": {
+                "firebase/php-jwt": "^7.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "narvi": {
+                        "measurement": {
+                            "provider": "Narvi\\Measurement\\MeasurementServiceProvider",
+                            "title": "Measurement",
+                            "description": "Connects the tools for statistics and advertising that you choose, and asks visitors before one of them measures them.",
+                            "adds": [
+                                "Tools for statistics to connect: Google Analytics, Matomo, Plausible, PostHog and Umami",
+                                "Tools for advertising to connect: Google Ads, Meta, OpenAI and TikTok",
+                                "The block “Consent question”, which appears only when a connected tool needs a yes",
+                                "The block “Consent choices”, a button with which a visitor changes the answer",
+                                "A page in the panel for the words of the question, and to state which tools need no consent",
+                                "A page in the panel, and a part of the builder, with what the statistics tools counted and what changed on the site",
+                                "With a key, the forms that Meta, OpenAI and TikTok hear of from the server too, only for visitors who agreed",
+                                "Tools with which an AI agent reads what the site can measure, the results and the changes"
+                            ],
+                            "on": false
+                        }
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Narvi\\Measurement\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Measurement for Narvi: the tools for statistics and advertising, the consent of the visitors, and the results.",
             "transport-options": {
                 "relative": true
             }

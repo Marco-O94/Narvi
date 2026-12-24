@@ -74,6 +74,7 @@ class ListModules extends Command
                 'summaries' => array_keys($modules->summaries[$name] ?? []),
                 'setup_steps' => array_keys($modules->setupSteps[$name] ?? []),
                 'account_policy' => $modules->accountPolicy[$name] ?? null,
+                'consent_policy' => $modules->consentPolicy[$name] ?? null,
                 'structured_data' => isset($modules->structuredData[$name]),
                 'head' => isset($modules->head[$name]),
                 'starter_pages' => array_keys($modules->starterPages[$name] ?? []),
@@ -94,7 +95,7 @@ class ListModules extends Command
         foreach ($list as $module) {
             $this->info("{$module['name']} ({$module['package']} {$module['version']}): ".($module['on'] ? 'on' : 'off'));
 
-            foreach (['blocks' => $module['blocks'], 'tools' => $module['tools'], 'sources' => $module['sources'], 'measurement' => $module['measurement'], 'integrations' => $module['integrations'], 'menu' => array_column($module['navigation'], 'title'), 'dashboard' => [...$module['summaries'], ...$module['setup_steps']], 'account policy' => array_filter([$module['account_policy']])] as $what => $items) {
+            foreach (['blocks' => $module['blocks'], 'tools' => $module['tools'], 'sources' => $module['sources'], 'measurement' => $module['measurement'], 'integrations' => $module['integrations'], 'menu' => array_column($module['navigation'], 'title'), 'dashboard' => [...$module['summaries'], ...$module['setup_steps']], 'account policy' => array_filter([$module['account_policy']]), 'consent policy' => array_filter([$module['consent_policy']])] as $what => $items) {
                 if ($items !== []) {
                     $this->line("  $what: ".implode(', ', $items));
                 }

@@ -60,3 +60,14 @@ on one line and without markup, because a site shows them as plain text. The top
 - With that module, four blocks show visitors who wrote an article and on which days, its sources, its author, and a list of articles that changes by itself when one is published. Search engines are told the same and nothing more.
 - With that module, a page for each category and an RSS feed, in each language of the site. The first pages of a new site then include a draft for the list of the articles.
 - Each part of a list that has more than one page is an address of its own for search engines.
+- The pages can also say that a visitor pressed a link to another site or to a file, such as a PDF.
+- A tool that measures visitors, connected by a module, is never loaded before the visitor agrees.
+- A module Measurement, off until you turn it on in the Marketplace. Its block asks visitors whether tools for statistics or advertising may measure them, with a yes and a no that are as easy as each other. It appears only when a connected tool needs an answer.
+- With that module, a button for the footer with which visitors change their choice. Withdrawing it deletes what the tools left in the browser, as far as a site can.
+- With that module, a page Consent in the panel: the words of the question in each language, the policy page, and which tools for statistics need no consent, signed by an administrator. Visitors are asked again when the words change, and when the settings of a tool do.
+- That module connects Google Analytics, Matomo, Plausible, PostHog and Umami for statistics, and Google Ads, Meta, OpenAI and TikTok for advertising. An administrator chooses them under Integrations, and none is there by itself.
+- With that module, an AI agent can read what the site can measure and which tools are connected, with the name that each gives to an event. It cannot change the consent.
+- With the module Measurement, a page Results with what Google Analytics, Matomo, Plausible, PostHog or Umami counted, next to what changed on the site, once you add the key that reads the numbers. The builder shows those of each page, and an AI agent can read them.
+- With the module Measurement, Meta, OpenAI and TikTok can hear from the server too that a form was sent, once you add their key, and only for visitors who agreed. They count it once.
+- With the module Measurement, Global Privacy Control or Do Not Track in a browser is a refusal, also when it is turned on after a yes.
+- The key of a service is deleted when its address changes, so it never goes to another server: type the key for the new one.

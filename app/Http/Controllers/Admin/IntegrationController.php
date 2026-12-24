@@ -36,7 +36,12 @@ class IntegrationController extends Controller
     {
         $adapter = $this->adapter($integrations, $module, $name);
         $connection = Integration::query()->firstOrNew(['name' => "$module/$name"]);
-        $saved = $connection->savedSecrets();
+        // As it was sent: the middleware turns an empty text into null, and an empty object is not an empty list.
+        $settings = json_decode($request->getContent())->settings ?? null;
+        $isSame = fn (string $setting): bool => ($connection->settings->{$setting} ?? null) === (is_object($settings) ? $settings->{$setting} ?? null : null);
+        // One that went to a host does not go to another.
+        $lost = array_filter($adapter->secrets(), fn (array $about): bool => isset($about['for']) && ! $isSame($about['for']));
+        $saved = array_diff_key($connection->savedSecrets(), $lost);
         $rules = ['secrets' => ['array'], 'confirmed' => $adapter->visitorData() === null ? [] : ['accepted']];
 
         foreach ($adapter->secrets() as $secret => $about) {
@@ -44,8 +49,6 @@ class IntegrationController extends Controller
             $rules["secrets.$secret"] = [($about['required'] ?? true) && ! isset($saved[$secret]) ? 'required' : 'nullable', 'string', 'max:10000'];
         }
 
-        // As it was sent: the middleware turns an empty text into null, and an empty object is not an empty list.
-        $settings = json_decode($request->getContent())->settings ?? null;
         $violations = $integrations->violations($adapter, $settings);
         $errors = validator($request->all(), $rules, [
             'secrets.*.required' => __('This field is required.'),

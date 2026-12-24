@@ -7,6 +7,7 @@ use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\SavePage;
+use App\Measurement;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
@@ -302,7 +303,7 @@ class PublicExtensionsTest extends TestCase
 
         Counter::$settings = ['property' => 'A-1'];
         $this->get('/about')->assertInertia(fn (Assert $page) => $page
-            ->where('measurement', [['script' => 'demo/counter', 'purpose' => 'statistics', 'settings' => ['property' => 'A-1']]]));
+            ->where('measurement', ['consent' => null, 'tools' => [['name' => 'demo/counter', 'title' => 'Counter', 'purpose' => 'statistics', 'settings' => ['property' => 'A-1'], 'version' => Measurement::fingerprint((object) ['property' => 'A-1']), 'leaves' => ['_demo_']]]]));
         $this->get('/nowhere')->assertNotFound()->assertInertia(fn (Assert $page) => $page->missing('measurement'));
 
         // Wrong settings, such as a secret that the schema does not have, do not reach a visitor.
@@ -385,8 +386,18 @@ class Counter implements MeasurementAdapter
         return self::$settings;
     }
 
+    public function names(): array
+    {
+        return [];
+    }
+
     public function hosts(): array
     {
         return [];
+    }
+
+    public function leaves(): array
+    {
+        return ['_demo_'];
     }
 }

@@ -233,6 +233,8 @@ class NarviServer extends Server
                 if (str_ends_with($part, "\n")) {
                     $message = $this->received;
                     $this->received = '';
+                    // Each message is a request of its own: what the code keeps with one, such as the connected services, is old in the next.
+                    app()->instance('request', request()->duplicate(attributes: []));
                     $this->handle($message);
                 }
             });

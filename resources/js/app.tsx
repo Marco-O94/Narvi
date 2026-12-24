@@ -26,7 +26,20 @@ void createInertiaApp({
         const { default: Page } = await pages[`./pages/${name}.tsx`]();
 
         if (page && typeof window !== 'undefined') {
-            measurePage(page);
+            const isHere =
+                new URL(page.url, window.location.href).pathname ===
+                window.location.pathname;
+            // Inertia changes the address after this, and says so.
+            measurePage(
+                page,
+                isHere
+                    ? undefined
+                    : new Promise((done) =>
+                          document.addEventListener('inertia:navigate', done, {
+                              once: true,
+                          }),
+                      ),
+            );
         }
 
         if (isPublic(name) && page) {
