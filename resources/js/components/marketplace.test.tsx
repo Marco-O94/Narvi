@@ -57,21 +57,24 @@ test('a switch asks first, and says what visitors lose', () => {
                 modules={[
                     module('contact', {
                         on,
-                        usages: [
-                            'page /contact',
-                            'proposed version of page /about',
-                            'header',
-                            'site/hero/block.json',
-                        ],
+                        // The server lists none for a module that is off.
+                        usages: on
+                            ? [
+                                  'page /contact',
+                                  'proposed version of page /about',
+                                  'header',
+                                  'site/hero/block.json',
+                              ]
+                            : [],
                     }),
-                    module('shop'),
+                    module('demo'),
                     module('acme', { on: true, switchable: false }),
                 ]}
             />,
         );
     act(() => show(true));
 
-    const [contact, shop, ...others] =
+    const [contact, demo, ...others] =
         container.querySelectorAll<HTMLElement>('[role="switch"]');
     expect(others).toEqual([]);
     expect(contact.ariaChecked ?? contact.getAttribute('aria-checked')).toBe(
@@ -93,15 +96,16 @@ test('a switch asks first, and says what visitors lose', () => {
     // The answer arrives while the dialog is still there.
     act(() => show(false));
     expect(dialog.textContent).toContain('Turn off “contact”?');
+    expect(dialog.textContent).toContain('Page /contact');
 
     act(() =>
         dialog.querySelector<HTMLElement>('button[type="button"]')!.click(),
     );
-    act(() => shop.click());
+    act(() => demo.click());
     act(() =>
         document
             .querySelector<HTMLFormElement>('[role="dialog"] form')!
             .requestSubmit(),
     );
-    expect(sent).toHaveBeenLastCalledWith('/shop', { on: true });
+    expect(sent).toHaveBeenLastCalledWith('/demo', { on: true });
 });

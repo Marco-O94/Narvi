@@ -41,4 +41,11 @@ on one line and without markup, because a site shows them as plain text. The top
 - A Marketplace in the panel, where an administrator turns the functions that come with Narvi on and off. The contact form stays on until you turn it off. Turning one off keeps its data, and says first which pages lose a block.
 - An AI agent can read which of those functions are on, and cannot change it.
 - When a block inside a section is no longer there, visitors lose only that block and not the whole section.
+- A page Integrations in the panel, there when a module has a service to connect. It shows whether each one works and its last error. An AI agent can propose the settings, never a password or a key, and only a person connects a service.
 - The pages can say what visitors do, such as a form that was sent, to a tool that a module connects. Without one nothing is measured and nothing is loaded.
+- A module Search engines, off until you turn it on in the Marketplace. It checks the published pages for what makes them hard to find or to trust, such as a link that leads nowhere, and an AI agent can read the same list.
+- With that module, a list of the addresses that visitors asked for and did not find, with a button that creates a redirect. It keeps nothing about who asked.
+- With that module, a form for the facts of the business, such as its address and opening hours, which search engines and AI agents then read. Search engines also read the questions and answers of a page.
+- With that module, a day on which to check a page again. The dashboard says how many pages are waiting.
+- With that module, two services to connect under Integrations. Google Search Console says once a day how often each page was shown and opened and what people searched for, and an AI agent can read it. IndexNow tells Bing and other search engines within minutes when a page is published, changed or removed.
+- Each public page is also there as Markdown, at its address with .md at the end, and /llms.txt lists them, for the AI services that read a site. A site hidden from search engines, or closed to AI search, has neither.

@@ -5,10 +5,9 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Site;
-use App\Theme;
+use App\Sitemap;
 use Illuminate\Http\Response;
-use Narvi\Core\Modules\Modules;
-use Throwable;
+use stdClass;
 
 /**
  * What search engines read before the pages.
@@ -33,8 +32,6 @@ class SearchEngineController extends Controller
         'allow_ai_search' => ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'],
         'allow_ai_training' => ['GPTBot', 'ClaudeBot'],
     ];
-
-    private const int MAX_ADDRESSES = 50000;
 
     /**
      * When search engines are discouraged this still lets them read the pages: the "noindex" of a page works only for an
@@ -66,41 +63,37 @@ class SearchEngineController extends Controller
     }
 
     /**
-     * The pages, then what the modules add.
-     *
-     * shortcut: a sitemap holds 50000 addresses at most, so a larger site lists the pages changed last. Split it with a
-     * sitemap index when a site has more.
+     * The pages as Markdown, for AI readers, in the form of https://llmstxt.org. A page at "/index" has none: that address is the home page's.
      */
-    public function sitemap(Modules $modules): Response
+    public function llms(): Response
     {
-        $isHidden = Site::current()->discourage_search;
-        $pages = $isHidden ? [] : Page::query()->toBase()
+        $site = Site::current();
+        abort_unless($site->offersMarkdown(), 404);
+        $line = fn (string $text): string => trim((string) preg_replace('/\s+/u', ' ', addcslashes($text, '\\*[]`<')));
+        $pages = Page::query()->toBase()
             ->whereNotNull('published_at')
             ->where('noindex', false)
-            ->latest('updated_at')
-            ->latest('id')
-            ->limit(self::MAX_ADDRESSES)
-            ->get(['path', 'updated_at']);
+            ->where('path', '!=', '/index')
+            ->orderBy('path')
+            ->limit(Sitemap::MAX_ADDRESSES)
+            ->get(['path', 'title', 'description'])
+            ->map(fn (stdClass $page): string => "- [{$line($page->title)}](".Site::url($page->path === '/' ? '/index.md' : "$page->path.md").')'.(($about = $line((string) $page->description)) === '' ? '' : ": $about"));
 
+        $text = implode("\n\n", array_filter([
+            "# {$line($site->name)}",
+            $site->description === null ? null : "> {$line($site->description)}",
+            $pages->isEmpty() ? null : "## Pages\n\n".$pages->implode("\n"),
+        ]));
+
+        return response("$text\n")->withHeaders(['Content-Type' => 'text/plain; charset=UTF-8', 'X-Robots-Tag' => 'noindex']);
+    }
+
+    public function sitemap(Sitemap $sitemap): Response
+    {
         $urls = [];
 
-        foreach ($pages as $page) {
-            $urls[] = '<url><loc>'.e(Site::url($page->path)).'</loc><lastmod>'.date('c', (int) strtotime($page->updated_at)).'</lastmod></url>';
-        }
-
-        foreach ($isHidden ? [] : $modules->sitemap as $module => $addresses) {
-            try {
-                foreach ($addresses() as $address) {
-                    if (count($urls) >= self::MAX_ADDRESSES) {
-                        break 2;
-                    }
-
-                    $changed = $address['changed_at'] ?? null;
-                    $urls[] = '<url><loc>'.e(Site::url($address['path'])).'</loc>'.($changed === null ? '' : '<lastmod>'.$changed->format('c').'</lastmod>').'</url>';
-                }
-            } catch (Throwable $exception) {
-                Theme::hourly("sitemap-$module", fn () => report($exception));
-            }
+        foreach ($sitemap->addresses as $path => $changed) {
+            $urls[] = '<url><loc>'.e(Site::url($path)).'</loc>'.($changed === null ? '' : "<lastmod>$changed</lastmod>").'</url>';
         }
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";

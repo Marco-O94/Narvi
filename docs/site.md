@@ -69,7 +69,7 @@ It is a request, not a lock: anyone with the address still sees the site.
 - A parent in the path that is missing, a draft or `noindex` is left out.
 - A page with `noindex`, a site with `discourage_search` and a page that does not exist have none of it.
 - There is no date: `updated_at` also changes when somebody only moves a block.
-- A [module](modules.md#structureddatamodule-data) adds its own nodes.
+- A [module](modules.md#structureddatamodule-data) adds its own nodes. The [search engines module](modules.md#business-facts) says who runs the site, and the questions and answers of a page.
 
 ### AI crawlers
 
@@ -80,8 +80,26 @@ Some companies use one crawler for each purpose, so there is a choice for each. 
 | `allow_ai_search`   | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | The site is less visible, or absent, in answers |
 | `allow_ai_training` | `GPTBot`, `ClaudeBot`                                | The content is not used for future models       |
 
+With `allow_ai_search` off the site also has no [pages as Markdown](#pages-as-markdown).
+
 What is off becomes a group of `/robots.txt` that closes the whole site to those names. The others have no group of their own, so they follow the one for everybody, which
 keeps them out of the panel. What opens a page because a person asked for it, such as `ChatGPT-User`, is left alone. This too is a request: a crawler may ignore it. The names, with the page of each company, are in `SearchEngineController`.
+
+### Pages as Markdown
+
+`/about.md` answers with the public page `/about` as Markdown, and `/index.md` with the home page. `/llms.txt` lists them, with the title and the description of each, in the form of [llmstxt.org](https://llmstxt.org).
+They are for the AI services and the agents that read a site without a browser. Google [does not use them](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), and no measured benefit elsewhere is known.
+
+- The answer holds the content without the header and the footer. When no block is a title of level 1, the title of the page comes first.
+- It has `X-Robots-Tag: noindex` and names the page as the canonical address in the header `Link`, so it does not compete with the page. `/llms.txt` has the `noindex` too.
+- Each block says [what its props are](blocks.md#the-role-of-a-prop). One that does not gives its texts one after the other. A form, the frame of a map or of a video and the credit of an image are left out.
+- A block with [live data](blocks.md#blocks-with-live-data) gives what it shows at that moment.
+- **The pages of a module are not there**: `/shop/chair.md` answers 404, unless the module [answers it](modules.md#a-public-page-of-the-module).
+- A draft and a page with `noindex` have none. With `discourage_search` on or `allow_ai_search` off, no page has one and `/llms.txt` answers 404. The crawlers for training follow `/robots.txt`, which closes these addresses with the rest.
+- A [redirect](pages.md#redirects) from an address such as `/about.md` wins. The Markdown of a page at `/index` is not there, because its address is that of the home page.
+- A route answers for `/llms.txt`, so a file in `public/` would hide it: do not add one.
+
+`Narvi\Core\Pages\Markdown` writes it.
 
 ### Site icon
 
@@ -100,7 +118,7 @@ A path with no published page answers with the [redirect](pages.md#redirects) le
 between the header and the footer of the site. Its words are in the language of the site when `lang/<language>/site.php` exists, which today is so for `en` and `it`: `it-CH`
 uses that of `it`. Otherwise they are in English, and marked as such. Search engines are told to leave it out. When a redirect says that the page is [gone for good](pages.md#redirects), the status is 410 and the words say that the page was removed. A draft gives the same answer as nothing at all.
 
-A 404 of the public site sends the event `App\Events\AddressNotFound`: see [modules.md](modules.md#a-missing-address).
+A 404 of the public site sends the event `App\Events\AddressNotFound`: see [modules.md](modules.md#a-missing-address). The search engines module [lists them](modules.md#missing-addresses).
 
 Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of the panel instead: see [install.md](install.md#error-pages).
 
@@ -245,6 +263,7 @@ Redirects are not settings, and have no history.
 - Words of the "Page not found" page and of the link to the content in languages other than English and Italian. A file in `lang/` adds one.
 - An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
 - Verification codes of other services than Google and Bing.
-- A tool that measures the visits: a module [can add one](modules.md#measurementmodule-adapter-script). Without it the pages make no request for that.
-- Structured data about who runs the site, such as `Organization`: nothing stores it yet, and a module can add it.
+- In the Markdown of a page: the address of a video, the order of a numbered list, a mention of a form, and the pages of the modules.
+- A tag in a page that leads to its Markdown, and a choice to turn the Markdown off alone.
+- A tool that measures the visits: a module [can add one](modules.md#measurementmodule-adapter-script), which an administrator [connects](modules.md#integrationmodule-name-adapter). Without it the pages make no request for that.
 - Marking the link of the current page in `core/nav`: a block does not know the address of the page.

@@ -34,14 +34,14 @@ use Narvi\Core\Modules\AccountPolicy;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Modules\Publisher;
 use stdClass;
-use Tests\fixtures\modules\shop\src\ShopCustomers;
-use Tests\fixtures\modules\shop\src\ShopServiceProvider;
+use Tests\fixtures\modules\demo\src\DemoCustomers;
+use Tests\fixtures\modules\demo\src\DemoServiceProvider;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 
 /**
  * A module that is on and one that is off, each time in an application that starts again, as the next request does: the contact
- * form of this repository, and the shop of tests/fixtures/modules, which starts off.
+ * form of this repository, and the demo of tests/fixtures/modules, which starts off.
  */
 class MarketplaceTest extends TestCase
 {
@@ -70,7 +70,9 @@ class MarketplaceTest extends TestCase
 
         $app->extend(PackageManifest::class, function (PackageManifest $manifest): PackageManifest {
             $manifest->providers();
-            $manifest->manifest['acme/shop'] = ['narvi' => ['shop' => ShopServiceProvider::MANIFEST]];
+            // Not the other modules of this repository: this counts what is there.
+            $manifest->manifest = array_filter($manifest->manifest, fn (array $package): bool => ! isset($package['narvi']) || isset($package['narvi']['contact']));
+            $manifest->manifest['acme/demo'] = ['narvi' => ['demo' => DemoServiceProvider::MANIFEST]];
 
             return $manifest;
         });
@@ -84,37 +86,37 @@ class MarketplaceTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         // Of the module, which is off: its tables are there.
-        DB::table('shop_products')->insert(['name' => 'Chair']);
+        DB::table('demo_products')->insert(['name' => 'Chair']);
         Page::factory()->create(['path' => '/', 'noindex' => false]);
         $before = $this->found($admin);
 
         $this->assertSame([
             'route' => false, 'command' => false, 'schedule' => false, 'listener' => 0, 'block' => false, 'tool' => false,
             'menu' => ['Messages'], 'summary' => ['Messages'], 'setup' => [], 'source' => [], 'structured data' => false,
-            'sitemap' => false, 'measurement' => false, 'policy' => false,
+            'sitemap' => false, 'measurement' => false, 'integrations' => false, 'policy' => false,
         ], $before);
 
-        $this->turn('shop', true);
+        $this->turn('demo', true);
         $this->assertSame([
             'route' => true, 'command' => true, 'schedule' => true, 'listener' => 1, 'block' => true, 'tool' => true,
-            'menu' => ['Messages', 'Products'], 'summary' => ['Messages', 'Products'], 'setup' => ['Add a product'], 'source' => ['shop/products'],
-            'structured data' => true, 'sitemap' => true, 'measurement' => true, 'policy' => true,
+            'menu' => ['Messages', 'Products'], 'summary' => ['Messages', 'Products'], 'setup' => ['Add a product'], 'source' => ['demo/products'],
+            'structured data' => true, 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
         ], $this->found($admin));
 
-        $this->turn('shop', false);
+        $this->turn('demo', false);
         $this->assertSame($before, $this->found($admin));
-        $this->assertSame(1, DB::table('shop_products')->count());
+        $this->assertSame(1, DB::table('demo_products')->count());
         $this->assertTrue(Schema::hasTable('contact_messages'));
     }
 
     /**
-     * Everything that the shop can add.
+     * Everything that the demo can add.
      *
      * @return array<string, mixed>
      */
     private function found(User $admin): array
     {
-        ShopServiceProvider::$missing = 0;
+        DemoServiceProvider::$missing = 0;
         $this->get('/nowhere')->assertNotFound();
         $home = (string) $this->get('/')->assertOk()->getContent();
         $sitemap = (string) $this->get('/sitemap.xml')->assertOk()->getContent();
@@ -123,20 +125,21 @@ class MarketplaceTest extends TestCase
         $modules = app(Modules::class);
 
         return [
-            'route' => Route::has('shop.product') && $this->get('/shop/chair')->isOk(),
-            'command' => array_key_exists('shop:restock', Artisan::all()),
-            'schedule' => array_any(app(Schedule::class)->events(), fn (Event $event): bool => str_contains((string) $event->command, 'shop:restock')),
-            'listener' => ShopServiceProvider::$missing,
-            'block' => isset(app(BlockRegistry::class)->blocks['shop/offer']),
-            'tool' => in_array('list_shop_products', array_column(NarviServer::catalogue(), 'name'), true),
+            'route' => Route::has('demo.product') && $this->get('/demo/chair')->isOk(),
+            'command' => array_key_exists('demo:restock', Artisan::all()),
+            'schedule' => array_any(app(Schedule::class)->events(), fn (Event $event): bool => str_contains((string) $event->command, 'demo:restock')),
+            'listener' => DemoServiceProvider::$missing,
+            'block' => isset(app(BlockRegistry::class)->blocks['demo/offer']),
+            'tool' => in_array('list_demo_products', array_column(NarviServer::catalogue(), 'name'), true),
             'menu' => array_column($page['moduleNavigation'], 'title'),
             'summary' => array_column($page['moduleSummaries'], 'title'),
             'setup' => array_column($page['administration']['moduleSetup'], 'label'),
             'source' => $modules->sourceNames(),
-            'structured data' => str_contains($home, 'The shop'),
-            'sitemap' => str_contains($sitemap, '/shop/chair'),
-            'measurement' => str_contains($home, 'shop/counter') || str_contains($home, 'shop\/counter'),
-            'policy' => app(AccountPolicy::class) instanceof ShopCustomers,
+            'structured data' => str_contains($home, 'The demo'),
+            'sitemap' => str_contains($sitemap, '/demo/chair'),
+            'measurement' => str_contains($home, 'demo/counter') || str_contains($home, 'demo\/counter'),
+            'integrations' => $page['hasIntegrations'],
+            'policy' => app(AccountPolicy::class) instanceof DemoCustomers,
         ];
     }
 
@@ -179,7 +182,7 @@ class MarketplaceTest extends TestCase
         $this->get('/admin/marketplace')->assertRedirect(route('login'));
         $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()]);
         $this->get('/admin/marketplace')->assertForbidden();
-        $this->put('/admin/marketplace/shop', ['on' => true])->assertForbidden();
+        $this->put('/admin/marketplace/demo', ['on' => true])->assertForbidden();
         $this->assertSame([], Site::current()->modules);
 
         $this->actingAs(User::factory()->admin()->create())->get('/admin/marketplace')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -188,7 +191,7 @@ class MarketplaceTest extends TestCase
             ->where('modules.0.name', 'contact')
             ->where('modules.0.on', true)
             ->where('modules.0.title', 'Contact form')
-            ->where('modules.1', ['name' => 'shop', 'title' => 'Shop', 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false, 'switchable' => true, 'usages' => []]));
+            ->where('modules.1', ['name' => 'demo', 'title' => 'Demo', 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false, 'switchable' => true, 'usages' => []]));
     }
 
     public function test_a_page_loses_only_the_blocks_of_a_module_that_is_off(): void
@@ -247,14 +250,14 @@ class MarketplaceTest extends TestCase
     public function test_a_block_of_the_site_that_shows_data_of_the_module_is_named_too(): void
     {
         $directory = storage_path('site/latest');
-        File::copyDirectory(__DIR__.'/../../fixtures/modules/shop/blocks/shop/products', $directory);
-        File::replaceInFile('"type": "shop/products"', '"type": "site/latest"', "$directory/block.json");
+        File::copyDirectory(__DIR__.'/../../fixtures/modules/demo/blocks/demo/products', $directory);
+        File::replaceInFile('"type": "demo/products"', '"type": "site/latest"', "$directory/block.json");
         $this->app->instance(BlockRegistry::class, new BlockRegistry([...app(BlockRegistry::class)->blocks, 'site/latest' => (new BlockLoader)->load($directory)]));
         Page::factory()->create(['path' => '/', 'blocks' => [self::block('a', 'site/latest', ['category' => 'chairs'])]]);
 
-        $this->assertSame(['page /'], app(ModuleSwitch::class)->usages('shop'));
+        $this->assertSame(['page /'], app(ModuleSwitch::class)->usages('demo'));
 
-        // Off, as the shop is, it is not an error on each visit.
+        // Off, as the demo is, it is not an error on each visit.
         Exceptions::fake();
         $this->get('/')->assertInertia(fn (Assert $page) => $page->has('blocks', 0));
         Exceptions::assertNothingReported();
@@ -262,9 +265,9 @@ class MarketplaceTest extends TestCase
 
     public function test_a_test_loads_a_module_that_starts_off(): void
     {
-        app(Modules::class)->load($this->app, 'shop');
+        app(Modules::class)->load($this->app, 'demo');
 
-        $this->assertStringEndsWith('/shop/chair', route('shop.product', 'chair'));
+        $this->assertStringEndsWith('/demo/chair', route('demo.product', 'chair'));
         $this->actingAs(User::factory()->create())->get('/admin')->assertOk();
     }
 
@@ -272,7 +275,7 @@ class MarketplaceTest extends TestCase
     {
         NarviServer::tool(ListModules::class)->assertOk()->assertStructuredContent(fn ($json) => $json
             ->has('modules', 2)
-            ->where('modules.1', ['name' => 'shop', 'title' => 'Shop', 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false]));
+            ->where('modules.1', ['name' => 'demo', 'title' => 'Demo', 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false]));
         NarviServer::tool(ListModules::class, ['on' => true])->assertHasErrors();
     }
 
@@ -281,25 +284,25 @@ class MarketplaceTest extends TestCase
         $states = function (): array {
             Artisan::call('narvi:modules', ['--json' => true]);
 
-            return array_column(json_decode(Artisan::output(), true)['modules'], 'on', 'name');
+            return array_intersect_key(array_column(json_decode(Artisan::output(), true)['modules'], 'on', 'name'), ['contact' => 0, 'demo' => 0]);
         };
-        // It lists what the shop would add too.
-        $this->assertSame(['contact' => true, 'shop' => false], $states());
+        // It lists what the demo would add too.
+        $this->assertSame(['contact' => true, 'demo' => false], $states());
 
         $this->boot();
-        $this->artisan('narvi:modules:turn', ['module' => 'shop', 'state' => 'perhaps'])->assertFailed();
-        $this->artisan('narvi:modules:turn', ['module' => 'nothing', 'state' => 'on'])->expectsOutputToContain('These can: contact, shop.')->assertFailed();
-        $this->artisan('narvi:modules:turn', ['module' => 'shop', 'state' => 'on'])->expectsOutputToContain('"shop" is on.')->assertSuccessful();
+        $this->artisan('narvi:modules:turn', ['module' => 'demo', 'state' => 'perhaps'])->assertFailed();
+        $this->artisan('narvi:modules:turn', ['module' => 'nothing', 'state' => 'on'])->expectsOutputToContain('These can: contact, demo.')->assertFailed();
+        $this->artisan('narvi:modules:turn', ['module' => 'demo', 'state' => 'on'])->expectsOutputToContain('"demo" is on.')->assertSuccessful();
         $this->assertNull(Revision::query()->sole()->user_id);
 
         $this->boot();
-        $this->assertSame(['contact' => true, 'shop' => true], $states());
-        Page::factory()->create(['path' => '/offers', 'blocks' => [self::block('a', 'shop/offer', ['text' => 'Chairs'])]]);
-        $turnOff = ['module' => 'shop', 'state' => 'off'];
+        $this->assertSame(['contact' => true, 'demo' => true], $states());
+        Page::factory()->create(['path' => '/offers', 'blocks' => [self::block('a', 'demo/offer', ['text' => 'Chairs'])]]);
+        $turnOff = ['module' => 'demo', 'state' => 'off'];
         $this->artisan('narvi:modules:turn', $turnOff)->expectsOutputToContain('page /offers')->expectsConfirmation('Turn it off?', 'no')->assertFailed();
-        $this->assertSame(['shop' => true], Site::current()->modules);
+        $this->assertSame(['demo' => true], Site::current()->modules);
         $this->artisan('narvi:modules:turn', [...$turnOff, '--force' => true])->assertSuccessful();
-        $this->assertSame(['shop' => false], Site::current()->modules);
+        $this->assertSame(['demo' => false], Site::current()->modules);
     }
 
     public function test_the_gate_and_the_build_look_at_a_module_that_is_off_too(): void
@@ -308,9 +311,9 @@ class MarketplaceTest extends TestCase
         $report = json_decode(Artisan::output(), true);
 
         $this->assertTrue($report['ok'], Artisan::output());
-        $this->assertStringContainsString('composites/shop/offer', implode(' ', $report['blocks']));
-        $this->assertContains('shop', app(Modules::class)->names());
-        $this->assertArrayHasKey('resources/js/measurement/shop/counter.ts', array_flip($this->toPublish()));
+        $this->assertStringContainsString('composites/demo/offer', implode(' ', $report['blocks']));
+        $this->assertContains('demo', app(Modules::class)->names());
+        $this->assertArrayHasKey('resources/js/measurement/demo/counter.ts', array_flip($this->toPublish()));
     }
 
     /**
@@ -321,7 +324,7 @@ class MarketplaceTest extends TestCase
         $this->boot();
         Artisan::call('narvi:modules', ['--json' => true]);
 
-        return (new Publisher(storage_path('nowhere'), app(Modules::class)))->publish(write: false)['shop']['created'];
+        return (new Publisher(storage_path('nowhere'), app(Modules::class)))->publish(write: false)['demo']['created'];
     }
 
     public function test_the_caches_of_another_state_are_removed_or_nothing_changes(): void
@@ -335,20 +338,20 @@ class MarketplaceTest extends TestCase
             File::makeDirectory($file);
 
             try {
-                app(ModuleSwitch::class)->turn('shop', true);
+                app(ModuleSwitch::class)->turn('demo', true);
                 $this->fail('The routes of before are still there.');
             } catch (ValidationException $exception) {
-                $this->assertStringContainsString('narvi:modules:turn shop on', $exception->getMessage());
+                $this->assertStringContainsString('narvi:modules:turn demo on', $exception->getMessage());
                 $this->assertSame([], Site::current()->modules);
             }
 
             File::deleteDirectory($file);
             File::put($file, '<?php');
             File::put($config, '<?php');
-            app(ModuleSwitch::class)->turn('shop', true);
+            app(ModuleSwitch::class)->turn('demo', true);
             $this->assertFileDoesNotExist($file);
             $this->assertFileDoesNotExist($config);
-            $this->assertSame(['shop' => true], Site::current()->modules);
+            $this->assertSame(['demo' => true], Site::current()->modules);
         } finally {
             unset($_ENV['APP_ROUTES_CACHE'], $_ENV['APP_CONFIG_CACHE']);
         }

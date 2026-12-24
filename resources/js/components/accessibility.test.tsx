@@ -78,6 +78,7 @@ vi.mock('@inertiajs/react', () => ({
         props: {
             auth: { user: { name: 'Ada', email: 'a@b.c', is_admin: true } },
             moduleNavigation: [],
+            hasIntegrations: true,
         },
     }),
 }));

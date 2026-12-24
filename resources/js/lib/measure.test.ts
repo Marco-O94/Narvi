@@ -13,7 +13,7 @@ const sent = vi.hoisted(() => ({
 
 vi.mock('@/lib/measure-scripts', () => ({
     scripts: {
-        '../measurement/shop/counter.ts': () => {
+        '../measurement/demo/counter.ts': () => {
             sent.downloaded++;
 
             return Promise.resolve({
@@ -24,9 +24,9 @@ vi.mock('@/lib/measure-scripts', () => ({
                 },
             });
         },
-        '../measurement/shop/broken.ts': () =>
+        '../measurement/demo/broken.ts': () =>
             Promise.reject(new Error('Unreachable.')),
-        '../measurement/shop/throws.ts': () =>
+        '../measurement/demo/throws.ts': () =>
             Promise.resolve({
                 default: () => () => {
                     throw new Error('It cannot send.');
@@ -46,7 +46,7 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 const adapter = (name: string, purpose = 'necessary') => ({
-    script: `shop/${name}`,
+    script: `demo/${name}`,
     purpose,
     settings: { property: 'A-1' },
 });
@@ -282,7 +282,7 @@ test('a script waits for the page', async () => {
 
 test('the script of the test module translates the names', async () => {
     const { default: counter } =
-        await import('../../../tests/fixtures/modules/shop/measurement/counter');
+        await import('../../../tests/fixtures/modules/demo/measurement/counter');
     const send = await counter({ property: 'A-1' });
     send({
         name: 'cart_add',

@@ -37,6 +37,10 @@ class PageController extends Controller
             $redirect ??= Redirect::at($path);
         }
 
+        if ($page === null && $redirect === null && ($source = $this->markdownSource($path)) !== null) {
+            return $this->public->markdown($source);
+        }
+
         if ($redirect?->page !== null) {
             $query = $redirect->path === $old ? Arr::query(Arr::except($request->query(), Redirect::QUERIES)) : $request->server->getString('QUERY_STRING');
 
@@ -55,6 +59,18 @@ class PageController extends Controller
         }
 
         return $this->public->show($request, $page);
+    }
+
+    /**
+     * The public page that "/about.md" is the Markdown of. No path of a page has a dot, and the home page is "/index.md".
+     */
+    private function markdownSource(string $path): ?Page
+    {
+        if (preg_match('~^(/.+)\.md$~D', $path, $match) !== 1 || ! Site::current()->offersMarkdown()) {
+            return null;
+        }
+
+        return Page::query()->where('path', $match[1] === '/index' ? '/' : $match[1])->whereNotNull('published_at')->where('noindex', false)->first();
     }
 
     private function placeholder(Request $request, Site $site): Response

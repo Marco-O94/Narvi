@@ -11,6 +11,7 @@
         "properties": {
             "nameLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "default": "Name",
@@ -18,6 +19,7 @@
             },
             "emailLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "default": "Email",
@@ -25,6 +27,7 @@
             },
             "messageLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "default": "Message",
@@ -32,6 +35,7 @@
             },
             "submitLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 40,
                 "default": "Send message",
@@ -39,6 +43,7 @@
             },
             "successMessage": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 300,
                 "default": "Thank you. Your message was sent.",

@@ -20,6 +20,19 @@ final class BlockLoader
 
     private const int MAX_BYTES = 262_144;
 
+    /** The types that a prop with a role can have. The roles are those of schemas/props.json. */
+    private const array ROLES = [
+        'heading' => ['string', 'array'],
+        'level' => ['integer'],
+        'text' => ['string', 'integer', 'number'],
+        'quote' => ['string'],
+        'list' => ['array'],
+        'link' => ['string'],
+        'label' => ['string'],
+        'image' => ['string'],
+        'alt' => ['string'],
+    ];
+
     /**
      * @param  list<string>  $reserved  the namespaces, next to "core", in which no block can be installed at runtime
      */
@@ -154,11 +167,12 @@ final class BlockLoader
     }
 
     /**
-     * What props.json cannot express: every pattern compiles and every default is itself valid.
+     * What props.json cannot express: every pattern compiles, every default is itself valid, and the roles can work.
      *
+     * @param  bool  $isProp  the schema is that of a prop, and not of the props together or of the items of a list
      * @return list<Violation>
      */
-    private function checkPropsSchema(stdClass $schema, string $path): array
+    private function checkPropsSchema(stdClass $schema, string $path, bool $isProp = false): array
     {
         $violations = [];
 
@@ -173,12 +187,56 @@ final class BlockLoader
             array_push($violations, ...$this->schemas->check($schema->default, $withoutDefault, self::MANIFEST, $path.'/default'));
         }
 
+        if (! $isProp && ($schema->role ?? 'none') !== 'none') {
+            $violations[] = new Violation(self::MANIFEST, $path.'/role', 'role', 'Only a prop has a role. For a list give it to the prop with the list, or to the props of its items.', $schema->role);
+        }
+
+        array_push($violations, ...$this->checkRoles($schema, $path));
+
         foreach (get_object_vars($schema->properties ?? new stdClass) as $name => $property) {
-            array_push($violations, ...$this->checkPropsSchema($property, $path.'/properties'.SchemaValidator::pointer($name)));
+            array_push($violations, ...$this->checkPropsSchema($property, $path.'/properties'.SchemaValidator::pointer($name), isProp: true));
         }
 
         if (isset($schema->items)) {
             array_push($violations, ...$this->checkPropsSchema($schema->items, $path.'/items'));
+        }
+
+        return $violations;
+    }
+
+    /**
+     * The roles of the props of one object, from which Narvi\Core\Pages\Markdown writes: a role that cannot work is a mistake.
+     *
+     * @return list<Violation>
+     */
+    private function checkRoles(stdClass $schema, string $path): array
+    {
+        $violations = [];
+        $seen = [];
+
+        foreach (get_object_vars($schema->properties ?? new stdClass) as $name => $property) {
+            $role = $property->role ?? null;
+            $at = $path.'/properties'.SchemaValidator::pointer($name).'/role';
+
+            if ($role === null || $role === 'none') {
+                continue;
+            }
+
+            if (array_diff((array) $property->type, [...self::ROLES[$role], 'null']) !== []) {
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', "The role \"$role\" is for a prop of the type ".implode(' or ', self::ROLES[$role]).'.', $role);
+            } elseif ($role === 'heading' && isset($property->items) && ($property->items->type !== 'string' || $path !== '/props')) {
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A list with the role "heading" holds the titles of the child blocks, so its items are texts and it is a prop of the block itself.', $role);
+            } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list'], true)) {
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', "Another prop of this object has the role \"$role\", and only one can.", $role);
+            }
+
+            $seen[$role] = $at;
+        }
+
+        foreach (['level' => 'heading', 'alt' => 'image', 'label' => 'link'] as $role => $needed) {
+            if (isset($seen[$role]) && ! isset($seen[$needed])) {
+                $violations[] = new Violation(self::MANIFEST, $seen[$role], 'role', "The role \"$role\" needs a prop with the role \"$needed\" in the same object.", $role);
+            }
         }
 
         return $violations;

@@ -28,6 +28,8 @@ Write only what the user told you, or what you read on the site or in a source y
 - a first-hand experience, such as "we tested it for a month";
 - a price, a number, a date, an address, a source.
 
+When you have the tool `seo_get_business`, call it before you write an address, a telephone number, opening hours or who runs the site, and write what it says.
+
 When a fact is missing, ask. If the user cannot answer now, leave that part out and say so.
 
 **Ask before you write.** Only the owner knows what makes the page worth reading, and no model has it. Before a new page, ask in one message, with the few questions that fit it: a real case with its result, the numbers they can stand behind, the pictures they took, what went wrong once and what they learned from it, who
@@ -350,6 +352,9 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
    Leave `allow_ai_search` and `allow_ai_training` as they are unless the user asks.
 5. `https://<site>/sitemap.xml` lists the pages it should, with the right domain. If the domain is wrong, tell the user to fix
    `APP_URL` in `.env`. If you cannot open addresses, ask the user to look.
+6. When you have the tool `seo_page_performance`, use it before you improve a page that has been public for some weeks: it says what people searched for when Google showed it. Answer that better in the text, and never add a list of those words.
+7. When you have the tool `seo_audit`, call it last and read every page of its list. Correct what is wrong. A finding with `"question": true` may be right as it is: look at the page, or ask the user, and never invent an answer to
+   make it go away. Only a person says that a page past its day is still right.
 
 ## Change a page
 

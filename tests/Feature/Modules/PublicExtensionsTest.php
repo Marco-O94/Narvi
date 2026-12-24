@@ -34,13 +34,13 @@ use Throwable;
 use UnexpectedValueException;
 
 /**
- * What a module adds to the public site, proved with the shop in tests/fixtures/modules.
+ * What a module adds to the public site, proved with the demo in tests/fixtures/modules.
  */
 class PublicExtensionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const string SHOP = __DIR__.'/../../fixtures/modules/shop';
+    private const string DEMO = __DIR__.'/../../fixtures/modules/demo';
 
     private Modules $modules;
 
@@ -51,27 +51,27 @@ class PublicExtensionsTest extends TestCase
         $this->app->instance(Modules::class, $this->modules = new Modules);
         $this->app->instance(BlockRegistry::class, new BlockRegistry([
             ...$this->app->make(BlockRegistry::class)->blocks,
-            'shop/products' => (new BlockLoader)->load(self::SHOP.'/blocks/shop/products'),
+            'demo/products' => (new BlockLoader)->load(self::DEMO.'/blocks/demo/products'),
         ]));
     }
 
     public function test_a_block_shows_what_its_source_answers_and_the_page_stores_only_the_question(): void
     {
         $asked = [];
-        $this->modules->source('shop', 'products', function (stdClass $props) use (&$asked): array {
+        $this->modules->source('demo', 'products', function (stdClass $props) use (&$asked): array {
             $asked[] = $props->category;
 
             return ['products' => [['name' => "New $props->category", 'image' => '/storage/media/a.jpg']]];
         });
         $this->image();
         Site::current()->save(['header' => [self::products('nav')]]);
-        $page = Page::factory()->create(['path' => '/shop', 'blocks' => [self::section([self::products('chairs')])]]);
+        $page = Page::factory()->create(['path' => '/demo', 'blocks' => [self::section([self::products('chairs')])]]);
         $data = fn (string $category): array => ['products' => [['name' => "New $category", 'image' => '/storage/media/a.jpg']]];
 
-        $this->get('/shop')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/demo')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('header.0.data', $data('nav'))
             ->missing('blocks.0.data')
-            ->where('blocks.0.children.0', ['type' => 'shop/products', 'props' => ['category' => 'chairs'], 'children' => [], 'data' => $data('chairs')])
+            ->where('blocks.0.children.0', ['type' => 'demo/products', 'props' => ['category' => 'chairs'], 'children' => [], 'data' => $data('chairs')])
             // The size and the preload of an image that no page stores.
             ->has('images', 1)
             ->where('lead', '/storage/media/a.jpg'));
@@ -87,21 +87,21 @@ class PublicExtensionsTest extends TestCase
     public function test_a_source_that_fails_leaves_out_its_block_and_not_the_page(?Closure $answer, string $reported): void
     {
         Exceptions::fake();
-        Page::factory()->create(['path' => '/shop', 'blocks' => [
+        Page::factory()->create(['path' => '/demo', 'blocks' => [
             self::section([self::products('chairs'), self::heading('All products')]),
             // An empty band without its only block.
             [...self::section([self::products('tables')]), 'id' => 'band'],
         ]]);
 
         if ($answer !== null) {
-            $this->modules->source('shop', 'products', $answer);
+            $this->modules->source('demo', 'products', $answer);
         }
 
-        $this->get('/shop')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/demo')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('blocks', 1)
-            ->where('blocks.0.children.0', ['type' => 'shop/products', 'props' => [], 'children' => [], 'data' => null]));
+            ->where('blocks.0.children.0', ['type' => 'demo/products', 'props' => [], 'children' => [], 'data' => null]));
         // Not a line in the log for each visit.
-        $this->get('/shop')->assertOk();
+        $this->get('/demo')->assertOk();
         Exceptions::assertReported($reported);
         Exceptions::assertReportedCount(1);
     }
@@ -121,44 +121,44 @@ class PublicExtensionsTest extends TestCase
 
     public function test_the_panel_and_agents_know_that_the_content_comes_from_the_site(): void
     {
-        $this->modules->source('shop', 'products', fn (stdClass $props): array => ['products' => $props->category === 'fail' ? throw new RuntimeException : []]);
+        $this->modules->source('demo', 'products', fn (stdClass $props): array => ['products' => $props->category === 'fail' ? throw new RuntimeException : []]);
         $this->actingAs(User::factory()->create());
         $ask = fn (mixed $sent) => $this->postJson('/admin/blocks/data', $sent)->assertOk()->json('data');
 
-        $this->assertSame(['products' => []], $ask(['type' => 'shop/products', 'props' => ['category' => 'chairs']]));
-        $this->assertNull($ask(['type' => 'shop/products', 'props' => ['category' => 'fail']]));
-        $this->assertNull($ask(['type' => 'shop/products', 'props' => ['category' => '']]));
+        $this->assertSame(['products' => []], $ask(['type' => 'demo/products', 'props' => ['category' => 'chairs']]));
+        $this->assertNull($ask(['type' => 'demo/products', 'props' => ['category' => 'fail']]));
+        $this->assertNull($ask(['type' => 'demo/products', 'props' => ['category' => '']]));
         $this->assertNull($ask(['type' => 'core/heading', 'props' => ['text' => 'x', 'level' => 1]]));
         $this->assertNull($ask(['type' => ['x']]));
 
-        $this->get('/admin/blocks/shop/products')->assertInertia(fn (Assert $page) => $page
-            ->where('block.data', 'shop/products')
+        $this->get('/admin/blocks/demo/products')->assertInertia(fn (Assert $page) => $page
+            ->where('block.data', 'demo/products')
             ->where('block.fixtures.0.tree.data.products.0.name', 'Oak chair')
             ->where('block.fixtures.1.tree.data.products', []));
         $this->get('/admin/pages/create')->assertInertia(fn (Assert $page) => $page
-            ->where('catalogue', fn ($blocks): bool => collect($blocks)->firstWhere('type', 'shop/products')['data'] === 'shop/products'));
+            ->where('catalogue', fn ($blocks): bool => collect($blocks)->firstWhere('type', 'demo/products')['data'] === 'demo/products'));
 
         NarviServer::tool(ListBlocks::class)->assertOk()->assertStructuredContent(fn ($json) => $json
-            ->where('blocks', fn ($blocks): bool => collect($blocks)->whereNotNull('data')->pluck('data', 'type')->all() === ['shop/products' => 'shop/products']));
-        NarviServer::tool(GetBlock::class, ['type' => 'shop/products'])->assertOk()->assertStructuredContentPath('data.source', 'shop/products');
-        NarviServer::tool(SavePage::class, ['title' => 'Shop', 'path' => '/shop', 'blocks' => [[...self::products('chairs'), 'data' => ['products' => []]]]])
+            ->where('blocks', fn ($blocks): bool => collect($blocks)->whereNotNull('data')->pluck('data', 'type')->all() === ['demo/products' => 'demo/products']));
+        NarviServer::tool(GetBlock::class, ['type' => 'demo/products'])->assertOk()->assertStructuredContentPath('data.source', 'demo/products');
+        NarviServer::tool(SavePage::class, ['title' => 'Demo', 'path' => '/demo', 'blocks' => [[...self::products('chairs'), 'data' => ['products' => []]]]])
             ->assertHasErrors();
     }
 
     public function test_the_guest_of_the_panel_does_not_ask_a_source(): void
     {
-        $this->postJson('/admin/blocks/data', ['type' => 'shop/products', 'props' => ['category' => 'chairs']])->assertUnauthorized();
+        $this->postJson('/admin/blocks/data', ['type' => 'demo/products', 'props' => ['category' => 'chairs']])->assertUnauthorized();
     }
 
     public function test_the_gate_checks_a_block_with_a_source(): void
     {
-        $directory = self::SHOP.'/blocks';
+        $directory = self::DEMO.'/blocks';
         $verifier = new Verifier(base_path());
 
-        $this->assertSame([], $verifier->verify($directory, sources: ['shop/products'])->violations);
-        $this->assertSame(['source'], array_column($verifier->verify($directory, sources: ['shop/orders'])->violations, 'rule'));
+        $this->assertSame([], $verifier->verify($directory, sources: ['demo/products'])->violations);
+        $this->assertSame(['source'], array_column($verifier->verify($directory, sources: ['demo/orders'])->violations, 'rule'));
 
-        $this->modules->source('shop', 'products', fn (): array => []);
+        $this->modules->source('demo', 'products', fn (): array => []);
         $this->assertSame(0, Artisan::call('narvi:verify', ['directory' => $directory, '--json' => true]), Artisan::output());
     }
 
@@ -169,19 +169,19 @@ class PublicExtensionsTest extends TestCase
         $this->modules->structuredData('blog', fn (Page $page): array => [['@type' => 'Blog', 'name' => $page->exists ? 'stored' : 'not stored']]);
         Site::current()->save(['header' => [self::heading('Top')], 'language' => 'it']);
         $this->image();
-        Route::middleware('web')->get('/shop/{name}', fn (Request $request, string $name) => $name === 'chair'
+        Route::middleware('web')->get('/demo/{name}', fn (Request $request, string $name) => $name === 'chair'
             ? app(PublicPage::class)->show(
                 $request,
-                new Page(['path' => '/shop/chair', 'title' => 'Chair', 'description' => 'Made of oak.']),
-                'modules/shop/site/product',
+                new Page(['path' => '/demo/chair', 'title' => 'Chair', 'description' => 'Made of oak.']),
+                'modules/demo/site/product',
                 ['product' => ['name' => 'Chair', 'image' => '/storage/media/a.jpg']],
                 lead: '/storage/media/a.jpg',
                 structuredData: [['@type' => 'Product', 'name' => 'Chair']],
             )
             : app(PageController::class)($request));
 
-        $response = $this->get('/shop/chair')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('modules/shop/site/product', false)
+        $response = $this->get('/demo/chair')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('modules/demo/site/product', false)
             ->where('title', 'Chair · '.config('app.name'))
             ->where('product.name', 'Chair')
             ->where('header.0.props.text', 'Top')
@@ -191,30 +191,30 @@ class PublicExtensionsTest extends TestCase
             ->missing('measurement'))
             ->assertSee('<html lang="it"', false)
             ->assertSee('Made of oak.')
-            ->assertSee('rel="canonical" href="'.Site::url('/shop/chair').'"', false)
+            ->assertSee('rel="canonical" href="'.Site::url('/demo/chair').'"', false)
             ->assertSee('fetchpriority="high"', false);
 
         preg_match('~<script type="application/ld\+json">(.*?)</script>~s', (string) $response->getContent(), $script);
         $nodes = json_decode($script[1], true, flags: JSON_THROW_ON_ERROR)['@graph'];
         $this->assertSame(['WebPage', 'Blog', 'Product'], array_column($nodes, '@type'));
         $this->assertSame('not stored', $nodes[1]['name']);
-        $this->get('/shop/chair', ['If-None-Match' => (string) $response->headers->get('ETag')])->assertStatus(304);
+        $this->get('/demo/chair', ['If-None-Match' => (string) $response->headers->get('ETag')])->assertStatus(304);
 
         // An address where the module has nothing is like any other that does not exist.
-        $this->get('/shop/table')->assertNotFound()->assertInertia(fn (Assert $page) => $page->component('site/not-found'));
+        $this->get('/demo/table')->assertNotFound()->assertInertia(fn (Assert $page) => $page->component('site/not-found'));
     }
 
     public function test_a_module_answers_its_own_address_with_blocks(): void
     {
-        Route::middleware('web')->get('/shop', fn (Request $request) => app(PublicPage::class)->show($request, new Page([
-            'path' => '/shop',
-            'title' => 'Shop',
+        Route::middleware('web')->get('/demo', fn (Request $request) => app(PublicPage::class)->show($request, new Page([
+            'path' => '/demo',
+            'title' => 'Demo',
             'noindex' => true,
             'layout' => 'blank',
             'blocks' => [(object) self::section([self::heading('All products')])],
         ])));
 
-        $this->get('/shop')->assertOk()->assertHeader('X-Robots-Tag', 'noindex')->assertInertia(fn (Assert $page) => $page
+        $this->get('/demo')->assertOk()->assertHeader('X-Robots-Tag', 'noindex')->assertInertia(fn (Assert $page) => $page
             ->component('site/page')
             ->where('header', [])
             ->where('blocks.0.children.0.props.text', 'All products'));
@@ -222,9 +222,9 @@ class PublicExtensionsTest extends TestCase
 
     public function test_a_page_of_a_module_cannot_replace_what_is_around_it(): void
     {
-        $show = fn (?string $component, array $props) => app(PublicPage::class)->show(Request::create('/shop'), new Page(['path' => '/shop', 'title' => 'Shop']), $component, $props);
+        $show = fn (?string $component, array $props) => app(PublicPage::class)->show(Request::create('/demo'), new Page(['path' => '/demo', 'title' => 'Demo']), $component, $props);
 
-        foreach ([['modules/shop/orders', []], ['admin/dashboard', []], ['modules/shop/site/product', ['header' => []]], ['modules/shop/site/product', ['measurement' => []]]] as [$component, $props]) {
+        foreach ([['modules/demo/orders', []], ['admin/dashboard', []], ['modules/demo/site/product', ['header' => []]], ['modules/demo/site/product', ['measurement' => []]]] as [$component, $props]) {
             try {
                 $show($component, $props);
                 $this->fail("$component was accepted.");
@@ -239,9 +239,9 @@ class PublicExtensionsTest extends TestCase
         Exceptions::fake();
         Page::factory()->create(['path' => '/about']);
         $this->modules->sitemap('forum', fn (): array => throw new RuntimeException('No forum.'));
-        $this->modules->sitemap('shop', function () {
-            yield ['path' => '/shop/chair', 'changed_at' => now()->setDate(2026, 5, 4)];
-            yield ['path' => '/shop/a&b'];
+        $this->modules->sitemap('demo', function () {
+            yield ['path' => '/demo/chair', 'changed_at' => now()->setDate(2026, 5, 4)];
+            yield ['path' => '/demo/a&b'];
         });
 
         $xml = simplexml_load_string((string) $this->get('/sitemap.xml')->assertOk()->getContent());
@@ -252,7 +252,7 @@ class PublicExtensionsTest extends TestCase
             $found[(string) $url->loc] = substr((string) $url->lastmod, 0, 10);
         }
 
-        $this->assertSame([Site::url('/about'), Site::url('/shop/chair'), Site::url('/shop/a&b')], array_keys($found));
+        $this->assertSame([Site::url('/about'), Site::url('/demo/chair'), Site::url('/demo/a&b')], array_keys($found));
         $this->assertSame(['2026-05-04', ''], array_slice(array_values($found), 1));
         Exceptions::assertReported(RuntimeException::class);
 
@@ -264,13 +264,13 @@ class PublicExtensionsTest extends TestCase
     {
         Exceptions::fake();
         Page::factory()->create(['path' => '/about']);
-        $this->modules->measurement('shop', Counter::class, self::SHOP.'/measurement/counter.ts');
+        $this->modules->measurement('demo', Counter::class, self::DEMO.'/measurement/counter.ts');
 
         $this->get('/about')->assertInertia(fn (Assert $page) => $page->missing('measurement'));
 
         Counter::$settings = ['property' => 'A-1'];
         $this->get('/about')->assertInertia(fn (Assert $page) => $page
-            ->where('measurement', [['script' => 'shop/counter', 'purpose' => 'statistics', 'settings' => ['property' => 'A-1']]]));
+            ->where('measurement', [['script' => 'demo/counter', 'purpose' => 'statistics', 'settings' => ['property' => 'A-1']]]));
         $this->get('/nowhere')->assertNotFound()->assertInertia(fn (Assert $page) => $page->missing('measurement'));
 
         // Wrong settings, such as a secret that the schema does not have, do not reach a visitor.
@@ -282,7 +282,7 @@ class PublicExtensionsTest extends TestCase
     public function test_a_measurement_script_must_be_a_plain_typescript_file(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->modules->measurement('shop', Counter::class, '/tmp/Counter.js');
+        $this->modules->measurement('demo', Counter::class, '/tmp/Counter.js');
     }
 
     protected function tearDown(): void
@@ -302,7 +302,7 @@ class PublicExtensionsTest extends TestCase
      */
     private static function products(string $category): array
     {
-        return ['id' => "products-$category", 'type' => 'shop/products', 'version' => 1, 'props' => ['category' => $category], 'children' => []];
+        return ['id' => "products-$category", 'type' => 'demo/products', 'version' => 1, 'props' => ['category' => $category], 'children' => []];
     }
 
     /**

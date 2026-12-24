@@ -55,17 +55,19 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `docs/blocks.md`                                       | The block contract. Read it before touching a block                                                                                                                           |
 | `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, `page.json` for page content, and `theme.json` for the theme of the site              |
 | `src/Blocks/`                                          | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
-| `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contract on new accounts                                                    |
-| `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy                                                                     |
-| `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, and `Sections`, which puts a section around the blocks outside one                                      |
+| `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contracts on new accounts, measurement and integrations                                                    |
+| `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy, and `modules/seo` helps to be found                                                                     |
+| `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, `Sections`, which puts a section around the blocks outside one, and `Markdown`, which writes the blocks as text by the `role` of their props                                      |
 | `app/Site.php`                                         | The site settings, header and footer: how to read, check and store them                                                                                                       |
 | `app/StructuredData.php`                               | What each public page tells search engines in the vocabulary of schema.org, and what the modules add to it                                                                    |
 | `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
 | `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the builder                                                                              |
 | `app/PublicPage.php` | What every public page has around its content. The pages of the site and those of the modules answer with it |
+| `app/Sitemap.php` | The addresses that search engines should know, those of the modules included: for `/sitemap.xml` and for whoever else tells them |
 | `app/LiveData.php` | Asks the sources of the modules what a block with `data` shows, on each view |
 | `app/ModuleSwitch.php` | Turns a module on or off, and says which pages lose a block. `AppServiceProvider` registers the providers of those that are on |
-| `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools                                                |
+| `app/Integrations.php`, `app/Models/Integration.php` | The services that the modules can connect, for the panel and the MCP server, and what is stored of each: settings, encrypted secrets, state. No tool reads or writes a secret |
+| `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools. `read()` gives the links and headings                                                |
 | `app/StarterSite.php`, `resources/starter/`            | The starter site of `narvi:starter`, saved with the tools of the MCP server                                                                                                   |
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
 | `app/Listing.php`                                      | Search and pages of every list of the panel. The tools of the MCP server use `paginate()` of `NarviTool`                                                                      |
@@ -81,7 +83,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `resources/js/components/builder/`                     | The builder of the panel, for a page and for the header and the footer of the site: the drag, the text written in place. It changes their JSON and nothing else                |
 | `resources/js/pages/site/`                             | The public site. It uses no panel layout                                                                                                                                      |
 | `resources/js/lib/measure.ts` | The closed list of the events that a public page measures, and the place where consent will let a script load |
-| `app/Http/Controllers/Site/SearchEngineController.php` | `/sitemap.xml` and `/robots.txt`. The other tags are in `resources/views/app.blade.php`                                                                                       |
+| `app/Http/Controllers/Site/SearchEngineController.php` | `/sitemap.xml`, `/robots.txt` and `/llms.txt`. The other tags are in `resources/views/app.blade.php`                                                                                       |
 | `lang/<language>/site.php`                             | The words that Narvi itself shows on the public site, such as those of the page for an address that does not exist                                                            |
 | `app/Http/PanelErrorPage.php`                          | The error pages of the panel, in production only                                                                                                                              |
 | `routes/admin.php`                                     | The panel routes that manage content, under `/admin`                                                                                                                          |
@@ -112,6 +114,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 - `contract` and `version` are both `1`: no other value is accepted yet.
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
+- `role` says what a prop is in the [Markdown of a page](docs/blocks.md#the-role-of-a-prop), such as `heading`, `text` or `link`. Give one to each prop of a primitive that holds content.
 - Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
   `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address

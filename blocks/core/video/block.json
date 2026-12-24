@@ -29,6 +29,7 @@
             },
             "title": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 150,
                 "description": "What the video shows, in the language of the page. It is visible in the frame until the visitor plays the video, and names the player for screen readers."

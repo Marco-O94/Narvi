@@ -1,0 +1,24 @@
+<?php
+
+namespace Narvi\Core\Modules;
+
+/**
+ * Where the panel shows an integration, in this order.
+ */
+enum IntegrationGroup: string
+{
+    case Statistics = 'statistics';
+    case SearchEngines = 'search_engines';
+    case Advertising = 'advertising';
+    case ProductFeeds = 'product_feeds';
+
+    public function title(): string
+    {
+        return match ($this) {
+            self::Statistics => 'Statistics',
+            self::SearchEngines => 'Search engines',
+            self::Advertising => 'Advertising',
+            self::ProductFeeds => 'Product feeds',
+        };
+    }
+}

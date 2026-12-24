@@ -15,17 +15,20 @@
         "properties": {
             "src": {
                 "type": "string",
+                "role": "image",
                 "format": "image",
                 "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Address of the image file: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
             },
             "alt": {
                 "type": "string",
+                "role": "alt",
                 "description": "What the image shows or means, for people who cannot see it, in the language of the page. Do not start with \"Image of\". For a purely decorative image use an empty string, so screen readers skip it. Spaces alone are not accepted.",
                 "pattern": "^$|\\S"
             },
             "caption": {
                 "type": "string",
+                "role": "text",
                 "format": "inline",
                 "pattern": "\\S",
                 "description": "Text shown under the image, such as context. Do not repeat the alt text. Leave the prop out for no caption. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."

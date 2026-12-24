@@ -41,7 +41,7 @@ The agent writes configuration, never code, and every write is validated.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, installed at runtime without a build |
 | **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                  |
-| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. The contact form is the first                                    |
+| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, and what helps a site to be found                |
 | **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                          |
 | **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                      |
 | **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                            |
@@ -95,7 +95,7 @@ In the panel, **AI** (`/admin/ai`) shows how to connect an agent to the site and
 Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
 [stored pages](docs/pages.md), the public site that shows them, the visual builder of the admin panel,
 the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners and spacing of every block,
-a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
+a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), each page [as Markdown](docs/site.md#pages-as-markdown) with an `llms.txt`, [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,

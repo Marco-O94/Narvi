@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -48,6 +48,7 @@ export function ConfirmDialog({
     data,
     conflictHint,
     disabled = false,
+    fallbackFocus,
     children,
 }: {
     trigger?: ReactNode;
@@ -65,6 +66,8 @@ export function ConfirmDialog({
     conflictHint?: string;
     /** While something in the children is still to be agreed to. */
     disabled?: boolean;
+    /** What gets the focus when the button that opened the dialog went away with what was confirmed. */
+    fallbackFocus?: RefObject<HTMLElement | null>;
     /** Between the description and the buttons, inside the form. As a function it shows the errors itself. */
     children?: ReactNode | ((errors: Record<string, string>) => ReactNode);
 }) {
@@ -81,7 +84,10 @@ export function ConfirmDialog({
                 }}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
-                    returnTo.current?.focus();
+                    (returnTo.current?.isConnected
+                        ? returnTo
+                        : fallbackFocus
+                    )?.current?.focus();
                 }}
             >
                 <DialogTitle>{title}</DialogTitle>

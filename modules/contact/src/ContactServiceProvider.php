@@ -5,10 +5,12 @@ namespace Narvi\Contact;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\ValidationException;
 use Narvi\Core\Modules\Modules;
+use Narvi\Seo\Auditing;
 
 class ContactServiceProvider extends ServiceProvider
 {
@@ -22,6 +24,13 @@ class ContactServiceProvider extends ServiceProvider
         ));
 
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('model:prune', ['--model' => [Message::class]])->daily());
+
+        // Only the module "seo" sends it, when it is on: nothing here loads the class.
+        Event::listen(function (Auditing $audit): void {
+            if (isset($audit->types['contact/form'])) {
+                $audit->canWrite();
+            }
+        });
 
         $modules->blocks('contact', __DIR__.'/../blocks');
         $modules->pages('contact', __DIR__.'/../resources/js/pages');

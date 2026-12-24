@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AiController;
 use App\Http\Controllers\Admin\BlockController;
 use App\Http\Controllers\Admin\BlockDataController;
+use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\MarketplaceController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageCheckController;
@@ -98,5 +99,15 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware(['can:administer', RequirePassword::class])->group(function () {
         Route::get('marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
         Route::put('marketplace/{module}', [MarketplaceController::class, 'update'])->name('marketplace.update');
+    });
+
+    // An integration holds a secret, and can send data of visitors to somebody else.
+    Route::middleware(['can:administer', RequirePassword::class])->prefix('integrations')->name('integrations.')->group(function () {
+        Route::get('/', [IntegrationController::class, 'index'])->name('index');
+        Route::put('{module}/{name}', [IntegrationController::class, 'update'])->name('update');
+        Route::delete('{module}/{name}', [IntegrationController::class, 'destroy'])->name('destroy');
+        Route::delete('{module}/{name}/proposal', [IntegrationController::class, 'refuse'])->name('refuse');
+        // It asks another service, and waits for the answer.
+        Route::post('{module}/{name}/test', [IntegrationController::class, 'test'])->middleware('throttle:6,1')->name('test');
     });
 });

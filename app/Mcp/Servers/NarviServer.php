@@ -16,6 +16,7 @@ use App\Mcp\Tools\GetUpdates;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListDeletedPages;
+use App\Mcp\Tools\ListIntegrations;
 use App\Mcp\Tools\ListMedia;
 use App\Mcp\Tools\ListModules;
 use App\Mcp\Tools\ListPageRevisions;
@@ -23,6 +24,7 @@ use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\ListRedirects;
 use App\Mcp\Tools\ListSiteRevisions;
 use App\Mcp\Tools\NarviTool;
+use App\Mcp\Tools\ProposeIntegration;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\PurgeDeletedPage;
 use App\Mcp\Tools\RemoveBlock;
@@ -163,8 +165,13 @@ class NarviServer extends Server
     {
         parent::__construct($transport);
 
+        $modules = app(Modules::class);
         // Last, so that a tool of a module cannot take the name of one above. The checks below apply to all alike.
-        $this->tools = [...$this->tools, ...array_merge([], ...array_values(app(Modules::class)->tools))];
+        $this->tools = [
+            ...$this->tools,
+            ...$modules->integrations === [] ? [] : [ListIntegrations::class, ProposeIntegration::class],
+            ...array_merge([], ...array_values($modules->tools)),
+        ];
     }
 
     /**
@@ -248,7 +255,7 @@ class NarviServer extends Server
     {
         $arguments = json_decode($this->rawMessage)->params->arguments ?? null;
 
-        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer'] as $name) {
+        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'settings'] as $name) {
             if (isset($arguments->{$name})) {
                 $request->params['arguments'][$name] = $arguments->{$name};
             }
@@ -441,6 +448,7 @@ class NarviServer extends Server
             'id' => $result['page']['id'] ?? $arguments['id'] ?? null,
             'path' => $result['page']['path'] ?? $arguments['path'] ?? null,
             'type' => $arguments['type'] ?? $arguments['block']->type ?? null,
+            'integration' => $arguments['integration'] ?? null,
             // Only the names that exist: a refused call can hold any other.
             'settings' => match (true) {
                 $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS], array_keys((array) $arguments))),

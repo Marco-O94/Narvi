@@ -33,6 +33,7 @@ use Narvi\Core\Modules\Modules;
 use Narvi\Core\Modules\Publisher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\fixtures\modules\demo\src\DemoStatistics;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 
@@ -50,7 +51,7 @@ class ModulesTest extends TestCase
 
         // Only what each test registers, whatever is installed.
         $this->app->instance(Modules::class, $this->modules = new Modules);
-        $this->package = storage_path('shop');
+        $this->package = storage_path('demo');
     }
 
     /**
@@ -59,12 +60,12 @@ class ModulesTest extends TestCase
     #[DataProvider('registrations')]
     public function test_the_same_thing_is_not_added_twice(callable $register): void
     {
-        $register($this->modules, 'shop');
-        $this->assertSame(['shop'], $this->modules->names());
+        $register($this->modules, 'demo');
+        $this->assertSame(['demo'], $this->modules->names());
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('already added');
-        $register($this->modules, 'shop');
+        $register($this->modules, 'demo');
     }
 
     /**
@@ -73,7 +74,7 @@ class ModulesTest extends TestCase
     #[DataProvider('registrations')]
     public function test_a_module_cannot_take_the_name_of_the_core_or_of_the_site(callable $register): void
     {
-        foreach (['core', 'site', 'Shop', '../shop', "shop\n", ''] as $name) {
+        foreach (['core', 'site', 'Demo', '../demo', "demo\n", ''] as $name) {
             try {
                 $register($this->modules, $name);
                 $this->fail("\"$name\" was accepted.");
@@ -91,7 +92,7 @@ class ModulesTest extends TestCase
         return [
             'blocks' => [fn (Modules $modules, string $name) => $modules->blocks($name, '/tmp')],
             'pages' => [fn (Modules $modules, string $name) => $modules->pages($name, '/tmp')],
-            'tool' => [fn (Modules $modules, string $name) => $modules->tool($name, ShopReport::class)],
+            'tool' => [fn (Modules $modules, string $name) => $modules->tool($name, DemoReport::class)],
             'navigation' => [fn (Modules $modules, string $name) => $modules->navigation($name, 'Orders', 'home')],
             'summary' => [fn (Modules $modules, string $name) => $modules->summary($name, 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new'])],
             'setup step' => [fn (Modules $modules, string $name) => $modules->setupStep($name, 'Add a product', 'home', fn (): bool => false)],
@@ -99,38 +100,39 @@ class ModulesTest extends TestCase
             'source' => [fn (Modules $modules, string $name) => $modules->source($name, 'products', fn (): array => [])],
             'sitemap' => [fn (Modules $modules, string $name) => $modules->sitemap($name, fn (): array => [])],
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
-            'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, ShopAccounts::class)],
+            'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],
+            'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, DemoAccounts::class)],
         ];
     }
 
     public function test_only_one_module_replaces_the_account_policy(): void
     {
-        $this->modules->accountPolicy('shop', ShopAccounts::class);
+        $this->modules->accountPolicy('demo', DemoAccounts::class);
 
         $this->expectException(LogicException::class);
-        $this->modules->accountPolicy('forum', ShopAccounts::class);
+        $this->modules->accountPolicy('forum', DemoAccounts::class);
     }
 
     public function test_the_composites_of_a_module_are_used_from_its_package(): void
     {
-        $this->write('shop/title', self::composite('shop/title'));
+        $this->write('demo/title', self::composite('demo/title'));
         $this->write('other/title', self::composite('other/title'));
-        $this->modules->blocks('shop', "$this->package/blocks");
+        $this->modules->blocks('demo', "$this->package/blocks");
 
         $blocks = app(BlockRegistry::class)->blocks;
 
-        $this->assertFalse($blocks['shop/title']->installed);
+        $this->assertFalse($blocks['demo/title']->installed);
         $this->assertArrayNotHasKey('other/title', $blocks);
 
         foreach (['blocks', './blocks'] as $directory) {
             Artisan::call('narvi:verify', ['directory' => $directory, '--json' => true, '--no-execute' => true]);
             $report = json_decode(Artisan::output(), true);
             $this->assertTrue($report['ok']);
-            $this->assertStringEndsWith('shop/blocks/shop/title', implode(' ', $report['blocks']));
+            $this->assertStringEndsWith('demo/blocks/demo/title', implode(' ', $report['blocks']));
         }
 
         // The gate sees what is wrong in the package too.
-        $this->write('shop/title', self::composite('shop/title', ['tree' => self::tree('shop/missing')]));
+        $this->write('demo/title', self::composite('demo/title', ['tree' => self::tree('demo/missing')]));
         Artisan::call('narvi:verify', ['--json' => true, '--no-execute' => true]);
         $this->assertSame(['reference'], array_unique(array_column(json_decode(Artisan::output(), true)['violations'], 'rule')));
     }
@@ -140,24 +142,24 @@ class ModulesTest extends TestCase
         $rules = fn (array $violations): array => array_map(fn (Violation $violation): string => $violation->rule, $violations);
 
         // Installed before the module was.
-        $this->assertSame([], app(Installer::class)->install(['shop/old' => self::composite('shop/old')]));
-        $this->assertArrayHasKey('shop/old', app(BlockRegistry::class)->blocks);
+        $this->assertSame([], app(Installer::class)->install(['demo/old' => self::composite('demo/old')]));
+        $this->assertArrayHasKey('demo/old', app(BlockRegistry::class)->blocks);
 
         // The module has no blocks: its namespace is still its own.
-        $this->modules->tool('shop', ShopReport::class);
+        $this->modules->tool('demo', DemoReport::class);
         $this->app->forgetInstance(BlockRegistry::class);
         $this->app->forgetInstance(Installer::class);
 
-        $this->assertArrayNotHasKey('shop/old', app(BlockRegistry::class)->blocks);
-        $this->assertSame(['namespace'], $rules(app(Installer::class)->install(['shop/new' => self::composite('shop/new')])));
-        $this->assertSame(['namespace'], $rules(app(Installer::class)->install(['shop/old' => self::composite('shop/old')])));
-        $this->assertSame([], app(Installer::class)->install(['shopping/new' => self::composite('shopping/new')]));
-        $this->assertSame([], app(Installer::class)->remove('shop/old'));
-        $this->assertDirectoryDoesNotExist("$this->installed/shop/old");
+        $this->assertArrayNotHasKey('demo/old', app(BlockRegistry::class)->blocks);
+        $this->assertSame(['namespace'], $rules(app(Installer::class)->install(['demo/new' => self::composite('demo/new')])));
+        $this->assertSame(['namespace'], $rules(app(Installer::class)->install(['demo/old' => self::composite('demo/old')])));
+        $this->assertSame([], app(Installer::class)->install(['demonstration/new' => self::composite('demonstration/new')]));
+        $this->assertSame([], app(Installer::class)->remove('demo/old'));
+        $this->assertDirectoryDoesNotExist("$this->installed/demo/old");
 
         foreach (['blocks', './blocks'] as $directory) {
-            $this->artisan('narvi:make:block', ['type' => 'shop/card', '--directory' => $directory])->expectsOutputToContain('belongs to a module')->assertExitCode(1);
-            $this->assertDirectoryDoesNotExist(base_path('blocks/shop'));
+            $this->artisan('narvi:make:block', ['type' => 'demo/card', '--directory' => $directory])->expectsOutputToContain('belongs to a module')->assertExitCode(1);
+            $this->assertDirectoryDoesNotExist(base_path('blocks/demo'));
         }
     }
 
@@ -165,46 +167,48 @@ class ModulesTest extends TestCase
     {
         $project = storage_path('project');
         $primitive = ['block.json' => '{}', 'fixtures.json' => '[]', 'index.tsx' => 'one'];
-        $this->write('shop/card', $primitive);
-        $this->write('shop/title', self::composite('shop/title'));
+        $this->write('demo/card', $primitive);
+        $this->write('demo/title', self::composite('demo/title'));
         File::ensureDirectoryExists("$this->package/pages/orders");
         File::put("$this->package/pages/orders/index.tsx", 'page');
-        $this->modules->blocks('shop', "$this->package/blocks");
-        $this->modules->pages('shop', "$this->package/pages");
+        $this->modules->blocks('demo', "$this->package/blocks");
+        $this->modules->pages('demo', "$this->package/pages");
         File::put("$this->package/counter.ts", 'script');
-        $this->modules->measurement('shop', Counter::class, "$this->package/counter.ts");
+        $this->modules->measurement('demo', Counter::class, "$this->package/counter.ts");
         $publisher = new Publisher($project, $this->modules);
 
-        $all = ['blocks/shop/card/block.json', 'blocks/shop/card/fixtures.json', 'blocks/shop/card/index.tsx', 'resources/js/pages/modules/shop/orders/index.tsx', 'resources/js/measurement/shop/counter.ts'];
-        $created = ['shop' => ['created' => $all, 'updated' => [], 'extra' => []]];
+        $all = ['blocks/demo/card/block.json', 'blocks/demo/card/fixtures.json', 'blocks/demo/card/index.tsx', 'resources/js/pages/modules/demo/orders/index.tsx', 'resources/js/measurement/demo/counter.ts'];
+        $created = ['demo' => ['created' => $all, 'updated' => [], 'extra' => []]];
 
         $this->assertSame($created, $publisher->publish(write: false));
         $this->assertDirectoryDoesNotExist($project);
         $this->assertSame($created, $publisher->publish());
         $this->assertSame('page', File::get("$project/{$all[3]}"));
-        $this->assertSame(['shop' => ['created' => [], 'updated' => [], 'extra' => []]], $publisher->publish());
+        $this->assertSame(['demo' => ['created' => [], 'updated' => [], 'extra' => []]], $publisher->publish());
 
-        File::put("$this->package/blocks/shop/card/index.tsx", 'two');
-        File::ensureDirectoryExists("$project/blocks/shop/mine");
-        File::put("$project/blocks/shop/mine/block.json", 'mine');
+        File::put("$this->package/blocks/demo/card/index.tsx", 'two');
+        File::ensureDirectoryExists("$project/blocks/demo/mine");
+        File::put("$project/blocks/demo/mine/block.json", 'mine');
 
-        $this->assertSame(['shop' => ['created' => [], 'updated' => [$all[2]], 'extra' => ['blocks/shop/mine/block.json']]], $publisher->publish());
+        $this->assertSame(['demo' => ['created' => [], 'updated' => [$all[2]], 'extra' => ['blocks/demo/mine/block.json']]], $publisher->publish());
         $this->assertSame('two', File::get("$project/{$all[2]}"));
-        $this->assertSame('mine', File::get("$project/blocks/shop/mine/block.json"));
+        $this->assertSame('mine', File::get("$project/blocks/demo/mine/block.json"));
     }
 
     public function test_the_list_says_what_a_module_adds_and_what_is_wrong(): void
     {
-        $this->write('shop/title', self::composite('shop/title'));
-        $this->modules->blocks('shop', "$this->package/blocks");
-        $this->modules->tool('shop', ShopReport::class);
-        $this->modules->navigation('shop', 'Orders', 'home', 'administer');
-        $this->modules->summary('shop', 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new']);
-        $this->modules->setupStep('shop', 'Add a product', 'home', fn (): bool => false);
-        $this->modules->accountPolicy('shop', ShopAccounts::class);
-        $this->modules->source('shop', 'products', fn (): array => []);
+        $this->write('demo/title', self::composite('demo/title'));
+        $this->modules->blocks('demo', "$this->package/blocks");
+        $this->modules->tool('demo', DemoReport::class);
+        $this->modules->navigation('demo', 'Orders', 'home', 'administer');
+        $this->modules->summary('demo', 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new']);
+        $this->modules->setupStep('demo', 'Add a product', 'home', fn (): bool => false);
+        $this->modules->accountPolicy('demo', DemoAccounts::class);
+        $this->modules->source('demo', 'products', fn (): array => []);
         File::put("$this->package/counter.ts", 'script');
-        $this->modules->measurement('shop', Counter::class, "$this->package/counter.ts");
+        $this->modules->measurement('demo', Counter::class, "$this->package/counter.ts");
+
+        $this->modules->integration('demo', 'statistics', DemoStatistics::class);
 
         $this->assertSame(1, Artisan::call('narvi:modules', ['--json' => true]));
         $report = json_decode(Artisan::output(), true);
@@ -212,32 +216,33 @@ class ModulesTest extends TestCase
         $this->assertFalse($report['ok']);
         $this->assertStringContainsString('no installed package declares it', implode(' ', $report['problems']));
         $this->assertContains([
-            'name' => 'shop',
+            'name' => 'demo',
             'package' => null,
             'version' => null,
-            'title' => 'Shop',
+            'title' => 'Demo',
             'on' => true,
             'switchable' => false,
-            'blocks' => ['shop/title'],
+            'blocks' => ['demo/title'],
             'pages' => false,
-            'tools' => ['shop_report'],
+            'tools' => ['demo_report'],
             'navigation' => [['title' => 'Orders', 'route' => 'home', 'gate' => 'administer']],
             'summaries' => ['Orders'],
             'setup_steps' => ['Add a product'],
-            'account_policy' => ShopAccounts::class,
+            'account_policy' => DemoAccounts::class,
             'structured_data' => false,
             'sources' => ['products'],
             'sitemap' => false,
             'measurement' => ['counter'],
+            'integrations' => ['statistics'],
         ], $report['modules']);
     }
 
     public function test_the_menu_and_the_dashboard_show_what_modules_add_to_those_who_may_see_it(): void
     {
-        $this->modules->navigation('shop', 'Orders', 'admin.pages.index');
-        $this->modules->navigation('shop', 'Payments', 'admin.site.edit', 'administer');
-        $this->modules->summary('shop', 'Orders', 'admin.pages.index', fn (): array => ['total' => 3, 'detail' => 'to ship']);
-        $this->modules->setupStep('shop', 'Add a product', 'admin.pages.index', fn (): bool => false);
+        $this->modules->navigation('demo', 'Orders', 'admin.pages.index');
+        $this->modules->navigation('demo', 'Payments', 'admin.site.edit', 'administer');
+        $this->modules->summary('demo', 'Orders', 'admin.pages.index', fn (): array => ['total' => 3, 'detail' => 'to ship']);
+        $this->modules->setupStep('demo', 'Add a product', 'admin.pages.index', fn (): bool => false);
         $orders = ['title' => 'Orders', 'href' => '/admin/pages'];
 
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('moduleNavigation', []));
@@ -259,7 +264,7 @@ class ModulesTest extends TestCase
         Exceptions::fake();
         $this->modules->structuredData('forum', fn (): array => throw new RuntimeException('No forum.'));
         $this->modules->structuredData('blog', fn (): array => [['@type' => 'Blog', 'name' => "\xB1"]]);
-        $this->modules->structuredData('shop', fn (Page $page, Site $site): array => [['@type' => 'Product', 'name' => "$page->title </script> & $site->name"]]);
+        $this->modules->structuredData('demo', fn (Page $page, Site $site): array => [['@type' => 'Product', 'name' => "$page->title </script> & $site->name"]]);
         Page::factory()->create(['path' => '/chair', 'title' => 'Chair']);
         Page::factory()->create(['path' => '/hidden', 'noindex' => true]);
 
@@ -276,31 +281,31 @@ class ModulesTest extends TestCase
 
     public function test_a_tool_of_a_module_writes_where_a_person_publishes_only_when_it_says_that_visitors_do_not_see_it(): void
     {
-        $this->modules->tool('shop', ShopShip::class);
-        $this->modules->tool('shop', ShopCount::class);
-        NarviServer::tool(ShopShip::class)->assertOk();
+        $this->modules->tool('demo', DemoShip::class);
+        $this->modules->tool('demo', DemoCount::class);
+        NarviServer::tool(DemoShip::class)->assertOk();
         Site::current()->save(['person_publishes' => true]);
 
-        NarviServer::tool(ShopShip::class)->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
-        NarviServer::tool(ShopCount::class)->assertOk();
+        NarviServer::tool(DemoShip::class)->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
+        NarviServer::tool(DemoCount::class)->assertOk();
 
-        $this->modules->tool('shop', ShopLoose::class);
+        $this->modules->tool('demo', DemoLoose::class);
         Artisan::call('narvi:modules', ['--json' => true]);
         $problems = implode(' ', json_decode(Artisan::output(), true)['problems']);
-        $this->assertStringContainsString('ShopLoose of "shop" does not extend', $problems);
-        $this->assertStringNotContainsString('ShopShip', $problems);
+        $this->assertStringContainsString('DemoLoose of "demo" does not extend', $problems);
+        $this->assertStringNotContainsString('DemoShip', $problems);
     }
 
     public function test_the_tools_of_a_module_follow_the_scopes(): void
     {
-        $this->modules->tool('shop', ShopReport::class);
-        $this->modules->tool('shop', ShopShip::class);
-        $this->modules->tool('shop', ShopRefund::class);
+        $this->modules->tool('demo', DemoReport::class);
+        $this->modules->tool('demo', DemoShip::class);
+        $this->modules->tool('demo', DemoRefund::class);
 
         $allowed = function (User $user, string $scope): array {
             $token = $user->createToken('Agent', TokenRequest::SCOPES[$scope])->plainTextToken;
 
-            return array_values(array_filter(['shop_report', 'shop_ship', 'shop_refund'], function (string $tool) use ($token): bool {
+            return array_values(array_filter(['demo_report', 'demo_ship', 'demo_refund'], function (string $tool) use ($token): bool {
                 $this->app['auth']->forgetGuards();
 
                 return $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => (object) []]], ['Authorization' => "Bearer $token"])
@@ -311,19 +316,19 @@ class ModulesTest extends TestCase
         $user = User::factory()->create();
         $admin = User::factory()->admin()->create();
 
-        $this->assertSame(['shop_report'], $allowed($user, 'read'));
-        $this->assertSame(['shop_report', 'shop_ship'], $allowed($user, 'write'));
-        $this->assertSame(['shop_report', 'shop_ship'], $allowed($user, 'admin'));
-        $this->assertSame(['shop_report', 'shop_ship'], $allowed($admin, 'write'));
-        $this->assertSame(['shop_report', 'shop_ship', 'shop_refund'], $allowed($admin, 'admin'));
+        $this->assertSame(['demo_report'], $allowed($user, 'read'));
+        $this->assertSame(['demo_report', 'demo_ship'], $allowed($user, 'write'));
+        $this->assertSame(['demo_report', 'demo_ship'], $allowed($user, 'admin'));
+        $this->assertSame(['demo_report', 'demo_ship'], $allowed($admin, 'write'));
+        $this->assertSame(['demo_report', 'demo_ship', 'demo_refund'], $allowed($admin, 'admin'));
     }
 
     public function test_the_log_says_how_a_call_ended_whatever_the_tool_answers(): void
     {
-        $this->modules->tool('shop', ShopCount::class);
+        $this->modules->tool('demo', DemoCount::class);
         $token = User::factory()->create()->createToken('Agent', TokenRequest::SCOPES['write'])->plainTextToken;
 
-        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'shop_count', 'arguments' => (object) []]], ['Authorization' => "Bearer $token"])
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'demo_count', 'arguments' => (object) []]], ['Authorization' => "Bearer $token"])
             ->assertJsonPath('result.isError', false);
 
         $handler = Log::channel('mcp')->getLogger()->getHandlers()[0];
@@ -346,7 +351,7 @@ class ModulesTest extends TestCase
 
     public function test_a_module_can_let_in_customers_who_never_reach_the_panel(): void
     {
-        $this->modules->accountPolicy('shop', ShopAccounts::class);
+        $this->modules->accountPolicy('demo', DemoAccounts::class);
         User::factory()->unapproved()->create(['name' => 'Employee', 'needs_approval' => true, 'created_at' => now()->subYear()]);
 
         $this->register();
@@ -375,7 +380,7 @@ class ModulesTest extends TestCase
 
     public function test_the_policy_of_a_module_can_close_registration(): void
     {
-        $this->modules->accountPolicy('shop', ClosedAccounts::class);
+        $this->modules->accountPolicy('demo', ClosedAccounts::class);
 
         $this->get(route('register'))->assertNotFound();
         $this->post(route('register.store'))->assertNotFound();
@@ -410,8 +415,8 @@ class ModulesTest extends TestCase
     }
 }
 
-#[Name('shop_ship')]
-class ShopShip extends NarviTool
+#[Name('demo_ship')]
+class DemoShip extends NarviTool
 {
     public function run(): ResponseFactory
     {
@@ -419,8 +424,8 @@ class ShopShip extends NarviTool
     }
 }
 
-#[Name('shop_count')]
-class ShopCount extends NarviTool
+#[Name('demo_count')]
+class DemoCount extends NarviTool
 {
     public function run(): ResponseFactory
     {
@@ -433,17 +438,17 @@ class ShopCount extends NarviTool
     }
 }
 
-#[Name('shop_report')]
+#[Name('demo_report')]
 #[IsReadOnly]
-class ShopReport extends ShopShip {}
+class DemoReport extends DemoShip {}
 
-#[Name('shop_refund')]
-class ShopRefund extends ShopShip implements Administration {}
+#[Name('demo_refund')]
+class DemoRefund extends DemoShip implements Administration {}
 
-#[Name('shop_loose')]
-class ShopLoose extends Tool {}
+#[Name('demo_loose')]
+class DemoLoose extends Tool {}
 
-class ShopAccounts implements AccountPolicy
+class DemoAccounts implements AccountPolicy
 {
     public function allowsRegistration(): bool
     {
@@ -456,7 +461,7 @@ class ShopAccounts implements AccountPolicy
     }
 }
 
-class ClosedAccounts extends ShopAccounts
+class ClosedAccounts extends DemoAccounts
 {
     public function allowsRegistration(): bool
     {

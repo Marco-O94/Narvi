@@ -14,12 +14,14 @@
         "properties": {
             "text": {
                 "type": "string",
+                "role": "heading",
                 "pattern": "\\S",
                 "maxLength": 300,
                 "description": "The plain text, not blank: a few words, or one sentence. No HTML or Markdown."
             },
             "level": {
                 "type": "integer",
+                "role": "level",
                 "enum": [
                     1,
                     2,
@@ -95,6 +97,7 @@
             },
             "href": {
                 "type": "string",
+                "role": "link",
                 "pattern": "^((https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*|mailto:[^\\s\\p{Z}\ufeff@?&/\\\\]+@[^\\s\\p{Z}\ufeff@?&/\\\\]+|tel:\\+?[0-9-]+)$",
                 "maxLength": 500,
                 "description": "Makes the text a link: a path of this site such as \"/\" or \"/about#team\", an address that starts with \"https://\", \"mailto:info@example.com\" or \"tel:+441234567890\". Use it for the name of the site in the header, a title, an email address or a phone number. A text in the font \"body\" is underlined, one in the font \"heading\" only under the pointer. For the main action use core/button."

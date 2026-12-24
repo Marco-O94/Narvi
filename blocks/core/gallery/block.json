@@ -28,17 +28,20 @@
                     "properties": {
                         "src": {
                             "type": "string",
+                            "role": "image",
                             "format": "image",
                             "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                             "description": "Address of the image file, from the media library: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
                         },
                         "alt": {
                             "type": "string",
+                            "role": "alt",
                             "pattern": "^$|\\S",
                             "description": "What the image shows, for people who cannot see it, in the language of the page. Use an empty string only for a purely decorative image. Spaces alone are not accepted."
                         },
                         "caption": {
                             "type": "string",
+                            "role": "text",
                             "format": "inline",
                             "pattern": "\\S",
                             "maxLength": 300,

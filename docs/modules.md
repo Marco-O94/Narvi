@@ -97,15 +97,11 @@ protected function setUp(): void
 {
     parent::setUp();
 
-    $modules = app(Modules::class);
-
-    if (in_array('shop', $modules->off, true)) {
-        $modules->load($this->app, 'shop');
-    }
+    $this->loadModule('shop');
 }
 ```
 
-`route()` knows the routes of the module from then on.
+`loadModule()` is in `Tests\TestCase`, and skips the test when the package is not installed. `route()` knows the routes of the module from then on.
 
 ## Extension points
 
@@ -293,6 +289,46 @@ export default start;
 - A script that cannot be reached or that throws writes to the console, and stops neither the page nor the other tools.
 - The page that says "not found" and what the panel shows in a frame, such as the two versions of a page, are not measured.
 
+### `integration($module, $name, $adapter)`
+
+A service that an administrator connects in the panel, under **Integrations** (`/admin/integrations`), which asks for the password. The page and its menu entry are there only while a module that is on adds one.
+
+```php
+$modules->integration('stats', 'counter', CounterAdapter::class);
+```
+
+The class implements `Narvi\Core\Modules\IntegrationAdapter`:
+
+| Method          | What it gives                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title()`       | The name of the service. A group is in alphabetical order, so none is recommended                                                                                                                               |
+| `description()` | What the site gets from it, in one sentence                                                                                                                                                                     |
+| `group()`       | `IntegrationGroup::Statistics`, `SearchEngines`, `Advertising` or `ProductFeeds`. A group without integrations is not shown                                                                                     |
+| `visitorData()` | Which data of visitors goes to whom, such as "The address of each page that a visitor opens goes to Acme.". A person confirms this text each time they save. `null` when nothing about visitors leaves the site |
+| `schema()`      | The settings, in the subset of [props](blocks.md#blockjson). **Agents read them**, and with `measurement()` every visitor: never a secret                                                                       |
+| `secrets()`     | What only goes in, by name: `['key' => ['label' => 'Key', 'hint' => '...', 'required' => false]]`. `hint` can be left out, and a secret is required unless it says otherwise                                    |
+
+`App\Models\Integration` is what was connected. Ask for it each time, also in a command of the schedule:
+
+```php
+$connection = Integration::connected('stats/counter');
+
+if ($connection === null) {
+    return; // Nobody connected it: send nothing.
+}
+
+$answer = Http::timeout(10)->withToken($connection->secrets['key'])->post(...);
+$answer->successful() ? $connection->worked() : $connection->failed('Acme refused the key.');
+```
+
+- `settings` is an object that was valid when it was saved, and `secrets` an array. An optional one may be missing: use the `default` of the schema yourself. When a later version changes the schema, go on reading what is stored.
+- `worked()` and `failed()` are what the panel and the agents see. Write the error in plain words. **Never the message of an exception**, which can hold an address with a key in it: `report()` it. The stored secrets are taken out of the text, and it is cut at 500 characters.
+- Implement `TestableIntegration` too for the button **Send a test**: `sendTest($connection)` returns `['ok' => bool, 'sent' => '...', 'received' => '...']`, in plain words. Send something harmless, with a short timeout: a person is waiting. The core calls `worked()` or `failed()`.
+- An agent [reads the state and proposes settings](mcp.md#tools), never a secret. Nothing changes until a person saves them.
+- **Disconnect** deletes the secrets and the state, and keeps the settings. A module that is turned off keeps its connections.
+- One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
+- The secrets are encrypted with `APP_KEY`. When that changes they are asked again.
+
 ### `accountPolicy($module, $class)`
 
 Who may register, and whether a new account waits for approval. The class implements `Narvi\Core\Modules\AccountPolicy`, and
@@ -343,6 +379,7 @@ Route::middleware('web')->get('/shop/{slug}', function (Request $request, string
 - A component is an Inertia page in the directory `site/` of [`pages()`](#pagesmodule-directory): `resources/js/pages/site/product.tsx` is `modules/shop/site/product`. It returns only the content, without header and footer, and has one `<h1>`. It gets its props and also
   `blocks`, which `<Blocks blocks={blocks} />` of `@/blocks/frame` shows. Its own props cannot take the name of one that every public page has, such as `title`, `header` or `images`.
 - Show an image with `BlockImage`, as a block does: the sizes of every image of the library that is in the props are sent with the page. `lead` is the one to load at once. With blocks alone it is found.
+- `app(PublicPage::class)->markdown($page)` answers with the blocks of such a page [as Markdown](site.md#pages-as-markdown), for a route such as `/articles/{slug}.md`. Ask `Site::current()->offersMarkdown()` first.
 - With [server-side rendering](install.md#server-side-rendering) on, the first answer holds the content for readers without JavaScript.
 - For an address where the module has nothing, call the controller `App\Http\Controllers\Site\PageController`, as above: it follows a [redirect](pages.md#redirects) or answers 404 as for any other.
 - A closure of [`structuredData()`](#structureddatamodule-data) runs for these pages too, with a page whose `exists` is `false`.
@@ -400,7 +437,7 @@ never deleted for you.
 
 `php artisan narvi:modules` lists the modules, whether each is on, and what it adds, or would add. With `--json` it prints
 `{ "ok", "modules", "problems" }`, and each module has `name`, `package`, `version`, `title`, `on`, `switchable` (false for one that is always on), `blocks`, `pages`, `tools`, `navigation`,
-`summaries`, `setup_steps`, `account_policy`, `structured_data`, `sources`, `sitemap` and `measurement`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
+`summaries`, `setup_steps`, `account_policy`, `structured_data`, `sources`, `sitemap`, `measurement` and `integrations`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
 module that adds nothing, or a name that no package or more than one declares.
 
 ## Adding and removing one
@@ -440,6 +477,99 @@ every approved user.
 - The error messages are in the language of the application, `APP_LOCALE`, and not of the site.
 - [Behind a proxy](install.md#behind-a-proxy) that is not in `TRUSTED_PROXIES`, all the visitors share one address, and the limit.
 
+## The search engines module
+
+`modules/seo` starts off. Once it is [on](#on-and-off) it adds four pages to the panel, the five tools in [mcp.md](mcp.md#tools-of-modules), structured data on the public pages, and two services to connect under [Integrations](#integrationmodule-name-adapter).
+
+### SEO check
+
+**SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header and the footer each time, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
+1.6 seconds and 44 MB on a laptop.
+
+| Rule          | Says that                                                                                                            |          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
+| `description` | A page has no description of its own, or that of another page                                                        |          |
+| `title`       | Two pages have the same title for search engines                                                                     |          |
+| `heading`     | A page has no heading of level 1, or skips a level                                                                   |          |
+| `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                  |          |
+| `orphan`      | No page, header or footer links to the page. The home page is left out                                               |          |
+| `alt`         | An image has an empty alternative text                                                                               | question |
+| `telephone`   | A link calls another number than that of the facts                                                                   | question |
+| `about`       | The facts name no published page about who runs the site                                                             | question |
+| `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number | question |
+| `review`      | The day to check a page again has come                                                                               | question |
+| `module`      | The rules of another module failed, and are not in the list                                                          |          |
+
+A question may be right as it is. A page with `noindex` is not asked for a description, a title or a link to it. Only `core/heading`, `core/styled-text` and `core/card` count as headings.
+
+Another module adds its own rules when it listens to the event `Narvi\Seo\Auditing`. Without this module the event is never sent, so the listener needs nothing else:
+
+```php
+Event::listen('Narvi\Seo\Auditing', function (object $audit): void {
+    // Links that the pages do not store, such as those of a block with live data.
+    $audit->linked('/articles');
+    // The types of the blocks that visitors see, composites expanded. So modules/contact says that there is a form to write with.
+    if (isset($audit->types['shop/question'])) {
+        $audit->canWrite();
+    }
+    $audit->add(new Violation("page $page->path", '', 'author', 'Who wrote this article?'), $page->id, isQuestion: true);
+});
+```
+
+### Missing addresses
+
+The paths that visitors asked for and did not find, from [the event of the core](#a-missing-address), with how many times, the first and the last one, and the path of the page of this site that led there. It keeps no IP address, no
+browser and no query, and is written after the response. **Create redirect** opens the form of the Site page with the path filled in, for administrators.
+
+- What programs look for in every site, such as `/wp-login.php` or `/.env`, is left out, and so is an address longer than 255 characters.
+- It holds 1000 addresses. Beyond them the 500 asked for the most stay, and of the others the one not asked for the longest goes, so a new one always gets in. One that nobody asks for in 90 days is deleted by the [scheduler](install.md#requirements).
+- An address with a public page or a redirect that works by now is not shown. When a draft has the path, or the page that its redirect leads to is a draft, the list names the draft and offers no redirect: publish the page.
+
+### Pages to check
+
+An approved user gives a page the day by which to check it again. When it comes the dashboard counts the page, and **Still right** gives it another day. Nothing of the page changes: not its content, its history, or the date it was changed.
+The day is in a table of the module and visitors never see it. A draft is not counted.
+
+### Business facts
+
+One record, which administrators change: the kind, the name, the legal name, the tax number, the address, the position, the telephone, the email, the opening hours and the days with others, the official profiles, and the pages about the business, for contacts and on how it works. A page is
+stored by its id, so it can move. An agent reads the facts before it writes them in a text, and changes them with a token of the scope `admin`.
+
+The home page, the page about the business and the contact page give search engines what is filled in, and nothing else, as `Organization` or, for a place, `LocalBusiness`, with `@id` `<APP_URL>/#organization`. The home page names it as the publisher of the site.
+The logo is the [icon of the site](site.md#site-icon). The facts change no text: a block that shows them does not exist.
+
+A page with a `core/faq`, also inside a composite, says its questions and answers as `FAQPage`.
+
+### Google Search Console
+
+Once a day, at 05:00 UTC, the [scheduler](install.md#requirements) reads how the pages did in Google Search in the last 28 days with final numbers, which end three days ago: clicks, impressions, average position, the part of the AI features of Google, and the ten searches with the most clicks for each page. An agent gets
+them with `seo_page_performance`. The site never asks Google while a page is saved or shown.
+
+To connect it, under **Integrations**:
+
+1. In the [Google Cloud console](https://console.cloud.google.com) create a project, turn on the **Google Search Console API**, create a service account and download a JSON key of it.
+2. In Search Console, under **Settings** and **Users and permissions** of the property, add the address `client_email` of the key as a user. **Restricted** is enough: the site asks only to read.
+3. Write the property as Search Console names it, `sc-domain:example.com` or `https://www.example.com/`, and paste the whole JSON. It is stored encrypted and never shown again.
+4. **Send a test** asks for the total of the site.
+
+People report that Search Console sometimes refuses the address of a new service account with "email not found". The field also takes a JSON with `client_id`, `client_secret` and `refresh_token`, the type `authorized_user` of Google, for the account of a person who
+already sees the property, with the scope `https://www.googleapis.com/auth/webmasters.readonly`. Google ends such a token after 7 days while the app of its project is in the state "Testing".
+
+- The numbers replace those of the day before, in a table of the module. When Google does not answer they stay, and the panel says why.
+- Addresses of other hosts, such as a subdomain of a domain property, are left out. When none is of the host of `APP_URL`, that is an error and the numbers stay. One page can have several addresses, such as with a query: they are counted together.
+- Google leaves out rare searches, and gives 25000 rows for each question: the pages, and the pages with their searches.
+- The searches are written by strangers. They hold no visitor, and nothing about the visitors of the site goes to Google.
+
+### IndexNow
+
+Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-and-shared-links), addresses of modules included, with what it said before, and tells [IndexNow](https://www.indexnow.org/documentation) which addresses are new, changed or gone. Bing and others take part, and Google does not.
+
+- There is nothing to type. The key that IndexNow asks for comes from `APP_KEY`, and the site shows it at `/<key>.txt` while the service is connected.
+- A draft, a page with `noindex` and a site with `discourage_search` are never named. A page that was named and is now gone, a draft or `noindex` is named once more, so that the engines look again.
+- What was public before it was connected is not sent, as IndexNow asks: the sitemap lists it. So the first run only takes note of what is older than the connection. After a disconnection it starts again: what changed in the meantime is not sent.
+- Only a change of the page counts, not one of the header, the footer or the theme.
+- After an error the panel says why, and it tries again after an hour. Nothing is lost.
+
 ## Planned: e-commerce
 
 Not built. It will be a module, and nothing of it will be in the core:
@@ -457,9 +587,13 @@ Not built. It will be a module, and nothing of it will be in the core:
 
 ## Not built
 
-- A module of the core that uses `source`, `sitemap`, `measurement` or a public page: `tests/fixtures/modules/shop/` proves them.
+- In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, a tool that sets the day to check a page, and the rule `author`, which waits for a module with articles.
+- The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
+- A module of the core that uses `source`, `sitemap`, `measurement` or a public page: `tests/fixtures/modules/demo/` proves them.
 - Modules from elsewhere in the Marketplace: it lists only those that come with the code of the site.
 - Turning a module on refuses nothing: neither a page at a path that the module takes, nor another module that replaces the account policy, is looked for.
+- Signing in to a service to connect it (OAuth): an integration has settings and secrets that a person types.
+- Who connected an integration and when each setting changed: only the present state is kept.
 - Asking visitors for consent, so no script for statistics or marketing is downloaded.
 - A redirect to an address of a module: a redirect leads only to a page.
 - An image that only a module uses is not counted as used in the media library, so it can be deleted there.

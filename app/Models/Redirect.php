@@ -70,6 +70,16 @@ class Redirect extends Model
     }
 
     /**
+     * Those that visitors meet: the ones to a public page, and those that say that a page is gone.
+     *
+     * @return Builder<self>
+     */
+    public static function working(): Builder
+    {
+        return self::query()->where(fn (Builder $query) => $query->whereNull('page_id')->orWhereHas('page', fn (Builder $page) => $page->whereNotNull('published_at')));
+    }
+
+    /**
      * For a redirect written by hand. "target" is the path that a page has now, and what is stored is the page. In its place,
      * "gone" says that nothing replaces the old address.
      *
@@ -158,10 +168,6 @@ class Redirect extends Model
     {
         $path = self::form($path);
 
-        return $path === null ? null : self::query()
-            ->where('path', $path)
-            ->where(fn (Builder $query) => $query->whereNull('page_id')->orWhereHas('page', fn (Builder $page) => $page->whereNotNull('published_at')))
-            ->with('page:id,path')
-            ->first();
+        return $path === null ? null : self::working()->where('path', $path)->with('page:id,path')->first();
     }
 }

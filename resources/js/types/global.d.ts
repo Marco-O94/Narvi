@@ -14,6 +14,8 @@ declare module '@inertiajs/core' {
             auth: Auth;
             /** The menu entries of the modules that the user may see. */
             moduleNavigation: { title: string; href: string }[];
+            /** Whether a module has a service to connect. */
+            hasIntegrations: boolean;
             sidebarOpen: boolean;
             /** Of the public site, for the previews. Only on the screens under /admin. */
             siteTheme?: SiteTokens;

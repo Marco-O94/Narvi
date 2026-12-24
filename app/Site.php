@@ -87,6 +87,14 @@ final readonly class Site
     }
 
     /**
+     * Whether the pages are also there as Markdown, with /llms.txt. Only AI services read them, so the choice about those counts.
+     */
+    public function offersMarkdown(): bool
+    {
+        return ! $this->discourage_search && $this->allow_ai_search;
+    }
+
+    /**
      * The address of a path for those outside the site, such as a search engine. From APP_URL and not from the request, whose host may be
      * an alias, and which behind a proxy that ends TLS starts with http://.
      */

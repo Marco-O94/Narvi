@@ -14,6 +14,7 @@ use InvalidArgumentException;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Modules\Modules;
+use Narvi\Core\Pages\Markdown;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -113,6 +114,24 @@ final readonly class PublicPage
         }
 
         return $response;
+    }
+
+    /**
+     * The content of a page as Markdown, without the header and the footer, for a reader that is not a browser. Whoever calls it
+     * looks at Site::offersMarkdown() and at the "noindex" of the page first.
+     *
+     * @param  Page  $page  as for show(). A module calls it for a page that it shows with blocks
+     */
+    public function markdown(Page $page): Response
+    {
+        $markdown = (new Markdown($this->registry))->of($page->title, $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks)));
+
+        return response($markdown)
+            ->header('Content-Type', 'text/markdown; charset=UTF-8')
+            // So that search engines show the page, and not a second copy of its text.
+            ->header('X-Robots-Tag', 'noindex')
+            ->header('Link', '<'.Site::url($page->path).'>; rel="canonical"')
+            ->setCache(['private' => true, 'no_cache' => true]);
     }
 
     /**

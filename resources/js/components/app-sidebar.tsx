@@ -10,6 +10,7 @@ import {
     Inbox,
     KeyRound,
     LayoutGrid,
+    Plug,
     Puzzle,
     Store,
     Users,
@@ -37,6 +38,7 @@ import {
 import { dashboard, home } from '@/routes';
 import { ai } from '@/routes/admin';
 import { index as blocks } from '@/routes/admin/blocks';
+import { index as integrations } from '@/routes/admin/integrations';
 import { index as marketplace } from '@/routes/admin/marketplace';
 import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
@@ -60,13 +62,14 @@ const buildNavItems: NavItem[] = [
 const adminNavItems: NavItem[] = [
     { title: 'Site', href: site(), icon: Globe },
     { title: 'Marketplace', href: marketplace(), icon: Store },
+    { title: 'Integrations', href: integrations(), icon: Plug },
     { title: 'Users', href: users(), icon: Users },
     { title: 'Sign-in', href: signIn(), icon: KeyRound },
     { title: 'Updates', href: updates(), icon: CircleArrowUp },
 ];
 
 export function AppSidebar() {
-    const { auth, moduleNavigation } = usePage().props;
+    const { auth, moduleNavigation, hasIntegrations } = usePage().props;
     const { setOpenMobile } = useSidebar();
 
     // The layout stays from one screen to the next, and on a phone the open menu would cover the new one.
@@ -121,7 +124,12 @@ export function AppSidebar() {
                     />
                     <NavMain label="Build" items={buildNavItems} />
                     {auth.user.is_admin && (
-                        <NavMain label="Administration" items={adminNavItems} />
+                        <NavMain
+                            label="Administration"
+                            items={adminNavItems.filter(
+                                ({ icon }) => hasIntegrations || icon !== Plug,
+                            )}
+                        />
                     )}
                 </SidebarContent>
 

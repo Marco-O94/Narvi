@@ -54,7 +54,10 @@ function ModuleCard({ module }: { module: Module }) {
     const [open, setOpen] = useState(false);
     const { title, on } = module;
     // What the dialog asks for. The answer changes the module before the dialog has faded out.
-    const [turnOn, setTurnOn] = useState(!on);
+    const [{ turnOn, usages }, setAsked] = useState({
+        turnOn: !on,
+        usages: module.usages,
+    });
 
     return (
         <SectionCard
@@ -72,7 +75,10 @@ function ModuleCard({ module }: { module: Module }) {
                             checked={on}
                             aria-label={title}
                             onCheckedChange={(wanted) => {
-                                setTurnOn(wanted);
+                                setAsked({
+                                    turnOn: wanted,
+                                    usages: module.usages,
+                                });
                                 setOpen(true);
                             }}
                         />
@@ -110,7 +116,7 @@ function ModuleCard({ module }: { module: Module }) {
                 form={MarketplaceController.update.form(module.name)}
                 data={{ on: turnOn }}
             >
-                {!turnOn && module.usages.length > 0 && (
+                {!turnOn && usages.length > 0 && (
                     <div className="space-y-2 text-sm/6">
                         <p>
                             These use its blocks or its data, drafts included.
@@ -118,7 +124,7 @@ function ModuleCard({ module }: { module: Module }) {
                             page can then be changed only without them.
                         </p>
                         <ul className="max-h-60 list-disc overflow-y-auto pl-5">
-                            {module.usages.map((usage) => (
+                            {usages.map((usage) => (
                                 <li key={usage} className="wrap-anywhere">
                                     {place(usage)}
                                 </li>

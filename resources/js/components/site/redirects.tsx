@@ -1,4 +1,4 @@
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
@@ -163,17 +163,34 @@ const path = {
     spellCheck: false,
 } as const;
 
+/** With "?redirect_from=/old" in the address the form is open, and the old path is filled in. */
 function AddRedirect() {
-    const [open, setOpen] = useState(false);
+    const from = new URLSearchParams(
+        usePage().url.split('#')[0].split('?')[1],
+    ).get('redirect_from');
+    const [open, setOpen] = useState(from !== null);
     const [gone, setGone] = useState(false);
+
+    const close = () => {
+        setOpen(false);
+        setGone(false);
+
+        if (from !== null) {
+            // It was for this one redirect: not for the next one, and not for a reload.
+            const url = new URL(window.location.href);
+            url.searchParams.delete('redirect_from');
+            router.replace({
+                url: url.pathname + url.search + url.hash,
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
+    };
 
     return (
         <Dialog
             open={open}
-            onOpenChange={(open) => {
-                setOpen(open);
-                setGone(false);
-            }}
+            onOpenChange={(open) => (open ? setOpen(true) : close())}
         >
             <DialogTrigger asChild>
                 <Button variant="outline" className="text-foreground">
@@ -189,10 +206,7 @@ function AddRedirect() {
                     {...SiteController.storeRedirect.form()}
                     transform={(data) => ({ ...data, gone })}
                     options={{ preserveScroll: true }}
-                    onSuccess={() => {
-                        setOpen(false);
-                        setGone(false);
-                    }}
+                    onSuccess={close}
                     noValidate
                     className="space-y-5"
                 >
@@ -211,6 +225,7 @@ function AddRedirect() {
                                         {...path}
                                         name="path"
                                         placeholder="/old-offer"
+                                        defaultValue={from ?? undefined}
                                     />
                                 )}
                             </FieldRow>

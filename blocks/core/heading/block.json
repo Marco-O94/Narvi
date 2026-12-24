@@ -12,11 +12,13 @@
         "properties": {
             "text": {
                 "type": "string",
+                "role": "heading",
                 "pattern": "\\S",
                 "description": "The title, as plain text. Short, on one line, not blank."
             },
             "level": {
                 "type": "integer",
+                "role": "level",
                 "enum": [1, 2, 3, 4, 5, 6],
                 "description": "Place in the page outline, which also sets the size. Use 1 once per page, for its title. Use 2 for each part and 3 for a part inside it. Do not skip a level to get a smaller title."
             },

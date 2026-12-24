@@ -122,6 +122,7 @@
             },
             "anchor": {
                 "type": "string",
+                "role": "none",
                 "pattern": "^[a-z][a-z0-9-]*$",
                 "maxLength": 60,
                 "description": "A name for this place of the page, such as \"prices\", so that a link to \"/services#prices\" opens the page here. Unique in the page: lowercase letters, digits and hyphens. Put what the link leads to, title included, in the box."

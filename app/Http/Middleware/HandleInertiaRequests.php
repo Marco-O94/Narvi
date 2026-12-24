@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
             // For the previews of the blocks. The rest of the panel keeps its own look.
             ...$site !== null && $request->is('admin/*') ? ['siteTheme' => Theme::tokens($site->theme)] : [],
             'moduleNavigation' => $user?->isApproved() === true ? $this->moduleNavigation($user) : [],
+            'hasIntegrations' => $user !== null && app(Modules::class)->integrations !== [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

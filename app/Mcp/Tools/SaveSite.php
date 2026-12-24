@@ -48,7 +48,7 @@ class SaveSite extends NarviTool implements Administration
             'bing_verification' => $schema->string()->nullable()->max(255)
                 ->description('The same for Bing Webmaster Tools: only the value of "content" in the "msvalidate.01" tag. Send null to remove it.'),
             'allow_ai_search' => $schema->boolean()
-                ->description('false asks the crawlers of AI search, such as OAI-SearchBot, to stay out: the site is then less visible, or absent, in the answers of AI assistants. It is true unless changed. Change it only if the user asks.'),
+                ->description('false asks the crawlers of AI search, such as OAI-SearchBot, to stay out: the site is then less visible, or absent, in the answers of AI assistants, and its pages are not there as Markdown. It is true unless changed. Change it only if the user asks.'),
             'allow_ai_training' => $schema->boolean()
                 ->description('false asks the crawlers that collect text to train AI models, such as GPTBot, to stay out. Search and answers do not change. It is true unless changed. Change it only if the user asks.'),
             'header' => $this->blocksSchema($schema)

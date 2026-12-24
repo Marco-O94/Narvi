@@ -1,0 +1,219 @@
+<?php
+
+namespace Narvi\Seo;
+
+use App\Models\Page;
+use App\Models\Redirect;
+use App\PageWarnings;
+use App\Rules\PagePath;
+use App\Site;
+use App\SiteFrame;
+use App\Theme;
+use Illuminate\Support\Str;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
+use stdClass;
+use Throwable;
+
+/**
+ * What to improve on the published pages, read again each time. Without a score: a number would be what people write for.
+ */
+final class Audit
+{
+    private Auditing $found;
+
+    /** @var list<array{link: string, at: string, file: string, page: Page|null}> */
+    private array $links = [];
+
+    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame) {}
+
+    /**
+     * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool}>
+     */
+    public function run(): array
+    {
+        $this->found = new Auditing;
+        $this->links = [];
+        $site = Site::current();
+        $business = Business::current();
+        $pages = [];
+
+        foreach (Site::BLOCKS as $part) {
+            $this->read($part, $site->{$part});
+        }
+
+        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'blocks'])->cursor() as $page) {
+            $this->headings($page, $this->read("page $page->path", $page->blocks, $page));
+            // A site of a thousand pages: only the texts stay.
+            $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
+        }
+
+        $listed = array_filter($pages, fn (Page $page): bool => ! $page->noindex);
+        $this->texts($listed);
+        $this->followLinks($pages);
+        $this->reviews();
+
+        try {
+            event($this->found);
+        } catch (Throwable $exception) {
+            Theme::hourly('seo-audit', fn () => report($exception));
+            $this->found->add(new Violation('site', '', 'module', 'A check that another module adds did not work, so its part is missing here. The log of the application says why.'));
+        }
+
+        $this->contacts($business);
+
+        foreach ($listed as $path => $page) {
+            if ($path !== '/' && ! isset($this->found->linked[$path])) {
+                $this->say($page, 'orphan', 'No other page links to this one, and neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.');
+            }
+        }
+
+        // What is about the whole site first, then page by page.
+        return array_values(collect($this->found->findings)->sortBy([
+            fn (array $a, array $b): int => str_starts_with($a['file'], 'page ') <=> str_starts_with($b['file'], 'page '),
+            ['file', 'asc'],
+            ['question', 'asc'],
+        ])->all());
+    }
+
+    /**
+     * @param  list<stdClass>  $blocks
+     * @return list<array{int, string}> the headings
+     */
+    private function read(string $file, array $blocks, ?Page $page = null): array
+    {
+        $content = PageWarnings::read($this->frame->validBlocks($file, $blocks), $this->registry);
+
+        foreach ($content['links'] as [$link, $at]) {
+            $this->links[] = ['link' => $link, 'at' => $at, 'file' => $file, 'page' => $page];
+        }
+
+        $this->found->shown($content['types']);
+
+        foreach ($content['emptyAlts'] as $at) {
+            $this->found->add(new Violation($file, $at, 'alt', 'Is this image only decoration? Its alternative text is empty, so who cannot see it is not told that it is there. If it shows something, say what.'), $page?->id, isQuestion: true);
+        }
+
+        return $content['headings'];
+    }
+
+    /**
+     * @param  list<array{int, string}>  $headings
+     */
+    private function headings(Page $page, array $headings): void
+    {
+        if (! in_array(1, array_column($headings, 0), true)) {
+            $this->say($page, 'heading', 'The page has no heading of level 1. Add one at the top that says what the page is about.');
+        }
+
+        $previous = null;
+
+        foreach ($headings as [$level, $at]) {
+            if ($previous !== null && $level > $previous + 1) {
+                $this->say($page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.', $at, $level);
+            }
+
+            $previous = $level;
+        }
+    }
+
+    /**
+     * @param  array<string, Page>  $pages  by path, those that search engines may list
+     */
+    private function texts(array $pages): void
+    {
+        $same = [];
+
+        foreach ($pages as $path => $page) {
+            foreach (['title' => $page->seo_title ?? $page->title, 'description' => $page->description ?? ''] as $rule => $text) {
+                if (trim($text) !== '') {
+                    $same[$rule][Str::lower(Str::squish($text))][] = $path;
+                } else {
+                    $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.");
+                }
+            }
+        }
+
+        foreach ($same as $rule => $texts) {
+            foreach (array_filter($texts, fn (array $paths): bool => count($paths) > 1) as $paths) {
+                foreach ($paths as $path) {
+                    $other = $paths[0] === $path ? $paths[1] : $paths[0];
+                    $this->say($pages[$path], $rule, "The page \"$other\"".(count($paths) > 2 ? ' and '.(count($paths) - 2).' more have' : ' has')." the same $rule. Give each page one that says what only it holds.");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, Page>  $pages  by path
+     */
+    private function followLinks(array $pages): void
+    {
+        $redirects = Redirect::query()->join('pages', 'pages.id', '=', 'redirects.page_id')->whereNotNull('pages.published_at')->whereNull('pages.deleted_at')
+            ->selectRaw('redirects.path as source, pages.path as target')->pluck('target', 'source')->all();
+        $home = Site::url('/');
+        $taken = [];
+
+        // The pages as Markdown, which no route has.
+        foreach (Site::current()->offersMarkdown() ? $pages : [] as $path => $page) {
+            $taken[$path === '/' ? '/index.md' : "$path.md"] = ! $page->noindex;
+        }
+
+        foreach ($this->links as ['link' => $link, 'at' => $at, 'file' => $file, 'page' => $page]) {
+            $address = str_starts_with($link, $home) ? substr($link, strlen($home) - 1) : $link;
+
+            if (! str_starts_with($address, '/')) {
+                continue;
+            }
+
+            $path = Redirect::form((string) preg_replace('/[?#].*/s', '', $address)) ?? $address;
+            $target = isset($pages[$path]) ? $path : $redirects[$path] ?? null;
+
+            if ($target !== null) {
+                if ($target !== $page?->path) {
+                    $this->found->linked($target);
+                }
+            } elseif (! $taken[$path] ??= PagePath::isTaken($path)) {
+                $this->found->add(new Violation($file, $at, 'link', "The link leads nowhere: no published page, no redirect and nothing else of the site is at \"$path\". Correct it, or publish the page.", $link), $page?->id);
+            }
+        }
+    }
+
+    private function contacts(Business $business): void
+    {
+        ['about_page' => $about, 'contact_page' => $contact] = $business->pages(published: true);
+        // The zero of "+44 (0)20" is only for who calls from inside the country.
+        $digits = fn (string $number): string => (string) preg_replace('/\(0\)|\D/', '', $number);
+        $telephone = $digits($business->facts['telephone'] ?? '');
+        $canWrite = $this->found->canWrite;
+
+        foreach ($this->links as ['link' => $link, 'at' => $at, 'file' => $file, 'page' => $page]) {
+            $canWrite = $canWrite || preg_match('/^(mailto|tel):/', $link) === 1;
+
+            // The same number may be written without the prefix of the country.
+            if ($telephone !== '' && str_starts_with($link, 'tel:') && ! str_ends_with($telephone, ltrim($number = $digits($link), '0')) && ! str_ends_with($number, ltrim($telephone, '0'))) {
+                $this->found->add(new Violation($file, $at, 'telephone', "Is this number right? The facts of the business have {$business->facts['telephone']}.", $link), $page?->id, isQuestion: true);
+            }
+        }
+
+        if ($about === null) {
+            $this->found->add(new Violation('site', '', 'about', 'Which page says who runs the site? People trust a site when they know who is behind it. Name the page in the facts of the business, or write it.'), isQuestion: true);
+        }
+
+        if ($contact === null && ! $canWrite) {
+            $this->found->add(new Violation('site', '', 'contact', 'How does a visitor reach you? No page has a form to write to you or a link to an email address or a telephone number, and the facts of the business name no contact page.'), isQuestion: true);
+        }
+    }
+
+    private function reviews(): void
+    {
+        foreach (Review::due()->get(['pages.id', 'pages.path', 'check_by']) as $page) {
+            $this->found->add(new Violation("page {$page->getAttribute('path')}", '', 'review', 'Is the page still right? It was to be checked again by '.$page->check_by.'. When it is, say so in the admin panel, under Pages to check.', $page->check_by), $page->getAttribute('id'), isQuestion: true);
+        }
+    }
+
+    private function say(Page $page, string $rule, string $message, string $at = '', mixed $found = null): void
+    {
+        $this->found->add(new Violation("page $page->path", $at, $rule, $message, $found), $page->id);
+    }
+}

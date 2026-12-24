@@ -15,7 +15,7 @@ const http = vi.hoisted(() => ({ asked: [] as unknown[], on: {} as unknown }));
 
 vi.mock('@/blocks/components', () => ({
     components: {
-        'shop/products': ({ data }: { data: { names: string[] } }) => (
+        'demo/products': ({ data }: { data: { names: string[] } }) => (
             <p>{data.names.join()}</p>
         ),
     },
@@ -34,14 +34,14 @@ vi.mock('@inertiajs/react', () => ({
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 const products: BlockType = {
-    type: 'shop/products',
+    type: 'demo/products',
     version: 1,
     kind: 'primitive',
     title: 'Products',
     description: 'For the test.',
     props: { type: 'object', properties: { category: { type: 'string' } } },
     children: [],
-    data: 'shop/products',
+    data: 'demo/products',
 };
 const tools = {
     catalogue: [products],
@@ -65,14 +65,14 @@ test('it asks with what the page stores, also inside a composite, and not with w
         data: undefined,
         kind: 'composite',
         tree: {
-            type: 'shop/products',
+            type: 'demo/products',
             props: { category: { $bind: 'category' } },
             children: [],
         } as BlockType['tree'],
     };
     const root = createRoot(document.createElement('div'));
 
-    for (const type of ['shop/products', 'site/latest']) {
+    for (const type of ['demo/products', 'site/latest']) {
         for (const props of [{ category: '' }, {}]) {
             act(() =>
                 root.render(
@@ -98,7 +98,7 @@ test('it asks with what the page stores, also inside a composite, and not with w
 
     expect(http.asked).toEqual(
         [{ category: '' }, {}, { category: '' }, {}].map((props) => ({
-            type: 'shop/products',
+            type: 'demo/products',
             props,
         })),
     );
@@ -115,7 +115,7 @@ test('the canvas asks the site what a block with a source shows, once for each q
                     <CanvasBlock
                         block={{
                             id: 'a',
-                            type: 'shop/products',
+                            type: 'demo/products',
                             version: 1,
                             props: { category },
                             children: [],
@@ -140,7 +140,7 @@ test('the canvas asks the site what a block with a source shows, once for each q
     show('chairs');
     act(() => void vi.advanceTimersByTime(300));
     expect(http.asked).toEqual([
-        { type: 'shop/products', props: { category: 'chairs' } },
+        { type: 'demo/products', props: { category: 'chairs' } },
     ]);
 
     show('tables');

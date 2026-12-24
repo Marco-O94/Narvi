@@ -67,6 +67,9 @@ final class Modules
     /** @var array<string, array<string, array{adapter: class-string<MeasurementAdapter>, script: string}>> by module and name of the script */
     public private(set) array $measurement = [];
 
+    /** @var array<string, array<string, class-string<IntegrationAdapter>>> by module and name */
+    public private(set) array $integrations = [];
+
     /**
      * Say which modules there are. All are off until load().
      *
@@ -254,6 +257,23 @@ final class Modules
     }
 
     /**
+     * Add a service that administrators connect in the panel, under Integrations. "<module>/<name>" is what it is called from
+     * then on: App\Models\Integration::connected() gives what was connected.
+     *
+     * @param  class-string<IntegrationAdapter>  $adapter
+     */
+    public function integration(string $module, string $name, string $adapter): void
+    {
+        // It is a part of an address.
+        if (preg_match('~^[a-z][a-z0-9-]*$~D', $name) !== 1) {
+            throw new InvalidArgumentException("The integration \"$name\" must be named with lowercase letters, digits and hyphens.");
+        }
+
+        $this->refuseUnless(! isset($this->integrations[$this->name($module)][$name]), $module, "the integration \"$name\"");
+        $this->integrations[$module][$name] = $adapter;
+    }
+
+    /**
      * The Composer packages that say they are a module, by the name they declare.
      *
      * @return array<string, list<array{package: string, version: string}>> more than one when two claim the same name
@@ -280,7 +300,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->sources, ...$this->sitemap, ...$this->measurement]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->sources, ...$this->sitemap, ...$this->measurement, ...$this->integrations]);
         sort($names);
 
         return $names;

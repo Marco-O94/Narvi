@@ -411,7 +411,7 @@ export default function Site({
                                         <div className="space-y-5">
                                             <CheckboxField
                                                 label="Let AI search read the site"
-                                                hint="Without it, the site is less visible, or absent, in the answers of AI assistants."
+                                                hint="Without it, the site is less visible, or absent, in the answers of AI assistants, and /llms.txt is not there."
                                                 checked={
                                                     form.data.allow_ai_search
                                                 }

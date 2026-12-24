@@ -52,9 +52,11 @@ class ListModules extends Command
                 }
             }
 
-            foreach ($modules->measurement[$name] ?? [] as $script => ['adapter' => $adapter]) {
-                foreach ((new SchemaValidator)->check(json_decode((string) json_encode(app($adapter)->schema())), SchemaValidator::SCHEMA_PREFIX.'props.json', $adapter) as $violation) {
-                    $problems[] = "The schema of the measurement \"$name/$script\" is not valid. At \"$violation->path\": $violation->message";
+            foreach (['measurement' => array_column($modules->measurement[$name] ?? [], 'adapter'), 'integration' => $modules->integrations[$name] ?? []] as $kind => $adapters) {
+                foreach ($adapters as $adapter) {
+                    foreach ((new SchemaValidator)->check(json_decode((string) json_encode(app($adapter)->schema())), SchemaValidator::SCHEMA_PREFIX.'props.json', $adapter) as $violation) {
+                        $problems[] = "The schema of the $kind $adapter of \"$name\" is not valid. At \"$violation->path\": $violation->message";
+                    }
                 }
             }
 
@@ -76,6 +78,7 @@ class ListModules extends Command
                 'sources' => array_keys($modules->sources[$name] ?? []),
                 'sitemap' => isset($modules->sitemap[$name]),
                 'measurement' => array_keys($modules->measurement[$name] ?? []),
+                'integrations' => array_keys($modules->integrations[$name] ?? []),
             ];
         }
 
@@ -88,7 +91,7 @@ class ListModules extends Command
         foreach ($list as $module) {
             $this->info("{$module['name']} ({$module['package']} {$module['version']}): ".($module['on'] ? 'on' : 'off'));
 
-            foreach (['blocks' => $module['blocks'], 'tools' => $module['tools'], 'sources' => $module['sources'], 'measurement' => $module['measurement'], 'menu' => array_column($module['navigation'], 'title'), 'dashboard' => [...$module['summaries'], ...$module['setup_steps']], 'account policy' => array_filter([$module['account_policy']])] as $what => $items) {
+            foreach (['blocks' => $module['blocks'], 'tools' => $module['tools'], 'sources' => $module['sources'], 'measurement' => $module['measurement'], 'integrations' => $module['integrations'], 'menu' => array_column($module['navigation'], 'title'), 'dashboard' => [...$module['summaries'], ...$module['setup_steps']], 'account policy' => array_filter([$module['account_policy']])] as $what => $items) {
                 if ($items !== []) {
                     $this->line("  $what: ".implode(', ', $items));
                 }

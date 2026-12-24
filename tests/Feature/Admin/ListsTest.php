@@ -103,7 +103,7 @@ class ListsTest extends TestCase
 
         $this->assertCount(62, array_unique($seen));
 
-        $this->get('/settings/users?search=ADA@&tokens_search=ada')->assertInertia(fn (Assert $page) => $page
+        $this->get('/settings/users?search=ADA@EXAMPLE.COM&tokens_search=ada@example.com')->assertInertia(fn (Assert $page) => $page
             ->where('users.total', 1)
             ->where('tokens.total', 1)
             ->where('tokens.data.0.id', $token->id)

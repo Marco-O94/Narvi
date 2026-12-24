@@ -49,6 +49,49 @@ class BlockLoaderTest extends TestCase
         $this->assertSame('core/heading', $block->tree->type);
     }
 
+    /**
+     * @param  array<string, mixed>  $properties
+     */
+    #[DataProvider('wrongRoles')]
+    public function test_a_role_that_cannot_work_is_refused(array $properties, string $path): void
+    {
+        $props = self::props(['type' => 'string', 'role' => 'text']);
+        $fixtures = [['name' => 'default', 'props' => ['text' => 'Hello']]];
+        $this->write(['props' => $props], $fixtures);
+        $this->assertSame('text', (new BlockLoader)->load($this->directory)->props->properties->text->role);
+
+        foreach ($properties as $name => $schema) {
+            $props['properties'][$name] = ['description' => 'A prop.', ...$schema];
+        }
+
+        $this->write(['props' => $props], $fixtures);
+
+        try {
+            (new BlockLoader)->load($this->directory);
+            $this->fail('The block must be refused.');
+        } catch (InvalidBlock $exception) {
+            $this->assertSame([[$path, 'role']], array_map(fn (Violation $violation): array => [$violation->path, $violation->rule], $exception->violations));
+        }
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function wrongRoles(): array
+    {
+        $text = ['type' => 'string'];
+
+        return [
+            'a type that does not suit it' => [['on' => ['type' => 'boolean', 'role' => 'text']], '/props/properties/on/role'],
+            'a level without a title' => [['size' => ['type' => 'integer', 'role' => 'level']], '/props/properties/size/role'],
+            'a label without a link' => [['items' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['name' => [...$text, 'role' => 'label']]]]], '/props/properties/items/items/properties/name/role'],
+            'two links' => [['a' => [...$text, 'role' => 'link'], 'b' => [...$text, 'role' => 'link']], '/props/properties/b/role'],
+            'a role on the items of a list' => [['a' => ['type' => 'array', 'maxItems' => 2, 'items' => [...$text, 'role' => 'text']]], '/props/properties/a/items/role'],
+            'the titles of the child blocks inside an object' => [['a' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['b' => ['type' => 'array', 'maxItems' => 2, 'items' => $text, 'role' => 'heading']]]], '/props/properties/a/properties/b/role'],
+            'titles that are not texts' => [['a' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'integer'], 'role' => 'heading']], '/props/properties/a/role'],
+        ];
+    }
+
     public function test_a_prop_can_be_marked_as_an_image(): void
     {
         $this->write(
@@ -141,13 +184,13 @@ class BlockLoaderTest extends TestCase
     public function test_a_block_with_a_source_describes_its_answer_and_gives_examples_of_it(): void
     {
         $data = fn (array $schema = []): array => ['data' => [
-            'source' => 'shop/products',
+            'source' => 'demo/products',
             'schema' => $schema + ['type' => 'object', 'additionalProperties' => false, 'required' => ['total'], 'properties' => ['total' => ['type' => 'integer', 'description' => 'How many.']]],
         ]];
         $fixture = ['name' => 'default', 'props' => ['text' => 'Hello', 'level' => 1]];
 
         $this->write($data(), [[...$fixture, 'data' => ['total' => 3]]]);
-        $this->assertSame('shop/products', (new BlockLoader)->load($this->directory)->data->source);
+        $this->assertSame('demo/products', (new BlockLoader)->load($this->directory)->data->source);
 
         $this->write($data(), [$fixture]);
         $this->assertViolation('fixtures.json', '/0/data', 'data');

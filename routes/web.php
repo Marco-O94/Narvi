@@ -14,6 +14,7 @@ Route::get('/', PageController::class)->name('home');
 Route::withoutMiddleware('web')->group(function () {
     Route::get('robots.txt', [SearchEngineController::class, 'robots'])->name('robots');
     Route::get('sitemap.xml', [SearchEngineController::class, 'sitemap'])->name('sitemap');
+    Route::get('llms.txt', [SearchEngineController::class, 'llms'])->name('llms');
 });
 
 Route::middleware(['auth', 'verified', 'approved'])->group(function () {

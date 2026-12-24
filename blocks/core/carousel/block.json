@@ -14,6 +14,7 @@
         "properties": {
             "label": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "description": "What the slides are, for screen readers, such as \"What our clients say\". It is not shown: write a core/heading above the carousel when it needs a title."
@@ -41,6 +42,7 @@
             },
             "previousLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Previous",
@@ -48,6 +50,7 @@
             },
             "nextLabel": {
                 "type": "string",
+                "role": "none",
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Next",

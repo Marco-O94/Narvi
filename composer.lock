@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7db4353bbef89883e270a776c0666a14",
+    "content-hash": "2e0b33c5d9a0df6a393b0e4f2113f234",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2984,7 +2984,7 @@
         },
         {
             "name": "narvi/contact",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "dist": {
                 "type": "path",
                 "url": "modules/contact"
@@ -3020,6 +3020,52 @@
                 "MIT"
             ],
             "description": "A contact form for Narvi, with its messages in the admin panel.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "narvi/seo",
+            "version": "0.1.1",
+            "dist": {
+                "type": "path",
+                "url": "modules/seo"
+            },
+            "require": {
+                "firebase/php-jwt": "^7.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "narvi": {
+                        "seo": {
+                            "provider": "Narvi\\Seo\\SeoServiceProvider",
+                            "title": "Search engines",
+                            "description": "Shows what to improve so that people find the site and trust it.",
+                            "adds": [
+                                "A check of the published pages: titles, descriptions, headings, links and images",
+                                "The addresses that visitors ask for and do not find, to make redirects from",
+                                "The facts of the business in one place, which search engines read",
+                                "The questions and answers of a page, for the services that read them",
+                                "A date by which to check a page again, with the number of those that are due on the dashboard",
+                                "Tools with which an AI agent reads the check and the missing addresses, and keeps the facts of the business",
+                                "Two services to connect, if you want them: Google Search Console, for what people search for, and IndexNow, which tells Bing and others when a page changes"
+                            ],
+                            "on": false
+                        }
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Narvi\\Seo\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Search engine checks for Narvi: missing addresses, the facts of the business, pages to check again, an audit of the site, Google Search Console and IndexNow.",
             "transport-options": {
                 "relative": true
             }

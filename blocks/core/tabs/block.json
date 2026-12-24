@@ -21,6 +21,7 @@
             },
             "labels": {
                 "type": "array",
+                "role": "heading",
                 "minItems": 2,
                 "maxItems": 8,
                 "uniqueItems": true,

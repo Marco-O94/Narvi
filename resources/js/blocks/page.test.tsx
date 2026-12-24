@@ -5,8 +5,8 @@ import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { publicComponents } from '@/blocks/public-components';
 import SiteLayout from '@/layouts/site-layout';
 import Page from '@/pages/site/page';
-import Products from '../../../tests/fixtures/modules/shop/blocks/shop/products';
-import Product from '../../../tests/fixtures/modules/shop/pages/site/product';
+import Products from '../../../tests/fixtures/modules/demo/blocks/demo/products';
+import Product from '../../../tests/fixtures/modules/demo/pages/site/product';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -121,9 +121,9 @@ test('the first link leads to the content when the page has a header', () => {
 });
 
 test('a page of a module has the header and the footer, and a block shows what its source answered', () => {
-    publicComponents['shop/products'] = Products;
+    publicComponents['demo/products'] = Products;
     const products = (data: object | null) => ({
-        type: 'shop/products',
+        type: 'demo/products',
         props: { category: 'chairs' },
         children: [],
         data: data as Record<string, unknown> | null,

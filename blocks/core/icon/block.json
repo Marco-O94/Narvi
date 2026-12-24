@@ -131,6 +131,7 @@
             },
             "label": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "description": "What the icon says, for screen readers, only when no text near it says the same. Leave it out in every other case: the icon is then skipped."

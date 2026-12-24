@@ -64,7 +64,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `description` is what an agent reads to choose the block. 10 to 500 characters.
 - `props` describes the block's props in a subset of JSON Schema, defined by `schemas/props.json`:
     - allowed keywords: `type`, `title`, `description`, `default`, `const`, `enum`, the numeric and
-      string limits, `pattern`, `format`, `items`, `minItems`, `maxItems`, `uniqueItems`,
+      string limits, `pattern`, `format`, `role`, `items`, `minItems`, `maxItems`, `uniqueItems`,
       `properties`, `required`, `additionalProperties`;
     - not allowed: `$ref`, `$id`, `$defs`, `allOf`/`anyOf`/`oneOf`/`not`, `patternProperties`,
       and any other keyword;
@@ -74,6 +74,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       and `uuid`;
     - `"format": "inline"` marks a string whose sentences may hold bold, italic and links, written as in [Text with bold, italic and links](#text-with-bold-italic-and-links).
       It checks the addresses of the links;
+    - `"role": "heading"` and the like say what the prop is where nobody runs the component: see [The role of a prop](#the-role-of-a-prop);
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
@@ -83,6 +84,49 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
+
+## The role of a prop
+
+A page is also there [as Markdown](site.md#pages-as-markdown), and PHP writes it without the component. `role`, next to `type`, says what the prop is there:
+
+| Role      | Type                         | In the Markdown                                                                                                                                                                                                    |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `heading` | string, or a list of strings | A title, of the level in the prop with the role `level`. When the object has such a prop and it is left out, an ordinary text. Without such a prop, level 3. A list holds the titles of the child blocks, one each |
+| `level`   | integer                      | Nothing by itself                                                                                                                                                                                                  |
+| `text`    | string, integer or number    | A paragraph                                                                                                                                                                                                        |
+| `quote`   | string                       | A quotation                                                                                                                                                                                                        |
+| `list`    | array of texts or of objects | One point for each item                                                                                                                                                                                            |
+| `link`    | string, an address           | The link of the `label` of the same object, or of its `heading`. With neither, the address itself                                                                                                                  |
+| `label`   | string                       | The words of the link                                                                                                                                                                                              |
+| `image`   | string, an address           | An image                                                                                                                                                                                                           |
+| `alt`     | string                       | The words of the image. When they are empty the image is a decoration, and is left out                                                                                                                             |
+| `none`    | any                          | Nothing, such as the name of a button                                                                                                                                                                              |
+
+```json
+"links": {
+    "type": "array",
+    "role": "list",
+    "maxItems": 12,
+    "description": "The links, most important first.",
+    "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "href"],
+        "properties": {
+            "label": { "type": "string", "role": "label" },
+            "href": { "type": "string", "role": "link" }
+        }
+    }
+}
+```
+
+- It is optional. **As soon as one prop of a block has a role, the props without one are left out.** An object, or an array of objects, needs none: those of its props count.
+- A block where no prop has one gives the texts that its schema describes, in their order: every string but style choices, addresses and defaults that the page does not hold, and the images. That has no titles and no links, so give the roles.
+- `level`, `link`, `label`, `image` and `alt` are once in an object. `level` needs a `heading` next to it, `alt` an `image` and `label` a `link`. The items of a list have no role of their own, and a list with the role `heading` is a prop of the block itself. `narvi:verify` refuses the rest with the rule `role`.
+- A text keeps its markers when its `format` is `inline`. In any other a star is a star.
+- The roles in `data.schema` say it for the [answer of a source](#blocks-with-live-data). The props of such a block are the question, and are written only when they have a role.
+- A composite needs none: it is written as the blocks it is made of.
+- The children come after the props.
 
 ## fixtures.json
 
@@ -142,7 +186,7 @@ the function that answers and describes the answer:
 - A composite cannot have `data`. It can hold a primitive that has it and bind its props, so a new look around live data needs no code, and no new
   way in for code: only the primitive and the module decide what is asked.
 
-The block in `tests/fixtures/modules/shop/` is a whole example.
+The block in `tests/fixtures/modules/demo/` is a whole example.
 
 ## Composite blocks
 

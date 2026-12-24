@@ -63,11 +63,7 @@ final readonly class PageValidator
      */
     private function violations(mixed $blocks, ?Closure $ofBlocks = null): array
     {
-        // Valid JSON that json_encode or PostgreSQL refuses: numbers that overflow, such as 1e999, and "\u0000".
-        $json = json_encode($blocks);
-
-        // Without the escaped backslashes, "\u0000" can only be a NUL and not the text of one.
-        if ($json === false || str_contains(str_replace('\\\\', '', $json), '\u0000')) {
+        if (! SchemaValidator::isStorable($blocks)) {
             return [new Violation('page', '', 'storage', 'The blocks cannot be stored. Remove NUL characters and numbers too large to represent.')];
         }
 

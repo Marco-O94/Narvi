@@ -169,7 +169,7 @@ class MakeBlock extends Command
                 'additionalProperties' => false,
                 'required' => ['text'],
                 'properties' => [
-                    'text' => ['type' => 'string', 'minLength' => 1, 'description' => 'The text to show.'],
+                    'text' => ['type' => 'string', 'role' => 'text', 'minLength' => 1, 'description' => 'The text to show.'],
                 ],
             ],
             'children' => [],

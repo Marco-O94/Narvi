@@ -28,12 +28,14 @@
                     "properties": {
                         "question": {
                             "type": "string",
+                            "role": "heading",
                             "pattern": "\\S",
                             "maxLength": 200,
                             "description": "The question as a visitor would ask it, ending with a question mark. It stays visible."
                         },
                         "answer": {
                             "type": "string",
+                            "role": "text",
                             "format": "inline",
                             "pattern": "\\S",
                             "maxLength": 2000,
