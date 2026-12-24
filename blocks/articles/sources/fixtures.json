@@ -1,0 +1,47 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "sources": [
+                {
+                    "title": "Water in gardens, a yearly report",
+                    "url": "https://example.com/water"
+                },
+                {
+                    "title": "Roses and frost",
+                    "address": "http://example.org/roses/frost.html"
+                }
+            ]
+        }
+    },
+    {
+        "name": "level-three",
+        "props": {
+            "title": "Fonti",
+            "level": 3
+        },
+        "data": {
+            "sources": [
+                {
+                    "title": "Water in gardens",
+                    "url": "https://example.com/water"
+                }
+            ]
+        }
+    },
+    {
+        "name": "level-four",
+        "props": {
+            "level": 4
+        },
+        "data": {
+            "sources": [
+                {
+                    "title": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+            ]
+        }
+    }
+]

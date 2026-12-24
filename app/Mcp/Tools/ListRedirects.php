@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Listing;
 use App\Mcp\Administration;
 use App\Models\Redirect;
+use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -33,13 +34,15 @@ class ListRedirects extends NarviTool implements Administration
             return $this->refuse($violations);
         }
 
-        $redirects = Redirect::shown()->with('page:id,path,title,layout,published_at,revision,updated_at')->orderBy('path');
+        $redirects = Redirect::shown()->with('page:id,path,title,language,layout,published_at,revision,updated_at')->orderBy('path');
+
+        $site = Site::current();
 
         return Response::structured($this->paginate(
             $request,
             Listing::search($redirects, $request->get('search') ?? '', ['path']),
             'redirects',
-            fn (Redirect $redirect): array => ['path' => $redirect->path, 'page' => $redirect->page === null ? null : $this->summary($redirect->page)],
+            fn (Redirect $redirect): array => ['path' => $redirect->path, 'page' => $redirect->page === null ? null : $this->summary($redirect->page, $site)],
         ));
     }
 }

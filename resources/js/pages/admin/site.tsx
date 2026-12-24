@@ -15,6 +15,12 @@ import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import type { SectionNavItem } from '@/components/section-nav';
 import { ShareImageField } from '@/components/share-image-field';
+import {
+    changeOf,
+    LanguagesCard,
+    withSaved,
+} from '@/components/site/languages';
+import type { SiteLanguages } from '@/components/site/languages';
 import { LinkPreview } from '@/components/site/link-preview';
 import { Redirects } from '@/components/site/redirects';
 import type { Redirect } from '@/components/site/redirects';
@@ -33,6 +39,7 @@ type Props = {
         name: string;
         description: string | null;
         language: string;
+        languages: SiteLanguages;
         share_image: string | null;
         discourage_search: boolean;
         icon: string | null;
@@ -58,7 +65,7 @@ const sections: Section[] = [
     {
         id: 'identity',
         title: 'Identity',
-        settings: ['name', 'language', 'icon', 'person_publishes'],
+        settings: ['name', 'language', 'languages', 'icon', 'person_publishes'],
     },
     { id: 'theme', title: 'Theme', settings: ['theme'] },
     { id: 'header', title: 'Header', settings: [], href: editPart('header') },
@@ -96,6 +103,7 @@ export default function Site({
         name: site.name,
         description: site.description ?? '',
         language: site.language,
+        languages: site.languages,
         share_image: site.share_image ?? '',
         discourage_search: site.discourage_search,
         icon: site.icon ?? '',
@@ -123,7 +131,11 @@ export default function Site({
             return;
         }
 
-        form.transform(() => ({ ...values, revision }));
+        form.transform(() => ({
+            ...values,
+            languages: changeOf(saved.languages, values.languages),
+            revision,
+        }));
         form.submit(SiteController.update(), {
             preserveScroll: true,
             onSuccess: ({ flash }) => {
@@ -146,6 +158,17 @@ export default function Site({
             },
             onError: (errors) => {
                 themePreview.report(errors);
+                // One that the site must keep comes back, with why next to it.
+                form.setData(
+                    'languages',
+                    withSaved(
+                        saved.languages,
+                        values.languages,
+                        Object.keys(saved.languages).filter(
+                            (tag) => `languages/${tag}` in errors,
+                        ),
+                    ),
+                );
 
                 const first = sections.find((section) =>
                     holdsErrorOf(section, errors),
@@ -314,6 +337,15 @@ export default function Site({
                                         </FieldRow>
                                     </div>
                                 </SectionCard>
+                                <LanguagesCard
+                                    main={form.data.language}
+                                    saved={saved.languages}
+                                    languages={form.data.languages}
+                                    errors={form.errors}
+                                    onChange={(languages) =>
+                                        form.setData('languages', languages)
+                                    }
+                                />
                                 <SectionCard title="AI agents">
                                     <CheckboxField
                                         label="Only a person changes what visitors see"

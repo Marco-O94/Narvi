@@ -21,13 +21,14 @@ final readonly class StructuredData
     /**
      * The JSON-LD of a page that search engines may list, ready for a <script>.
      *
+     * @param  Site  $site  in the language of the page
+     * @param  string  $url  the canonical address, which for a later part of a list is not that of the path alone
      * @param  string|null  $description  that of the page, or of the site
      * @param  Media|null  $image  the one of a shared link
      * @param  list<array<string, mixed>>  $more  nodes about this page, from the route of a module
      */
-    public function json(Page $page, Site $site, ?string $description, ?Media $image, array $more = []): string
+    public function json(Page $page, Site $site, string $url, ?string $description, ?Media $image, array $more = []): string
     {
-        $url = Site::url($page->path);
         $breadcrumb = $this->breadcrumb($page, $url);
 
         $data = [
@@ -61,11 +62,15 @@ final readonly class StructuredData
             }
         }
 
+        // A module names the page by its path.
+        $nodes = str_replace(json_encode(Site::url($page->path).'#webpage', self::JSON), json_encode("$url#webpage", self::JSON), $nodes);
+
         return '{"@context":"https://schema.org","@graph":['.implode(',', $nodes).']}';
     }
 
     /**
-     * The way from the home page through the parents of the path. One that is not public, or that search engines should not list, is left out.
+     * The way from the home page through the parents of the path. One that is not public, that search engines should not list, or that is in
+     * another language, is left out.
      *
      * @return array<string, mixed>|null null when there is no such parent
      */
@@ -85,6 +90,7 @@ final readonly class StructuredData
             ->whereIn('path', $parents)
             ->whereNotNull('published_at')
             ->where('noindex', false)
+            ->where('language', $page->language)
             ->orderByRaw('length(path)')
             ->get(['path', 'title'])
             ->push($page);
@@ -96,7 +102,7 @@ final readonly class StructuredData
                 '@type' => 'ListItem',
                 'position' => $index + 1,
                 'name' => $step->title,
-                'item' => Site::url($step->path),
+                'item' => $step === $page ? $url : Site::url($step->path),
             ])->all(),
         ];
     }

@@ -1,0 +1,560 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "articles": [
+                {
+                    "title": "Water your roses in winter",
+                    "href": "/articles/winter-roses",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Which roses for a balcony",
+                    "href": "/articles/balcony-roses",
+                    "description": "Five that stay small and what each one asks for.",
+                    "author": "Anna Rossi",
+                    "date": "2027-02-10",
+                    "day": "February 10, 2027"
+                }
+            ],
+            "page": 1,
+            "pages": 1
+        }
+    },
+    {
+        "name": "grid-with-pages",
+        "props": {
+            "layout": "grid",
+            "count": 6,
+            "paging": true,
+            "order": "updated",
+            "level": 2
+        },
+        "data": {
+            "articles": [
+                {
+                    "title": "Water your roses in winter, part 1",
+                    "href": "/articles/winter-roses-1",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 2",
+                    "href": "/articles/winter-roses-2",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 3",
+                    "href": "/articles/winter-roses-3",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 4",
+                    "href": "/articles/winter-roses-4",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 5",
+                    "href": "/articles/winter-roses-5",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 6",
+                    "href": "/articles/winter-roses-6",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                }
+            ],
+            "page": 2,
+            "pages": 3,
+            "previous": {
+                "label": "Previous page",
+                "href": "/articles"
+            },
+            "next": {
+                "label": "Next page",
+                "href": "/articles?page=3"
+            }
+        }
+    },
+    {
+        "name": "with-an-image",
+        "props": {
+            "level": 4,
+            "category": "garden",
+            "language": "en",
+            "order": "oldest"
+        },
+        "data": {
+            "articles": [
+                {
+                    "title": "Water your roses in winter",
+                    "href": "/articles/winter-roses",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027",
+                    "image": "/images/roses.jpg"
+                },
+                {
+                    "title": "Only a title",
+                    "href": "/articles/only-a-title"
+                }
+            ],
+            "page": 1,
+            "pages": 1
+        }
+    },
+    {
+        "name": "empty",
+        "props": {
+            "emptyText": "Ancora nessun articolo.",
+            "showImages": false
+        },
+        "data": {
+            "articles": [],
+            "page": 1,
+            "pages": 1
+        }
+    },
+    {
+        "name": "the-longest",
+        "props": {
+            "count": 50,
+            "paging": true,
+            "previousLabel": "Pagina precedente",
+            "nextLabel": "Pagina successiva",
+            "pagesLabel": "Pagine dell’elenco"
+        },
+        "data": {
+            "articles": [
+                {
+                    "title": "Water your roses in winter, part 1",
+                    "href": "/articles/winter-roses-1",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 2",
+                    "href": "/articles/winter-roses-2",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 3",
+                    "href": "/articles/winter-roses-3",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 4",
+                    "href": "/articles/winter-roses-4",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 5",
+                    "href": "/articles/winter-roses-5",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 6",
+                    "href": "/articles/winter-roses-6",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 7",
+                    "href": "/articles/winter-roses-7",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 8",
+                    "href": "/articles/winter-roses-8",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 9",
+                    "href": "/articles/winter-roses-9",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 10",
+                    "href": "/articles/winter-roses-10",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 11",
+                    "href": "/articles/winter-roses-11",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 12",
+                    "href": "/articles/winter-roses-12",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 13",
+                    "href": "/articles/winter-roses-13",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 14",
+                    "href": "/articles/winter-roses-14",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 15",
+                    "href": "/articles/winter-roses-15",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 16",
+                    "href": "/articles/winter-roses-16",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 17",
+                    "href": "/articles/winter-roses-17",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 18",
+                    "href": "/articles/winter-roses-18",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 19",
+                    "href": "/articles/winter-roses-19",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 20",
+                    "href": "/articles/winter-roses-20",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 21",
+                    "href": "/articles/winter-roses-21",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 22",
+                    "href": "/articles/winter-roses-22",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 23",
+                    "href": "/articles/winter-roses-23",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 24",
+                    "href": "/articles/winter-roses-24",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 25",
+                    "href": "/articles/winter-roses-25",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 26",
+                    "href": "/articles/winter-roses-26",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 27",
+                    "href": "/articles/winter-roses-27",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 28",
+                    "href": "/articles/winter-roses-28",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 29",
+                    "href": "/articles/winter-roses-29",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 30",
+                    "href": "/articles/winter-roses-30",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 31",
+                    "href": "/articles/winter-roses-31",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 32",
+                    "href": "/articles/winter-roses-32",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 33",
+                    "href": "/articles/winter-roses-33",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 34",
+                    "href": "/articles/winter-roses-34",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 35",
+                    "href": "/articles/winter-roses-35",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 36",
+                    "href": "/articles/winter-roses-36",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 37",
+                    "href": "/articles/winter-roses-37",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 38",
+                    "href": "/articles/winter-roses-38",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 39",
+                    "href": "/articles/winter-roses-39",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 40",
+                    "href": "/articles/winter-roses-40",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 41",
+                    "href": "/articles/winter-roses-41",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 42",
+                    "href": "/articles/winter-roses-42",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 43",
+                    "href": "/articles/winter-roses-43",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 44",
+                    "href": "/articles/winter-roses-44",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 45",
+                    "href": "/articles/winter-roses-45",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 46",
+                    "href": "/articles/winter-roses-46",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 47",
+                    "href": "/articles/winter-roses-47",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 48",
+                    "href": "/articles/winter-roses-48",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 49",
+                    "href": "/articles/winter-roses-49",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                },
+                {
+                    "title": "Water your roses in winter, part 50",
+                    "href": "/articles/winter-roses-50",
+                    "description": "How often, how much and at what hour, from twenty winters in the same garden.",
+                    "author": "Anna Rossi",
+                    "date": "2027-03-01",
+                    "day": "March 1, 2027"
+                }
+            ],
+            "page": 1,
+            "pages": 2,
+            "next": {
+                "label": "Pagina successiva",
+                "href": "/articles?page=2"
+            }
+        }
+    }
+]

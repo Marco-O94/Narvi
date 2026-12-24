@@ -44,6 +44,7 @@
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "narvi/articles": "^0.1",
         "narvi/contact": "^0.1",
         "narvi/seo": "^0.1",
         "opis/json-schema": "^2.6"

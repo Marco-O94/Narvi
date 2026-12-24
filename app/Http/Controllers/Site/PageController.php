@@ -55,7 +55,9 @@ class PageController extends Controller
         abort_if($page === null && ($request->is('admin/*', 'settings/*') || $request->expectsJson()), $missing);
 
         if ($page === null) {
-            return $missing === 404 && $request->routeIs('home') ? $this->placeholder($request, Site::current()) : $this->notFound($request, Site::current(), $missing);
+            $site = Site::current();
+
+            return $missing === 404 && $request->routeIs('home') ? $this->placeholder($request, $site) : $this->notFound($request, $site->in($site->languageOf($path)), $missing);
         }
 
         return $this->public->show($request, $page);
@@ -84,6 +86,7 @@ class PageController extends Controller
     }
 
     /**
+     * @param  Site  $site  in the language of the pages near this address
      * @param  404|410  $status  410 for a page that was removed on purpose
      */
     private function notFound(Request $request, Site $site, int $status): Response
@@ -103,6 +106,7 @@ class PageController extends Controller
             'title' => $title,
             'words' => $words,
             'lang' => $lang,
+            'home' => Site::home($site->language),
             'skip' => $this->public->words('skip', $site),
             ...$blocks,
             'images' => (object) Media::images($blocks, $site->language),

@@ -5,6 +5,7 @@ import {
     GitCompare,
     Globe,
     GlobeLock,
+    Languages,
     Pencil,
     SearchX,
     Trash2,
@@ -26,6 +27,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { languageName } from '@/lib/language';
 import { create, edit, index, trash } from '@/routes/admin/pages';
 import { show as proposal } from '@/routes/admin/pages/proposal';
 import type { Paginated } from '@/types';
@@ -37,6 +39,9 @@ type PageItem = {
     published: boolean;
     /** An agent left a version of it for a person to accept. */
     proposed: boolean;
+    /** Null on a site with one language. */
+    language: string | null;
+    versions: { id: number; language: string; published: boolean }[];
     revision: number;
     updatedAt: string;
 };
@@ -168,6 +173,17 @@ function PageRow({
                 meta={
                     <>
                         <span className="mr-3 wrap-anywhere">{page.path}</span>{' '}
+                        {page.language && (
+                            <span className="mr-3">
+                                {[
+                                    languageName(page.language),
+                                    ...page.versions.map(
+                                        ({ language, published }) =>
+                                            `also in ${languageName(language)}${published ? '' : ' (draft)'}`,
+                                    ),
+                                ].join(', ')}
+                            </span>
+                        )}{' '}
                         Updated <RelativeTime date={page.updatedAt} />
                         {page.proposed && '. A proposed version waits for you'}
                     </>
@@ -186,6 +202,14 @@ function PageRow({
                                     Edit
                                 </Link>
                             </DropdownMenuItem>
+                            {page.versions.map(({ id, language }) => (
+                                <DropdownMenuItem key={id} asChild>
+                                    <Link href={edit(id)}>
+                                        <Languages aria-hidden="true" />
+                                        Edit in {languageName(language)}
+                                    </Link>
+                                </DropdownMenuItem>
+                            ))}
                             {page.proposed && (
                                 <DropdownMenuItem asChild>
                                     <Link href={proposal(page.id)}>

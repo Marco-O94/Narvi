@@ -40,7 +40,8 @@ final readonly class PublicPage
     /**
      * The page as visitors see it, whether or not it is public.
      *
-     * @param  Page  $page  a module gives one that is not stored: new Page(['path' => ..., 'title' => ..., 'blocks' => ...])
+     * @param  Page  $page  a module gives one that is not stored: new Page(['path' => ..., 'title' => ..., 'blocks' => ...]). Without a "language" it is in
+     *                      that of its path: see Site::languageOf()
      * @param  string|null  $component  the page of a module that draws the content, such as "modules/shop/site/product". It also gets "blocks"
      * @param  array<string, mixed>  $props  for the component
      * @param  string|null  $lead  the address of the image that the component shows first. For blocks it is found
@@ -53,17 +54,21 @@ final readonly class PublicPage
             throw new InvalidArgumentException("The page \"$component\" of a module is public only in its directory \"site\".");
         }
 
-        $site = Site::current();
+        $main = Site::current();
+        $site = $this->siteOf($page, $main);
         $title = $page->seo_title ?? ($page->path === '/' && $page->title === $site->name ? $site->name : "$page->title · $site->name");
         $description = in_array($page->description, [null, ''], true) ? $site->description : $page->description;
         $noindex = $page->noindex || $site->discourage_search;
         $blocks = [
-            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site),
-            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks)),
+            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page),
+            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $site->language, $page),
         ];
+        // A list in pages has an address for each: the first one is not that of the others.
+        $number = self::pageShown($blocks['blocks']);
         $images = Media::images($blocks, $site->language, $props);
         // An image restored from the history may have been deleted since.
         $image = Media::findBySrc($page->share_image) ?? Media::findBySrc($site->share_image);
+        $url = Site::url($page->path).($number > 1 ? "?page=$number" : '');
         $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1)) : $lead;
         // What is under /admin is a preview, and nobody visits it.
         $measurement = $request->is('admin/*') ? [] : $this->measurement();
@@ -93,13 +98,17 @@ final readonly class PublicPage
             'description' => $description,
             'language' => $site->language,
             'noindex' => $noindex,
+            'alternates' => $page->noindex || $number > 1 ? [] : $page->alternates($main),
             'share' => [
                 'title' => $page->seo_title ?? $page->title,
                 'site' => $site->name,
-                'url' => Site::url($page->path),
+                'url' => $url,
+                // Open Graph names a language with a country, and only such a tag says which. A site with one language needs none.
+                'locale' => (array) $main->languages !== [] && preg_match('/^([a-z]{2,3})-(?:[a-z]{4}-)?([a-z]{2})$/i', $site->language, $tag) === 1 ? strtolower($tag[1]).'_'.strtoupper($tag[2]) : null,
                 'image' => $image,
             ],
-            'structuredData' => $noindex ? null : $this->structuredData->json($page, $site, $description, $image, $structuredData),
+            'head' => $this->head($page, $site),
+            'structuredData' => $noindex ? null : $this->structuredData->json($page, $site, $url, $description, $image, $structuredData),
         ])->toResponse($request);
 
         $this->robots($response, $noindex);
@@ -124,10 +133,12 @@ final readonly class PublicPage
      */
     public function markdown(Page $page): Response
     {
-        $markdown = (new Markdown($this->registry))->of($page->title, $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks)));
+        $language = $this->siteOf($page, Site::current())->language;
+        $markdown = (new Markdown($this->registry))->of($page->title, $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $language, $page));
 
         return response($markdown)
             ->header('Content-Type', 'text/markdown; charset=UTF-8')
+            ->header('Content-Language', $language)
             // So that search engines show the page, and not a second copy of its text.
             ->header('X-Robots-Tag', 'noindex')
             ->header('Link', '<'.Site::url($page->path).'>; rel="canonical"')
@@ -135,8 +146,21 @@ final readonly class PublicPage
     }
 
     /**
+     * The site in the language of a page, also one that a module does not store.
+     */
+    private function siteOf(Page $page, Site $site): Site
+    {
+        if (! $page->exists && ! array_key_exists('language', $page->getAttributes())) {
+            $page->language = $site->languageOf($page->path);
+        }
+
+        return $site->in($page->language);
+    }
+
+    /**
      * Words of lang/<language>/site.php. They are in English, and say so, when there are none in the language of the site.
      *
+     * @param  Site  $site  in the language of the page: see Site::in()
      * @return array{words: mixed, lang: 'en'|null}
      */
     public function words(string $key, Site $site): array
@@ -145,6 +169,19 @@ final readonly class PublicPage
         $isTranslated = Lang::hasForLocale("site.$key", $language);
 
         return ['words' => Lang::get("site.$key", [], $isTranslated ? $language : 'en'), 'lang' => $isTranslated ? null : 'en'];
+    }
+
+    /**
+     * What a form says when it refuses something, by the rule, in the language of the page that the visitor sent it from. For messages()
+     * of the request of a module.
+     *
+     * @return array<string, string> "required", "email", "max" and "too_many"
+     */
+    public function formMessages(): array
+    {
+        $site = Site::current();
+
+        return $this->words('form', $site->in($site->languageOf(url()->previousPath())))['words'];
     }
 
     /**
@@ -178,6 +215,48 @@ final readonly class PublicPage
         }
 
         return $response;
+    }
+
+    /**
+     * What the modules add to the head.
+     *
+     * @param  Site  $site  in the language of the page
+     * @return array{properties: array<string, string>, feeds: array<string, string>}
+     */
+    private function head(Page $page, Site $site): array
+    {
+        $head = ['properties' => ['og:type' => 'website'], 'feeds' => []];
+
+        foreach ($this->modules->head as $module => $add) {
+            try {
+                ['properties' => $properties, 'feeds' => $feeds] = $add($page, $site) + ['properties' => [], 'feeds' => []];
+
+                // The other names of Open Graph are written here, and twice they would contradict each other.
+                if (($taken = preg_grep('~^(og:type|(?!og:)[a-z]+(:[a-z_]+)+)$~D', array_keys($properties), PREG_GREP_INVERT)) !== []) {
+                    throw new UnexpectedValueException("The module \"$module\" cannot add these properties to a page: ".implode(', ', (array) $taken).'.');
+                }
+
+                $head = ['properties' => [...$head['properties'], ...$properties], 'feeds' => [...$head['feeds'], ...$feeds]];
+            } catch (Throwable $exception) {
+                Theme::hourly("head-$module", fn () => report($exception));
+            }
+        }
+
+        return $head;
+    }
+
+    /**
+     * The "page" that a source answered, when a block shows a part of a long list.
+     *
+     * @param  list<stdClass>  $blocks
+     */
+    private static function pageShown(array $blocks): int
+    {
+        return array_reduce($blocks, fn (int $number, stdClass $block): int => max(
+            $number,
+            is_int($block->data->page ?? null) ? $block->data->page : 1,
+            self::pageShown($block->children),
+        ), 1);
     }
 
     /**

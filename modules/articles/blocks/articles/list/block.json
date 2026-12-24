@@ -1,0 +1,208 @@
+{
+    "contract": 1,
+    "type": "articles/list",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Articles",
+    "description": "The published articles of the site, always up to date: one appears here when its page is public. Use it for the page of a blog, for the latest three on the home page, or for those of one category. It never lists the page it is on. For links that somebody chooses use core/nav.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "category": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 255,
+                "description": "Only the articles of this category: its name in addresses, the slug, such as \"travel-tips\". Leave it out for all."
+            },
+            "language": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$",
+                "maxLength": 35,
+                "description": "Only the articles in this language of the site, such as \"en\". Leave it out for that of the page, which is nearly always right."
+            },
+            "order": {
+                "type": "string",
+                "enum": [
+                    "newest",
+                    "updated",
+                    "oldest"
+                ],
+                "default": "newest",
+                "description": "\"newest\" by the day of publication, \"updated\" by the last day on which the content changed, \"oldest\" for a series that is read from the first."
+            },
+            "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "How many articles at most, or on each page of the list with \"paging\"."
+            },
+            "paging": {
+                "type": "boolean",
+                "default": false,
+                "description": "Lead to the articles that do not fit, each part at an address of its own, such as /articles?page=2. Use it on the page of the blog, for one list of the page only."
+            },
+            "layout": {
+                "type": "string",
+                "enum": [
+                    "list",
+                    "grid"
+                ],
+                "default": "list",
+                "description": "\"list\" for one below the other, \"grid\" for up to three side by side in a wide section."
+            },
+            "showImages": {
+                "type": "boolean",
+                "default": true,
+                "description": "Show the share image of each article, for those that have one."
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    2,
+                    3,
+                    4
+                ],
+                "default": 3,
+                "description": "The heading level of the titles: one more than the heading above the list."
+            },
+            "emptyText": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "No articles yet.",
+                "description": "The sentence shown while there is no article. Write it in the language of the page."
+            },
+            "previousLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Previous page",
+                "description": "The link to the part before, with \"paging\". Write it in the language of the page."
+            },
+            "nextLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Next page",
+                "description": "The link to the next part, with \"paging\". Write it in the language of the page."
+            },
+            "pagesLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Pages of the list",
+                "description": "The name of the links between the parts, for screen readers. Write it in the language of the page."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/list",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "articles",
+                "page",
+                "pages"
+            ],
+            "properties": {
+                "articles": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "title",
+                            "href"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "description": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "image": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "author": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "date": {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            "day": {
+                                "type": "string",
+                                "role": "text"
+                            }
+                        }
+                    },
+                    "role": "list",
+                    "description": "The articles, in the order that was asked."
+                },
+                "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Which part of the list this is."
+                },
+                "pages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many parts there are."
+                },
+                "previous": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "href"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "role": "label"
+                        },
+                        "href": {
+                            "type": "string",
+                            "role": "link"
+                        }
+                    },
+                    "description": "The part before."
+                },
+                "next": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "href"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "role": "label"
+                        },
+                        "href": {
+                            "type": "string",
+                            "role": "link"
+                        }
+                    },
+                    "description": "The next part."
+                }
+            }
+        }
+    }
+}

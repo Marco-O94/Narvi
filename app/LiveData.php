@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\Page;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
@@ -22,11 +23,13 @@ final readonly class LiveData
      * with nothing to show: a section around them is an empty band.
      *
      * @param  list<stdClass>  $blocks
+     * @param  string  $language  that of the page, for the sources
+     * @param  Page|null  $page  the one that shows the blocks, for the sources
      * @return list<stdClass>
      */
-    public function expand(array $blocks): array
+    public function expand(array $blocks, string $language, ?Page $page = null): array
     {
-        $expanded = array_map(fn (stdClass $block): stdClass => $this->registry->answer($this->registry->expand($block), $this->ask(...)), $blocks);
+        $expanded = array_map(fn (stdClass $block): stdClass => $this->registry->answer($this->registry->expand($block), fn (BlockDefinition $block, stdClass $props): ?stdClass => $this->ask($block, $props, $language, $page)), $blocks);
 
         return array_values(array_filter($expanded, self::hasContent(...)));
     }
@@ -39,10 +42,10 @@ final readonly class LiveData
     }
 
     /**
-     * Null when the source is not there, fails, or answers something else than the block says: losing the block is better for a
-     * visitor than losing the page.
+     * Null when the source has nothing to show, is not there, fails, or answers something else than the block says: losing the
+     * block is better for a visitor than losing the page.
      */
-    public function ask(BlockDefinition $block, stdClass $props): ?stdClass
+    public function ask(BlockDefinition $block, stdClass $props, string $language, ?Page $page = null): ?stdClass
     {
         $source = $block->data->source ?? '';
         [$module, $name] = [...explode('/', $source, 2), ''];
@@ -55,7 +58,12 @@ final readonly class LiveData
         try {
             $answer = $this->modules->sources[$module][$name] ?? throw new UnexpectedValueException("No module answers the source \"$source\" of the block \"$block->type\".");
             // As the browser gets it, whatever objects the module gives.
-            $data = json_decode(json_encode($answer($props), JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
+            $data = json_decode(json_encode($answer($props, $language, $page), JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
+
+            if ($data === null) {
+                return null;
+            }
+
             $violations = $this->schemas->check($data, $block->data->schema ?? new stdClass, 'data');
 
             return $violations === []

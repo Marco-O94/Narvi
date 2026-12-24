@@ -77,8 +77,19 @@
         @endif
         @isset($share)
             <link rel="canonical" href="{{ $share['url'] }}">
-            <meta property="og:type" content="website">
+            @foreach ($alternates ?? [] as $code => $path)
+                <link rel="alternate" hreflang="{{ $code }}" href="{{ App\Site::url($path) }}">
+            @endforeach
+            @foreach ($head['feeds'] as $path => $name)
+                <link rel="alternate" type="application/rss+xml" title="{{ $name }}" href="{{ App\Site::url($path) }}">
+            @endforeach
+            @foreach ($head['properties'] as $property => $content)
+                <meta property="{{ $property }}" content="{{ $content }}">
+            @endforeach
             <meta property="og:site_name" content="{{ $share['site'] }}">
+            @if ($share['locale'] !== null)
+                <meta property="og:locale" content="{{ $share['locale'] }}">
+            @endif
             <meta property="og:url" content="{{ $share['url'] }}">
             <meta property="og:title" content="{{ $share['title'] }}">
             <meta name="twitter:card" content="{{ $share['image'] === null ? 'summary' : 'summary_large_image' }}">

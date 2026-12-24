@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Site;
 use App\Sitemap;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use stdClass;
 
 /**
@@ -74,15 +75,17 @@ class SearchEngineController extends Controller
             ->whereNotNull('published_at')
             ->where('noindex', false)
             ->where('path', '!=', '/index')
+            ->orderByRaw('language nulls first')
             ->orderBy('path')
             ->limit(Sitemap::MAX_ADDRESSES)
-            ->get(['path', 'title', 'description'])
-            ->map(fn (stdClass $page): string => "- [{$line($page->title)}](".Site::url($page->path === '/' ? '/index.md' : "$page->path.md").')'.(($about = $line((string) $page->description)) === '' ? '' : ": $about"));
+            ->get(['path', 'title', 'description', 'language'])
+            ->groupBy(fn (stdClass $page): string => $page->language === null ? 'Pages' : "Pages in $page->language")
+            ->map(fn (Collection $pages, string $title): string => "## $title\n\n".$pages->map(fn (stdClass $page): string => "- [{$line($page->title)}](".Site::url($page->path === '/' ? '/index.md' : "$page->path.md").')'.(($about = $line((string) $page->description)) === '' ? '' : ": $about"))->implode("\n"));
 
         $text = implode("\n\n", array_filter([
             "# {$line($site->name)}",
             $site->description === null ? null : "> {$line($site->description)}",
-            $pages->isEmpty() ? null : "## Pages\n\n".$pages->implode("\n"),
+            ...$pages->values(),
         ]));
 
         return response("$text\n")->withHeaders(['Content-Type' => 'text/plain; charset=UTF-8', 'X-Robots-Tag' => 'noindex']);
@@ -93,10 +96,16 @@ class SearchEngineController extends Controller
         $urls = [];
 
         foreach ($sitemap->addresses as $path => $changed) {
-            $urls[] = '<url><loc>'.e(Site::url($path)).'</loc>'.($changed === null ? '' : "<lastmod>$changed</lastmod>").'</url>';
+            $links = '';
+
+            foreach ($sitemap->alternates[$path] ?? [] as $language => $version) {
+                $links .= '<xhtml:link rel="alternate" hreflang="'.e($language).'" href="'.e(Site::url($version)).'"/>';
+            }
+
+            $urls[] = '<url><loc>'.e(Site::url($path)).'</loc>'.($changed === null ? '' : "<lastmod>$changed</lastmod>").$links.'</url>';
         }
 
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'.($sitemap->alternates === [] ? '' : ' xmlns:xhtml="http://www.w3.org/1999/xhtml"').'>'."\n";
 
         return response($xml.implode("\n", [...$urls, '</urlset>'])."\n")->header('Content-Type', 'application/xml; charset=UTF-8');
     }

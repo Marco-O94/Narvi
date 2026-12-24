@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 
@@ -50,7 +51,7 @@ class DashboardTest extends TestCase
                 ->component('dashboard')
                 ->where('counts.published', 5)
                 ->where('counts.drafts', 1)
-                ->where('counts.shippedBlocks', count(File::glob(base_path('blocks/*/*'), GLOB_ONLYDIR)))
+                ->where('counts.shippedBlocks', count(array_filter(File::glob(base_path('blocks/*/*'), GLOB_ONLYDIR), fn (string $directory): bool => ! in_array(basename(dirname($directory)), app(Modules::class)->off, true))))
                 ->where('counts.installedBlocks', 0)
                 ->where('counts.media', 1)
                 ->has('recentPages', 5)

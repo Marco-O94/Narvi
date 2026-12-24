@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import { changeOf } from '@/components/site/languages';
 import Site from '@/pages/admin/site';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -107,16 +108,17 @@ const button = (name: string) =>
         textContent?.startsWith(name),
     );
 const press = (name: string) => act(() => button(name)!.click());
-const rename = (name: string) => {
-    const input = screen.querySelector<HTMLInputElement>('#name')!;
+const type = (id: string, text: string) => {
+    const input = screen.querySelector<HTMLInputElement>(`#${id}`)!;
     Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
         'value',
-    )!.set!.call(input, name);
+    )!.set!.call(input, text);
     act(() => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
     });
 };
+const rename = (name: string) => type('name', name);
 const current = () => screen.querySelector('[aria-current]')?.textContent;
 const unsaved = () => screen.textContent?.includes('Unsaved changes');
 
@@ -134,6 +136,7 @@ beforeEach(() => {
                     name: 'Oak',
                     description: null,
                     language: 'en',
+                    languages: {},
                     share_image: null,
                     discourage_search: false,
                     icon: null,
@@ -174,6 +177,7 @@ test('one save sends the changes of every section, also from one that is not on 
             name: 'Oak & Co',
             description: '',
             language: 'en',
+            languages: {},
             share_image: '',
             discourage_search: false,
             icon: '',
@@ -196,6 +200,87 @@ test('one save sends the changes of every section, also from one that is not on 
     );
     press('Save');
     expect(sent.mock.lastCall![0].revision).toBe(4);
+});
+
+test('a save sends only what changes of the other languages', () => {
+    expect(
+        changeOf(
+            {
+                de: { header: false, footer: false },
+                en: { header: true, footer: true },
+            },
+            {
+                en: { header: false, footer: true },
+                fr: { header: false, footer: false },
+            },
+        ),
+    ).toEqual({ de: null, en: { header: null }, fr: {} });
+
+    type('new-language', 'it');
+    press('Add');
+    expect(screen.textContent).toContain('Italian');
+    press('Save');
+    expect(sent.mock.lastCall![0].languages).toEqual({ it: {} });
+});
+
+test('a language that comes back before it is saved, or that the site must keep, has its own header still', () => {
+    const it = { header: true, footer: false };
+    act(() => root.unmount());
+    root = createRoot(screen);
+    act(() =>
+        root.render(
+            <Site
+                site={
+                    {
+                        name: 'Oak',
+                        language: 'en',
+                        languages: { it, de: { header: false, footer: true } },
+                        revision: 3,
+                    } as never
+                }
+                redirects={{} as never}
+                history={[]}
+                rendering={null}
+                themeOptions={{} as never}
+                defaultTheme={{} as never}
+            />,
+        ),
+    );
+    const removeItalian = () =>
+        act(() => {
+            const [remove] = [...screen.querySelectorAll('button')].filter(
+                ({ textContent }) => textContent === 'Remove Italian',
+            );
+            remove.focus();
+            remove.click();
+        });
+    const names = () =>
+        [...screen.querySelectorAll('li p:first-child')].map(
+            ({ textContent }) => textContent,
+        );
+
+    removeItalian();
+    expect(names()).toEqual(['German de']);
+    expect(document.activeElement?.id).toBe('new-language');
+    type('new-language', 'IT');
+    press('Add');
+    expect(unsaved()).toBe(false);
+    press('Save');
+    expect(sent.mock.lastCall![0].languages).toEqual({ it: {}, de: {} });
+
+    removeItalian();
+    answer.errors = { 'languages/it': 'The site must keep it.' };
+    press('Save');
+    expect(sent.mock.lastCall![0].languages).toEqual({ it: null, de: {} });
+    expect(names()).toEqual(['Italian it', 'German de']);
+    expect(screen.querySelector('li [role=alert]')?.textContent).toBe(
+        'The site must keep it.',
+    );
+    expect(screen.querySelector('#new-language-error')).toBeNull();
+    expect(unsaved()).toBe(false);
+
+    press('Use that of the site');
+    expect(document.activeElement?.textContent).toBe('Remove Italian');
 });
 
 test('a refused save opens the first section with an error and marks each one', () => {
@@ -225,7 +310,7 @@ test('the address opens a section', () => {
     act(() =>
         root.render(
             <Site
-                site={{} as never}
+                site={{ language: 'en', languages: {} } as never}
                 redirects={{} as never}
                 history={[]}
                 rendering={null}

@@ -50,7 +50,7 @@ class SiteTest extends TestCase
 
         $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site')
-            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'icon' => null, 'google_verification' => null, 'bing_verification' => null, 'allow_ai_search' => true, 'allow_ai_training' => true, 'person_publishes' => false, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0])
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'icon' => null, 'google_verification' => null, 'bing_verification' => null, 'allow_ai_search' => true, 'allow_ai_training' => true, 'person_publishes' => false, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0, 'languages' => []])
             ->where('defaultTheme.radius', 'md')
             ->has('themeOptions.font', 8)
             ->where('rendering.status', 'warning')
@@ -65,7 +65,7 @@ class SiteTest extends TestCase
 
         $response = $this->get(route('admin.site.part.edit', 'header'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site-part')
-            ->where('part', ['name' => 'header', 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
+            ->where('part', ['name' => 'header', 'language' => null, 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
             ->has('history', 1)
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
             ->where('frame.footer.0.type', 'core/divider')

@@ -131,14 +131,16 @@ in a known leak.
 
 `php artisan narvi:starter` gives a new site something to edit: a header and a footer with links, and three draft pages, `/`,
 `/about` and `/contact`. The text is in English and says what to write in its place. The contact page has a form when the
-[contact module](modules.md#the-contact-module) is on. Everything is saved with the tools that an agent uses, so it passes
+[contact module](modules.md#the-contact-module) is on. A module that is on can [add a draft of its own](modules.md#starterpagemodule-path-title-file), such as `/articles` of the [articles module](modules.md#the-articles-module).
+Everything is saved with the tools that an agent uses, so it passes
 the same checks.
 
-| Option      | What it does                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `--dry-run` | Checks everything and writes nothing                                                                       |
-| `--force`   | Runs also when the site has pages. It adds what is missing and never replaces a page, a header or a footer |
-| `--json`    | Prints `{ "ok", "dry_run", "created", "kept", "violations" }`, or `{ "ok": false, "error" }`               |
+| Option          | What it does                                                                                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`     | Checks everything and writes nothing                                                                                                                                                                                                                                                                                   |
+| `--force`       | Runs also when the site has pages. It adds what is missing and never replaces a page, a header or a footer                                                                                                                                                                                                             |
+| `--language=en` | Creates the header, the footer and the pages of one of the other [languages](site.md#languages) of the site, at `/en`, `/en/about` and `/en/contact`, each tied to the page at the same path without `/en` when there is one. The text is in English for any language. Only pages in that language count for `--force` |
+| `--json`        | Prints `{ "ok", "dry_run", "created", "kept", "violations" }`, or `{ "ok": false, "error" }`                                                                                                                                                                                                                           |
 
 Without `--force` it is refused, with exit code 1, when any page exists. Either all of it is created or nothing.
 

@@ -52,7 +52,10 @@ class DemoServiceProvider extends ServiceProvider
         $modules->summary('demo', 'Products', 'admin.pages.index', fn (): array => ['total' => DB::table('demo_products')->count(), 'detail' => 'on sale']);
         $modules->setupStep('demo', 'Add a product', 'admin.pages.index', fn (): bool => false);
         $modules->structuredData('demo', fn (): array => [['@type' => 'Store', 'name' => 'The demo']]);
+        $modules->head('demo', fn (): array => ['feeds' => ['/demo.xml' => 'The demo feed']]);
+        $modules->starterPage('demo', '/demo', 'Demo', __DIR__.'/../starter.json');
         $modules->source('demo', 'products', fn (): array => ['products' => []]);
+        $modules->pageTab('demo', 'product', fn (Page $page): array => ['path' => $page->path]);
         $modules->sitemap('demo', fn (): array => [['path' => '/demo/chair']]);
         $modules->measurement('demo', DemoCounter::class, __DIR__.'/../measurement/counter.ts');
         $modules->integration('demo', 'statistics', DemoStatistics::class);

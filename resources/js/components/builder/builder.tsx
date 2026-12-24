@@ -3,6 +3,7 @@ import { FileText, Plus, Settings2, X } from 'lucide-react';
 import {
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
     useSyncExternalStore,
@@ -64,6 +65,8 @@ import { keepPlace } from '@/components/builder/keep-place';
 import { anywhere, commandOf } from '@/components/builder/keys';
 import type { Command } from '@/components/builder/keys';
 import { isCalm, settle, watchCalm } from '@/components/builder/motion';
+import { ModuleParts } from '@/components/builder/module-parts';
+import type { ModulePart } from '@/components/builder/module-parts';
 import { MoveTo } from '@/components/builder/move-to';
 import { Navigator, rowsOf } from '@/components/builder/navigator';
 import type { Problem } from '@/components/builder/navigator';
@@ -74,7 +77,12 @@ import { AddSection, PageEnd } from '@/components/builder/presets';
 import { PreviewBar } from '@/components/builder/preview-bar';
 import { useSave } from '@/components/builder/save';
 import type { SitePart, StoredPage } from '@/components/builder/save';
-import { onRoot, RootContext } from '@/components/builder/root';
+import {
+    onRoot,
+    RootContext,
+    LanguageContext,
+    PageContext,
+} from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
@@ -109,6 +117,8 @@ export type BuilderProps = {
         | null;
     /** Instead of a page. */
     part?: SitePart;
+    /** What the modules keep about the page. */
+    moduleParts?: ModulePart[];
     history: HistoryEntry[];
     catalogue: BlockType[];
     /** The header and the footer of the site, as visitors see them. */
@@ -152,6 +162,7 @@ const isField = (target: EventTarget | null) =>
 export function Builder({
     page,
     part: sitePart,
+    moduleParts = [],
     history,
     catalogue,
     frame,
@@ -167,6 +178,10 @@ export function Builder({
         share_image: page?.share_image ?? '',
         noindex: page?.noindex ?? false,
         layout: page?.layout ?? 'template',
+        ...((site?.languages?.length ?? 0) > 1 && {
+            language: page?.language ?? site!.languages![0],
+            translation_of: page?.versions?.[0]?.path ?? '',
+        }),
         blocks: (sitePart ?? page)?.blocks ?? [],
     };
     const builder = useBuilder(
@@ -177,6 +192,11 @@ export function Builder({
     );
     const { doc, selected, change, select, jump } = builder;
     const { blocks } = doc;
+
+    // Those of the site have none in their address.
+    const partLanguage =
+        sitePart?.language ??
+        (doc.language === site?.languages?.[0] ? undefined : doc.language);
 
     const [tab, setTab] = useState<Tab>(page || sitePart ? 'add' : 'page');
     const [part, setPart] = useState<EditPart>('content');
@@ -193,6 +213,8 @@ export function Builder({
     // What was dragged last, and whether it still is.
     const [drag, setDrag] = useState({ type: '', isNew: false, isOn: false });
     const [open, setOpen] = useState<Open | null>(null);
+    // By the module parts, which save on their own.
+    const [dirtyParts, setDirtyParts] = useState<Record<string, boolean>>({});
     const [showsChecks, setShowsChecks] = useState(false);
     // Where the library adds, when that was chosen on the page.
     const [spot, setSpot] = useState<Spot | null>(null);
@@ -236,6 +258,12 @@ export function Builder({
         onLeave.current = focusCanvas;
     });
 
+    const parts = JSON.stringify(moduleParts);
+    const pageContext = useMemo(
+        () => ({ id: page?.id, parts }),
+        [page?.id, parts],
+    );
+
     const checks = useChecks(doc, root, {
         id: page?.id,
         saved: builder.saved,
@@ -276,7 +304,8 @@ export function Builder({
     };
     // Not for the sections that a page got when it opened: nothing that anybody did is lost.
     const leaveDialog = useUnsavedChanges(
-        builder.dirty && builder.past.length + builder.future.length > 0,
+        Object.values(dirtyParts).includes(true) ||
+            (builder.dirty && builder.past.length + builder.future.length > 0),
     );
 
     const errors = errorsByBlock(
@@ -784,6 +813,24 @@ export function Builder({
     const onSaveKey = (event: globalThis.KeyboardEvent) => {
         if (commandOf(event) === 'save') {
             event.preventDefault();
+
+            const dialog = (event.target as Element).closest?.('[role=dialog]');
+
+            if (dialog) {
+                // What is open over the page is saved apart from it, or holds nothing to save. Its button may be outside the form.
+                const form =
+                    dialog.querySelector<HTMLFormElement>('form[data-save]');
+                [...(form?.elements ?? [])]
+                    .find(
+                        (element): element is HTMLButtonElement =>
+                            element instanceof HTMLButtonElement &&
+                            element.type === 'submit',
+                    )
+                    ?.click();
+
+                return;
+            }
+
             // A text that is being written ends first, and the save is of what is left then.
             finish(false);
             keys.current.save();
@@ -976,550 +1023,655 @@ export function Builder({
 
     return (
         <RootContext value={root}>
-            <AnchorsContext value={anchors}>
-                {leaveDialog}
-                <div
-                    data-builder=""
-                    className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]"
-                >
-                    <div className={isPreview ? 'hidden' : 'contents'}>
-                        <TopBar
-                            page={page}
-                            part={sitePart}
-                            title={doc.title}
-                            path={doc.path}
-                            isDirty={builder.dirty}
-                            isBusy={saving.isBusy}
-                            isPanelOpen={isPanelOpen}
-                            width={width}
-                            history={history}
-                            revision={saving.revision}
-                            isNavigatorOpen={isNavigatorOpen}
-                            look={look}
-                            past={builder.past}
-                            future={builder.future}
-                            onStep={step}
-                            violations={
-                                checks.violations.length +
-                                Object.keys(checks.fields).length
-                            }
-                            onViolations={() => setShowsChecks(true)}
-                            saveButton={saveButton}
-                            checks={
-                                <Checks
-                                    checks={checks}
-                                    refused={Object.values(pageErrors)}
-                                    catalogue={catalogue}
-                                    open={showsChecks}
-                                    onOpenChange={setShowsChecks}
-                                    onPage={() =>
-                                        sitePart
-                                            ? choose(null)
-                                            : openTab('page')
-                                    }
-                                    onOpen={openField}
-                                />
-                            }
-                            previewButton={previewButton}
-                            onPanel={() =>
-                                showSides(
-                                    !isPanelOpen,
-                                    isNavigatorOpen && !matches(oneSide),
-                                )
-                            }
-                            onNavigator={toggleNavigator}
-                            onPage={() => openTab('page')}
-                            onWidth={(width) =>
-                                rearrange(() => setWidth(width), true)
-                            }
-                            onLook={() =>
-                                rearrange(
-                                    () =>
-                                        setLook(
-                                            look === 'light' ? 'dark' : 'light',
-                                        ),
-                                    true,
-                                )
-                            }
-                            onPreview={() => showPreview(true)}
-                            onSave={save}
-                            onPublish={() => saving.publish(builder.dirty)}
-                            onRevision={saving.setRevision}
-                        />
-                    </div>
-
-                    <div className="relative flex min-h-0 flex-1">
-                        <section
-                            ref={panel}
-                            aria-label="Panel"
-                            data-side="left"
-                            hidden={!isPanelOpen || isPreview}
-                            className={cn(
-                                'relative z-10 flex w-80 max-w-[88vw] shrink-0 flex-col border-r bg-card transition-[translate] duration-180 ease-motion max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-raised [&[hidden]]:hidden',
-                                // Over the page, it would be over the place too.
-                                drag.isOn &&
-                                    drag.isNew &&
-                                    'max-lg:translate-x-[-105%]',
-                            )}
+            <PageContext value={pageContext}>
+                <LanguageContext value={sitePart?.language ?? doc.language}>
+                    <AnchorsContext value={anchors}>
+                        {leaveDialog}
+                        <div
+                            data-builder=""
+                            className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]"
                         >
-                            <div className="flex items-center gap-1 border-b px-4 py-3">
-                                <div className="flex-1">
-                                    <Segments label="Panel">
-                                        <SegmentButton
-                                            active={tab === 'add'}
-                                            onClick={() => openTab('add')}
-                                        >
-                                            <Plus aria-hidden="true" /> Add
-                                        </SegmentButton>
-                                        <SegmentButton
-                                            active={tab === 'edit'}
-                                            onClick={() => openTab('edit')}
-                                        >
-                                            <Settings2 aria-hidden="true" />{' '}
-                                            Edit
-                                        </SegmentButton>
-                                        {!sitePart && (
-                                            <SegmentButton
-                                                active={tab === 'page'}
-                                                onClick={() => openTab('page')}
-                                            >
-                                                <FileText aria-hidden="true" />{' '}
-                                                Page
-                                            </SegmentButton>
-                                        )}
-                                    </Segments>
-                                </div>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="px-2 lg:hidden"
-                                    aria-label="Close the panel"
-                                    onClick={() =>
-                                        showSides(false, isNavigatorOpen)
+                            <div className={isPreview ? 'hidden' : 'contents'}>
+                                <TopBar
+                                    page={page}
+                                    part={sitePart}
+                                    title={doc.title}
+                                    path={doc.path}
+                                    isDirty={builder.dirty}
+                                    isBusy={saving.isBusy}
+                                    isPanelOpen={isPanelOpen}
+                                    width={width}
+                                    history={history}
+                                    revision={saving.revision}
+                                    isNavigatorOpen={isNavigatorOpen}
+                                    look={look}
+                                    past={builder.past}
+                                    future={builder.future}
+                                    onStep={step}
+                                    violations={
+                                        checks.violations.length +
+                                        Object.keys(checks.fields).length
                                     }
-                                >
-                                    <X aria-hidden="true" />
-                                </Button>
+                                    onViolations={() => setShowsChecks(true)}
+                                    saveButton={saveButton}
+                                    checks={
+                                        <Checks
+                                            checks={checks}
+                                            refused={Object.values(pageErrors)}
+                                            catalogue={catalogue}
+                                            open={showsChecks}
+                                            onOpenChange={setShowsChecks}
+                                            onPage={() =>
+                                                sitePart
+                                                    ? choose(null)
+                                                    : openTab('page')
+                                            }
+                                            onOpen={openField}
+                                        />
+                                    }
+                                    previewButton={previewButton}
+                                    onPanel={() =>
+                                        showSides(
+                                            !isPanelOpen,
+                                            isNavigatorOpen &&
+                                                !matches(oneSide),
+                                        )
+                                    }
+                                    onNavigator={toggleNavigator}
+                                    onPage={() => openTab('page')}
+                                    onWidth={(width) =>
+                                        rearrange(() => setWidth(width), true)
+                                    }
+                                    onLook={() =>
+                                        rearrange(
+                                            () =>
+                                                setLook(
+                                                    look === 'light'
+                                                        ? 'dark'
+                                                        : 'light',
+                                                ),
+                                            true,
+                                        )
+                                    }
+                                    onPreview={() => showPreview(true)}
+                                    onSave={save}
+                                    onPublish={() =>
+                                        saving.publish(builder.dirty)
+                                    }
+                                    onRevision={saving.setRevision}
+                                />
                             </div>
-                            <div className="min-h-0 flex-1 overflow-y-auto">
-                                {tab === 'add' && (
-                                    <AddTab
-                                        catalogue={catalogue}
-                                        place={
-                                            chosen ? (
-                                                `where you chose ${onRoot(root)}`
-                                            ) : block ? (
-                                                <>
-                                                    {isContainer
-                                                        ? 'at the end of '
-                                                        : 'after '}
-                                                    <b>
-                                                        {isContainer
-                                                            ? titleOf(block)
-                                                            : nameOf(
-                                                                  block,
-                                                                  catalogue,
-                                                              )}
-                                                    </b>
-                                                </>
+
+                            <div className="relative flex min-h-0 flex-1">
+                                <section
+                                    ref={panel}
+                                    aria-label="Panel"
+                                    data-side="left"
+                                    hidden={!isPanelOpen || isPreview}
+                                    className={cn(
+                                        'relative z-10 flex w-80 max-w-[88vw] shrink-0 flex-col border-r bg-card transition-[translate] duration-180 ease-motion max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-raised [&[hidden]]:hidden',
+                                        // Over the page, it would be over the place too.
+                                        drag.isOn &&
+                                            drag.isNew &&
+                                            'max-lg:translate-x-[-105%]',
+                                    )}
+                                >
+                                    <div className="flex items-center gap-1 border-b px-4 py-3">
+                                        <div className="flex-1">
+                                            <Segments label="Panel">
+                                                <SegmentButton
+                                                    active={tab === 'add'}
+                                                    onClick={() =>
+                                                        openTab('add')
+                                                    }
+                                                >
+                                                    <Plus aria-hidden="true" />{' '}
+                                                    Add
+                                                </SegmentButton>
+                                                <SegmentButton
+                                                    active={tab === 'edit'}
+                                                    onClick={() =>
+                                                        openTab('edit')
+                                                    }
+                                                >
+                                                    <Settings2 aria-hidden="true" />{' '}
+                                                    Edit
+                                                </SegmentButton>
+                                                {!sitePart && (
+                                                    <SegmentButton
+                                                        active={tab === 'page'}
+                                                        onClick={() =>
+                                                            openTab('page')
+                                                        }
+                                                    >
+                                                        <FileText aria-hidden="true" />{' '}
+                                                        Page
+                                                    </SegmentButton>
+                                                )}
+                                            </Segments>
+                                        </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="px-2 lg:hidden"
+                                            aria-label="Close the panel"
+                                            onClick={() =>
+                                                showSides(
+                                                    false,
+                                                    isNavigatorOpen,
+                                                )
+                                            }
+                                        >
+                                            <X aria-hidden="true" />
+                                        </Button>
+                                    </div>
+                                    <div className="min-h-0 flex-1 overflow-y-auto">
+                                        {tab === 'add' && (
+                                            <AddTab
+                                                catalogue={catalogue}
+                                                place={
+                                                    chosen ? (
+                                                        `where you chose ${onRoot(root)}`
+                                                    ) : block ? (
+                                                        <>
+                                                            {isContainer
+                                                                ? 'at the end of '
+                                                                : 'after '}
+                                                            <b>
+                                                                {isContainer
+                                                                    ? titleOf(
+                                                                          block,
+                                                                      )
+                                                                    : nameOf(
+                                                                          block,
+                                                                          catalogue,
+                                                                      )}
+                                                            </b>
+                                                        </>
+                                                    ) : (
+                                                        'at the end'
+                                                    )
+                                                }
+                                                onAdd={(type) =>
+                                                    insert(
+                                                        startBlock(
+                                                            type,
+                                                            catalogue,
+                                                        ),
+                                                        spotOf(type.type),
+                                                        `Add ${type.title}`,
+                                                    )
+                                                }
+                                                onGrab={(event, type) =>
+                                                    grab(event.nativeEvent, {
+                                                        type: type.type,
+                                                        tile: event.currentTarget,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                        {tab === 'edit' &&
+                                            (located && block ? (
+                                                <EditTab
+                                                    block={block}
+                                                    parent={located.parent}
+                                                    type={typeOf(
+                                                        catalogue,
+                                                        block.type,
+                                                    )}
+                                                    errors={
+                                                        errors[block.id] ?? {}
+                                                    }
+                                                    part={part}
+                                                    onPart={setPart}
+                                                    onSelect={go}
+                                                    onAddInside={() => {
+                                                        openTab('add');
+                                                        setSpot(
+                                                            insideOf(block),
+                                                        );
+                                                    }}
+                                                    catalogue={catalogue}
+                                                    onMenu={(button) =>
+                                                        setOpen({
+                                                            what: 'menu',
+                                                            at: button.getBoundingClientRect(),
+                                                        })
+                                                    }
+                                                    onDuplicate={
+                                                        actions.duplicate
+                                                    }
+                                                    onDelete={removeBlock}
+                                                    onChange={(props, list) => {
+                                                        if (list) {
+                                                            arrangeList(
+                                                                block,
+                                                                props,
+                                                                list,
+                                                            );
+
+                                                            return;
+                                                        }
+
+                                                        const path =
+                                                            changedPath(
+                                                                block.props,
+                                                                props,
+                                                            );
+                                                        change(
+                                                            `Change ${titleOf(block)}`,
+                                                            (doc) => ({
+                                                                ...doc,
+                                                                blocks: setProps(
+                                                                    doc.blocks,
+                                                                    block.id,
+                                                                    () => props,
+                                                                ),
+                                                            }),
+                                                            {
+                                                                key:
+                                                                    path &&
+                                                                    `props/${block.id}/${path}`,
+                                                            },
+                                                        );
+                                                    }}
+                                                />
                                             ) : (
-                                                'at the end'
-                                            )
+                                                <p className="p-4 text-sm/6 text-pretty text-muted-foreground">
+                                                    {humanise(onRoot(root))},
+                                                    click a block to change it,
+                                                    click again to write in it,
+                                                    and drag it to move it.
+                                                </p>
+                                            ))}
+                                        {tab === 'page' && (
+                                            <PageTab
+                                                doc={doc}
+                                                page={page}
+                                                isDirty={builder.dirty}
+                                                errors={pageErrors}
+                                                redirect={
+                                                    page && saving.moves
+                                                        ? {
+                                                              from: page.path,
+                                                              keep: saving.keepRedirect,
+                                                              onKeep: saving.setKeepRedirect,
+                                                          }
+                                                        : null
+                                                }
+                                                onChange={(values) =>
+                                                    setDoc(
+                                                        'Change the page',
+                                                        values,
+                                                    )
+                                                }
+                                                onSave={saving.save}
+                                                site={site}
+                                                canEditSite={canEditSite}
+                                            />
+                                        )}
+                                        {/* Not taken away with the tab: what is not saved in it would be lost. */}
+                                        <div hidden={tab !== 'page'}>
+                                            <ModuleParts
+                                                parts={moduleParts}
+                                                onDirty={setDirtyParts}
+                                            />
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <div
+                                    className="flex min-w-0 flex-1 flex-col"
+                                    onFocus={() => {
+                                        usesTree.current = false;
+                                    }}
+                                >
+                                    {isRefused && (
+                                        <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3">
+                                            <SaveErrors errors={notSaved} />
+                                            <Refusal
+                                                title="Not published"
+                                                errors={notPublished}
+                                            />
+                                        </div>
+                                    )}
+                                    <Canvas
+                                        refs={refs}
+                                        scene={scene}
+                                        tools={tools}
+                                        blocks={blocks}
+                                        catalogue={catalogue}
+                                        selected={block}
+                                        moves={actions.moves}
+                                        frame={
+                                            doc.layout === 'blank'
+                                                ? null
+                                                : frame
                                         }
-                                        onAdd={(type) =>
-                                            insert(
-                                                startBlock(type, catalogue),
-                                                spotOf(type.type),
-                                                `Add ${type.title}`,
-                                            )
+                                        theme={siteTheme?.[look]}
+                                        width={width}
+                                        zoom={zoom}
+                                        isPreview={isPreview}
+                                        isWriting={isWriting}
+                                        isDragging={drag.isOn}
+                                        pointed={pointed}
+                                        onSelect={choose}
+                                        onGrab={(event, id) => {
+                                            const found = locate(
+                                                latest.current.blocks,
+                                                id,
+                                            );
+
+                                            if (found) {
+                                                grab(event, {
+                                                    id,
+                                                    type: found.block.type,
+                                                });
+                                            }
+                                        }}
+                                        onMove={actions.moved}
+                                        onEdit={editIt}
+                                        onMenu={(at) =>
+                                            setOpen({ what: 'menu', at })
                                         }
-                                        onGrab={(event, type) =>
-                                            grab(event.nativeEvent, {
-                                                type: type.type,
-                                                tile: event.currentTarget,
+                                        onAdd={(index, at) =>
+                                            setOpen({
+                                                what: 'sections',
+                                                index,
+                                                at,
                                             })
                                         }
-                                    />
-                                )}
-                                {tab === 'edit' &&
-                                    (located && block ? (
-                                        <EditTab
-                                            block={block}
-                                            parent={located.parent}
-                                            type={typeOf(catalogue, block.type)}
-                                            errors={errors[block.id] ?? {}}
-                                            part={part}
-                                            onPart={setPart}
-                                            onSelect={go}
-                                            onAddInside={() => {
-                                                openTab('add');
-                                                setSpot(insideOf(block));
-                                            }}
-                                            catalogue={catalogue}
-                                            onMenu={(button) =>
-                                                setOpen({
-                                                    what: 'menu',
-                                                    at: button.getBoundingClientRect(),
-                                                })
+                                        onColumns={(id, columns, session) =>
+                                            glide(scene(), () =>
+                                                flushSync(() =>
+                                                    change(
+                                                        'Change the columns',
+                                                        (doc) => ({
+                                                            ...doc,
+                                                            blocks: setProps(
+                                                                doc.blocks,
+                                                                id,
+                                                                (props) => ({
+                                                                    ...props,
+                                                                    columns,
+                                                                }),
+                                                            ),
+                                                        }),
+                                                        {
+                                                            key: `columns/${id}/${session}`,
+                                                            at: 0,
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                        onAddInside={(id) => {
+                                            select(id);
+                                            openTab('add');
+                                        }}
+                                        onImage={(id, order) => {
+                                            const found = locate(
+                                                blocks,
+                                                id,
+                                            )?.block;
+                                            const schema =
+                                                found &&
+                                                typeOf(catalogue, found.type)
+                                                    ?.props;
+                                            const paths = schema
+                                                ? imagePaths(
+                                                      schema,
+                                                      found.props,
+                                                  )
+                                                : [];
+                                            const path =
+                                                paths[order] ?? paths[0];
+
+                                            if (path !== undefined) {
+                                                setPicking({ id, path });
                                             }
-                                            onDuplicate={actions.duplicate}
-                                            onDelete={removeBlock}
-                                            onChange={(props, list) => {
-                                                if (list) {
-                                                    arrangeList(
-                                                        block,
-                                                        props,
-                                                        list,
-                                                    );
-
-                                                    return;
-                                                }
-
-                                                const path = changedPath(
-                                                    block.props,
-                                                    props,
-                                                );
-                                                change(
-                                                    `Change ${titleOf(block)}`,
-                                                    (doc) => ({
-                                                        ...doc,
-                                                        blocks: setProps(
-                                                            doc.blocks,
-                                                            block.id,
-                                                            () => props,
-                                                        ),
-                                                    }),
-                                                    {
-                                                        key:
-                                                            path &&
-                                                            `props/${block.id}/${path}`,
-                                                    },
-                                                );
-                                            }}
-                                        />
-                                    ) : (
-                                        <p className="p-4 text-sm/6 text-pretty text-muted-foreground">
-                                            {humanise(onRoot(root))}, click a
-                                            block to change it, click again to
-                                            write in it, and drag it to move it.
-                                        </p>
-                                    ))}
-                                {tab === 'page' && (
-                                    <PageTab
-                                        doc={doc}
-                                        errors={pageErrors}
-                                        redirect={
-                                            page && saving.moves
-                                                ? {
-                                                      from: page.path,
-                                                      keep: saving.keepRedirect,
-                                                      onKeep: saving.setKeepRedirect,
-                                                  }
-                                                : null
+                                        }}
+                                        onLocked={(part) => {
+                                            select(null);
+                                            toast(
+                                                `The ${part} is shared by every page`,
+                                                {
+                                                    description: canEditSite
+                                                        ? undefined
+                                                        : 'An administrator can change it.',
+                                                    action: canEditSite
+                                                        ? {
+                                                              label: `Edit the ${part}`,
+                                                              onClick: () =>
+                                                                  router.visit(
+                                                                      editPart(
+                                                                          part,
+                                                                          {
+                                                                              query: {
+                                                                                  language:
+                                                                                      partLanguage,
+                                                                              },
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                          }
+                                                        : undefined,
+                                                },
+                                            );
+                                        }}
+                                        onLink={(address) =>
+                                            toast.info(
+                                                `For visitors this leads to ${address}`,
+                                            )
                                         }
-                                        onChange={(values) =>
-                                            setDoc('Change the page', values)
+                                        end={
+                                            // A header or a footer is mostly one section, and what is under it is not its own: there
+                                            // the plus at its end adds another one.
+                                            (!sitePart ||
+                                                blocks.length === 0) && (
+                                                <PageEnd
+                                                    isEmpty={
+                                                        blocks.length === 0
+                                                    }
+                                                    catalogue={catalogue}
+                                                    onAdd={(block, title) =>
+                                                        insert(
+                                                            block,
+                                                            {
+                                                                parentId:
+                                                                    undefined,
+                                                                index: blocks.length,
+                                                            },
+                                                            `Add ${title}`,
+                                                        )
+                                                    }
+                                                />
+                                            )
                                         }
-                                        onSave={saving.save}
-                                        site={site}
-                                        canEditSite={canEditSite}
+                                        footer={({ width, scale }) =>
+                                            !isPreview && (
+                                                <Crumbs
+                                                    blocks={blocks}
+                                                    selected={selected}
+                                                    catalogue={catalogue}
+                                                    onSelect={(id) => {
+                                                        go(id);
+                                                        focusCanvas();
+                                                    }}
+                                                >
+                                                    <ViewMenu
+                                                        width={width}
+                                                        scale={scale}
+                                                        zoom={zoom}
+                                                        onZoom={(zoom) =>
+                                                            rearrange(() =>
+                                                                setZoom(zoom),
+                                                            )
+                                                        }
+                                                    />
+                                                </Crumbs>
+                                            )
+                                        }
+                                    />
+                                </div>
+                                {isNavigatorOpen && !isPreview && (
+                                    <Navigator
+                                        ref={tree}
+                                        rows={rows}
+                                        selected={selected}
+                                        problems={problems}
+                                        onSelect={go}
+                                        onFold={fold}
+                                        onPoint={setPointed}
+                                        onFocus={() => {
+                                            usesTree.current = true;
+                                        }}
+                                        onGrab={(event, id, row) =>
+                                            grab(event, {
+                                                id,
+                                                row,
+                                                type: locate(blocks, id)!.block
+                                                    .type,
+                                            })
+                                        }
+                                        onMenu={(id, at) => {
+                                            choose(id);
+                                            setOpen({ what: 'menu', at });
+                                        }}
+                                        onClose={() => {
+                                            showSides(isPanelOpen, false);
+                                            focusCanvas();
+                                        }}
                                     />
                                 )}
                             </div>
-                        </section>
 
-                        <div
-                            className="flex min-w-0 flex-1 flex-col"
-                            onFocus={() => {
-                                usesTree.current = false;
-                            }}
-                        >
-                            {isRefused && (
-                                <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3">
-                                    <SaveErrors errors={notSaved} />
-                                    <Refusal
-                                        title="Not published"
-                                        errors={notPublished}
-                                    />
-                                </div>
-                            )}
-                            <Canvas
-                                refs={refs}
-                                scene={scene}
-                                tools={tools}
-                                blocks={blocks}
-                                catalogue={catalogue}
-                                selected={block}
-                                moves={actions.moves}
-                                frame={doc.layout === 'blank' ? null : frame}
-                                theme={siteTheme?.[look]}
+                            <PreviewBar
+                                ref={leaveButton}
+                                isOn={isPreview}
                                 width={width}
-                                zoom={zoom}
-                                isPreview={isPreview}
-                                isWriting={isWriting}
-                                isDragging={drag.isOn}
-                                pointed={pointed}
-                                onSelect={choose}
-                                onGrab={(event, id) => {
-                                    const found = locate(
-                                        latest.current.blocks,
-                                        id,
-                                    );
+                                onWidth={(width) =>
+                                    rearrange(() => setWidth(width), true)
+                                }
+                                onLeave={() => showPreview(false)}
+                            />
 
-                                    if (found) {
-                                        grab(event, {
-                                            id,
-                                            type: found.block.type,
+                            <BlockMenu
+                                at={
+                                    open?.what === 'menu' && block
+                                        ? open.at
+                                        : null
+                                }
+                                title={block ? titleOf(block) : ''}
+                                isComposite={
+                                    block !== undefined &&
+                                    Boolean(typeOf(catalogue, block.type)?.tree)
+                                }
+                                pastesInside={actions.pastesInside}
+                                actions={menu}
+                                onClose={() => close('menu')}
+                                onCloseAutoFocus={giveBack}
+                            />
+                            <AddSection
+                                at={open?.what === 'sections' ? open.at : null}
+                                catalogue={catalogue}
+                                onAdd={(block, title) =>
+                                    open?.what === 'sections' &&
+                                    insert(
+                                        block,
+                                        {
+                                            parentId: undefined,
+                                            index: open.index,
+                                        },
+                                        `Add ${title}`,
+                                    )
+                                }
+                                onAll={() => {
+                                    if (open?.what === 'sections') {
+                                        openTab('add');
+                                        setSpot({
+                                            parentId: undefined,
+                                            index: open.index,
                                         });
                                     }
                                 }}
-                                onMove={actions.moved}
-                                onEdit={editIt}
-                                onMenu={(at) => setOpen({ what: 'menu', at })}
-                                onAdd={(index, at) =>
-                                    setOpen({ what: 'sections', index, at })
-                                }
-                                onColumns={(id, columns, session) =>
-                                    glide(scene(), () =>
-                                        flushSync(() =>
-                                            change(
-                                                'Change the columns',
-                                                (doc) => ({
-                                                    ...doc,
-                                                    blocks: setProps(
-                                                        doc.blocks,
-                                                        id,
-                                                        (props) => ({
-                                                            ...props,
-                                                            columns,
-                                                        }),
-                                                    ),
-                                                }),
-                                                {
-                                                    key: `columns/${id}/${session}`,
-                                                    at: 0,
-                                                },
-                                            ),
-                                        ),
-                                    )
-                                }
-                                onAddInside={(id) => {
-                                    select(id);
-                                    openTab('add');
+                                onClose={() => close('sections')}
+                                onCloseAutoFocus={giveBack}
+                            />
+                            <MoveTo
+                                open={open?.what === 'moveTo'}
+                                block={block}
+                                blocks={blocks}
+                                catalogue={catalogue}
+                                onMove={(spot) => {
+                                    close('moveTo');
+                                    actions.moveIt(spot);
                                 }}
-                                onImage={(id, order) => {
-                                    const found = locate(blocks, id)?.block;
-                                    const schema =
-                                        found &&
-                                        typeOf(catalogue, found.type)?.props;
-                                    const paths = schema
-                                        ? imagePaths(schema, found.props)
-                                        : [];
-                                    const path = paths[order] ?? paths[0];
-
-                                    if (path !== undefined) {
-                                        setPicking({ id, path });
-                                    }
-                                }}
-                                onLocked={(part) => {
-                                    select(null);
-                                    toast(
-                                        `The ${part} is shared by every page`,
-                                        {
-                                            description: canEditSite
-                                                ? undefined
-                                                : 'An administrator can change it.',
-                                            action: canEditSite
-                                                ? {
-                                                      label: `Edit the ${part}`,
-                                                      onClick: () =>
-                                                          router.visit(
-                                                              editPart(part),
-                                                          ),
-                                                  }
-                                                : undefined,
-                                        },
+                                onClose={() => close('moveTo')}
+                                onCloseAutoFocus={giveBack}
+                            />
+                            <Shortcuts
+                                open={open?.what === 'shortcuts'}
+                                onClose={() => close('shortcuts')}
+                                onCloseAutoFocus={giveBack}
+                            />
+                            <Announcer said={said} />
+                            <Ghost
+                                ref={ghost}
+                                type={drag.type}
+                                title={
+                                    typeOf(catalogue, drag.type)?.title ??
+                                    drag.type
+                                }
+                            />
+                            <ImageDialog
+                                open={picking !== undefined}
+                                onOpenChange={(open) =>
+                                    !open && setPicking(undefined)
+                                }
+                                onPick={(src, alt) => {
+                                    const { id, path } = picking!;
+                                    const schema = typeOf(
+                                        catalogue,
+                                        locate(blocks, id)?.block.type ?? '',
+                                    )?.props;
+                                    const altPath = path.replace(
+                                        /[^/]+$/,
+                                        'alt',
                                     );
+                                    change('Choose an image', (doc) => ({
+                                        ...doc,
+                                        blocks: setProps(
+                                            doc.blocks,
+                                            id,
+                                            (props) => {
+                                                const next = withValue(
+                                                    props,
+                                                    path,
+                                                    src,
+                                                );
+
+                                                return (
+                                                    alt &&
+                                                    schema &&
+                                                    schemaAt(schema, altPath) &&
+                                                    !valueAt(props, altPath)
+                                                        ? withValue(
+                                                              next,
+                                                              altPath,
+                                                              alt,
+                                                          )
+                                                        : next
+                                                ) as typeof props;
+                                            },
+                                        ),
+                                    }));
                                 }}
-                                onLink={(address) =>
-                                    toast.info(
-                                        `For visitors this leads to ${address}`,
-                                    )
-                                }
-                                end={
-                                    // A header or a footer is mostly one section, and what is under it is not its own: there
-                                    // the plus at its end adds another one.
-                                    (!sitePart || blocks.length === 0) && (
-                                        <PageEnd
-                                            isEmpty={blocks.length === 0}
-                                            catalogue={catalogue}
-                                            onAdd={(block, title) =>
-                                                insert(
-                                                    block,
-                                                    {
-                                                        parentId: undefined,
-                                                        index: blocks.length,
-                                                    },
-                                                    `Add ${title}`,
-                                                )
-                                            }
-                                        />
-                                    )
-                                }
-                                footer={({ width, scale }) =>
-                                    !isPreview && (
-                                        <Crumbs
-                                            blocks={blocks}
-                                            selected={selected}
-                                            catalogue={catalogue}
-                                            onSelect={(id) => {
-                                                go(id);
-                                                focusCanvas();
-                                            }}
-                                        >
-                                            <ViewMenu
-                                                width={width}
-                                                scale={scale}
-                                                zoom={zoom}
-                                                onZoom={(zoom) =>
-                                                    rearrange(() =>
-                                                        setZoom(zoom),
-                                                    )
-                                                }
-                                            />
-                                        </Crumbs>
-                                    )
-                                }
                             />
                         </div>
-                        {isNavigatorOpen && !isPreview && (
-                            <Navigator
-                                ref={tree}
-                                rows={rows}
-                                selected={selected}
-                                problems={problems}
-                                onSelect={go}
-                                onFold={fold}
-                                onPoint={setPointed}
-                                onFocus={() => {
-                                    usesTree.current = true;
-                                }}
-                                onGrab={(event, id, row) =>
-                                    grab(event, {
-                                        id,
-                                        row,
-                                        type: locate(blocks, id)!.block.type,
-                                    })
-                                }
-                                onMenu={(id, at) => {
-                                    choose(id);
-                                    setOpen({ what: 'menu', at });
-                                }}
-                                onClose={() => {
-                                    showSides(isPanelOpen, false);
-                                    focusCanvas();
-                                }}
-                            />
-                        )}
-                    </div>
-
-                    <PreviewBar
-                        ref={leaveButton}
-                        isOn={isPreview}
-                        width={width}
-                        onWidth={(width) =>
-                            rearrange(() => setWidth(width), true)
-                        }
-                        onLeave={() => showPreview(false)}
-                    />
-
-                    <BlockMenu
-                        at={open?.what === 'menu' && block ? open.at : null}
-                        title={block ? titleOf(block) : ''}
-                        isComposite={
-                            block !== undefined &&
-                            Boolean(typeOf(catalogue, block.type)?.tree)
-                        }
-                        pastesInside={actions.pastesInside}
-                        actions={menu}
-                        onClose={() => close('menu')}
-                        onCloseAutoFocus={giveBack}
-                    />
-                    <AddSection
-                        at={open?.what === 'sections' ? open.at : null}
-                        catalogue={catalogue}
-                        onAdd={(block, title) =>
-                            open?.what === 'sections' &&
-                            insert(
-                                block,
-                                { parentId: undefined, index: open.index },
-                                `Add ${title}`,
-                            )
-                        }
-                        onAll={() => {
-                            if (open?.what === 'sections') {
-                                openTab('add');
-                                setSpot({
-                                    parentId: undefined,
-                                    index: open.index,
-                                });
-                            }
-                        }}
-                        onClose={() => close('sections')}
-                        onCloseAutoFocus={giveBack}
-                    />
-                    <MoveTo
-                        open={open?.what === 'moveTo'}
-                        block={block}
-                        blocks={blocks}
-                        catalogue={catalogue}
-                        onMove={(spot) => {
-                            close('moveTo');
-                            actions.moveIt(spot);
-                        }}
-                        onClose={() => close('moveTo')}
-                        onCloseAutoFocus={giveBack}
-                    />
-                    <Shortcuts
-                        open={open?.what === 'shortcuts'}
-                        onClose={() => close('shortcuts')}
-                        onCloseAutoFocus={giveBack}
-                    />
-                    <Announcer said={said} />
-                    <Ghost
-                        ref={ghost}
-                        type={drag.type}
-                        title={typeOf(catalogue, drag.type)?.title ?? drag.type}
-                    />
-                    <ImageDialog
-                        open={picking !== undefined}
-                        onOpenChange={(open) => !open && setPicking(undefined)}
-                        onPick={(src, alt) => {
-                            const { id, path } = picking!;
-                            const schema = typeOf(
-                                catalogue,
-                                locate(blocks, id)?.block.type ?? '',
-                            )?.props;
-                            const altPath = path.replace(/[^/]+$/, 'alt');
-                            change('Choose an image', (doc) => ({
-                                ...doc,
-                                blocks: setProps(doc.blocks, id, (props) => {
-                                    const next = withValue(props, path, src);
-
-                                    return (
-                                        alt &&
-                                        schema &&
-                                        schemaAt(schema, altPath) &&
-                                        !valueAt(props, altPath)
-                                            ? withValue(next, altPath, alt)
-                                            : next
-                                    ) as typeof props;
-                                }),
-                            }));
-                        }}
-                    />
-                </div>
-            </AnchorsContext>
+                    </AnchorsContext>
+                </LanguageContext>
+            </PageContext>
         </RootContext>
     );
 }

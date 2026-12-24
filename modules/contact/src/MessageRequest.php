@@ -2,6 +2,7 @@
 
 namespace Narvi\Contact;
 
+use App\PublicPage;
 use Illuminate\Foundation\Http\FormRequest;
 
 class MessageRequest extends FormRequest
@@ -19,6 +20,14 @@ class MessageRequest extends FormRequest
             'email' => ['bail', 'required', 'string', $text, 'email', 'max:255'],
             'message' => ['bail', 'required', 'string', $text, 'max:5000'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return app(PublicPage::class)->formMessages();
     }
 
     /**

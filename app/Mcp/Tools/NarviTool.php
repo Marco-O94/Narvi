@@ -238,15 +238,17 @@ abstract class NarviTool extends Tool
     }
 
     /**
-     * @return array{id: int|null, path: string, title: string, layout: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
+     * @param  Site|null  $site  for a list, so that the settings are read once
+     * @return array{id: int|null, path: string, title: string, language: string, layout: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
      */
-    protected function summary(Page $page): array
+    protected function summary(Page $page, ?Site $site = null): array
     {
         return [
             // Null in the dry run of a new page, as are the revision and updated_at.
             'id' => $page->getKey(),
             'path' => $page->path,
             'title' => $page->title,
+            'language' => $page->language ?? ($site ?? Site::current())->language,
             'layout' => $page->layout,
             'status' => $page->published_at === null ? 'draft' : 'published',
             'revision' => $page->getKey() === null ? null : $page->revision,

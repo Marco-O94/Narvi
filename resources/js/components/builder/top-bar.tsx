@@ -31,6 +31,7 @@ import type { HistoryEntry } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
+import { languageName } from '@/lib/language';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { index } from '@/routes/admin/pages';
@@ -154,7 +155,9 @@ export function TopBar({
                             {humanise(part.name)}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
-                            On every page
+                            {part.language
+                                ? `On every page in ${languageName(part.language)}`
+                                : 'On every page'}
                         </span>
                     </div>
                 ) : (

@@ -23,9 +23,14 @@ final class Sitemap
     /** @var array<string, string|null> when each changed, in ISO 8601, by path. None while search engines are discouraged */
     public private(set) array $addresses = [];
 
+    /** @var array<string, array<string, string>> the versions of a page in every language, itself included, by its path: as Page::hreflang() gives them */
+    public private(set) array $alternates = [];
+
     public function __construct(Modules $modules)
     {
-        if (Site::current()->discourage_search) {
+        $site = Site::current();
+
+        if ($site->discourage_search) {
             return;
         }
 
@@ -35,11 +40,22 @@ final class Sitemap
             ->latest('updated_at')
             ->latest('id')
             ->limit(self::MAX_ADDRESSES)
-            ->get(['path', 'updated_at']);
+            ->get(['id', 'path', 'updated_at', 'language', 'translation_group']);
+        $groups = [];
 
         foreach ($pages as $page) {
             $this->addresses[$page->path] = date('c', (int) strtotime($page->updated_at));
+            $groups[$page->translation_group ?? $page->id][$page->id] = [$page->language ?? $site->language, $page->path];
         }
+
+        foreach ($groups as $versions) {
+            // The oldest first, as in the head of each page.
+            ksort($versions);
+            $paths = array_column($versions, 1, 0);
+            $this->alternates += array_fill_keys($paths, Page::hreflang($paths, $site->language));
+        }
+
+        $this->alternates = array_filter($this->alternates);
 
         foreach ($modules->sitemap as $module => $addresses) {
             try {

@@ -61,7 +61,7 @@ final class PageWarnings
 
     /**
      * What the same walk finds in the blocks, for a check of the whole site. Each entry says where it is, as the path of a warning
-     * does. The headings are those of the blocks of the core: nobody knows what level another primitive block writes.
+     * does. A heading of a primitive block that is not of the core is known by its prop "level", also when it has nothing to show.
      *
      * @param  list<stdClass>  $blocks  as SiteFrame::validBlocks() gives them
      * @return array{links: list<array{string, string}>, headings: list<array{int, string}>, emptyAlts: list<string>, types: list<string>}
@@ -100,10 +100,11 @@ final class PageWarnings
         [$level, $place] = match ($node->type) {
             'core/heading', 'core/styled-text' => [$props->level ?? null, '/props/level'],
             'core/card' => [isset($props->title) ? 3 : null, '/props/title'],
-            default => [null, ''],
+            // By its name, for the blocks of the modules and of the site: a prop "level" is that of the title they write.
+            default => [$props->level ?? $this->registry->blocks[$node->type]->props->properties->level->default ?? null, '/props/level'],
         };
 
-        if ($level !== null) {
+        if (is_int($level) || is_float($level)) {
             if ($level == 1 && in_array(1, array_column($this->headings, 0), true)) {
                 $this->warn($at($place), 'heading', 'The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.', 1);
             }

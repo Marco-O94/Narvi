@@ -38,11 +38,11 @@ final class Audit
         $business = Business::current();
         $pages = [];
 
-        foreach (Site::BLOCKS as $part) {
-            $this->read($part, $site->{$part});
+        foreach ($site->lists() as $part => $blocks) {
+            $this->read($part, $blocks);
         }
 
-        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'blocks'])->cursor() as $page) {
+        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'blocks'])->cursor() as $page) {
             $this->headings($page, $this->read("page $page->path", $page->blocks, $page));
             // A site of a thousand pages: only the texts stay.
             $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
@@ -127,7 +127,8 @@ final class Audit
         foreach ($pages as $path => $page) {
             foreach (['title' => $page->seo_title ?? $page->title, 'description' => $page->description ?? ''] as $rule => $text) {
                 if (trim($text) !== '') {
-                    $same[$rule][Str::lower(Str::squish($text))][] = $path;
+                    // The same name may be right in two languages.
+                    $same[$rule]["$page->language ".Str::lower(Str::squish($text))][] = $path;
                 } else {
                     $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.");
                 }
@@ -159,6 +160,8 @@ final class Audit
             $taken[$path === '/' ? '/index.md' : "$path.md"] = ! $page->noindex;
         }
 
+        $markdown = $taken;
+
         foreach ($this->links as ['link' => $link, 'at' => $at, 'file' => $file, 'page' => $page]) {
             $address = str_starts_with($link, $home) ? substr($link, strlen($home) - 1) : $link;
 
@@ -173,8 +176,16 @@ final class Audit
                 if ($target !== $page?->path) {
                     $this->found->linked($target);
                 }
-            } elseif (! $taken[$path] ??= PagePath::isTaken($path)) {
-                $this->found->add(new Violation($file, $at, 'link', "The link leads nowhere: no published page, no redirect and nothing else of the site is at \"$path\". Correct it, or publish the page.", $link), $page?->id);
+
+                continue;
+            }
+
+            $broken = new Violation($file, $at, 'link', "The link leads nowhere: no published page, no redirect and nothing else of the site is at \"$path\". Correct it, or publish the page.", $link);
+
+            if (! $taken[$path] ??= PagePath::isTaken($path)) {
+                $this->found->add($broken, $page?->id);
+            } elseif (! isset($markdown[$path])) {
+                $this->found->leadsElsewhere($path, $broken, $page?->id);
             }
         }
     }

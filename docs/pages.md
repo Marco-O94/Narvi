@@ -2,19 +2,21 @@
 
 A page is a row of the `pages` table, model `App\Models\Page`. The public site shows it at its path.
 
-| Field          | Type                | Meaning                                                                                                                                                                                              |
-| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`         | string, unique      | Where the page is. `/` is the home page. Unique outside the [trash](#the-trash). See [Paths](#paths)                                                                                                 |
-| `title`        | string, 255 at most | The name of the page. The browser tab shows it before the name of the site, unless there is a `seo_title`. It does not print a heading                                                               |
-| `seo_title`    | string or null      | The title for search engines and shared links, 255 at most, used as it is. See [Title for search engines](#title-for-search-engines)                                                                 |
-| `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                        |
-| `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                         |
-| `layout`       | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                        |
-| `share_image`  | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. About 1200 × 630 pixels. Apps get a [JPEG copy](media.md#image-for-shared-links) |
-| `noindex`      | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                            |
-| `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                                    |
-| `revision`     | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                                 |
-| `deleted_at`   | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                        |
+| Field               | Type                | Meaning                                                                                                                                                                                              |
+| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`              | string, unique      | Where the page is. `/` is the home page. Unique outside the [trash](#the-trash). See [Paths](#paths)                                                                                                 |
+| `title`             | string, 255 at most | The name of the page. The browser tab shows it before the name of the site, unless there is a `seo_title`. It does not print a heading                                                               |
+| `seo_title`         | string or null      | The title for search engines and shared links, 255 at most, used as it is. See [Title for search engines](#title-for-search-engines)                                                                 |
+| `description`       | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                        |
+| `blocks`            | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                         |
+| `layout`            | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                        |
+| `share_image`       | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. About 1200 × 630 pixels. Apps get a [JPEG copy](media.md#image-for-shared-links) |
+| `noindex`           | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                            |
+| `language`          | string or null      | One of the other [languages](#languages) of the site, or null for that of the site                                                                                                                   |
+| `translation_group` | string or null      | Ties the versions of a page in different [languages](#languages). Null until the page is tied to another one: its `id` names the group                                                               |
+| `published_at`      | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                                    |
+| `revision`          | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                                 |
+| `deleted_at`        | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                        |
 
 ## Title for search engines
 
@@ -31,6 +33,26 @@ Search engines cut a title by its width, at about 60 characters, and may choose 
 The theme, the titles, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
 
 In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
+
+## Languages
+
+A site has one language, and an administrator can [add others](site.md#languages). Then each page is in one of them, and the versions of a page in different languages are pages of their own, tied in a **group**.
+
+- **Each version is a whole page**: its own path, title, blocks, history, redirects, trash and proposed version. Nothing is copied from one to the other later, and one can be public while another is a draft.
+- **A group has one page for each language.** A second one is refused, also from the history and from the trash. The database refuses it too.
+- **The path is free.** `/en/about` for the English version of `/chi-siamo` is what the panel suggests, and only a convention.
+- **The first page does not change** when it is translated. Its `translation_group` stays null, and that of the others is its `id`: ask `$page->group()`, and never compare the column.
+- Everything around the blocks follows the language of the page: see [site.md](site.md#languages). The published versions that search engines may list name each other in the head and in `/sitemap.xml`, each with all the others and itself. With one version there is nothing to name.
+
+In the panel, on a site with more than one language:
+
+- The Page tab has the **language**, **The same page in another language**, which takes the path of any version of an existing group, and the other languages with a link to each version. **Translate** makes the missing one: a draft with a copy of the saved page, ready to be written in the other language. Its links still lead to
+  the pages of the first one.
+- The list of pages shows the language of each page and its other versions.
+
+Over MCP they are `language` and `translation_of` of `save_page`. Narvi translates nothing by itself: a person or an agent writes the text.
+
+In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `languageViolations()` and `save()`. `versions($site)` gives the others, drafts included, and `alternates($site)` what search engines get.
 
 ## Blocks
 
@@ -229,9 +251,9 @@ first one writes. They also keep the history. Never write to the table with a qu
 token), when, and a summary such as `blocks changed` or `published`. A command and the local MCP server have no user. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 
-**Restoring** brings back a whole state: path, titles, description, share image, layout, blocks, and whether the page is public and hidden from search engines. So it can
+**Restoring** brings back a whole state: path, titles, description, share image, layout, language, group, blocks, and whether the page is public and hidden from search engines. So it can
 publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
-[publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken.
+[publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken. A state from before the site had languages says nothing of them, so the page keeps its language and its group.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
 
 ## A proposed version
@@ -280,7 +302,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
-- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get.
+- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get. A [module](modules.md#pagetabmodule-component-props) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake. It follows what is on screen, saved or not. A click goes to the field.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
@@ -292,7 +314,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 Saving a published page changes the public site at once.
 
 Everything can be done with the keyboard. On the page and in the navigator the arrows select a block, Enter writes in it, Escape goes to what is around it, Delete removes it, and Alt with the arrows moves it.
-Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves. The question mark lists all the keys.
+Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves: inside the fields that a module saves apart from the page, those. The question mark lists all the keys.
 
 The panel builds the form of a block from its `props` schema:
 
@@ -323,6 +345,9 @@ how far it goes. Closing or reloading the tab shows the question of the browser 
 
 ## Not built yet
 
+- A block that leads a visitor to the same page in another language. Until then put the links in the header of each language.
+- Saying which versions are older than the page they translate, or comparing the two side by side.
+- Taking the links of a page to the versions in the other language when it is translated.
 - A redirect from the current path when restoring an old state changes it: [write it by hand](#redirects).
 - A redirect from any other query, such as `/index.php?id=12`, to another site, or from every path that starts the same way.
 - Changing a proposed version in the builder before accepting it, accepting a part of it, or telling the agent why it was refused.

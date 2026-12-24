@@ -58,8 +58,8 @@ class PublicExtensionsTest extends TestCase
     public function test_a_block_shows_what_its_source_answers_and_the_page_stores_only_the_question(): void
     {
         $asked = [];
-        $this->modules->source('demo', 'products', function (stdClass $props) use (&$asked): array {
-            $asked[] = $props->category;
+        $this->modules->source('demo', 'products', function (stdClass $props, string $language) use (&$asked): array {
+            $asked[] = "$props->category in $language";
 
             return ['products' => [['name' => "New $props->category", 'image' => '/storage/media/a.jpg']]];
         });
@@ -76,7 +76,7 @@ class PublicExtensionsTest extends TestCase
             ->has('images', 1)
             ->where('lead', '/storage/media/a.jpg'));
 
-        $this->assertSame(['nav', 'chairs'], $asked);
+        $this->assertSame(['nav in en', 'chairs in en'], $asked);
         $this->assertStringNotContainsString('New chairs', (string) json_encode($page->refresh()->blocks));
     }
 
@@ -119,6 +119,38 @@ class PublicExtensionsTest extends TestCase
         ];
     }
 
+    public function test_a_source_knows_the_page_and_may_have_nothing_to_show(): void
+    {
+        Exceptions::fake();
+        $this->modules->source('demo', 'products', fn (stdClass $props, string $language, ?Page $page): ?array => $page?->path === '/full' ? ['products' => []] : null);
+        Site::current()->save(['footer' => [self::products('chairs')]]);
+        Page::factory()->create(['path' => '/full', 'blocks' => [self::section([self::products('chairs')])]]);
+        Page::factory()->create(['path' => '/empty', 'blocks' => [self::section([self::products('chairs')])]]);
+
+        $this->get('/full')->assertInertia(fn (Assert $page) => $page->has('blocks', 1)->has('footer', 1));
+        $this->get('/empty')->assertInertia(fn (Assert $page) => $page->has('blocks', 0)->has('footer', 0));
+        Exceptions::assertNothingReported();
+    }
+
+    public function test_a_module_adds_to_the_head_and_not_what_the_core_writes(): void
+    {
+        Exceptions::fake();
+        Page::factory()->create(['path' => '/demo']);
+        $this->modules->head('demo', fn (Page $page, Site $site): array => [
+            'properties' => ['og:type' => 'product', 'product:price:amount' => '"><script>'],
+            'feeds' => ['/demo.xml' => "New at $site->name"],
+        ]);
+        $this->modules->head('blog', fn (): array => ['properties' => ['og:title' => 'Another title']]);
+
+        $this->get('/demo')->assertOk()
+            ->assertSee('<meta property="og:type" content="product">', false)
+            ->assertDontSee('content="website"', false)
+            ->assertSee('<meta property="product:price:amount" content="&quot;&gt;&lt;script&gt;">', false)
+            ->assertSee('<link rel="alternate" type="application/rss+xml" title="New at '.e(Site::current()->name).'" href="'.Site::url('/demo.xml').'">', false)
+            ->assertDontSee('Another title');
+        Exceptions::assertReported(UnexpectedValueException::class);
+    }
+
     public function test_the_panel_and_agents_know_that_the_content_comes_from_the_site(): void
     {
         $this->modules->source('demo', 'products', fn (stdClass $props): array => ['products' => $props->category === 'fail' ? throw new RuntimeException : []]);
@@ -139,7 +171,7 @@ class PublicExtensionsTest extends TestCase
             ->where('catalogue', fn ($blocks): bool => collect($blocks)->firstWhere('type', 'demo/products')['data'] === 'demo/products'));
 
         NarviServer::tool(ListBlocks::class)->assertOk()->assertStructuredContent(fn ($json) => $json
-            ->where('blocks', fn ($blocks): bool => collect($blocks)->whereNotNull('data')->pluck('data', 'type')->all() === ['demo/products' => 'demo/products']));
+            ->where('blocks', fn ($blocks): bool => collect($blocks)->whereNotNull('data')->pluck('data', 'type')->all()['demo/products'] === 'demo/products'));
         NarviServer::tool(GetBlock::class, ['type' => 'demo/products'])->assertOk()->assertStructuredContentPath('data.source', 'demo/products');
         NarviServer::tool(SavePage::class, ['title' => 'Demo', 'path' => '/demo', 'blocks' => [[...self::products('chairs'), 'data' => ['products' => []]]]])
             ->assertHasErrors();

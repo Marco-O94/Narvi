@@ -49,3 +49,14 @@ on one line and without markup, because a site shows them as plain text. The top
 - With that module, a day on which to check a page again. The dashboard says how many pages are waiting.
 - With that module, two services to connect under Integrations. Google Search Console says once a day how often each page was shown and opened and what people searched for, and an AI agent can read it. IndexNow tells Bing and other search engines within minutes when a page is published, changed or removed.
 - Each public page is also there as Markdown, at its address with .md at the end, and /llms.txt lists them, for the AI services that read a site. A site hidden from search engines, or closed to AI search, has neither.
+- A site can have more than one language. Each page has its own, a page and its translations are tied together, and search engines send each visitor to the right one. Each language can have its own header and footer.
+- A button in the builder starts the translation of a page as a draft, with a copy of its content for a person or an AI agent to translate. The list of pages shows the language of each and its other versions.
+- An address that does not exist answers in the language of the pages near it.
+- The errors of the contact form are in the language of the page, for now in English and Italian.
+- A module that starts off, Articles. In the builder a page can say who wrote it, on which day it was published and when its content really changed, who reviewed it, where its facts come from and its categories.
+- With that module, a list of authors, who need no account: their role, what they know, their qualifications, a picture, their profiles and the page of the site about them.
+- With that module, tools with which an AI agent reads and fills in all of this. It never makes up an author, a review, a day or a source.
+- With that module and Search engines both on, the SEO check asks who wrote each article without an author.
+- With that module, four blocks show visitors who wrote an article and on which days, its sources, its author, and a list of articles that changes by itself when one is published. Search engines are told the same and nothing more.
+- With that module, a page for each category and an RSS feed, in each language of the site. The first pages of a new site then include a draft for the list of the articles.
+- Each part of a list that has more than one page is an address of its own for search engines.

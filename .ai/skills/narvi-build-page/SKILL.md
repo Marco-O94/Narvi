@@ -1,6 +1,6 @@
 ---
 name: narvi-build-page
-description: 'Design, build, change, publish or delete a page of a Narvi site, also with a custom design, or its shared header, footer, theme and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, colours, fonts, name or language of a Narvi site.'
+description: 'Design, build, change, publish or delete a page of a Narvi site, also with a custom design, or its shared header, footer, theme and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, colours, fonts, name or language of a Narvi site, or to translate a page.'
 license: MIT
 metadata:
     author: narvi
@@ -356,6 +356,60 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
 7. When you have the tool `seo_audit`, call it last and read every page of its list. Correct what is wrong. A finding with `"question": true` may be right as it is: look at the page, or ask the user, and never invent an answer to
    make it go away. Only a person says that a page past its day is still right.
 
+## Translate a page
+
+Each language of a site has pages of its own, and the versions of a page are tied together. **You write the translation**: Narvi has no model and translates nothing.
+
+1. Call `get_site`. `language` is that of the site, and `languages` holds the others. If the one you need is not there, add it with `save_site`: `{"languages": {"en": {}}}`, with the `revision`. It needs the scope `admin`.
+2. Read the page with `get_page`. `versions` says which languages it has already: change that version instead of making another.
+3. Write every text in the other language, also those that are easy to miss: the `alt` of the images, the labels of buttons, of tabs and of forms, the `title`, the `seo_title` and the `description`. Take the props with an English default, such as `buttonLabel`, and write them too.
+   Keep the blocks, their order and their ids. Say what the page says: no new fact, and names, numbers, prices and dates as they are. **Never translate a quotation or a review as if the person had said it**: keep the original words, or ask the user.
+4. Make the links lead to the versions in the same language: `versions` of each page that a link names gives its path. Where there is none, keep the link and tell the user.
+5. Call `save_page` without an `id`, with a `path` in that language, such as `/en/about`, `language` and `translation_of`, the path of the page you translated. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
+6. The header and the footer are for each language too. Send them in `languages` of `save_site`, such as `{"languages": {"en": {"header": [...], "footer": [...]}}}`, with links to the pages in that language and one to the home page of each other language, so that visitors can change it.
+7. The new page is a draft. Ask the user to have it read by someone who knows the language before it is public.
+
+A change to a page is not made in its translations: after one, ask the user whether to change those in `versions` too.
+
+## Build a blog
+
+With the tool `save_article` and the blocks `articles/*`, a site can have a blog, a guide or news. The blocks ask the site each time a page is opened, so nobody updates a list by hand. An administrator turns the module on under Marketplace: when the tool is missing, say so.
+
+**Ask the owner first**, in one message:
+
+- Who signs the texts? For each person: the full name, the role, what they know and from where, the qualifications they really have, the subjects, the addresses of their public profiles, and a picture in the media library. When nobody signs: the name of the organization.
+- What is it about, for whom, and which two to six categories?
+- For each text: which cases, numbers and pictures of their own go in it, and which sources were used?
+- Does somebody else check the texts, on health, money or safety above all? Who, and on which day?
+
+What they do not answer stays empty: an empty field shows nothing. **Never fill it in yourself**, also not as an example.
+
+Then, all as drafts:
+
+1. **A page about each author**, such as `/team/anna-rossi`: a `core/section` with `articles/author`, `level` 1. Add the author with `save_article_author`, with the path of that page as `page`. Write nothing in the page that the list of authors already says.
+2. **The categories**, with `save_article_category`. Each has a page of its own, `/articles/category/<slug>`, as soon as an article in it is public. Do not build one.
+3. **The page with the list**, best at `/articles`: a level 1 heading, a sentence on what is there, `articles/list` with `paging: true` and `level: 2`, and a `core/styled-text` with the `href` `/articles/feed.xml` for the feed. `narvi:starter` makes this draft when the module is on.
+4. **Each article**, as below. A new one appears in the list by itself when it is public: never write a list of articles by hand.
+5. On the home page, if the user wants it: `articles/list` with `count: 3` and `layout: "grid"`, below a level 2 heading.
+6. Ask whether to add `/articles` to the navigation of the header.
+
+On a site in another language write the props that hold words, such as `publishedLabel` and `nextLabel`: their defaults are in English. In a second language of the site the feed is at `/en/articles/feed.xml` and the categories at `/en/articles/category/<slug>`.
+
+## Write an article
+
+With the tool `save_article`, a page can say who wrote it, when, and where its facts come from. The text stays a page like any other. Use it for a guide, a story or a piece of news, not for a contact page.
+
+1. Ask the user who signs the text. Call `list_article_authors` and use the one they mean. When they are not there, add them with `save_article_author`, with only what the user told you: a role, a qualification or a profile that you do not know stays out. When nobody signs, use an author of the kind `organization`.
+2. Save the page with `save_page`, then call `save_article` with its id as `page_id` and `revision` 0. Without an author it is saved too: say so to the user, and never invent one.
+3. In `sources` name only what you or the author used, and that you opened.
+4. Leave `published_on` out for a new text: it is the day the page becomes public. Send `updated_on` only when what the text says has changed, never for its layout or to make it look new.
+5. Send `reviewer_id` and `reviewed_on` only when the user says that this person checked the text on that day. You are not a reviewer.
+
+6. Put `articles/byline` below the title, `articles/sources` at the end when there are sources, and `articles/author` after it if the user wants the author introduced there. They show what the fields say: do not write the author, a day or the sources in other blocks too. Without the byline, visitors and search engines are told neither the author nor the days.
+7. Give the page a `description` and, when there is a picture that shows its subject, a `share_image`: the lists show both.
+
+A translation of an article starts with the same author, sources and categories.
+
 ## Change a page
 
 1. Read it with `get_page`, and keep its `revision`.
@@ -438,6 +492,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                    |
 | `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
+| `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                         |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
 | `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
 | `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |

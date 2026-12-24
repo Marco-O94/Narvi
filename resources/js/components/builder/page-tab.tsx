@@ -1,4 +1,6 @@
 import type { PageDocument } from '@/components/builder/document';
+import { Languages } from '@/components/builder/languages';
+import type { StoredPage } from '@/components/builder/save';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { ShareImageField } from '@/components/share-image-field';
@@ -22,6 +24,8 @@ export type SiteDefaults = {
     description: string | null;
     share_image: string | null;
     discourage_search: boolean;
+    /** That of the site first. */
+    languages?: string[];
 };
 
 /** About what a search engine shows. It cuts by width, so this is only a hint. */
@@ -30,6 +34,8 @@ const shownTitle = 60;
 /** What the page is, apart from its blocks. */
 export function PageTab({
     doc,
+    page,
+    isDirty,
     errors,
     redirect,
     site,
@@ -38,6 +44,8 @@ export function PageTab({
     onSave,
 }: {
     doc: PageDocument;
+    page: StoredPage | null;
+    isDirty: boolean;
     errors: Record<string, string>;
     /** The question about the path that visitors know. Null while there is none. */
     redirect: {
@@ -116,6 +124,17 @@ export function PageTab({
                     />
                 )}
             </div>
+
+            {doc.language !== undefined && (
+                <Languages
+                    doc={doc}
+                    page={page}
+                    languages={site?.languages ?? []}
+                    isDirty={isDirty}
+                    errors={errors}
+                    onChange={onChange}
+                />
+            )}
 
             <FieldRow
                 id="layout"

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\RevisionConflict;
+use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -129,17 +130,34 @@ class Proposal extends Model
             }
         }
 
+        $fields = self::differences(
+            Arr::except($page->only(array_keys((array) $this->content)), 'blocks'),
+            Arr::except((array) $this->content, 'blocks'),
+        );
+
+        foreach ($fields as &$field) {
+            // Nobody knows a group by its name.
+            if ($field['name'] === 'translation_group') {
+                $field = ['name' => 'versions in other languages', 'from' => self::pathsOf($page->group(), $page), 'to' => self::pathsOf($field['to'] ?? (string) $page->id, $page)];
+            }
+        }
+
         // The order of the blocks that are in both, each with the block it is in.
         $order = fn (array $blocks, array $others): array => array_map(fn (array $block): string => $block['parent'], array_intersect_key($blocks, $others));
 
         return [
-            'fields' => self::differences(
-                Arr::except($page->only(array_keys((array) $this->content)), 'blocks'),
-                Arr::except((array) $this->content, 'blocks'),
-            ),
+            'fields' => $fields,
             'blocks' => $blocks,
             'moved' => $order($from, $to) !== $order($to, $from),
         ];
+    }
+
+    /**
+     * The paths of the pages in a group, without this page.
+     */
+    private static function pathsOf(string $group, Page $page): ?string
+    {
+        return implode(', ', array_column(Page::versionsOf([$page->id => $group], Site::current())[$page->id], 'path')) ?: null;
     }
 
     /**

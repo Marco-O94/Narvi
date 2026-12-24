@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2e0b33c5d9a0df6a393b0e4f2113f234",
+    "content-hash": "3f49d2653a3943665371cd5a1128ca79",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2981,6 +2981,50 @@
                 }
             ],
             "time": "2026-12-15T21:55:19+00:00"
+        },
+        {
+            "name": "narvi/articles",
+            "version": "0.1.1",
+            "dist": {
+                "type": "path",
+                "url": "modules/articles"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "narvi": {
+                        "articles": {
+                            "provider": "Narvi\\Articles\\ArticlesServiceProvider",
+                            "title": "Articles",
+                            "description": "A blog or a guide: who wrote each page, when, and where its facts come from.",
+                            "adds": [
+                                "The authors, with what they know, their qualifications and the page of the site about them",
+                                "For each page that is an article: its author, its dates, who reviewed it, its sources and its categories",
+                                "Blocks that show who wrote an article and when, its sources, its author, and a list of articles that is always up to date",
+                                "A page for each category and an RSS feed, in each language of the site",
+                                "Tools with which an AI agent reads and fills in all of this",
+                                "With the module Search engines, a question in the SEO check for each article without an author"
+                            ],
+                            "on": false
+                        }
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Narvi\\Articles\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Articles for Narvi: who wrote a page, when it was published and updated, who reviewed it, its sources and its categories.",
+            "transport-options": {
+                "relative": true
+            }
         },
         {
             "name": "narvi/contact",

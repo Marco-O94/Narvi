@@ -6,6 +6,7 @@ use App\Http\Requests\Settings\TokenRequest;
 use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
 use App\Models\User;
+use App\Site;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +49,17 @@ class ContactTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame([[...self::MESSAGE, 'read_at' => null]], Message::query()->get(['name', 'email', 'message', 'read_at'])->toArray());
+    }
+
+    public function test_the_form_refuses_in_the_language_of_its_page(): void
+    {
+        Site::current()->save(['language' => 'en', 'languages' => (object) ['it' => (object) []]]);
+        Page::factory()->create(['path' => '/it/contatti', 'language' => 'it']);
+
+        $this->from('/it/contatti')->post('/contact/messages', ['name' => '', 'email' => 'x', 'message' => str_repeat('a', 5001)])
+            ->assertSessionHasErrors(['name' => 'Compila questo campo.', 'email' => 'Scrivi un indirizzo email valido.', 'message' => 'Il testo è troppo lungo: al massimo 5000 caratteri.']);
+        $this->from('/contact')->post('/contact/messages', self::MESSAGE + ['name' => ''])->assertSessionHasNoErrors();
+        $this->from('/contact')->post('/contact/messages', ['name' => ''])->assertSessionHasErrors(['name' => 'The name field is required.']);
     }
 
     public function test_the_contact_page_of_the_starter_site_has_the_form(): void

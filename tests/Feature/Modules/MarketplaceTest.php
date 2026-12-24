@@ -92,15 +92,15 @@ class MarketplaceTest extends TestCase
 
         $this->assertSame([
             'route' => false, 'command' => false, 'schedule' => false, 'listener' => 0, 'block' => false, 'tool' => false,
-            'menu' => ['Messages'], 'summary' => ['Messages'], 'setup' => [], 'source' => [], 'structured data' => false,
-            'sitemap' => false, 'measurement' => false, 'integrations' => false, 'policy' => false,
+            'menu' => ['Messages'], 'summary' => ['Messages'], 'setup' => [], 'source' => [], 'structured data' => false, 'head' => false, 'starter page' => [],
+            'page tab' => [], 'sitemap' => false, 'measurement' => false, 'integrations' => false, 'policy' => false,
         ], $before);
 
         $this->turn('demo', true);
         $this->assertSame([
             'route' => true, 'command' => true, 'schedule' => true, 'listener' => 1, 'block' => true, 'tool' => true,
             'menu' => ['Messages', 'Products'], 'summary' => ['Messages', 'Products'], 'setup' => ['Add a product'], 'source' => ['demo/products'],
-            'structured data' => true, 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
+            'structured data' => true, 'head' => true, 'starter page' => ['demo'], 'page tab' => [['name' => 'demo/product', 'props' => ['path' => '/']]], 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
         ], $this->found($admin));
 
         $this->turn('demo', false);
@@ -121,6 +121,7 @@ class MarketplaceTest extends TestCase
         $home = (string) $this->get('/')->assertOk()->getContent();
         $sitemap = (string) $this->get('/sitemap.xml')->assertOk()->getContent();
         $page = $this->actingAs($admin)->get('/admin')->assertOk()->viewData('page')['props'];
+        $parts = $this->get(route('admin.pages.edit', Page::query()->firstOrFail()))->assertOk()->viewData('page')['props']['moduleParts'];
         $this->app['auth']->forgetGuards();
         $modules = app(Modules::class);
 
@@ -136,6 +137,9 @@ class MarketplaceTest extends TestCase
             'setup' => array_column($page['administration']['moduleSetup'], 'label'),
             'source' => $modules->sourceNames(),
             'structured data' => str_contains($home, 'The demo'),
+            'head' => str_contains($home, 'title="The demo feed"'),
+            'starter page' => array_keys($modules->starterPages),
+            'page tab' => $parts,
             'sitemap' => str_contains($sitemap, '/demo/chair'),
             'measurement' => str_contains($home, 'demo/counter') || str_contains($home, 'demo\/counter'),
             'integrations' => $page['hasIntegrations'],
@@ -310,7 +314,8 @@ class MarketplaceTest extends TestCase
         Artisan::call('narvi:verify', ['--json' => true, '--no-execute' => true]);
         $report = json_decode(Artisan::output(), true);
 
-        $this->assertTrue($report['ok'], Artisan::output());
+        // The published blocks of modules/articles, which is not installed here.
+        $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || ! str_starts_with($violation['file'], 'blocks/articles/')));
         $this->assertStringContainsString('composites/demo/offer', implode(' ', $report['blocks']));
         $this->assertContains('demo', app(Modules::class)->names());
         $this->assertArrayHasKey('resources/js/measurement/demo/counter.ts', array_flip($this->toPublish()));

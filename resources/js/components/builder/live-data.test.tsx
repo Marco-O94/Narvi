@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { BlockType } from '@/components/blocks/tree';
 import { CanvasBlock, CanvasContext } from '@/components/builder/canvas-block';
 import type { CanvasTools } from '@/components/builder/canvas-block';
+import { PageContext } from '@/components/builder/root';
 
 type Answers = {
     onSuccess: (answer: { data: object | null }) => void;
@@ -148,5 +149,34 @@ test('the canvas asks the site what a block with a source shows, once for each q
     expect(container.textContent).toBe('Oak,Ash');
     answer((on) => on.onNetworkError());
     expect(container.textContent).toContain('Visitors do not see it');
+    act(() => root.unmount());
+});
+
+test('it says which page it is on, and asks again when a module saves what it keeps about that page', () => {
+    const root = createRoot(document.createElement('div'));
+
+    for (const parts of ['before', 'before', 'after']) {
+        act(() =>
+            root.render(
+                <PageContext value={{ id: 7, parts }}>
+                    <CanvasContext value={tools}>
+                        <CanvasBlock
+                            block={{
+                                id: 'a',
+                                type: 'demo/products',
+                                version: 1,
+                                props: {},
+                                children: [],
+                            }}
+                        />
+                    </CanvasContext>
+                </PageContext>,
+            ),
+        );
+        act(() => void vi.advanceTimersByTime(300));
+    }
+
+    const question = { type: 'demo/products', props: {}, page: 7 };
+    expect(http.asked).toEqual([question, question]);
     act(() => root.unmount());
 });

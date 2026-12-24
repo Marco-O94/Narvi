@@ -6,11 +6,13 @@ use App\Models\Page;
 use App\Models\Proposal;
 use App\PageWarnings;
 use App\RevisionConflict;
+use App\Rules\LanguageTag;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
 use App\Site;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
@@ -24,6 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_page')]
@@ -55,6 +58,10 @@ class SavePage extends NarviTool
                 ->description('true asks search engines to leave the page out, and takes it out of /sitemap.xml: for a page that only people with the link should find, such as a thank-you page. false for a new page. In an update, leave it out to keep the current value.'),
             'layout' => $schema->string()->enum(Page::LAYOUTS)
                 ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. A new page has "template". In an update, leave it out to keep the current one.'),
+            'language' => $schema->string()->max(35)
+                ->description('The language the page is written in: that of the site, or one of the "languages" of get_site. A new page has that of the site. In an update, leave it out to keep the current one.'),
+            'translation_of' => $schema->string()->nullable()->max(255)
+                ->description('The path of the same page in another language, such as "/about" for "/en/about": the two become versions of each other, with all those already tied to that one. Search engines then show each visitor the right one. A group has one page for each language. Send "language" too. In an update, leave it out to keep the current group, or send null to leave it.'),
             'keep_redirect' => $schema->boolean()->default(false)
                 ->description('For an update that changes the path of a published page: true sends the visitors of the old path to the new one, with a permanent redirect (301). Without it the old path answers 404. "redirect" in the result is the old path, or null when no redirect is made.'),
             'blocks' => $this->blocksSchema($schema)->required(),
@@ -99,6 +106,8 @@ class SavePage extends NarviTool
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
+            'language' => ['sometimes', 'required', new LanguageTag],
+            'translation_of' => ['nullable', 'string', self::NO_NUL],
             'keep_redirect' => ['boolean:strict'],
             'blocks' => ['present'],
             'composites' => [],
@@ -116,6 +125,14 @@ class SavePage extends NarviTool
         // With blocks to install, the Installer checks the page: only it knows them.
         if ($install === [] && $refused === [] && array_key_exists('blocks', $request->all())) {
             array_push($violations, ...$page->blockViolations($request->get('blocks'), $validator));
+        }
+
+        if ($violations !== []) {
+            return $this->refuse($violations);
+        }
+
+        foreach ($page->placeInGroup(Arr::only($request->all(), ['language', 'translation_of'])) as $argument => $message) {
+            $violations[] = new Violation('arguments', "/$argument", 'language', $message, $request->get($argument));
         }
 
         if ($violations !== []) {

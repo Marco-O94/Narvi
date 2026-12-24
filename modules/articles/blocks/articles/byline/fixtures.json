@@ -1,0 +1,93 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "facts": [
+                {
+                    "label": "By",
+                    "text": "Anna Rossi",
+                    "href": "/team/anna",
+                    "detail": "Head gardener"
+                },
+                {
+                    "label": "Published",
+                    "day": "March 1, 2027",
+                    "date": "2027-03-01"
+                },
+                {
+                    "label": "Updated",
+                    "day": "April 12, 2027",
+                    "date": "2027-04-12"
+                },
+                {
+                    "label": "Reviewed by",
+                    "text": "Berta Neri",
+                    "detail": "Agronomist",
+                    "day": "February 27, 2027",
+                    "date": "2027-02-27"
+                }
+            ],
+            "categories": [
+                {
+                    "name": "Garden",
+                    "href": "/articles/category/garden"
+                },
+                {
+                    "name": "Roses",
+                    "href": "/articles/category/roses"
+                }
+            ]
+        }
+    },
+    {
+        "name": "with-picture",
+        "props": {
+            "showPicture": true
+        },
+        "data": {
+            "picture": "/images/anna.jpg",
+            "facts": [
+                {
+                    "label": "By",
+                    "text": "Anna Rossi"
+                }
+            ],
+            "categories": []
+        }
+    },
+    {
+        "name": "only-a-day",
+        "props": {
+            "publishedLabel": "Pubblicato il"
+        },
+        "data": {
+            "facts": [
+                {
+                    "label": "Pubblicato il",
+                    "day": "1 marzo 2027",
+                    "date": "2027-03-01"
+                }
+            ],
+            "categories": []
+        }
+    },
+    {
+        "name": "only-a-category",
+        "props": {
+            "showPicture": false,
+            "authorLabel": "Di",
+            "updatedLabel": "Aggiornato il",
+            "reviewedLabel": "Rivisto da"
+        },
+        "data": {
+            "facts": [],
+            "categories": [
+                {
+                    "name": "Garden",
+                    "href": "/articles/category/garden"
+                }
+            ]
+        }
+    }
+]

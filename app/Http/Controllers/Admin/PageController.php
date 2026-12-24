@@ -9,6 +9,7 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
+use App\Rules\LanguageTag;
 use App\Site;
 use App\SiteFrame;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
 
 class PageController extends Controller
@@ -29,22 +31,28 @@ class PageController extends Controller
      */
     public function index(Request $request): Response
     {
-        return Inertia::render('admin/pages/index', [
-            'pages' => Listing::page(
-                $request,
-                Page::query()->select(['id', 'title', 'path', 'published_at', 'revision', 'updated_at'])->withExists('proposal')->orderBy('path'),
-                ['title', 'path'],
-                fn (Page $page): array => [
-                    'id' => $page->id,
-                    'title' => $page->title,
-                    'path' => $page->path,
-                    'published' => $page->published_at !== null,
-                    'proposed' => (bool) $page->getAttribute('proposal_exists'),
-                    'revision' => $page->revision,
-                    'updatedAt' => $page->updated_at,
-                ],
-            ),
-        ]);
+        $site = Site::current();
+        $list = Listing::page(
+            $request,
+            Page::query()->select(['id', 'title', 'path', 'language', 'translation_group', 'published_at', 'revision', 'updated_at'])->withExists('proposal')->orderBy('path'),
+            ['title', 'path'],
+            fn (Page $page): array => [
+                'id' => $page->id,
+                'title' => $page->title,
+                'path' => $page->path,
+                // A site with one language says nothing of it.
+                'language' => (array) $site->languages === [] ? null : $page->language ?? $site->language,
+                'versions' => $page->group(),
+                'published' => $page->published_at !== null,
+                'proposed' => (bool) $page->getAttribute('proposal_exists'),
+                'revision' => $page->revision,
+                'updatedAt' => $page->updated_at,
+            ],
+        );
+        $versions = Page::versionsOf(array_column($list['data'], 'versions', 'id'), $site);
+        $list['data'] = array_map(fn (array $row): array => [...$row, 'versions' => $versions[$row['id']]], $list['data']);
+
+        return Inertia::render('admin/pages/index', ['pages' => $list]);
     }
 
     /**
@@ -103,6 +111,21 @@ class PageController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Page saved.')]);
 
         return redirect()->route('admin.pages.edit', $page);
+    }
+
+    /**
+     * Start the version of a page in another language, as a draft that holds a copy of what is saved.
+     */
+    public function translate(Request $request, Page $page): RedirectResponse
+    {
+        ['language' => $language] = $request->validate(['language' => ['required', new LanguageTag]]);
+        $copy = $page->translation($language);
+        self::refuse($copy->languageViolations());
+        $copy->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Draft created. Its text is a copy: translate it.')]);
+
+        return redirect()->route('admin.pages.edit', $copy);
     }
 
     public function destroy(RevisionRequest $request, Page $page): RedirectResponse
@@ -229,7 +252,7 @@ class PageController extends Controller
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[$violation->rule === 'path' ? 'path' : 'blocks'.$violation->path][] = $violation->message;
+                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = $violation->message;
 
                 return $errors;
             }, []));
@@ -238,7 +261,9 @@ class PageController extends Controller
 
     private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        $site = Site::current();
+        $modules = app(Modules::class);
+        $main = Site::current();
+        $site = $main->in($page?->language);
 
         return Inertia::render('admin/pages/edit', [
             'page' => $page === null ? null : [
@@ -250,16 +275,24 @@ class PageController extends Controller
                 'share_image' => $page->share_image,
                 'noindex' => $page->noindex,
                 'layout' => $page->layout,
+                'language' => $site->language,
+                'versions' => $page->versions($main),
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
                 'proposed' => $page->proposal()->exists(),
                 'revision' => $page->revision,
             ],
+            // What the modules keep about the page, in the Page tab. Each saves its own part.
+            'moduleParts' => $page === null ? [] : array_map(
+                fn (string $module, array $part): array => ['name' => "$module/{$part['component']}", 'props' => $part['props']($page)],
+                array_keys($modules->pageTabs),
+                $modules->pageTabs,
+            ),
             'history' => $page === null ? [] : Revision::history($page->id),
             'catalogue' => $registry->catalogue(),
             'frame' => $frame->of($site),
             // For the preview of what search engines and shared links show.
-            'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search],
+            'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),
         ]);
     }

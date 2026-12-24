@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Listing;
 use App\Models\Page;
+use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -32,13 +33,14 @@ class ListDeletedPages extends NarviTool
             return $this->refuse($violations);
         }
 
-        $pages = Page::onlyTrashed()->select(['id', 'path', 'title', 'layout', 'published_at', 'revision', 'updated_at', 'deleted_at'])->latest('deleted_at')->latest('id');
+        $site = Site::current();
+        $pages = Page::onlyTrashed()->select(['id', 'path', 'title', 'language', 'layout', 'published_at', 'revision', 'updated_at', 'deleted_at'])->latest('deleted_at')->latest('id');
 
         return Response::structured($this->paginate(
             $request,
             Listing::search($pages, $request->get('search') ?? '', ['path', 'title']),
             'pages',
-            fn (Page $page): array => [...$this->summary($page), 'deleted_at' => $page->deleted_at?->toIso8601String()],
+            fn (Page $page): array => [...$this->summary($page, $site), 'deleted_at' => $page->deleted_at?->toIso8601String()],
         ));
     }
 }

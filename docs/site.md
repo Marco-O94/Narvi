@@ -3,22 +3,23 @@
 What every page of the public site shares. It is stored in the `settings` table, one row per key, and read and written
 through `App\Site`.
 
-| Field                 | Key in `settings`          | Meaning                                                                                                              | Default         |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `name`                | `site.name`                | The name of the site, 255 characters at most                                                                         | `APP_NAME`      |
-| `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                        | null            |
-| `language`            | `site.language`            | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                    | `APP_LOCALE`    |
-| `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null | null            |
-| `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                            | `false`         |
-| `icon`                | `site.icon`                | The [icon](#site-icon) of the site: a square image of the media library, 180 pixels or more on a side, or null       | null            |
-| `google_verification` | `site.google_verification` | The [code](#who-owns-the-site) that proves to Google who owns the site, or null                                      | null            |
-| `bing_verification`   | `site.bing_verification`   | The same for Bing                                                                                                    | null            |
-| `allow_ai_search`     | `site.allow_ai_search`     | Lets the crawlers of AI search read the site: see [AI crawlers](#ai-crawlers)                                        | `true`          |
-| `allow_ai_training`   | `site.allow_ai_training`   | Lets the crawlers that collect text to train AI models read the site                                                 | `true`          |
-| `person_publishes`    | `site.person_publishes`    | Refuses every call of the MCP server that would change what visitors see: see [mcp.md](mcp.md#a-person-publishes)    | `false`         |
-| `header`              | `site.header`              | A list of blocks, shown above the content of every page                                                              | an empty list   |
-| `footer`              | `site.footer`              | A list of blocks, shown below the content of every page                                                              | an empty list   |
-| `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners and spacing                                         | [below](#theme) |
+| Field                 | Key in `settings`          | Meaning                                                                                                                 | Default         |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `name`                | `site.name`                | The name of the site, 255 characters at most                                                                            | `APP_NAME`      |
+| `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                           | null            |
+| `language`            | `site.language`            | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                       | `APP_LOCALE`    |
+| `languages`           | `site.languages`           | The other [languages](#languages) that pages can have, by tag, each with its own `header` and `footer` when it has them | none            |
+| `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null    | null            |
+| `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                               | `false`         |
+| `icon`                | `site.icon`                | The [icon](#site-icon) of the site: a square image of the media library, 180 pixels or more on a side, or null          | null            |
+| `google_verification` | `site.google_verification` | The [code](#who-owns-the-site) that proves to Google who owns the site, or null                                         | null            |
+| `bing_verification`   | `site.bing_verification`   | The same for Bing                                                                                                       | null            |
+| `allow_ai_search`     | `site.allow_ai_search`     | Lets the crawlers of AI search read the site: see [AI crawlers](#ai-crawlers)                                           | `true`          |
+| `allow_ai_training`   | `site.allow_ai_training`   | Lets the crawlers that collect text to train AI models read the site                                                    | `true`          |
+| `person_publishes`    | `site.person_publishes`    | Refuses every call of the MCP server that would change what visitors see: see [mcp.md](mcp.md#a-person-publishes)       | `false`         |
+| `header`              | `site.header`              | A list of blocks, shown above the content of every page, unless its language has its own                                | an empty list   |
+| `footer`              | `site.footer`              | A list of blocks, shown below the content of every page, unless its language has its own                                | an empty list   |
+| `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners and spacing                                            | [below](#theme) |
 
 `site.revision` in the same table counts the changes, from 0: see [Revisions and history](#revisions-and-history).
 
@@ -28,14 +29,36 @@ There is no draft: a change is public at once, on every page.
 
 - The page is the header blocks in `<header>`, the blocks of the page in `<main>`, and the footer blocks in `<footer>`.
   An empty header or footer adds nothing, and a page with the [layout](pages.md#layout) `blank` has only `<main>`.
-- When there is a header, the first link of the page leads to `<main>`. It shows when the keyboard reaches it. Its words are in the language of the site, as those of a [page that does not exist](#addresses-without-a-page).
+- When there is a header, the first link of the page leads to `<main>`. It shows when the keyboard reaches it. Its words are in the language of the page, as those of a [page that does not exist](#addresses-without-a-page).
 - The title is the page's [title for search engines](pages.md#title-for-search-engines), or `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
 - The meta description is the one of the page, or that of the site. With neither, there is no tag.
-- `<html lang>` is the language of the site. The admin panel and the sign-in pages stay in the language of the application.
+- `<html lang>` is the [language](#languages) of the page. The admin panel and the sign-in pages stay in the language of the application.
 - All of this is in the HTML that the server sends, so it needs no JavaScript. The blocks need it, unless [server-side
   rendering](install.md#server-side-rendering) is on.
 - With no published page at `/`, a placeholder with the name of the site says that there is no home page yet. It shows
   neither the header nor the footer, and links to the admin panel only for a signed-in, approved user.
+
+## Languages
+
+`language` is that of the site. `languages` holds the others, for a site that says the same in more than one, and a [page](pages.md#languages) is in one of them or in that of the site.
+
+```json
+{
+    "language": "it",
+    "languages": { "en": { "header": [], "footer": [] }, "de": {} }
+}
+```
+
+- **A header and a footer for each.** A page shows those of its language. A language without a `header` or a `footer` shows that of the site, and an empty list shows none.
+- **What Narvi says itself** follows the language of the page: `<html lang>`, the words of `lang/<language>/site.php`, `inLanguage` in the structured data, `Content-Language` of its Markdown, and the errors of the contact form. `/llms.txt` lists the pages of each language under a title of its own. `og:locale` is there on a site with more than one language, for a tag that names a country, such as `pt-BR`.
+- **The description of the site is in its language**, so a page in another one has a description only when it has its own.
+- **hreflang.** The published versions of a page that search engines may list name all of them, in the head and in `/sitemap.xml`. `x-default`, for a visitor of any other language, is the version in the language of the site, or the oldest one without it.
+- **An address without a page** answers in the language of the public pages that share the longest start of its path: `/en/nothing` in English when a page in English is at `/en` or under it. Otherwise in that of the site. The button of that page leads to the home page of the language, when it is tied to the one at `/` and public.
+- **A language that a page uses cannot be removed**, nor become that of the site: change or delete those pages first. Restoring an old state of the settings keeps the languages that came after it. A page in the trash is not counted: when its language became that of the site, it comes back as one in the language of the site.
+
+An administrator adds them under Identity in `/admin/site`, where each has a link to the builder of its header and of its footer. The builder starts from what the pages of that language show now. An agent uses `languages` of `save_site`.
+
+In code, `Site::current()->in($page->language)` is the site as a page in that language shows it: its `language`, `header` and `footer`. Never save that object. `languageOf('/en/x')` gives the language of a path, `Site::home('en')` the path of the public home page in a language, `allLanguages()` all of them, and `lists()` every header and footer.
 
 ## Search engines and shared links
 
@@ -45,12 +68,13 @@ The text of the pages reaches a reader without JavaScript only with [server-side
 What follows is made by the server, so it works without JavaScript and without server-side rendering. Every address in it
 starts with [`APP_URL`](install.md#environment): when that is wrong, engines are sent to the wrong site.
 
-| Where          | What                                                                                                                                                                                                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change, then the addresses that [modules](modules.md#sitemapmodule-addresses) add. 50000 at most, the pages changed last first                                                                 |
-| `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                                                                                  |
-| the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, address and image. The image is the [JPEG copy](media.md#image-for-shared-links) of that of the page, or of the site, and its alternative text is that of the media library |
-| the head       | [Structured data](#structured-data) in the vocabulary of schema.org                                                                                                                                                                                                         |
+| Where          | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change, then the addresses that [modules](modules.md#sitemapmodule-addresses) add. 50000 at most, the pages changed last first. A page with versions in other [languages](#languages) names them all                                                                                                                                                                                      |
+| `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                                                                                                                                                                                                                                                                             |
+| the head       | The versions in other [languages](#languages), as `hreflang`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, language, address and image. `og:type` is `website` unless a [module](modules.md#headmodule-head) says otherwise. For `?page=2` of a [list in parts](blocks.md#blocks-with-live-data) the address has it too. The image is the [JPEG copy](media.md#image-for-shared-links) of that of the page, or of the site, and its alternative text is that of the media library |
+| the head       | [Structured data](#structured-data) in the vocabulary of schema.org                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 With `discourage_search` on, every page has `noindex`, also as the header `X-Robots-Tag`, and the sitemap is empty.
 `/robots.txt` still lets engines read the pages: one that may not open a page never sees its `noindex`, and can list the address anyway.
@@ -66,10 +90,10 @@ It is a request, not a lock: anyone with the address still sees the site.
 | `WebPage`        | every page                                                 | Title (that of a shared link), description, address, language, the share image | `<address>#webpage`    |
 | `BreadcrumbList` | a page under a public one. The home page is above them all | Titles and addresses, from the home page to this one                           | `<address>#breadcrumb` |
 
-- A parent in the path that is missing, a draft or `noindex` is left out.
+- A parent in the path that is missing, a draft, `noindex` or in another language is left out.
 - A page with `noindex`, a site with `discourage_search` and a page that does not exist have none of it.
 - There is no date: `updated_at` also changes when somebody only moves a block.
-- A [module](modules.md#structureddatamodule-data) adds its own nodes. The [search engines module](modules.md#business-facts) says who runs the site, and the questions and answers of a page.
+- A [module](modules.md#structureddatamodule-data) adds its own nodes. The [search engines module](modules.md#business-facts) says who runs the site, and the questions and answers of a page. The [articles module](modules.md#the-articles-module) says who wrote a page and on which days.
 
 ### AI crawlers
 
@@ -115,7 +139,7 @@ and `=`, 255 at most. A whole tag is refused. Every public page then has the tag
 ## Addresses without a page
 
 A path with no published page answers with the [redirect](pages.md#redirects) left there, if any, or with the status 404 and a page that says so,
-between the header and the footer of the site. Its words are in the language of the site when `lang/<language>/site.php` exists, which today is so for `en` and `it`: `it-CH`
+between the header and the footer of the site. Its words are in the [language](#languages) of the pages near it when `lang/<language>/site.php` exists, which today is so for `en` and `it`: `it-CH`
 uses that of `it`. Otherwise they are in English, and marked as such. Search engines are told to leave it out. When a redirect says that the page is [gone for good](pages.md#redirects), the status is 410 and the words say that the page was removed. A draft gives the same answer as nothing at all.
 
 A 404 of the public site sends the event `App\Events\AddressNotFound`: see [modules.md](modules.md#a-missing-address). The search engines module [lists them](modules.md#missing-addresses).
@@ -232,6 +256,7 @@ A header:
 The header and the footer are built like a page: the same library, drag, writing in place, settings, navigator, undo, keys, widths and preview. What differs follows from what they are:
 
 - **There is no draft.** The button says **Save and publish**: visitors see the change at once, on every page. While something is left to fix it opens Checks and saves nothing, and the server refuses the same.
+- The header and the footer of another [language](#languages) are at `/admin/site/header?language=en`. Their list goes into `languages`, and the rest is the same.
 - A save sends one list and the revision, such as `{"header": [], "revision": 7}` to `PUT /admin/site/header`, and stores it as `save_site` does when it gets only that list. Nothing else changes, and a violation is keyed by the list and the path, such as `header/0/children/0/props/links`.
 - A block outside a section stays there: only [a page](pages.md#blocks-outside-a-section) gets one around it. A block that is clicked in the library with nothing selected goes at the end of the last section, or of the
   `core/stack` that is all this section holds. When the list is empty, or a new block is put or dropped between two sections, it gets a section of its own.
@@ -259,7 +284,9 @@ Redirects are not settings, and have no history.
 ## Not built
 
 - More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
-- More than one language, or a header or footer that differs between pages.
+- A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
+- `hreflang` for the pages of a module, or towards another site, and for the second and later parts of a list.
+- Sending visitors to a language by that of their browser: they get the page at the address they open.
 - Words of the "Page not found" page and of the link to the content in languages other than English and Italian. A file in `lang/` adds one.
 - An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
 - Verification codes of other services than Google and Bing.

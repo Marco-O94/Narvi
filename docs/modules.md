@@ -221,21 +221,58 @@ $modules->structuredData('shop', fn (Page $page, Site $site): array => [
 
 A page that the module shows itself passes its nodes [with the page](#a-public-page-of-the-module).
 
+### `head($module, $head)`
+
+What a public page says of itself in its head, beside the [tags of the core](site.md#search-engines-and-shared-links):
+
+```php
+$modules->head('shop', fn (Page $page, Site $site): array => [
+    'properties' => ['og:type' => 'product'],
+    'feeds' => ['/shop/feed.xml' => "New at $site->name"],
+]);
+```
+
+- `properties` are texts by name: `og:type`, which takes the place of `website`, and those of another vocabulary, such as `article:published_time`. The other `og:` names are of the core, and are refused.
+- `feeds` are the names of RSS feeds by path, for the programs that follow them.
+- Give text, never HTML: the core writes the tags. Both can be left out. It runs on every view, also for the pages of modules. When it throws, the log says so and the page is shown without it.
+
+### `starterPage($module, $path, $title, $file)`
+
+A draft that [`narvi:starter`](install.md#narvistarter) adds while the module is on. The file holds its blocks as JSON, as those in `resources/starter/`. For another language the links that start with `/` get its path in front.
+
 ### `source($module, $name, $answer)`
 
 Answers the blocks whose `block.json` names `<module>/<name>` as the [source of their data](blocks.md#blocks-with-live-data):
 
 ```php
-$modules->source('shop', 'products', fn (stdClass $props): array => [
+$modules->source('shop', 'products', fn (stdClass $props, string $language): array => [
     'products' => Product::query()->where('category', $props->category)->latest()->limit(12)->get()
         ->map(fn (Product $product): array => ['name' => $product->name, 'image' => $product->image->src()])->all(),
 ]);
 ```
 
 - `$props` has passed the schema of the block. An optional prop may be missing: use the `default` yourself.
-- The answer is what `json_encode()` turns into the object of `data.schema`. One that does not match is not shown.
+- `$language` is that of the page around the block, such as `en`: see [the language of a page](#the-language-of-a-page). Leave the argument out when the answer is the same in all.
+- A third argument is the page that shows the block, for what depends on it: `fn (stdClass $props, string $language, ?Page $page)`. It is `null` in the builder for the header, the footer and a page that was never saved, and its `exists` is `false` for a [page of a module](#a-public-page-of-the-module). Never change it.
+- The answer is what `json_encode()` turns into the object of `data.schema`. One that does not match is not shown. Answer `null` when there is nothing to show: visitors get the page without the block, and nothing is logged.
 - It runs on every view, once for each block that asks. Keep it to a query on an index, and never call another site from it.
 - Only what every visitor may see, or what belongs to the visitor of this request. `request()` gives the address, such as for a filter in its query.
+
+### `pageTab($module, $component, $props)`
+
+A part of the **Page** tab of the builder, for what the module stores about a page:
+
+```php
+$modules->pageTab('articles', 'article', ArticleController::props(...)); // fn (Page $page): array
+```
+
+- The component is `builder/article.tsx` in the directory of [`pages()`](#pagesmodule-directory), once [published](#publishing). It gets the props of the closure, and `onDirty`: call it with `true` while something is not saved, and the builder asks before it is left. Its type is `ModulePartProps` of
+  `@/components/builder/module-parts`.
+- **It saves on its own**, with a route of the module, and not with the page: the page, its revision and its history stay as they are. Keep a revision of your own row, and check it with `App\RevisionConflict`.
+- Put `data-save` on its form: Ctrl or Cmd with S inside a dialog then presses the button that submits it. In a dialog without it the keys do nothing, and never save the page.
+- It stays in place while another tab is open, so nothing typed is lost. The panel is 320 pixels wide: open a longer form with `DetailSheet`.
+- A new page has no part until it is saved. The closure runs each time the builder opens.
+- One for each module.
 
 ### `sitemap($module, $addresses)`
 
@@ -374,7 +411,7 @@ Route::middleware('web')->get('/shop/{slug}', function (Request $request, string
 });
 ```
 
-- The page is an `App\Models\Page` that is **not saved**. It takes `path`, `title`, `seo_title`, `description`, `share_image`, `noindex`, `layout` and `blocks`, a list of blocks as a page stores them.
+- The page is an `App\Models\Page` that is **not saved**. It takes `path`, `title`, `seo_title`, `description`, `share_image`, `noindex`, `layout`, `language` and `blocks`, a list of blocks as a page stores them.
 - Without a component the blocks are the content, and the module needs no build for it.
 - A component is an Inertia page in the directory `site/` of [`pages()`](#pagesmodule-directory): `resources/js/pages/site/product.tsx` is `modules/shop/site/product`. It returns only the content, without header and footer, and has one `<h1>`. It gets its props and also
   `blocks`, which `<Blocks blocks={blocks} />` of `@/blocks/frame` shows. Its own props cannot take the name of one that every public page has, such as `title`, `header` or `images`.
@@ -384,6 +421,21 @@ Route::middleware('web')->get('/shop/{slug}', function (Request $request, string
 - For an address where the module has nothing, call the controller `App\Http\Controllers\Site\PageController`, as above: it follows a [redirect](pages.md#redirects) or answers 404 as for any other.
 - A closure of [`structuredData()`](#structureddatamodule-data) runs for these pages too, with a page whose `exists` is `false`.
 - Add the address to the [sitemap](#sitemapmodule-addresses) yourself.
+
+### The language of a page
+
+A site can have [more than one](site.md#languages). Where a module meets it:
+
+| Where                                                           | The language                                                                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| The closure of [`source()`](#sourcemodule-name-answer)          | Its second argument                                                                                                                         |
+| The closure of [`structuredData()`](#structureddatamodule-data) | `$site->language`: the site it gets is in the language of the page                                                                          |
+| A [public page](#a-public-page-of-the-module) of the module     | `language` of the `Page` it gives. Without one it is that of the public pages around its path, so `/en/shop/chair` is in English like `/en` |
+| Any path, such as that of a route                               | `Site::current()->languageOf($path)`                                                                                                        |
+| A page of the site                                              | `$page->language ?? Site::current()->language`. The column is null for the language of the site                                             |
+| All those of the site                                           | `Site::current()->allLanguages()`, that of the site first                                                                                   |
+
+A form request of a module takes the messages for `required`, `email` and `max` from `app(PublicPage::class)->formMessages()`, in the language of the page that the visitor sent it from, and `too_many` for a limit. Other words of a module are props of its blocks, written on each page.
 
 ### A missing address
 
@@ -437,7 +489,7 @@ never deleted for you.
 
 `php artisan narvi:modules` lists the modules, whether each is on, and what it adds, or would add. With `--json` it prints
 `{ "ok", "modules", "problems" }`, and each module has `name`, `package`, `version`, `title`, `on`, `switchable` (false for one that is always on), `blocks`, `pages`, `tools`, `navigation`,
-`summaries`, `setup_steps`, `account_policy`, `structured_data`, `sources`, `sitemap`, `measurement` and `integrations`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
+`summaries`, `setup_steps`, `account_policy`, `structured_data`, `head`, `starter_pages`, `sources`, `page_tab`, `sitemap`, `measurement` and `integrations`. It exits with 1 when there is a problem: copies that are missing or old, a tool that does not extend `NarviTool`, the schema of an adapter that is not valid, a
 module that adds nothing, or a name that no package or more than one declares.
 
 ## Adding and removing one
@@ -474,7 +526,7 @@ every approved user.
 
 - While the module is off the suspected spam is not deleted. The day after it is turned back on, what is older than 30 days is.
 - No email is sent when a message arrives.
-- The error messages are in the language of the application, `APP_LOCALE`, and not of the site.
+- The error messages are in the [language of the page](#the-language-of-a-page) with the form, when `lang/<language>/site.php` exists, and otherwise in English.
 - [Behind a proxy](install.md#behind-a-proxy) that is not in `TRUSTED_PROXIES`, all the visitors share one address, and the limit.
 
 ## The search engines module
@@ -498,9 +550,10 @@ every approved user.
 | `about`       | The facts name no published page about who runs the site                                                             | question |
 | `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number | question |
 | `review`      | The day to check a page again has come                                                                               | question |
+| `author`      | An article names no author. From [the articles module](#the-articles-module), while it is on                         | question |
 | `module`      | The rules of another module failed, and are not in the list                                                          |          |
 
-A question may be right as it is. A page with `noindex` is not asked for a description, a title or a link to it. Only `core/heading`, `core/styled-text` and `core/card` count as headings.
+A question may be right as it is. A page with `noindex` is not asked for a description, a title or a link to it. `core/heading`, `core/styled-text` and `core/card` count as headings, and so does a primitive block of a module or of the site with a prop named `level`, which is that of the title it writes.
 
 Another module adds its own rules when it listens to the event `Narvi\Seo\Auditing`. Without this module the event is never sent, so the listener needs nothing else:
 
@@ -511,6 +564,10 @@ Event::listen('Narvi\Seo\Auditing', function (object $audit): void {
     // The types of the blocks that visitors see, composites expanded. So modules/contact says that there is a form to write with.
     if (isset($audit->types['shop/question'])) {
         $audit->canWrite();
+    }
+    // The links to what is not a page, by path. Only the module knows that nothing is at one of its addresses.
+    if (isset($audit->elsewhere['/shop/deleted'])) {
+        $audit->leadsNowhere('/shop/deleted');
     }
     $audit->add(new Violation("page $page->path", '', 'author', 'Who wrote this article?'), $page->id, isQuestion: true);
 });
@@ -570,6 +627,49 @@ Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-an
 - Only a change of the page counts, not one of the header, the footer or the theme.
 - After an error the panel says why, and it tries again after an hour. Nothing is lost.
 
+## The articles module
+
+`modules/articles` starts off. **An article is a page with one more row**, in the table `articles`: its text, path, history, trash, languages and tools are those of any page. Its [blocks](#what-visitors-see) show the fields to visitors.
+
+| Field                        | What it is                                                                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `author_id`                  | Who wrote it. An article without one is saved, and the SEO check asks                                                                                                                                                      |
+| `published_on`               | The day it was first published. Left empty, it is the day the page becomes public, written once: hiding the page and showing it again does not make it look new. Also when the page became public while the module was off |
+| `updated_on`                 | The last day on which what it says changed. **Only somebody who says so changes it**: no save of the page does. `updated_at` is for the machine                                                                            |
+| `reviewer_id`, `reviewed_on` | Another author who checked it, and the day. One needs the other                                                                                                                                                            |
+| `sources`                    | Titles and addresses, up to 50, in the order in which visitors read them                                                                                                                                                   |
+| categories                   | Up to 20                                                                                                                                                                                                                   |
+
+A day that has not come is refused, and so is an update before the publication. The days are in UTC when Narvi fills them in.
+
+**Authors** (`/admin/articles/authors`) have a name, a role, a text on what they know, qualifications, subjects, a picture of the library, public profiles and the page of the site about them, stored by its id. One is a real person, or an organization for texts that nobody signs. **An author is not a user of the panel**, and
+nothing makes one from an account. One that an article names cannot be deleted. **Article categories** (`/admin/articles/categories`) have a name and a `slug`, which stays when the name changes. Every approved user changes all of this, as the pages.
+
+In the builder the fields are in the **Page** tab, under **Article**, and are saved apart from the page: at once, also on a public page. **Not an article** deletes the fields and leaves the page.
+
+- The revision is that of the article, and is 0 for a page that is not one. The first one of an article is a large number that comes from the clock, so what was read before **Not an article** never fits the article that is made after it. A change of the fields adds nothing to the history of the page, and restoring an old state of the page leaves them.
+- A translation that starts from an article, in the panel or with `translation_of`, is an article too, with the same author, sources and categories. Its days are its own, and nobody has reviewed it.
+- Where [a person publishes](mcp.md#a-person-publishes), an agent changes neither the fields of a public page, nor an author or a category that a public article names, nor an author whose page is public or becomes a public one.
+- In the code: `Article::public()` gives those whose page visitors can open, and `Article::write()`, `Author::write()` with `saveAt()`, and `Category::saveAt()` are the only ways to write. A block that shows an author or a category anywhere else must count in their `isPublic()`.
+
+### What visitors see
+
+| Block              | What it shows                                                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `articles/byline`  | On an article: the author, the days, who reviewed it, and its categories, each with a link                                                                                           |
+| `articles/sources` | On an article: its sources. One without `https://` is a text with its address, not a link                                                                                            |
+| `articles/author`  | On the page about an author, or on a translation of it: that person. On a page that several authors name: all of them. On any other article: who wrote it                            |
+| `articles/list`    | The public articles in the language of the page, by category, number and order. It never lists the page it is on. With `paging` each part has an address, such as `/articles?page=2` |
+
+- The SEO check counts the links that these blocks and the pages of the categories show, also those in the header and the footer, and reports a link to a category without public articles.
+- They have [live data](blocks.md#blocks-with-live-data): the page stores what to ask for. So a list changes when an article is published, and moving a block changes no day. An empty field shows nothing, and a block with nothing to show is left out.
+- The words of the blocks, such as "Published", are props with an English default. The days are written in the language of the page.
+- **Search engines are told only what a block of the page shows**, from the same row: the author and the days with `articles/byline`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
+  about one author is then a `ProfilePage`. An article without these blocks is still an `Article`, with its title. Its `og:type` is `article`.
+- **Each category has a page** at `/articles/category/<slug>`, and at `/en/articles/category/<slug>` for another language of the site, while a public article in that language is in it. It is in the sitemap, and as Markdown with `.md` at the end. It hides a page of the site at the same address. It has `noindex` when all its articles have it.
+- **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
+- Nothing is at `/articles` until you make a page there: `narvi:starter` adds a draft with a list and a link to the feed.
+
 ## Planned: e-commerce
 
 Not built. It will be a module, and nothing of it will be in the core:
@@ -587,9 +687,11 @@ Not built. It will be a module, and nothing of it will be in the core:
 
 ## Not built
 
-- In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, a tool that sets the day to check a page, and the rule `author`, which waits for a module with articles.
+- `hreflang` for the public pages of a module: each says its language, and not where the other versions are.
+- In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
+- In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a list of the articles in the panel, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
-- A module of the core that uses `source`, `sitemap`, `measurement` or a public page: `tests/fixtures/modules/demo/` proves them.
+- A module of this repository that uses `measurement`: `tests/fixtures/modules/demo/` proves it.
 - Modules from elsewhere in the Marketplace: it lists only those that come with the code of the site.
 - Turning a module on refuses nothing: neither a page at a path that the module takes, nor another module that replaces the account policy, is looked for.
 - Signing in to a service to connect it (OAuth): an integration has settings and secrets that a person types.
@@ -597,4 +699,3 @@ Not built. It will be a module, and nothing of it will be in the core:
 - Asking visitors for consent, so no script for statistics or marketing is downloaded.
 - A redirect to an address of a module: a redirect leads only to a page.
 - An image that only a module uses is not counted as used in the media library, so it can be deleted there.
-- Structured data and shared links of a module page with another `og:type` than `website`.

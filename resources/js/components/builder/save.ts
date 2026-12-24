@@ -12,12 +12,22 @@ export type StoredPage = {
     published: boolean;
     /** An agent left a version of it for a person to accept. */
     proposed?: boolean;
+    /** That of the page, and its versions in the others, on a site with more than one. */
+    language?: string;
+    versions?: {
+        id: number;
+        path: string;
+        language: string;
+        published: boolean;
+    }[];
     revision: number;
 };
 
 /** The header or the footer of the site. It is public as soon as it is saved, and it shares its revision with the other settings. */
 export type SitePart = {
     name: 'header' | 'footer';
+    /** Null for the one of the site, which the languages without their own show too. */
+    language?: string | null;
     blocks: BlockInstance[];
     revision: number;
 };
@@ -93,13 +103,21 @@ export function useSave({
                 ? { [part.name]: doc.blocks, revision }
                 : {
                       ...doc,
+                      // The one that is there may have moved since.
+                      translation_of:
+                          doc.translation_of ===
+                          (page?.versions?.[0]?.path ?? '')
+                              ? undefined
+                              : doc.translation_of,
                       keep_redirect: moves && keepRedirect,
                       revision,
                   },
         );
         saving.submit(
             part
-                ? SiteController.updatePart(part.name)
+                ? SiteController.updatePart(part.name, {
+                      query: { language: part.language ?? undefined },
+                  })
                 : page
                   ? PageController.update(page.id)
                   : PageController.store(),

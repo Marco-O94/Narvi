@@ -70,6 +70,10 @@ test('a conflict in the list says that the same action works now', () => {
                                 title: 'About',
                                 path: '/about',
                                 published: false,
+                                language: 'it',
+                                versions: [
+                                    { id: 2, language: 'en', published: false },
+                                ],
                                 revision: 2,
                                 updatedAt: '2026-12-22T00:00:00Z',
                             },
@@ -81,6 +85,7 @@ test('a conflict in the list says that the same action works now', () => {
     );
 
     expect(container.querySelector('[role=alert]')).toBeNull();
+    expect(container.textContent).toContain('Italian, also in English (draft)');
     act(() =>
         [...container.querySelectorAll('button')]
             .find(({ textContent }) => textContent === 'Publish')!

@@ -8,6 +8,15 @@ export type Root = 'page' | 'header' | 'footer';
 
 export const RootContext = createContext<Root>('page');
 
+/** The language of what is built, when it is not one that the site has alone. */
+export const LanguageContext = createContext<string | undefined>(undefined);
+
+/**
+ * The page that is built, for the blocks that show what the site knows about it. `parts` is what the modules keep about it, as text:
+ * it changes when one of them saves.
+ */
+export const PageContext = createContext<{ id?: number; parts?: string }>({});
+
 export const useRoot = () => useContext(RootContext);
 
 /** Where a block without a parent is. */

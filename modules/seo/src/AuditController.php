@@ -30,7 +30,7 @@ class AuditController extends Controller
                         $finding['page_id'] !== null => route('admin.pages.edit', $finding['page_id'], absolute: false),
                         ! $isAdministrator => null,
                         $finding['file'] === 'site' => route('seo.business.edit', absolute: false),
-                        in_array($finding['file'], ['header', 'footer'], true) => route('admin.site.part.edit', $finding['file'], absolute: false),
+                        preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false),
                         default => null,
                     },
                 ])->toArray(), ['data', 'links', 'from', 'to', 'total']),

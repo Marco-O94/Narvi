@@ -55,6 +55,8 @@ class SaveSite extends NarviTool implements Administration
                 ->description('The blocks above the content of every page, usually one core/section with a core/nav. An empty list removes the header.'),
             'footer' => $this->blocksSchema($schema)
                 ->description('The blocks below the content of every page. An empty list removes the footer.'),
+            'languages' => $schema->object()
+                ->description('The other languages that pages can have, besides "language", by tag. Only those you send change: {"en": {}} adds English, {"en": {"header": [...], "footer": [...]}} gives its pages a header and a footer of their own, null in place of one goes back to that of the site, and {"en": null} removes the language, which is refused while a page is in it.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
     }
@@ -69,6 +71,7 @@ class SaveSite extends NarviTool implements Administration
             ...array_map(fn (array $rules): array => ['sometimes', ...$rules], Arr::except(Site::rules(), 'person_publishes')),
             'header' => [],
             'footer' => [],
+            'languages' => [],
             'dry_run' => ['boolean:strict'],
         ]);
 
@@ -76,7 +79,13 @@ class SaveSite extends NarviTool implements Administration
         unset($values['revision'], $values['dry_run']);
 
         if ($values === []) {
-            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, icon, google_verification, bing_verification, allow_ai_search, allow_ai_training, header and footer.');
+            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, icon, google_verification, bing_verification, allow_ai_search, allow_ai_training, header, footer and languages.');
+        }
+
+        $site = Site::current();
+
+        if (array_key_exists('languages', $values)) {
+            $values['languages'] = $site->withLanguages($values['languages']);
         }
 
         array_push($violations, ...Site::violations($values, $validator));
@@ -85,7 +94,6 @@ class SaveSite extends NarviTool implements Administration
             return $this->refuse($violations);
         }
 
-        $site = Site::current();
         RevisionConflict::check('site', $request->get('revision'), $site->revision);
 
         $dryRun = $request->get('dry_run', false);

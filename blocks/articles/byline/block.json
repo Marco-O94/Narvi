@@ -1,0 +1,130 @@
+{
+    "contract": 1,
+    "type": "articles/byline",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Byline",
+    "description": "Who wrote the article of this page, when it was published and when its content changed, who reviewed it and its categories. It shows what the fields of the article say and stores none of it. Put one below the title of each article: search engines are told an author and a day only when this block shows them.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "showPicture": {
+                "type": "boolean",
+                "default": true,
+                "description": "Show the picture of the author, when they have one."
+            },
+            "authorLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "By",
+                "description": "The word before the author. Write it in the language of the page."
+            },
+            "publishedLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Published",
+                "description": "The word before the day of publication. Write it in the language of the page."
+            },
+            "updatedLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Updated",
+                "description": "The word before the last day on which the content changed. It shows only when somebody said that day. Write it in the language of the page."
+            },
+            "reviewedLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Reviewed by",
+                "description": "The words before who reviewed the article. Write it in the language of the page."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/byline",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "facts",
+                "categories"
+            ],
+            "properties": {
+                "picture": {
+                    "type": "string",
+                    "format": "image",
+                    "description": "The picture of the author."
+                },
+                "facts": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "label"
+                        ],
+                        "properties": {
+                            "label": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "text": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "detail": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "day": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "date": {
+                                "type": "string",
+                                "format": "date"
+                            }
+                        }
+                    },
+                    "role": "list",
+                    "description": "Each one with its label: the author, the two days and the reviewer. Only those that somebody filled in."
+                },
+                "categories": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "href"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            }
+                        }
+                    },
+                    "role": "list",
+                    "description": "Each leads to its articles."
+                }
+            }
+        }
+    }
+}

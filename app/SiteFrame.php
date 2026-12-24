@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\Page;
 use Illuminate\Support\Facades\Log;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
@@ -16,13 +17,15 @@ final readonly class SiteFrame
     public function __construct(private PageValidator $validator, private LiveData $liveData, private Modules $modules) {}
 
     /**
+     * @param  Site  $site  in the language of the page: see Site::in()
+     * @param  Page|null  $page  the one that they are around, for the blocks with a source
      * @return array{header: list<stdClass>, footer: list<stdClass>} with composites expanded
      */
-    public function of(Site $site): array
+    public function of(Site $site, ?Page $page = null): array
     {
         return [
-            'header' => $this->liveData->expand($this->validBlocks('header', $site->header)),
-            'footer' => $this->liveData->expand($this->validBlocks('footer', $site->footer)),
+            'header' => $this->liveData->expand($this->validBlocks('header', $site->header), $site->language, $page),
+            'footer' => $this->liveData->expand($this->validBlocks('footer', $site->footer), $site->language, $page),
         ];
     }
 

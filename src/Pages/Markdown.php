@@ -37,7 +37,8 @@ final readonly class Markdown
         $parts = [];
 
         foreach ($blocks as $block) {
-            if (($definition = $this->registry->blocks[$block->type] ?? null) === null) {
+            // Nor what visitors do not see: a source that answered nothing.
+            if (($definition = $this->registry->blocks[$block->type] ?? null) === null || ($definition->data !== null && property_exists($block, 'data') && $block->data === null)) {
                 continue;
             }
 

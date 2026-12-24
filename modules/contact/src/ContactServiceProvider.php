@@ -2,6 +2,7 @@
 
 namespace Narvi\Contact;
 
+use App\PublicPage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class ContactServiceProvider extends ServiceProvider
 
         // A form can show the error of a field, and not a page with the status 429.
         RateLimiter::for('contact', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip())->response(
-            fn () => throw ValidationException::withMessages(['message' => 'Too many messages were sent. Wait a minute, then try again.'])->status(429),
+            fn () => throw ValidationException::withMessages(['message' => app(PublicPage::class)->formMessages()['too_many']])->status(429),
         ));
 
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('model:prune', ['--model' => [Message::class]])->daily());

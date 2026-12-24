@@ -65,8 +65,7 @@ class AppServiceProvider extends ServiceProvider
             shipped: base_path('blocks'),
             installed: storage_path('app/blocks'),
             stored: function (): iterable {
-                yield 'header' => Site::current()->header;
-                yield 'footer' => Site::current()->footer;
+                yield from Site::current()->lists();
 
                 // shortcut: replacing a block checks every page, about 1 ms each. Search for those that use it when a site
                 // has tens of thousands.

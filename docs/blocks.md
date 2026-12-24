@@ -126,6 +126,7 @@ A page is also there [as Markdown](site.md#pages-as-markdown), and PHP writes it
 - A text keeps its markers when its `format` is `inline`. In any other a star is a star.
 - The roles in `data.schema` say it for the [answer of a source](#blocks-with-live-data). The props of such a block are the question, and are written only when they have a role.
 - A composite needs none: it is written as the blocks it is made of.
+- An integer prop named `level` of a block that writes a title is the level of that title, with or without a role: the checks of a page read it.
 - The children come after the props.
 
 ## fixtures.json
@@ -180,7 +181,8 @@ the function that answers and describes the answer:
 - `source` is `<module>/<name>`, which the module adds with [`source()`](modules.md#sourcemodule-name-answer). `schema` is in the subset of `props`, and its `type` is `object`.
 - Each fixture needs `data`: what the source could answer to its props. Give one with an empty list too. The catalogue and `narvi:verify` show the block with it, and never ask the source.
 - When the source fails, is not registered or answers something else, visitors get the page without the block, and without a section that holds nothing else, and the log says why, at most once an hour. While the module of the source is off the log says nothing.
-  An empty list is an answer: the component decides what to show.
+  An empty list is an answer: the component decides what to show. A source that answers `null` has nothing to show there: the same happens, and nothing is logged.
+- A list in parts answers the number of the part as `page`, and takes it from `?page=2`. Search engines then get that address as the canonical one of the page. One such list for each page.
 - An image of the answer with `"format": "image"` is shown with [`BlockImage`](#showing-an-image), which knows its smaller copies.
 - The builder asks the source as the page does, for who edits it, with the props as they are stored: where one is not valid yet, it says that visitors do not see the block. `list_blocks` names the source and `get_block` gives `data` in full.
 - A composite cannot have `data`. It can hold a primitive that has it and bind its props, so a new look around live data needs no code, and no new

@@ -15,6 +15,13 @@ final class Auditing
     /** @var array<string, true> the paths that somebody links to */
     public private(set) array $linked = [];
 
+    /**
+     * The links to an address of the site where there is something else than a page, such as the login or what a module shows, by path.
+     *
+     * @var array<string, list<array{broken: Violation, page_id: int|null}>>
+     */
+    public private(set) array $elsewhere = [];
+
     /** @var array<string, true> the types of the blocks that visitors see somewhere, composites expanded, such as "contact/form" */
     public private(set) array $types = [];
 
@@ -37,6 +44,28 @@ final class Auditing
     public function linked(string $path): void
     {
         $this->linked[$path] = true;
+    }
+
+    /**
+     * @param  Violation  $broken  what to report when nothing is there after all
+     * @param  int|null  $pageId  the page with the link, null for the header and the footer
+     */
+    public function leadsElsewhere(string $path, Violation $broken, ?int $pageId): void
+    {
+        $this->elsewhere[$path][] = ['broken' => $broken, 'page_id' => $pageId];
+    }
+
+    /**
+     * Say that nothing is at one of the paths of $elsewhere, such as the page of something that was deleted. Only the module of an address
+     * knows.
+     */
+    public function leadsNowhere(string $path): void
+    {
+        foreach ($this->elsewhere[$path] ?? [] as ['broken' => $broken, 'page_id' => $pageId]) {
+            $this->add($broken, $pageId);
+        }
+
+        unset($this->elsewhere[$path]);
     }
 
     /**

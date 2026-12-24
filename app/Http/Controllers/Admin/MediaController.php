@@ -186,8 +186,8 @@ class MediaController extends Controller
             $usages[] = "The proposed version of \"$page->title\" ($page->path) uses this image.";
         }
 
-        foreach (Site::BLOCKS as $list) {
-            if ($isUsed($site->{$list})) {
+        foreach ($site->lists() as $list => $blocks) {
+            if ($isUsed($blocks)) {
                 $usages[] = "The $list of the site uses this image.";
             }
         }

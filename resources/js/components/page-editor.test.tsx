@@ -16,6 +16,7 @@ vi.stubGlobal(
 
 const sent = vi.fn();
 const visited = vi.fn();
+const went = vi.fn();
 const state = vi.hoisted(() => ({
     processing: false,
     flash: {} as { revision?: number },
@@ -27,7 +28,10 @@ vi.mock('@inertiajs/react', () => ({
     Form: () => null,
     Link: () => null,
     usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
-    router: { on: () => () => {} },
+    router: {
+        on: () => () => {},
+        visit: (...visit: unknown[]) => went(...visit),
+    },
     useHttp: () => ({
         submit: () => Promise.resolve(),
         transform: () => {},
@@ -71,6 +75,7 @@ vi.mock('@/actions/App/Http/Controllers/Admin/PageController', () => ({
     default: {
         update: () => 'update',
         store: () => 'store',
+        translate: (id: number) => `translate ${id}`,
         publish: () => 'publish',
         unpublish: { form: () => ({}) },
     },
@@ -83,7 +88,13 @@ afterEach(() => {
     state.props = {};
 });
 
-function open(published: boolean, isNew = false) {
+/** The page is in Italian, with a version in English. */
+const translated = {
+    language: 'it',
+    versions: [{ id: 2, path: '/en/about', language: 'en', published: false }],
+};
+
+function open(published: boolean, isNew = false, languages = ['it']) {
     const container = document.createElement('div');
     act(() =>
         createRoot(container).render(
@@ -103,6 +114,7 @@ function open(published: boolean, isNew = false) {
                               blocks: [],
                               published,
                               revision: 3,
+                              ...(languages.length > 1 && translated),
                           }
                 }
                 history={[]}
@@ -114,6 +126,7 @@ function open(published: boolean, isNew = false) {
                     description: 'Tables made to last.',
                     share_image: null,
                     discourage_search: false,
+                    languages,
                 }}
                 canEditSite
             />,
@@ -273,4 +286,30 @@ test('the preview shows the title that the public site gives to search engines a
     write('seo-title', 'Who makes our tables');
     expect(titles()).toEqual(['Who makes our tables', 'Who makes our tables']);
     expect(container.textContent).toContain('this one has 20.');
+});
+
+test('a site with one language says nothing of it, and one with more shows the versions of the page', () => {
+    const one = open(false);
+    expect(one.container.querySelector('#language')).toBeNull();
+    expect(JSON.parse(JSON.stringify(one.save()))).not.toHaveProperty(
+        'language',
+    );
+
+    const { container, button, write, save } = open(false, false, [
+        'it',
+        'en',
+        'de',
+    ]);
+    expect(container.textContent).toContain('English, draft');
+    act(() => button('Translate into German').click());
+    expect(went).toHaveBeenCalledWith(
+        'translate 1',
+        expect.objectContaining({ data: { language: 'de' } }),
+    );
+
+    // The version may have moved since: only a change of the group is sent.
+    expect(save()).toMatchObject({ language: 'it', translation_of: undefined });
+    write('translation-of', '');
+    expect(button('Translate into German').ariaDisabled).toBe('true');
+    expect(save()).toMatchObject({ language: 'it', translation_of: '' });
 });

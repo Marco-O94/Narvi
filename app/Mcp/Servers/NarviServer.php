@@ -89,6 +89,8 @@ use Throwable;
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
 
+    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. Each language can have its own header and footer.
+
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
     The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
@@ -255,7 +257,7 @@ class NarviServer extends Server
     {
         $arguments = json_decode($this->rawMessage)->params->arguments ?? null;
 
-        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'settings'] as $name) {
+        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'languages', 'settings'] as $name) {
             if (isset($arguments->{$name})) {
                 $request->params['arguments'][$name] = $arguments->{$name};
             }
@@ -451,7 +453,7 @@ class NarviServer extends Server
             'integration' => $arguments['integration'] ?? null,
             // Only the names that exist: a refused call can hold any other.
             'settings' => match (true) {
-                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS], array_keys((array) $arguments))),
+                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS, 'languages'], array_keys((array) $arguments))),
                 $tool instanceof SaveTheme => 'theme',
                 default => null,
             },

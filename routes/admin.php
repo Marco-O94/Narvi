@@ -24,6 +24,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::resource('pages', PageController::class)->except('show');
         Route::put('pages/{page}/publication', [PageController::class, 'publish'])->name('pages.publish');
         Route::delete('pages/{page}/publication', [PageController::class, 'unpublish'])->name('pages.unpublish');
+        Route::post('pages/{page}/translations', [PageController::class, 'translate'])->name('pages.translate');
         Route::get('pages/{page}/proposal', [ProposalController::class, 'show'])->name('pages.proposal.show');
         Route::get('pages/{page}/proposal/preview', [ProposalController::class, 'preview'])->name('pages.proposal.preview');
         // Up to 18 digits: a longer id does not fit the column.

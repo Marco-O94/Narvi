@@ -58,8 +58,17 @@ final class Modules
     /** @var array<string, Closure(Page, Site): list<array<string, mixed>>> by module */
     public private(set) array $structuredData = [];
 
-    /** @var array<string, array<string, Closure(stdClass): mixed>> by module and name */
+    /** @var array<string, Closure(Page, Site): array{properties?: array<string, string>, feeds?: array<string, string>}> by module */
+    public private(set) array $head = [];
+
+    /** @var array<string, array<string, array{title: string, file: string}>> by module and path */
+    public private(set) array $starterPages = [];
+
+    /** @var array<string, array<string, Closure(stdClass, string, Page|null): mixed>> by module and name */
     public private(set) array $sources = [];
+
+    /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>}> by module */
+    public private(set) array $pageTabs = [];
 
     /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null}>> by module */
     public private(set) array $sitemap = [];
@@ -207,7 +216,7 @@ final class Modules
     /**
      * Add structured data to the public pages that search engines may list. The core encodes it: a module gives arrays, never HTML.
      *
-     * @param  Closure(Page, Site): list<array<string, mixed>>  $data  nodes of schema.org, each with its "@type"
+     * @param  Closure(Page, Site): list<array<string, mixed>>  $data  nodes of schema.org, each with its "@type". The site is in the language of the page
      */
     public function structuredData(string $module, Closure $data): void
     {
@@ -216,14 +225,51 @@ final class Modules
     }
 
     /**
+     * Add to the head of the public pages. The core writes the tags: a module gives texts, never HTML.
+     *
+     * @param  Closure(Page, Site): array{properties?: array<string, string>, feeds?: array<string, string>}  $head  "properties" by name: "og:type" and those of the type, such as "article:published_time".
+     *                                                                                                               "feeds" are the names of RSS feeds by path. The site is in the language of the page
+     */
+    public function head(string $module, Closure $head): void
+    {
+        $this->refuseUnless(! isset($this->head[$this->name($module)]), $module, 'to the head of the pages');
+        $this->head[$module] = $head;
+    }
+
+    /**
+     * Add a draft to what narvi:starter creates.
+     *
+     * @param  string  $file  a JSON file with the blocks of the page
+     */
+    public function starterPage(string $module, string $path, string $title, string $file): void
+    {
+        $this->refuseUnless(! isset($this->starterPages[$this->name($module)][$path]), $module, "the starter page $path");
+        $this->starterPages[$module][$path] = ['title' => $title, 'file' => $file];
+    }
+
+    /**
      * Answer the blocks whose block.json names "<module>/<name>" as the source of their data, on each view of a page.
      *
-     * @param  Closure(stdClass): mixed  $answer  gets the props of the block, and gives what json_encode() turns into the object that block.json describes
+     * @param  Closure(stdClass, string, Page|null): mixed  $answer  gets the props of the block, the language of the page, such as "en", and the page, and gives what json_encode() turns into the
+     *                                                               object that block.json describes, or null when there is nothing to show. The page is null while the builder has none yet
      */
     public function source(string $module, string $name, Closure $answer): void
     {
         $this->refuseUnless(! isset($this->sources[$this->name($module)][$name]), $module, "the source \"$name\"");
         $this->sources[$module][$name] = $answer;
+    }
+
+    /**
+     * Add a part to the Page tab of the builder, for what the module stores about a page. It saves on its own, with a route of
+     * the module.
+     *
+     * @param  string  $component  the name of a file in the directory builder/ of pages(), without .tsx
+     * @param  Closure(Page): array<string, mixed>  $props  for a page that was saved: a new one shows no part
+     */
+    public function pageTab(string $module, string $component, Closure $props): void
+    {
+        $this->refuseUnless(! isset($this->pageTabs[$this->name($module)]), $module, 'a part to the Page tab');
+        $this->pageTabs[$module] = ['component' => $component, 'props' => $props];
     }
 
     /**
@@ -300,7 +346,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->sources, ...$this->sitemap, ...$this->measurement, ...$this->integrations]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->measurement, ...$this->integrations]);
         sort($names);
 
         return $names;
