@@ -21,8 +21,9 @@ administrator. Without a terminal it cannot ask, so it fails there: finish with
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `php artisan narvi:verify`            | Checks every block. Add `--json` for a machine-readable report                                         |
 | `php artisan narvi:make:block <type>` | Creates a block that already passes `narvi:verify`: edit it from there                                 |
-| `php artisan narvi:modules`           | Lists the modules, what each adds and what is wrong with them. Add `--json` for a report               |
-| `php artisan narvi:modules:publish`   | Copies the primitive blocks and the pages of the modules to where the build sees them                  |
+| `php artisan narvi:modules`           | Lists the modules, which are on, what each adds and what is wrong with them. Add `--json` for a report               |
+| `php artisan narvi:modules:turn <name> on` | Turns a module on or `off` for the site. It asks before it turns off one whose blocks are in use, and `--force` answers |
+| `php artisan narvi:modules:publish`   | Copies the primitive blocks, the pages and the measurement scripts of the modules to where the build sees them                  |
 | `php artisan narvi:install`           | Checks the site, repairs what is missing, creates the first administrator                              |
 | `php artisan narvi:starter`           | Creates a header, a footer and three draft pages. `--dry-run` only checks. Add `--json` for the result |
 | `php artisan narvi:doctor`            | The same checks, read-only. Add `--json` for a report with a fix per failure                           |
@@ -58,28 +59,34 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy                                                                     |
 | `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, and `Sections`, which puts a section around the blocks outside one                                      |
 | `app/Site.php`                                         | The site settings, header and footer: how to read, check and store them                                                                                                       |
+| `app/StructuredData.php`                               | What each public page tells search engines in the vocabulary of schema.org, and what the modules add to it                                                                    |
 | `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
 | `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the builder                                                                              |
+| `app/PublicPage.php` | What every public page has around its content. The pages of the site and those of the modules answer with it |
+| `app/LiveData.php` | Asks the sources of the modules what a block with `data` shows, on each view |
+| `app/ModuleSwitch.php` | Turns a module on or off, and says which pages lose a block. `AppServiceProvider` registers the providers of those that are on |
 | `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools                                                |
 | `app/StarterSite.php`, `resources/starter/`            | The starter site of `narvi:starter`, saved with the tools of the MCP server                                                                                                   |
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
 | `app/Listing.php`                                      | Search and pages of every list of the panel. The tools of the MCP server use `paginate()` of `NarviTool`                                                                      |
 | `app/MediaVariants.php`                                | Makes the copies of an uploaded image: smaller ones, one for shared links and the icons. `Media::images()` gives the smaller ones to a page, and `BlockImage` shows them                                                            |
+| `app/Models/Proposal.php`                              | The version of a public page that an agent proposes, until a person accepts or refuses it                                                                                     |
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
 | `storage/app/blocks/`                                  | The composites installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
 | `storage/app/public/media/`                            | The uploaded images and their smaller copies, served at `/storage/media/`. Not in the repository: only `MediaController` and `MediaVariants` write there                      |
-| `resources/js/pages/modules/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
+| `resources/js/pages/modules/`, `resources/js/measurement/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
 | `resources/js/components/motion.tsx`                   | Every movement of the panel but those of the builder, off for who asked for less. Not for blocks, layouts or the public site                                                   |
 | `resources/js/components/builder/`                     | The builder of the panel, for a page and for the header and the footer of the site: the drag, the text written in place. It changes their JSON and nothing else                |
 | `resources/js/pages/site/`                             | The public site. It uses no panel layout                                                                                                                                      |
+| `resources/js/lib/measure.ts` | The closed list of the events that a public page measures, and the place where consent will let a script load |
 | `app/Http/Controllers/Site/SearchEngineController.php` | `/sitemap.xml` and `/robots.txt`. The other tags are in `resources/views/app.blade.php`                                                                                       |
 | `lang/<language>/site.php`                             | The words that Narvi itself shows on the public site, such as those of the page for an address that does not exist                                                            |
 | `app/Http/PanelErrorPage.php`                          | The error pages of the panel, in production only                                                                                                                              |
 | `routes/admin.php`                                     | The panel routes that manage content, under `/admin`                                                                                                                          |
 | `resources/js/blocks/`                                 | React renderer of a block tree, the components of the build, the source rules and the test that `narvi:verify` runs                                                           |
-| `app/Mcp/`, `routes/ai.php`                            | The MCP server and its tools. A tool for administrators implements `App\Mcp\Administration`                                                                                   |
+| `app/Mcp/`, `routes/ai.php`                            | The MCP server and its tools. A tool for administrators implements `App\Mcp\Administration`, and one that writes where visitors do not see says so in `changesPublicSite()`                                                                                   |
 | `app/Narvi.php` | The version, and where the site and its assets are, with git or from an archive. It uses no framework |
 | `app/Updates/` | The updates: the signature and the index, the checks, the steps and the way back. Only `Updater` writes to `releases/` and `current` |
 | `release/` | The scripts that build, sign and rehearse a release, run by `.github/workflows/release.yml` |
@@ -118,6 +125,8 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 
 An optional feature is a module, and never a change to the core: see [docs/modules.md](docs/modules.md). No file of the core
 names a module, except `App\StarterSite`, which adds the contact form when its module is there. When a module needs something the core does not offer, add an extension point to `Narvi\Core\Modules\Modules`.
+
+The provider of a module that is off is never registered, and its migrations always run: put all that a module does in its provider. What the panel says about a module is in its `composer.json`: after a change there, raise its `version` and run `composer update narvi/<name>`.
 
 After you change a block or a page in `modules/`, run `php artisan narvi:modules:publish`: a test compares the copies.
 

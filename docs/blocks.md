@@ -81,6 +81,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
+- `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
 
 ## fixtures.json
@@ -91,10 +92,57 @@ At least one example. Each is validated against `props`, so a fixture is also a 
 [{ "name": "default", "props": { "text": "Hello", "level": 1 } }]
 ```
 
+A fixture of a block with a source also has `data`: see [Blocks with live data](#blocks-with-live-data).
+
 A fixture may have `children`: full block instances, each of a type the block accepts.
 
 The first fixture is the cover of the block in the catalogue of the panel. Put the example that shows the block best there, with
 text that a real page could have, and the smallest and the longest ones after it.
+
+## Blocks with live data
+
+A primitive can show what a [module](modules.md) knows when the page is opened, such as the newest products of a category. Its `block.json` names
+the function that answers and describes the answer:
+
+```json
+"data": {
+    "source": "shop/products",
+    "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["products"],
+        "properties": {
+            "products": {
+                "type": "array",
+                "maxItems": 12,
+                "description": "The products, newest first.",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "image"],
+                    "properties": {
+                        "name": { "type": "string" },
+                        "image": { "type": "string", "format": "image" }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+- **The page stores the props, which are the question, and never the answer.** On each view the server asks the source, and the component gets the answer as the prop
+  `data`, with the types of `schema`. No prop of the block can have that name.
+- `source` is `<module>/<name>`, which the module adds with [`source()`](modules.md#sourcemodule-name-answer). `schema` is in the subset of `props`, and its `type` is `object`.
+- Each fixture needs `data`: what the source could answer to its props. Give one with an empty list too. The catalogue and `narvi:verify` show the block with it, and never ask the source.
+- When the source fails, is not registered or answers something else, visitors get the page without the block, and without a section that holds nothing else, and the log says why, at most once an hour. While the module of the source is off the log says nothing.
+  An empty list is an answer: the component decides what to show.
+- An image of the answer with `"format": "image"` is shown with [`BlockImage`](#showing-an-image), which knows its smaller copies.
+- The builder asks the source as the page does, for who edits it, with the props as they are stored: where one is not valid yet, it says that visitors do not see the block. `list_blocks` names the source and `get_block` gives `data` in full.
+- A composite cannot have `data`. It can hold a primitive that has it and bind its props, so a new look around live data needs no code, and no new
+  way in for code: only the primitive and the module decide what is asked.
+
+The block in `tests/fixtures/modules/shop/` is a whole example.
 
 ## Composite blocks
 
@@ -359,6 +407,7 @@ Checks that only read files run first, on every block. The source rules parse `i
 | `cycle`            | A composite contains itself, directly or through other composites.                                                                                      |
 | the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`. |
 | `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                    |
+| `source`           | No installed module answers the `data.source` of a block.                                                                                               |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -437,7 +486,7 @@ component may use, and refuses the rest:
 
 | Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                              |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                |
 | `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
 | `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
 | `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
@@ -540,7 +589,7 @@ import { BlockImage } from '@/lib/block-image';
 
 ## Sending data
 
-A block renders its props. It never loads data, and there is one way to send some: a form made with `BlockForm`, from
+A block renders its props, and what [its source](#blocks-with-live-data) answers. It never loads data by itself, and there is one way to send some: a form made with `BlockForm`, from
 `@/lib/block-form`. This is `contact/form`, shortened:
 
 ```tsx
@@ -572,6 +621,40 @@ import { BlockForm } from '@/lib/block-form';
 - `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>`, `formAction`, and `BlockForm` used
   other than as a tag.
 - In the previews of the admin panel a form sends nothing.
+- A form that the server accepted is [measured](modules.md#measurementmodule-adapter-script) as `form_sent`: the block does nothing for it.
+
+## Measuring
+
+A block says that something happened with `measure`, from `@/lib/measure`:
+
+```tsx
+import { measure } from '@/lib/measure';
+
+<button
+    onClick={() =>
+        measure('cart_add', {
+            sku,
+            quantity: 1,
+            value: 12900,
+            currency: 'EUR',
+        })
+    }
+/>;
+```
+
+| Event            | Fields                                  | Who says it                                                                                                 |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `page_view`      | `path`                                  | The site, without the query                                                                                 |
+| `contact_click`  | `kind`: `telephone`, `email`, `message` | The site, from the address of the link: `tel:`, `mailto:`, `sms:`, WhatsApp, Telegram, Messenger and Signal |
+| `form_sent`      | `form`, the `action`                    | `BlockForm`                                                                                                 |
+| `product_view`   | `sku`, `value`, `currency`              | A block                                                                                                     |
+| `cart_add`       | `sku`, `quantity`, `value`, `currency`  | A block                                                                                                     |
+| `checkout_start` | `items`, `value`, `currency`            | A block                                                                                                     |
+| `purchase`       | `order`, `items`, `value`, `currency`   | A block                                                                                                     |
+
+- `value` is a whole number in the smallest unit of the currency, such as cents. Each of the `items` has `sku`, `quantity` and `value`.
+- The list is closed. A field that is not in it is dropped, and an event with a wrong value is not sent: the console says which event. **Never pass a name, an email address, a telephone number or the text of a message**, also not inside a code or a path.
+- It does nothing until a module [connects a tool](modules.md#measurementmodule-adapter-script), and in the panel.
 
 ## Limits of the checks
 
@@ -627,6 +710,7 @@ rules are added:
   their previews up to 5000 blocks and 1 MB of props for the whole page, and the rest without one.
 - If a later release of the code ships a block with the type of an installed one, the shipped one is used. If a module is
   added later, the blocks installed in its namespace are no longer used, and can be removed.
+- The blocks of a [module that is off](modules.md#on-and-off) are not in the catalogue, also those that are published in `blocks/`. `narvi:verify` checks them all the same.
 
 ### Packages
 

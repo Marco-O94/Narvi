@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 use Throwable;
@@ -236,10 +237,13 @@ class UpdaterTest extends TestCase
         $this->assertSame('icon of 1.1.0', $this->read("storage/updates/runs/{$result['run']}/public/favicon.ico"));
     }
 
-    public function test_it_makes_the_caches_when_the_old_version_had_them(): void
+    /** Turning a module on or off since then deleted the one of the configuration. */
+    #[TestWith(['config_loaded_from_cache'])]
+    #[TestWith(['events.cached'])]
+    public function test_it_makes_the_caches_when_the_old_version_had_them(string $cached): void
     {
         $this->publish();
-        $this->app->instance('config_loaded_from_cache', true);
+        $this->app->instance($cached, true);
 
         $this->assertSame('done', $this->updater()->run('1.1.0')['state']);
         $this->assertStringContainsString("1.1.0 optimize\n", $this->read('storage/logs/calls'));

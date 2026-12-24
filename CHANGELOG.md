@@ -33,3 +33,12 @@ on one line and without markup, because a site shows them as plain text. The top
 - What looks like spam in the contact form is kept in a list of its own for 30 days, and no longer dropped, so a real message is not lost.
 - The contact form shows its confirmation and its errors also without JavaScript, on a site with server-side rendering.
 - A first link, for who uses a keyboard, leads past the header to the content of the page.
+- Each page tells search engines, in the vocabulary of schema.org, its title, its description, its image and the public pages above it.
+- A setting, off until you turn it on, with which only a person changes what visitors see. AI agents then save drafts and propose changes.
+- An AI agent can leave a new version of a public page next to it. A person compares the two and accepts or refuses it in the panel.
+- A block of a module can show what the site knows when the page is opened, such as the newest products. The page stores only what to ask for.
+- Modules can add public pages with the header, the footer and the look of the site, and list them in the sitemap.
+- A Marketplace in the panel, where an administrator turns the functions that come with Narvi on and off. The contact form stays on until you turn it off. Turning one off keeps its data, and says first which pages lose a block.
+- An AI agent can read which of those functions are on, and cannot change it.
+- When a block inside a section is no longer there, visitors lose only that block and not the whole section.
+- The pages can say what visitors do, such as a form that was sent, to a tool that a module connects. Without one nothing is measured and nothing is loaded.

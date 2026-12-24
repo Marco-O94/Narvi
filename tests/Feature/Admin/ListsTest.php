@@ -150,7 +150,7 @@ class ListsTest extends TestCase
         User::factory()->count(10)->create()->each(fn (User $user) => $user->createToken('Agent'));
 
         $this->assertSame($before, array_map($count, $addresses));
-        $this->assertLessThanOrEqual(8, $before[0]);
+        $this->assertLessThanOrEqual(9, $before[0]);
     }
 
     private function pages(int $count): void

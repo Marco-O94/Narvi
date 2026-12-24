@@ -18,13 +18,15 @@ class VerifyBlocks extends Command
 {
     public function handle(Modules $modules): int
     {
+        $modules->loadAll($this->laravel);
         $directory = (string) $this->argument('directory');
         $directory = preg_match('~^(/|[a-z]:[\\\\/])~i', $directory) === 1 ? $directory : base_path($directory);
 
         $report = (new Verifier(base_path()))->verify(
             $directory,
             ! $this->option('no-execute'),
-            composites: realpath($directory) === realpath(base_path('blocks')) ? array_merge([], ...array_values($modules->composites())) : [],
+            composites: realpath($directory) === realpath(base_path('blocks')) ? array_merge([], ...array_values(array_filter($modules->composites()))) : [],
+            sources: $modules->sourceNames(),
         );
 
         if ($this->option('json')) {

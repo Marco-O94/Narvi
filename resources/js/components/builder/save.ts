@@ -10,6 +10,8 @@ export type StoredPage = {
     title: string;
     path: string;
     published: boolean;
+    /** An agent left a version of it for a person to accept. */
+    proposed?: boolean;
     revision: number;
 };
 

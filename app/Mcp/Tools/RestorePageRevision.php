@@ -34,6 +34,14 @@ class RestorePageRevision extends NarviTool
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        [$id, $restore] = [$request->get('id'), $request->get('restore')];
+
+        return self::isPublic(Page::query(), $id)
+            || (is_int($id) && is_int($restore) && (Page::firstWhere('id', $id)?->at($restore)['published_at'] ?? null) !== null);
+    }
+
     public function run(Request $request, PageValidator $validator): ResponseFactory
     {
         $violations = $this->check($request, [

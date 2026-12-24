@@ -131,7 +131,7 @@ in a known leak.
 
 `php artisan narvi:starter` gives a new site something to edit: a header and a footer with links, and three draft pages, `/`,
 `/about` and `/contact`. The text is in English and says what to write in its place. The contact page has a form when the
-[contact module](modules.md#the-contact-module) is installed. Everything is saved with the tools that an agent uses, so it passes
+[contact module](modules.md#the-contact-module) is on. Everything is saved with the tools that an agent uses, so it passes
 the same checks.
 
 | Option      | What it does                                                                                               |
@@ -305,7 +305,7 @@ Visitors of the public site get [a page of the site](site.md#addresses-without-a
 
 - **`php artisan optimize`** is the command of Laravel. It caches the configuration, the routes, the events and the views, which
   saves a few milliseconds on each request. Run it on each deploy, or not at all: a cached configuration
-  ignores `.env`, and cached routes hide those of a new version, also from the build. So run `optimize:clear` before the build.
+  ignores `.env`, and cached routes hide those of a new version, also from the build. Run it on the server, where the database says which [modules](modules.md#on-and-off) are on: turning one on or off deletes the cached routes and the cached configuration, until you run it again or an update does. So run `optimize:clear` before the build.
 - **The blocks** need no command. The first request checks every block and keeps the result in the cache of the application
   (`CACHE_STORE`, by default the database). Each request compares the content of the files, and of the code that checks them,
   with what was cached. So a deploy, an edited file and a block installed or removed at runtime are seen at once, by every

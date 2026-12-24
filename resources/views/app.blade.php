@@ -90,17 +90,20 @@
             @if ($share['image'] !== null)
                 {{-- The JPEG made for this, or the original when there is none. --}}
                 @php($copy = $share['image']->share ?: null)
-                @php($src = App\Site::url($copy === null ? $share['image']->src() : "/storage/{$copy['path']}"))
-                <meta property="og:image" content="{{ $src }}">
+                <meta property="og:image" content="{{ $share['image']->shareUrl() }}">
                 <meta property="og:image:type" content="{{ $copy === null ? $share['image']->mime_type : 'image/jpeg' }}">
                 <meta property="og:image:width" content="{{ $copy['width'] ?? $share['image']->width }}">
                 <meta property="og:image:height" content="{{ $copy['height'] ?? $share['image']->height }}">
-                <meta name="twitter:image" content="{{ $src }}">
+                <meta name="twitter:image" content="{{ $share['image']->shareUrl() }}">
                 @if (($share['image']->alt ?? '') !== '')
                     <meta property="og:image:alt" content="{{ $share['image']->alt }}">
                     <meta name="twitter:image:alt" content="{{ $share['image']->alt }}">
                 @endif
             @endif
+        @endisset
+        @isset($structuredData)
+            {{-- Not escaped: App\StructuredData encodes it so that no text can close the tag. --}}
+            <script type="application/ld+json">{!! $structuredData !!}</script>
         @endisset
     </head>
     <body class="font-sans antialiased">

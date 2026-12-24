@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -42,6 +43,7 @@ use stdClass;
  * @property Carbon|null $deleted_at when it went to the trash. Its path is free for another page
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Proposal|null $proposal the version that waits for a person
  */
 #[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks', 'published_at'])]
 class Page extends Model
@@ -56,7 +58,7 @@ class Page extends Model
     public const array LAYOUTS = ['template', 'blank'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template'];
+    protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template', 'blocks' => '[]'];
 
     /**
      * @return array<string, string>
@@ -69,6 +71,14 @@ class Page extends Model
             'published_at' => 'datetime',
             'noindex' => 'boolean',
         ];
+    }
+
+    /**
+     * @return HasOne<Proposal, $this>
+     */
+    public function proposal(): HasOne
+    {
+        return $this->hasOne(Proposal::class);
     }
 
     /**

@@ -48,6 +48,47 @@ class SearchEnginesTest extends TestCase
         );
     }
 
+    public function test_a_page_says_what_it_is_and_where_it_sits(): void
+    {
+        Site::current()->save(['name' => 'Oak </script>', 'language' => 'it', 'description' => 'Tables', 'share_image' => self::image('share')->src()]);
+        Page::factory()->create(['path' => '/', 'title' => 'Home', 'description' => null]);
+        Page::factory()->draft()->create(['path' => '/services']);
+        Page::factory()->create(['path' => '/services/wood', 'title' => 'Wood', 'noindex' => true]);
+        Page::factory()->create(['path' => '/services/wood/oak', 'title' => 'Oak & ash']);
+        Page::factory()->create(['path' => '/services/wood/oak/old', 'title' => '</script><script>alert(1)</script>', 'seo_title' => 'Old oak', 'description' => 'Very old']);
+        $graph = function (string $path): array {
+            $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', (string) $this->get($path)->assertOk()->getContent(), $script));
+            $data = json_decode($script[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('https://schema.org', $data['@context']);
+
+            return $data['@graph'];
+        };
+
+        $this->assertSame([
+            ['@type' => 'WebSite', '@id' => 'https://oak.example/#website', 'name' => 'Oak </script>', 'url' => 'https://oak.example/', 'inLanguage' => 'it'],
+            ['@type' => 'WebPage', '@id' => 'https://oak.example/#webpage', 'name' => 'Home', 'description' => 'Tables', 'url' => 'https://oak.example/', 'inLanguage' => 'it', 'image' => 'https://oak.example/storage/media/share.jpg'],
+        ], $graph('/'));
+
+        [$page, $breadcrumb] = $graph('/services/wood/oak/old');
+        $this->assertSame(['WebPage', 'Old oak', 'Very old', $breadcrumb['@id']], [$page['@type'], $page['name'], $page['description'], $page['breadcrumb']['@id']]);
+        // Neither the draft nor the page that search engines leave out.
+        $this->assertSame([
+            [1, 'Home', 'https://oak.example/'],
+            [2, 'Oak & ash', 'https://oak.example/services/wood/oak'],
+            [3, '</script><script>alert(1)</script>', 'https://oak.example/services/wood/oak/old'],
+        ], array_map(fn (array $step): array => [$step['position'], $step['name'], $step['item']], $breadcrumb['itemListElement']));
+
+        $this->get('/services/wood')->assertDontSee('ld+json');
+        $this->get('/nothing')->assertNotFound()->assertDontSee('ld+json');
+
+        // No parent is public.
+        Page::query()->where('path', '/')->sole()->update(['published_at' => null]);
+        $this->assertSame(['WebPage'], array_column($graph('/services/wood/oak'), '@type'));
+
+        Site::current()->save(['discourage_search' => true]);
+        $this->get('/services/wood/oak')->assertDontSee('ld+json');
+    }
+
     public function test_robots_txt_points_at_the_sitemap_and_keeps_engines_out_of_the_panel(): void
     {
         // A file would be served by the web server in place of the route.

@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { createContext, useContext, useId, useState } from 'react';
 import type { ReactNode } from 'react';
+import { measure } from '@/lib/measure';
 
 /** What the server answered to a form that the browser sent by itself, without JavaScript. */
 export type FormResult = {
@@ -48,6 +49,7 @@ export function BlockForm({
             method="post"
             options={{ preserveScroll: true }}
             onStart={() => setResult(noResult)}
+            onSuccess={() => measure('form_sent', { form: action })}
             resetOnSuccess
             className={className}
         >

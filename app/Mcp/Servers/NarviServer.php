@@ -17,6 +17,7 @@ use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListDeletedPages;
 use App\Mcp\Tools\ListMedia;
+use App\Mcp\Tools\ListModules;
 use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\ListRedirects;
@@ -94,7 +95,11 @@ use Throwable;
 
     For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media.
 
-    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once.
+    Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
+
+    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once. With "propose": true it is not: it waits next to the page, and a person compares the two and accepts or refuses it in the admin panel. Do so when the user wants to see a change first.
+
+    When person_publishes in get_site is true, a person publishes on this site: a call that would change what visitors see is refused with the rule "person". Save drafts, propose changes of public pages, and tell the user what is left for them to do in the admin panel.
 
     People and other agents work on the same site. get_page, list_pages, get_site and get_theme give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
 
@@ -107,6 +112,8 @@ use Throwable;
     install_block adds or replaces one composite block without a page, such as one for the header or the footer. It cannot add new markup or behaviour. remove_block removes it again.
 
     get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
+
+    list_modules says which optional functions come with the site and which are on. When the user asks for something that a module does and it is off, say so: an administrator turns it on in the admin panel, under Marketplace. You cannot.
 
     A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
@@ -145,6 +152,7 @@ class NarviServer extends Server
         AddRedirects::class,
         DeleteRedirect::class,
         GetUpdates::class,
+        ListModules::class,
     ];
 
     private string $rawMessage = '';
@@ -181,7 +189,7 @@ class NarviServer extends Server
         })->all());
     }
 
-    private static function writes(Tool $tool): bool
+    public static function writes(Tool $tool): bool
     {
         return ($tool->annotations()['readOnlyHint'] ?? false) !== true;
     }

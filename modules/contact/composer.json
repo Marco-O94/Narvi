@@ -1,7 +1,7 @@
 {
     "name": "narvi/contact",
     "description": "A contact form for Narvi, with its messages in the admin panel.",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "license": "MIT",
     "require": {
         "php": "^8.5"
@@ -13,12 +13,20 @@
     },
     "extra": {
         "laravel": {
-            "providers": [
-                "Narvi\\Contact\\ContactServiceProvider"
-            ]
-        },
-        "narvi": {
-            "module": "contact"
+            "narvi": {
+                "contact": {
+                    "provider": "Narvi\\Contact\\ContactServiceProvider",
+                    "title": "Contact form",
+                    "description": "Visitors write to you from a page, and you read what they send in the panel.",
+                    "adds": [
+                        "The block “Contact form”, for any page",
+                        "The messages in the panel, with a list apart for suspected spam",
+                        "The number of unread messages on the dashboard",
+                        "A tool with which an AI agent reads the messages"
+                    ],
+                    "on": true
+                }
+            }
         }
     }
 }

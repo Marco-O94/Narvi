@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_site')]
-#[Description('Read the name, the language, the header and the footer of the site, and what else every page shares: the description, the default share image, whether search engines are discouraged, the icon, the codes that prove who owns the site, which AI crawlers are let in, and the theme. The header and the footer are lists of blocks shown above and below the blocks of each page. Read it before you build a page, so that you do not repeat the header or the footer in it. save_site needs the revision given here. get_theme says what the theme can be.')]
+#[Description('Read the name, the language, the header and the footer of the site, and what else every page shares: the description, the default share image, whether search engines are discouraged, the icon, the codes that prove who owns the site, which AI crawlers are let in, whether only a person may change what visitors see, and the theme. The header and the footer are lists of blocks shown above and below the blocks of each page. Read it before you build a page, so that you do not repeat the header or the footer in it. save_site needs the revision given here. get_theme says what the theme can be.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -25,6 +25,6 @@ class GetSite extends NarviTool
             return $this->refuse($violations);
         }
 
-        return Response::structured(get_object_vars(Site::current()));
+        return Response::structured(array_diff_key(get_object_vars(Site::current()), ['modules' => null]));
     }
 }

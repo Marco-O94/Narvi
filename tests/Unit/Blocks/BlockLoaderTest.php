@@ -138,6 +138,37 @@ class BlockLoaderTest extends TestCase
         ];
     }
 
+    public function test_a_block_with_a_source_describes_its_answer_and_gives_examples_of_it(): void
+    {
+        $data = fn (array $schema = []): array => ['data' => [
+            'source' => 'shop/products',
+            'schema' => $schema + ['type' => 'object', 'additionalProperties' => false, 'required' => ['total'], 'properties' => ['total' => ['type' => 'integer', 'description' => 'How many.']]],
+        ]];
+        $fixture = ['name' => 'default', 'props' => ['text' => 'Hello', 'level' => 1]];
+
+        $this->write($data(), [[...$fixture, 'data' => ['total' => 3]]]);
+        $this->assertSame('shop/products', (new BlockLoader)->load($this->directory)->data->source);
+
+        $this->write($data(), [$fixture]);
+        $this->assertViolation('fixtures.json', '/0/data', 'data');
+
+        $this->write($data(), [[...$fixture, 'data' => ['total' => 'x']]]);
+        $this->assertViolation('fixtures.json', '/0/data/total', 'type');
+
+        $this->write([], [[...$fixture, 'data' => ['total' => 3]]]);
+        $this->assertViolation('fixtures.json', '/0/data', 'data');
+
+        $this->write($data(['type' => 'string', 'properties' => null]));
+        $this->assertNotSame([], $this->violations());
+
+        $this->write([...$data(), 'props' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['data' => ['type' => 'string', 'description' => 'Taken.']]]], [['name' => 'default', 'props' => (object) [], 'data' => ['total' => 3]]]);
+        $this->assertViolation('block.json', '/props/properties/data', 'data');
+
+        // What is installed at runtime cannot ask for data by itself: only the primitives it is made of do.
+        $this->write([...$this->composite(), ...$data()], [[...$fixture, 'data' => ['total' => 3]]], component: false);
+        $this->assertNotSame([], $this->violations());
+    }
+
     public function test_every_violation_is_reported_at_once(): void
     {
         $this->write(['type' => 'heading', 'version' => 0], []);

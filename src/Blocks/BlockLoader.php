@@ -53,6 +53,7 @@ final class BlockLoader
             $violations = [
                 ...$this->checkNamespace($manifest, $namespace),
                 ...$this->checkPropsSchema($manifest->props, '/props'),
+                ...$this->checkData($manifest),
                 ...$this->checkBindings($manifest),
                 ...$this->checkFiles($manifest, $directory),
             ];
@@ -81,6 +82,7 @@ final class BlockLoader
             tree: $manifest->tree ?? null,
             directory: $directory,
             installed: $installed,
+            data: $manifest->data ?? null,
         );
     }
 
@@ -183,6 +185,23 @@ final class BlockLoader
     }
 
     /**
+     * @return list<Violation>
+     */
+    private function checkData(stdClass $manifest): array
+    {
+        if (! isset($manifest->data)) {
+            return [];
+        }
+
+        return [
+            ...property_exists($manifest->props->properties, 'data')
+                ? [new Violation(self::MANIFEST, '/props/properties/data', 'data', 'The component receives the answer of the source as "data", so no prop can have that name.')]
+                : [],
+            ...$this->checkPropsSchema($manifest->data->schema, '/data/schema'),
+        ];
+    }
+
+    /**
      * @param  list<stdClass>  $fixtures
      * @return list<Violation>
      */
@@ -199,6 +218,14 @@ final class BlockLoader
             $names[] = $fixture->name;
 
             array_push($violations, ...$this->schemas->check($fixture->props, $manifest->props, self::FIXTURES, "/$index/props"));
+
+            if (isset($manifest->data, $fixture->data)) {
+                array_push($violations, ...$this->schemas->check($fixture->data, $manifest->data->schema, self::FIXTURES, "/$index/data"));
+            } elseif (isset($manifest->data) || isset($fixture->data)) {
+                $violations[] = new Violation(self::FIXTURES, "/$index/data", 'data', isset($manifest->data)
+                    ? 'The block has a source, so each example needs "data": what the source could answer to these props.'
+                    : 'Only a block whose block.json has "data" gets some.');
+            }
 
             foreach ($fixture->children ?? [] as $childIndex => $child) {
                 if (! in_array('*', $manifest->children, true) && ! in_array($child->type, $manifest->children, true)) {

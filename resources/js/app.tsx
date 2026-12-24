@@ -9,11 +9,15 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { keepDataFresh } from '@/lib/fresh-data';
 import { showHttpErrors } from '@/lib/http-errors';
+import { measurePage } from '@/lib/measure';
 import { watchTravel } from '@/lib/travel';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Narvi';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
+
+/** The pages for visitors, of the core and of the modules. The others are of the panel. */
+const isPublic = (name: string) => /^(site|modules\/[^/]+\/site)\//.test(name);
 
 watchTravel();
 
@@ -21,19 +25,30 @@ void createInertiaApp({
     resolve: async (name, page) => {
         const { default: Page } = await pages[`./pages/${name}.tsx`]();
 
-        if (name.startsWith('site/') && page) {
+        if (page && typeof window !== 'undefined') {
+            measurePage(page);
+        }
+
+        if (isPublic(name) && page) {
             const { loadBlocks } = await import('@/blocks/public-components');
             const { header, blocks, footer } = page.props as Partial<
                 Record<string, BlockNode[]>
             >;
             await loadBlocks(header, blocks, footer);
+
+            // Loaded here, so that the panel does not download it.
+            if (name.startsWith('modules/')) {
+                const { default: layout } =
+                    await import('@/layouts/site-layout');
+                Object.assign(Page, { layout });
+            }
         }
 
         return Page;
     },
     title: (title, page) => {
         // The server composes the titles of the public site, with the name of the site.
-        if (page.component.startsWith('site/')) {
+        if (isPublic(page.component)) {
             return title;
         }
 
@@ -41,7 +56,7 @@ void createInertiaApp({
     },
     layout: (name) => {
         switch (true) {
-            case name.startsWith('site/') || name === 'error':
+            case isPublic(name) || name === 'error':
                 return null;
             // The builder takes the whole window.
             case name === 'admin/pages/edit' || name === 'admin/site-part':

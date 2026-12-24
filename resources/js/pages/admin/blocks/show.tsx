@@ -38,6 +38,8 @@ type Block = {
     description: string;
     props: PropSchema;
     children: string[];
+    /** The function of a module that says what the block shows. */
+    data: string | null;
     fixtures: Fixture[];
 };
 
@@ -352,6 +354,12 @@ function About({ block, usages }: { block: Block; usages: string[] }) {
                             ? 'Shipped with Narvi'
                             : 'Installed'}
                     </Fact>
+                    {block.data && (
+                        <Fact name="Live data">
+                            From {block.data}, on each view of a page. The
+                            examples here are not real.
+                        </Fact>
+                    )}
                     <Fact name="Children">
                         {block.children.includes('*')
                             ? 'Any block'

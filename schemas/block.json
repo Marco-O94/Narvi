@@ -92,6 +92,34 @@
             },
             "maxItems": 100
         },
+        "data": {
+            "description": "For a primitive that shows what a module knows now, such as the newest products. The page stores the props, which are the question. On each view the server asks the source, and the component receives the answer as the prop \"data\".",
+            "type": "object",
+            "required": ["source", "schema"],
+            "additionalProperties": false,
+            "properties": {
+                "source": {
+                    "description": "The function that answers, as <module>/<name>. It is code of a module: a name that no module registers has no answer.",
+                    "$ref": "node.json#/$defs/type"
+                },
+                "schema": {
+                    "description": "What the source answers, in the subset defined by props.json. An answer that does not match is not shown.",
+                    "allOf": [
+                        {
+                            "$ref": "props.json"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "const": "object"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
         "tree": {
             "$ref": "node.json#/$defs/template"
         }
@@ -109,7 +137,8 @@
         "properties": {
             "children": {
                 "maxItems": 0
-            }
+            },
+            "data": false
         }
     },
     "else": {

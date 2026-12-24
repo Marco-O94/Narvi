@@ -15,6 +15,7 @@ import { dashboard, home } from '@/routes';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
+import { show as proposal } from '@/routes/admin/pages/proposal';
 import { edit as site } from '@/routes/admin/site';
 import { index as updates } from '@/routes/admin/updates';
 import { index as users } from '@/routes/users';
@@ -45,6 +46,8 @@ type Props = {
         published: boolean;
         updatedAt: string;
     }[];
+    /** The first pages of which an agent left another version. */
+    proposals: { id: number; title: string }[];
     /** Only for administrators. */
     administration: {
         pendingAccounts: number;
@@ -94,6 +97,7 @@ export default function Dashboard({
     counts,
     moduleSummaries,
     recentPages,
+    proposals,
     administration,
 }: Props) {
     const totals = [
@@ -145,6 +149,11 @@ export default function Dashboard({
                   },
               ]
             : []),
+        ...proposals.map(({ id, title }) => ({
+            title: `“${title}” has a proposed version`,
+            href: proposal.url(id),
+            action: 'Review',
+        })),
         // shortcut: the detail is all that a summary says about its number. Give it a flag when another module needs one.
         ...moduleSummaries
             .filter(({ total, detail }) => total > 0 && detail === 'unread')

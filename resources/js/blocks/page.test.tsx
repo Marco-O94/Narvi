@@ -2,7 +2,11 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { publicComponents } from '@/blocks/public-components';
+import SiteLayout from '@/layouts/site-layout';
 import Page from '@/pages/site/page';
+import Products from '../../../tests/fixtures/modules/shop/blocks/shop/products';
+import Product from '../../../tests/fixtures/modules/shop/pages/site/product';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -114,4 +118,40 @@ test('the first link leads to the content when the page has a header', () => {
 
     show([]);
     expect(container.querySelector('a')).toBeNull();
+});
+
+test('a page of a module has the header and the footer, and a block shows what its source answered', () => {
+    publicComponents['shop/products'] = Products;
+    const products = (data: object | null) => ({
+        type: 'shop/products',
+        props: { category: 'chairs' },
+        children: [],
+        data: data as Record<string, unknown> | null,
+    });
+    const props = {
+        title: 'Chair',
+        description: null,
+        header: [heading('Header')],
+        footer: [heading('Footer')],
+        images: {},
+        product: { name: 'Oak chair' },
+        blocks: [
+            products({ products: [{ name: 'Table', image: '/a.jpg' }] }),
+            products(null),
+            // Of a module that is off, and not in the build.
+            { type: 'gone/block', props: {}, children: [], data: null },
+        ],
+    };
+    const container = document.createElement('div');
+
+    act(() =>
+        createRoot(container).render(
+            <SiteLayout {...props}>
+                <Product {...props} />
+            </SiteLayout>,
+        ),
+    );
+
+    expect(container.textContent).toBe('HeaderOak chairTableFooter');
+    expect(container.querySelectorAll('main > section')).toHaveLength(1);
 });

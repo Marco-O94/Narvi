@@ -157,6 +157,7 @@ When that does not work either, go back by hand. In the folder of the site, with
 ```sh
 echo 0.1.0 > current
 rm -f releases/.update/journal.json
+php artisan optimize:clear
 php artisan up
 ```
 
@@ -171,9 +172,12 @@ leave again, but they install a newer one: choose **None** to stay where you are
 ```sh
 php artisan down
 echo 0.1.0 > current
+php artisan optimize:clear
 php artisan up
 php artisan narvi:doctor
 ```
+
+The version that you go back to has its own caches, which may be from before a [module](modules.md#on-and-off) was turned on or off: `optimize:clear` deletes them.
 
 The migrations of a release leave the database usable for the version before it, unless its **Upgrade notes** say that it cannot be undone. In that case only a backup from before the update takes you back, without what was written since.
 

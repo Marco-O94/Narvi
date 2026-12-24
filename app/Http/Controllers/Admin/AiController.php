@@ -20,6 +20,7 @@ class AiController extends Controller
         'media' => 'Media',
         'redirect' => 'Redirects',
         'revision' => 'History',
+        'module' => 'Modules',
         'update' => 'Updates',
     ];
 

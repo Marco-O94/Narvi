@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\DefaultAccountPolicy;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\User;
 use App\Narvi;
 use App\Site;
@@ -13,7 +14,10 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Foundation\PackageManifest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +35,9 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Modules\AccountPolicy;
 use Narvi\Core\Modules\Modules;
 use Psr\Log\LoggerInterface;
+use ReflectionClass;
 use RuntimeException;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -67,11 +73,57 @@ class AppServiceProvider extends ServiceProvider
                 foreach (Page::query()->select(['path', 'blocks'])->orderBy('path')->cursor() as $page) {
                     yield "page $page->path" => $page->blocks;
                 }
+
+                // One based on an older revision cannot be accepted any more, so it holds nothing back.
+                foreach (Proposal::query()->join('pages', fn (JoinClause $join) => $join->on('pages.id', 'proposals.page_id')->on('pages.revision', 'proposals.revision'))->pluck('content', 'path') as $path => $content) {
+                    yield Proposal::owner($path) => $content->blocks;
+                }
             },
             changed: fn () => $this->app->forgetInstance(BlockRegistry::class),
             log: $this->app->make(LoggerInterface::class),
             modules: $this->app->make(Modules::class)->composites(),
         ));
+
+        $this->registerModules();
+    }
+
+    /**
+     * Register the providers of the modules that are on. Laravel does not find them by itself: what a module declares is under
+     * "narvi" and not under "providers" of extra.laravel, the part of composer.json that Laravel keeps in bootstrap/cache.
+     */
+    private function registerModules(): void
+    {
+        $modules = $this->app->make(Modules::class);
+        $modules->include($this->app->make(PackageManifest::class)->config('narvi'));
+
+        // Also of the modules that are off, so that every site has the same tables and turning one on changes only a setting.
+        $this->callAfterResolving('migrator', function (Migrator $migrator) use ($modules): void {
+            foreach ($modules->included as ['provider' => $provider]) {
+                $migrator->path(dirname((string) (new ReflectionClass($provider))->getFileName(), 2).'/database/migrations');
+            }
+        });
+
+        $chosen = $modules->included === [] ? [] : $this->chosenModules();
+
+        foreach ($modules->included as $name => $manifest) {
+            if ($chosen[$name] ?? $manifest['on']) {
+                $modules->load($this->app, $name);
+            }
+        }
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function chosenModules(): array
+    {
+        try {
+            // Not App\Site: the models have no connection yet.
+            return (array) json_decode((string) DB::table('settings')->where('key', 'site.modules')->value('value'), true);
+        } catch (Throwable) {
+            // Without a database, such as during a build or before the first migration, each module is as it declares.
+            return [];
+        }
     }
 
     /**

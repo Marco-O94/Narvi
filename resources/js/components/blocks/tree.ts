@@ -22,6 +22,8 @@ export type BlockType = {
     children: string[];
     /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for a primitive. */
     tree?: BlockNode | null;
+    /** The function of a module that says what the block shows, on each view of the page. */
+    data?: string;
 };
 
 /** Messages of one block, by JSON Pointer inside it. "" is the block itself. */

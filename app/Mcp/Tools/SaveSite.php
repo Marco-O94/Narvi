@@ -6,6 +6,7 @@ use App\Mcp\Administration;
 use App\RevisionConflict;
 use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -64,7 +65,8 @@ class SaveSite extends NarviTool implements Administration
 
         $violations = $this->check($request, [
             'revision' => ['required', 'integer:strict'],
-            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], Site::rules()),
+            // Whether a person publishes is for a person to say.
+            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], Arr::except(Site::rules(), 'person_publishes')),
             'header' => [],
             'footer' => [],
             'dry_run' => ['boolean:strict'],

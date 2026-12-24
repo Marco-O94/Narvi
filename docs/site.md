@@ -15,6 +15,7 @@ through `App\Site`.
 | `bing_verification`   | `site.bing_verification`   | The same for Bing                                                                                                    | null            |
 | `allow_ai_search`     | `site.allow_ai_search`     | Lets the crawlers of AI search read the site: see [AI crawlers](#ai-crawlers)                                        | `true`          |
 | `allow_ai_training`   | `site.allow_ai_training`   | Lets the crawlers that collect text to train AI models read the site                                                 | `true`          |
+| `person_publishes`    | `site.person_publishes`    | Refuses every call of the MCP server that would change what visitors see: see [mcp.md](mcp.md#a-person-publishes)    | `false`         |
 | `header`              | `site.header`              | A list of blocks, shown above the content of every page                                                              | an empty list   |
 | `footer`              | `site.footer`              | A list of blocks, shown below the content of every page                                                              | an empty list   |
 | `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners and spacing                                         | [below](#theme) |
@@ -46,13 +47,29 @@ starts with [`APP_URL`](install.md#environment): when that is wrong, engines are
 
 | Where          | What                                                                                                                                                                                                                                                                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change. 50000 at most, the ones changed last                                                                                                                                                   |
+| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change, then the addresses that [modules](modules.md#sitemapmodule-addresses) add. 50000 at most, the pages changed last first                                                                 |
 | `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                                                                                  |
 | the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, address and image. The image is the [JPEG copy](media.md#image-for-shared-links) of that of the page, or of the site, and its alternative text is that of the media library |
+| the head       | [Structured data](#structured-data) in the vocabulary of schema.org                                                                                                                                                                                                         |
 
 With `discourage_search` on, every page has `noindex`, also as the header `X-Robots-Tag`, and the sitemap is empty.
 `/robots.txt` still lets engines read the pages: one that may not open a page never sees its `noindex`, and can list the address anyway.
 It is a request, not a lock: anyone with the address still sees the site.
+
+### Structured data
+
+`App\StructuredData` puts one `<script type="application/ld+json">` in the head of each public page. It is made from the data above, so nobody writes it by hand and it cannot say what the page does not.
+
+| Node             | On                                                         | Says                                                                           | `@id`                  |
+| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------- |
+| `WebSite`        | the home page                                              | Name, address, language                                                        | `<APP_URL>/#website`   |
+| `WebPage`        | every page                                                 | Title (that of a shared link), description, address, language, the share image | `<address>#webpage`    |
+| `BreadcrumbList` | a page under a public one. The home page is above them all | Titles and addresses, from the home page to this one                           | `<address>#breadcrumb` |
+
+- A parent in the path that is missing, a draft or `noindex` is left out.
+- A page with `noindex`, a site with `discourage_search` and a page that does not exist have none of it.
+- There is no date: `updated_at` also changes when somebody only moves a block.
+- A [module](modules.md#structureddatamodule-data) adds its own nodes.
 
 ### AI crawlers
 
@@ -82,6 +99,8 @@ and `=`, 255 at most. A whole tag is refused. Every public page then has the tag
 A path with no published page answers with the [redirect](pages.md#redirects) left there, if any, or with the status 404 and a page that says so,
 between the header and the footer of the site. Its words are in the language of the site when `lang/<language>/site.php` exists, which today is so for `en` and `it`: `it-CH`
 uses that of `it`. Otherwise they are in English, and marked as such. Search engines are told to leave it out. When a redirect says that the page is [gone for good](pages.md#redirects), the status is 410 and the words say that the page was removed. A draft gives the same answer as nothing at all.
+
+A 404 of the public site sends the event `App\Events\AddressNotFound`: see [modules.md](modules.md#a-missing-address).
 
 Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of the panel instead: see [install.md](install.md#error-pages).
 
@@ -146,7 +165,7 @@ as [the blocks of a page](pages.md#validation). An `id` is unique in its own lis
 - Put a `core/nav` in them for the links, inside a `core/section` that gives the margins. Give each `core/nav` a different
   `label`. For several groups of links side by side use a `core/columns`.
 - Do not use a level 1 heading: that is the title of the page.
-- A block that is no longer valid is logged and left out, as in a page. A block or an image used in the header or the
+- A block that is no longer valid is logged and left out, as in a page, and one of a [module](modules.md#on-and-off) that is off is left out. A block or an image used in the header or the
   footer cannot be removed from the site, as when a page uses it.
 
 A header:
@@ -183,7 +202,7 @@ A header:
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
-  History. The icon is under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
+  History. The icon and **Only a person changes what visitors see** are under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
   the setting and the path, such as `theme/band/light`, and the screen opens the first section that has one.
 - **Header** and **Footer** open the [builder of a page](pages.md#editing-pages-in-the-admin-panel) on that list, at `/admin/site/header` and `/admin/site/footer`:
   see [In the builder](#in-the-builder).
@@ -214,7 +233,7 @@ site has changed since, and stores the state before it. The last 50 are kept. Al
 of the footer conflicts with one of the name.
 
 An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together,
-and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. A share image or an icon that was deleted since is left out of the pages.
+and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A share image or an icon that was deleted since is left out of the pages.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
@@ -226,4 +245,6 @@ Redirects are not settings, and have no history.
 - Words of the "Page not found" page and of the link to the content in languages other than English and Italian. A file in `lang/` adds one.
 - An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
 - Verification codes of other services than Google and Bing.
+- A tool that measures the visits: a module [can add one](modules.md#measurementmodule-adapter-script). Without it the pages make no request for that.
+- Structured data about who runs the site, such as `Organization`: nothing stores it yet, and a module can add it.
 - Marking the link of the current page in `core/nav`: a block does not know the address of the page.

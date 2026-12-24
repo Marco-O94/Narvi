@@ -3,10 +3,12 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
+use App\Models\Proposal;
 use App\PageWarnings;
 use App\RevisionConflict;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
+use App\Site;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_page')]
-#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
+#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once, unless you send "propose": then it waits for a person. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -57,8 +59,19 @@ class SavePage extends NarviTool
                 ->description('For an update that changes the path of a published page: true sends the visitors of the old path to the new one, with a permanent redirect (301). Without it the old path answers 404. "redirect" in the result is the old path, or null when no redirect is made.'),
             'blocks' => $this->blocksSchema($schema)->required(),
             'composites' => $this->compositesSchema($schema),
+            'propose' => $schema->boolean()->default(false)
+                ->description('For an update of a published page: true leaves the page as it is, and stores what you send as a proposed version that a person accepts or refuses in the admin panel. A page has one: yours replaces the one that waits, so when get_page gives a "proposal" start from it.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
+    }
+
+    protected function changesPublicSite(Request $request): bool
+    {
+        $page = is_int($id = $request->get('id')) ? Page::firstWhere('id', $id) : null;
+        $proposes = $request->get('propose') === true;
+
+        return (! $proposes && $page?->published_at !== null)
+            || $this->replacesShown($request, app(Installer::class), $proposes && $page !== null ? Proposal::owner($page->path) : null);
     }
 
     public function run(Request $request, PageValidator $validator, BlockRegistry $registry, Installer $installer): ResponseFactory
@@ -89,6 +102,11 @@ class SavePage extends NarviTool
             'keep_redirect' => ['boolean:strict'],
             'blocks' => ['present'],
             'composites' => [],
+            'propose' => ['boolean:strict', function (string $attribute, mixed $value, Closure $fail) use ($page): void {
+                if ($value === true && $page->published_at === null) {
+                    $fail('Only a published page takes a proposed version. Nobody sees a draft: save it.');
+                }
+            }],
             'dry_run' => ['boolean:strict'],
         ]);
 
@@ -109,12 +127,20 @@ class SavePage extends NarviTool
         }
 
         $dryRun = $request->get('dry_run', false);
-        $action = $page->exists ? 'update' : 'create';
+        $propose = $request->get('propose', false);
+        $action = match (true) {
+            $propose => 'propose',
+            $page->exists => 'update',
+            default => 'create',
+        };
         $owner = $page->exists ? "page $page->path" : 'page';
+        $proposed = Proposal::owner($page->path ?? '');
         $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout']));
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
 
         $blocks = $request->get('blocks');
+        // In place of what is stored now. A proposal leaves the page as it is, and any other change outdates the one that waits.
+        $pending = $propose ? [$proposed => $blocks] : [$owner => $blocks, $proposed => []];
         $wrapped = [];
         $unfinished = [];
         $warnings = [];
@@ -132,7 +158,7 @@ class SavePage extends NarviTool
 
             return $refused;
         };
-        $save = fn (): bool => $page->save(['keep_redirect' => $redirect !== null]);
+        $save = fn (): mixed => $propose ? Proposal::leave($page, $redirect !== null) : $page->save(['keep_redirect' => $redirect !== null]);
 
         if ($install !== []) {
             $commit = function (BlockRegistry $current) use ($request, $save, $installer): array {
@@ -146,7 +172,7 @@ class SavePage extends NarviTool
                 return $refused;
             };
             $violations = $installer->together(fn (): array => DB::transaction(
-                fn (): array => $installer->install($install, $dryRun, [$owner => $blocks], $commit, $prepare, $page->published_at === null ? [$owner] : []),
+                fn (): array => $installer->install($install, $dryRun, $pending, $commit, $prepare, $page->published_at === null ? [$owner] : []),
             ));
         } else {
             $violations = $prepare($registry);
@@ -165,6 +191,8 @@ class SavePage extends NarviTool
             'dry_run' => $dryRun,
             'action' => $action,
             'page' => $this->summary($page),
+            // Where a person compares the two versions.
+            ...$propose ? ['review_url' => Site::url(route('admin.pages.proposal.show', $page, false))] : [],
             'redirect' => $redirect,
             'composites' => $composites,
             'wrapped' => $wrapped,

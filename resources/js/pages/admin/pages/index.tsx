@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     ExternalLink,
     FileText,
+    GitCompare,
     Globe,
     GlobeLock,
     Pencil,
@@ -26,6 +27,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { create, edit, index, trash } from '@/routes/admin/pages';
+import { show as proposal } from '@/routes/admin/pages/proposal';
 import type { Paginated } from '@/types';
 
 type PageItem = {
@@ -33,6 +35,8 @@ type PageItem = {
     title: string;
     path: string;
     published: boolean;
+    /** An agent left a version of it for a person to accept. */
+    proposed: boolean;
     revision: number;
     updatedAt: string;
 };
@@ -165,6 +169,7 @@ function PageRow({
                     <>
                         <span className="mr-3 wrap-anywhere">{page.path}</span>{' '}
                         Updated <RelativeTime date={page.updatedAt} />
+                        {page.proposed && '. A proposed version waits for you'}
                     </>
                 }
                 actions={
@@ -181,6 +186,14 @@ function PageRow({
                                     Edit
                                 </Link>
                             </DropdownMenuItem>
+                            {page.proposed && (
+                                <DropdownMenuItem asChild>
+                                    <Link href={proposal(page.id)}>
+                                        <GitCompare aria-hidden="true" />
+                                        Review the proposed version
+                                    </Link>
+                                </DropdownMenuItem>
+                            )}
                             {page.published ? (
                                 <>
                                     <DropdownMenuItem asChild>

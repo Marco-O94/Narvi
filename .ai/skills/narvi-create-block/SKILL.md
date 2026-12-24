@@ -78,10 +78,13 @@ Replace the generated content in the steps below. Add no other file: the directo
   alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
 - For a text whose sentences may hold bold, italic and links use `"format": "inline"`, and `BlockText` with `format="inline"` in the component. In a composite, set it on the prop that the tree binds to such a text, such as the `text` of
   `core/text`: nothing checks that you did, but without it nobody knows that the prop takes the markers. See "Text with bold, italic and links" in `docs/blocks.md`.
-- Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props.
+- Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props, nor `data` in a block with a source.
 - List in `required` only what the block cannot render without. For the rest, declare a valid `default`
   and use the same value in the component: validation never writes the default into the data.
 - `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not` and `patternProperties` are refused.
+
+A primitive that shows what a module knows now, such as its products, names a source in `data`: see "Blocks with live data" in `docs/blocks.md`. Its props are the
+question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block.
 
 `children` lists the child types the block accepts: `[]` for none, `["*"]` for any. For a block with
 several areas, make each area its own child block and accept only those types.
@@ -194,7 +197,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` from `@/lib/`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.

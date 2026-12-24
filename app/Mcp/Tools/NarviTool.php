@@ -3,8 +3,10 @@
 namespace App\Mcp\Tools;
 
 use App\Listing;
+use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
 use App\RevisionConflict;
+use App\Site;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +23,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Narvi\Core\Blocks\BlockLoader;
+use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Throwable;
@@ -53,6 +56,12 @@ abstract class NarviTool extends Tool
     public function handle(): ResponseFactory
     {
         try {
+            if (NarviServer::writes($this) && Site::current()->person_publishes && $this->changesPublicSite(app(Request::class))) {
+                return $this->refuse([
+                    new Violation('server', '', 'person', 'On this site a person publishes: an agent does not change what visitors see, or a block of a version that waits for a person. Nothing was written, and "dry_run" makes no difference. You can save drafts, and leave a change of a public page for a person with "propose": true of save_page. For the rest, tell the user what to do in the admin panel.'),
+                ]);
+            }
+
             return app()->call([$this, 'run']); // @phpstan-ignore argument.type
         } catch (RevisionConflict $conflict) {
             return $this->refuse([$conflict->violation]);
@@ -66,6 +75,43 @@ abstract class NarviTool extends Tool
                 new Violation('server', '', 'internal', 'The server could not complete the call, and the log of the application says why. The usual causes are a database that is stopped or not migrated, and a storage directory that cannot be written.'),
             ]);
         }
+    }
+
+    /**
+     * Whether this call would change what visitors see. It is asked only while the site wants a person to publish, and then the
+     * call is refused. Every tool that writes does, unless it says otherwise here. The arguments are not checked yet.
+     */
+    protected function changesPublicSite(Request $request): bool
+    {
+        return true;
+    }
+
+    /**
+     * Whether visitors see this row, of a model with a "published_at".
+     *
+     * @template T of Model
+     *
+     * @param  Builder<T>  $rows
+     */
+    protected static function isPublic(Builder $rows, mixed $id): bool
+    {
+        return is_int($id) && $rows->whereKey($id)->whereNotNull('published_at')->exists();
+    }
+
+    /**
+     * Whether visitors meet a block of this type: in a public page, in the header or the footer, or inside another block that is
+     * there. Or a person will, in a version that waits for them: they accept what they read.
+     *
+     * @param  string|null  $except  the owner of a version that this call replaces, as Proposal::owner() names it
+     */
+    protected static function isShown(string $type, ?string $except = null): bool
+    {
+        return array_any(app(Installer::class)->usages($type), fn (Violation $usage): bool => match (true) {
+            $usage->file === $except => false,
+            str_starts_with($usage->file, 'page ') => Page::query()->where('path', substr($usage->file, 5))->whereNotNull('published_at')->exists(),
+            str_ends_with($usage->file, '/'.BlockLoader::MANIFEST) => self::isShown(dirname($usage->file), $except),
+            default => true,
+        });
     }
 
     /**

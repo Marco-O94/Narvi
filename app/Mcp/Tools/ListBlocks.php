@@ -14,7 +14,7 @@ use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 
 #[Name('list_blocks')]
-#[Description('List every installed block: type, version, kind, title, when to use it, the child types it accepts ("*" is any block, an empty list is none), and its source: "shipped" with the code, or "installed" at runtime. Start here, then call get_block for the props of the ones you need.')]
+#[Description('List every installed block: type, version, kind, title, when to use it, the child types it accepts ("*" is any block, an empty list is none), and its source: "shipped" with the code, or "installed" at runtime. A block with "data" shows what the site knows at each view, such as the newest products: its props only ask for it. Start here, then call get_block for the props of the ones you need.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -34,6 +34,7 @@ class ListBlocks extends NarviTool
             'title' => $block->title,
             'description' => $block->description,
             'children' => $block->children,
+            ...$block->data === null ? [] : ['data' => $block->data->source],
         ], array_values($registry->blocks))]);
     }
 }

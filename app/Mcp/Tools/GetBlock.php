@@ -16,7 +16,7 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('get_block')]
-#[Description('Read one block in full: the JSON Schema of its props, the child types it accepts, its source ("shipped" with the code, or "installed" at runtime), and fixtures, which are examples of valid props and children. For a composite block, "tree" is what it expands to: read it to know what the block shows, and never copy it into a page. Send "types" to read all the blocks you need in one call.')]
+#[Description('Read one block in full: the JSON Schema of its props, the child types it accepts, its source ("shipped" with the code, or "installed" at runtime), and fixtures, which are examples of valid props and children. For a composite block, "tree" is what it expands to: read it to know what the block shows, and never copy it into a page. A block with "data" gets its content from the site at each view, from the "source" and in the shape of the "schema" it names: write only its props, which are the question, and never the "data" of a fixture. Send "types" to read all the blocks you need in one call.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -79,6 +79,7 @@ class GetBlock extends NarviTool
             'props' => $block->props,
             'children' => $block->children,
             'fixtures' => $block->fixtures,
+            ...$block->data === null ? [] : ['data' => $block->data],
             ...$block->tree === null ? [] : ['tree' => $block->tree],
         ];
     }

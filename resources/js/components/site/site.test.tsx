@@ -8,6 +8,14 @@ import Site from '@/pages/admin/site';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('scrollTo', () => {});
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
 
 const sent = vi.fn();
 const answer = vi.hoisted(() => ({
@@ -133,6 +141,7 @@ beforeEach(() => {
                     bing_verification: null,
                     allow_ai_search: true,
                     allow_ai_training: true,
+                    person_publishes: false,
                     theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
@@ -172,6 +181,7 @@ test('one save sends the changes of every section, also from one that is not on 
             bing_verification: '',
             allow_ai_search: true,
             allow_ai_training: true,
+            person_publishes: false,
             theme: { radius: 'lg' },
             revision: 3,
         },

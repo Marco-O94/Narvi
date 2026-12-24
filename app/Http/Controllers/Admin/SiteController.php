@@ -29,7 +29,7 @@ class SiteController extends Controller
     public function edit(Request $request): Response
     {
         return Inertia::render('admin/site', [
-            'site' => array_diff_key(get_object_vars(Site::current()), array_flip(Site::BLOCKS)),
+            'site' => array_diff_key(get_object_vars(Site::current()), array_flip([...Site::BLOCKS, 'modules'])),
             'redirects' => Listing::page($request, Redirect::shown()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,

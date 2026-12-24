@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_page')]
-#[Description('Read one page, by id or by path: give exactly one. The answer has its layout, seo_title, description, share image, noindex and blocks. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
+#[Description('Read one page, by id or by path: give exactly one. The answer has its layout, seo_title, description, share image, noindex and blocks, and "proposal": the version that waits for a person to accept it, or null. When "outdated" is true in it, the page has changed since, and it cannot be accepted any more. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -53,6 +53,11 @@ class GetPage extends NarviTool
             'share_image' => $page->share_image,
             'noindex' => $page->noindex,
             'blocks' => $page->blocks,
+            'proposal' => $page->proposal === null ? null : [
+                'outdated' => $page->proposal->revision !== $page->revision,
+                'proposed_at' => $page->proposal->created_at->toIso8601String(),
+                ...(array) $page->proposal->content,
+            ],
         ]);
     }
 }

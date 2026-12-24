@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -57,6 +58,14 @@ class Media extends Model
     }
 
     /**
+     * The whole address of what a shared link shows: the JPEG made for it, or the original when there is none.
+     */
+    public function shareUrl(): string
+    {
+        return Site::url(isset($this->share['path']) ? "/storage/{$this->share['path']}" : $this->src());
+    }
+
+    /**
      * The image at an address that src() gives, or null.
      */
     public static function findBySrc(?string $src): ?self
@@ -71,11 +80,12 @@ class Media extends Model
      *
      * @param  array<string, list<stdClass>>  $blocks  by the part of the page
      * @param  string  $language  of the day in a credit
+     * @param  array<string, mixed>  $props  what else the page shows, as a page of a module does
      * @return array<string, array{width: int, height: int, variants: list<array{src: string, width: int}>, credit?: array<string, string|null>}> by address
      */
-    public static function images(array $blocks, string $language): array
+    public static function images(array $blocks, string $language, array $props = []): array
     {
-        $paths = self::pathsIn($blocks);
+        $paths = self::pathsIn([$blocks, $props]);
         $credited = self::pathsIn(self::propsWithCredit(array_merge(...array_values($blocks))));
 
         return $paths === [] ? [] : self::query()
@@ -109,15 +119,15 @@ class Media extends Model
     }
 
     /**
-     * The props of the blocks, at any depth, that show who made their images.
+     * The props of the blocks, at any depth, that show who made their images, with their data.
      *
      * @param  list<stdClass>  $blocks
-     * @return list<stdClass>
+     * @return list<stdClass|null>
      */
     private static function propsWithCredit(array $blocks): array
     {
         return array_merge(...array_map(fn (stdClass $block): array => [
-            ...($block->props->showCredit ?? false) === true ? [$block->props] : [],
+            ...($block->props->showCredit ?? false) === true ? [$block->props, $block->data ?? null] : [],
             ...self::propsWithCredit($block->children),
         ], $blocks));
     }

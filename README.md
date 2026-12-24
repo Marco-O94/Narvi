@@ -41,7 +41,7 @@ The agent writes configuration, never code, and every write is validated.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, installed at runtime without a build |
 | **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                  |
-| **Modules**        | Composer packages that add blocks, panel pages and MCP tools. The contact form is the first                                                                        |
+| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. The contact form is the first                                    |
 | **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                          |
 | **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                      |
 | **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                            |
@@ -100,7 +100,7 @@ a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
-admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
+admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, [turned on and off](docs/modules.md#on-and-off) in the panel, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
 Not built yet: an e-commerce module, OAuth for the MCP server, caching public pages in a proxy or CDN.
 

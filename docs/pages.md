@@ -200,7 +200,8 @@ where the row is the one that a spreadsheet shows when no row above it is split 
 - With no published page at `/`, the site shows a [placeholder](site.md#what-a-visitor-gets) there.
 
 The public site checks the blocks again before showing them. A top-level block that is no longer valid, because
-the block it uses was changed or removed, is logged as an error and left out, and the rest of the page is shown. So is one whose component fails in the
+the block it uses was changed, is logged as an error and left out, and the rest of the page is shown. When a block inside it is gone, only that one is left out, unless nothing else is in there. The
+same happens to the blocks of a [module that is off](modules.md#on-and-off), without the line in the log. So is one whose component fails in the
 browser, with the error in the browser console only.
 
 A new primitive block needs `npm run build` before a page that uses it can be shown. A composite does not.
@@ -232,6 +233,19 @@ without changing anything adds nothing, also when the keys of the blocks come in
 publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
 [publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
+
+## A proposed version
+
+An agent can leave a change of a public page next to it, with `"propose": true` of [`save_page`](mcp.md#a-person-publishes), and a person decides. Visitors see nothing of it until then, and the page keeps its revision and its history.
+
+- It is a row of `proposals`, model `App\Models\Proposal`: all the fields of the page but whether it is public, the revision it is based on, whether to keep a redirect, and who left it. It is checked as a public page is, with the same violations.
+- **A page has one.** A newer one takes its place, with another id, so nobody accepts what they did not read. A draft takes none: nobody sees it.
+- The dashboard, the list of pages and the builder lead to `/admin/pages/<id>/proposal`. It lists every field and every prop that differs, also those that a page does not show, such as the address of a link, and shows the two pages side by side.
+- **Accept and publish** puts it in the place of the page, for everyone, after the checks of [publishing](#publishing). It is a change of the person who accepts, and the summary in the history names the token that proposed it. **Refuse** deletes it. Any user who edits pages can do both.
+- When the page has changed since, it cannot be accepted: that would undo the other change. The agent reads the page again and proposes a new one.
+- Until it is answered or outdated, an image or a block that it uses cannot be deleted, and a block cannot be replaced by one that its content does not fit. Where [a person publishes](mcp.md#a-person-publishes), an agent replaces no block that it uses at all, except with a newer version of the same page.
+
+In code: fill the page, check it, then `Proposal::leave($page, $keepRedirect)`. To accept: `$page->fill((array) $proposal->content)`, `publicationViolations()`, `$proposal->accept($page)`.
 
 ## The trash
 
@@ -311,4 +325,5 @@ how far it goes. Closing or reloading the tab shows the question of the browser 
 
 - A redirect from the current path when restoring an old state changes it: [write it by hand](#redirects).
 - A redirect from any other query, such as `/index.php?id=12`, to another site, or from every path that starts the same way.
+- Changing a proposed version in the builder before accepting it, accepting a part of it, or telling the agent why it was refused.
 - Seeing the content of an old state, or what differs from the current one, before restoring it.

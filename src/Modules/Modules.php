@@ -2,21 +2,38 @@
 
 namespace Narvi\Core\Modules;
 
+use App\Models\Page;
+use App\Site;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Laravel\Mcp\Server\Tool;
 use LogicException;
+use stdClass;
 
 /**
  * What the installed modules add to Narvi. A module calls these methods from the boot() of its service provider,
  * with the name it declares in its composer.json.
  *
+ * A module that is off is in $off and nowhere else: its provider is never registered, so nothing it would add is there.
+ *
  * An attribute and not a binding in a provider: the providers of packages are registered before those of the application.
+ *
+ * @phpstan-type Manifest array{provider: class-string<ServiceProvider>, title: string, description: string, adds: list<string>, on: bool}
  */
 #[Singleton]
 final class Modules
 {
+    /** @var array<string, Manifest> by module, what the packages declare in extra.laravel.narvi. Each of these can be on or off */
+    public private(set) array $included = [];
+
+    /** @var list<string> the included modules that are off */
+    public private(set) array $off = [];
+
     /** @var array<string, string> by module, the directory that holds <module>/<block>/ */
     public private(set) array $blocks = [];
 
@@ -37,6 +54,78 @@ final class Modules
 
     /** @var array<string, class-string<AccountPolicy>> at most one */
     public private(set) array $accountPolicy = [];
+
+    /** @var array<string, Closure(Page, Site): list<array<string, mixed>>> by module */
+    public private(set) array $structuredData = [];
+
+    /** @var array<string, array<string, Closure(stdClass): mixed>> by module and name */
+    public private(set) array $sources = [];
+
+    /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null}>> by module */
+    public private(set) array $sitemap = [];
+
+    /** @var array<string, array<string, array{adapter: class-string<MeasurementAdapter>, script: string}>> by module and name of the script */
+    public private(set) array $measurement = [];
+
+    /**
+     * Say which modules there are. All are off until load().
+     *
+     * @param  array<string, array<string, mixed>>  $manifests  by module
+     */
+    public function include(array $manifests): void
+    {
+        foreach ($manifests as $module => $manifest) {
+            /** @var Manifest $manifest */
+            $manifest += ['title' => Str::headline($module), 'description' => '', 'adds' => [], 'on' => false];
+            $this->included[$this->name($module)] = $manifest;
+            $this->off[] = $module;
+        }
+    }
+
+    /**
+     * Let an included module add what it adds, in this process. App\ModuleSwitch turns one on for the site.
+     */
+    public function load(Application $app, string $module): void
+    {
+        $this->off = array_values(array_diff($this->off, [$module]));
+        $app->register($this->included[$module]['provider']);
+
+        // Laravel lists the names of the routes once, when it has started. A test loads a module later.
+        if ($app->isBooted()) {
+            $app->make('router')->getRoutes()->refreshNameLookups();
+            $app->make('router')->getRoutes()->refreshActionLookups();
+        }
+    }
+
+    /**
+     * For what looks at the code and not at the site: a release holds the blocks and the pages of every module, on or off.
+     */
+    public function loadAll(Application $app): void
+    {
+        foreach ($this->off as $module) {
+            $this->load($app, $module);
+        }
+    }
+
+    /**
+     * Every module, for people and agents. One whose provider Laravel finds by itself is always on.
+     *
+     * @return list<array{name: string, title: string, description: string, adds: list<string>, on: bool, switchable: bool}>
+     */
+    public function all(): array
+    {
+        $names = array_unique([...array_keys($this->included), ...$this->names()]);
+        sort($names);
+
+        return array_map(fn (string $name): array => [
+            'name' => $name,
+            'title' => $this->included[$name]['title'] ?? Str::headline($name),
+            'description' => $this->included[$name]['description'] ?? '',
+            'adds' => $this->included[$name]['adds'] ?? [],
+            'on' => ! in_array($name, $this->off, true),
+            'switchable' => isset($this->included[$name]),
+        ], $names);
+    }
 
     /**
      * Add the blocks in $directory/<module>/<block>/. No other source can install a block in the namespace <module>.
@@ -113,6 +202,58 @@ final class Modules
     }
 
     /**
+     * Add structured data to the public pages that search engines may list. The core encodes it: a module gives arrays, never HTML.
+     *
+     * @param  Closure(Page, Site): list<array<string, mixed>>  $data  nodes of schema.org, each with its "@type"
+     */
+    public function structuredData(string $module, Closure $data): void
+    {
+        $this->refuseUnless(! isset($this->structuredData[$this->name($module)]), $module, 'structured data');
+        $this->structuredData[$module] = $data;
+    }
+
+    /**
+     * Answer the blocks whose block.json names "<module>/<name>" as the source of their data, on each view of a page.
+     *
+     * @param  Closure(stdClass): mixed  $answer  gets the props of the block, and gives what json_encode() turns into the object that block.json describes
+     */
+    public function source(string $module, string $name, Closure $answer): void
+    {
+        $this->refuseUnless(! isset($this->sources[$this->name($module)][$name]), $module, "the source \"$name\"");
+        $this->sources[$module][$name] = $answer;
+    }
+
+    /**
+     * Add the public addresses of the module to /sitemap.xml.
+     *
+     * @param  Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null}>  $addresses  without those that search engines should leave out
+     */
+    public function sitemap(string $module, Closure $addresses): void
+    {
+        $this->refuseUnless(! isset($this->sitemap[$this->name($module)]), $module, 'addresses to the sitemap');
+        $this->sitemap[$module] = $addresses;
+    }
+
+    /**
+     * Add a tool that measures the visits. A page loads its script only while the adapter gives settings.
+     *
+     * @param  class-string<MeasurementAdapter>  $adapter
+     * @param  string  $script  the path of the TypeScript file, which reaches the build once published
+     */
+    public function measurement(string $module, string $adapter, string $script): void
+    {
+        $name = basename($script, '.ts');
+
+        // It becomes the name of a file in the repository, and the browser asks for it by that name.
+        if (preg_match('~^[a-z][a-z0-9-]*\.ts$~D', basename($script)) !== 1) {
+            throw new InvalidArgumentException("The script \"$script\" must be a .ts file named with lowercase letters, digits and hyphens.");
+        }
+
+        $this->refuseUnless(! isset($this->measurement[$this->name($module)][$name]), $module, "the measurement \"$name\"");
+        $this->measurement[$module][$name] = ['adapter' => $adapter, 'script' => $script];
+    }
+
+    /**
      * The Composer packages that say they are a module, by the name they declare.
      *
      * @return array<string, list<array{package: string, version: string}>> more than one when two claim the same name
@@ -122,8 +263,10 @@ final class Modules
         $packages = [];
 
         foreach (json_decode((string) file_get_contents("$vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR)['packages'] as $package) {
-            if (isset($package['extra']['narvi']['module'])) {
-                $packages[(string) $package['extra']['narvi']['module']][] = ['package' => $package['name'], 'version' => $package['version']];
+            $names = array_keys($package['extra']['laravel']['narvi'] ?? []);
+
+            foreach (array_unique(array_filter([$package['extra']['narvi']['module'] ?? null, ...$names])) as $name) {
+                $packages[(string) $name][] = ['package' => $package['name'], 'version' => $package['version']];
             }
         }
 
@@ -137,23 +280,38 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->structuredData, ...$this->sources, ...$this->sitemap, ...$this->measurement]);
         sort($names);
 
         return $names;
     }
 
     /**
-     * The directories of the composite blocks, which are read from the module. Its keys are the reserved namespaces.
+     * What a block.json can name as the source of its data.
      *
-     * @return array<string, list<string>>
+     * @return list<string>
+     */
+    public function sourceNames(): array
+    {
+        return array_merge([], ...array_map(
+            fn (string $module, array $sources): array => array_map(fn (string $name): string => "$module/$name", array_keys($sources)),
+            array_keys($this->sources),
+            $this->sources,
+        ));
+    }
+
+    /**
+     * The directories of the composite blocks, which are read from the module. Its keys are the reserved namespaces. Null for a
+     * module that is off: its blocks are not there, and neither are the published copies.
+     *
+     * @return array<string, list<string>|null>
      */
     public function composites(): array
     {
         return array_map(
             fn (array $directories): array => array_values(array_filter($directories, fn (string $directory): bool => ! self::isPrimitive($directory))),
             $this->blockDirectories(),
-        );
+        ) + array_fill_keys($this->off, null);
     }
 
     /**

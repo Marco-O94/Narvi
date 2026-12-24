@@ -68,7 +68,7 @@ export function History({
                             title={`Restore revision ${entry.revision}?`}
                             description={`Everything goes back to how it was before this change${
                                 entry.title === undefined
-                                    ? ''
+                                    ? ', but for the modules and who may publish'
                                     : `: “${entry.title}” at ${entry.path}, ${entry.status === 'published' ? 'public' : 'a draft'}`
                             }. Later changes are undone too, and stay in the history. What you have not saved in this form is lost.`}
                             confirmLabel="Restore"

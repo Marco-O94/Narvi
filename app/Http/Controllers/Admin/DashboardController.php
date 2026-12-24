@@ -7,6 +7,7 @@ use App\Installation\Check;
 use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
@@ -56,6 +57,8 @@ class DashboardController extends Controller
                     'published' => $page->published_at !== null,
                     'updatedAt' => $page->updated_at,
                 ]),
+            // The oldest first. The others come up as these are answered.
+            'proposals' => Page::query()->whereHas('proposal')->orderBy(Proposal::query()->select('id')->whereColumn('page_id', 'pages.id'))->limit(5)->get(['id', 'title']),
             'administration' => $request->user()?->can('administer') === true ? [
                 ...$this->administration($modules, $pages->home > 0),
                 'update' => $this->update($installation, $index, $updates),

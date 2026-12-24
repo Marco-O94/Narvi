@@ -76,6 +76,7 @@ class NarviServerTest extends TestCase
             'add_redirects' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
             'delete_redirect' => $write,
             'get_updates' => $readOnly,
+            'list_modules' => $readOnly,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');

@@ -10,6 +10,7 @@ use App\MediaVariants;
 use App\Models\Media;
 use App\Models\Page;
 use App\Site;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -179,6 +180,10 @@ class MediaController extends Controller
 
         foreach (Page::withTrashed()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['title', 'path', 'deleted_at']) as $page) {
             $usages[] = "The page \"$page->title\" ($page->path)".($page->trashed() ? ', in the trash,' : '').' uses this image.';
+        }
+
+        foreach (Page::withTrashed()->whereHas('proposal', fn (Builder $proposal) => $proposal->whereRaw('content::text ~ ?', [$file]))->orderBy('path')->get(['title', 'path']) as $page) {
+            $usages[] = "The proposed version of \"$page->title\" ($page->path) uses this image.";
         }
 
         foreach (Site::BLOCKS as $list) {

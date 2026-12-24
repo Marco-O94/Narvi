@@ -6,7 +6,7 @@ use Illuminate\Filesystem\Filesystem;
 use RuntimeException;
 
 /**
- * Copies into the repository what the build must see: the primitive blocks and the pages of the modules.
+ * Copies into the repository what the build must see: the primitive blocks, the pages and the measurement scripts of the modules.
  */
 final readonly class Publisher
 {
@@ -39,6 +39,10 @@ final readonly class Publisher
                 $sources += $this->sources($this->modules->pages[$module], "resources/js/pages/modules/$module");
             }
 
+            foreach ($this->modules->measurement[$module] ?? [] as $name => ['script' => $script]) {
+                $sources["resources/js/measurement/$module/$name.ts"] = $script;
+            }
+
             $created = [];
             $updated = [];
 
@@ -67,6 +71,7 @@ final readonly class Publisher
                 'extra' => array_keys(array_diff_key([
                     ...$this->sources("$this->project/blocks/$module", "blocks/$module"),
                     ...$this->sources("$this->project/resources/js/pages/modules/$module", "resources/js/pages/modules/$module"),
+                    ...$this->sources("$this->project/resources/js/measurement/$module", "resources/js/measurement/$module"),
                 ], $sources)),
             ];
         }

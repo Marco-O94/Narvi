@@ -33,6 +33,11 @@ class RestoreDeletedPage extends NarviTool
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        return self::isPublic(Page::onlyTrashed(), $request->get('id'));
+    }
+
     public function run(Request $request, PageValidator $validator): ResponseFactory
     {
         $violations = $this->check($request, [

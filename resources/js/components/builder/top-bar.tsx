@@ -3,6 +3,7 @@ import {
     ArrowLeft,
     ExternalLink,
     Eye,
+    GitCompare,
     History as HistoryIcon,
     ListTree,
     Moon,
@@ -33,6 +34,7 @@ import type { ResolvedAppearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { index } from '@/routes/admin/pages';
+import { show as proposal } from '@/routes/admin/pages/proposal';
 import { edit as editSite } from '@/routes/admin/site';
 
 /** A button that is only an icon is a square, larger on a phone. */
@@ -178,6 +180,16 @@ export function TopBar({
                         revision={revision}
                         onRevision={onRevision}
                     />
+                )}
+                {page?.proposed && (
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={proposal(page.id)}>
+                            <GitCompare aria-hidden="true" />
+                            <span className="max-xl:sr-only">
+                                Proposed version
+                            </span>
+                        </Link>
+                    </Button>
                 )}
                 {isDirty && (
                     <span className="ml-2 text-xs text-warning">

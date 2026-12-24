@@ -32,13 +32,14 @@ class PageController extends Controller
         return Inertia::render('admin/pages/index', [
             'pages' => Listing::page(
                 $request,
-                Page::query()->select(['id', 'title', 'path', 'published_at', 'revision', 'updated_at'])->orderBy('path'),
+                Page::query()->select(['id', 'title', 'path', 'published_at', 'revision', 'updated_at'])->withExists('proposal')->orderBy('path'),
                 ['title', 'path'],
                 fn (Page $page): array => [
                     'id' => $page->id,
                     'title' => $page->title,
                     'path' => $page->path,
                     'published' => $page->published_at !== null,
+                    'proposed' => (bool) $page->getAttribute('proposal_exists'),
                     'revision' => $page->revision,
                     'updatedAt' => $page->updated_at,
                 ],
@@ -121,7 +122,7 @@ class PageController extends Controller
     public function publish(RevisionRequest $request, Page $page, PageValidator $validator): RedirectResponse
     {
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuse($page->publicationViolations($validator));
+        self::refuse($page->publicationViolations($validator));
 
         $page->update(['published_at' => $page->published_at ?? now()]);
 
@@ -156,7 +157,7 @@ class PageController extends Controller
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
 
         $page->fill($page->at($restore) ?? abort(404));
-        $this->refuse($page->stateViolations($validator));
+        self::refuse($page->stateViolations($validator));
         $page->save(['summary' => "restored revision $restore"]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
@@ -194,7 +195,7 @@ class PageController extends Controller
     {
         $page = Page::onlyTrashed()->findOrFail($trashed);
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuse($page->stateViolations($validator));
+        self::refuse($page->stateViolations($validator));
 
         $page->restore();
 
@@ -224,7 +225,7 @@ class PageController extends Controller
     /**
      * @param  list<Violation>  $violations
      */
-    private function refuse(array $violations): void
+    public static function refuse(array $violations): void
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
@@ -251,6 +252,7 @@ class PageController extends Controller
                 'layout' => $page->layout,
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
+                'proposed' => $page->proposal()->exists(),
                 'revision' => $page->revision,
             ],
             'history' => $page === null ? [] : Revision::history($page->id),

@@ -29,7 +29,7 @@ class HttpServerTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'get_theme', 'list_page_revisions', 'list_site_revisions', 'list_deleted_pages'];
+    private const array READ = ['list_blocks', 'get_block', 'list_media', 'validate_page', 'list_pages', 'get_page', 'get_site', 'get_theme', 'list_page_revisions', 'list_site_revisions', 'list_deleted_pages', 'list_modules'];
 
     private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision', 'restore_deleted_page'];
 

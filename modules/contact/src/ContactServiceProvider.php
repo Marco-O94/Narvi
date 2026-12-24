@@ -15,7 +15,6 @@ class ContactServiceProvider extends ServiceProvider
     public function boot(Modules $modules): void
     {
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
         // A form can show the error of a field, and not a page with the status 429.
         RateLimiter::for('contact', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip())->response(

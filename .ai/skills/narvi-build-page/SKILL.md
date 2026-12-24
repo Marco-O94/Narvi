@@ -20,6 +20,32 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 **Do not write to the
 database another way: that skips the checks.**
 
+## What you never make up
+
+Write only what the user told you, or what you read on the site or in a source you can name. Never invent, also not as an example to replace later:
+
+- an author, a qualification, a client, a review or a quotation;
+- a first-hand experience, such as "we tested it for a month";
+- a price, a number, a date, an address, a source.
+
+When a fact is missing, ask. If the user cannot answer now, leave that part out and say so.
+
+**Ask before you write.** Only the owner knows what makes the page worth reading, and no model has it. Before a new page, ask in one message, with the few questions that fit it: a real case with its result, the numbers they can stand behind, the pictures they took, what went wrong once and what they learned from it, who
+signs the text and why that person knows. Build the page on the answers.
+
+## When a person publishes
+
+Look at `person_publishes` in `get_site` before you change anything. When it is `true`, every call that would change what visitors see is refused with the rule `person`, also with `dry_run`. Do not look for a way around it:
+
+- **A new page**: save it as a draft, and ask the user to read and publish it in the admin panel.
+- **A public page**: call `save_page` with `propose: true`, and give the user the `review_url` of the answer. There they compare the two versions and accept or refuse yours.
+- **A new design**: give your composite a type of its own. One that visitors already see, or that a version waiting for a person uses, is not replaced.
+- **The header, the footer, the theme, the settings, the redirects, unpublishing or deleting a public page**: say exactly what to change, and where in the panel.
+
+A composite that you replace together with `propose: true` changes at once, also on the public page: give a changed design a type of its own.
+
+Use `propose: true` also when the setting is off and the user wants to see a change before visitors do. A page has one proposed version. When `get_page` gives a `proposal`, start from it, because yours replaces it. With `"outdated": true` in it, start from the page.
+
 ## Decide how to build it
 
 You can make nearly any design with JSON. Follow this order, and stop at the first step that is enough:
@@ -52,6 +78,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
    Drafts that tell you what to write come from `narvi:starter`: change them instead of adding pages.
 2. **Read the blocks you need** with `get_block`, all in one call with `types`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
+   A block with `data` shows what the site knows each time the page is opened: its props only ask for it. Never send `data`, and do not copy what it shows into other blocks.
 3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
 
     ```json
@@ -105,7 +132,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
         - On a site that is not in English also write the props that name a button or a unit, such as `nextLabel`, `buttonLabel` and `daysLabel`: their defaults are in English.
     - Space comes from the `gap` and the `padding` of what holds the blocks. `core/spacer` is for the one place where that is not enough.
-    - Write real content. If you miss a fact, such as a price or an address, ask: do not invent it.
+    - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
    Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label.
@@ -333,7 +360,7 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
 To change the `path` of a published page, also send `keep_redirect: true`, unless the user wants the old address to stop working. The answer gives the old path in
 `redirect`.
 
-If the page is published, visitors see the change at once, and it is refused with any violation. Check it first with `dry_run: true`.
+If the page is published, visitors see the change at once, and it is refused with any violation. Check it first with `dry_run: true`. To let the user see it first, send [`propose: true`](#when-a-person-publishes).
 
 ### When it is refused with `conflict`
 
@@ -408,6 +435,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
 | `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
+| `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |
 | `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                              |
 | any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                  |
 | any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`             |

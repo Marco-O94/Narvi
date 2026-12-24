@@ -56,19 +56,28 @@ class Revision extends Model
      */
     public static function record(?int $pageId, int $revision, array $content, string $summary): void
     {
-        $user = Auth::user();
-        $token = $user instanceof User ? $user->currentAccessToken() : null;
-
         self::query()->create([
             'page_id' => $pageId,
             'revision' => $revision,
             'content' => $content,
             'summary' => $summary,
-            'user_id' => $user?->getAuthIdentifier(),
-            'token_name' => $token instanceof PersonalAccessToken ? $token->name : null,
+            ...self::author(),
         ]);
 
         self::query()->where('page_id', $pageId)->where('revision', '<=', $revision - self::KEPT)->delete();
+    }
+
+    /**
+     * Who makes a change now.
+     *
+     * @return array{user_id: int|null, token_name: string|null}
+     */
+    public static function author(): array
+    {
+        $user = Auth::user();
+        $token = $user instanceof User ? $user->currentAccessToken() : null;
+
+        return ['user_id' => $user?->id, 'token_name' => $token instanceof PersonalAccessToken ? $token->name : null];
     }
 
     /**

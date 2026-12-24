@@ -4,17 +4,24 @@ namespace Tests\Feature\Modules;
 
 use App\Http\Requests\Settings\TokenRequest;
 use App\Mcp\Administration;
+use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\NarviTool;
+use App\Models\Page;
 use App\Models\User;
+use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
+use JsonException;
+use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use LogicException;
 use Monolog\Handler\TestHandler;
@@ -25,6 +32,7 @@ use Narvi\Core\Modules\AccountPolicy;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Modules\Publisher;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
 
@@ -87,6 +95,10 @@ class ModulesTest extends TestCase
             'navigation' => [fn (Modules $modules, string $name) => $modules->navigation($name, 'Orders', 'home')],
             'summary' => [fn (Modules $modules, string $name) => $modules->summary($name, 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new'])],
             'setup step' => [fn (Modules $modules, string $name) => $modules->setupStep($name, 'Add a product', 'home', fn (): bool => false)],
+            'structured data' => [fn (Modules $modules, string $name) => $modules->structuredData($name, fn (): array => [])],
+            'source' => [fn (Modules $modules, string $name) => $modules->source($name, 'products', fn (): array => [])],
+            'sitemap' => [fn (Modules $modules, string $name) => $modules->sitemap($name, fn (): array => [])],
+            'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, ShopAccounts::class)],
         ];
     }
@@ -159,9 +171,11 @@ class ModulesTest extends TestCase
         File::put("$this->package/pages/orders/index.tsx", 'page');
         $this->modules->blocks('shop', "$this->package/blocks");
         $this->modules->pages('shop', "$this->package/pages");
+        File::put("$this->package/counter.ts", 'script');
+        $this->modules->measurement('shop', Counter::class, "$this->package/counter.ts");
         $publisher = new Publisher($project, $this->modules);
 
-        $all = ['blocks/shop/card/block.json', 'blocks/shop/card/fixtures.json', 'blocks/shop/card/index.tsx', 'resources/js/pages/modules/shop/orders/index.tsx'];
+        $all = ['blocks/shop/card/block.json', 'blocks/shop/card/fixtures.json', 'blocks/shop/card/index.tsx', 'resources/js/pages/modules/shop/orders/index.tsx', 'resources/js/measurement/shop/counter.ts'];
         $created = ['shop' => ['created' => $all, 'updated' => [], 'extra' => []]];
 
         $this->assertSame($created, $publisher->publish(write: false));
@@ -188,6 +202,9 @@ class ModulesTest extends TestCase
         $this->modules->summary('shop', 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new']);
         $this->modules->setupStep('shop', 'Add a product', 'home', fn (): bool => false);
         $this->modules->accountPolicy('shop', ShopAccounts::class);
+        $this->modules->source('shop', 'products', fn (): array => []);
+        File::put("$this->package/counter.ts", 'script');
+        $this->modules->measurement('shop', Counter::class, "$this->package/counter.ts");
 
         $this->assertSame(1, Artisan::call('narvi:modules', ['--json' => true]));
         $report = json_decode(Artisan::output(), true);
@@ -198,6 +215,9 @@ class ModulesTest extends TestCase
             'name' => 'shop',
             'package' => null,
             'version' => null,
+            'title' => 'Shop',
+            'on' => true,
+            'switchable' => false,
             'blocks' => ['shop/title'],
             'pages' => false,
             'tools' => ['shop_report'],
@@ -205,6 +225,10 @@ class ModulesTest extends TestCase
             'summaries' => ['Orders'],
             'setup_steps' => ['Add a product'],
             'account_policy' => ShopAccounts::class,
+            'structured_data' => false,
+            'sources' => ['products'],
+            'sitemap' => false,
+            'measurement' => ['counter'],
         ], $report['modules']);
     }
 
@@ -228,6 +252,43 @@ class ModulesTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page
             ->where('moduleNavigation', [$orders, ['title' => 'Payments', 'href' => '/admin/site']])
             ->where('administration.moduleSetup', [['label' => 'Add a product', 'href' => '/admin/pages', 'done' => false]]));
+    }
+
+    public function test_a_module_adds_structured_data_and_cannot_break_the_page_with_it(): void
+    {
+        Exceptions::fake();
+        $this->modules->structuredData('forum', fn (): array => throw new RuntimeException('No forum.'));
+        $this->modules->structuredData('blog', fn (): array => [['@type' => 'Blog', 'name' => "\xB1"]]);
+        $this->modules->structuredData('shop', fn (Page $page, Site $site): array => [['@type' => 'Product', 'name' => "$page->title </script> & $site->name"]]);
+        Page::factory()->create(['path' => '/chair', 'title' => 'Chair']);
+        Page::factory()->create(['path' => '/hidden', 'noindex' => true]);
+
+        $html = (string) $this->get('/chair')->assertOk()->getContent();
+        preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $script);
+        $nodes = json_decode($script[1], true, flags: JSON_THROW_ON_ERROR)['@graph'];
+        $this->assertSame(['WebPage', 'Product'], array_column($nodes, '@type'));
+        $this->assertSame('Chair </script> & '.config('app.name'), $nodes[1]['name']);
+        Exceptions::assertReported(RuntimeException::class);
+        Exceptions::assertReported(JsonException::class);
+
+        $this->get('/hidden')->assertDontSee('ld+json')->assertDontSee('Product');
+    }
+
+    public function test_a_tool_of_a_module_writes_where_a_person_publishes_only_when_it_says_that_visitors_do_not_see_it(): void
+    {
+        $this->modules->tool('shop', ShopShip::class);
+        $this->modules->tool('shop', ShopCount::class);
+        NarviServer::tool(ShopShip::class)->assertOk();
+        Site::current()->save(['person_publishes' => true]);
+
+        NarviServer::tool(ShopShip::class)->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
+        NarviServer::tool(ShopCount::class)->assertOk();
+
+        $this->modules->tool('shop', ShopLoose::class);
+        Artisan::call('narvi:modules', ['--json' => true]);
+        $problems = implode(' ', json_decode(Artisan::output(), true)['problems']);
+        $this->assertStringContainsString('ShopLoose of "shop" does not extend', $problems);
+        $this->assertStringNotContainsString('ShopShip', $problems);
     }
 
     public function test_the_tools_of_a_module_follow_the_scopes(): void
@@ -365,6 +426,11 @@ class ShopCount extends NarviTool
     {
         return Response::structured(['id' => 5]);
     }
+
+    protected function changesPublicSite(Request $request): bool
+    {
+        return false;
+    }
 }
 
 #[Name('shop_report')]
@@ -373,6 +439,9 @@ class ShopReport extends ShopShip {}
 
 #[Name('shop_refund')]
 class ShopRefund extends ShopShip implements Administration {}
+
+#[Name('shop_loose')]
+class ShopLoose extends Tool {}
 
 class ShopAccounts implements AccountPolicy
 {

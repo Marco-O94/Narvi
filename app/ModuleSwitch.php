@@ -1,0 +1,81 @@
+<?php
+
+namespace App;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
+use Narvi\Core\Blocks\BlockDefinition;
+use Narvi\Core\Blocks\BlockLoader;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Installer;
+use Narvi\Core\Modules\Modules;
+
+/**
+ * Turns an included module on or off for the site, from the panel or from the terminal. The next request, or the next command,
+ * has or has not what it adds: this process goes on as it started. Its tables and its data stay.
+ */
+final readonly class ModuleSwitch
+{
+    public function __construct(private Modules $modules, private Installer $installer, private BlockRegistry $registry) {}
+
+    /**
+     * @param  string  $module  one of Modules::$included
+     *
+     * @throws ValidationException when the cached routes or configuration cannot be removed, and then nothing changed
+     */
+    public function turn(string $module, bool $on): void
+    {
+        if (in_array($module, $this->modules->off, true) !== $on) {
+            return;
+        }
+
+        DB::transaction(function () use ($module, $on): void {
+            $site = Site::current();
+            $site->save(
+                ['modules' => [...$site->modules, $module => $on]],
+                "module “{$this->modules->included[$module]['title']}” turned ".($on ? 'on' : 'off'),
+            );
+
+            // "php artisan optimize" wrote the routes and the configuration of the modules that were on then.
+            foreach (array_filter([app()->getCachedRoutesPath(), app()->getCachedConfigPath()], file_exists(...)) as $file) {
+                if (! File::delete($file)) {
+                    throw ValidationException::withMessages(['module' => "The cache in $file cannot be deleted, so nothing was changed. Do it in the terminal, as the user that owns that file: php artisan narvi:modules:turn $module ".($on ? 'on' : 'off')]);
+                }
+            }
+        });
+    }
+
+    /**
+     * What loses a block when the module is turned off, drafts included: one of the module, or one of the site that shows its data.
+     *
+     * shortcut: it reads every page, once for each block that holds one of the module. Ask for it when the dialog opens when a
+     * site has tens of thousands.
+     *
+     * @return list<string> as Installer::usages() names them: "page /about", "proposed version of page /about", "header" or "site/hero/block.json"
+     */
+    public function usages(string $module): array
+    {
+        $owners = [];
+        $types = [
+            ...isset($this->modules->blocks[$module]) ? ["$module/*"] : [],
+            ...array_keys(array_filter($this->registry->blocks, fn (BlockDefinition $block): bool => str_starts_with($block->data->source ?? '', "$module/")
+                && ! str_starts_with($block->type, "$module/"))),
+        ];
+
+        while (($type = array_pop($types)) !== null) {
+            foreach (array_diff(array_unique(array_column($this->installer->usages($type), 'file')), $owners) as $owner) {
+                $owners[] = $owner;
+
+                // A page with a block that holds one of the module loses it too.
+                if (str_ends_with($owner, '/'.BlockLoader::MANIFEST)) {
+                    $types[] = dirname($owner);
+                }
+            }
+        }
+
+        sort($owners);
+
+        return $owners;
+    }
+}

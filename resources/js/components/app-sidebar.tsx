@@ -11,6 +11,7 @@ import {
     KeyRound,
     LayoutGrid,
     Puzzle,
+    Store,
     Users,
 } from 'lucide-react';
 import { useEffect } from 'react';
@@ -36,6 +37,7 @@ import {
 import { dashboard, home } from '@/routes';
 import { ai } from '@/routes/admin';
 import { index as blocks } from '@/routes/admin/blocks';
+import { index as marketplace } from '@/routes/admin/marketplace';
 import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
 import { edit as site } from '@/routes/admin/site';
@@ -57,6 +59,7 @@ const buildNavItems: NavItem[] = [
 
 const adminNavItems: NavItem[] = [
     { title: 'Site', href: site(), icon: Globe },
+    { title: 'Marketplace', href: marketplace(), icon: Store },
     { title: 'Users', href: users(), icon: Users },
     { title: 'Sign-in', href: signIn(), icon: KeyRound },
     { title: 'Updates', href: updates(), icon: CircleArrowUp },

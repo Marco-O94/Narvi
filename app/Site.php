@@ -26,6 +26,7 @@ final readonly class Site
     public const array BLOCKS = ['header', 'footer'];
 
     /**
+     * @param  array<string, bool>  $modules  the modules that somebody turned on or off. App\ModuleSwitch does it
      * @param  list<stdClass>  $header
      * @param  list<stdClass>  $footer
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
@@ -35,6 +36,7 @@ final readonly class Site
      * @param  string|null  $bing_verification  the same for Bing
      * @param  bool  $allow_ai_search  lets the crawlers of AI search read the site
      * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
+     * @param  bool  $person_publishes  refuses every call of the MCP server that would change what visitors see
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  int  $revision  goes up by one with each change, 0 before the first
      */
@@ -49,6 +51,8 @@ final readonly class Site
         public ?string $bing_verification,
         public bool $allow_ai_search,
         public bool $allow_ai_training,
+        public bool $person_publishes,
+        public array $modules,
         public array $header,
         public array $footer,
         public stdClass $theme,
@@ -73,6 +77,8 @@ final readonly class Site
             bing_verification: ($stored['site.bing_verification'] ?? '') === '' ? null : $stored['site.bing_verification'],
             allow_ai_search: $stored['site.allow_ai_search'] ?? true,
             allow_ai_training: $stored['site.allow_ai_training'] ?? true,
+            person_publishes: $stored['site.person_publishes'] ?? false,
+            modules: (array) ($stored['site.modules'] ?? []),
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
             theme: Theme::fromStored($stored['site.theme'] ?? null),
@@ -108,6 +114,7 @@ final readonly class Site
             'bing_verification' => ['nullable', new VerificationCode],
             'allow_ai_search' => ['sometimes', 'boolean:strict'],
             'allow_ai_training' => ['sometimes', 'boolean:strict'],
+            'person_publishes' => ['sometimes', 'boolean:strict'],
         ];
     }
 
@@ -129,7 +136,8 @@ final readonly class Site
     }
 
     /**
-     * What the site was at a revision, by the names of the properties above.
+     * What the site was at a revision, by the names of the properties above, but for "person_publishes" and "modules": whoever brings back
+     * an old header must not change them without knowing.
      *
      * @return array<string, mixed>|null
      */
@@ -138,7 +146,7 @@ final readonly class Site
         $values = Revision::content(null, $revision);
 
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
-        return $values === null ? null : $values + [
+        return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
             'theme' => Theme::defaults(),
             'icon' => null,
             'google_verification' => null,

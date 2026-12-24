@@ -107,6 +107,7 @@ test('the page of a block opens on a usual example, and says its settings and us
                 title: 'Heading',
                 description: 'A title.',
                 children: ['*'],
+                data: null,
                 fixtures: [example('minimal'), example('page-title')],
                 props: {
                     type: 'object',

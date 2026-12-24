@@ -29,7 +29,7 @@ final readonly class Health
             }
         }
 
-        $report = (new Verifier(base_path()))->verify(base_path('blocks'), execute: false, composites: array_merge([], ...array_values($this->modules->composites())));
+        $report = (new Verifier(base_path()))->verify(base_path('blocks'), execute: false, composites: array_merge([], ...array_values(array_filter($this->modules->composites()))));
 
         foreach ($report->violations as $violation) {
             $problems["$violation->file $violation->path [$violation->rule]"] = $violation->message;

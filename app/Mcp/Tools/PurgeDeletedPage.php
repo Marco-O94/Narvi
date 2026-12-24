@@ -33,6 +33,12 @@ class PurgeDeletedPage extends NarviTool implements Administration
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        // Nobody sees the trash, and the redirects to it answer 404 already.
+        return false;
+    }
+
     public function run(Request $request): ResponseFactory
     {
         $violations = $this->check($request, [

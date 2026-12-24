@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Events\AddressNotFound;
 use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\AddRedirects;
@@ -13,13 +14,47 @@ use App\Models\Redirect;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class RedirectsTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_an_address_where_nothing_is_sends_an_event_and_no_other_does(): void
+    {
+        Event::fake([AddressNotFound::class]);
+        Page::factory()->create(['path' => '/about']);
+        Page::factory()->draft()->create(['path' => '/draft']);
+        Redirect::add('/old', '/about');
+        Redirect::add('/gone', null);
+
+        // The site without a home page is not an address that is missing.
+        foreach (['/', '/about', '/old', '/gone', '/admin/nothing', '/settings/nothing', '/robots.txt'] as $path) {
+            $this->get($path);
+        }
+
+        $this->getJson('/data.json')->assertNotFound();
+        Event::assertNotDispatched(AddressNotFound::class);
+
+        $this->get('/Chi_siamo/caff%C3%A8/?utm=1')->assertNotFound();
+        $this->get('/draft')->assertNotFound();
+        $this->get('/a%00b')->assertNotFound();
+        $this->assertSame(['/Chi_siamo/caffè', '/draft'], Event::dispatched(AddressNotFound::class)->map(fn (array $sent): string => $sent[0]->path)->all());
+    }
+
+    public function test_what_listens_to_a_missing_address_cannot_break_the_answer(): void
+    {
+        Exceptions::fake();
+        Event::listen(AddressNotFound::class, fn () => throw new RuntimeException('No table.'));
+
+        $this->get('/nothing')->assertNotFound()->assertInertia(fn ($page) => $page->component('site/not-found'));
+        Exceptions::assertReported(RuntimeException::class);
+    }
 
     public function test_the_panel_keeps_a_redirect_only_when_asked_and_only_for_a_public_page(): void
     {

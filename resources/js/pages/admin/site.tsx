@@ -40,6 +40,7 @@ type Props = {
         bing_verification: string | null;
         allow_ai_search: boolean;
         allow_ai_training: boolean;
+        person_publishes: boolean;
         theme: Theme;
         revision: number;
     };
@@ -57,7 +58,7 @@ const sections: Section[] = [
     {
         id: 'identity',
         title: 'Identity',
-        settings: ['name', 'language', 'icon'],
+        settings: ['name', 'language', 'icon', 'person_publishes'],
     },
     { id: 'theme', title: 'Theme', settings: ['theme'] },
     { id: 'header', title: 'Header', settings: [], href: editPart('header') },
@@ -102,6 +103,7 @@ export default function Site({
         bing_verification: site.bing_verification ?? '',
         allow_ai_search: site.allow_ai_search,
         allow_ai_training: site.allow_ai_training,
+        person_publishes: site.person_publishes,
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
@@ -228,7 +230,7 @@ export default function Site({
                         }}
                     >
                         {section === 'identity' && (
-                            <div className="max-w-2xl">
+                            <div className="max-w-2xl space-y-6">
                                 <SectionCard
                                     title="Identity"
                                     footer={
@@ -311,6 +313,19 @@ export default function Site({
                                             )}
                                         </FieldRow>
                                     </div>
+                                </SectionCard>
+                                <SectionCard title="AI agents">
+                                    <CheckboxField
+                                        label="Only a person changes what visitors see"
+                                        hint="An agent can still save drafts, and propose a new version of a public page that you accept or refuse. Publishing, the header, the theme and the rest are left to people, in this panel."
+                                        checked={form.data.person_publishes}
+                                        onChange={(checked) =>
+                                            form.setData(
+                                                'person_publishes',
+                                                checked,
+                                            )
+                                        }
+                                    />
                                 </SectionCard>
                             </div>
                         )}
