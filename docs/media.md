@@ -70,7 +70,7 @@ one, and those images are shown as uploaded, or with the copies they still have.
 
 ### Image for shared links
 
-Each upload also gets one JPEG, `<file>-share.jpg`, 1200 pixels wide at most, not cropped, without metadata and on white where the image is transparent. Social networks and chats get this one when the image is a
+Each upload also gets one JPEG, `<file>-share.jpg`, 1200 pixels wide at most, not cropped, without metadata but [how it was made](#how-an-image-was-made), and on white where the image is transparent. Social networks and chats get this one when the image is a
 [share image](site.md#search-engines-and-shared-links), because the original may be too heavy or of a type that they do not show. It is made with the smaller copies, by the same code and under the same rules, so an animation has none and is
 shared as uploaded. The column `share` holds its `path`, `width`, `height` and `bytes`: `[]` means that there will be none, null that nobody has tried.
 
@@ -99,6 +99,13 @@ Who made an image, when, and how others may use it. All of it is optional and wr
 [Google reads it](https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata), with the address of the original. A page does not store the credit, so a change in the library changes every page. Visitors get the credit, also in the source of the page, only when a block with `showCredit` on uses the image. An image without
 `creator` and `credit` prints nothing, and neither does one of another site.
 
+## How an image was made
+
+`digital_source_type` says it with a word of the [IPTC](https://cv.iptc.org/newscodes/digitalsourcetype/): `trainedAlgorithmicMedia` for an image made with AI, `compositeWithTrainedAlgorithmicMedia` for one made in part with it, `digitalCapture` for a photo, `digitalCreation` for a drawing.
+An upload takes it from the file, where most AI tools write it (in XMP or in a C2PA manifest). A file that says nothing, or two different things, leaves it empty: **Narvi never guesses**, and a person chooses it on the Media page under **How it was made**. C2PA signatures are not checked.
+
+The [image for shared links](#image-for-shared-links) carries the word in its XMP, because the sales channels get that copy and [Google asks for it](https://support.google.com/merchants/answer/14743464). A change writes it there at once. The smaller copies and the original do not get it: the original stays as it was uploaded.
+
 ## Deleting
 
 An image is not deleted while a stored page, drafts and the [trash](pages.md#the-trash) included, the header, footer, share image or icon of the site, or the tree or an example of a block uses its file. The answer
@@ -116,3 +123,4 @@ The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](m
 - Credits in other blocks than `core/image` and `core/gallery`, such as `core/hero-with-image`.
 - Cropping the image for shared links: that needs a person or a focal point.
 - Files other than images, and folders.
+- Showing visitors that an image was made with AI.

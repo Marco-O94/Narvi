@@ -23,6 +23,9 @@ final class Sitemap
     /** @var array<string, string|null> when each changed, in ISO 8601, by path. None while search engines are discouraged */
     public private(set) array $addresses = [];
 
+    /** @var array<string, array<string, string>> by module and path, the titles of its pages that are also there as Markdown */
+    public private(set) array $titles = [];
+
     /** @var array<string, array<string, string>> the versions of a page in every language, itself included, by its path: as Page::hreflang() gives them */
     public private(set) array $alternates = [];
 
@@ -65,6 +68,10 @@ final class Sitemap
                     }
 
                     $this->addresses[$address['path']] ??= ($address['changed_at'] ?? null)?->format('c');
+
+                    if (isset($address['title'])) {
+                        $this->titles[$module][$address['path']] = $address['title'];
+                    }
                 }
             } catch (Throwable $exception) {
                 $this->isComplete = false;

@@ -160,7 +160,7 @@ blocks are [cached](install.md#caches), so the log has the error once after each
 underscores or uppercase letters, and 255 characters at most. A parent page does not have to exist.
 
 A path that the application already answers, such as `/login`, or that is a file or directory in `public/`, such as
-`/build`, is refused, and so are `/storage` and everything under it. `App\Rules\PagePath` checks all of this. It does not check that the path is free among the pages:
+`/build`, is refused, and so are `/storage` and everything under it. `App\Rules\PagePath` checks all of this. A module can leave the addresses of its routes free [while it has nothing there](modules.md#sharedroutesmodule-names-istaken). It does not check that the path is free among the pages:
 
 ```php
 'path' => ['required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],

@@ -1,0 +1,438 @@
+// @vitest-environment jsdom
+import { act, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import { priced, typed, written } from '@/pages/modules/shop/amounts';
+import Prices, { local } from '@/pages/modules/shop/prices';
+import type { PricedVariant, PricesProps } from '@/pages/modules/shop/prices';
+import Product from '@/pages/modules/shop/product';
+import type { ProductProps, StoredProduct } from '@/pages/modules/shop/product';
+
+const { sent, answer } = vi.hoisted(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('scrollTo', () => {});
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
+
+    return {
+        sent: vi.fn(),
+        answer: {
+            errors: {} as Record<string, string>,
+            props: {},
+            isDirty: true,
+        },
+    };
+});
+
+vi.mock('@inertiajs/react', () => ({
+    Form: ({
+        children,
+        action,
+    }: {
+        children: (state: object) => ReactNode;
+        action: string;
+    }) => (
+        <form
+            onSubmit={(event) => {
+                event.preventDefault();
+                sent('dialog', action);
+            }}
+        >
+            {children({ errors: {}, processing: false })}
+        </form>
+    ),
+    Head: () => null,
+    Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+    router: { on: () => () => {} },
+    useForm: (initial: object | (() => object)) => {
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const [data, setData] = useState(initial);
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const [errors, setErrors] = useState({});
+        let transform = (value: object) => value;
+        const submit = (
+            method: string,
+            address: string,
+            options: { onSuccess: (page: object) => void; onError: () => void },
+        ) => {
+            // As it leaves the browser: without what is undefined.
+            sent(method, address, JSON.parse(JSON.stringify(transform(data))));
+            setErrors(answer.errors);
+
+            if (Object.keys(answer.errors).length > 0) {
+                options.onError();
+            } else {
+                options.onSuccess({ props: answer.props });
+            }
+        };
+
+        return {
+            data,
+            errors,
+            isDirty: answer.isDirty,
+            processing: false,
+            setData: (name: string | object, value: unknown) =>
+                setData((current) => ({
+                    ...current,
+                    ...(typeof name === 'string' ? { [name]: value } : name),
+                })),
+            transform: (callback: typeof transform) => {
+                transform = callback;
+            },
+            submit,
+            put: submit.bind(null, 'put'),
+        };
+    },
+}));
+
+let root: Root;
+
+const field = (id: string) =>
+    document.getElementById(id) as HTMLInputElement | null;
+const type = (id: string, value: string) =>
+    act(async () => {
+        const input = field(id)!;
+        Object.getOwnPropertyDescriptor(
+            Object.getPrototypeOf(input),
+            'value',
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+const press = (name: string) =>
+    act(async () =>
+        [...document.querySelectorAll('button')]
+            .find(
+                (button) =>
+                    (button.ariaLabel ?? button.textContent)?.trim() === name,
+            )!
+            .click(),
+    );
+
+beforeEach(() => {
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+});
+
+afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = '';
+    answer.errors = {};
+    answer.isDirty = true;
+    vi.clearAllMocks();
+});
+
+test('an amount is read and written without a fraction', () => {
+    expect(typed('19,99', 2)).toBe(1999);
+    expect(typed('1.1', 2)).toBe(110);
+    expect(typed(' 129 ', 2)).toBe(12900);
+    expect(typed('1290', 0)).toBe(1290);
+    expect(typed('', 2)).toBeNull();
+
+    // The server refuses these, and nobody guesses.
+    for (const text of ['1.234,50', '1.234', '-1', '12 €', '1e3']) {
+        expect(typed(text, 2)).toBe(text);
+    }
+
+    expect(written(5, 2)).toBe('0.05');
+    expect(written(1290, 0)).toBe('1290');
+    expect(priced(1290, 'JPY')).toBe('1290 JPY');
+    expect(priced(1290, 'KWD')).toBe('1.290 KWD');
+});
+
+const variant = (changed: Partial<PricedVariant> = {}): PricedVariant => ({
+    sku: 'COAT-M',
+    options: ['M'],
+    price: 12000,
+    sale_price: null,
+    sale_from: null,
+    sale_until: '2027-04-20T22:00:30+00:00',
+    now: 12000,
+    earlier_price: null,
+    waiting_price: null,
+    seen: null,
+    history: [],
+    ...changed,
+});
+
+const prices: PricesProps = {
+    product: { id: 3, title: 'Wool coat', published: true, revision: 4 },
+    variants: [
+        variant({ sku: 'COAT-S', price: null, sale_until: null, now: null }),
+        variant(),
+    ],
+    currency: 'EUR',
+    days: 30,
+    mayChange: true,
+};
+
+test('prices are sent in cents on the revision that was read, and the errors come back to their variant', async () => {
+    answer.errors = { 'prices.0.sale_price': 'Not lower than 100.00 EUR.' };
+    await act(async () => root.render(<Prices {...prices} />));
+    await type('sale_price-1', '99,5');
+    await type('sale_from-1', '2027-03-02T10:00');
+
+    // Somebody else changed it meanwhile.
+    await act(async () =>
+        root.render(
+            <Prices {...prices} product={{ ...prices.product, revision: 5 }} />,
+        ),
+    );
+    await press('Save prices');
+
+    // The one without a price stays so, and the seconds of a moment that nobody touched stay.
+    expect(sent).toHaveBeenCalledWith('put', '/admin/shop/products/3/prices', {
+        revision: 4,
+        prices: [
+            {
+                sku: 'COAT-M',
+                price: 12000,
+                sale_price: 9950,
+                sale_from: new Date('2027-03-02T10:00')
+                    .toISOString()
+                    .replace('.000', ''),
+                sale_until: '2027-04-20T22:00:30+00:00',
+            },
+        ],
+    });
+    expect(field('sale_price-1')!.getAttribute('aria-invalid')).toBe('true');
+    expect(field('sale_price-0')!.getAttribute('aria-invalid')).toBeNull();
+    expect(field('sale_price-1')!.value).toBe('99,5');
+    expect(local(null)).toBe('');
+});
+
+test('the page says what visitors read, and who confirms the price of an agent', async () => {
+    const asked = {
+        price: 12000,
+        sale_price: 5000,
+        sale_from: null,
+        sale_until: null,
+    };
+    const shown = {
+        ...prices,
+        mayChange: false,
+        variants: [
+            variant({ now: 9000, sale_price: 9000, earlier_price: 10000 }),
+            variant({ sku: 'B', now: 9000, sale_price: 9000 }),
+            variant({ sku: 'C', waiting_price: asked, seen: 'x' }),
+        ],
+    };
+    await act(async () => root.render(<Prices {...shown} />));
+    const text = document.body.textContent!;
+
+    expect(text).toContain(
+        'Now 90.00 EUR, reduced from 100.00 EUR, the lowest price of the 30 days before.',
+    );
+    expect(text).toContain('It is not shown as a reduction');
+    expect(text).toContain('asks for 50.00 EUR in place of 120.00 EUR');
+    expect(text).toContain('until an administrator confirms it');
+    expect(field('price-0')!.disabled).toBe(true);
+    expect(text).not.toContain('Save prices');
+});
+
+test('confirming the price of an agent does not send the form around the dialog', async () => {
+    answer.isDirty = false;
+    await act(async () =>
+        root.render(
+            <Prices
+                {...prices}
+                variants={[
+                    variant({
+                        waiting_price: {
+                            price: 9000,
+                            sale_price: null,
+                            sale_from: null,
+                            sale_until: null,
+                        },
+                        seen: 'x',
+                    }),
+                ]}
+            />,
+        ),
+    );
+    await press('Confirm the price of COAT-M');
+    await press('Confirm price');
+
+    expect(sent.mock.calls).toEqual([
+        ['dialog', '/admin/shop/products/3/prices/waiting'],
+    ]);
+});
+
+const stored: StoredProduct = {
+    id: 3,
+    code: 'WOOL-COAT',
+    slug: 'wool-coat',
+    title: 'Wool coat',
+    description: 'Warm.',
+    warnings: null,
+    title_by_ai: false,
+    description_by_ai: true,
+    status: 'published',
+    brand: null,
+    condition: 'new',
+    category: null,
+    options: [
+        { name: 'Size', kind: 'size' },
+        { name: 'Colour', kind: 'color' },
+    ],
+    details: { material: 'Wool' },
+    pictures: [{ src: '/storage/media/a.jpg', alt: null }],
+    vat_rate: 550,
+    manufacturer: null,
+    responsible_person: null,
+    translations: {},
+    variants: [
+        {
+            sku: 'COAT-M',
+            options: ['M', 'Red'],
+            gtin: null,
+            mpn: null,
+            picture: null,
+            stock: 3,
+            when_sold_out: 'stop',
+            available_on: null,
+            measure: null,
+            measure_unit: null,
+        },
+    ],
+    path: '/products/wool-coat',
+    picture_problems: [
+        {
+            src: '/storage/media/a.jpg',
+            rule: 'dimensions',
+            message: 'Too small.',
+        },
+    ],
+    revision: 4,
+};
+
+const props: ProductProps = {
+    product: stored,
+    categories: [],
+    language: 'en',
+    languages: ['it'],
+};
+
+test('a product is sent whole, with the codes that it has', async () => {
+    answer.props = { product: { ...stored, revision: 5 } };
+    await act(async () => root.render(<Product {...props} />));
+
+    expect(field('vat_rate')!.value).toBe('5.5');
+    expect(field('sku-0')!.readOnly).toBe(true);
+    // An option of this kind says it for each variant.
+    expect(field('size')).toBeNull();
+
+    await press('Remove the option Size');
+    await press('Add variant');
+    expect(field('sku-1')!.readOnly).toBe(false);
+    await type('sku-1', 'COAT-B');
+    await type('variant-1-0', 'Blue');
+    await type('stock-1', '2');
+    await type('it-title', 'Cappotto');
+    await type('it-word-Red', 'Rosso');
+    await press('Save');
+
+    expect(sent).toHaveBeenCalledWith(
+        'put',
+        '/admin/shop/products/3',
+        expect.objectContaining({
+            revision: 4,
+            status: 'published',
+            vat_rate: 550,
+            options: [{ name: 'Colour', kind: 'color' }],
+            pictures: [{ src: '/storage/media/a.jpg', alt: '' }],
+            translations: {
+                it: {
+                    title: 'Cappotto',
+                    slug: '',
+                    description: '',
+                    warnings: '',
+                    words: { Red: 'Rosso' },
+                    title_by_ai: false,
+                    description_by_ai: false,
+                },
+            },
+        }),
+    );
+    const { variants } = sent.mock.calls[0][2];
+    expect(variants).toHaveLength(2);
+    expect(variants[1]).toEqual({
+        sku: 'COAT-B',
+        options: ['Blue'],
+        gtin: '',
+        mpn: '',
+        picture: '',
+        stock: 2,
+        when_sold_out: 'stop',
+        available_on: '',
+        measure: null,
+        measure_unit: '',
+    });
+    expect(variants[0].options).toEqual(['Red']);
+
+    // The next one is based on what was saved, and a language that nobody wrote is not there.
+    await press('Unpublish');
+    expect(sent.mock.calls[1][2]).toMatchObject({
+        revision: 5,
+        status: 'draft',
+        translations: { it: null },
+    });
+});
+
+test('a new product begins as a draft with one variant', async () => {
+    await act(async () => root.render(<Product {...props} product={null} />));
+    await type('title', 'Hat');
+    await type('sku-0', 'HAT');
+    await press('Save draft');
+
+    expect(sent.mock.calls[0].slice(0, 2)).toEqual([
+        'post',
+        '/admin/shop/products',
+    ]);
+    expect(sent.mock.calls[0][2]).toMatchObject({
+        title: 'Hat',
+        status: 'draft',
+        vat_rate: null,
+        variants: [{ sku: 'HAT', stock: 0 }],
+    });
+    expect(sent.mock.calls[0][2]).not.toHaveProperty('revision');
+});
+
+test('a text that a person changes is theirs, until they say that an AI wrote it', async () => {
+    await act(async () => root.render(<Product {...props} />));
+    const byAi = () =>
+        [...document.querySelectorAll('[role=checkbox]')].map(
+            (box) => box.ariaChecked ?? box.getAttribute('aria-checked'),
+        );
+
+    expect(document.body.textContent).toContain('Too small.');
+    expect(
+        document.querySelector('a[href="/products/wool-coat"]')?.textContent,
+    ).toBe('View');
+    expect(byAi()).toEqual(['false', 'true']);
+
+    await type('description', 'Very warm.');
+    expect(byAi()).toEqual(['false', 'false']);
+
+    await act(async () =>
+        document.querySelector<HTMLElement>('[role=checkbox]')!.click(),
+    );
+    await press('Save');
+    expect(sent.mock.calls[0][2]).toMatchObject({
+        title: 'Wool coat',
+        title_by_ai: true,
+        description: 'Very warm.',
+        description_by_ai: false,
+    });
+});

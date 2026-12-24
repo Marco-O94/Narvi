@@ -25,11 +25,12 @@ use stdClass;
  * @property string|null $creator who made it
  * @property Carbon|null $taken_on the day it was made
  * @property string|null $license_url the page that says how others may use it
+ * @property string|null $digital_source_type how it was made, one of SOURCE_TYPES. Null when nobody said it
  * @property int|null $uploaded_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['path', 'name', 'mime_type', 'size', 'width', 'height', 'alt', 'credit', 'creator', 'taken_on', 'license_url', 'uploaded_by'])]
+#[Fillable(['path', 'name', 'mime_type', 'size', 'width', 'height', 'alt', 'credit', 'creator', 'taken_on', 'license_url', 'digital_source_type', 'uploaded_by'])]
 class Media extends Model
 {
     /** The images accepted, with the extension each is stored under. SVG is left out: it can carry script. */
@@ -39,6 +40,17 @@ class Media extends Model
         'image/webp' => 'webp',
         'image/gif' => 'gif',
         'image/avif' => 'avif',
+    ];
+
+    /**
+     * The words of the IPTC for how a picture was made, of which channels want "trainedAlgorithmicMedia" kept: it was made with generative AI.
+     *
+     * @see https://cv.iptc.org/newscodes/digitalsourcetype/
+     */
+    public const array SOURCE_TYPES = [
+        'trainedAlgorithmicMedia', 'compositeWithTrainedAlgorithmicMedia', 'algorithmicMedia', 'algorithmicallyEnhanced', 'compositeSynthetic', 'compositeCapture', 'composite',
+        'digitalCapture', 'computationalCapture', 'digitalCreation', 'digitalArt', 'dataDrivenMedia', 'humanEdits', 'minorHumanEdits', 'virtualRecording', 'screenCapture',
+        'negativeFilm', 'positiveFilm', 'print', 'softwareImage',
     ];
 
     /**
@@ -63,6 +75,20 @@ class Media extends Model
     public function shareUrl(): string
     {
         return Site::url(isset($this->share['path']) ? "/storage/{$this->share['path']}" : $this->src());
+    }
+
+    /**
+     * How the file says that it was made, in its XMP or in its C2PA manifest. Null when it says nothing, or more than one thing: only a person
+     * knows then.
+     */
+    public static function sourceTypeIn(string $bytes): ?string
+    {
+        // The longest first: in a C2PA manifest the next word follows at once.
+        $types = collect(self::SOURCE_TYPES)->sortByDesc(fn (string $type): int => strlen($type))->implode('|');
+        preg_match_all("~DigitalSourceType.{1,200}?cv\.iptc\.org/newscodes/digitalsourcetype/($types)~is", $bytes, $found);
+        $said = array_unique($found[1]);
+
+        return count($said) === 1 ? array_find(self::SOURCE_TYPES, fn (string $type): bool => strcasecmp($type, $said[0]) === 0) : null;
     }
 
     /**

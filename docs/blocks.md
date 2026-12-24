@@ -701,7 +701,7 @@ import { measure } from '@/lib/measure';
 | `purchase`       | `order`, `items`, `value`, `currency`   | A block                                                                                                     |
 
 - `schemas/events.json` is the list, for TypeScript and for PHP: each event with its fields as a JSON Schema and an example. `value` is a whole number in the smallest unit of the currency, such as cents. Each of the `items` has `sku`, `quantity` and `value`.
-- Nothing sends the last four yet: they are for a shop.
+- `shop/product` of the [shop module](modules.md#the-shop-module) sends `product_view` when it shows a whole product, once for each variant that a visitor opens. Nothing sends the last three yet: they need a checkout.
 - The list is closed. A field that is not in it is dropped, and an event with a wrong value or another name is not sent: in development the console says which one, never the value. A file whose name has a space, a plus or an at sign counts as a wrong value. A click with the middle button is not counted. **Never pass a name, an email address, a telephone number or the text of a message**, also not inside a code or a path.
 - For a form and an order the server can [say it too](modules.md#an-event-that-the-server-confirms), and a tool counts both as one.
 - It does nothing until a module [connects a tool](modules.md#measurementmodule-adapter-script) and the visitor [agrees](modules.md#the-measurement-module), and in the panel.

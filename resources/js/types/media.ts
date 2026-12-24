@@ -11,6 +11,8 @@ export type MediaItem = {
     /** "2025-06-01" */
     taken_on: string | null;
     license_url: string | null;
+    /** How it was made, in the words of the IPTC. Null when nobody said. */
+    digital_source_type: string | null;
     size: number;
     width: number;
     height: number;

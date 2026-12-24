@@ -7,6 +7,14 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- With the module Shop, a variant can be added to a public product: visitors see it once it has a price. The settings of the shop have its time zone, which decides the last day of a reduction.
+- With that module, an AI agent that publishes a product or moves it to another category changes no sales channel until an administrator confirms it.
+- A page or a redirect can have an address under that of a module, such as /products/size-guide, while the module has nothing there.
+- A visitor who agrees to be measured while looking at a product is counted as looking at it.
+- With the module Shop, a file of your products for Google Merchant Center, Meta, ChatGPT Ads and TikTok, made again every hour at a secret address. An administrator connects each channel under Integrations and can change the address.
+- With that module, a page Sales channels. An administrator puts categories or single products in each channel, with a reason that stays in the history, and nothing goes to a channel before.
+- With that module, a check says what each channel would refuse, on that page and next to each product. A product with an error stays out of the file, and a file that becomes much smaller waits for an administrator.
+- With that module, an AI agent can read that check, and can ask for a category or a product to go to a channel. An administrator confirms it.
 - Pages made of blocks, with drafts, a history that can be restored, a trash, and redirects from old paths.
 - A visual builder for pages, for the header and for the footer.
 - Blocks, from layout blocks to ready-made sections, and composite blocks that are installed without a build.
@@ -71,3 +79,10 @@ on one line and without markup, because a site shows them as plain text. The top
 - With the module Measurement, Meta, OpenAI and TikTok can hear from the server too that a form was sent, once you add their key, and only for visitors who agreed. They count it once.
 - With the module Measurement, Global Privacy Control or Do Not Track in a browser is a refusal, also when it is turned on after a yes.
 - The key of a service is deleted when its address changes, so it never goes to another server: type the key for the new one.
+- With the module Shop, each published product has a page with its price, its stock and an address for each variant, each category has one with its products, and both are in the sitemap, in the data for search engines and as Markdown.
+- With that module, two blocks show products on any page, a list or a chosen one, always with the price and the stock of that moment. The measurement tools are told which products visitors look at.
+- With that module, the panel says which pictures a sales channel would refuse, and lets a person say which texts an AI wrote.
+- The media library says how an image was made, such as with AI. It reads it from the file, a person can change it, and the copy for shared links and sales channels carries it.
+- A module that starts off, Shop. It keeps products with their variants, codes, stock, VAT rate, pictures, categories and texts in each language of the site. Nothing can be bought on the site yet.
+- With that module, every price that visitors could see is kept. A sale price is shown as a reduction only from the lowest price of the 30 days before it, which Narvi works out, and one that is no reduction is refused.
+- With that module, an AI agent can read and describe products, and change prices with a token of an administrator. A change of more than 20% waits until an administrator confirms it, and the limit can be changed.

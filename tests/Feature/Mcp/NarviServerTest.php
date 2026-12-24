@@ -202,8 +202,8 @@ class NarviServerTest extends TestCase
         $new = Media::query()->create(['path' => 'media/new.jpg', ...$file]);
 
         NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
-            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'creator' => null, 'credit' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
-            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'creator' => null, 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
         ], 'total' => 2, 'page' => 1, 'next_page' => null]);
     }
 

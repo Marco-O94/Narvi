@@ -73,7 +73,7 @@ final class Modules
     /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>}> by module */
     public private(set) array $pageTabs = [];
 
-    /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null}>> by module */
+    /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>> by module */
     public private(set) array $sitemap = [];
 
     /** @var array<string, array<string, array{adapter: class-string<MeasurementAdapter>, script: string}>> by module and name of the script */
@@ -81,6 +81,9 @@ final class Modules
 
     /** @var array<string, array<string, class-string<IntegrationAdapter>>> by module and name */
     public private(set) array $integrations = [];
+
+    /** @var array<string, array<string, Closure(string): bool>> by module and how the names of the routes start */
+    public private(set) array $sharedRoutes = [];
 
     /** @var array<string, Closure(): void> by module */
     public private(set) array $turningOff = [];
@@ -292,12 +295,26 @@ final class Modules
     /**
      * Add the public addresses of the module to /sitemap.xml.
      *
-     * @param  Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null}>  $addresses  without those that search engines should leave out
+     * @param  Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>  $addresses  without those that search engines should leave out. One with a "title" is
+     *                                                                                                                    also in /llms.txt, and must answer as Markdown with ".md" at the end
      */
     public function sitemap(string $module, Closure $addresses): void
     {
         $this->refuseUnless(! isset($this->sitemap[$this->name($module)]), $module, 'addresses to the sitemap');
         $this->sitemap[$module] = $addresses;
+    }
+
+    /**
+     * Leave the addresses of some routes free while nothing of the module is there, for a page of the site or a redirect. The controller then
+     * gives such a request to App\Http\Controllers\Site\PageController.
+     *
+     * @param  string  $names  how the names of these routes start, such as "shop.site."
+     * @param  Closure(string): bool  $isTaken  whether visitors find something of the module at a path
+     */
+    public function sharedRoutes(string $module, string $names, Closure $isTaken): void
+    {
+        $this->refuseUnless(str_starts_with($names, "{$this->name($module)}.") && ! isset($this->sharedRoutes[$module][$names]), $module, "the shared routes \"$names\"");
+        $this->sharedRoutes[$module][$names] = $isTaken;
     }
 
     /**
@@ -376,7 +393,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->measurement, ...$this->integrations, ...$this->turningOff]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->measurement, ...$this->integrations, ...$this->turningOff]);
         sort($names);
 
         return $names;

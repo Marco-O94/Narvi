@@ -118,7 +118,7 @@ They are for the AI services and the agents that read a site without a browser. 
 - It has `X-Robots-Tag: noindex` and names the page as the canonical address in the header `Link`, so it does not compete with the page. `/llms.txt` has the `noindex` too.
 - Each block says [what its props are](blocks.md#the-role-of-a-prop). One that does not gives its texts one after the other. A form, the frame of a map or of a video and the credit of an image are left out.
 - A block with [live data](blocks.md#blocks-with-live-data) gives what it shows at that moment.
-- **The pages of a module are not there**: `/shop/chair.md` answers 404, unless the module [answers it](modules.md#a-public-page-of-the-module).
+- **The pages of a module are not there**: `/shop/chair.md` answers 404, unless the module [answers it](modules.md#a-public-page-of-the-module). Those that it does, with a `title` in its [sitemap](modules.md#sitemapmodule-addresses), are in `/llms.txt` under the name of the module.
 - A draft and a page with `noindex` have none. With `discourage_search` on or `allow_ai_search` off, no page has one and `/llms.txt` answers 404. The crawlers for training follow `/robots.txt`, which closes these addresses with the rest.
 - A [redirect](pages.md#redirects) from an address such as `/about.md` wins. The Markdown of a page at `/index` is not there, because its address is that of the home page.
 - A route answers for `/llms.txt`, so a file in `public/` would hide it: do not add one.

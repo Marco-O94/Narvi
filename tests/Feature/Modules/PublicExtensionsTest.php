@@ -273,7 +273,7 @@ class PublicExtensionsTest extends TestCase
         Page::factory()->create(['path' => '/about']);
         $this->modules->sitemap('forum', fn (): array => throw new RuntimeException('No forum.'));
         $this->modules->sitemap('demo', function () {
-            yield ['path' => '/demo/chair', 'changed_at' => now()->setDate(2026, 5, 4)];
+            yield ['path' => '/demo/chair', 'changed_at' => now()->setDate(2026, 5, 4), 'title' => 'A [chair]'];
             yield ['path' => '/demo/a&b'];
         });
 
@@ -288,6 +288,9 @@ class PublicExtensionsTest extends TestCase
         $this->assertSame([Site::url('/about'), Site::url('/demo/chair'), Site::url('/demo/a&b')], array_keys($found));
         $this->assertSame(['2026-05-04', ''], array_slice(array_values($found), 1));
         Exceptions::assertReported(RuntimeException::class);
+
+        // Only an address with a title is named there, as Markdown.
+        $this->get('/llms.txt')->assertOk()->assertSee(']('.Site::url('/demo/chair.md').')', false)->assertSee('A \[chair\]', false)->assertDontSee('a&b', false);
 
         Site::current()->save(['discourage_search' => true]);
         $this->get('/sitemap.xml')->assertDontSee('chair');

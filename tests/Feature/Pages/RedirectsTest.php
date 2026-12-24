@@ -44,6 +44,8 @@ class RedirectsTest extends TestCase
         $this->get('/Chi_siamo/caff%C3%A8/?utm=1')->assertNotFound();
         $this->get('/draft')->assertNotFound();
         $this->get('/a%00b')->assertNotFound();
+        // It could be the secret of a file of a module that is off, also with a wrong end.
+        $this->get('/feeds/some-aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5hJ7k.xml')->assertNotFound();
         $this->assertSame(['/Chi_siamo/caffè', '/draft'], Event::dispatched(AddressNotFound::class)->map(fn (array $sent): string => $sent[0]->path)->all());
     }
 

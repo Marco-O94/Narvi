@@ -283,8 +283,18 @@ $modules->sitemap('shop', fn (): iterable => Product::query()->whereNotNull('pub
     ->map(fn (stdClass $product): array => ['path' => "/shop/$product->slug", 'changed_at' => Date::parse($product->updated_at)]));
 ```
 
-`path` starts with `/`, and `changed_at` can be left out. Give only what search engines should list. The pages come first, and 50000 addresses is the limit for all together. When it throws, the log says so and
+`path` starts with `/`, and `changed_at` can be left out. With a `title` the address is in `/llms.txt` too, as `<path>.md`: give one only when the module [answers that](#a-public-page-of-the-module). Give only what search engines should list. The pages come first, and 50000 addresses is the limit for all together. When it throws, the log says so and
 the rest is listed. It is not asked while search engines are [discouraged](site.md#search-engines-and-shared-links).
+
+### `sharedRoutes($module, $names, $isTaken)`
+
+A route such as `/shop/{slug}` answers at every address of that form, so no page and no redirect could have one. With this they can, while nothing of the module is there:
+
+```php
+$modules->sharedRoutes('shop', 'shop.site.', fn (string $path): bool => Product::isAt($path));
+```
+
+`$names` is how the names of these routes start, and `$isTaken` says whether visitors find something of the module at a path. The controller gives every other request to `App\Http\Controllers\Site\PageController`, which answers with the page, the redirect or the 404 of the site. The [SEO check](#seo-check) then finds the links to what is not there.
 
 ### `measurement($module, $adapter, $script)`
 
@@ -332,7 +342,7 @@ export default start;
 - `page` is where it happened: `address`, `title` and `referrer`. **Give it to the tool in place of what the browser says**, which can hold an email or a code after the `?`: this address keeps only the `utm_` parameters of a campaign. On the first page `referrer` is only the site that the visitor came from.
 - **A yes is for the settings of that moment.** After a change of what `settings()` gives, visitors are asked again and the tool waits.
 - `load()`, `decimal()`, `products()` and `total()` of `@/lib/measure-tool` load the script of a tool, turn cents into the amount that most tools want (with the digits of `schemas/currencies.json`, the list of ISO 4217 that PHP reads too), and read the products of an event of a shop. Turn off what the tool measures by itself, such as each new address: Narvi already says it.
-- What happened before the visitor agreed is not kept. The page on which they agree is sent as a `page_view`.
+- What happened before the visitor agreed is not kept. The page on which they agree is sent as a `page_view`, and so is the product that it showed last, as a `product_view`.
 - After a withdrawal the script gets `stop()`, what it `leaves()` is deleted, and the page is loaded again without it. No tool hears that this page closes.
 - The script is downloaded after the page has loaded, and the events wait for it.
 - A script that cannot be reached or that throws writes to the console, and stops neither the page nor the other tools.
@@ -485,7 +495,7 @@ Event::listen(function (AddressNotFound $event): void {
 ```
 
 - It is sent when a visitor asks for an address of the public site and gets a 404. Not for a redirect, a 410, the panel, a client that asks for JSON, or a site without a home page.
-- `path` has the form in which a [redirect](pages.md#redirects) is stored: decoded, with its capital letters, without the query. It can be longer than the 255 characters that a redirect takes. One that no redirect can hold, such as with a control character, sends nothing.
+- `path` has the form in which a [redirect](pages.md#redirects) is stored: decoded, with its capital letters, without the query. It can be longer than the 255 characters that a redirect takes. One that no redirect can hold, such as with a control character, sends nothing. Neither does one with 32 letters and digits in a row that is no word: it could be a secret, such as the address of a file of a module that is off.
 - Strangers choose it, and bots ask for thousands: limit what you keep, and treat it as data.
 - It is sent before the answer, so write with `defer()`, with `always: true` because the answer is an error. A listener that throws is reported, at most once an hour, and the visitor gets the same page.
 
@@ -832,20 +842,151 @@ An order is paid later, and a payment service says so without the visitor. A sho
 - An adapter whose service takes events from the server implements `Narvi\Core\Modules\ServerMeasurementAdapter` in place of `MeasurementAdapter`: `hearsServer()` says whether it can now, such as once its key is there. For the others `visit()` keeps nothing.
 - An event carries the time at which `confirm()` was called. What is older than 7 days is given up, because Meta and OpenAI refuse it.
 
-## Planned: e-commerce
+## The shop module
 
-Not built. It will be a module, and nothing of it will be in the core:
+`modules/shop` starts off. It is a **catalogue**: visitors see the products with their price and stock, and nobody can buy on the site yet.
 
-| It needs                                        | Extension point                                                                        |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Product lists, product details, a cart          | `blocks`: primitives in the namespace of the module, which send forms with `BlockForm` |
-| Products, orders and customers in the panel     | `pages` and `navigation`, with a gate for what only administrators see                 |
-| An agent that manages products and reads orders | `tool`, with the scopes `read`, `write` and `admin`                                    |
-| Products in the list of a page, as they are now | `source`: see [Blocks with live data](blocks.md#blocks-with-live-data)                 |
-| The page of a product, at its own address       | [`PublicPage`](#a-public-page-of-the-module) and `sitemap`                             |
-| Orders to ship, on the dashboard                | `summary`                                                                              |
-| Payments to connect, products to add            | `setupStep`                                                                            |
-| Customers who register by themselves            | `accountPolicy`: registration is open, and `needsApproval()` is false                  |
+A **product** is what a visitor looks at, and a **variant** is what they buy: a coat, and its sizes. A product without choices has one variant.
+
+| Of the product                            | What it is                                                                                                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `code`                                    | Groups the variants in the sales channels. It never changes, and is never used again                                                                                                             |
+| `slug`                                    | The end of its path, `/products/<slug>`, and `/en/products/<slug>` in another language of the site. Each path that visitors knew is kept, and leads to the present one                           |
+| `title`, `description`, `warnings`        | Plain text. `title_by_ai` and `description_by_ai` say whether an AI wrote it, because some channels ask: a person who changes the text makes it theirs, or says in the panel that an AI wrote it |
+| `brand`, `condition`, `details`, category | `details` holds what is the same for every variant: colour, size, material, pattern, gender and age group                                                                                        |
+| `options`                                 | Up to 4 names, such as "Size", each with the `kind` that the channels know: `size`, `color`, `material` or `pattern`                                                                             |
+| `pictures`                                | Up to 20 of the media library, the main one first                                                                                                                                                |
+| `vat_rate`                                | In hundredths of a percent: 2200 is 22%. The prices hold the VAT                                                                                                                                 |
+| `manufacturer`, `responsible_person`      | For the European rules on product safety                                                                                                                                                         |
+| texts in other languages                  | Title, description, warnings, `slug`, and a word for each option and detail. A product without texts in a language is not there in it. Codes, stock and prices are the same in all               |
+
+| Of the variant                  | What it is                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sku`                           | Its code for every channel and every order. **It never changes, and is never used for another variant**, also after the product was deleted |
+| `options`                       | One value for each option of the product. Two variants with the same ones are refused                                                       |
+| `gtin`, `mpn`                   | The last digit of a GTIN is checked. Nobody makes one up: it stays empty                                                                    |
+| `stock`                         | How many there are                                                                                                                          |
+| `when_sold_out`, `available_on` | At a stock of 0: `stop`, or `preorder` and `backorder` until that day                                                                       |
+| `measure`, `measure_unit`       | What is in it, such as 750 `ml`, for the price per kilogram, litre, metre, square metre or piece                                            |
+| `picture`                       | When it looks different                                                                                                                     |
+
+- A product is a draft until somebody publishes it. A public one needs a description, a picture and a VAT rate, a description in each of its languages, and a price for each variant: a save that would leave it without one is refused.
+- **A variant that is added to a public product stays hidden until it has a price**: it is not on the page, in the lists, in the structured data or in the files. A product has at most 200 variants.
+- A variant that is taken away comes back with its history when its code is sent again for the same product. A deleted product is under the filter **Deleted** and comes back as a draft.
+- The media library does not delete a picture that a product or a variant uses, also a deleted one, which can come back, and names each product.
+- **Product categories** have a name in each language, a `slug`, and the category of Google. A product has one. Deleting a category leaves its products without one.
+- Every approved user changes all of this. **Only administrators change prices, sales channels and Shop settings.**
+
+### Prices
+
+A price is a whole number of the smallest unit of the currency of the shop, 12900 for 129.00 EUR, and holds the VAT. The currency is under **Shop settings**, and stays once there is a price.
+
+A reduction is a sale price with a beginning and an end, next to the price. **Nobody types what it is reduced from**: Narvi keeps each price that visitors could see, in rows that never change, and works out the lowest one of the 30 days before the reduction began, as
+[article 6a of the European directive 98/6](https://eur-lex.europa.eu/eli/dir/1998/6/2022-05-28/eng) asks. The settings have the number of days.
+
+- A price that rises for a day and then "drops" to what it was is refused as a reduction, with the price it would have to be below.
+- The days count from the moment visitors first saw the reduction, not from today or from a date that somebody typed. After a product was hidden for longer than those days they count again. When a reduction grows, the lower price before it counts.
+- A price that was only in a draft does not count. A product that was never public at another price has a price and no reduction.
+- This is not legal advice: some countries have other rules for goods that go off quickly, for new products and for reductions that grow.
+
+An AI agent changes prices with `shop_save_prices`, which needs the scope `admin`. One that moves a price, or what visitors pay now or when a reduction begins or ends, by more than 20% changes nothing, and neither does the first price of a variant of a public product: it **waits until an administrator confirms it** on the page of the prices, and the dashboard says so. The settings have the limit. Where [a person publishes](mcp.md#a-person-publishes),
+each change of a public product waits. Any other change of that price takes the place of the one that waits, and an agent takes it back by sending the present price.
+
+**Shop settings** has the time zone of the shop. It decides which day visitors read as the last one of a reduction: one that ends at midnight in New York ends on the day before.
+
+### What visitors see
+
+- **Each public product has a page** at `/products/<slug>`, and at `/en/products/<slug>` in another language of the site that it has texts in. An old address leads to the new one with 301, also when the product was a draft or deleted in between. A draft takes no address that visitors know: the product that is published there does.
+- **Each variant has an address**, `?sku=<sku>`, so a channel or a friend can link to it: the page then shows its price, stock, picture and codes. Without one it shows the first variant that is there to have. Search engines get the address without `?sku=` as the canonical one.
+- **Each category has a page** at `/products/category/<slug>`, 24 products at a time, each part at `?page=2` and so on, while a public product in that language is in it.
+- All of them are in the sitemap, as Markdown with `.md` at the end, and in `/llms.txt`. A page of the site can be under `/products/` too, and so can a redirect. A product that is published at the same path hides it.
+- `narvi:starter` adds a draft of `/products` with the list of them all.
+- The page announces a reduction with the price before it, the lowest price of the days before and its last day. A list shows only the price of now, without a reduction, because there is no room for the rest.
+- The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` says the price and the stock, not that somebody can buy.
+- The check of the [search engines module](#the-search-engines-module) finds a link to a product or a category that is not there.
+
+Two blocks show products on any page. The page keeps the question, and the answer is asked on each view:
+
+| Block          | What it shows                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shop/list`    | Products of a `category` or all, by `order` (`newest`, `name`, `cheapest`, `dearest`), `count` at most, with `paging`                                                                            |
+| `shop/product` | One, by its `code`: a `card` that leads to its page, or `whole`. It sends the event `product_view` only as `whole`. It shows nothing while the product is not public in the language of the page |
+
+Their words are in `modules/shop/lang/`, English and Italian: a page in another language has the English ones. Prices and days are written as the language does. Without the PHP extension `intl` a price is `129.00 EUR`.
+
+### Pictures for the sales channels
+
+A channel gets the JPEG of the [shared links](media.md#image-for-shared-links), with the mark that says [how it was made](media.md#how-an-image-was-made). The page of a product in the panel, and `picture_problems` of `shop_get_product`, say which picture a channel may refuse, judged on that copy: one without a JPEG or a PNG, with less than 500 pixels on its shorter side, or larger than 8 MB. **It stops nothing**: the site shows the picture anyway. The ratio is free, and no picture is cropped or enlarged.
+
+### Sales channels
+
+The site makes a file of products for each channel, and the channel comes to read it. Nothing is sent out. **Sales channels** in the panel has a tab for each, and the page **Channels** of a product has them all.
+
+| Channel                | File | What an administrator does there                                                         |
+| ---------------------- | ---- | ---------------------------------------------------------------------------------------- |
+| Google Merchant Center | TSV  | Adds the address as a file that Google fetches, and sets the shipping costs              |
+| Meta                   | CSV  | Adds the address as a scheduled feed of a catalogue, for Facebook and Instagram          |
+| ChatGPT Ads            | CSV  | Gives the address to OpenAI. The setting `countries` says where the products are offered |
+| TikTok                 | CSV  | Adds the address as a scheduled feed of a catalogue                                      |
+
+1. An administrator connects the channel under **Integrations**. It has no key: only the language of the texts, that of the site when it is empty.
+2. An administrator puts categories, or single products, in the channel.
+3. The scheduler makes the file every hour, or an administrator with **Make the file now**.
+4. An administrator copies the address of the file into the channel.
+
+**The address is a secret**: `/feeds/<channel>-<40 characters>.<csv or tsv>`. Only administrators see it, no tool gives it to an agent, and **Change the address** stops the old one at once. A visitor who asks for it gets a file that is there already: no request makes one. A channel that is not connected has no file at any address.
+
+A file has a row for each variant of the products that are public, in the channel, and without an error. Its price, stock and texts come from the same methods as the page of the product, which is where each row leads. A value with a quote, a comma or a new line is quoted, and nothing else of it changes. Do not open a file in a spreadsheet: it would run a text that begins with `=` as a formula. A text that an AI wrote says so where the channel has a field for it.
+
+**A file that would lose more than half of its variants waits.** A channel may delete what is no longer in the file, so it still gets the old one until an administrator accepts the smaller one. While it waits, the prices and the stock in the old one stay as they were: the page and the dashboard say so. When making a file fails, the old one stays too, and the page says why, or that the file is more than three hours old.
+
+**Nobody can buy on the site yet**, and the files do not say otherwise. Each product leads to its page, with its true stock. Google shows only what a visitor can buy, so its file keeps the products out of Shopping ads and free listings with `excluded_destination`, and Merchant Center can check them already. ChatGPT is told that there is no checkout. `Shop::sells()` is the one switch.
+
+#### In or out
+
+- A category is **out** until an administrator puts it in. Its products follow it, also those added later: **an editor who publishes a product in it, or moves one to it, sends it to the channel.**
+- A product can have a choice of its own, and can go back to following its category.
+- Each choice has a reason, and can have the address of the policy that somebody read. They stay in the history, with who chose and when.
+- **An AI agent only asks**, with `shop_save_channel` and the scope `admin`: nothing changes until an administrator confirms it, on every site. One that publishes a product, or moves one to another category, changes no channel either: the product keeps what it had as a choice of its own, and following its category waits. A new request for the same thing takes the place of the one that waits.
+- Narvi does not know whether a channel allows some goods. The person who chooses reads its policy.
+
+#### The check
+
+Before the channel says so itself, the panel and `shop_check_feeds` say what is missing or wrong. **A product with an error is left out of that file, with all its variants, and the others go on.** A warning stops nothing.
+
+| Error                                                                                  | Warning                                                                                                      |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| It is a draft, or misses what a public product needs                                   | No brand, for Google and Meta                                                                                |
+| Nobody outside can open the site at `APP_URL`                                          | A title in capital letters, or one that speaks of free shipping                                              |
+| No texts in the language of the file, or the site does not have that language any more | A title longer than the channel takes                                                                        |
+| No brand, for ChatGPT Ads and TikTok                                                   | A picture that is small, or too large for Meta                                                               |
+| A variant with a wrong GTIN                                                            | What a channel has no word for, such as a preorder at Meta, or an option without a `kind` at Meta and TikTok |
+| A picture that the channel cannot read                                                 | A variant of a public product without a price: only that one is left out                                     |
+
+The check reads what Narvi stores. It does not open the pages or the pictures as the channel would.
+
+### In the code of the shop
+
+Pages, feeds and a cart ask the same methods, so they cannot say two different things:
+
+| Method                                               | What it gives                                                                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Product::public()`, `Product::publicIn($language)`  | The query of those that visitors can open                                                                                                         |
+| `Product::at($language, $slug)`                      | The public product at a path, also at an old one: when `pathIn($language)` differs, answer 301                                                    |
+| `$product->textsIn($language)`, `word()`, `pathIn()` | Its texts, an option or a detail in a language, and its path. `null` when it is not there in that language                                        |
+| `$product->sold()`                                   | The variants that visitors and channels get: those with a price                                                                                   |
+| `$variant->offer()`                                  | `currency`, `amount`, `earlier` (what a reduction is announced from, or `null`) and `until`. `null` without a price                               |
+| `$variant->availability()`                           | `in_stock`, `out_of_stock`, `preorder` or `backorder`, by the stock and the day                                                                   |
+| `$variant->titleIn()`, `pathIn()`, `detailsIn()`     | Of the variant in a language: the path has `?sku=` when the product has more than one                                                             |
+| `$variant->perUnit($amount)`                         | The price per kilogram, litre or other unit                                                                                                       |
+| `Money::decimal()`, `text()`, `shown()`              | An amount as `129.00`, as `129.00 EUR`, and as a visitor of a language reads it                                                                   |
+| `$product->pictureProblems()`                        | Why a channel may refuse a picture: `src`, `rule` (`format`, `dimensions` or `bytes`) and `message`                                               |
+| `Media::shareUrl()`                                  | The whole address of the copy of a picture for a channel                                                                                          |
+| `Shop::sells()`                                      | Whether a visitor can buy on the site. **It is false until there is a checkout**, and the feeds read it: nothing may tell a channel anything else |
+
+`Product::write()`, `removeAt()`, `restoreAt()`, `Category::saveAt()` and `Price::change()` are the only ways to write: they check the revision and keep the history of the prices. `ChannelChoice::decide()` and `accept()` are those for the channels.
+
+`Feed` makes and checks the file of a channel. A channel is a class that extends `Channel`, with its columns in `row()`, and a line in `Channel::ALL`: the integration, the page and the tools follow.
 
 ## Not built
 
@@ -862,4 +1003,6 @@ Not built. It will be a module, and nothing of it will be in the core:
 - Signing in to a service to connect it (OAuth): an integration has settings and secrets that a person types.
 - Who connected an integration and when each setting changed: only the present state is kept.
 - A redirect to an address of a module: a redirect leads only to a page.
-- An image that only a module uses is not counted as used in the media library, so it can be deleted there.
+- In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
+- In the shop module: everything that buying needs, which is a cart, a checkout, orders, payments, shipping, VAT by country, refunds and discount codes. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
+- The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.

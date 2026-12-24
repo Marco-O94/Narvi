@@ -1,0 +1,2791 @@
+[
+    {
+        "name": "whole",
+        "props": {
+            "product": "WOOL-COAT",
+            "layout": "whole",
+            "level": 1
+        },
+        "data": {
+            "level": 1,
+            "title": "Wool coat",
+            "pictures": [
+                {
+                    "src": "/images/example.svg",
+                    "alt": "A grey wool coat on a hanger"
+                },
+                {
+                    "src": "/images/example.svg?n=2",
+                    "alt": "The same coat from the back"
+                }
+            ],
+            "category": {
+                "title": "Category",
+                "name": "Coats",
+                "href": "/products/category/coats"
+            },
+            "price": "€99.00",
+            "before": "€129.00",
+            "beforeLabel": "Before:",
+            "notes": [
+                "Lowest price of the 30 days before the reduction: €129.00",
+                "Reduced until March 31, 2027",
+                "VAT included"
+            ],
+            "availability": "In stock",
+            "options": [
+                {
+                    "name": "Size",
+                    "values": [
+                        {
+                            "text": "M",
+                            "href": "/products/wool-coat?sku=COAT-M",
+                            "isChosen": true
+                        },
+                        {
+                            "text": "L",
+                            "href": "/products/wool-coat?sku=COAT-L",
+                            "isChosen": false,
+                            "note": "out of stock"
+                        }
+                    ]
+                }
+            ],
+            "description": "A warm coat of pure wool, lined.\n\nWash it by hand.",
+            "variantsTitle": "All variants",
+            "variants": [
+                {
+                    "title": "M",
+                    "href": "/products/wool-coat?sku=COAT-M",
+                    "price": "€99.00",
+                    "availability": "In stock",
+                    "codes": "COAT-M"
+                },
+                {
+                    "title": "L",
+                    "href": "/products/wool-coat?sku=COAT-L",
+                    "price": "€99.00",
+                    "availability": "Out of stock",
+                    "codes": "COAT-L"
+                }
+            ],
+            "factsTitle": "Details",
+            "facts": [
+                {
+                    "name": "Size",
+                    "text": "M"
+                },
+                {
+                    "name": "Brand",
+                    "text": "Rossi"
+                },
+                {
+                    "name": "Condition",
+                    "text": "New"
+                },
+                {
+                    "name": "Material",
+                    "text": "Wool"
+                },
+                {
+                    "name": "Code",
+                    "text": "COAT-M"
+                },
+                {
+                    "name": "Manufacturer",
+                    "text": "Rossi Srl\nVia Roma 1, Milan\ninfo@example.com"
+                }
+            ],
+            "event": {
+                "sku": "COAT-M",
+                "value": 9900,
+                "currency": "EUR"
+            }
+        }
+    },
+    {
+        "name": "card",
+        "props": {
+            "product": "WOOL-COAT"
+        },
+        "data": {
+            "level": 2,
+            "title": "Wool coat",
+            "href": "/products/wool-coat",
+            "image": "/images/example.svg?n=3",
+            "price": "From €99.00",
+            "description": "A warm coat of pure wool, lined."
+        }
+    },
+    {
+        "name": "card-sold-out-without-a-picture",
+        "props": {
+            "product": "SCARF",
+            "layout": "card",
+            "level": 4
+        },
+        "data": {
+            "level": 4,
+            "title": "Scarf",
+            "href": "/products/scarf",
+            "price": "€19.00",
+            "availability": "Out of stock"
+        }
+    },
+    {
+        "name": "whole-with-one-variant",
+        "props": {
+            "product": "OIL",
+            "layout": "whole",
+            "level": 3
+        },
+        "data": {
+            "level": 3,
+            "title": "Olive oil",
+            "href": "/products/olive-oil",
+            "pictures": [],
+            "price": "€12.00",
+            "notes": [
+                "VAT included",
+                "€16.00 per litre"
+            ],
+            "availability": "Not out yet. Available from April 1, 2027",
+            "description": "From one farm.",
+            "factsTitle": "Details",
+            "facts": [
+                {
+                    "name": "Condition",
+                    "text": "New"
+                },
+                {
+                    "name": "Code",
+                    "text": "OIL-750"
+                }
+            ],
+            "event": {
+                "sku": "OIL-750",
+                "value": 1200,
+                "currency": "EUR"
+            }
+        }
+    },
+    {
+        "name": "the-longest",
+        "props": {
+            "product": "SHOE",
+            "layout": "whole",
+            "level": 2
+        },
+        "data": {
+            "level": 2,
+            "title": "A pair of shoes with a name that says far too much about what they are, where they were made, by whom and for which day of the week they were meant for",
+            "href": "/products/shoe",
+            "pictures": [
+                {
+                    "src": "/images/example.svg?n=4",
+                    "alt": "The shoes, picture 1"
+                },
+                {
+                    "src": "/images/example.svg?n=5",
+                    "alt": "The shoes, picture 2"
+                },
+                {
+                    "src": "/images/example.svg?n=6",
+                    "alt": "The shoes, picture 3"
+                },
+                {
+                    "src": "/images/example.svg?n=7",
+                    "alt": "The shoes, picture 4"
+                },
+                {
+                    "src": "/images/example.svg?n=8",
+                    "alt": "The shoes, picture 5"
+                },
+                {
+                    "src": "/images/example.svg?n=9",
+                    "alt": "The shoes, picture 6"
+                },
+                {
+                    "src": "/images/example.svg?n=10",
+                    "alt": "The shoes, picture 7"
+                },
+                {
+                    "src": "/images/example.svg?n=11",
+                    "alt": "The shoes, picture 8"
+                },
+                {
+                    "src": "/images/example.svg?n=12",
+                    "alt": "The shoes, picture 9"
+                },
+                {
+                    "src": "/images/example.svg?n=13",
+                    "alt": "The shoes, picture 10"
+                },
+                {
+                    "src": "/images/example.svg?n=14",
+                    "alt": "The shoes, picture 11"
+                },
+                {
+                    "src": "/images/example.svg?n=15",
+                    "alt": "The shoes, picture 12"
+                },
+                {
+                    "src": "/images/example.svg?n=16",
+                    "alt": "The shoes, picture 13"
+                },
+                {
+                    "src": "/images/example.svg?n=17",
+                    "alt": "The shoes, picture 14"
+                },
+                {
+                    "src": "/images/example.svg?n=18",
+                    "alt": "The shoes, picture 15"
+                },
+                {
+                    "src": "/images/example.svg?n=19",
+                    "alt": "The shoes, picture 16"
+                },
+                {
+                    "src": "/images/example.svg?n=20",
+                    "alt": "The shoes, picture 17"
+                },
+                {
+                    "src": "/images/example.svg?n=21",
+                    "alt": "The shoes, picture 18"
+                },
+                {
+                    "src": "/images/example.svg?n=22",
+                    "alt": "The shoes, picture 19"
+                },
+                {
+                    "src": "/images/example.svg?n=23",
+                    "alt": "The shoes, picture 20"
+                },
+                {
+                    "src": "/images/example.svg?n=24",
+                    "alt": "The shoes, picture 21"
+                }
+            ],
+            "price": "€80.00",
+            "notes": [
+                "VAT included"
+            ],
+            "availability": "In stock",
+            "options": [
+                {
+                    "name": "Size",
+                    "values": [
+                        {
+                            "text": "Size 1",
+                            "href": "/products/shoe?sku=SHOE-1",
+                            "isChosen": true
+                        },
+                        {
+                            "text": "Size 2",
+                            "href": "/products/shoe?sku=SHOE-2",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 3",
+                            "href": "/products/shoe?sku=SHOE-3",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 4",
+                            "href": "/products/shoe?sku=SHOE-4",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 5",
+                            "href": "/products/shoe?sku=SHOE-5",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 6",
+                            "href": "/products/shoe?sku=SHOE-6",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 7",
+                            "href": "/products/shoe?sku=SHOE-7",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 8",
+                            "href": "/products/shoe?sku=SHOE-8",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 9",
+                            "href": "/products/shoe?sku=SHOE-9",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 10",
+                            "href": "/products/shoe?sku=SHOE-10",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 11",
+                            "href": "/products/shoe?sku=SHOE-11",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 12",
+                            "href": "/products/shoe?sku=SHOE-12",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 13",
+                            "href": "/products/shoe?sku=SHOE-13",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 14",
+                            "href": "/products/shoe?sku=SHOE-14",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 15",
+                            "href": "/products/shoe?sku=SHOE-15",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 16",
+                            "href": "/products/shoe?sku=SHOE-16",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 17",
+                            "href": "/products/shoe?sku=SHOE-17",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 18",
+                            "href": "/products/shoe?sku=SHOE-18",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 19",
+                            "href": "/products/shoe?sku=SHOE-19",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 20",
+                            "href": "/products/shoe?sku=SHOE-20",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 21",
+                            "href": "/products/shoe?sku=SHOE-21",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 22",
+                            "href": "/products/shoe?sku=SHOE-22",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 23",
+                            "href": "/products/shoe?sku=SHOE-23",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 24",
+                            "href": "/products/shoe?sku=SHOE-24",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 25",
+                            "href": "/products/shoe?sku=SHOE-25",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 26",
+                            "href": "/products/shoe?sku=SHOE-26",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 27",
+                            "href": "/products/shoe?sku=SHOE-27",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 28",
+                            "href": "/products/shoe?sku=SHOE-28",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 29",
+                            "href": "/products/shoe?sku=SHOE-29",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 30",
+                            "href": "/products/shoe?sku=SHOE-30",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 31",
+                            "href": "/products/shoe?sku=SHOE-31",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 32",
+                            "href": "/products/shoe?sku=SHOE-32",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 33",
+                            "href": "/products/shoe?sku=SHOE-33",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 34",
+                            "href": "/products/shoe?sku=SHOE-34",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 35",
+                            "href": "/products/shoe?sku=SHOE-35",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 36",
+                            "href": "/products/shoe?sku=SHOE-36",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 37",
+                            "href": "/products/shoe?sku=SHOE-37",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 38",
+                            "href": "/products/shoe?sku=SHOE-38",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 39",
+                            "href": "/products/shoe?sku=SHOE-39",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 40",
+                            "href": "/products/shoe?sku=SHOE-40",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 41",
+                            "href": "/products/shoe?sku=SHOE-41",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 42",
+                            "href": "/products/shoe?sku=SHOE-42",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 43",
+                            "href": "/products/shoe?sku=SHOE-43",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 44",
+                            "href": "/products/shoe?sku=SHOE-44",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 45",
+                            "href": "/products/shoe?sku=SHOE-45",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 46",
+                            "href": "/products/shoe?sku=SHOE-46",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 47",
+                            "href": "/products/shoe?sku=SHOE-47",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 48",
+                            "href": "/products/shoe?sku=SHOE-48",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 49",
+                            "href": "/products/shoe?sku=SHOE-49",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 50",
+                            "href": "/products/shoe?sku=SHOE-50",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 51",
+                            "href": "/products/shoe?sku=SHOE-51",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 52",
+                            "href": "/products/shoe?sku=SHOE-52",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 53",
+                            "href": "/products/shoe?sku=SHOE-53",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 54",
+                            "href": "/products/shoe?sku=SHOE-54",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 55",
+                            "href": "/products/shoe?sku=SHOE-55",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 56",
+                            "href": "/products/shoe?sku=SHOE-56",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 57",
+                            "href": "/products/shoe?sku=SHOE-57",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 58",
+                            "href": "/products/shoe?sku=SHOE-58",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 59",
+                            "href": "/products/shoe?sku=SHOE-59",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 60",
+                            "href": "/products/shoe?sku=SHOE-60",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 61",
+                            "href": "/products/shoe?sku=SHOE-61",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 62",
+                            "href": "/products/shoe?sku=SHOE-62",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 63",
+                            "href": "/products/shoe?sku=SHOE-63",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 64",
+                            "href": "/products/shoe?sku=SHOE-64",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 65",
+                            "href": "/products/shoe?sku=SHOE-65",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 66",
+                            "href": "/products/shoe?sku=SHOE-66",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 67",
+                            "href": "/products/shoe?sku=SHOE-67",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 68",
+                            "href": "/products/shoe?sku=SHOE-68",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 69",
+                            "href": "/products/shoe?sku=SHOE-69",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 70",
+                            "href": "/products/shoe?sku=SHOE-70",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 71",
+                            "href": "/products/shoe?sku=SHOE-71",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 72",
+                            "href": "/products/shoe?sku=SHOE-72",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 73",
+                            "href": "/products/shoe?sku=SHOE-73",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 74",
+                            "href": "/products/shoe?sku=SHOE-74",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 75",
+                            "href": "/products/shoe?sku=SHOE-75",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 76",
+                            "href": "/products/shoe?sku=SHOE-76",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 77",
+                            "href": "/products/shoe?sku=SHOE-77",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 78",
+                            "href": "/products/shoe?sku=SHOE-78",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 79",
+                            "href": "/products/shoe?sku=SHOE-79",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 80",
+                            "href": "/products/shoe?sku=SHOE-80",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 81",
+                            "href": "/products/shoe?sku=SHOE-81",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 82",
+                            "href": "/products/shoe?sku=SHOE-82",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 83",
+                            "href": "/products/shoe?sku=SHOE-83",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 84",
+                            "href": "/products/shoe?sku=SHOE-84",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 85",
+                            "href": "/products/shoe?sku=SHOE-85",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 86",
+                            "href": "/products/shoe?sku=SHOE-86",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 87",
+                            "href": "/products/shoe?sku=SHOE-87",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 88",
+                            "href": "/products/shoe?sku=SHOE-88",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 89",
+                            "href": "/products/shoe?sku=SHOE-89",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 90",
+                            "href": "/products/shoe?sku=SHOE-90",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 91",
+                            "href": "/products/shoe?sku=SHOE-91",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 92",
+                            "href": "/products/shoe?sku=SHOE-92",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 93",
+                            "href": "/products/shoe?sku=SHOE-93",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 94",
+                            "href": "/products/shoe?sku=SHOE-94",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 95",
+                            "href": "/products/shoe?sku=SHOE-95",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 96",
+                            "href": "/products/shoe?sku=SHOE-96",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 97",
+                            "href": "/products/shoe?sku=SHOE-97",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 98",
+                            "href": "/products/shoe?sku=SHOE-98",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 99",
+                            "href": "/products/shoe?sku=SHOE-99",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 100",
+                            "href": "/products/shoe?sku=SHOE-100",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 101",
+                            "href": "/products/shoe?sku=SHOE-101",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 102",
+                            "href": "/products/shoe?sku=SHOE-102",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 103",
+                            "href": "/products/shoe?sku=SHOE-103",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 104",
+                            "href": "/products/shoe?sku=SHOE-104",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 105",
+                            "href": "/products/shoe?sku=SHOE-105",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 106",
+                            "href": "/products/shoe?sku=SHOE-106",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 107",
+                            "href": "/products/shoe?sku=SHOE-107",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 108",
+                            "href": "/products/shoe?sku=SHOE-108",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 109",
+                            "href": "/products/shoe?sku=SHOE-109",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 110",
+                            "href": "/products/shoe?sku=SHOE-110",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 111",
+                            "href": "/products/shoe?sku=SHOE-111",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 112",
+                            "href": "/products/shoe?sku=SHOE-112",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 113",
+                            "href": "/products/shoe?sku=SHOE-113",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 114",
+                            "href": "/products/shoe?sku=SHOE-114",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 115",
+                            "href": "/products/shoe?sku=SHOE-115",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 116",
+                            "href": "/products/shoe?sku=SHOE-116",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 117",
+                            "href": "/products/shoe?sku=SHOE-117",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 118",
+                            "href": "/products/shoe?sku=SHOE-118",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 119",
+                            "href": "/products/shoe?sku=SHOE-119",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 120",
+                            "href": "/products/shoe?sku=SHOE-120",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 121",
+                            "href": "/products/shoe?sku=SHOE-121",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 122",
+                            "href": "/products/shoe?sku=SHOE-122",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 123",
+                            "href": "/products/shoe?sku=SHOE-123",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 124",
+                            "href": "/products/shoe?sku=SHOE-124",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 125",
+                            "href": "/products/shoe?sku=SHOE-125",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 126",
+                            "href": "/products/shoe?sku=SHOE-126",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 127",
+                            "href": "/products/shoe?sku=SHOE-127",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 128",
+                            "href": "/products/shoe?sku=SHOE-128",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 129",
+                            "href": "/products/shoe?sku=SHOE-129",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 130",
+                            "href": "/products/shoe?sku=SHOE-130",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 131",
+                            "href": "/products/shoe?sku=SHOE-131",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 132",
+                            "href": "/products/shoe?sku=SHOE-132",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 133",
+                            "href": "/products/shoe?sku=SHOE-133",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 134",
+                            "href": "/products/shoe?sku=SHOE-134",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 135",
+                            "href": "/products/shoe?sku=SHOE-135",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 136",
+                            "href": "/products/shoe?sku=SHOE-136",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 137",
+                            "href": "/products/shoe?sku=SHOE-137",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 138",
+                            "href": "/products/shoe?sku=SHOE-138",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 139",
+                            "href": "/products/shoe?sku=SHOE-139",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 140",
+                            "href": "/products/shoe?sku=SHOE-140",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 141",
+                            "href": "/products/shoe?sku=SHOE-141",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 142",
+                            "href": "/products/shoe?sku=SHOE-142",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 143",
+                            "href": "/products/shoe?sku=SHOE-143",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 144",
+                            "href": "/products/shoe?sku=SHOE-144",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 145",
+                            "href": "/products/shoe?sku=SHOE-145",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 146",
+                            "href": "/products/shoe?sku=SHOE-146",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 147",
+                            "href": "/products/shoe?sku=SHOE-147",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 148",
+                            "href": "/products/shoe?sku=SHOE-148",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 149",
+                            "href": "/products/shoe?sku=SHOE-149",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 150",
+                            "href": "/products/shoe?sku=SHOE-150",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 151",
+                            "href": "/products/shoe?sku=SHOE-151",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 152",
+                            "href": "/products/shoe?sku=SHOE-152",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 153",
+                            "href": "/products/shoe?sku=SHOE-153",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 154",
+                            "href": "/products/shoe?sku=SHOE-154",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 155",
+                            "href": "/products/shoe?sku=SHOE-155",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 156",
+                            "href": "/products/shoe?sku=SHOE-156",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 157",
+                            "href": "/products/shoe?sku=SHOE-157",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 158",
+                            "href": "/products/shoe?sku=SHOE-158",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 159",
+                            "href": "/products/shoe?sku=SHOE-159",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 160",
+                            "href": "/products/shoe?sku=SHOE-160",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 161",
+                            "href": "/products/shoe?sku=SHOE-161",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 162",
+                            "href": "/products/shoe?sku=SHOE-162",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 163",
+                            "href": "/products/shoe?sku=SHOE-163",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 164",
+                            "href": "/products/shoe?sku=SHOE-164",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 165",
+                            "href": "/products/shoe?sku=SHOE-165",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 166",
+                            "href": "/products/shoe?sku=SHOE-166",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 167",
+                            "href": "/products/shoe?sku=SHOE-167",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 168",
+                            "href": "/products/shoe?sku=SHOE-168",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 169",
+                            "href": "/products/shoe?sku=SHOE-169",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 170",
+                            "href": "/products/shoe?sku=SHOE-170",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 171",
+                            "href": "/products/shoe?sku=SHOE-171",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 172",
+                            "href": "/products/shoe?sku=SHOE-172",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 173",
+                            "href": "/products/shoe?sku=SHOE-173",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 174",
+                            "href": "/products/shoe?sku=SHOE-174",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 175",
+                            "href": "/products/shoe?sku=SHOE-175",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 176",
+                            "href": "/products/shoe?sku=SHOE-176",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 177",
+                            "href": "/products/shoe?sku=SHOE-177",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 178",
+                            "href": "/products/shoe?sku=SHOE-178",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 179",
+                            "href": "/products/shoe?sku=SHOE-179",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 180",
+                            "href": "/products/shoe?sku=SHOE-180",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 181",
+                            "href": "/products/shoe?sku=SHOE-181",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 182",
+                            "href": "/products/shoe?sku=SHOE-182",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 183",
+                            "href": "/products/shoe?sku=SHOE-183",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 184",
+                            "href": "/products/shoe?sku=SHOE-184",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 185",
+                            "href": "/products/shoe?sku=SHOE-185",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 186",
+                            "href": "/products/shoe?sku=SHOE-186",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 187",
+                            "href": "/products/shoe?sku=SHOE-187",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 188",
+                            "href": "/products/shoe?sku=SHOE-188",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 189",
+                            "href": "/products/shoe?sku=SHOE-189",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 190",
+                            "href": "/products/shoe?sku=SHOE-190",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 191",
+                            "href": "/products/shoe?sku=SHOE-191",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 192",
+                            "href": "/products/shoe?sku=SHOE-192",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 193",
+                            "href": "/products/shoe?sku=SHOE-193",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 194",
+                            "href": "/products/shoe?sku=SHOE-194",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 195",
+                            "href": "/products/shoe?sku=SHOE-195",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 196",
+                            "href": "/products/shoe?sku=SHOE-196",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 197",
+                            "href": "/products/shoe?sku=SHOE-197",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 198",
+                            "href": "/products/shoe?sku=SHOE-198",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 199",
+                            "href": "/products/shoe?sku=SHOE-199",
+                            "isChosen": false
+                        },
+                        {
+                            "text": "Size 200",
+                            "href": "/products/shoe?sku=SHOE-200",
+                            "isChosen": false
+                        }
+                    ]
+                }
+            ],
+            "description": "Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. Comfortable. ",
+            "variantsTitle": "All variants",
+            "variants": [
+                {
+                    "title": "Size 1",
+                    "href": "/products/wool-coat?sku=SHOE-1",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-1"
+                },
+                {
+                    "title": "Size 2",
+                    "href": "/products/wool-coat?sku=SHOE-2",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-2"
+                },
+                {
+                    "title": "Size 3",
+                    "href": "/products/wool-coat?sku=SHOE-3",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-3"
+                },
+                {
+                    "title": "Size 4",
+                    "href": "/products/wool-coat?sku=SHOE-4",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-4"
+                },
+                {
+                    "title": "Size 5",
+                    "href": "/products/wool-coat?sku=SHOE-5",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-5"
+                },
+                {
+                    "title": "Size 6",
+                    "href": "/products/wool-coat?sku=SHOE-6",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-6"
+                },
+                {
+                    "title": "Size 7",
+                    "href": "/products/wool-coat?sku=SHOE-7",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-7"
+                },
+                {
+                    "title": "Size 8",
+                    "href": "/products/wool-coat?sku=SHOE-8",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-8"
+                },
+                {
+                    "title": "Size 9",
+                    "href": "/products/wool-coat?sku=SHOE-9",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-9"
+                },
+                {
+                    "title": "Size 10",
+                    "href": "/products/wool-coat?sku=SHOE-10",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-10"
+                },
+                {
+                    "title": "Size 11",
+                    "href": "/products/wool-coat?sku=SHOE-11",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-11"
+                },
+                {
+                    "title": "Size 12",
+                    "href": "/products/wool-coat?sku=SHOE-12",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-12"
+                },
+                {
+                    "title": "Size 13",
+                    "href": "/products/wool-coat?sku=SHOE-13",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-13"
+                },
+                {
+                    "title": "Size 14",
+                    "href": "/products/wool-coat?sku=SHOE-14",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-14"
+                },
+                {
+                    "title": "Size 15",
+                    "href": "/products/wool-coat?sku=SHOE-15",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-15"
+                },
+                {
+                    "title": "Size 16",
+                    "href": "/products/wool-coat?sku=SHOE-16",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-16"
+                },
+                {
+                    "title": "Size 17",
+                    "href": "/products/wool-coat?sku=SHOE-17",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-17"
+                },
+                {
+                    "title": "Size 18",
+                    "href": "/products/wool-coat?sku=SHOE-18",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-18"
+                },
+                {
+                    "title": "Size 19",
+                    "href": "/products/wool-coat?sku=SHOE-19",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-19"
+                },
+                {
+                    "title": "Size 20",
+                    "href": "/products/wool-coat?sku=SHOE-20",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-20"
+                },
+                {
+                    "title": "Size 21",
+                    "href": "/products/wool-coat?sku=SHOE-21",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-21"
+                },
+                {
+                    "title": "Size 22",
+                    "href": "/products/wool-coat?sku=SHOE-22",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-22"
+                },
+                {
+                    "title": "Size 23",
+                    "href": "/products/wool-coat?sku=SHOE-23",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-23"
+                },
+                {
+                    "title": "Size 24",
+                    "href": "/products/wool-coat?sku=SHOE-24",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-24"
+                },
+                {
+                    "title": "Size 25",
+                    "href": "/products/wool-coat?sku=SHOE-25",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-25"
+                },
+                {
+                    "title": "Size 26",
+                    "href": "/products/wool-coat?sku=SHOE-26",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-26"
+                },
+                {
+                    "title": "Size 27",
+                    "href": "/products/wool-coat?sku=SHOE-27",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-27"
+                },
+                {
+                    "title": "Size 28",
+                    "href": "/products/wool-coat?sku=SHOE-28",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-28"
+                },
+                {
+                    "title": "Size 29",
+                    "href": "/products/wool-coat?sku=SHOE-29",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-29"
+                },
+                {
+                    "title": "Size 30",
+                    "href": "/products/wool-coat?sku=SHOE-30",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-30"
+                },
+                {
+                    "title": "Size 31",
+                    "href": "/products/wool-coat?sku=SHOE-31",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-31"
+                },
+                {
+                    "title": "Size 32",
+                    "href": "/products/wool-coat?sku=SHOE-32",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-32"
+                },
+                {
+                    "title": "Size 33",
+                    "href": "/products/wool-coat?sku=SHOE-33",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-33"
+                },
+                {
+                    "title": "Size 34",
+                    "href": "/products/wool-coat?sku=SHOE-34",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-34"
+                },
+                {
+                    "title": "Size 35",
+                    "href": "/products/wool-coat?sku=SHOE-35",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-35"
+                },
+                {
+                    "title": "Size 36",
+                    "href": "/products/wool-coat?sku=SHOE-36",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-36"
+                },
+                {
+                    "title": "Size 37",
+                    "href": "/products/wool-coat?sku=SHOE-37",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-37"
+                },
+                {
+                    "title": "Size 38",
+                    "href": "/products/wool-coat?sku=SHOE-38",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-38"
+                },
+                {
+                    "title": "Size 39",
+                    "href": "/products/wool-coat?sku=SHOE-39",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-39"
+                },
+                {
+                    "title": "Size 40",
+                    "href": "/products/wool-coat?sku=SHOE-40",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-40"
+                },
+                {
+                    "title": "Size 41",
+                    "href": "/products/wool-coat?sku=SHOE-41",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-41"
+                },
+                {
+                    "title": "Size 42",
+                    "href": "/products/wool-coat?sku=SHOE-42",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-42"
+                },
+                {
+                    "title": "Size 43",
+                    "href": "/products/wool-coat?sku=SHOE-43",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-43"
+                },
+                {
+                    "title": "Size 44",
+                    "href": "/products/wool-coat?sku=SHOE-44",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-44"
+                },
+                {
+                    "title": "Size 45",
+                    "href": "/products/wool-coat?sku=SHOE-45",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-45"
+                },
+                {
+                    "title": "Size 46",
+                    "href": "/products/wool-coat?sku=SHOE-46",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-46"
+                },
+                {
+                    "title": "Size 47",
+                    "href": "/products/wool-coat?sku=SHOE-47",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-47"
+                },
+                {
+                    "title": "Size 48",
+                    "href": "/products/wool-coat?sku=SHOE-48",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-48"
+                },
+                {
+                    "title": "Size 49",
+                    "href": "/products/wool-coat?sku=SHOE-49",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-49"
+                },
+                {
+                    "title": "Size 50",
+                    "href": "/products/wool-coat?sku=SHOE-50",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-50"
+                },
+                {
+                    "title": "Size 51",
+                    "href": "/products/wool-coat?sku=SHOE-51",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-51"
+                },
+                {
+                    "title": "Size 52",
+                    "href": "/products/wool-coat?sku=SHOE-52",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-52"
+                },
+                {
+                    "title": "Size 53",
+                    "href": "/products/wool-coat?sku=SHOE-53",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-53"
+                },
+                {
+                    "title": "Size 54",
+                    "href": "/products/wool-coat?sku=SHOE-54",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-54"
+                },
+                {
+                    "title": "Size 55",
+                    "href": "/products/wool-coat?sku=SHOE-55",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-55"
+                },
+                {
+                    "title": "Size 56",
+                    "href": "/products/wool-coat?sku=SHOE-56",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-56"
+                },
+                {
+                    "title": "Size 57",
+                    "href": "/products/wool-coat?sku=SHOE-57",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-57"
+                },
+                {
+                    "title": "Size 58",
+                    "href": "/products/wool-coat?sku=SHOE-58",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-58"
+                },
+                {
+                    "title": "Size 59",
+                    "href": "/products/wool-coat?sku=SHOE-59",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-59"
+                },
+                {
+                    "title": "Size 60",
+                    "href": "/products/wool-coat?sku=SHOE-60",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-60"
+                },
+                {
+                    "title": "Size 61",
+                    "href": "/products/wool-coat?sku=SHOE-61",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-61"
+                },
+                {
+                    "title": "Size 62",
+                    "href": "/products/wool-coat?sku=SHOE-62",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-62"
+                },
+                {
+                    "title": "Size 63",
+                    "href": "/products/wool-coat?sku=SHOE-63",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-63"
+                },
+                {
+                    "title": "Size 64",
+                    "href": "/products/wool-coat?sku=SHOE-64",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-64"
+                },
+                {
+                    "title": "Size 65",
+                    "href": "/products/wool-coat?sku=SHOE-65",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-65"
+                },
+                {
+                    "title": "Size 66",
+                    "href": "/products/wool-coat?sku=SHOE-66",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-66"
+                },
+                {
+                    "title": "Size 67",
+                    "href": "/products/wool-coat?sku=SHOE-67",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-67"
+                },
+                {
+                    "title": "Size 68",
+                    "href": "/products/wool-coat?sku=SHOE-68",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-68"
+                },
+                {
+                    "title": "Size 69",
+                    "href": "/products/wool-coat?sku=SHOE-69",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-69"
+                },
+                {
+                    "title": "Size 70",
+                    "href": "/products/wool-coat?sku=SHOE-70",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-70"
+                },
+                {
+                    "title": "Size 71",
+                    "href": "/products/wool-coat?sku=SHOE-71",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-71"
+                },
+                {
+                    "title": "Size 72",
+                    "href": "/products/wool-coat?sku=SHOE-72",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-72"
+                },
+                {
+                    "title": "Size 73",
+                    "href": "/products/wool-coat?sku=SHOE-73",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-73"
+                },
+                {
+                    "title": "Size 74",
+                    "href": "/products/wool-coat?sku=SHOE-74",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-74"
+                },
+                {
+                    "title": "Size 75",
+                    "href": "/products/wool-coat?sku=SHOE-75",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-75"
+                },
+                {
+                    "title": "Size 76",
+                    "href": "/products/wool-coat?sku=SHOE-76",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-76"
+                },
+                {
+                    "title": "Size 77",
+                    "href": "/products/wool-coat?sku=SHOE-77",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-77"
+                },
+                {
+                    "title": "Size 78",
+                    "href": "/products/wool-coat?sku=SHOE-78",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-78"
+                },
+                {
+                    "title": "Size 79",
+                    "href": "/products/wool-coat?sku=SHOE-79",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-79"
+                },
+                {
+                    "title": "Size 80",
+                    "href": "/products/wool-coat?sku=SHOE-80",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-80"
+                },
+                {
+                    "title": "Size 81",
+                    "href": "/products/wool-coat?sku=SHOE-81",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-81"
+                },
+                {
+                    "title": "Size 82",
+                    "href": "/products/wool-coat?sku=SHOE-82",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-82"
+                },
+                {
+                    "title": "Size 83",
+                    "href": "/products/wool-coat?sku=SHOE-83",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-83"
+                },
+                {
+                    "title": "Size 84",
+                    "href": "/products/wool-coat?sku=SHOE-84",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-84"
+                },
+                {
+                    "title": "Size 85",
+                    "href": "/products/wool-coat?sku=SHOE-85",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-85"
+                },
+                {
+                    "title": "Size 86",
+                    "href": "/products/wool-coat?sku=SHOE-86",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-86"
+                },
+                {
+                    "title": "Size 87",
+                    "href": "/products/wool-coat?sku=SHOE-87",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-87"
+                },
+                {
+                    "title": "Size 88",
+                    "href": "/products/wool-coat?sku=SHOE-88",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-88"
+                },
+                {
+                    "title": "Size 89",
+                    "href": "/products/wool-coat?sku=SHOE-89",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-89"
+                },
+                {
+                    "title": "Size 90",
+                    "href": "/products/wool-coat?sku=SHOE-90",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-90"
+                },
+                {
+                    "title": "Size 91",
+                    "href": "/products/wool-coat?sku=SHOE-91",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-91"
+                },
+                {
+                    "title": "Size 92",
+                    "href": "/products/wool-coat?sku=SHOE-92",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-92"
+                },
+                {
+                    "title": "Size 93",
+                    "href": "/products/wool-coat?sku=SHOE-93",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-93"
+                },
+                {
+                    "title": "Size 94",
+                    "href": "/products/wool-coat?sku=SHOE-94",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-94"
+                },
+                {
+                    "title": "Size 95",
+                    "href": "/products/wool-coat?sku=SHOE-95",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-95"
+                },
+                {
+                    "title": "Size 96",
+                    "href": "/products/wool-coat?sku=SHOE-96",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-96"
+                },
+                {
+                    "title": "Size 97",
+                    "href": "/products/wool-coat?sku=SHOE-97",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-97"
+                },
+                {
+                    "title": "Size 98",
+                    "href": "/products/wool-coat?sku=SHOE-98",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-98"
+                },
+                {
+                    "title": "Size 99",
+                    "href": "/products/wool-coat?sku=SHOE-99",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-99"
+                },
+                {
+                    "title": "Size 100",
+                    "href": "/products/wool-coat?sku=SHOE-100",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-100"
+                },
+                {
+                    "title": "Size 101",
+                    "href": "/products/wool-coat?sku=SHOE-101",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-101"
+                },
+                {
+                    "title": "Size 102",
+                    "href": "/products/wool-coat?sku=SHOE-102",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-102"
+                },
+                {
+                    "title": "Size 103",
+                    "href": "/products/wool-coat?sku=SHOE-103",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-103"
+                },
+                {
+                    "title": "Size 104",
+                    "href": "/products/wool-coat?sku=SHOE-104",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-104"
+                },
+                {
+                    "title": "Size 105",
+                    "href": "/products/wool-coat?sku=SHOE-105",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-105"
+                },
+                {
+                    "title": "Size 106",
+                    "href": "/products/wool-coat?sku=SHOE-106",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-106"
+                },
+                {
+                    "title": "Size 107",
+                    "href": "/products/wool-coat?sku=SHOE-107",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-107"
+                },
+                {
+                    "title": "Size 108",
+                    "href": "/products/wool-coat?sku=SHOE-108",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-108"
+                },
+                {
+                    "title": "Size 109",
+                    "href": "/products/wool-coat?sku=SHOE-109",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-109"
+                },
+                {
+                    "title": "Size 110",
+                    "href": "/products/wool-coat?sku=SHOE-110",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-110"
+                },
+                {
+                    "title": "Size 111",
+                    "href": "/products/wool-coat?sku=SHOE-111",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-111"
+                },
+                {
+                    "title": "Size 112",
+                    "href": "/products/wool-coat?sku=SHOE-112",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-112"
+                },
+                {
+                    "title": "Size 113",
+                    "href": "/products/wool-coat?sku=SHOE-113",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-113"
+                },
+                {
+                    "title": "Size 114",
+                    "href": "/products/wool-coat?sku=SHOE-114",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-114"
+                },
+                {
+                    "title": "Size 115",
+                    "href": "/products/wool-coat?sku=SHOE-115",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-115"
+                },
+                {
+                    "title": "Size 116",
+                    "href": "/products/wool-coat?sku=SHOE-116",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-116"
+                },
+                {
+                    "title": "Size 117",
+                    "href": "/products/wool-coat?sku=SHOE-117",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-117"
+                },
+                {
+                    "title": "Size 118",
+                    "href": "/products/wool-coat?sku=SHOE-118",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-118"
+                },
+                {
+                    "title": "Size 119",
+                    "href": "/products/wool-coat?sku=SHOE-119",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-119"
+                },
+                {
+                    "title": "Size 120",
+                    "href": "/products/wool-coat?sku=SHOE-120",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-120"
+                },
+                {
+                    "title": "Size 121",
+                    "href": "/products/wool-coat?sku=SHOE-121",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-121"
+                },
+                {
+                    "title": "Size 122",
+                    "href": "/products/wool-coat?sku=SHOE-122",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-122"
+                },
+                {
+                    "title": "Size 123",
+                    "href": "/products/wool-coat?sku=SHOE-123",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-123"
+                },
+                {
+                    "title": "Size 124",
+                    "href": "/products/wool-coat?sku=SHOE-124",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-124"
+                },
+                {
+                    "title": "Size 125",
+                    "href": "/products/wool-coat?sku=SHOE-125",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-125"
+                },
+                {
+                    "title": "Size 126",
+                    "href": "/products/wool-coat?sku=SHOE-126",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-126"
+                },
+                {
+                    "title": "Size 127",
+                    "href": "/products/wool-coat?sku=SHOE-127",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-127"
+                },
+                {
+                    "title": "Size 128",
+                    "href": "/products/wool-coat?sku=SHOE-128",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-128"
+                },
+                {
+                    "title": "Size 129",
+                    "href": "/products/wool-coat?sku=SHOE-129",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-129"
+                },
+                {
+                    "title": "Size 130",
+                    "href": "/products/wool-coat?sku=SHOE-130",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-130"
+                },
+                {
+                    "title": "Size 131",
+                    "href": "/products/wool-coat?sku=SHOE-131",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-131"
+                },
+                {
+                    "title": "Size 132",
+                    "href": "/products/wool-coat?sku=SHOE-132",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-132"
+                },
+                {
+                    "title": "Size 133",
+                    "href": "/products/wool-coat?sku=SHOE-133",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-133"
+                },
+                {
+                    "title": "Size 134",
+                    "href": "/products/wool-coat?sku=SHOE-134",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-134"
+                },
+                {
+                    "title": "Size 135",
+                    "href": "/products/wool-coat?sku=SHOE-135",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-135"
+                },
+                {
+                    "title": "Size 136",
+                    "href": "/products/wool-coat?sku=SHOE-136",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-136"
+                },
+                {
+                    "title": "Size 137",
+                    "href": "/products/wool-coat?sku=SHOE-137",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-137"
+                },
+                {
+                    "title": "Size 138",
+                    "href": "/products/wool-coat?sku=SHOE-138",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-138"
+                },
+                {
+                    "title": "Size 139",
+                    "href": "/products/wool-coat?sku=SHOE-139",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-139"
+                },
+                {
+                    "title": "Size 140",
+                    "href": "/products/wool-coat?sku=SHOE-140",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-140"
+                },
+                {
+                    "title": "Size 141",
+                    "href": "/products/wool-coat?sku=SHOE-141",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-141"
+                },
+                {
+                    "title": "Size 142",
+                    "href": "/products/wool-coat?sku=SHOE-142",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-142"
+                },
+                {
+                    "title": "Size 143",
+                    "href": "/products/wool-coat?sku=SHOE-143",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-143"
+                },
+                {
+                    "title": "Size 144",
+                    "href": "/products/wool-coat?sku=SHOE-144",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-144"
+                },
+                {
+                    "title": "Size 145",
+                    "href": "/products/wool-coat?sku=SHOE-145",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-145"
+                },
+                {
+                    "title": "Size 146",
+                    "href": "/products/wool-coat?sku=SHOE-146",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-146"
+                },
+                {
+                    "title": "Size 147",
+                    "href": "/products/wool-coat?sku=SHOE-147",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-147"
+                },
+                {
+                    "title": "Size 148",
+                    "href": "/products/wool-coat?sku=SHOE-148",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-148"
+                },
+                {
+                    "title": "Size 149",
+                    "href": "/products/wool-coat?sku=SHOE-149",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-149"
+                },
+                {
+                    "title": "Size 150",
+                    "href": "/products/wool-coat?sku=SHOE-150",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-150"
+                },
+                {
+                    "title": "Size 151",
+                    "href": "/products/wool-coat?sku=SHOE-151",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-151"
+                },
+                {
+                    "title": "Size 152",
+                    "href": "/products/wool-coat?sku=SHOE-152",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-152"
+                },
+                {
+                    "title": "Size 153",
+                    "href": "/products/wool-coat?sku=SHOE-153",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-153"
+                },
+                {
+                    "title": "Size 154",
+                    "href": "/products/wool-coat?sku=SHOE-154",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-154"
+                },
+                {
+                    "title": "Size 155",
+                    "href": "/products/wool-coat?sku=SHOE-155",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-155"
+                },
+                {
+                    "title": "Size 156",
+                    "href": "/products/wool-coat?sku=SHOE-156",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-156"
+                },
+                {
+                    "title": "Size 157",
+                    "href": "/products/wool-coat?sku=SHOE-157",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-157"
+                },
+                {
+                    "title": "Size 158",
+                    "href": "/products/wool-coat?sku=SHOE-158",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-158"
+                },
+                {
+                    "title": "Size 159",
+                    "href": "/products/wool-coat?sku=SHOE-159",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-159"
+                },
+                {
+                    "title": "Size 160",
+                    "href": "/products/wool-coat?sku=SHOE-160",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-160"
+                },
+                {
+                    "title": "Size 161",
+                    "href": "/products/wool-coat?sku=SHOE-161",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-161"
+                },
+                {
+                    "title": "Size 162",
+                    "href": "/products/wool-coat?sku=SHOE-162",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-162"
+                },
+                {
+                    "title": "Size 163",
+                    "href": "/products/wool-coat?sku=SHOE-163",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-163"
+                },
+                {
+                    "title": "Size 164",
+                    "href": "/products/wool-coat?sku=SHOE-164",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-164"
+                },
+                {
+                    "title": "Size 165",
+                    "href": "/products/wool-coat?sku=SHOE-165",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-165"
+                },
+                {
+                    "title": "Size 166",
+                    "href": "/products/wool-coat?sku=SHOE-166",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-166"
+                },
+                {
+                    "title": "Size 167",
+                    "href": "/products/wool-coat?sku=SHOE-167",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-167"
+                },
+                {
+                    "title": "Size 168",
+                    "href": "/products/wool-coat?sku=SHOE-168",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-168"
+                },
+                {
+                    "title": "Size 169",
+                    "href": "/products/wool-coat?sku=SHOE-169",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-169"
+                },
+                {
+                    "title": "Size 170",
+                    "href": "/products/wool-coat?sku=SHOE-170",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-170"
+                },
+                {
+                    "title": "Size 171",
+                    "href": "/products/wool-coat?sku=SHOE-171",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-171"
+                },
+                {
+                    "title": "Size 172",
+                    "href": "/products/wool-coat?sku=SHOE-172",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-172"
+                },
+                {
+                    "title": "Size 173",
+                    "href": "/products/wool-coat?sku=SHOE-173",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-173"
+                },
+                {
+                    "title": "Size 174",
+                    "href": "/products/wool-coat?sku=SHOE-174",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-174"
+                },
+                {
+                    "title": "Size 175",
+                    "href": "/products/wool-coat?sku=SHOE-175",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-175"
+                },
+                {
+                    "title": "Size 176",
+                    "href": "/products/wool-coat?sku=SHOE-176",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-176"
+                },
+                {
+                    "title": "Size 177",
+                    "href": "/products/wool-coat?sku=SHOE-177",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-177"
+                },
+                {
+                    "title": "Size 178",
+                    "href": "/products/wool-coat?sku=SHOE-178",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-178"
+                },
+                {
+                    "title": "Size 179",
+                    "href": "/products/wool-coat?sku=SHOE-179",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-179"
+                },
+                {
+                    "title": "Size 180",
+                    "href": "/products/wool-coat?sku=SHOE-180",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-180"
+                },
+                {
+                    "title": "Size 181",
+                    "href": "/products/wool-coat?sku=SHOE-181",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-181"
+                },
+                {
+                    "title": "Size 182",
+                    "href": "/products/wool-coat?sku=SHOE-182",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-182"
+                },
+                {
+                    "title": "Size 183",
+                    "href": "/products/wool-coat?sku=SHOE-183",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-183"
+                },
+                {
+                    "title": "Size 184",
+                    "href": "/products/wool-coat?sku=SHOE-184",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-184"
+                },
+                {
+                    "title": "Size 185",
+                    "href": "/products/wool-coat?sku=SHOE-185",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-185"
+                },
+                {
+                    "title": "Size 186",
+                    "href": "/products/wool-coat?sku=SHOE-186",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-186"
+                },
+                {
+                    "title": "Size 187",
+                    "href": "/products/wool-coat?sku=SHOE-187",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-187"
+                },
+                {
+                    "title": "Size 188",
+                    "href": "/products/wool-coat?sku=SHOE-188",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-188"
+                },
+                {
+                    "title": "Size 189",
+                    "href": "/products/wool-coat?sku=SHOE-189",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-189"
+                },
+                {
+                    "title": "Size 190",
+                    "href": "/products/wool-coat?sku=SHOE-190",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-190"
+                },
+                {
+                    "title": "Size 191",
+                    "href": "/products/wool-coat?sku=SHOE-191",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-191"
+                },
+                {
+                    "title": "Size 192",
+                    "href": "/products/wool-coat?sku=SHOE-192",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-192"
+                },
+                {
+                    "title": "Size 193",
+                    "href": "/products/wool-coat?sku=SHOE-193",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-193"
+                },
+                {
+                    "title": "Size 194",
+                    "href": "/products/wool-coat?sku=SHOE-194",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-194"
+                },
+                {
+                    "title": "Size 195",
+                    "href": "/products/wool-coat?sku=SHOE-195",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-195"
+                },
+                {
+                    "title": "Size 196",
+                    "href": "/products/wool-coat?sku=SHOE-196",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-196"
+                },
+                {
+                    "title": "Size 197",
+                    "href": "/products/wool-coat?sku=SHOE-197",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-197"
+                },
+                {
+                    "title": "Size 198",
+                    "href": "/products/wool-coat?sku=SHOE-198",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-198"
+                },
+                {
+                    "title": "Size 199",
+                    "href": "/products/wool-coat?sku=SHOE-199",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-199"
+                },
+                {
+                    "title": "Size 200",
+                    "href": "/products/wool-coat?sku=SHOE-200",
+                    "price": "€80.00",
+                    "availability": "In stock",
+                    "codes": "SHOE-200"
+                }
+            ],
+            "factsTitle": "Details",
+            "facts": [
+                {
+                    "name": "Detail 1",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 2",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 3",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 4",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 5",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 6",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 7",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 8",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 9",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 10",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 11",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 12",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 13",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 14",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 15",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 16",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 17",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 18",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 19",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 20",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 21",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 22",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 23",
+                    "text": "What is known of it"
+                },
+                {
+                    "name": "Detail 24",
+                    "text": "What is known of it"
+                }
+            ],
+            "event": {
+                "sku": "SHOE-1",
+                "value": 8000,
+                "currency": "EUR"
+            }
+        }
+    }
+]

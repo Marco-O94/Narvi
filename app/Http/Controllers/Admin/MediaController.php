@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -72,6 +73,7 @@ class MediaController extends Controller
                 'size' => $file->getSize(),
                 'width' => $width,
                 'height' => $height,
+                'digital_source_type' => Media::sourceTypeIn($file->getContent()),
                 'uploaded_by' => $request->user()?->id,
             ]);
         } catch (Throwable $exception) {
@@ -86,7 +88,7 @@ class MediaController extends Controller
         return redirect()->route('admin.media.index');
     }
 
-    public function update(Request $request, Media $media): RedirectResponse
+    public function update(Request $request, Media $media, MediaVariants $variants): RedirectResponse
     {
         // PostgreSQL refuses NUL characters in text.
         $noNul = 'not_regex:/\x00/';
@@ -97,7 +99,12 @@ class MediaController extends Controller
             'credit' => ['nullable', 'string', 'max:255', $noNul],
             'taken_on' => ['nullable', 'date_format:Y-m-d', 'after:1800-01-01', 'before_or_equal:tomorrow'],
             'license_url' => ['nullable', 'string', 'max:2048', 'url:https'],
+            'digital_source_type' => ['nullable', Rule::in(Media::SOURCE_TYPES)],
         ]));
+
+        if ($media->wasChanged('digital_source_type')) {
+            $variants->mark($media);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Image saved.')]);
 
@@ -151,6 +158,7 @@ class MediaController extends Controller
                 'credit' => $media->credit,
                 'taken_on' => $media->taken_on?->toDateString(),
                 'license_url' => $media->license_url,
+                'digital_source_type' => $media->digital_source_type,
                 'size' => $media->size,
                 'width' => $media->width,
                 'height' => $media->height,

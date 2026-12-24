@@ -1,0 +1,36 @@
+{
+    "name": "narvi/shop",
+    "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, and a file of them for each sales channel.",
+    "version": "0.1.2",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Narvi\\Shop\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "narvi": {
+                "shop": {
+                    "provider": "Narvi\\Shop\\ShopServiceProvider",
+                    "title": "Shop",
+                    "description": "Your products described once and shown on the site, with their variants, stock and prices, and listed for Google, Meta, ChatGPT and TikTok. Visitors cannot buy on the site yet.",
+                    "adds": [
+                        "The products, with their variants, pictures, stock and the data that sales channels ask for, in each language of the site",
+                        "The prices, with their history, reductions with dates, and the lowest price of the last 30 days",
+                        "A page for each product and for each category, with what search engines ask for",
+                        "Two blocks: a list of products, and one product",
+                        "The categories of the products",
+                        "A file of the products for each sales channel, made every hour, with what each channel gets",
+                        "A check of what a channel would refuse, before it says so itself",
+                        "Tools with which an AI agent reads and describes the products, changes prices up to a limit that you choose, checks the sales channels, and asks for changes there"
+                    ],
+                    "on": false
+                }
+            }
+        }
+    }
+}

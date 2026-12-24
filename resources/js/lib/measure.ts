@@ -99,6 +99,8 @@ let current = nothing;
 const started = new Map<string, Promise<MeasurementTool | null>>();
 let measuredPath: string | undefined;
 let measured: MeasuredPage = { address: '', title: '', referrer: '' };
+/** The product that this page showed last, for who agrees while looking at it. */
+let viewed: Events['product_view'] | undefined;
 /** Resolved once the browser shows the address of the page. */
 let isShown: Promise<unknown> = Promise.resolve();
 let isListening = false;
@@ -110,6 +112,10 @@ export function measure<N extends keyof Events>(
     id?: string,
 ) {
     if (current.tools.length > 0) {
+        if (name === 'product_view') {
+            viewed = fields as Events['product_view'];
+        }
+
         deliver(name, fields, current.tools, id);
     }
 }
@@ -263,6 +269,7 @@ export function measurePage(
         measured = describe(url, path, props.title);
         isShown = shown ?? Promise.resolve();
         measuredPath = path;
+        viewed = undefined;
         measure('page_view', { path });
     }
 
@@ -477,11 +484,12 @@ export function choose(purposes: Purpose[]) {
 
     // This page is what the visitor sees while agreeing.
     if (measuredPath !== undefined) {
-        deliver(
-            'page_view',
-            { path: measuredPath },
-            asked.filter((tool) => !before.includes(tool)),
-        );
+        const agreed = asked.filter((tool) => !before.includes(tool));
+        deliver('page_view', { path: measuredPath }, agreed);
+
+        if (viewed) {
+            deliver('product_view', viewed, agreed);
+        }
     }
 }
 

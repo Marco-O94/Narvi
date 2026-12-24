@@ -56,7 +56,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, `page.json` for page content, `theme.json` for the theme of the site, `events.json`, the closed list of what a public page can measure, and `currencies.json`, the currencies whose amounts do not have two decimals              |
 | `src/Blocks/`                                          | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
 | `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contracts on new accounts, measurement, consent and integrations                                                    |
-| `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy, `modules/seo` helps to be found, and `modules/articles` makes a blog: who wrote a page and when, lists, categories and a feed. `modules/measurement` connects the tools for statistics and advertising, asks visitors for consent, and shows the results                                                                     |
+| `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy, `modules/seo` helps to be found, and `modules/articles` makes a blog: who wrote a page and when, lists, categories and a feed. `modules/measurement` connects the tools for statistics and advertising, asks visitors for consent, and shows the results. `modules/shop` shows a catalogue: products with their variants and stock, prices with a history, and a file of them for each sales channel                                                                     |
 | `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, `Sections`, which puts a section around the blocks outside one, and `Markdown`, which writes the blocks as text by the `role` of their props                                      |
 | `app/Site.php`                                         | The site settings, header and footer, also those of each language: how to read, check and store them. `in()` gives the site in the language of a page, and `languageOf()` the language of a path                                                                                                       |
 | `app/StructuredData.php`                               | What each public page tells search engines in the vocabulary of schema.org, and what the modules add to it                                                                    |
@@ -158,7 +158,8 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Where a Boost guideline and this file differ, this file wins. In particular the PHP tests are PHPUnit classes, so do not
   create them with `--pest`.
 - The skills of Narvi live in `.ai/skills/`, where Boost reads the skills of a project and copies them to each agent.
-  Edit them there, then run `php artisan boost:update`.
+  Edit them there, then run `php artisan boost:update`. `narvi-build-page` and `narvi-fill-catalogue` are for an agent that
+  fills a site through the MCP server: a tool that changes needs them changed too.
 - `CLAUDE.md` only imports this file. `boost:update` writes its guidelines there too: put the one line back.
 
 ## Never

@@ -8,6 +8,8 @@ use App\Site;
 use App\Sitemap;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Narvi\Core\Modules\Modules;
 use stdClass;
 
 /**
@@ -66,7 +68,7 @@ class SearchEngineController extends Controller
     /**
      * The pages as Markdown, for AI readers, in the form of https://llmstxt.org. A page at "/index" has none: that address is the home page's.
      */
-    public function llms(): Response
+    public function llms(Sitemap $sitemap, Modules $modules): Response
     {
         $site = Site::current();
         abort_unless($site->offersMarkdown(), 404);
@@ -82,10 +84,14 @@ class SearchEngineController extends Controller
             ->groupBy(fn (stdClass $page): string => $page->language === null ? 'Pages' : "Pages in $page->language")
             ->map(fn (Collection $pages, string $title): string => "## $title\n\n".$pages->map(fn (stdClass $page): string => "- [{$line($page->title)}](".Site::url($page->path === '/' ? '/index.md' : "$page->path.md").')'.(($about = $line((string) $page->description)) === '' ? '' : ": $about"))->implode("\n"));
 
+        $others = array_map(fn (array $titles, string $module): string => '## '.$line($modules->included[$module]['title'] ?? Str::headline($module))."\n\n"
+            .implode("\n", array_map(fn (string $title, string $path): string => "- [{$line($title)}](".Site::url("$path.md").')', $titles, array_keys($titles))), $sitemap->titles, array_keys($sitemap->titles));
+
         $text = implode("\n\n", array_filter([
             "# {$line($site->name)}",
             $site->description === null ? null : "> {$line($site->description)}",
             ...$pages->values(),
+            ...$others,
         ]));
 
         return response("$text\n")->withHeaders(['Content-Type' => 'text/plain; charset=UTF-8', 'X-Robots-Tag' => 'noindex']);

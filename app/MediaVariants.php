@@ -12,7 +12,7 @@ use Throwable;
 
 /**
  * Copies of an uploaded image without its metadata: smaller ones in WebP for the browser to choose from, a JPEG for links to a
- * page, and the icons of the site in PNG.
+ * page and for the channels of a shop, and the icons of the site in PNG. The JPEG says how the picture was made, when that is known.
  */
 final class MediaVariants
 {
@@ -57,6 +57,7 @@ final class MediaVariants
 
                 foreach ($image['copies'] as $name => $copy) {
                     $isShare = $name === 'share';
+                    $copy = $isShare ? self::marked($copy, $media->digital_source_type) : $copy;
                     $written[] = $path = (string) preg_replace('/\.\w+$/', $isShare ? '-share.jpg' : "-$name.webp", $media->path);
 
                     if (! $disk->put($path, $copy)) {
@@ -85,6 +86,41 @@ final class MediaVariants
 
             throw $exception;
         }
+    }
+
+    /**
+     * Write how the picture was made in its JPEG again, after a person said it. The picture in it and its address stay.
+     */
+    public function mark(Media $media): void
+    {
+        $disk = Storage::disk('public');
+        $path = $media->share['path'] ?? null;
+        $jpeg = $path === null ? null : $disk->get($path);
+
+        if ($path !== null && $jpeg !== null) {
+            $jpeg = self::marked($jpeg, $media->digital_source_type);
+            $disk->put($path, $jpeg) ?: throw new RuntimeException("Could not write [$path].");
+            $media->forceFill(['share' => [...(array) $media->share, 'bytes' => strlen($jpeg)]])->save();
+        }
+    }
+
+    /**
+     * A JPEG of this class with the "Digital Source Type" of the IPTC in its XMP, or without any.
+     *
+     * @see https://iptc.org/std/photometadata/specification/IPTC-PhotoMetadata#digital-source-type
+     */
+    private static function marked(string $jpeg, ?string $type): string
+    {
+        // Each segment has two bytes for its name, and two for the length of what follows, themselves included.
+        $length = fn (int $at, string $name): int => substr($jpeg, $at, 2) === $name ? 2 + (unpack('n', $jpeg, $at + 2)[1] ?? 0) : 0;
+        // After the start of the image, and after the segment of JFIF, which must be the first.
+        $at = 2 + $length(2, "\xFF\xE0");
+        $before = $length($at, "\xFF\xE1");
+        $xmp = $type === null ? '' : "http://ns.adobe.com/xap/1.0/\0<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>".'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            .'<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'
+            ."<Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/$type</Iptc4xmpExt:DigitalSourceType></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
+
+        return substr($jpeg, 0, $at).($xmp === '' ? '' : "\xFF\xE1".pack('n', strlen($xmp) + 2).$xmp).substr($jpeg, $at + $before);
     }
 
     /**

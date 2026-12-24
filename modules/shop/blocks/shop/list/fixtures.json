@@ -1,0 +1,425 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "products": [
+                {
+                    "title": "Wool coat",
+                    "href": "/products/wool-coat",
+                    "price": "From €99.00",
+                    "image": "/images/example.svg"
+                },
+                {
+                    "title": "Scarf",
+                    "href": "/products/scarf",
+                    "price": "€19.00",
+                    "image": "/images/example.svg?n=2"
+                },
+                {
+                    "title": "Umbrella",
+                    "href": "/products/umbrella",
+                    "price": "€25.00",
+                    "availability": "Out of stock",
+                    "image": "/images/example.svg?n=3"
+                },
+                {
+                    "title": "Gloves",
+                    "href": "/products/gloves",
+                    "price": "€22.00"
+                }
+            ],
+            "page": 1,
+            "pages": 1,
+            "empty": "No products yet.",
+            "pagesLabel": "Pages of the list"
+        }
+    },
+    {
+        "name": "with-pages",
+        "props": {
+            "category": "coats",
+            "count": 4,
+            "paging": true,
+            "order": "cheapest",
+            "level": 2
+        },
+        "data": {
+            "products": [
+                {
+                    "title": "Wool coat",
+                    "href": "/products/wool-coat",
+                    "price": "From €99.00",
+                    "image": "/images/example.svg?n=4"
+                },
+                {
+                    "title": "Scarf",
+                    "href": "/products/scarf",
+                    "price": "€19.00",
+                    "image": "/images/example.svg?n=5"
+                },
+                {
+                    "title": "Umbrella",
+                    "href": "/products/umbrella",
+                    "price": "€25.00",
+                    "availability": "Out of stock",
+                    "image": "/images/example.svg?n=6"
+                },
+                {
+                    "title": "Gloves",
+                    "href": "/products/gloves",
+                    "price": "€22.00"
+                }
+            ],
+            "page": 2,
+            "pages": 3,
+            "empty": "No products yet.",
+            "pagesLabel": "Pages of the list",
+            "previous": {
+                "label": "Previous page",
+                "href": "/products"
+            },
+            "next": {
+                "label": "Next page",
+                "href": "/products?page=3"
+            }
+        }
+    },
+    {
+        "name": "by-name",
+        "props": {
+            "order": "name",
+            "level": 4,
+            "count": 1
+        },
+        "data": {
+            "products": [
+                {
+                    "title": "Gloves",
+                    "href": "/products/gloves",
+                    "price": "€22.00"
+                }
+            ],
+            "page": 1,
+            "pages": 1,
+            "empty": "No products yet.",
+            "pagesLabel": "Pages of the list"
+        }
+    },
+    {
+        "name": "empty",
+        "props": {
+            "order": "newest"
+        },
+        "data": {
+            "products": [],
+            "page": 1,
+            "pages": 1,
+            "empty": "Ancora nessun prodotto.",
+            "pagesLabel": "Pagine dell’elenco"
+        }
+    },
+    {
+        "name": "the-longest",
+        "props": {
+            "count": 48,
+            "order": "dearest"
+        },
+        "data": {
+            "products": [
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 1",
+                    "href": "/products/coat-1",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 2",
+                    "href": "/products/coat-2",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 3",
+                    "href": "/products/coat-3",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 4",
+                    "href": "/products/coat-4",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 5",
+                    "href": "/products/coat-5",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 6",
+                    "href": "/products/coat-6",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 7",
+                    "href": "/products/coat-7",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 8",
+                    "href": "/products/coat-8",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 9",
+                    "href": "/products/coat-9",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 10",
+                    "href": "/products/coat-10",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 11",
+                    "href": "/products/coat-11",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 12",
+                    "href": "/products/coat-12",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 13",
+                    "href": "/products/coat-13",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 14",
+                    "href": "/products/coat-14",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 15",
+                    "href": "/products/coat-15",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 16",
+                    "href": "/products/coat-16",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 17",
+                    "href": "/products/coat-17",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 18",
+                    "href": "/products/coat-18",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 19",
+                    "href": "/products/coat-19",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 20",
+                    "href": "/products/coat-20",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 21",
+                    "href": "/products/coat-21",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 22",
+                    "href": "/products/coat-22",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 23",
+                    "href": "/products/coat-23",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 24",
+                    "href": "/products/coat-24",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 25",
+                    "href": "/products/coat-25",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 26",
+                    "href": "/products/coat-26",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 27",
+                    "href": "/products/coat-27",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 28",
+                    "href": "/products/coat-28",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 29",
+                    "href": "/products/coat-29",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 30",
+                    "href": "/products/coat-30",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 31",
+                    "href": "/products/coat-31",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 32",
+                    "href": "/products/coat-32",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 33",
+                    "href": "/products/coat-33",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 34",
+                    "href": "/products/coat-34",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 35",
+                    "href": "/products/coat-35",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 36",
+                    "href": "/products/coat-36",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 37",
+                    "href": "/products/coat-37",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 38",
+                    "href": "/products/coat-38",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 39",
+                    "href": "/products/coat-39",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 40",
+                    "href": "/products/coat-40",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 41",
+                    "href": "/products/coat-41",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 42",
+                    "href": "/products/coat-42",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 43",
+                    "href": "/products/coat-43",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 44",
+                    "href": "/products/coat-44",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 45",
+                    "href": "/products/coat-45",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 46",
+                    "href": "/products/coat-46",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 47",
+                    "href": "/products/coat-47",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                },
+                {
+                    "title": "Wool coat with a long name that takes two lines, number 48",
+                    "href": "/products/coat-48",
+                    "price": "€1,299.00",
+                    "availability": "Out of stock"
+                }
+            ],
+            "page": 1,
+            "pages": 1,
+            "empty": "No products yet.",
+            "pagesLabel": "Pages of the list"
+        }
+    }
+]

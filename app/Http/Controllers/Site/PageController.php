@@ -93,7 +93,8 @@ class PageController extends Controller
     {
         $path = Redirect::form($request->path());
 
-        if ($status === 404 && $path !== null) {
+        // A long word of letters and digits can be a secret, such as that of a file of a module that is off: whoever lists the addresses must not learn it.
+        if ($status === 404 && $path !== null && preg_match('/(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{32}/', $path) !== 1) {
             // What listens does not decide what the visitor gets.
             rescue(fn () => AddressNotFound::dispatch($path), fn (Throwable $exception) => Theme::hourly('address-not-found', fn () => report($exception)), report: false);
         }

@@ -104,6 +104,7 @@ class ModulesTest extends TestCase
             'source' => [fn (Modules $modules, string $name) => $modules->source($name, 'products', fn (): array => [])],
             'page tab' => [fn (Modules $modules, string $name) => $modules->pageTab($name, 'product', fn (): array => [])],
             'sitemap' => [fn (Modules $modules, string $name) => $modules->sitemap($name, fn (): array => [])],
+            'shared routes' => [fn (Modules $modules, string $name) => $modules->sharedRoutes($name, "$name.site.", fn (): bool => false)],
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],
             'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, DemoAccounts::class)],
@@ -141,8 +142,8 @@ class ModulesTest extends TestCase
         foreach (['blocks', './blocks'] as $directory) {
             Artisan::call('narvi:verify', ['directory' => $directory, '--json' => true, '--no-execute' => true]);
             $report = json_decode(Artisan::output(), true);
-            // The published blocks of modules/articles and modules/measurement, whose sources nobody registers here.
-            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement)/#', $violation['file']) !== 1));
+            // The published blocks of modules/articles, modules/measurement and modules/shop, whose sources nobody registers here.
+            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement|shop)/#', $violation['file']) !== 1));
             $this->assertStringEndsWith('demo/blocks/demo/title', implode(' ', $report['blocks']));
         }
 

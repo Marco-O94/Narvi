@@ -413,6 +413,37 @@ class MediaVariantsTest extends TestCase
         return $deferred;
     }
 
+    public function test_how_an_image_was_made_is_read_from_the_file_and_said_by_the_copy_for_channels(): void
+    {
+        $says = fn (string $type): string => '<Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/'.$type.'</Iptc4xmpExt:DigitalSourceType>';
+        $share = fn (Media $media): string => (string) Storage::disk('public')->get($media->refresh()->share['path'] ?? '');
+
+        // Nobody guesses.
+        $silent = $this->upload(self::image(800, 800, 'jpeg'));
+        $this->assertNull($silent->digital_source_type);
+        $this->assertNull(Media::sourceTypeIn($share($silent)));
+        $this->assertNull(Media::sourceTypeIn($says('digitalCapture').$says('trainedAlgorithmicMedia')));
+        $this->assertNull(Media::sourceTypeIn($says('somethingElse')));
+
+        $jpeg = self::image(800, 800, 'jpeg');
+        $made = $this->upload(substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($says('trainedAlgorithmicMedia')) + 2).$says('trainedAlgorithmicMedia').substr($jpeg, 2));
+        $this->assertSame('trainedAlgorithmicMedia', $made->digital_source_type);
+        $this->assertSame('trainedAlgorithmicMedia', Media::sourceTypeIn($share($made)));
+
+        foreach (['compositeWithTrainedAlgorithmicMedia', 'digitalCapture', null] as $type) {
+            $this->put(route('admin.media.update', $made), ['alt' => 'A chair', 'digital_source_type' => $type])->assertSessionHasNoErrors();
+            $this->assertSame($type, $made->refresh()->digital_source_type);
+            $this->assertSame($type, Media::sourceTypeIn($share($made)));
+            // Still one image, with one mark at most.
+            $this->assertSame([800, 800, 'image/jpeg'], [...array_slice(getimagesizefromstring($share($made)) ?: [], 0, 2), (getimagesizefromstring($share($made)) ?: ['mime' => ''])['mime']]);
+            $this->assertSame($type === null ? 0 : 1, substr_count($share($made), 'http://ns.adobe.com/xap/1.0/'));
+            $this->assertSame(strlen($share($made)), $made->share['bytes'] ?? null);
+        }
+
+        $this->put(route('admin.media.update', $made), ['alt' => 'A chair', 'digital_source_type' => 'madeUp'])->assertSessionHasErrors('digital_source_type');
+        $this->assertSame([], array_values(array_diff(MediaVariants::recorded($made), Storage::disk('public')->allFiles())));
+    }
+
     private function upload(string $bytes): Media
     {
         $path = storage_path('upload');

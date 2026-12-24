@@ -125,8 +125,10 @@ use Throwable;
     MARKDOWN)]
 class NarviServer extends Server
 {
-    /** All the tools in one answer: with the 15 of the package, a client that does not ask for the next page misses some. */
-    public int $defaultPaginationLength = 50;
+    /** All the tools in one answer, those of every module included: with the 15 of the package, a client that does not ask for the next page misses some. */
+    public int $defaultPaginationLength = 100;
+
+    public int $maxPaginationLength = 100;
 
     protected array $tools = [
         ListBlocks::class,

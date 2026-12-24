@@ -314,8 +314,8 @@ class MarketplaceTest extends TestCase
         Artisan::call('narvi:verify', ['--json' => true, '--no-execute' => true]);
         $report = json_decode(Artisan::output(), true);
 
-        // The published blocks of modules/articles and modules/measurement, which are not installed here.
-        $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement)/#', $violation['file']) !== 1));
+        // The published blocks of modules/articles, modules/measurement and modules/shop, which are not installed here.
+        $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement|shop)/#', $violation['file']) !== 1));
         $this->assertStringContainsString('composites/demo/offer', implode(' ', $report['blocks']));
         $this->assertContains('demo', app(Modules::class)->names());
         $this->assertArrayHasKey('resources/js/measurement/demo/counter.ts', array_flip($this->toPublish()));

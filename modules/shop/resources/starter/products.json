@@ -1,0 +1,24 @@
+[
+    {
+        "id": "products",
+        "type": "core/section",
+        "version": 1,
+        "props": { "width": "wide", "padding": "lg" },
+        "children": [
+            {
+                "id": "products-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Products", "level": 1 },
+                "children": []
+            },
+            {
+                "id": "products-list",
+                "type": "shop/list",
+                "version": 1,
+                "props": { "count": 24, "paging": true, "level": 2 },
+                "children": []
+            }
+        ]
+    }
+]

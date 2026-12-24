@@ -444,6 +444,28 @@ test('a choice opens the gate for its purpose only, and the page of the choice i
     expect(sent.downloaded).toBe(1);
 });
 
+test('the product that is on the page when the visitor agrees is counted, and that of the page before is not', async () => {
+    const view = { sku: 'COAT-M', value: 9900, currency: 'EUR' };
+    measuring.measurePage(page('/products/hat', both));
+    measuring.measure('product_view', { ...view, sku: 'HAT' });
+    measuring.measurePage(page('/products/coat', both));
+    measuring.measure('product_view', view);
+    await settle();
+    expect(sent.events).toEqual([]);
+
+    measuring.choose(['statistics']);
+    await settle();
+    expect(sent.events).toEqual([
+        { name: 'page_view', fields: { path: '/products/coat' } },
+        { name: 'product_view', fields: view },
+    ]);
+
+    // The same answer again.
+    measuring.choose(['statistics']);
+    await settle();
+    expect(sent.events).toHaveLength(2);
+});
+
 test('a yes is for the tool as it was set up then', async () => {
     const [statistics] = both;
     measuring.measurePage(page('/', [statistics]));

@@ -16,6 +16,13 @@ import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
@@ -287,8 +294,24 @@ const credits = [
     },
 ] as const;
 
+const madeBy: [string, string][] = [
+    ['trainedAlgorithmicMedia', 'Made with AI'],
+    ['compositeWithTrainedAlgorithmicMedia', 'Made in part with AI'],
+    ['digitalCapture', 'A photo'],
+    ['digitalCreation', 'Drawn or designed by a person'],
+];
+
+/** Those that a person chooses from, and the one that the file says when it is another. */
+const sourceTypes = (own: string | null) =>
+    own === null || madeBy.some(([type]) => type === own)
+        ? madeBy
+        : [...madeBy, [own, own] as [string, string]];
+
 function MediaTile({ item }: { item: MediaItem }) {
     const [open, setOpen] = useState(false);
+    const [sourceType, setSourceType] = useState(
+        item.digital_source_type ?? '',
+    );
 
     return (
         <DetailSheet
@@ -396,6 +419,45 @@ function MediaTile({ item }: { item: MediaItem }) {
                                 </FieldRow>
                             ))}
                         </fieldset>
+                        <FieldRow
+                            id="digital_source_type"
+                            label="How it was made"
+                            hint="Read from the file when it says so. Google wants to know which pictures of products are of an AI, and the copy that sales channels get says it."
+                            error={errors.digital_source_type}
+                        >
+                            {(control) => (
+                                <Select
+                                    value={sourceType || '-'}
+                                    onValueChange={(type) =>
+                                        setSourceType(type === '-' ? '' : type)
+                                    }
+                                >
+                                    <SelectTrigger
+                                        {...control}
+                                        className="w-full"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="-">
+                                            Nobody said
+                                        </SelectItem>
+                                        {sourceTypes(
+                                            item.digital_source_type,
+                                        ).map(([type, text]) => (
+                                            <SelectItem key={type} value={type}>
+                                                {text}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </FieldRow>
+                        <input
+                            type="hidden"
+                            name="digital_source_type"
+                            value={sourceType}
+                        />
                         <Button disabled={processing}>Save</Button>
                     </>
                 )}

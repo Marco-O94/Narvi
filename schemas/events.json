@@ -80,7 +80,7 @@
         "example": { "form": "/contact/messages" }
     },
     "product_view": {
-        "description": "A product was shown. For a shop: nothing sends it yet.",
+        "description": "The page of a product was opened, or another variant of it. The shop module sends it.",
         "fields": {
             "type": "object",
             "additionalProperties": false,

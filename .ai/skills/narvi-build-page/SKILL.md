@@ -410,6 +410,12 @@ With the tool `save_article`, a page can say who wrote it, when, and where its f
 
 A translation of an article starts with the same author, sources and categories.
 
+## Show products
+
+With the tools `shop_*` the site keeps a catalogue. To add or change a product, its price or its sales channels, use the skill `narvi-fill-catalogue`. Nobody can buy on the site yet: never say that they can, and build no button for it.
+
+**Never build a page for a product.** Each public one has its own at the `path` that `shop_list_products` gives, `?sku=` opens one variant, and each category has `/products/category/<slug>`. To show products on a page use `shop/list` with a question (`category`, `order`, `count`), or `shop/product` with the `code` of one. Never write a price, a stock or a reduction in a text: it would stay there when the product changes.
+
 ## Change a page
 
 1. Read it with `get_page`, and keep its `revision`.
