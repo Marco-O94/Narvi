@@ -1,0 +1,190 @@
+<?php
+
+namespace Narvi\Shop;
+
+use App\Models\Media;
+use App\Site;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Narvi\Core\Modules\Modules;
+use Narvi\Shop\Checkout\OnlyWhenOpen;
+use Narvi\Shop\Customers\Withdrawal;
+use Narvi\Shop\Mails\Mail;
+use Narvi\Shop\Orders\Order;
+use Narvi\Shop\Orders\OrderChanged;
+use Narvi\Shop\Orders\Tidy;
+use Narvi\Shop\Payments\Payment;
+use Narvi\Shop\Payments\Payments;
+use Narvi\Shop\Payments\PaymentStatus;
+use Narvi\Shop\Payments\PayPal;
+use Narvi\Shop\Payments\Providers;
+use Narvi\Shop\Payments\Refund;
+use Narvi\Shop\Payments\Refunds;
+use Narvi\Shop\Payments\RefundStatus;
+use Narvi\Shop\Payments\Stripe;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+
+class ShopServiceProvider extends ServiceProvider
+{
+    /** How often one address may ask for each of the routes "shop.buy.", in a minute. The others 10 times, because each of them asks a provider or writes an order. */
+    private const array PER_MINUTE = ['add' => 60, 'change' => 60, 'order' => 60, 'return' => 30];
+
+    private const array PROVIDERS = [Stripe::class, PayPal::class];
+
+    public function register(): void
+    {
+        $this->app->singleton(Providers::class, function (): Providers {
+            $providers = new Providers;
+
+            foreach (self::PROVIDERS as $provider) {
+                $providers->add($provider::NAME, $provider);
+            }
+
+            return $providers;
+        });
+    }
+
+    public function boot(Modules $modules): void
+    {
+        $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'shop');
+
+        Event::listen(OrderChanged::class, Mail::about(...));
+
+        // A product without its picture would leave every channel. Media looks for its use in the pages, and not in a module. A deleted product counts,
+        // because it can come back.
+        Media::deleting(function (Media $media): void {
+            $uses = Product::withTrashed()->where(fn (Builder $query) => $query->whereRaw('pictures::text like ?', ['%'.addcslashes(basename($media->path), '\\%_').'%'])
+                ->orWhereHas('variants', fn (Builder $variants) => $variants->where('picture', $media->src())))->orderBy('title')->get(['title', 'deleted_at']);
+
+            if ($uses->isNotEmpty()) {
+                throw ValidationException::withMessages($uses->mapWithKeys(fn (Product $product, int $index): array => [
+                    "shop/$index" => __($product->trashed() ? 'The deleted product ":title" uses this image.' : 'The product ":title" uses this image.', ['title' => $product->title]),
+                ])->all());
+            }
+        });
+
+        $modules->blocks('shop', __DIR__.'/../blocks');
+        $modules->source('shop', 'product', Blocks::product(...));
+        $modules->source('shop', 'list', Blocks::list(...));
+        $modules->sitemap('shop', PublicController::addresses(...));
+        $modules->sharedRoutes('shop', 'shop.site.', PublicController::answers(...));
+        $modules->sharedRoutes('shop', 'shop.buy.', OnlyWhenOpen::isTaken(...));
+        $modules->starterPage('shop', '/products', 'Products', __DIR__.'/../resources/starter/products.json');
+
+        $modules->pages('shop', __DIR__.'/../resources/js/pages');
+        $modules->navigation('shop', 'Orders', 'shop.orders.index');
+        $modules->navigation('shop', 'Withdrawals', 'shop.withdrawals.index');
+        $modules->navigation('shop', 'Products', 'shop.products.index');
+        $modules->navigation('shop', 'Categories', 'shop.categories.index');
+        $modules->navigation('shop', 'Sales channels', 'shop.channels.index');
+        $modules->navigation('shop', 'Discount codes', 'shop.discounts.index', 'administer');
+        $modules->navigation('shop', 'Delivery', 'shop.delivery.index', 'administer');
+        $modules->navigation('shop', 'VAT abroad', 'shop.vat.edit', 'administer');
+        $modules->navigation('shop', 'Selling', 'shop.selling.edit', 'administer');
+        $modules->navigation('shop', 'Settings', 'shop.settings.edit', 'administer');
+        $modules->summary('shop', 'Orders to send', 'shop.orders.index', fn (): array => [
+            'total' => OrdersController::in(Order::query(), 'send')->count(),
+            'detail' => ($problems = OrdersController::in(Order::query(), 'problem')->count()) === 0 ? 'paid' : "paid, and $problems with a problem",
+        ]);
+        $modules->summary('shop', 'Withdrawals to settle', 'shop.withdrawals.index', fn (): array => [
+            'total' => Withdrawal::query()->whereNull('handled_at')->count(),
+            'detail' => ($failed = Mail::query()->where('status', 'failed')->count()) === 0 ? 'no mail failed' : "$failed of the mails of the shop could not be sent",
+        ]);
+        $modules->summary('shop', 'Prices to confirm', 'shop.products.index', fn (): array => [
+            'total' => WaitingPrice::query()->count(),
+            'detail' => 'that an agent asked for',
+        ]);
+        $modules->summary('shop', 'Sales channels', 'shop.channels.index', fn (): array => [
+            'total' => ChannelChoice::query()->where('waits', true)->count() + Feed::query()->whereNotNull('held_rows')->count(),
+            'detail' => 'to decide',
+        ]);
+        $modules->setupStep('shop', 'Add a product', 'shop.products.index', fn (): bool => Product::query()->exists());
+        $modules->tool('shop', ListProducts::class);
+        $modules->tool('shop', GetProduct::class);
+        $modules->tool('shop', SaveProduct::class);
+        $modules->tool('shop', SavePrices::class);
+        $modules->tool('shop', CheckFeeds::class);
+        $modules->tool('shop', ListOrders::class);
+        $modules->tool('shop', GetOrder::class);
+        $modules->tool('shop', GetSelling::class);
+        $modules->tool('shop', ShipOrder::class);
+        $modules->tool('shop', SaveChannel::class);
+
+        foreach (Channel::ALL as $name => $channel) {
+            $modules->integration('shop', $name, $channel);
+        }
+
+        foreach (self::PROVIDERS as $provider) {
+            $modules->integration('shop', $provider::NAME, $provider);
+        }
+
+        // Nobody would hear that the money arrived. A page that nobody closed counts no more after an hour, also when the schedule does not run.
+        $modules->staysOn('shop', fn (): ?string => match (true) {
+            Payment::query()->where('is_test', false)->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open])->where('closes_at', '>', now()->subHour())->exists() => 'Somebody is paying now. Try again in an hour.',
+            Payment::query()->where('is_test', false)->where('status', PaymentStatus::Processing)->exists() => 'The money of an order is still on its way, which can take some days. Look under Orders.',
+            Refund::query()->where('status', RefundStatus::Created)->exists() => 'A refund still waits for the answer of the provider. Look under Orders.',
+            default => null,
+        });
+
+        $modules->turningOff('shop', function (): void {
+            Feed::forgetAll();
+            Tidy::turnOff();
+        }, 'Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on.');
+
+        RateLimiter::for('shop', function (Request $request): Limit {
+            $name = Str::afterLast((string) $request->route()?->getName(), '.');
+            $limit = Limit::perMinute(self::PER_MINUTE[$name] ?? 10)->by("$name|{$request->ip()}");
+
+            // A form shows it, and not a page with the status 429.
+            return $request->isMethod('GET') ? $limit : $limit->response(
+                fn () => throw self::tooMany('cart.too_many', $request),
+            );
+        });
+
+        RateLimiter::for('shop-mails', function (Request $request): array {
+            $name = Str::after((string) $request->route()?->getName(), 'shop.buy.');
+            $email = $request->input('email');
+            $refuse = fn () => throw self::tooMany('ask.too_many', $request);
+
+            return [
+                Limit::perHour(20)->by("$name|{$request->ip()}")->response($refuse),
+                // Nobody fills the letter box of somebody else.
+                ...is_string($email) ? [Limit::perHour(5)->by("$name|".Order::emailHash($email))->response($refuse)] : [],
+            ];
+        });
+
+        // As often as the channel that reads most often, on the hour, when most reductions begin.
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Feed::makeAll(...))->name('shop-feeds')->hourly()->withoutOverlapping(30));
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(function (): void {
+            Payments::checkAll();
+            Refunds::checkAll();
+        })->name('shop-payments')->everyFiveMinutes()->withoutOverlapping(30));
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Mail::sendAll(...))->name('shop-mails')->everyMinute()->withoutOverlapping(10));
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Tidy::run(...))->name('shop-tidy')->daily());
+    }
+
+    /**
+     * On the page with the form, and never for a page itself: it would be sent back to itself, over and over. One with a secret in its address does not say where the visitor was, so its own address does.
+     */
+    private static function tooMany(string $word, Request $request): ValidationException|TooManyRequestsHttpException
+    {
+        if ($request->isMethodSafe()) {
+            return new TooManyRequestsHttpException(60);
+        }
+
+        $hasSecret = $request->route('secret') !== null || $request->route('token') !== null;
+        $page = $hasSecret ? (string) preg_replace('~/(pay|give-up|confirm)$~D', '', "/{$request->path()}") : url()->previousPath();
+        $refusal = ValidationException::withMessages(['form' => Blocks::word($word, Site::current()->languageOf($page))])->status(429);
+
+        return $hasSecret ? $refusal->redirectTo($page) : $refusal;
+    }
+}

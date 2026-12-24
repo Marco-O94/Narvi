@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Integrations;
+use App\Models\Page;
 use App\Models\User;
 use App\Site;
 use App\Theme;
@@ -44,6 +46,8 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         $site = $user === null ? null : Site::current();
+        $isApproved = $user?->isApproved() === true;
+        $isPanel = $request->is('admin', 'admin/*', 'settings/*');
 
         // Signing out forgets the key, so the Back button shows nothing of the panel. Without HTTPS the browser cannot
         // encrypt, and Inertia would stop updating the address.
@@ -58,28 +62,26 @@ class HandleInertiaRequests extends Middleware
             ],
             // For the previews of the blocks. The rest of the panel keeps its own look.
             ...$site !== null && $request->is('admin/*') ? ['siteTheme' => Theme::tokens($site->theme)] : [],
-            'moduleNavigation' => $user?->isApproved() === true ? $this->moduleNavigation($user) : [],
+            'moduleNavigation' => fn (): array => $isApproved ? app(Modules::class)->menu($user->can(...), $isPanel) : [],
+            'waiting' => fn (): ?array => $isApproved ? $this->waiting($user, $isPanel) : null,
+            'hasIntegrations' => $user !== null && app(Modules::class)->integrations !== [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
 
     /**
-     * The menu entries of the modules that this user may see.
+     * How many of the core wait for a person, by the entry of the menu. Zeros on the public site, which shows no menu.
      *
-     * @return list<array{title: string, href: string}>
+     * @return array{pages: int, integrations: int, users: int}
      */
-    private function moduleNavigation(User $user): array
+    private function waiting(User $user, bool $isPanel): array
     {
-        $items = [];
+        $isAdministrator = $isPanel && $user->can('administer');
 
-        foreach (app(Modules::class)->navigation as $entries) {
-            foreach ($entries as $entry) {
-                if ($entry['gate'] === null || $user->can($entry['gate'])) {
-                    $items[] = ['title' => $entry['title'], 'href' => route($entry['route'], absolute: false)];
-                }
-            }
-        }
-
-        return $items;
+        return [
+            'pages' => $isPanel ? Page::query()->whereHas('proposal')->count() : 0,
+            'integrations' => $isAdministrator ? app(Integrations::class)->waiting() : 0,
+            'users' => $isAdministrator ? User::waiting()->count() : 0,
+        ];
     }
 }

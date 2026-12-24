@@ -1,0 +1,94 @@
+{
+    "matomo": {
+        "page_view": "trackPageView",
+        "contact_click": "trackEvent",
+        "outbound_click": "trackLink",
+        "file_download": "trackEvent",
+        "form_sent": "trackEvent",
+        "product_view": "trackEvent",
+        "cart_add": "trackEvent",
+        "checkout_start": "trackEcommerceCartUpdate",
+        "purchase": "trackEcommerceOrder"
+    },
+    "google-analytics": {
+        "page_view": "page_view",
+        "contact_click": "contact_click",
+        "outbound_click": "click",
+        "file_download": "file_download",
+        "form_sent": "generate_lead",
+        "product_view": "view_item",
+        "cart_add": "add_to_cart",
+        "checkout_start": "begin_checkout",
+        "purchase": "purchase"
+    },
+    "plausible": {
+        "page_view": "pageview",
+        "contact_click": "contact_click",
+        "outbound_click": "Outbound Link: Click",
+        "file_download": "File Download",
+        "form_sent": "Form: Submission",
+        "product_view": "product_view",
+        "cart_add": "cart_add",
+        "checkout_start": "checkout_start",
+        "purchase": "purchase"
+    },
+    "posthog": {
+        "page_view": "$pageview",
+        "contact_click": "contact_click",
+        "outbound_click": "outbound_click",
+        "file_download": "file_download",
+        "form_sent": "form_sent",
+        "product_view": "product_view",
+        "cart_add": "cart_add",
+        "checkout_start": "checkout_start",
+        "purchase": "purchase"
+    },
+    "umami": {
+        "page_view": "pageview",
+        "contact_click": "contact_click",
+        "outbound_click": "outbound_click",
+        "file_download": "file_download",
+        "form_sent": "form_sent",
+        "product_view": "product_view",
+        "cart_add": "cart_add",
+        "checkout_start": "checkout_start",
+        "purchase": "purchase"
+    },
+    "google-ads": {
+        "page_view": "page_view",
+        "contact_click": "conversion",
+        "form_sent": "conversion",
+        "product_view": "view_item",
+        "cart_add": "add_to_cart",
+        "checkout_start": "begin_checkout",
+        "purchase": "conversion"
+    },
+    "meta": {
+        "page_view": "PageView",
+        "contact_click": "Contact",
+        "form_sent": "Lead",
+        "product_view": "ViewContent",
+        "cart_add": "AddToCart",
+        "checkout_start": "InitiateCheckout",
+        "purchase": "Purchase"
+    },
+    "openai": {
+        "page_view": "page_viewed",
+        "contact_click": "contact_click",
+        "form_sent": "lead_created",
+        "product_view": "contents_viewed",
+        "cart_add": "items_added",
+        "checkout_start": "checkout_started",
+        "purchase": "order_created"
+    },
+    "tiktok": {
+        "page_view": "page",
+        "contact_click": "Contact",
+        "file_download": "Download",
+        "form_sent": "SubmitForm",
+        "product_view": "ViewContent",
+        "cart_add": "AddToCart",
+        "checkout_start": "InitiateCheckout",
+        "purchase": "Purchase"
+    }
+}

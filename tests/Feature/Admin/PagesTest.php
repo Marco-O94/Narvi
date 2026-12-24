@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Page;
 use App\Models\User;
+use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -51,6 +52,38 @@ class PagesTest extends TestCase
             ->where('pages.data.1.published', true)
             ->has('pages.data.1.updatedAt')
             ->missing('pages.data.0.blocks'));
+    }
+
+    public function test_the_list_shows_each_page_once_with_its_languages(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Site::current()->save(['languages' => (object) ['it' => (object) [], 'de' => (object) []]]);
+        $about = Page::factory()->create(['path' => '/about', 'title' => 'About']);
+        $chi = Page::factory()->draft()->create(['path' => '/it/chi', 'title' => 'Chi siamo', 'language' => 'it', 'translation_group' => (string) $about->id]);
+        // Nobody wrote it in the language of the site.
+        Page::factory()->create(['path' => '/it/solo', 'title' => 'Solo', 'language' => 'it']);
+        Page::factory()->create(['path' => '/team', 'title' => 'Team']);
+        Page::factory()->create(['path' => '/gone', 'title' => 'Gone'])->delete();
+
+        $list = fn (string $query = ''): array => $this->get("/admin/pages$query")->assertOk()->viewData('page')['props'];
+        $paths = fn (string $query): array => array_column($list($query)['pages']['data'], 'path');
+
+        $all = $list();
+        $this->assertSame(['en', 'de', 'it'], $all['languages']);
+        $this->assertSame(['all' => 3, 'check' => 0, 'drafts' => 1, 'without-de' => 3, 'without-it' => 1], $all['counts']);
+        $this->assertSame(['/about', '/it/solo', '/team'], array_column($all['pages']['data'], 'path'));
+        $this->assertSame([3, 'it'], [$all['pages']['total'], $all['pages']['data'][1]['language']]);
+        $this->assertSame([], $all['pages']['data'][1]['versions']);
+        $other = $all['pages']['data'][0]['versions'][0];
+        $this->assertSame([$chi->id, 'Chi siamo', 'it', false, 1], [$other['id'], $other['title'], $other['language'], $other['published'], $other['revision']]);
+
+        // A version is found by its own title, and brings its page.
+        $this->assertSame(['/about'], $paths('?search=SIAMO'));
+        $this->assertSame(['/about'], $paths('?view=drafts'));
+        $this->assertSame(['/team'], $paths('?view=without-it'));
+        $this->assertSame([], $paths('?view=drafts&search=team'));
+        $this->assertSame('all', $list('?view[]=drafts')['view']);
+        $this->assertCount(3, $paths('?view=nothing'));
     }
 
     public function test_the_editor_receives_the_page_and_the_catalogue(): void

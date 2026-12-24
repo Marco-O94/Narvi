@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -14,7 +14,7 @@ import {
 import { Violations } from '@/components/violations';
 
 /** The button in use, or the one of the menu whose item is in use: the item is gone when the dialog closes. */
-const opener = () => {
+export const opener = () => {
     const menu = document.activeElement
         ?.closest('[role="menu"]')
         ?.getAttribute('aria-labelledby');
@@ -48,6 +48,8 @@ export function ConfirmDialog({
     data,
     conflictHint,
     disabled = false,
+    fallbackFocus,
+    focusAfter,
     children,
 }: {
     trigger?: ReactNode;
@@ -65,6 +67,10 @@ export function ConfirmDialog({
     conflictHint?: string;
     /** While something in the children is still to be agreed to. */
     disabled?: boolean;
+    /** What gets the focus when the button that opened the dialog went away with what was confirmed. */
+    fallbackFocus?: RefObject<HTMLElement | null>;
+    /** What gets the focus before that button when it is there, such as the reasons of a refusal shown outside the dialog. */
+    focusAfter?: RefObject<HTMLElement | null>;
     /** Between the description and the buttons, inside the form. As a function it shows the errors itself. */
     children?: ReactNode | ((errors: Record<string, string>) => ReactNode);
 }) {
@@ -81,7 +87,10 @@ export function ConfirmDialog({
                 }}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
-                    returnTo.current?.focus();
+                    const last = returnTo.current?.isConnected
+                        ? returnTo
+                        : fallbackFocus;
+                    (focusAfter?.current ?? last?.current)?.focus();
                 }}
             >
                 <DialogTitle>{title}</DialogTitle>

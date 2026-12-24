@@ -32,6 +32,11 @@ class DeletePage extends NarviTool
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        return self::isPublic(Page::query(), $request->get('id'));
+    }
+
     public function run(Request $request): ResponseFactory
     {
         $violations = $this->check($request, [

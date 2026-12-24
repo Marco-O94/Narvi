@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "narvi/narvi",
     "type": "project",
-    "description": "An open source, AI-buildable CMS for Laravel, assembled from schema-validated modules and blocks.",
+    "description": "A Fair Source, AI-buildable CMS for Laravel, assembled from schema-validated modules and blocks.",
     "keywords": [
         "laravel",
         "cms",
@@ -10,7 +10,7 @@
         "mcp",
         "blocks"
     ],
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "repositories": [
         {
             "type": "path",
@@ -44,7 +44,11 @@
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "narvi/articles": "^0.1",
         "narvi/contact": "^0.1",
+        "narvi/measurement": "^0.1",
+        "narvi/seo": "^0.1",
+        "narvi/shop": "^0.1",
         "opis/json-schema": "^2.6"
     },
     "require-dev": {

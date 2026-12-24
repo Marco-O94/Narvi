@@ -90,7 +90,7 @@ class MakeBlock extends Command
             throw new RuntimeException("Unknown kind \"$kind\". Use primitive or composite.");
         }
 
-        if (realpath($root) === realpath(base_path('blocks')) && in_array(Str::before($type, '/'), $modules->names(), true)) {
+        if (realpath($root) === realpath(base_path('blocks')) && array_key_exists(Str::before($type, '/'), $modules->composites())) {
             throw new RuntimeException('That namespace belongs to a module. Create the block in the blocks/ directory of the module, or choose another namespace.');
         }
 
@@ -169,7 +169,7 @@ class MakeBlock extends Command
                 'additionalProperties' => false,
                 'required' => ['text'],
                 'properties' => [
-                    'text' => ['type' => 'string', 'minLength' => 1, 'description' => 'The text to show.'],
+                    'text' => ['type' => 'string', 'role' => 'text', 'minLength' => 1, 'description' => 'The text to show.'],
                 ],
             ],
             'children' => [],

@@ -73,8 +73,10 @@ class NarviServerTest extends TestCase
             'restore_site_revision' => $write,
             'list_redirects' => $readOnly,
             'add_redirect' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
+            'add_redirects' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
             'delete_redirect' => $write,
             'get_updates' => $readOnly,
+            'list_modules' => $readOnly,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');
@@ -196,12 +198,12 @@ class NarviServerTest extends TestCase
     public function test_list_media_gives_the_address_a_block_stores(): void
     {
         $file = ['name' => 'a.jpg', 'mime_type' => 'image/jpeg', 'size' => 9, 'width' => 40, 'height' => 30];
-        $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', ...$file]);
+        $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', ...$file]);
         $new = Media::query()->create(['path' => 'media/new.jpg', ...$file]);
 
         NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
-            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
-            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'creator' => null, 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
         ], 'total' => 2, 'page' => 1, 'next_page' => null]);
     }
 
@@ -554,6 +556,7 @@ class NarviServerTest extends TestCase
             }
         };
         (new NarviServer($transport))->start();
+        request()->attributes->set('of the message before', true);
 
         foreach (['{"jsonrpc": "2.0", "id": 1, ', "\"method\": \"ping\"}\n", "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\n"] as $part) {
             $transport->receive($part);
@@ -561,6 +564,7 @@ class NarviServerTest extends TestCase
 
         $this->assertSame([1, 2], array_map(fn (string $sent): mixed => json_decode($sent)->id, $transport->sent));
         $this->assertStringNotContainsString('error', implode($transport->sent));
+        $this->assertFalse(request()->attributes->has('of the message before'));
     }
 
     public function test_a_dry_run_writes_nothing(): void

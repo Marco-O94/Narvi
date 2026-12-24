@@ -53,12 +53,12 @@ class AiTest extends TestCase
     public function test_tools_are_grouped_and_one_without_an_area_is_in_other(): void
     {
         $this->app->instance(Modules::class, $modules = new Modules);
-        $modules->tool('shop', ShopTotal::class);
+        $modules->tool('demo', DemoTotal::class);
 
         $groups = array_column($this->areas(User::factory()->create()), 'tools', 'title');
 
-        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Updates', 'Other'], array_keys($groups));
-        $this->assertSame(['shop_total'], array_column($groups['Other'], 'name'));
+        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Modules', 'Updates', 'Other'], array_keys($groups));
+        $this->assertSame(['demo_total'], array_column($groups['Other'], 'name'));
         $this->assertSame(['list_page_revisions', 'restore_page_revision', 'list_site_revisions', 'restore_site_revision'], array_column($groups['History'], 'name'));
     }
 
@@ -130,6 +130,6 @@ class AiTest extends TestCase
     }
 }
 
-#[Name('shop_total')]
+#[Name('demo_total')]
 #[Description('Add up the orders.')]
-class ShopTotal extends NarviTool {}
+class DemoTotal extends NarviTool {}

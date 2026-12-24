@@ -24,12 +24,12 @@ final readonly class Health
 
         foreach ($this->checks->run() as $check) {
             // One that was skipped before may fail now, and nobody knows whether it would have passed.
-            if ($check->status !== 'ok') {
+            if (in_array($check->status, ['failed', 'skipped'], true)) {
                 $problems["check $check->name"] = $check->message;
             }
         }
 
-        $report = (new Verifier(base_path()))->verify(base_path('blocks'), execute: false, composites: array_merge([], ...array_values($this->modules->composites())));
+        $report = (new Verifier(base_path()))->verify(base_path('blocks'), execute: false, composites: array_merge([], ...array_values(array_filter($this->modules->composites()))));
 
         foreach ($report->violations as $violation) {
             $problems["$violation->file $violation->path [$violation->rule]"] = $violation->message;

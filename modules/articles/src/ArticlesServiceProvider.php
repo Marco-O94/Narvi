@@ -1,0 +1,45 @@
+<?php
+
+namespace Narvi\Articles;
+
+use App\Models\Page;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+use Narvi\Core\Modules\Modules;
+
+class ArticlesServiceProvider extends ServiceProvider
+{
+    public function boot(Modules $modules): void
+    {
+        $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+
+        Page::created(Article::continueIn(...));
+        Page::saved(Article::fillPublishedOn(...));
+
+        // Sent only while the module "seo" is on. By its name: that module may not be installed.
+        Event::listen('Narvi\Seo\Auditing', SeoCheck::class);
+
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'articles');
+
+        $modules->blocks('articles', __DIR__.'/../blocks');
+        $modules->source('articles', 'byline', Blocks::byline(...));
+        $modules->source('articles', 'list', Blocks::list(...));
+        $modules->source('articles', 'authors', Blocks::authors(...));
+        $modules->source('articles', 'sources', Blocks::sources(...));
+        $modules->structuredData('articles', StructuredData::nodes(...));
+        $modules->head('articles', StructuredData::head(...));
+        $modules->sitemap('articles', PublicController::addresses(...));
+        $modules->sharedRoutes('articles', 'articles.site.', PublicController::answers(...));
+        $modules->starterPage('articles', '/articles', 'Articles', __DIR__.'/../resources/starter/articles.json');
+        $modules->pages('articles', __DIR__.'/../resources/js/pages');
+        $modules->navigation('articles', 'Authors', 'articles.authors.index');
+        $modules->navigation('articles', 'Categories', 'articles.categories.index');
+        $modules->pageTab('articles', 'article', ArticleController::props(...));
+        $modules->tool('articles', ListAuthors::class);
+        $modules->tool('articles', SaveAuthor::class);
+        $modules->tool('articles', ListCategories::class);
+        $modules->tool('articles', SaveCategory::class);
+        $modules->tool('articles', ListArticles::class);
+        $modules->tool('articles', SaveArticle::class);
+    }
+}

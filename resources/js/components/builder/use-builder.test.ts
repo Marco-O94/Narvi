@@ -48,6 +48,7 @@ const page = (blocks: BlockInstance[]): PageDocument => ({
     title: 'A',
     path: '/a',
     description: '',
+    seo_title: '',
     share_image: '',
     noindex: false,
     layout: 'template',

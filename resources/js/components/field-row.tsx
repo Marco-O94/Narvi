@@ -14,6 +14,7 @@ export type FieldControl = {
 export function FieldRow({
     id,
     label,
+    beside,
     hint,
     error,
     required = false,
@@ -21,6 +22,8 @@ export function FieldRow({
 }: {
     id: string;
     label: ReactNode;
+    /** At the right of the label, such as who wrote the text. */
+    beside?: ReactNode;
     hint?: ReactNode;
     error?: string;
     required?: boolean;
@@ -32,15 +35,18 @@ export function FieldRow({
 
     return (
         <div className="grid min-w-0 gap-2">
-            <Label htmlFor={id}>
-                {label}
-                {required && (
-                    <span aria-hidden="true" className="text-danger">
-                        {' '}
-                        *
-                    </span>
-                )}
-            </Label>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <Label htmlFor={id}>
+                    {label}
+                    {required && (
+                        <span aria-hidden="true" className="text-danger">
+                            {' '}
+                            *
+                        </span>
+                    )}
+                </Label>
+                {beside}
+            </div>
             {children({
                 id,
                 required,

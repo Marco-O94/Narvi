@@ -3,6 +3,110 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- With the module Shop, a cart, a checkout and orders, which open to visitors once all that selling needs is there.
+- With that module, an administrator sets where the shop delivers, how and for how much, a pickup, and the VAT that a buyer in another country of the European Union pays. Narvi computes with the rates that you enter, and gives no tax advice.
+- With that module, discount codes: a percentage, an amount or free delivery, with dates and a number of uses.
+- With that module, the page Selling says who sells and by which rules, and what is missing before visitors can buy: also the pages with the conditions, the privacy and the withdrawal, which you write.
+- With that module, an order keeps its pieces while the visitor pays, so two visitors cannot order the last one.
+- With that module, Stripe and PayPal to connect under Integrations. A visitor pays on their page, and an order is paid only when the provider says so to the site. With test keys an administrator can try it all.
+- With that module, a page Orders: what to send, what needs a person, and a file for whoever keeps the books. An administrator cancels an order or gives back all or a part of the money, after typing the password.
+- With that module, a buyer gets a mail when an order is confirmed, sent, cancelled or refunded, and the shop gets one for each order and each problem. The conditions come with the confirmation. The site needs a mail server and the line of cron: without them the shop does not open.
+- With that module, a buyer needs no account. Who lost the address of an order gets it again by mail, and who wants an account signs in with a link in a mail, without a password. Customers are never users of the panel.
+- With that module, a buyer withdraws from the contract on the site, as European law asks since 19 June 2026, and gets a receipt. The page Withdrawals of the panel shows it, and a person gives the money back.
+- With that module, an AI agent reads the orders without the name or the address of the buyer, says what is missing before visitors can buy, and marks an order as sent. It cannot refund, cancel or change a rate.
+- With that module and Measurement, the tools that a visitor agreed to hear of a checkout that begins and, on the page that thanks for it, of the purchase.
+- With that module, search engines read on the page of a product how it is delivered and whether it can come back, once visitors can buy.
+- With that module, a product says whether a buyer can send it back.
+- With that module, pieces that were paid and not sent yet are kept for who paid, and are not sold again when you add to the stock.
+- With that module, giving up an order never takes money, and a payment service that does not answer holds nobody for more than a day.
+- With that module, a buyer whose payment failed gets a mail and has a day to pay again.
+- With that module, the settings under Selling and VAT abroad are not saved over a change that somebody else made in the meantime.
+- A page that no tool may measure, such as that of an order, is loaded again without the tools of the page before. No address with a secret in it goes to a tool or to the list of the missing addresses.
+- A service under Integrations counts as connected anew when you type its key again.
+- Under Integrations, a service that sends messages to the site says to which address, before you connect it.
+- A module can refuse for a moment to be turned off in the Marketplace, and says why, such as while a visitor is paying.
+- With that module, an AI agent cannot get past the limit of the prices with many small changes, and its first price of a variant waits for an administrator also in a draft.
+- With that module, a stock that an order changed while you were writing is not overwritten.
+- With that module, what an administrator takes out of a sales channel leaves its file at once, and turning the module off deletes the files.
+- With the module Articles, a page or a redirect can have an address under /articles/category/ while no category is there.
+- With the module Shop, a variant can be added to a public product: visitors see it once it has a price. The settings of the shop have its time zone, which decides the last day of a reduction.
+- With that module, an AI agent that publishes a product or moves it to another category changes no sales channel until an administrator confirms it.
+- A page or a redirect can have an address under that of a module, such as /products/size-guide, while the module has nothing there.
+- A visitor who agrees to be measured while looking at a product is counted as looking at it.
+- With the module Shop, a file of your products for Google Merchant Center, Meta, ChatGPT Ads and TikTok, made again every hour at a secret address. An administrator connects each channel under Integrations and can change the address.
+- With that module, a page Sales channels. An administrator puts categories or single products in each channel, with a reason that stays in the history, and nothing goes to a channel before.
+- With that module, a check says what each channel would refuse, on that page and next to each product. A product with an error stays out of the file, and a file that becomes much smaller waits for an administrator.
+- With that module, an AI agent can read that check, and can ask for a category or a product to go to a channel. An administrator confirms it.
+- The image at the top of a page loads at once, before the others and without waiting for JavaScript.
+- The page for an address that does not exist speaks the language of the site: Italian so far, and English for the others.
+- A choice for the crawlers of AI search and another for those that collect text to train AI models. Both may read the site until you change it.
+- An icon for the site, from the media library.
+- Fields for the codes that prove to Google and Bing who owns the site.
+- Redirects from any address of an old site, with capital letters, dots, accents or the page numbers of WordPress, also many at once from a CSV file or through an AI agent.
+- An address whose page was removed on purpose can say so to search engines, with the status 410.
+- Links to a page on social networks and in chats show a light JPEG in place of the original image. After the update run narvi:media:variants once for the images you already have.
+- A title for search engines and shared links on each page, with a preview of both.
+- A credit for each image, with who made it, when and its license, which the image and the gallery can show and search engines can read.
+- A quotation can link to where its words can be checked.
+- The dashboard, the Site page and narvi:doctor say when the pages have no text for readers without JavaScript, such as the crawlers of some AI services. For narvi:doctor it is a warning, or a failure when server-side rendering is on and does not answer.
+- What looks like spam in the contact form is kept in a list of its own for 30 days, and no longer dropped, so a real message is not lost.
+- The contact form shows its confirmation and its errors also without JavaScript, on a site with server-side rendering.
+- A first link, for who uses a keyboard, leads past the header to the content of the page.
+- Each page tells search engines, in the vocabulary of schema.org, its title, its description, its image and the public pages above it.
+- A setting, off until you turn it on, with which only a person changes what visitors see. AI agents then save drafts and propose changes.
+- An AI agent can leave a new version of a public page next to it. A person compares the two and accepts or refuses it in the panel.
+- A block of a module can show what the site knows when the page is opened, such as the newest products. The page stores only what to ask for.
+- Modules can add public pages with the header, the footer and the look of the site, and list them in the sitemap.
+- A Marketplace in the panel, where an administrator turns the functions that come with Narvi on and off. The contact form stays on until you turn it off. Turning one off keeps its data, and says first which pages lose a block.
+- An AI agent can read which of those functions are on, and cannot change it.
+- When a block inside a section is no longer there, visitors lose only that block and not the whole section.
+- A page Integrations in the panel, there when a module has a service to connect. It shows whether each one works and its last error. An AI agent can propose the settings, never a password or a key, and only a person connects a service.
+- The pages can say what visitors do, such as a form that was sent, to a tool that a module connects. Without one nothing is measured and nothing is loaded.
+- A module Search engines, off until you turn it on in the Marketplace. It checks the published pages for what makes them hard to find or to trust, such as a link that leads nowhere, and an AI agent can read the same list.
+- With that module, a list of the addresses that visitors asked for and did not find, with a button that creates a redirect. It keeps nothing about who asked.
+- With that module, a form for the facts of the business, such as its address and opening hours, which search engines and AI agents then read. Search engines also read the questions and answers of a page.
+- With that module, a day on which to check a page again. The dashboard says how many pages are waiting.
+- With that module, two services to connect under Integrations. Google Search Console says once a day how often each page was shown and opened and what people searched for, and an AI agent can read it. IndexNow tells Bing and other search engines within minutes when a page is published, changed or removed.
+- Each public page is also there as Markdown, at its address with .md at the end, and /llms.txt lists them, for the AI services that read a site. A site hidden from search engines, or closed to AI search, has neither.
+- A site can have more than one language. Each page has its own, a page and its translations are tied together, and search engines send each visitor to the right one. Each language can have its own header and footer.
+- A button in the builder starts the translation of a page as a draft, with a copy of its content for a person or an AI agent to translate. The list of pages shows the language of each and its other versions.
+- An address that does not exist answers in the language of the pages near it.
+- The errors of the contact form are in the language of the page, for now in English and Italian.
+- A module that starts off, Articles. In the builder a page can say who wrote it, on which day it was published and when its content really changed, who reviewed it, where its facts come from and its categories.
+- With that module, a list of authors, who need no account: their role, what they know, their qualifications, a picture, their profiles and the page of the site about them.
+- With that module, tools with which an AI agent reads and fills in all of this. It never makes up an author, a review, a day or a source.
+- With that module and Search engines both on, the SEO check asks who wrote each article without an author.
+- With that module, four blocks show visitors who wrote an article and on which days, its sources, its author, and a list of articles that changes by itself when one is published. Search engines are told the same and nothing more.
+- With that module, a page for each category and an RSS feed, in each language of the site. The first pages of a new site then include a draft for the list of the articles.
+- Each part of a list that has more than one page is an address of its own for search engines.
+- The pages can also say that a visitor pressed a link to another site or to a file, such as a PDF.
+- A tool that measures visitors, connected by a module, is never loaded before the visitor agrees.
+- A module Measurement, off until you turn it on in the Marketplace. Its block asks visitors whether tools for statistics or advertising may measure them, with a yes and a no that are as easy as each other. It appears only when a connected tool needs an answer.
+- With that module, a button for the footer with which visitors change their choice. Withdrawing it deletes what the tools left in the browser, as far as a site can.
+- With that module, a page Consent in the panel: the words of the question in each language, the policy page, and which tools for statistics need no consent, signed by an administrator. Visitors are asked again when the words change, and when the settings of a tool do.
+- That module connects Google Analytics, Matomo, Plausible, PostHog and Umami for statistics, and Google Ads, Meta, OpenAI and TikTok for advertising. An administrator chooses them under Integrations, and none is there by itself.
+- With that module, an AI agent can read what the site can measure and which tools are connected, with the name that each gives to an event. It cannot change the consent.
+- With the module Measurement, a page Results with what Google Analytics, Matomo, Plausible, PostHog or Umami counted, next to what changed on the site, once you add the key that reads the numbers. The builder shows those of each page, and an AI agent can read them.
+- With the module Measurement, Meta, OpenAI and TikTok can hear from the server too that a form was sent, once you add their key, and only for visitors who agreed. They count it once.
+- With the module Measurement, Global Privacy Control or Do Not Track in a browser is a refusal, also when it is turned on after a yes.
+- The key of a service is deleted when its address changes, so it never goes to another server: type the key for the new one.
+- With the module Shop, each published product has a page with its price, its stock and an address for each variant, each category has one with its products, and both are in the sitemap, in the data for search engines and as Markdown.
+- With that module, two blocks show products on any page, a list or a chosen one, always with the price and the stock of that moment. The measurement tools are told which products visitors look at.
+- With that module, the panel says which pictures a sales channel would refuse, and lets a person say which texts an AI wrote.
+- The media library says how an image was made, such as with AI. It reads it from the file, a person can change it, and the copy for shared links and sales channels carries it.
+- A module that starts off, Shop. It keeps products with their variants, codes, stock, VAT rate, pictures, categories and texts in each language of the site.
+- With that module, every price that visitors could see is kept. A sale price is shown as a reduction only from the lowest price of the 30 days before it, which Narvi works out, and one that is no reduction is refused.
+- With that module, an AI agent can read and describe products, and change prices with a token of an administrator. A change of more than 20% waits until an administrator confirms it, and the limit can be changed.
+
+### Changed
+
+- The panel has a new look: the menu groups the screens of each module and counts what waits for you, the top bar says where you are, and a price that an AI agent asks for is confirmed or refused right above the list of the products.
+- The licence is now the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT): any use except a product or service that competes with Narvi, and each version becomes MIT two years after its release. Version 0.1.0 stays under the MIT licence.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

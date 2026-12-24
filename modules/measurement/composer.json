@@ -1,0 +1,39 @@
+{
+    "name": "narvi/measurement",
+    "description": "Measurement for Narvi: the tools for statistics and advertising, the consent of the visitors, and the results.",
+    "version": "0.1.3",
+    "license": "FSL-1.1-MIT",
+    "require": {
+        "php": "^8.5",
+        "firebase/php-jwt": "^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Narvi\\Measurement\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "narvi": {
+                "measurement": {
+                    "provider": "Narvi\\Measurement\\MeasurementServiceProvider",
+                    "title": "Measurement",
+                    "icon": "chart-column",
+                    "position": 4,
+                    "description": "Connects the tools for statistics and advertising that you choose, and asks visitors before one of them measures them.",
+                    "adds": [
+                        "Tools for statistics to connect: Google Analytics, Matomo, Plausible, PostHog and Umami",
+                        "Tools for advertising to connect: Google Ads, Meta, OpenAI and TikTok",
+                        "The block “Consent question”, which appears only when a connected tool needs a yes",
+                        "The block “Consent choices”, a button with which a visitor changes the answer",
+                        "A page in the panel for the words of the question, and to state which tools need no consent",
+                        "A page in the panel, and a part of the builder, with what the statistics tools counted and what changed on the site",
+                        "With a key, the forms that Meta, OpenAI and TikTok hear of from the server too, only for visitors who agreed",
+                        "Tools with which an AI agent reads what the site can measure, the results and the changes"
+                    ],
+                    "on": false
+                }
+            }
+        }
+    }
+}

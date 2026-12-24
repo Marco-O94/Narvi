@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 export type SectionNavItem = {
     id: string;
@@ -9,6 +9,8 @@ export type SectionNavItem = {
     /** With an address the section is a page of its own. */
     href?: ComponentProps<typeof Link>['href'];
     count?: number;
+    /** A StatusBadge, for what waits in the section. */
+    badge?: ReactNode;
     /** The section holds something to fix. */
     invalid?: boolean;
 };
@@ -48,7 +50,7 @@ export function SectionNav({
         <nav aria-label={label} className="border-b">
             {/* The text of the first one is in line with the page, and not its edge. */}
             <ul ref={list} className="relative -mx-3 flex overflow-x-auto">
-                {items.map(({ id, title, href, count, invalid }) => {
+                {items.map(({ id, title, href, count, badge, invalid }) => {
                     const current = id === value;
                     const className =
                         'relative flex h-11 items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-medium aria-[current]:text-foreground aria-[current]:after:block';
@@ -60,6 +62,7 @@ export function SectionNav({
                                     {count}
                                 </span>
                             )}
+                            {badge}
                             {invalid && (
                                 <>
                                     <CircleAlert

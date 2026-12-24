@@ -11,6 +11,7 @@
         "properties": {
             "title": {
                 "type": "string",
+                "role": "heading",
                 "pattern": "\\S",
                 "maxLength": 80,
                 "description": "A short title at the top of the card, at heading level 3: use it under a level 2 heading. For another level leave it out and put a core/heading first in the children. Leave it out for no title."

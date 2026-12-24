@@ -34,6 +34,24 @@ class PageWarningsTest extends TestCase
         ));
     }
 
+    public function test_the_links_and_headings_are_read_as_visitors_see_them(): void
+    {
+        $blocks = [
+            self::block('core/hero', ['title' => 'Hello', 'text' => 'See [this](/a).', 'buttonLabel' => 'Go', 'buttonHref' => '/b']),
+            self::block('core/section', [], [self::block('core/card', ['title' => 'Card']), self::block('core/styled-text', ['text' => 'x', 'level' => 4])]),
+            self::block('core/styled-text', ['text' => 'No level']),
+            self::block('core/image', ['src' => '/a.png', 'alt' => ' ']),
+            self::block('nowhere/block', ['href' => '/c']),
+        ];
+
+        $read = PageWarnings::read($blocks, $this->app->make(BlockRegistry::class));
+
+        $this->assertEqualsCanonicalizing([['/a', '/0'], ['/b', '/0']], $read['links']);
+        $this->assertSame([[1, '/0'], [3, '/1/children/0/props/title'], [4, '/1/children/1/props/level']], $read['headings']);
+        $this->assertSame(['/3/props/alt'], $read['emptyAlts']);
+        $this->assertContains('core/card', $read['types']);
+    }
+
     /**
      * @return array<string, array{list<stdClass>, list<string>}>
      */

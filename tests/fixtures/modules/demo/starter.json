@@ -1,0 +1,9 @@
+[
+    {
+        "id": "a",
+        "type": "core/heading",
+        "version": 1,
+        "props": { "text": "Demo", "level": 1 },
+        "children": []
+    }
+]

@@ -1,7 +1,8 @@
+import { useContext } from 'react';
 import { Link } from '@inertiajs/react';
 import { Bot } from 'lucide-react';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
-import { useRoot } from '@/components/builder/root';
+import { LanguageContext, useRoot } from '@/components/builder/root';
 import type { StoredPage } from '@/components/builder/save';
 import { CopyField } from '@/components/copy-field';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ export function AskAgent({
     revision: number | undefined;
 }) {
     const root = useRoot();
+    const language = useContext(LanguageContext);
 
     return (
         <Popover
@@ -44,7 +46,7 @@ export function AskAgent({
                 value={
                     page
                         ? `On my Narvi site, change the page at ${page.path} (id ${page.id}):`
-                        : `On my Narvi site, change the ${root} that every page shows:`
+                        : `On my Narvi site, change the ${root} that every page${language ? ` in ${language}` : ''} shows:`
                 }
             />
             <p>

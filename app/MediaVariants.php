@@ -11,12 +11,19 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Smaller WebP copies of an uploaded image, without its metadata, for the browser to choose from.
+ * Copies of an uploaded image without its metadata: smaller ones in WebP for the browser to choose from, a JPEG for links to a
+ * page and for the channels of a shop, and the icons of the site in PNG. The JPEG says how the picture was made, when that is known.
  */
 final class MediaVariants
 {
     /** In pixels. An image narrower than the last one also gets a copy at its own width, when that is over the first. */
     public const array WIDTHS = [480, 960, 1600];
+
+    /** In pixels, the sides of the PNG copies of the icon of the site: for the browser tab and search results, and for a phone. */
+    public const array ICONS = [48, 180];
+
+    /** In pixels, the most that the JPEG for links to a page is wide: what the networks and the chats ask for. */
+    private const int SHARE_WIDTH = 1200;
 
     private const int QUALITY = 80;
 
@@ -29,7 +36,7 @@ final class MediaVariants
     public function generate(Media $media): void
     {
         $disk = Storage::disk('public');
-        $recorded = array_column($media->variants ?? [], 'path');
+        $recorded = self::recorded($media);
         $written = [];
 
         try {
@@ -41,21 +48,28 @@ final class MediaVariants
             }
 
             $bytes ?? throw new RuntimeException('The file is missing or cannot be read.');
-            $values = ['variants' => []];
+            $values = ['variants' => [], 'share' => []];
 
             if (! self::mustStayAsUploaded($media->mime_type, $bytes)) {
                 $library = self::library($media->mime_type) ?? throw new RuntimeException("Neither GD nor Imagick can turn $media->mime_type into WebP on this server.");
                 $image = self::$library($media->mime_type, $bytes);
                 $values += ['width' => $image['width'], 'height' => $image['height']];
 
-                foreach ($image['copies'] as $width => $webp) {
-                    $written[] = $path = preg_replace('/\.\w+$/', "-$width.webp", $media->path);
+                foreach ($image['copies'] as $name => $copy) {
+                    $isShare = $name === 'share';
+                    $copy = $isShare ? self::marked($copy, $media->digital_source_type) : $copy;
+                    $written[] = $path = (string) preg_replace('/\.\w+$/', $isShare ? '-share.jpg' : "-$name.webp", $media->path);
 
-                    if (! $disk->put($path, $webp)) {
+                    if (! $disk->put($path, $copy)) {
                         throw new RuntimeException("Could not write [$path].");
                     }
 
-                    $values['variants'][] = ['width' => $width, 'path' => $path, 'bytes' => strlen($webp)];
+                    if ($isShare) {
+                        [$width, $height] = self::size($copy);
+                        $values['share'] = ['path' => $path, 'width' => $width, 'height' => $height, 'bytes' => strlen($copy)];
+                    } else {
+                        $values['variants'][] = ['width' => $name, 'path' => $path, 'bytes' => strlen($copy)];
+                    }
                 }
             }
 
@@ -67,11 +81,99 @@ final class MediaVariants
             $disk->delete(array_diff($written, $recorded));
 
             if (! array_any($recorded, $disk->exists(...))) {
-                Media::query()->whereKey($media->id)->update(['variants' => null]);
+                Media::query()->whereKey($media->id)->update(['variants' => null, 'share' => null]);
             }
 
             throw $exception;
         }
+    }
+
+    /**
+     * Write how the picture was made in its JPEG again, after a person said it. The picture in it and its address stay.
+     */
+    public function mark(Media $media): void
+    {
+        $disk = Storage::disk('public');
+        $path = $media->share['path'] ?? null;
+        $jpeg = $path === null ? null : $disk->get($path);
+
+        if ($path !== null && $jpeg !== null) {
+            $jpeg = self::marked($jpeg, $media->digital_source_type);
+            $disk->put($path, $jpeg) ?: throw new RuntimeException("Could not write [$path].");
+            $media->forceFill(['share' => [...(array) $media->share, 'bytes' => strlen($jpeg)]])->save();
+        }
+    }
+
+    /**
+     * A JPEG of this class with the "Digital Source Type" of the IPTC in its XMP, or without any.
+     *
+     * @see https://iptc.org/std/photometadata/specification/IPTC-PhotoMetadata#digital-source-type
+     */
+    private static function marked(string $jpeg, ?string $type): string
+    {
+        // Each segment has two bytes for its name, and two for the length of what follows, themselves included.
+        $length = fn (int $at, string $name): int => substr($jpeg, $at, 2) === $name ? 2 + (unpack('n', $jpeg, $at + 2)[1] ?? 0) : 0;
+        // After the start of the image, and after the segment of JFIF, which must be the first.
+        $at = 2 + $length(2, "\xFF\xE0");
+        $before = $length($at, "\xFF\xE1");
+        $xmp = $type === null ? '' : "http://ns.adobe.com/xap/1.0/\0<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>".'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            .'<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'
+            ."<Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/$type</Iptc4xmpExt:DigitalSourceType></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
+
+        return substr($jpeg, 0, $at).($xmp === '' ? '' : "\xFF\xE1".pack('n', strlen($xmp) + 2).$xmp).substr($jpeg, $at + $before);
+    }
+
+    /**
+     * The files of the copies that the image has, but those of an icon.
+     *
+     * @return list<string>
+     */
+    public static function recorded(Media $media): array
+    {
+        return array_column([...$media->variants ?? [], $media->share ?? []], 'path');
+    }
+
+    /**
+     * Make the PNG copies of the icon of the site. They are not recorded: iconPath() tells where each one is.
+     *
+     * @throws Throwable
+     */
+    public function generateIcons(Media $media): void
+    {
+        $disk = Storage::disk('public');
+        $bytes = $disk->get($media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
+
+        if (self::mustStayAsUploaded($media->mime_type, $bytes)) {
+            return;
+        }
+
+        $library = self::library($media->mime_type) ?? throw new RuntimeException("Neither GD nor Imagick can read $media->mime_type on this server.");
+
+        $copies = self::$library($media->mime_type, $bytes, self::ICONS)['copies'];
+
+        foreach (self::ICONS as $side) {
+            if (! $disk->put(self::iconPath($media, $side), $copies[$side])) {
+                // A disk that fills up keeps the part that was written.
+                $disk->delete(self::iconPath($media, $side));
+
+                throw new RuntimeException('Could not write ['.self::iconPath($media, $side).'].');
+            }
+        }
+    }
+
+    public static function iconPath(Media $media, int $side): string
+    {
+        return (string) preg_replace('/\.\w+$/', "-icon-$side.png", $media->path);
+    }
+
+    /**
+     * The address of the copy of the icon with this side, or of the image itself when there is none.
+     */
+    public static function iconSrc(Media $media, int $side): string
+    {
+        $path = self::iconPath($media, $side);
+
+        return Storage::disk('public')->exists($path) ? "/storage/$path" : $media->src();
     }
 
     /**
@@ -95,9 +197,10 @@ final class MediaVariants
     }
 
     /**
-     * @return array{width: int, height: int, copies: array<int, string>} the size as it is shown, and the WebP by width
+     * @param  list<int>|null  $icons  the sides of square PNG copies, in place of the others
+     * @return array{width: int, height: int, copies: array<int|string, string>} the size as it is shown, and the copies as copies() names them
      */
-    public static function gd(string $mimeType, string $bytes): array
+    public static function gd(string $mimeType, string $bytes, ?array $icons = null): array
     {
         [$width, $height] = self::size($bytes);
 
@@ -120,13 +223,20 @@ final class MediaVariants
         $isTurned = $orientation >= 5;
         [$width, $height] = $isTurned ? [$height, $width] : [$width, $height];
         $copies = [];
+        $wanted = self::copies($width, $icons);
+
+        // GD may be built without JPEG. The smaller copies are worth having alone.
+        if ((imagetypes() & IMG_JPG) === 0) {
+            unset($wanted['share']);
+        }
 
         // From the largest, and each from the one before: turning and shrinking the original every time is slow.
-        foreach (array_reverse(self::widths($width)) as $target) {
+        foreach (array_reverse($wanted, true) as $name => [$target, $format]) {
             $targetHeight = max(1, (int) round($height * $target / $width));
+            $larger = $image;
 
             if ($copies === []) {
-                $image = $isTurned ? self::resample($image, $targetHeight, $target) : self::resample($image, $target, $targetHeight);
+                $image = $isTurned ? self::resample($image, $targetHeight, $target, $format) : self::resample($image, $target, $targetHeight, $format);
 
                 if (in_array($orientation, [2, 4, 5, 7], true)) {
                     imageflip($image, IMG_FLIP_HORIZONTAL);
@@ -136,25 +246,32 @@ final class MediaVariants
                 $angle = [3 => 180, 4 => 180, 5 => 90, 8 => 90, 6 => 270, 7 => 270][$orientation] ?? 0;
                 $image = $angle === 0 ? $image : (imagerotate($image, $angle, 0) ?: throw new RuntimeException('GD cannot turn the image.'));
             } else {
-                $image = self::resample($image, $target, $targetHeight);
+                $image = self::resample($image, $target, $targetHeight, $format);
             }
 
             $stream = fopen('php://memory', 'w+') ?: throw new RuntimeException('PHP cannot write to memory.');
 
-            if (! imagewebp($image, $stream, self::QUALITY)) {
-                throw new RuntimeException('GD cannot write WebP.');
+            if (! match ($format) {
+                'webp' => imagewebp($image, $stream, self::QUALITY),
+                'jpeg' => imagejpeg($image, $stream, self::QUALITY),
+                'png' => imagepng($image, $stream),
+            }) {
+                throw new RuntimeException('GD cannot write the copy.');
             }
 
-            $copies[$target] = (string) stream_get_contents($stream, offset: 0);
+            $copies[$name] = (string) stream_get_contents($stream, offset: 0);
+            // A smaller copy would inherit the white background.
+            $image = $format === 'jpeg' ? $larger : $image;
         }
 
         return ['width' => $width, 'height' => $height, 'copies' => array_reverse($copies, true)];
     }
 
     /**
-     * @return array{width: int, height: int, copies: array<int, string>} the size as it is shown, and the WebP by width
+     * @param  list<int>|null  $icons  the sides of square PNG copies, in place of the others
+     * @return array{width: int, height: int, copies: array<int|string, string>} the size as it is shown, and the copies as copies() names them
      */
-    public static function imagick(string $mimeType, string $bytes): array
+    public static function imagick(string $mimeType, string $bytes, ?array $icons = null): array
     {
         self::size($bytes);
 
@@ -178,13 +295,23 @@ final class MediaVariants
         [$width, $height] = [$image->getImageWidth(), $image->getImageHeight()];
         $copies = [];
 
-        foreach (self::widths($width) as $target) {
+        foreach (self::copies($width, $icons) as $name => [$target, $format]) {
             $copy = clone $image;
             $copy->resizeImage($target, max(1, (int) round($height * $target / $width)), Imagick::FILTER_TRIANGLE, 1);
+
+            if ($format === 'jpeg') {
+                $copy->setImageBackgroundColor('white');
+                $copy->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
+            }
+
             $copy->stripImage();
-            $copy->setImageFormat('webp');
-            $copy->setImageCompressionQuality(self::QUALITY);
-            $copies[$target] = $copy->getImageBlob();
+            $copy->setImageFormat($format);
+
+            if ($format !== 'png') {
+                $copy->setImageCompressionQuality(self::QUALITY);
+            }
+
+            $copies[$name] = $copy->getImageBlob();
         }
 
         return ['width' => $width, 'height' => $height, 'copies' => $copies];
@@ -224,18 +351,43 @@ final class MediaVariants
     }
 
     /**
-     * @return list<int>
+     * The copies to make of an image this wide, from the smallest: the width and the format of each, by its name.
+     *
+     * @param  list<int>|null  $icons
+     * @return array<int|string, array{int, 'jpeg'|'png'|'webp'}>
      */
-    private static function widths(int $width): array
+    private static function copies(int $width, ?array $icons): array
     {
-        return $width <= self::WIDTHS[0] ? [] : array_values(array_unique(array_map(fn (int $target): int => min($target, $width), self::WIDTHS)));
+        if ($icons !== null) {
+            return array_combine($icons, array_map(fn (int $side): array => [$side, 'png'], $icons));
+        }
+
+        $copies = ['share' => [min(self::SHARE_WIDTH, $width), 'jpeg']];
+
+        foreach ($width <= self::WIDTHS[0] ? [] : self::WIDTHS as $target) {
+            $target = min($target, $width);
+            $copies[$target] = [$target, 'webp'];
+        }
+
+        uasort($copies, fn (array $one, array $other): int => $one[0] <=> $other[0]);
+
+        return $copies;
     }
 
-    private static function resample(GdImage $image, int $width, int $height): GdImage
+    /**
+     * @param  'jpeg'|'png'|'webp'  $format  a JPEG has no transparency: it gets a white background
+     */
+    private static function resample(GdImage $image, int $width, int $height, string $format): GdImage
     {
         $copy = imagecreatetruecolor(max(1, $width), max(1, $height));
-        imagealphablending($copy, false);
-        imagesavealpha($copy, true);
+
+        if ($format === 'jpeg') {
+            imagefill($copy, 0, 0, 0xFFFFFF);
+        } else {
+            imagealphablending($copy, false);
+            imagesavealpha($copy, true);
+        }
+
         imagecopyresampled($copy, $image, 0, 0, 0, 0, $width, $height, imagesx($image), imagesy($image));
 
         return $copy;

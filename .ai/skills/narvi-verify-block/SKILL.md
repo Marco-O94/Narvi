@@ -83,10 +83,12 @@ When several blocks fail, fix first the block that the others use.
 | `file`      | A file is missing, unexpected, a symlink or larger than 262144 bytes                                              | Keep only `block.json`, `fixtures.json` and, for a primitive, `index.tsx`, as regular files   |
 | `json`      | The file is not valid JSON, or nests deeper than 64 levels                                                        | Fix the syntax: comments and trailing commas are not JSON                                     |
 | `namespace` | `type` is not in the namespace of its directory                                                                   | Make `type` and the directory agree                                                           |
+| `role`      | A `role` does not suit the type of its prop, is there twice, or misses the prop it belongs to                     | See "The role of a prop" in `docs/blocks.md`                                                  |
 | `directory` | `type` differs from `<namespace>/<name>`, a block is at the wrong depth, or the directory to check does not exist | Move the block to `<directory>/<namespace>/<name>/`, or correct `type`                        |
 | `bind`      | A key starting with `$` in a tree's props is not a valid binding                                                  | Use exactly `{"$bind": "<declared prop>"}` as the value of a prop, never as the whole `props` |
 | `unique`    | Two fixtures have the same name                                                                                   | Rename one                                                                                    |
 | `schema`    | The validator could not use a schema. The message says why                                                        | Fix the `props` schema that the data is checked against                                       |
+| `data`      | A fixture has no `data` in a block with a source, or has some in another block, or a prop is named `data`         | Give each fixture what the source could answer, remove it, or rename the prop                 |
 
 ### JSON Schema keywords
 
@@ -125,6 +127,7 @@ bound prop required in the composite.
 | `children`  | A block sits under a parent that does not accept it                                              | Move it, or add its type to the parent's `children` when the parent should hold it |
 | `shipped`   | A composite of a module has the type of a block in `blocks/`                                     | Remove one of the two                                                              |
 | `cycle`     | A composite contains itself, directly or through others                                          | Break the loop named in the message                                                |
+| `source`    | No installed module answers the `data.source` of the block                                       | Correct the name, or register it in the module with `Modules::source()`            |
 | `size`      | Once expanded, an instance is over 5000 blocks or 1 MB of props, or nested deeper than 64 levels | Use fewer or flatter blocks                                                        |
 
 ### Component source

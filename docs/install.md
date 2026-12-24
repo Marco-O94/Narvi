@@ -27,6 +27,8 @@ No queue worker is needed. Run `php artisan schedule:run` every minute from cron
 Write the path that `command -v php` prints: cron looks for programs in few directories, and with this line nobody sees that it did not find PHP. Run the line once by hand,
 from `cd` to `schedule:run`, to see what it says.
 
+The [shop](modules.md#before-you-sell) sends its mails with it, and closes when it did not run for an hour. A shop also needs a mail server, HTTPS, the right `APP_URL`, and the address of its messages, `/shop/payments/<provider>/messages`, in the webhook of each payment provider.
+
 Once a day it removes for good the pages that have been in the [trash](pages.md#the-trash) for 30 days, and from the lists the access tokens that
 expired. It also looks for [updates](updates.md) and installs them. Without it the site works, but the trash is never emptied and the button for updates is off. Expired tokens are refused in any case.
 
@@ -56,7 +58,7 @@ later by the site.
     ```
 
 5. Point the web server at `public/`, with every path that is not a file sent to `public/index.php`. For nginx and PHP-FPM,
-   use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the two changes below. `public/.htaccess` does it for
+   use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the changes below. `public/.htaccess` does it for
    Apache, which needs `mod_rewrite`, and `mod_headers` for the headers that keep other sites from framing the panel.
 6. Add the line of [cron](#requirements).
 7. Open `/admin` and sign in. The dashboard lists what is left to set up.
@@ -65,6 +67,8 @@ In the nginx example:
 
 - Delete the line `location = /robots.txt { ... }`. Narvi writes that file itself, and with the line it answers 404, so search engines ignore it.
 - Add `client_max_body_size 12m;` to the `server` block. Without it nginx refuses an [image](media.md#setup) over 1 MB. A proxy in front needs it too.
+- Only when an old site had addresses that end in `.php`, and you [redirect](pages.md#from-an-old-site) them: a block such as `location ~ \.php$` sends them to PHP-FPM, which answers "File not found" before Narvi sees them. Add
+  `try_files $uri /index.php?$query_string;` inside it. The example of Laravel names only `index.php` there, and needs nothing.
 
 ### With git
 
@@ -129,14 +133,16 @@ in a known leak.
 
 `php artisan narvi:starter` gives a new site something to edit: a header and a footer with links, and three draft pages, `/`,
 `/about` and `/contact`. The text is in English and says what to write in its place. The contact page has a form when the
-[contact module](modules.md#the-contact-module) is installed. Everything is saved with the tools that an agent uses, so it passes
+[contact module](modules.md#the-contact-module) is on. A module that is on can [add a draft of its own](modules.md#starterpagemodule-path-title-file), such as `/articles` of the [articles module](modules.md#the-articles-module).
+Everything is saved with the tools that an agent uses, so it passes
 the same checks.
 
-| Option      | What it does                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `--dry-run` | Checks everything and writes nothing                                                                       |
-| `--force`   | Runs also when the site has pages. It adds what is missing and never replaces a page, a header or a footer |
-| `--json`    | Prints `{ "ok", "dry_run", "created", "kept", "violations" }`, or `{ "ok": false, "error" }`               |
+| Option          | What it does                                                                                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`     | Checks everything and writes nothing                                                                                                                                                                                                                                                                                   |
+| `--force`       | Runs also when the site has pages. It adds what is missing and never replaces a page, a header or a footer                                                                                                                                                                                                             |
+| `--language=en` | Creates the header, the footer and the pages of one of the other [languages](site.md#languages) of the site, at `/en`, `/en/about` and `/en/contact`, each tied to the page at the same path without `/en` when there is one. The text is in English for any language. Only pages in that language count for `--force` |
+| `--json`        | Prints `{ "ok", "dry_run", "created", "kept", "violations" }`, or `{ "ok": false, "error" }`                                                                                                                                                                                                                           |
 
 Without `--force` it is refused, with exit code 1, when any page exists. Either all of it is created or nothing.
 
@@ -148,7 +154,7 @@ visitors already use, publish the new pages soon: until then those links answer 
 `php artisan narvi:doctor` makes the same checks and changes nothing. Use it to find out what is wrong with a site. It sees
 what the user who runs it sees, so run it as the user of the web server.
 
-Both commands exit with 1 when a check failed, and with 0 otherwise. With `--json` they print:
+Both commands exit with 1 when a check failed, and with 0 otherwise, also with a warning. With `--json` they print:
 
 ```json
 {
@@ -164,7 +170,7 @@ Both commands exit with 1 when a check failed, and with 0 otherwise. With `--jso
 }
 ```
 
-`status` is `ok`, `failed` or `skipped`, and `fix` is null unless the check failed. Read the exit code or `ok` first, then
+`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today only `rendering` gives one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
 the `fix` of each failure.
 
 ## Assets
@@ -198,19 +204,19 @@ Do not copy `public/hot`, `public/storage` or `.env` from another machine.
 
 The variables of `.env` that matter. Leave the others as they are in `.env.example`.
 
-| Variable                                                          | Set it to                                                                                                                                                     |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_ENV`                                                         | `production` on a public site. It turns on the strong password rules                                                                                          |
-| `APP_DEBUG`                                                       | `false` on a public site. With `true` an error shows the code and the configuration to visitors                                                               |
-| `APP_URL`                                                         | The address of the site, such as `https://example.com`. Links in emails, passkeys, and the addresses given to search engines and social networks depend on it |
-| `APP_KEY`                                                         | Written by `narvi:install`. Back it up: without it the client secrets of the sign-in providers and two-factor codes are lost                                  |
-| `DB_CONNECTION`                                                   | `pgsql`                                                                                                                                                       |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The PostgreSQL database                                                                                                                                       |
-| `SESSION_SECURE_COOKIE`                                           | `true` when the site uses HTTPS                                                                                                                               |
-| `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password                                                      |
-| `TRUSTED_PROXIES`                                                 | The proxies in front of the site: see [Behind a proxy](#behind-a-proxy). Empty by default: nobody is trusted                                                  |
-| `INERTIA_SSR_ENABLED`                                             | `true` for [server-side rendering](#server-side-rendering). Off by default                                                                                    |
-| `NARVI_UPDATES`, `NARVI_PG_DUMP`                                  | Optional: see [the settings of updates](updates.md#settings)                                                                                                  |
+| Variable                                                          | Set it to                                                                                                                                                                                                  |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_ENV`                                                         | `production` on a public site. It turns on the strong password rules                                                                                                                                       |
+| `APP_DEBUG`                                                       | `false` on a public site. With `true` an error shows the code and the configuration to visitors                                                                                                            |
+| `APP_URL`                                                         | The address of the site, such as `https://example.com`. Links in emails, passkeys, and the addresses given to search engines and social networks depend on it                                              |
+| `APP_KEY`                                                         | Written by `narvi:install`. Back it up: without it the client secrets of the sign-in providers, the secrets of the [integrations](modules.md#integrationmodule-name-adapter) and two-factor codes are lost |
+| `DB_CONNECTION`                                                   | `pgsql`                                                                                                                                                                                                    |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The PostgreSQL database                                                                                                                                                                                    |
+| `SESSION_SECURE_COOKIE`                                           | `true` when the site uses HTTPS                                                                                                                                                                            |
+| `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password, and the [shop](modules.md#before-you-sell) does not sell                                         |
+| `TRUSTED_PROXIES`                                                 | The proxies in front of the site: see [Behind a proxy](#behind-a-proxy). Empty by default: nobody is trusted                                                                                               |
+| `INERTIA_SSR_ENABLED`                                             | `true` for [server-side rendering](#server-side-rendering). Off by default                                                                                                                                 |
+| `NARVI_UPDATES`, `NARVI_PG_DUMP`                                  | Optional: see [the settings of updates](updates.md#settings)                                                                                                                                               |
 
 If you run `php artisan optimize` or `config:cache`, run it again after every change to `.env`. See [Caches](#caches).
 
@@ -303,7 +309,7 @@ Visitors of the public site get [a page of the site](site.md#addresses-without-a
 
 - **`php artisan optimize`** is the command of Laravel. It caches the configuration, the routes, the events and the views, which
   saves a few milliseconds on each request. Run it on each deploy, or not at all: a cached configuration
-  ignores `.env`, and cached routes hide those of a new version, also from the build. So run `optimize:clear` before the build.
+  ignores `.env`, and cached routes hide those of a new version, also from the build. Run it on the server, where the database says which [modules](modules.md#on-and-off) are on: turning one on or off deletes the cached routes and the cached configuration, until you run it again or an update does. So run `optimize:clear` before the build.
 - **The blocks** need no command. The first request checks every block and keeps the result in the cache of the application
   (`CACHE_STORE`, by default the database). Each request compares the content of the files, and of the code that checks them,
   with what was cached. So a deploy, an edited file and a block installed or removed at runtime are seen at once, by every
@@ -318,10 +324,11 @@ Visitors of the public site get [a page of the site](site.md#addresses-without-a
 
 ## Server-side rendering
 
-It is optional and off by default. A site needs no Node process.
+It is optional and off by default, and recommended for a public site [deployed with git](#with-git). A site needs no Node process to work.
 
 **Without it**, PHP sends the title, the [tags for search engines and shared links](site.md#search-engines-and-shared-links) and the `lang` of each public page in the HTML, and the content of
-the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler.
+the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler: Google runs it, and
+[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators, and the Site page.
 
 **With it**, a Node process on the same server turns each page into HTML, blocks included, before it is sent. To turn it on:
 
@@ -332,12 +339,12 @@ the page as JSON. The browser needs JavaScript to show the blocks, and so does a
 3. Keep `php artisan inertia:start-ssr` running with a process manager such as systemd or Supervisor. It listens on
    `127.0.0.1:13714`, and nothing outside the server should reach that port. Two sites on one server cannot share it: give
    one another port, in `ssr.url` of `config/inertia.php` and in `inertia({ ssr: { host: '127.0.0.1', port: 13715 } })` of `vite.config.ts`.
-4. Check it with `php artisan inertia:check-ssr`.
+4. Check it with `php artisan narvi:doctor`: the check `rendering` is `ok`.
 
 After each build, restart it: `php artisan inertia:stop-ssr` stops it, and the process manager starts it again.
 
-**When the process is down**, pages are still served, exactly as without server-side rendering. Nothing is logged, so watch
-`inertia:check-ssr`, which exits with 1. When the process accepts connections but does not answer, each page waits 3 seconds
+**When the process is down**, pages are still served, exactly as without server-side rendering. Nothing is logged, but the check
+`rendering` of `narvi:doctor` fails, with exit code 1, and the dashboard says so. When the process accepts connections but does not answer, each page waits 3 seconds
 first (`ssr.timeout` in `config/inertia.php`).
 
 To turn it off, set `INERTIA_SSR_ENABLED=false` and stop the process.
@@ -361,6 +368,8 @@ By the name of the check that failed in `narvi:doctor`:
 - **`php`**: install PHP 8.5 or the extensions it names. The command line and the web server often have their own PHP and
   their own list of extensions: check both.
 - **`images`**: install and enable `gd` or `imagick` with WebP, for both PHPs, then run `php artisan narvi:media:variants`.
+- **`rendering`**: a warning when [server-side rendering](#server-side-rendering) is off, and a failure when it is on and the process does not answer or `bootstrap/ssr` is missing. Build with
+  `npm run build:ssr` and start the process, or set `INERTIA_SSR_ENABLED=false`.
 - **`app_key`**: with no key, run `narvi:install`. When there is a key and it is not valid, restore it from a backup: it is
   never replaced for you. If `.env` has the key and the check still fails, run `php artisan config:clear`.
 - **`storage`**: create the directories it names, and give `storage/` and `bootstrap/cache/`, with all they hold, to the user of

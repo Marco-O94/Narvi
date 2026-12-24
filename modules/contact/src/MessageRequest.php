@@ -2,6 +2,7 @@
 
 namespace Narvi\Contact;
 
+use App\PublicPage;
 use Illuminate\Foundation\Http\FormRequest;
 
 class MessageRequest extends FormRequest
@@ -22,9 +23,18 @@ class MessageRequest extends FormRequest
     }
 
     /**
-     * Whether the field that people cannot see was filled in, as programs that fill in every field do.
+     * @return array<string, string>
      */
-    public function isFromBot(): bool
+    public function messages(): array
+    {
+        return app(PublicPage::class)->formMessages();
+    }
+
+    /**
+     * Whether the field that people cannot see was filled in, as programs that fill in every field do. The assistant or the
+     * browser extension of a person can do it too.
+     */
+    public function isSuspected(): bool
     {
         return $this->filled('website');
     }

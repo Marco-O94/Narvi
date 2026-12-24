@@ -36,6 +36,13 @@ class InstallBlock extends NarviTool implements Administration
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        $type = $request->get('block')->type ?? null;
+
+        return is_string($type) && self::isShown($type);
+    }
+
     public function run(Request $request, Installer $installer, BlockRegistry $registry): ResponseFactory
     {
         $violations = $this->check($request, [

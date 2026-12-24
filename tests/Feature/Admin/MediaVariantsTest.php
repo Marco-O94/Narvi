@@ -41,7 +41,7 @@ class MediaVariantsTest extends TestCase
         $media = $this->upload(self::image($width, 100));
 
         $this->assertSame($widths, array_column($media->variants ?? [], 'width'));
-        $this->assertCount(count($widths) + 1, Storage::disk('public')->allFiles());
+        $this->assertCount(count($widths) + 2, Storage::disk('public')->allFiles());
 
         foreach ($media->variants ?? [] as ['width' => $target, 'path' => $path, 'bytes' => $bytes]) {
             $content = (string) Storage::disk('public')->get($path);
@@ -72,13 +72,15 @@ class MediaVariantsTest extends TestCase
 
         $image = $library === 'gd' ? MediaVariants::gd("image/$format", $bytes) : MediaVariants::imagick("image/$format", $bytes);
 
-        $this->assertSame($orientation >= 5 ? [600, 1000, [480, 600]] : [1000, 600, [480, 960, 1000]], [$image['width'], $image['height'], array_keys($image['copies'])]);
+        $this->assertSame($orientation >= 5 ? [600, 1000, [480, 'share', 600]] : [1000, 600, [480, 960, 'share', 1000]], [$image['width'], $image['height'], array_keys($image['copies'])]);
 
-        foreach ($image['copies'] as $width => $webp) {
-            $this->assertStringNotContainsString('SECRET', $webp);
-            $this->assertStringNotContainsString('EXIF', $webp);
+        foreach ($image['copies'] as $name => $bytes) {
+            $this->assertStringNotContainsString('SECRET', $bytes);
+            $this->assertStringNotContainsStringIgnoringCase('EXIF', $bytes);
+            $this->assertSame($name === 'share' ? 'image/jpeg' : 'image/webp', getimagesizefromstring($bytes)['mime'] ?? null);
 
-            $copy = imagecreatefromstring($webp) ?: throw new RuntimeException('Not an image.');
+            $width = $name === 'share' ? $image['width'] : $name;
+            $copy = imagecreatefromstring($bytes) ?: throw new RuntimeException('Not an image.');
             $height = (int) round($image['height'] * $width / $image['width']);
             $this->assertSame([$width, $height], [imagesx($copy), imagesy($copy)]);
             $found = '';
@@ -132,6 +134,26 @@ class MediaVariantsTest extends TestCase
 
         $copy = imagecreatefromstring($copies[480]) ?: throw new RuntimeException('Not an image.');
         $this->assertSame(127, imagecolorsforindex($copy, (int) imagecolorat($copy, 5, 2))['alpha']);
+
+        // JPEG has none, so what was behind the image would be black.
+        $share = imagecreatefromstring($copies['share']) ?: throw new RuntimeException('Not an image.');
+        $this->assertSame(0xFFFFFF, imagecolorat($share, 5, 2));
+    }
+
+    #[DataProvider('libraries')]
+    public function test_each_library_makes_a_jpeg_of_1200_pixels_at_most_for_shared_links(string $library): void
+    {
+        if (! extension_loaded($library)) {
+            $this->markTestSkipped("The $library extension is not installed.");
+        }
+
+        foreach ([[3000, 1500, 1200, 600], [300, 200, 300, 200]] as [$width, $height, $shareWidth, $shareHeight]) {
+            $bytes = self::image($width, $height);
+            $copies = ($library === 'gd' ? MediaVariants::gd('image/png', $bytes) : MediaVariants::imagick('image/png', $bytes))['copies'];
+            $size = getimagesizefromstring($copies['share']) ?: [];
+
+            $this->assertSame([$shareWidth, $shareHeight, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
+        }
     }
 
     /**
@@ -155,7 +177,8 @@ class MediaVariantsTest extends TestCase
         $gif = substr(self::image(600, 10, 'gif'), 0, 13 + 3 * 256);
 
         foreach ([$gif.$frame.$frame.';', substr_replace(self::image(600, 10), pack('N', 8).'acTL'.pack('NN', 2, 0).pack('N', crc32('acTL'.pack('NN', 2, 0))), 33, 0)] as $bytes) {
-            $this->assertSame([], $this->upload($bytes)->variants);
+            $media = $this->upload($bytes);
+            $this->assertSame([[], []], [$media->variants, $media->share]);
         }
     }
 
@@ -223,7 +246,7 @@ class MediaVariantsTest extends TestCase
         $page = Page::factory()->create(['blocks' => [self::block($media->variants[0]['path'] ?? '')]]);
 
         $this->delete(route('admin.media.destroy', $media))->assertSessionHasErrors('usages/0');
-        $this->assertCount(4, Storage::disk('public')->allFiles());
+        $this->assertCount(5, Storage::disk('public')->allFiles());
         $page->delete();
 
         // It may come back.
@@ -237,6 +260,8 @@ class MediaVariantsTest extends TestCase
     public function test_the_command_completes_the_library_and_then_changes_nothing(): void
     {
         $media = $this->upload(self::image(1000, 100));
+        // One from before the images for shared links.
+        DB::table('media')->update(['share' => null]);
         $expected = Storage::disk('public')->allFiles();
         Storage::disk('public')->delete($media->variants[1]['path'] ?? '');
         $old = $this->media('media/old.jpg', self::withOrientation(self::image(1000, 600, 'jpeg'), 6));
@@ -246,6 +271,7 @@ class MediaVariantsTest extends TestCase
 
         $this->assertSame([], array_diff($expected, Storage::disk('public')->allFiles()));
         $this->assertSame([600, 1000, ['media/old-480.webp', 'media/old-600.webp']], [$old->refresh()->width, $old->height, array_column($old->variants ?? [], 'path')]);
+        $this->assertSame(['media/old-share.jpg', 600, 1000], array_values(array_intersect_key($old->share ?? [], ['path' => 0, 'width' => 0, 'height' => 0])));
         $this->assertSame([], $small->refresh()->variants);
 
         $files = Storage::disk('public')->allFiles();
@@ -276,13 +302,13 @@ class MediaVariantsTest extends TestCase
         $disk->delete([$media->path, $variants[0]['path']]);
 
         $this->assertSame(1, $this->command()[0]);
-        $this->assertSame([$variants[2]['path'], $variants[1]['path']], $disk->allFiles());
+        $this->assertSame([$variants[2]['path'], $variants[1]['path'], $media->share['path'] ?? ''], $disk->allFiles());
         $this->assertSame($variants, $media->refresh()->variants);
 
         // Nothing is left to show, so the page asks for the original.
         $disk->delete($disk->allFiles());
         $this->assertSame(1, $this->command()[0]);
-        $this->assertNull($media->refresh()->variants);
+        $this->assertSame([null, null], [$media->refresh()->variants, $media->share]);
     }
 
     public function test_a_page_carries_what_its_images_need_with_one_query(): void
@@ -320,6 +346,62 @@ class MediaVariantsTest extends TestCase
         $this->assertSame([], array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], '"media"')));
     }
 
+    public function test_the_icon_of_the_site_gets_png_copies_that_go_with_the_image(): void
+    {
+        $disk = Storage::disk('public');
+        $media = $this->upload(self::image(600, 600));
+        $files = $disk->allFiles();
+        [$small, $large] = array_map(fn (int $side): string => substr($media->path, 0, -4)."-icon-$side.png", [48, 180]);
+
+        Site::current()->save(['icon' => $media->src()]);
+
+        foreach ([48 => $small, 180 => $large] as $side => $path) {
+            $size = getimagesizefromstring((string) $disk->get($path)) ?: [];
+            $this->assertSame([$side, $side, 'image/png'], [$size[0], $size[1], $size['mime']]);
+        }
+
+        $this->get('/')->assertSee(["<link rel=\"icon\" href=\"/storage/$small\">", "<link rel=\"apple-touch-icon\" href=\"/storage/$large\">"], false);
+
+        // Lost with a backup: the page shows the image itself until the command makes them again.
+        $disk->delete([$small, $large]);
+        $this->get('/')->assertSee("<link rel=\"icon\" href=\"{$media->src()}\">", false);
+        $this->assertSame([0, ['ok' => true, 'generated' => 0, 'unchanged' => 1, 'failed' => []]], $this->command());
+        $disk->assertExists([$small, $large]);
+
+        // Those of an icon that is no longer in use too.
+        Site::current()->save(['icon' => null]);
+        $this->assertCount(count($files) + 2, $disk->allFiles());
+        $this->delete(route('admin.media.destroy', $media))->assertSessionHasNoErrors();
+        $this->assertSame([], $disk->allFiles());
+    }
+
+    #[DataProvider('libraries')]
+    public function test_each_library_makes_the_icon(string $library): void
+    {
+        if (! extension_loaded($library)) {
+            $this->markTestSkipped("The $library extension is not installed.");
+        }
+
+        $bytes = self::image(600, 600);
+        $copies = ($library === 'gd' ? MediaVariants::gd('image/png', $bytes, MediaVariants::ICONS) : MediaVariants::imagick('image/png', $bytes, MediaVariants::ICONS))['copies'];
+
+        $this->assertSame([[48, 48, IMAGETYPE_PNG], [180, 180, IMAGETYPE_PNG]], array_map(
+            fn (string $png): array => array_slice(getimagesizefromstring($png) ?: [], 0, 3),
+            [$copies[48], $copies[180]],
+        ));
+    }
+
+    public function test_an_icon_that_cannot_be_read_is_saved_and_shown_as_it_is(): void
+    {
+        Exceptions::fake();
+        $media = $this->media('media/broken.png', substr(self::image(600, 600), 0, 60));
+
+        Site::current()->save(['icon' => $media->src()]);
+
+        $this->get('/')->assertSee('<link rel="icon" href="/storage/media/broken.png">', false);
+        Exceptions::assertReported(RuntimeException::class);
+    }
+
     private function holdDeferred(): DeferredCallbackCollection
     {
         // Laravel runs what is in it once the answer is sent: here the test does.
@@ -329,6 +411,37 @@ class MediaVariantsTest extends TestCase
         });
 
         return $deferred;
+    }
+
+    public function test_how_an_image_was_made_is_read_from_the_file_and_said_by_the_copy_for_channels(): void
+    {
+        $says = fn (string $type): string => '<Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/'.$type.'</Iptc4xmpExt:DigitalSourceType>';
+        $share = fn (Media $media): string => (string) Storage::disk('public')->get($media->refresh()->share['path'] ?? '');
+
+        // Nobody guesses.
+        $silent = $this->upload(self::image(800, 800, 'jpeg'));
+        $this->assertNull($silent->digital_source_type);
+        $this->assertNull(Media::sourceTypeIn($share($silent)));
+        $this->assertNull(Media::sourceTypeIn($says('digitalCapture').$says('trainedAlgorithmicMedia')));
+        $this->assertNull(Media::sourceTypeIn($says('somethingElse')));
+
+        $jpeg = self::image(800, 800, 'jpeg');
+        $made = $this->upload(substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($says('trainedAlgorithmicMedia')) + 2).$says('trainedAlgorithmicMedia').substr($jpeg, 2));
+        $this->assertSame('trainedAlgorithmicMedia', $made->digital_source_type);
+        $this->assertSame('trainedAlgorithmicMedia', Media::sourceTypeIn($share($made)));
+
+        foreach (['compositeWithTrainedAlgorithmicMedia', 'digitalCapture', null] as $type) {
+            $this->put(route('admin.media.update', $made), ['alt' => 'A chair', 'digital_source_type' => $type])->assertSessionHasNoErrors();
+            $this->assertSame($type, $made->refresh()->digital_source_type);
+            $this->assertSame($type, Media::sourceTypeIn($share($made)));
+            // Still one image, with one mark at most.
+            $this->assertSame([800, 800, 'image/jpeg'], [...array_slice(getimagesizefromstring($share($made)) ?: [], 0, 2), (getimagesizefromstring($share($made)) ?: ['mime' => ''])['mime']]);
+            $this->assertSame($type === null ? 0 : 1, substr_count($share($made), 'http://ns.adobe.com/xap/1.0/'));
+            $this->assertSame(strlen($share($made)), $made->share['bytes'] ?? null);
+        }
+
+        $this->put(route('admin.media.update', $made), ['alt' => 'A chair', 'digital_source_type' => 'madeUp'])->assertSessionHasErrors('digital_source_type');
+        $this->assertSame([], array_values(array_diff(MediaVariants::recorded($made), Storage::disk('public')->allFiles())));
     }
 
     private function upload(string $bytes): Media

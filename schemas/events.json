@@ -1,0 +1,236 @@
+{
+    "page_view": {
+        "description": "A page was shown. The site says it, without what follows \"?\" in the address.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "pattern": "^/(?!.*%(?:20|2[bB]|40))[^\\s@+?#]{0,500}$",
+                    "description": "The path of the page."
+                }
+            }
+        },
+        "example": { "path": "/about" }
+    },
+    "contact_click": {
+        "description": "A visitor pressed a telephone number, an email address or a link to a messaging service. The site recognizes it from the address of the link, and never says which number or address.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": ["telephone", "email", "message"],
+                    "description": "What was pressed."
+                }
+            }
+        },
+        "example": { "kind": "telephone" }
+    },
+    "outbound_click": {
+        "description": "A visitor pressed a link that leads to another site. The site recognizes it from the address of the link.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["host"],
+            "properties": {
+                "host": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]{1,253}$",
+                    "description": "The other site, without the rest of the address."
+                }
+            }
+        },
+        "example": { "host": "www.example.com" }
+    },
+    "file_download": {
+        "description": "A visitor pressed a link to a file, such as a PDF, on this site or on another one. The site recognizes it from the end of the address.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file"],
+            "properties": {
+                "file": {
+                    "type": "string",
+                    "pattern": "^/(?!.*%(?:20|2[bB]|40))[^\\s@+?#]{0,500}$",
+                    "description": "The path of the file."
+                }
+            }
+        },
+        "example": { "file": "/files/price-list.pdf" }
+    },
+    "form_sent": {
+        "description": "The server accepted a form. Pressing its button is not enough. BlockForm says it for every block.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["form"],
+            "properties": {
+                "form": {
+                    "type": "string",
+                    "pattern": "^/(?!.*%(?:20|2[bB]|40))[^\\s@+?#]{0,500}$",
+                    "description": "The path that accepted it, which says which form it is."
+                }
+            }
+        },
+        "example": { "form": "/contact/messages" }
+    },
+    "product_view": {
+        "description": "The page of a product was opened, or another variant of it. The shop module sends it.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sku", "value", "currency"],
+            "properties": {
+                "sku": {
+                    "type": "string",
+                    "pattern": "^[\\w./-]{1,100}$",
+                    "description": "The code of the product."
+                },
+                "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Its price, in the smallest unit of the currency, such as cents."
+                },
+                "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "description": "The code of the currency."
+                }
+            }
+        },
+        "example": { "sku": "CHAIR-1", "value": 12900, "currency": "EUR" }
+    },
+    "cart_add": {
+        "description": "A product was put in the cart.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sku", "quantity", "value", "currency"],
+            "properties": {
+                "sku": {
+                    "type": "string",
+                    "pattern": "^[\\w./-]{1,100}$",
+                    "description": "The code of the product."
+                },
+                "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many."
+                },
+                "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The price of one, in the smallest unit of the currency, such as cents."
+                },
+                "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "description": "The code of the currency."
+                }
+            }
+        },
+        "example": {
+            "sku": "CHAIR-1",
+            "quantity": 1,
+            "value": 12900,
+            "currency": "EUR"
+        }
+    },
+    "checkout_start": {
+        "description": "A visitor began to pay. The checkout of the shop module sends it, once for each content of the cart. The total is that of the articles after the discount, before the delivery.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["items", "value", "currency"],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "What is in the cart. The value of each item is the price of one.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["sku", "quantity", "value"],
+                        "properties": {
+                            "sku": {
+                                "type": "string",
+                                "pattern": "^[\\w./-]{1,100}$"
+                            },
+                            "quantity": { "type": "integer", "minimum": 1 },
+                            "value": { "type": "integer", "minimum": 0 }
+                        }
+                    }
+                },
+                "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The total, in the smallest unit of the currency, such as cents."
+                },
+                "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "description": "The code of the currency."
+                }
+            }
+        },
+        "example": {
+            "items": [{ "sku": "CHAIR-1", "quantity": 2, "value": 12900 }],
+            "value": 25800,
+            "currency": "EUR"
+        }
+    },
+    "purchase": {
+        "description": "An order was paid.",
+        "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["order", "items", "value", "currency"],
+            "properties": {
+                "order": {
+                    "type": "string",
+                    "pattern": "^[\\w./-]{1,100}$",
+                    "description": "The code of the order, by which a tool recognizes one that it already counted."
+                },
+                "items": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "What was bought. The value of each item is the price of one.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["sku", "quantity", "value"],
+                        "properties": {
+                            "sku": {
+                                "type": "string",
+                                "pattern": "^[\\w./-]{1,100}$"
+                            },
+                            "quantity": { "type": "integer", "minimum": 1 },
+                            "value": { "type": "integer", "minimum": 0 }
+                        }
+                    }
+                },
+                "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The total, in the smallest unit of the currency, such as cents."
+                },
+                "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "description": "The code of the currency."
+                }
+            }
+        },
+        "example": {
+            "order": "N-12",
+            "items": [{ "sku": "CHAIR-1", "quantity": 2, "value": 12900 }],
+            "value": 25800,
+            "currency": "EUR"
+        }
+    }
+}

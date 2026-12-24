@@ -27,7 +27,7 @@ class ErrorPagesTest extends TestCase
             $this->get($path)->assertNotFound()
                 ->assertHeader('X-Robots-Tag', 'noindex')
                 ->assertSee('<meta name="robots" content="noindex">', false)
-                ->assertSee('<title>Page not found · Oak</title>', false)
+                ->assertSee('<title>Pagina non trovata · Oak</title>', false)
                 ->assertSee('<html lang="it"', false)
                 ->assertDontSee('rel="canonical"', false)
                 ->assertInertia(fn (Assert $page) => $page->component('site/not-found')->has('header', 1)->has('footer', 1));
@@ -45,7 +45,7 @@ class ErrorPagesTest extends TestCase
 
         $this->app->detectEnvironment(fn (): string => 'production');
 
-        foreach ([403, 404, 419, 429, 500, 503] as $status) {
+        foreach ([403, 404, 410, 419, 429, 500, 503] as $status) {
             $this->get("/admin/fail/$status")->assertStatus($status)->assertDontSee('secret')
                 ->assertInertia(fn (Assert $page) => $page->component('error')->where('status', $status)->missing('message'));
         }

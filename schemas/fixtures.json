@@ -18,6 +18,10 @@
             "props": {
                 "type": "object"
             },
+            "data": {
+                "description": "What the source of the block could answer to these props. Only for a block whose block.json has \"data\".",
+                "type": "object"
+            },
             "children": {
                 "type": "array",
                 "items": {

@@ -1,0 +1,38 @@
+{
+    "name": "narvi/seo",
+    "description": "Search engine checks for Narvi: missing addresses, the facts of the business, pages to check again, an audit of the site, Google Search Console and IndexNow.",
+    "version": "0.1.2",
+    "license": "FSL-1.1-MIT",
+    "require": {
+        "php": "^8.5",
+        "firebase/php-jwt": "^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Narvi\\Seo\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "narvi": {
+                "seo": {
+                    "provider": "Narvi\\Seo\\SeoServiceProvider",
+                    "title": "Search engines",
+                    "icon": "text-search",
+                    "position": 3,
+                    "description": "Shows what to improve so that people find the site and trust it.",
+                    "adds": [
+                        "A check of the published pages: titles, descriptions, headings, links and images",
+                        "The addresses that visitors ask for and do not find, to make redirects from",
+                        "The facts of the business in one place, which search engines read",
+                        "The questions and answers of a page, for the services that read them",
+                        "A date by which to check a page again, with the number of those that are due on the dashboard",
+                        "Tools with which an AI agent reads the check and the missing addresses, and keeps the facts of the business",
+                        "Two services to connect, if you want them: Google Search Console, for what people search for, and IndexNow, which tells Bing and others when a page changes"
+                    ],
+                    "on": false
+                }
+            }
+        }
+    }
+}

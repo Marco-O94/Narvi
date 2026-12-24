@@ -9,6 +9,7 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
+use App\Rules\LanguageTag;
 use App\Site;
 use App\SiteFrame;
 use Illuminate\Http\JsonResponse;
@@ -20,29 +21,59 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
 
 class PageController extends Controller
 {
+    /** How many of the versions that wait for a person are at the top of the list. The others are in a view of it. */
+    private const int WAITING = 5;
+
     /**
-     * List the pages, drafts included.
+     * List the pages, drafts included, each once with its languages.
      */
     public function index(Request $request): Response
     {
+        $site = Site::current();
+        $languages = array_map(strval(...), array_keys((array) $site->languages));
+        $views = [
+            'check' => ['has_proposal', []],
+            'drafts' => ['has_draft', []],
+            ...array_combine(array_map(fn (string $language): string => "without-$language", $languages), array_map(fn (string $language): array => ['? <> all(in_languages)', [$language]], $languages)),
+        ];
+        $view = $request->query('view');
+        $view = is_string($view) && isset($views[$view]) ? $view : 'all';
+
+        $pages = Page::once()->select(['pages.id', 'version_ids'])->orderByDesc('has_proposal')->orderBy('path');
+        $list = Listing::page(
+            $request,
+            $view === 'all' ? $pages : $pages->whereRaw(...$views[$view]),
+            ['words'],
+            fn (Page $page): array => $page->getAttribute('version_ids'),
+        );
+        $versions = Page::query()->select(['id', 'title', 'path', 'language', 'published_at', 'revision', 'updated_at'])->withExists('proposal')
+            ->whereKey(array_merge(...$list['data']))->get()->keyBy('id')->map(fn (Page $page): array => [
+                'id' => $page->id,
+                'title' => $page->title,
+                'path' => $page->path,
+                'language' => $page->language ?? $site->language,
+                'published' => $page->published_at !== null,
+                'proposed' => (bool) $page->getAttribute('proposal_exists'),
+                'revision' => $page->revision,
+                'updatedAt' => $page->updated_at,
+            ]);
+        $list['data'] = array_map(function (array $ids) use ($versions): array {
+            [$page, $others] = [$versions[$ids[0]], array_slice($ids, 1)];
+
+            return [...$page, 'versions' => array_map(fn (int $id): array => $versions[$id], $others)];
+        }, $list['data']);
+
         return Inertia::render('admin/pages/index', [
-            'pages' => Listing::page(
-                $request,
-                Page::query()->select(['id', 'title', 'path', 'published_at', 'revision', 'updated_at'])->orderBy('path'),
-                ['title', 'path'],
-                fn (Page $page): array => [
-                    'id' => $page->id,
-                    'title' => $page->title,
-                    'path' => $page->path,
-                    'published' => $page->published_at !== null,
-                    'revision' => $page->revision,
-                    'updatedAt' => $page->updated_at,
-                ],
-            ),
+            'pages' => $list,
+            'view' => $view,
+            'counts' => ['all' => Page::once()->count(), ...array_map(fn (array $condition): int => Page::once()->whereRaw(...$condition)->count(), $views)],
+            'languages' => [$site->language, ...$languages],
+            'proposed' => Page::query()->has('proposal')->orderBy('path')->limit(self::WAITING)->get(['id', 'title']),
         ]);
     }
 
@@ -104,6 +135,21 @@ class PageController extends Controller
         return redirect()->route('admin.pages.edit', $page);
     }
 
+    /**
+     * Start the version of a page in another language, as a draft that holds a copy of what is saved.
+     */
+    public function translate(Request $request, Page $page): RedirectResponse
+    {
+        ['language' => $language] = $request->validate(['language' => ['required', new LanguageTag]]);
+        $copy = $page->translation($language);
+        self::refuse($copy->languageViolations());
+        $copy->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Draft created. Its text is a copy: translate it.')]);
+
+        return redirect()->route('admin.pages.edit', $copy);
+    }
+
     public function destroy(RevisionRequest $request, Page $page): RedirectResponse
     {
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
@@ -121,7 +167,7 @@ class PageController extends Controller
     public function publish(RevisionRequest $request, Page $page, PageValidator $validator): RedirectResponse
     {
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuse($page->publicationViolations($validator));
+        self::refuse($page->publicationViolations($validator));
 
         $page->update(['published_at' => $page->published_at ?? now()]);
 
@@ -156,7 +202,7 @@ class PageController extends Controller
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
 
         $page->fill($page->at($restore) ?? abort(404));
-        $this->refuse($page->stateViolations($validator));
+        self::refuse($page->stateViolations($validator));
         $page->save(['summary' => "restored revision $restore"]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
@@ -194,7 +240,7 @@ class PageController extends Controller
     {
         $page = Page::onlyTrashed()->findOrFail($trashed);
         RevisionConflict::check('page', $request->integer('revision'), $page->revision);
-        $this->refuse($page->stateViolations($validator));
+        self::refuse($page->stateViolations($validator));
 
         $page->restore();
 
@@ -224,11 +270,11 @@ class PageController extends Controller
     /**
      * @param  list<Violation>  $violations
      */
-    private function refuse(array $violations): void
+    public static function refuse(array $violations): void
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[$violation->rule === 'path' ? 'path' : 'blocks'.$violation->path][] = $violation->message;
+                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = $violation->message;
 
                 return $errors;
             }, []));
@@ -237,22 +283,38 @@ class PageController extends Controller
 
     private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
+        $modules = app(Modules::class);
+        $main = Site::current();
+        $site = $main->in($page?->language);
+
         return Inertia::render('admin/pages/edit', [
             'page' => $page === null ? null : [
                 'id' => $page->id,
                 'title' => $page->title,
                 'path' => $page->path,
+                'seo_title' => $page->seo_title,
                 'description' => $page->description,
                 'share_image' => $page->share_image,
                 'noindex' => $page->noindex,
                 'layout' => $page->layout,
+                'language' => $site->language,
+                'versions' => $page->versions($main),
                 'blocks' => $page->blocks,
                 'published' => $page->published_at !== null,
+                'proposed' => $page->proposal()->exists(),
                 'revision' => $page->revision,
             ],
+            // What the modules keep about the page, in the Page tab. Each saves its own part.
+            'moduleParts' => $page === null ? [] : array_map(
+                fn (string $module, array $part): array => ['name' => "$module/{$part['component']}", 'props' => $part['props']($page), 'last' => $part['last']],
+                array_keys($modules->pageTabs),
+                $modules->pageTabs,
+            ),
             'history' => $page === null ? [] : Revision::history($page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of(Site::current()),
+            'frame' => $frame->of($site),
+            // For the preview of what search engines and shared links show.
+            'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),
         ]);
     }

@@ -1,0 +1,38 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "title": "May we measure your visit?",
+            "text": "With your consent the tools named here learn which pages you open and what you do on them. The site works the same if you refuse, and you can change your choice at any time.",
+            "statistics": "Statistics",
+            "statisticsText": "To understand which pages are useful.",
+            "marketing": "Advertising",
+            "marketingText": "To know which ads bring visitors, and to show you others.",
+            "refuse": "Refuse",
+            "selected": "Accept selected",
+            "accept": "Accept",
+            "saved": "Your choice is saved.",
+            "policy": {
+                "label": "Privacy policy",
+                "href": "/privacy"
+            }
+        }
+    },
+    {
+        "name": "italian",
+        "props": {},
+        "data": {
+            "title": "Possiamo misurare la tua visita?",
+            "text": "Con il tuo consenso gli strumenti indicati qui sanno quali pagine apri e che cosa fai. Se rifiuti il sito funziona allo stesso modo, e puoi cambiare la scelta quando vuoi.",
+            "statistics": "Statistiche",
+            "statisticsText": "Per capire quali pagine sono utili.",
+            "marketing": "Pubblicità",
+            "marketingText": "Per sapere quali annunci portano visitatori e per mostrartene altri.",
+            "refuse": "Rifiuta",
+            "selected": "Accetta la selezione",
+            "accept": "Accetta",
+            "saved": "La tua scelta è salvata."
+        }
+    }
+]

@@ -19,6 +19,7 @@ class PublishModules extends Command
     public function handle(Modules $modules): int
     {
         try {
+            $modules->loadAll($this->laravel);
             $changes = (new Publisher(base_path(), $modules))->publish();
             $result = ['ok' => true, 'modules' => (object) $changes, 'next' => self::NEXT];
         } catch (Throwable $exception) {

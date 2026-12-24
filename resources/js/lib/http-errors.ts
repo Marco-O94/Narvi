@@ -21,6 +21,10 @@ const known: Record<number, HttpError> = {
         title: 'Not found',
         text: 'It does not exist, or someone deleted it.',
     },
+    410: {
+        title: 'Gone for good',
+        text: 'What was at this address was removed on purpose.',
+    },
     413: {
         title: 'The file is too large',
         text: 'The server accepts less than this in one upload. An administrator can raise the limits of PHP and of the web server.',

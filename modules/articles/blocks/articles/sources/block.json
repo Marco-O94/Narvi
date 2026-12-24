@@ -1,0 +1,79 @@
+{
+    "contract": 1,
+    "type": "articles/sources",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Sources",
+    "description": "The sources of the article of this page, with a link to each, as the fields of the article name them. Put it at the end of an article that has some. It shows nothing while there are none.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "title": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Sources",
+                "description": "The heading above the list. Write it in the language of the page.",
+                "role": "heading"
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    2,
+                    3,
+                    4
+                ],
+                "default": 2,
+                "role": "level",
+                "description": "The heading level: 2 after an article whose parts have headings of level 2."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/sources",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "sources"
+            ],
+            "properties": {
+                "sources": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "title"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "url": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "host": {
+                                "type": "string",
+                                "description": "Where \"url\" leads, for people."
+                            },
+                            "address": {
+                                "type": "string",
+                                "role": "text",
+                                "description": "In place of \"url\" when it does not start with \"https://\": the page shows it and does not lead there."
+                            }
+                        }
+                    },
+                    "role": "list",
+                    "description": "In the order in which they were written."
+                }
+            }
+        }
+    }
+}

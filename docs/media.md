@@ -45,47 +45,83 @@ extension of PHP, or with Imagick for the types that GD cannot read.
   read. Then `variants` of the row is `[]`, or null for what may work another time. Otherwise it lists the `width`, `path`
   and `bytes` of each copy.
 - When the copies cannot be made the upload still succeeds, the reason goes to the log, and the site shows the original.
+- The image at the top of a page, the first one inside its first block, is loaded at once and before the others, and the head of the page asks for it, so that it does not wait for JavaScript. It does not count in a closed tab, or
+  after about ten lines of text: the server does not know the height of what comes before, so an image under a tall map or video may still count. Every other image is loaded
+  when it is about to be seen. The browser chooses the copy of that first image by the width of the window and not by its place on the page:
+  one that is small there may be a larger file than it needs, and one that is cropped a lot at the sides may look less sharp.
 - Pages and blocks hold only the address of the original. See [Showing an image](blocks.md#showing-an-image).
 
 The size in the header is checked before anything is decoded: over 8192 pixels on a side the image is refused. They are made
-once the upload is answered, by the same PHP process, so no queue worker is needed: about 0.3 seconds for a photo of 12 megapixels and 0.6 for the largest image on a
-recent laptop, up to 4 with Imagick. Until then a page shows the original. With PHP-FPM, FrankenPHP and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
+once the upload is answered, by the same PHP process, so no queue worker is needed: about 0.4 seconds for a photo of 12 megapixels and 1 for the largest image on a
+recent laptop, up to 5 with Imagick. Until then a page shows the original. With PHP-FPM, FrankenPHP and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
 and nothing else changes. A process killed in the middle leaves the image without copies: `narvi:media:variants` makes them.
 For a large image GD may raise `memory_limit` for that process, up to about 420 MB. If the server does not allow it, the
 image gets no copies.
 
 ```sh
-php artisan narvi:media:variants         # the images that have no copies, or that miss a file
+php artisan narvi:media:variants         # the images that have no copies, or that miss one
 php artisan narvi:media:variants --json  # the same, for an agent
 ```
 
-Run it as the user of the web server: after an update from a version without them, after enabling GD or Imagick, and after restoring a
-backup without them. It can run again at any time, changes only what is missing, and never deletes a copy that was there. The JSON is
+Run it as the user of the web server: after an update from a version without them, or without the one for shared links, after enabling GD or Imagick, and after restoring a
+backup without them. It also makes the missing copies of the [icon of the site](site.md#site-icon), which it does not count. It can run again at any time, changes only what is missing, and never deletes a copy that was there. The JSON is
 `{ "ok", "generated", "unchanged", "failed" }`, with the `src` and the `error` of each failure. It exits with 1 when there is
 one, and those images are shown as uploaded, or with the copies they still have.
+
+### Image for shared links
+
+Each upload also gets one JPEG, `<file>-share.jpg`, 1200 pixels wide at most, not cropped, without metadata but [how it was made](#how-an-image-was-made), and on white where the image is transparent. Social networks and chats get this one when the image is a
+[share image](site.md#search-engines-and-shared-links), because the original may be too heavy or of a type that they do not show. It is made with the smaller copies, by the same code and under the same rules, so an animation has none and is
+shared as uploaded. The column `share` holds its `path`, `width`, `height` and `bytes`: `[]` means that there will be none, null that nobody has tried.
 
 ## Finding an image
 
 The Media page and the picker of the builder show 50 images at a time, newest first, and search the name of the file
-and the alternative text. Describe an image to find it later.
+and the alternative text. Describe an image to find it later. The Media page also shows only the images without an alternative
+text, or only those made with AI, all of it or a part, with how many there are.
 
 ## Alternative text
 
 `alt` is the default alternative text of an image, 1000 characters at most. The picker of the builder copies it to
 the block when the block has none. Changing it later does not change the pages.
 
+## Credit
+
+Who made an image, when, and how others may use it. All of it is optional and written on the Media page:
+
+| Field         | Meaning                                                                    |
+| ------------- | -------------------------------------------------------------------------- |
+| `creator`     | The person who made it, such as the photographer                           |
+| `credit`      | Another name to show, such as an agency                                    |
+| `taken_on`    | The day it was made. Shown only next to a name                             |
+| `license_url` | The page that says how others may use the image. It starts with `https://` |
+
+`core/image` and `core/gallery` show it under the image when `showCredit` is on: "Anna Rossi / Studio Oak, 1 June 2025", with the day in the language of the site (as `2025-06-01` in the few that PHP Carbon does not have) and a link to the license. The same line is an `ImageObject` in the markup, as
+[Google reads it](https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata), with the address of the original. A page does not store the credit, so a change in the library changes every page. Visitors get the credit, also in the source of the page, only when a block with `showCredit` on uses the image. An image without
+`creator` and `credit` prints nothing, and neither does one of another site.
+
+## How an image was made
+
+`digital_source_type` says it with a word of the [IPTC](https://cv.iptc.org/newscodes/digitalsourcetype/): `trainedAlgorithmicMedia` for an image made with AI, `compositeWithTrainedAlgorithmicMedia` for one made in part with it, `digitalCapture` for a photo, `digitalCreation` for a drawing.
+An upload takes it from the file, where most AI tools write it (in XMP or in a C2PA manifest). A file that says nothing, or two different things, leaves it empty: **Narvi never guesses**, and a person chooses it on the Media page under **How it was made**. C2PA signatures are not checked.
+
+The [image for shared links](#image-for-shared-links) carries the word in its XMP, because the sales channels get that copy and [Google asks for it](https://support.google.com/merchants/answer/14743464). A change writes it there at once. The smaller copies and the original do not get it: the original stays as it was uploaded.
+
 ## Deleting
 
-An image is not deleted while a stored page, drafts and the [trash](pages.md#the-trash) included, the header, footer or share image of the site, or the tree or an example of a block uses its file. The answer
+An image is not deleted while a stored page, drafts and the [trash](pages.md#the-trash) included, the header, footer, share image or icon of the site, or the tree or an example of a block uses its file. The answer
 names each of them. Deleting is final, and
-removes the smaller copies too.
+removes the smaller copies, the one for shared links and those of the [icon](site.md#site-icon) too.
 
 ## Agents
 
-The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), and searches them. An agent cannot upload one.
+The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), and searches them. An agent cannot upload, describe or credit one.
 
 ## Not built yet
 
-- Smaller copies in the previews of the builder, which load the original files.
-- Removing the metadata of the original.
+- Smaller copies and credits in the previews of the builder, which load the original files.
+- Removing the metadata of the original, or reading the credit from it.
+- Credits in other blocks than `core/image` and `core/gallery`, such as `core/hero-with-image`.
+- Cropping the image for shared links: that needs a person or a focal point.
 - Files other than images, and folders.
+- Showing visitors that an image was made with AI.

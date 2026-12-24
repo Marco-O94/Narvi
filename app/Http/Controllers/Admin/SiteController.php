@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RevisionRequest;
 use App\Http\Requests\Admin\SitePartRequest;
 use App\Http\Requests\Admin\SiteRequest;
+use App\Installation\Checks;
 use App\Listing;
 use App\Models\Redirect;
 use App\Models\Revision;
@@ -22,20 +23,28 @@ use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
+use stdClass;
 
 class SiteController extends Controller
 {
     public function edit(Request $request): Response
     {
+        $site = Site::current();
+
         return Inertia::render('admin/site', [
-            'site' => array_diff_key(get_object_vars(Site::current()), array_flip(Site::BLOCKS)),
-            'redirects' => Listing::page($request, Redirect::query()->whereHas('page')->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
+            'site' => [
+                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'modules'])),
+                // Whether each has a header and a footer of its own.
+                'languages' => (object) array_map(fn (stdClass $own): array => ['header' => isset($own->header), 'footer' => isset($own->footer)], (array) $site->languages),
+            ],
+            'redirects' => Listing::page($request, Redirect::shown()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,
-                'page' => $redirect->page->only(['id', 'path', 'title']),
-                'published' => $redirect->page->published_at !== null,
+                'page' => $redirect->page?->only(['id', 'path', 'title']),
+                'published' => $redirect->page?->published_at !== null,
             ], 'redirects_'),
             'history' => Revision::history(null),
+            'rendering' => Checks::renderingProblem(),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
         ]);
@@ -58,12 +67,14 @@ class SiteController extends Controller
      *
      * @param  'header'|'footer'  $part
      */
-    public function editPart(string $part, BlockRegistry $registry, SiteFrame $frame): Response
+    public function editPart(Request $request, string $part, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        $site = Site::current();
+        $language = $this->languageOfPart($request);
+        // A language without its own starts from what its pages show now.
+        $site = Site::current()->in($language);
 
         return Inertia::render('admin/site-part', [
-            'part' => ['name' => $part, 'blocks' => $site->{$part}, 'revision' => $site->revision],
+            'part' => ['name' => $part, 'language' => $language, 'blocks' => $site->{$part}, 'revision' => $site->revision],
             'history' => Revision::history(null),
             'catalogue' => $registry->catalogue(),
             'frame' => $frame->of($site),
@@ -75,11 +86,27 @@ class SiteController extends Controller
         $site = Site::current();
         RevisionConflict::check('site', $request->integer('revision'), $site->revision);
 
+        $language = $this->languageOfPart($request);
+        $blocks = $request->blocks($part);
+
         // The builder stays open, as the screen of the settings does.
-        Inertia::flash('revision', $site->save([$part => $request->blocks($part)]));
+        Inertia::flash('revision', $site->save($language === null
+            ? [$part => $blocks]
+            : ['languages' => $site->withLanguages((object) [$language => (object) [$part => $blocks]])]));
         Inertia::flash('toast', ['type' => 'success', 'message' => $part === 'header' ? __('Header saved. Visitors see it now.') : __('Footer saved. Visitors see it now.')]);
 
-        return redirect()->route('admin.site.part.edit', $part);
+        return redirect()->route('admin.site.part.edit', ['part' => $part, ...$language === null ? [] : ['language' => $language]]);
+    }
+
+    /**
+     * One of the other languages of the site, whose header or footer the address names. Null for those of the site.
+     */
+    private function languageOfPart(Request $request): ?string
+    {
+        $language = $request->query('language');
+        abort_unless($language === null || (is_string($language) && property_exists(Site::current()->languages, $language)), 404);
+
+        return $language;
     }
 
     /**
@@ -134,9 +161,9 @@ class SiteController extends Controller
 
     public function storeRedirect(Request $request): RedirectResponse
     {
-        ['path' => $path, 'target' => $target] = $request->validate(Redirect::rules(), Redirect::messages());
+        $redirect = $request->validate(Redirect::rules(), Redirect::messages());
 
-        Redirect::add($path, $target);
+        Redirect::add($redirect['path'], $redirect['target'] ?? null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Redirect added.')]);
 
@@ -149,7 +176,7 @@ class SiteController extends Controller
     public function destroyRedirect(Redirect $redirect): RedirectResponse
     {
         // The one of a page in the trash is not shown, and comes back with the page.
-        abort_unless($redirect->page()->exists(), 404);
+        abort_unless(Redirect::shown()->whereKey($redirect->id)->exists(), 404);
 
         $redirect->delete();
 

@@ -126,6 +126,8 @@ export function EditTab({
                 {type && (
                     <p className="text-xs/4.5 text-pretty text-muted-foreground">
                         {firstSentence(type.description)}
+                        {type.data &&
+                            ' What it shows is not stored in the page: it comes from the site each time somebody opens it.'}
                     </p>
                 )}
             </div>
@@ -166,8 +168,9 @@ export function EditTab({
                     ))}
                 {!type && (
                     <p className="text-sm/6 text-muted-foreground">
-                        This block is not installed. Install it, or delete it
-                        from the {root}.
+                        This block is not installed, or its module is off.
+                        Install it or turn the module on, or delete it from the{' '}
+                        {root}.
                     </p>
                 )}
                 {type && names.length === 0 && !isHolder && (

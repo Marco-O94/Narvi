@@ -2,6 +2,7 @@
 
 namespace Narvi\Core\Blocks;
 
+use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Psr\Log\LoggerInterface;
 use stdClass;
@@ -37,7 +38,7 @@ final readonly class BlockRegistry
      * An invalid block is logged and left out, so it cannot take down the pages that do not use it.
      *
      * @param  string|null  $installed  a second directory, of the blocks installed at runtime
-     * @param  array<string, list<string>>  $modules  the directories of the composites of each module, by its namespace
+     * @param  array<string, list<string>|null>  $modules  the directories of the composites of each module, by its namespace. Null leaves out all its blocks
      */
     public static function fromDirectory(string $directory, LoggerInterface $log, ?string $installed = null, array $modules = []): self
     {
@@ -77,7 +78,7 @@ final readonly class BlockRegistry
      * The files are read each time and only their content decides, so nothing has to clear this cache: not a deploy, not
      * the Installer, and no worker can be left with an old copy.
      *
-     * @param  array<string, list<string>>  $modules
+     * @param  array<string, list<string>|null>  $modules
      */
     public static function cached(Repository $cache, string $directory, LoggerInterface $log, ?string $installed = null, array $modules = []): self
     {
@@ -119,7 +120,7 @@ final readonly class BlockRegistry
     /**
      * Changes with any file that fromDirectory() depends on, the schemas and the code that checks the blocks included.
      *
-     * @param  array<string, list<string>>  $modules
+     * @param  array<string, list<string>|null>  $modules
      */
     private static function fingerprint(string $directory, ?string $installed, array $modules): string
     {
@@ -150,14 +151,17 @@ final readonly class BlockRegistry
     }
 
     /**
-     * @param  array<string, list<string>>  $modules
+     * @param  array<string, list<string>|null>  $modules
      * @return array{list<string>, list<string>, list<string>} the directories of the shipped blocks, of those of the modules and of the installed ones
      */
     private static function directories(string $directory, ?string $installed, array $modules): array
     {
         return [
-            glob($directory.'/*/*', GLOB_ONLYDIR) ?: [],
-            array_merge([], ...array_values($modules)),
+            array_values(array_filter(
+                glob($directory.'/*/*', GLOB_ONLYDIR) ?: [],
+                fn (string $block): bool => ! array_key_exists($namespace = basename(dirname($block)), $modules) || $modules[$namespace] !== null,
+            )),
+            array_merge([], ...array_values(array_filter($modules))),
             $installed === null ? [] : (glob($installed.'/*/*', GLOB_ONLYDIR) ?: []),
         ];
     }
@@ -178,6 +182,7 @@ final readonly class BlockRegistry
             'props' => $block->props,
             'children' => $block->children,
             'tree' => $block->tree,
+            ...$block->data === null ? [] : ['data' => $block->data->source],
         ], array_values($this->blocks));
     }
 
@@ -218,7 +223,7 @@ final readonly class BlockRegistry
         $block = $this->blocks[$node->type] ?? null;
         // A draft may keep a block that is not installed, so what is inside that one is counted too.
         $violations = $block === null
-            ? [new Violation($file, $path.'/type', 'reference', 'No block of this type is installed.', $node->type)]
+            ? [new Violation($file, $path.'/type', 'reference', 'No block of this type is installed, or its module is off.', $node->type)]
             : $this->schemas->check($node->props, $block->props, $file, $path.'/props');
 
         // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
@@ -312,11 +317,16 @@ final readonly class BlockRegistry
     /**
      * Replace every composite under an instance by its tree, leaving primitives only.
      *
-     * Call it only on instances that passed check().
+     * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
+     * a block without an answer.
      */
     public function expand(stdClass $node): stdClass
     {
-        $block = $this->blocks[$node->type];
+        $block = $this->blocks[$node->type] ?? null;
+
+        if ($block === null) {
+            return (object) ['type' => $node->type, 'props' => new stdClass, 'children' => [], 'data' => null];
+        }
 
         if ($block->tree !== null) {
             return $this->expand($this->tree($block, $node->props));
@@ -327,6 +337,44 @@ final readonly class BlockRegistry
             'props' => $node->props,
             'children' => array_map($this->expand(...), $node->children),
         ];
+    }
+
+    /**
+     * Put the answer of its source next to the props of each block that has one. Null leaves out what the block shows and keeps
+     * its place, which the block around it may count on.
+     *
+     * @param  stdClass  $node  from expand(). It is changed
+     * @param  Closure(BlockDefinition, stdClass): ?stdClass  $answer
+     */
+    public function answer(stdClass $node, Closure $answer): stdClass
+    {
+        $block = $this->blocks[$node->type] ?? null;
+
+        if ($block?->data !== null && ($node->data = $answer($block, $node->props)) === null) {
+            [$node->props, $node->children] = [new stdClass, []];
+        }
+
+        foreach ($node->children as $child) {
+            $this->answer($child, $answer);
+        }
+
+        return $node;
+    }
+
+    /**
+     * An instance as expand() gives it, with an example of what each source answers.
+     *
+     * @param  stdClass|null  $data  the one for the instance itself. By default that of the first fixture, as for the blocks inside
+     */
+    public function example(stdClass $node, ?stdClass $data = null): stdClass
+    {
+        $example = $this->answer($this->expand($node), fn (BlockDefinition $block): stdClass => $block->fixtures[0]->data);
+
+        if ($data !== null) {
+            $example->data = $data;
+        }
+
+        return $example;
     }
 
     /**

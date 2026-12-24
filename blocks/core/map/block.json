@@ -17,12 +17,14 @@
         "properties": {
             "title": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 150,
                 "description": "What the map shows, such as \"Our workshop in Bologna\", in the language of the page. It is visible, and names the map for screen readers."
             },
             "address": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 200,
                 "description": "The address as people write it, on one line. It is always visible, so it must be enough without the map."

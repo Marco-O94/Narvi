@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Installation\Checks;
 use App\Mcp\Administration;
 use App\Mcp\Tools\AddRedirect;
+use App\Mcp\Tools\AddRedirects;
 use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
 use App\Mcp\Tools\GetBlock;
@@ -15,12 +16,15 @@ use App\Mcp\Tools\GetUpdates;
 use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\ListDeletedPages;
+use App\Mcp\Tools\ListIntegrations;
 use App\Mcp\Tools\ListMedia;
+use App\Mcp\Tools\ListModules;
 use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\ListRedirects;
 use App\Mcp\Tools\ListSiteRevisions;
 use App\Mcp\Tools\NarviTool;
+use App\Mcp\Tools\ProposeIntegration;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\PurgeDeletedPage;
 use App\Mcp\Tools\RemoveBlock;
@@ -85,6 +89,8 @@ use Throwable;
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
 
+    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. Each language can have its own header and footer.
+
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
     The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
@@ -93,7 +99,11 @@ use Throwable;
 
     For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media.
 
-    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once.
+    Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
+
+    To change a page, read it with get_page, edit its blocks, keep their ids, and send the whole list back to save_page with the id and the revision of the page. A change to a published page is public at once. With "propose": true it is not: it waits next to the page, and a person compares the two and accepts or refuses it in the admin panel. Do so when the user wants to see a change first.
+
+    When person_publishes in get_site is true, a person publishes on this site: a call that would change what visitors see is refused with the rule "person". Save drafts, propose changes of public pages, and tell the user what is left for them to do in the admin panel.
 
     People and other agents work on the same site. get_page, list_pages, get_site and get_theme give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
 
@@ -107,14 +117,18 @@ use Throwable;
 
     get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
 
+    list_modules says which optional functions come with the site and which are on. When the user asks for something that a module does and it is off, say so: an administrator turns it on in the admin panel, under Marketplace. You cannot.
+
     A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
     The rule "forbidden" means that the access token does not allow the tool: do not try again, tell the user which scope is missing.
     MARKDOWN)]
 class NarviServer extends Server
 {
-    /** All the tools in one answer: with the 15 of the package, a client that does not ask for the next page misses some. */
-    public int $defaultPaginationLength = 50;
+    /** All the tools in one answer, those of every module included: with the 15 of the package, a client that does not ask for the next page misses some. */
+    public int $defaultPaginationLength = 100;
+
+    public int $maxPaginationLength = 100;
 
     protected array $tools = [
         ListBlocks::class,
@@ -141,8 +155,10 @@ class NarviServer extends Server
         RestoreSiteRevision::class,
         ListRedirects::class,
         AddRedirect::class,
+        AddRedirects::class,
         DeleteRedirect::class,
         GetUpdates::class,
+        ListModules::class,
     ];
 
     private string $rawMessage = '';
@@ -153,8 +169,13 @@ class NarviServer extends Server
     {
         parent::__construct($transport);
 
+        $modules = app(Modules::class);
         // Last, so that a tool of a module cannot take the name of one above. The checks below apply to all alike.
-        $this->tools = [...$this->tools, ...array_merge([], ...array_values(app(Modules::class)->tools))];
+        $this->tools = [
+            ...$this->tools,
+            ...$modules->integrations === [] ? [] : [ListIntegrations::class, ProposeIntegration::class],
+            ...array_merge([], ...array_values($modules->tools)),
+        ];
     }
 
     /**
@@ -179,7 +200,7 @@ class NarviServer extends Server
         })->all());
     }
 
-    private static function writes(Tool $tool): bool
+    public static function writes(Tool $tool): bool
     {
         return ($tool->annotations()['readOnlyHint'] ?? false) !== true;
     }
@@ -214,6 +235,8 @@ class NarviServer extends Server
                 if (str_ends_with($part, "\n")) {
                     $message = $this->received;
                     $this->received = '';
+                    // Each message is a request of its own: what the code keeps with one, such as the connected services, is old in the next.
+                    app()->instance('request', request()->duplicate(attributes: []));
                     $this->handle($message);
                 }
             });
@@ -238,7 +261,7 @@ class NarviServer extends Server
     {
         $arguments = json_decode($this->rawMessage)->params->arguments ?? null;
 
-        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer'] as $name) {
+        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'languages', 'settings'] as $name) {
             if (isset($arguments->{$name})) {
                 $request->params['arguments'][$name] = $arguments->{$name};
             }
@@ -431,9 +454,10 @@ class NarviServer extends Server
             'id' => $result['page']['id'] ?? $arguments['id'] ?? null,
             'path' => $result['page']['path'] ?? $arguments['path'] ?? null,
             'type' => $arguments['type'] ?? $arguments['block']->type ?? null,
+            'integration' => $arguments['integration'] ?? null,
             // Only the names that exist: a refused call can hold any other.
             'settings' => match (true) {
-                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS], array_keys((array) $arguments))),
+                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS, 'languages'], array_keys((array) $arguments))),
                 $tool instanceof SaveTheme => 'theme',
                 default => null,
             },

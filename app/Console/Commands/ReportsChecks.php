@@ -23,7 +23,7 @@ trait ReportsChecks
         }
 
         foreach ($checks as $check) {
-            $color = ['ok' => 'green', 'failed' => 'red', 'skipped' => 'yellow'][$check->status];
+            $color = ['ok' => 'green', 'warning' => 'yellow', 'failed' => 'red', 'skipped' => 'yellow'][$check->status];
 
             $this->line("<fg=$color>".str_pad($check->status, 7)."</> $check->name: ".OutputFormatter::escape($check->message));
 

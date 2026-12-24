@@ -1,0 +1,46 @@
+[
+    {
+        "id": "articles",
+        "type": "core/section",
+        "version": 1,
+        "props": { "width": "narrow", "padding": "lg" },
+        "children": [
+            {
+                "id": "articles-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Articles", "level": 1 },
+                "children": []
+            },
+            {
+                "id": "articles-lead",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Say what you write about, and for whom.",
+                    "size": "lg",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "articles-list",
+                "type": "articles/list",
+                "version": 1,
+                "props": { "count": 10, "paging": true, "level": 2 },
+                "children": []
+            },
+            {
+                "id": "articles-feed",
+                "type": "core/styled-text",
+                "version": 1,
+                "props": {
+                    "text": "Follow the new articles with RSS",
+                    "size": "sm",
+                    "href": "/articles/feed.xml"
+                },
+                "children": []
+            }
+        ]
+    }
+]

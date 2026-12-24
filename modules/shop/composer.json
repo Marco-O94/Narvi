@@ -1,0 +1,42 @@
+{
+    "name": "narvi/shop",
+    "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, a file of them for each sales channel, and a cart, a checkout, payments with Stripe and PayPal, and orders.",
+    "version": "0.1.4",
+    "license": "FSL-1.1-MIT",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Narvi\\Shop\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "narvi": {
+                "shop": {
+                    "provider": "Narvi\\Shop\\ShopServiceProvider",
+                    "title": "Shop",
+                    "icon": "shopping-bag",
+                    "position": 2,
+                    "description": "Your products described once and shown on the site, with their variants, stock and prices, and listed for Google, Meta, ChatGPT and TikTok. Visitors buy with Stripe or PayPal once you have set who sells, the delivery, the VAT and the legal pages.",
+                    "adds": [
+                        "The products, with their variants, pictures, stock and the data that sales channels ask for, in each language of the site",
+                        "The prices, with their history, reductions with dates, and the lowest price of the last 30 days",
+                        "A page for each product and for each category, with what search engines ask for",
+                        "Two blocks: a list of products, and one product",
+                        "The categories of the products",
+                        "A file of the products for each sales channel, made every hour, with what each channel gets",
+                        "A check of what a channel would refuse, before it says so itself",
+                        "Tools with which an AI agent reads and describes the products, changes prices up to a limit that you choose, checks the sales channels, and asks for changes there",
+                        "A cart and a checkout, with delivery by country, pickup, VAT by country and discount codes",
+                        "Payments on the pages of Stripe and PayPal, and orders with refunds, in the panel",
+                        "The mails to who bought and to the shop, an account without a password for who wants one, and the withdrawal from the contract",
+                        "Tools with which an AI agent reads the orders without the buyer, and marks one as sent"
+                    ],
+                    "on": false
+                }
+            }
+        }
+    }
+}

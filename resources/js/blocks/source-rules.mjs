@@ -24,8 +24,18 @@ const modules = [
     ],
     [/^@\/lib\/utils$/, /^cn$/, 'cn'],
     [/^@\/lib\/block-form$/, /^BlockForm$/, 'BlockForm'],
-    [/^@\/lib\/block-image$/, /^BlockImage$/, 'BlockImage'],
+    [
+        /^@\/lib\/block-image$/,
+        /^(BlockImage|ImageCredit)$/,
+        'BlockImage and ImageCredit',
+    ],
     [/^@\/lib\/block-text$/, /^BlockText$/, 'BlockText'],
+    [
+        /^@\/lib\/consent$/,
+        /^Consent(Banner|Button)$/,
+        'ConsentBanner and ConsentButton',
+    ],
+    [/^@\/lib\/measure$/, /^measure$/, 'measure'],
     [/^@\/lib\/own$/, /^own$/, 'own'],
     [/^@\/lib\/safe-url$/, /^safeUrl$/, 'safeUrl'],
     [/^@\/lib\/use-now$/, /^useNow$/, 'useNow'],
@@ -560,8 +570,9 @@ function check(path, program) {
                 );
             } else if (
                 addresses.test(name) &&
-                // An image never runs code, whatever its address.
-                imported !== 'BlockImage'
+                // An image never runs code, whatever its address, and its credit only looks it up.
+                imported !== 'BlockImage' &&
+                imported !== 'ImageCredit'
             ) {
                 address(at, value, frame);
             }
@@ -637,7 +648,7 @@ function check(path, program) {
             refuse(
                 node,
                 'import',
-                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
             );
 
             return;

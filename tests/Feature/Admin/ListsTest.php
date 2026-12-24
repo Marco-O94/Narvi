@@ -103,7 +103,7 @@ class ListsTest extends TestCase
 
         $this->assertCount(62, array_unique($seen));
 
-        $this->get('/settings/users?search=ADA@&tokens_search=ada')->assertInertia(fn (Assert $page) => $page
+        $this->get('/settings/users?search=ADA@EXAMPLE.COM&tokens_search=ada@example.com')->assertInertia(fn (Assert $page) => $page
             ->where('users.total', 1)
             ->where('tokens.total', 1)
             ->where('tokens.data.0.id', $token->id)
@@ -150,7 +150,8 @@ class ListsTest extends TestCase
         User::factory()->count(10)->create()->each(fn (User $user) => $user->createToken('Agent'));
 
         $this->assertSame($before, array_map($count, $addresses));
-        $this->assertLessThanOrEqual(8, $before[0]);
+        // Three of them count what waits, for the menu: pages, accounts and messages.
+        $this->assertLessThanOrEqual(12, $before[0]);
     }
 
     private function pages(int $count): void

@@ -1,0 +1,133 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "authors": [
+                {
+                    "level": 2,
+                    "name": "Anna Rossi",
+                    "role": "Head gardener",
+                    "about": "She has looked after the same rose garden for twenty years.\n\nShe writes about what grew, and about what did not.",
+                    "lists": [
+                        {
+                            "title": "Qualifications",
+                            "items": [
+                                {
+                                    "text": "Degree in agronomy, University of Pisa"
+                                }
+                            ]
+                        },
+                        {
+                            "title": "Subjects",
+                            "items": [
+                                {
+                                    "text": "Roses"
+                                },
+                                {
+                                    "text": "Pruning"
+                                }
+                            ]
+                        },
+                        {
+                            "title": "Elsewhere",
+                            "items": [
+                                {
+                                    "text": "example.com/anna",
+                                    "href": "https://example.com/anna"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "name": "with-picture-and-page",
+        "props": {
+            "level": 3
+        },
+        "data": {
+            "authors": [
+                {
+                    "level": 3,
+                    "name": "Anna Rossi",
+                    "href": "/team/anna",
+                    "picture": "/images/anna.jpg",
+                    "lists": []
+                }
+            ]
+        }
+    },
+    {
+        "name": "a-team",
+        "props": {
+            "level": 1,
+            "qualificationsLabel": "Titoli",
+            "subjectsLabel": "Argomenti",
+            "profilesLabel": "Altrove"
+        },
+        "data": {
+            "authors": [
+                {
+                    "level": 1,
+                    "name": "Anna Rossi",
+                    "role": "Head gardener",
+                    "about": "She has looked after the same rose garden for twenty years.\n\nShe writes about what grew, and about what did not.",
+                    "lists": [
+                        {
+                            "title": "Qualifications",
+                            "items": [
+                                {
+                                    "text": "Degree in agronomy, University of Pisa"
+                                }
+                            ]
+                        },
+                        {
+                            "title": "Subjects",
+                            "items": [
+                                {
+                                    "text": "Roses"
+                                },
+                                {
+                                    "text": "Pruning"
+                                }
+                            ]
+                        },
+                        {
+                            "title": "Elsewhere",
+                            "items": [
+                                {
+                                    "text": "example.com/anna",
+                                    "href": "https://example.com/anna"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "level": 1,
+                    "name": "Berta Neri",
+                    "role": "Agronomist",
+                    "lists": []
+                }
+            ]
+        }
+    },
+    {
+        "name": "level-four",
+        "props": {
+            "level": 4
+        },
+        "data": {
+            "authors": [
+                {
+                    "level": 4,
+                    "name": "The garden club",
+                    "lists": []
+                }
+            ]
+        }
+    }
+]

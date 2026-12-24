@@ -64,7 +64,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `description` is what an agent reads to choose the block. 10 to 500 characters.
 - `props` describes the block's props in a subset of JSON Schema, defined by `schemas/props.json`:
     - allowed keywords: `type`, `title`, `description`, `default`, `const`, `enum`, the numeric and
-      string limits, `pattern`, `format`, `items`, `minItems`, `maxItems`, `uniqueItems`,
+      string limits, `pattern`, `format`, `role`, `items`, `minItems`, `maxItems`, `uniqueItems`,
       `properties`, `required`, `additionalProperties`;
     - not allowed: `$ref`, `$id`, `$defs`, `allOf`/`anyOf`/`oneOf`/`not`, `patternProperties`,
       and any other keyword;
@@ -74,6 +74,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
       and `uuid`;
     - `"format": "inline"` marks a string whose sentences may hold bold, italic and links, written as in [Text with bold, italic and links](#text-with-bold-italic-and-links).
       It checks the addresses of the links;
+    - `"role": "heading"` and the like say what the prop is where nobody runs the component: see [The role of a prop](#the-role-of-a-prop);
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
     - every top-level prop needs a `description`, and prop names are camelCase;
@@ -81,7 +82,52 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
+- `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
+
+## The role of a prop
+
+A page is also there [as Markdown](site.md#pages-as-markdown), and PHP writes it without the component. `role`, next to `type`, says what the prop is there:
+
+| Role      | Type                         | In the Markdown                                                                                                                                                                                                    |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `heading` | string, or a list of strings | A title, of the level in the prop with the role `level`. When the object has such a prop and it is left out, an ordinary text. Without such a prop, level 3. A list holds the titles of the child blocks, one each |
+| `level`   | integer                      | Nothing by itself                                                                                                                                                                                                  |
+| `text`    | string, integer or number    | A paragraph                                                                                                                                                                                                        |
+| `quote`   | string                       | A quotation                                                                                                                                                                                                        |
+| `list`    | array of texts or of objects | One point for each item                                                                                                                                                                                            |
+| `link`    | string, an address           | The link of the `label` of the same object, or of its `heading`. With neither, the address itself                                                                                                                  |
+| `label`   | string                       | The words of the link                                                                                                                                                                                              |
+| `image`   | string, an address           | An image                                                                                                                                                                                                           |
+| `alt`     | string                       | The words of the image. When they are empty the image is a decoration, and is left out                                                                                                                             |
+| `none`    | any                          | Nothing, such as the name of a button                                                                                                                                                                              |
+
+```json
+"links": {
+    "type": "array",
+    "role": "list",
+    "maxItems": 12,
+    "description": "The links, most important first.",
+    "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "href"],
+        "properties": {
+            "label": { "type": "string", "role": "label" },
+            "href": { "type": "string", "role": "link" }
+        }
+    }
+}
+```
+
+- It is optional. **As soon as one prop of a block has a role, the props without one are left out.** An object, or an array of objects, needs none: those of its props count.
+- A block where no prop has one gives the texts that its schema describes, in their order: every string but style choices, addresses and defaults that the page does not hold, and the images. That has no titles and no links, so give the roles.
+- `level`, `link`, `label`, `image` and `alt` are once in an object. `level` needs a `heading` next to it, `alt` an `image` and `label` a `link`. The items of a list have no role of their own, and a list with the role `heading` is a prop of the block itself. `narvi:verify` refuses the rest with the rule `role`.
+- A text keeps its markers when its `format` is `inline`. In any other a star is a star.
+- The roles in `data.schema` say it for the [answer of a source](#blocks-with-live-data). The props of such a block are the question, and are written only when they have a role.
+- A composite needs none: it is written as the blocks it is made of.
+- An integer prop named `level` of a block that writes a title is the level of that title, with or without a role: the checks of a page read it.
+- The children come after the props.
 
 ## fixtures.json
 
@@ -91,10 +137,58 @@ At least one example. Each is validated against `props`, so a fixture is also a 
 [{ "name": "default", "props": { "text": "Hello", "level": 1 } }]
 ```
 
+A fixture of a block with a source also has `data`: see [Blocks with live data](#blocks-with-live-data).
+
 A fixture may have `children`: full block instances, each of a type the block accepts.
 
 The first fixture is the cover of the block in the catalogue of the panel. Put the example that shows the block best there, with
 text that a real page could have, and the smallest and the longest ones after it.
+
+## Blocks with live data
+
+A primitive can show what a [module](modules.md) knows when the page is opened, such as the newest products of a category. Its `block.json` names
+the function that answers and describes the answer:
+
+```json
+"data": {
+    "source": "shop/products",
+    "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["products"],
+        "properties": {
+            "products": {
+                "type": "array",
+                "maxItems": 12,
+                "description": "The products, newest first.",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "image"],
+                    "properties": {
+                        "name": { "type": "string" },
+                        "image": { "type": "string", "format": "image" }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+- **The page stores the props, which are the question, and never the answer.** On each view the server asks the source, and the component gets the answer as the prop
+  `data`, with the types of `schema`. No prop of the block can have that name.
+- `source` is `<module>/<name>`, which the module adds with [`source()`](modules.md#sourcemodule-name-answer). `schema` is in the subset of `props`, and its `type` is `object`.
+- Each fixture needs `data`: what the source could answer to its props. Give one with an empty list too. The catalogue and `narvi:verify` show the block with it, and never ask the source.
+- When the source fails, is not registered or answers something else, visitors get the page without the block, and without a section that holds nothing else, and the log says why, at most once an hour. While the module of the source is off the log says nothing.
+  An empty list is an answer: the component decides what to show. A source that answers `null` has nothing to show there: the same happens, and nothing is logged.
+- A list in parts answers the number of the part as `page`, and takes it from `?page=2`. Search engines then get that address as the canonical one of the page. One such list for each page.
+- An image of the answer with `"format": "image"` is shown with [`BlockImage`](#showing-an-image), which knows its smaller copies.
+- The builder asks the source as the page does, for who edits it, with the props as they are stored: where one is not valid yet, it says that visitors do not see the block. `list_blocks` names the source and `get_block` gives `data` in full.
+- A composite cannot have `data`. It can hold a primitive that has it and bind its props, so a new look around live data needs no code, and no new
+  way in for code: only the primitive and the module decide what is asked.
+
+The block in `tests/fixtures/modules/demo/` is a whole example.
 
 ## Composite blocks
 
@@ -359,6 +453,7 @@ Checks that only read files run first, on every block. The source rules parse `i
 | `cycle`            | A composite contains itself, directly or through other composites.                                                                                      |
 | the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`. |
 | `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                    |
+| `source`           | No installed module answers the `data.source` of a block.                                                                                               |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -415,6 +510,21 @@ export default function Heading({ text, level = 2 }: Props) {
   HTML: draw something without the time then.
 - **Movement is only a CSS transition**, which is off for people who ask for less motion.
 
+## One interface for people and agents
+
+An agent that visits a site for somebody reads the HTML, the accessibility tree and screenshots. What helps it helps people too, so there is one interface for everybody. For a
+block with states, such as a search, filters, a large menu or a cart:
+
+- **Each state that matters has an address.** A search, a filter or a page of a list is in the URL, so it can be opened, sent and found again.
+- **Each result is said in the text**, in a `role="status"` region: "12 products", "Added to the cart". A colour, an icon or a movement alone says nothing to who does not see it.
+- **Nothing appears only on hover.** What a pointer shows, the keyboard and a press show too.
+- **What leads somewhere is a link and what does something is a button**, each with a name in words. A field has a visible label.
+- **The page does not move under who reads it**: leave the room for what comes later.
+
+`resources/js/starter-site.test.ts` proves it on the starter site in Chrome, in CI: it finds the contact page from the menu and sends the form by role and name only, with JavaScript and without, uses the link to the
+content, and runs axe on whole pages. Without `NARVI_BROWSER_URL` it is skipped. To run it, publish the pages of `narvi:starter`, turn on [server-side rendering](install.md#server-side-rendering), then
+`NARVI_BROWSER_URL=http://127.0.0.1:8000 npx vp test run resources/js/starter-site.test.ts`. It sends messages, so never use the address of a real site. The form takes five a minute: a second run needs a minute of pause.
+
 ## Source rules
 
 `resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
@@ -422,7 +532,7 @@ component may use, and refuses the rest:
 
 | Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                                             |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                        |
 | `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
 | `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
 | `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
@@ -513,16 +623,19 @@ import { BlockImage } from '@/lib/block-image';
   query, every image of the [media library](media.md#smaller-copies) among the props, and sends the size and the smaller copies of each in the
   `images` prop of the page. `BlockImage` reads them from a React context, so no component receives, declares or loads them.
 - For an image with copies it writes `srcset` and `sizes`. For any image of the library it writes `width` and `height`, which keep its space on
-  the page. Every image is loaded lazily.
+  the page. Every image is loaded lazily, but the one [at the top of the page](media.md#smaller-copies).
 - An address that is not exactly `/storage/media/<file>` of the library, such as one of another site, is used as it is. So are all of them in fixtures
   and in the previews of the panel.
 - `frame` is the width of the frame divided by its height. Give it when the image is cropped to fill one: the browser then
   counts only the part that is shown.
 - `className` must set the width when the image has to fill its place. Without one it takes its own size: keep `max-w-full h-auto`.
+- `<ImageCredit src={src} />`, from the same module, shows [who made the image](media.md#credit) as the library says, and nothing when it does not say. Put it after the image, and not inside a button: it may hold a link.
+  The server sends the credit only for the images in the props of a block whose own prop `showCredit` is `true`, so the block needs one of that name, with `false` as its `default`.
+- `opened` is for an image that the visitor asked to see large, in a window: it loads at once, as wide as the window and never wider than the original. See `core/gallery`.
 
 ## Sending data
 
-A block renders its props. It never loads data, and there is one way to send some: a form made with `BlockForm`, from
+A block renders its props, and what [its source](#blocks-with-live-data) answers. It never loads data by itself, and there is one way to send some: a form made with `BlockForm`, from
 `@/lib/block-form`. This is `contact/form`, shortened:
 
 ```tsx
@@ -544,6 +657,8 @@ import { BlockForm } from '@/lib/block-form';
 - It sends the named fields with `POST`, protected against requests forged by other sites, without reloading the page. The
   fields are emptied when the server accepts them, and kept when it does not.
 - `errors` holds the first message of the server for each field it refused, and `sent` says that the last try was accepted.
+- Without JavaScript the browser sends the form by itself, and the first render of the next page has the same `errors` and `sent`. For `sent` the route calls
+  `Inertia::flash('sent', '<the action of the form>')`. The page opens at the form, because its address ends with the `id` of the form. Two forms of a page with a field of the same name would both show its error.
 - `action` is a path of this site, written in the component. Never take it from a prop: whoever edits a page would choose
   where the data of visitors goes. `narvi:verify` accepts only the form above: `action` first, as plain text that starts with
   one `/`, and no spread.
@@ -552,10 +667,50 @@ import { BlockForm } from '@/lib/block-form';
 - `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>`, `formAction`, and `BlockForm` used
   other than as a tag.
 - In the previews of the admin panel a form sends nothing.
+- A form that the server accepted is [measured](modules.md#measurementmodule-adapter-script) as `form_sent`: the block does nothing for it. A route can name another event, or none: see [`measured`](modules.md#events-from-the-server).
+
+## Measuring
+
+A block says that something happened with `measure`, from `@/lib/measure`:
+
+```tsx
+import { measure } from '@/lib/measure';
+
+<button
+    onClick={() =>
+        measure('cart_add', {
+            sku,
+            quantity: 1,
+            value: 12900,
+            currency: 'EUR',
+        })
+    }
+/>;
+```
+
+| Event            | Fields                                  | Who says it                                                                                                 |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `page_view`      | `path`                                  | The site, without the query                                                                                 |
+| `contact_click`  | `kind`: `telephone`, `email`, `message` | The site, from the address of the link: `tel:`, `mailto:`, `sms:`, WhatsApp, Telegram, Messenger and Signal |
+| `outbound_click` | `host`                                  | The site, for a link to another one that is none of the above                                               |
+| `file_download`  | `file`, its path                        | The site, for a link to a file, by its extension or its `download` attribute                                |
+| `form_sent`      | `form`, the `action`                    | `BlockForm`                                                                                                 |
+| `product_view`   | `sku`, `value`, `currency`              | A block                                                                                                     |
+| `cart_add`       | `sku`, `quantity`, `value`, `currency`  | `BlockForm`, when the route says so                                                                         |
+| `checkout_start` | `items`, `value`, `currency`            | The checkout of the shop                                                                                    |
+| `purchase`       | `order`, `items`, `value`, `currency`   | The server, or a block                                                                                      |
+
+- `schemas/events.json` is the list, for TypeScript and for PHP: each event with its fields as a JSON Schema and an example. `value` is a whole number in the smallest unit of the currency, such as cents. Each of the `items` has `sku`, `quantity` and `value`.
+- `shop/product` of the [shop module](modules.md#the-shop-module) sends `product_view` when it shows a whole product, once for each variant that a visitor opens, and `cart_add` when the server put the product in the cart. Its checkout sends `checkout_start`. The server sends `purchase` once an order is paid, and the page of the thanks says it with the same number.
+- The list is closed. A field that is not in it is dropped, and an event with a wrong value or another name is not sent: in development the console says which one, never the value. A file whose name has a space, a plus or an at sign counts as a wrong value. A click with the middle button is not counted. **Never pass a name, an email address, a telephone number or the text of a message**, also not inside a code or a path.
+- For a form and an order the server can [say it too](modules.md#an-event-that-the-server-confirms), and a tool counts both as one.
+- It does nothing until a module [connects a tool](modules.md#measurementmodule-adapter-script) and the visitor [agrees](modules.md#the-measurement-module), and in the panel.
+
+`ConsentBanner` and `ConsentButton`, from `@/lib/consent`, are for a block that asks for that agreement. `modules/measurement` has the two that a site needs.
 
 ## Limits of the checks
 
-- Colour contrast is not checked: it needs a real browser.
+- Colour contrast is not checked: it needs a real browser. Only the pages of the starter site are, [in CI](#one-interface-for-people-and-agents).
 - `types` proves the component accepts every value the schema allows. It does not prove the
   component uses every prop.
 - An `<iframe>` in the first render stops the accessibility check, which cannot look inside it. Show the frame only once the
@@ -607,6 +762,7 @@ rules are added:
   their previews up to 5000 blocks and 1 MB of props for the whole page, and the rest without one.
 - If a later release of the code ships a block with the type of an installed one, the shipped one is used. If a module is
   added later, the blocks installed in its namespace are no longer used, and can be removed.
+- The blocks of a [module that is off](modules.md#on-and-off) are not in the catalogue, also those that are published in `blocks/`. `narvi:verify` checks them all the same.
 
 ### Packages
 

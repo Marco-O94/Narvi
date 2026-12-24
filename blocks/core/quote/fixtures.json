@@ -8,6 +8,22 @@
         }
     },
     {
+        "name": "source",
+        "props": {
+            "text": "The best oak tables in town.",
+            "author": "Luca Bianchi",
+            "role": "Journalist",
+            "source": "https://www.example.com/reviews/oak?id=1"
+        }
+    },
+    {
+        "name": "source-without-author",
+        "props": {
+            "text": "Built to be handed down.",
+            "source": "/press/oak"
+        }
+    },
+    {
         "name": "minimal",
         "props": {
             "text": "The table is the first thing our guests notice."

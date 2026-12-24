@@ -18,7 +18,7 @@ final class PanelErrorPage
         $status = $response->getStatusCode();
 
         if (! app()->isProduction()
-            || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
+            || ! in_array($status, [403, 404, 410, 419, 429, 500, 503], true)
             // During an update the assets may be missing: errors/503.blade.php needs none.
             || app()->isDownForMaintenance()
             || $request->expectsJson()

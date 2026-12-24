@@ -3,10 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\Page;
+use App\Site;
 use App\StarterSite;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Narvi\Core\Blocks\Violation;
 use RuntimeException;
@@ -17,6 +19,7 @@ use Throwable;
 #[Signature('narvi:starter
     {--dry-run : Check everything and write nothing}
     {--force : Run also when the site has pages. What exists is kept, never replaced}
+    {--language= : One of the other languages of the site, such as en: creates its header, its footer and its pages, at /en and under it, each tied to the page of the site at the same path. The texts are in English}
     {--json : Print the result as JSON}')]
 #[Description('Create a header, a footer and three draft pages to start a site from')]
 class Starter extends Command
@@ -28,11 +31,15 @@ class Starter extends Command
         $dryRun = (bool) $this->option('dry-run');
 
         try {
-            if (! $this->option('force') && Page::query()->exists()) {
+            // The pages in the language of the site are stored without one.
+            $language = $this->option('language') === Site::current()->language ? null : $this->option('language');
+
+            // A site that adds a language has pages already.
+            if (! $this->option('force') && Page::query()->when($language !== null, fn (Builder $pages) => $pages->where('language', $language))->exists()) {
                 throw new RuntimeException('The site already has pages. Use --force to add what is missing: what exists is kept.');
             }
 
-            $created = $starter->create($dryRun);
+            $created = $starter->create($dryRun, $language);
             $result = ['ok' => $created['violations'] === [], 'dry_run' => $dryRun, ...$created];
         } catch (Throwable $exception) {
             // Whatever goes wrong, an agent reading --json must get JSON.

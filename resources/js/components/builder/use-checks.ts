@@ -18,7 +18,13 @@ type Checked = {
 };
 
 /** What is written about a page, and not chosen from a list that holds only what is right. */
-const written = ['title', 'path', 'description', 'share_image'] as const;
+const written = [
+    'title',
+    'seo_title',
+    'path',
+    'description',
+    'share_image',
+] as const;
 
 /** What is wrong with the blocks before it is saved. The server says it, with the rules of the MCP tools. */
 export function useChecks(

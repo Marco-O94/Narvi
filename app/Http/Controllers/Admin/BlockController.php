@@ -66,6 +66,7 @@ class BlockController extends Controller
                 'description' => $block->description,
                 'props' => $block->props,
                 'children' => $block->children,
+                'data' => $block->data->source ?? null,
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
             'usages' => array_values(array_unique(array_column($installer->usages($block->type), 'file'))),
@@ -161,7 +162,7 @@ class BlockController extends Controller
             'children' => $fixture->children ?? [],
         ];
 
-        return $registry->check($instance, BlockLoader::FIXTURES, '', $budget, $bytes) === [] ? $registry->expand($instance) : null;
+        return $registry->check($instance, BlockLoader::FIXTURES, '', $budget, $bytes) === [] ? $registry->example($instance, $fixture->data ?? null) : null;
     }
 
     /**

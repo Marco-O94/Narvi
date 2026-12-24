@@ -1,0 +1,11 @@
+item_id,title,description,url,brand,image_url,additional_image_urls,price,sale_price,availability,seller_name,seller_url,target_countries,group_id,listing_has_variations,variant_dict,gtin,mpn,condition,product_category,color,size,material,pattern,gender,age_group,is_ads_eligible,is_eligible_checkout
+00123,"=Loden ""Città"", warm, S","Wool, 80%.
+
+Made in ""Val d'Aosta"":	a coat.",https://example.com/products/loden-citta-warm?sku=00123,"@Rossi & Figli",https://example.com/storage/media/front.jpg,https://example.com/storage/media/back.jpg,"100.00 EUR","79.50 EUR",in_stock,Rossi,https://example.com/,"US,CA",COAT,true,"{""Size"":""S""}",0012345678905,R-S,new,Coats,,S,Wool,,female,adult,true,false
+COAT-M,"=Loden ""Città"", warm, M","Wool, 80%.
+
+Made in ""Val d'Aosta"":	a coat.",https://example.com/products/loden-citta-warm?sku=COAT-M,"@Rossi & Figli",https://example.com/storage/media/front.jpg,https://example.com/storage/media/back.jpg,"100.00 EUR",,out_of_stock,Rossi,https://example.com/,"US,CA",COAT,true,"{""Size"":""M""}",,,new,Coats,,M,Wool,,female,adult,true,false
+COAT-L,"=Loden ""Città"", warm, L","Wool, 80%.
+
+Made in ""Val d'Aosta"":	a coat.",https://example.com/products/loden-citta-warm?sku=COAT-L,"@Rossi & Figli",https://example.com/storage/media/large.jpg,"https://example.com/storage/media/front.jpg,https://example.com/storage/media/back.jpg","100.00 EUR",,pre_order,Rossi,https://example.com/,"US,CA",COAT,true,"{""Size"":""L""}",,,new,Coats,,L,Wool,,female,adult,true,false
+HAT,"Felt hat: ""warm""","A hat.",https://example.com/products/felt-hat-warm,Rossi,https://example.com/storage/media/back.jpg,,"25.00 EUR",,in_stock,Rossi,https://example.com/,"US,CA",,,,,,new,Coats,,,,,,,true,false

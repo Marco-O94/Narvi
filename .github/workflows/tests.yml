@@ -78,7 +78,7 @@ jobs:
 
       # Also generates the TypeScript routes that the checks read.
       - name: Build assets
-        run: npm run build
+        run: npm run build:ssr
 
       - name: Install the site
         run: echo not-a-secret | php artisan narvi:install --json --email=ci@example.com --name=CI --password-stdin
@@ -88,3 +88,18 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      # With the Chrome of the runner. The site renders on the server, or a visitor without JavaScript would see nothing.
+      - name: Use the starter site in a browser
+        env:
+          APP_URL: http://127.0.0.1:8000
+          INERTIA_SSR_ENABLED: 'true'
+          NARVI_BROWSER_URL: http://127.0.0.1:8000
+        run: |
+          php artisan narvi:starter
+          php artisan tinker --execute 'App\Models\Page::query()->update(["published_at" => now()]);'
+          php artisan inertia:start-ssr &
+          php artisan serve --no-reload &
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused --fail http://127.0.0.1:8000/up
+          for try in $(seq 20); do php artisan inertia:check-ssr && break; sleep 1; done
+          npx vp test run resources/js/starter-site.test.ts

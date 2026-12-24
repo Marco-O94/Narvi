@@ -27,13 +27,33 @@ export function relativeTime(date: Date, now: Date): string {
 
 const never = () => () => {};
 
-export function RelativeTime({ date }: { date: string }) {
-    // The server knows neither the time zone nor the clock of the browser: the first text is the same for both.
-    const browser = useSyncExternalStore(
+/** The server knows neither the time zone nor the clock of the browser: the first text is the same for both. */
+const useBrowser = () =>
+    useSyncExternalStore(
         never,
         () => true,
         () => false,
     );
+
+/** "3 days", for how long something is so. */
+export function Elapsed({ since }: { since: string }) {
+    const seconds = useBrowser()
+        ? (Date.now() - new Date(since).getTime()) / 1000
+        : 0;
+    const [unit, length] =
+        units.find(([, length]) => seconds >= length) ?? units[2];
+
+    return seconds < 60
+        ? 'a moment'
+        : new Intl.NumberFormat('en', {
+              style: 'unit',
+              unit,
+              unitDisplay: 'long',
+          }).format(Math.trunc(seconds / length));
+}
+
+export function RelativeTime({ date }: { date: string }) {
+    const browser = useBrowser();
     const value = new Date(date);
 
     return (

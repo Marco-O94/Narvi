@@ -2,27 +2,57 @@
 
 A page is a row of the `pages` table, model `App\Models\Page`. The public site shows it at its path.
 
-| Field          | Type                | Meaning                                                                                                                                                                                         |
-| -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`         | string, unique      | Where the page is. `/` is the home page. Unique outside the [trash](#the-trash). See [Paths](#paths)                                                                                            |
-| `title`        | string, 255 at most | Shown in the browser tab, before the name of the site. It does not print a heading                                                                                                              |
-| `description`  | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                   |
-| `blocks`       | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                    |
-| `layout`       | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                   |
-| `share_image`  | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. JPEG or PNG, about 1200 × 630 pixels: some apps do not show the other types |
-| `noindex`      | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                       |
-| `published_at` | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                               |
-| `revision`     | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                            |
-| `deleted_at`   | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                   |
+| Field               | Type                | Meaning                                                                                                                                                                                              |
+| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`              | string, unique      | Where the page is. `/` is the home page. Unique outside the [trash](#the-trash). See [Paths](#paths)                                                                                                 |
+| `title`             | string, 255 at most | The name of the page. The browser tab shows it before the name of the site, unless there is a `seo_title`. It does not print a heading                                                               |
+| `seo_title`         | string or null      | The title for search engines and shared links, 255 at most, used as it is. See [Title for search engines](#title-for-search-engines)                                                                 |
+| `description`       | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                        |
+| `blocks`            | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                         |
+| `layout`            | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                        |
+| `share_image`       | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. About 1200 × 630 pixels. Apps get a [JPEG copy](media.md#image-for-shared-links) |
+| `noindex`           | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                            |
+| `language`          | string or null      | One of the other [languages](#languages) of the site, or null for that of the site                                                                                                                   |
+| `translation_group` | string or null      | Ties the versions of a page in different [languages](#languages). Null until the page is tied to another one: its `id` names the group                                                               |
+| `published_at`      | timestamp or null   | `null` means draft. See [Publishing](#publishing)                                                                                                                                                    |
+| `revision`          | integer             | Goes up by one with each change. See [Revisions and history](#revisions-and-history)                                                                                                                 |
+| `deleted_at`        | timestamp or null   | When the page went to [the trash](#the-trash)                                                                                                                                                        |
+
+## Title for search engines
+
+Without a `seo_title` the public site shows `<title> · <site name>` in the browser tab and in search results, and only the title with a shared link. With one, it takes the place of all of them, without the name of the site.
+The `title` stays the name of the page in the panel and in the tools.
+
+Search engines cut a title by its width, at about 60 characters, and may choose another text of the page. So the Page tab only counts the characters, and nothing is refused but a title over 255. The same tab shows a preview of the search result and of a shared link.
 
 ## Layout
 
 - `template`: visitors see the header and the footer of the site around the blocks. Every page has it unless you choose the other one, those saved before the choice existed included.
 - `blank`: visitors see only the blocks, so the page holds everything it needs, also the name of the site and a way back. For a landing page with one goal.
 
-The theme, the title, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
+The theme, the titles, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
 
 In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
+
+## Languages
+
+A site has one language, and an administrator can [add others](site.md#languages). Then each page is in one of them, and the versions of a page in different languages are pages of their own, tied in a **group**.
+
+- **Each version is a whole page**: its own path, title, blocks, history, redirects, trash and proposed version. Nothing is copied from one to the other later, and one can be public while another is a draft.
+- **A group has one page for each language.** A second one is refused, also from the history and from the trash. The database refuses it too.
+- **The path is free.** `/en/about` for the English version of `/chi-siamo` is what the panel suggests, and only a convention.
+- **The first page does not change** when it is translated. Its `translation_group` stays null, and that of the others is its `id`: ask `$page->group()`, and never compare the column.
+- Everything around the blocks follows the language of the page: see [site.md](site.md#languages). The published versions that search engines may list name each other in the head and in `/sitemap.xml`, each with all the others and itself. With one version there is nothing to name.
+
+In the panel, on a site with more than one language:
+
+- The Page tab has the **language**, **The same page in another language**, which takes the path of any version of an existing group, and the other languages with a link to each version. **Translate** makes the missing one: a draft with a copy of the saved page, ready to be written in the other language. Its links still lead to
+  the pages of the first one.
+- The list of pages shows each page once, with its version in each language beside it.
+
+Over MCP they are `language` and `translation_of` of `save_page`. Narvi translates nothing by itself: a person or an agent writes the text.
+
+In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `languageViolations()` and `save()`. `versions($site)` gives the others, drafts included, and `alternates($site)` what search engines get.
 
 ## Blocks
 
@@ -130,7 +160,7 @@ blocks are [cached](install.md#caches), so the log has the error once after each
 underscores or uppercase letters, and 255 characters at most. A parent page does not have to exist.
 
 A path that the application already answers, such as `/login`, or that is a file or directory in `public/`, such as
-`/build`, is refused, and so are `/storage` and everything under it. `App\Rules\PagePath` checks all of this. It does not check that the path is free among the pages:
+`/build`, is refused, and so are `/storage` and everything under it. `App\Rules\PagePath` checks all of this. A module can leave the addresses of its routes free [while it has nothing there](modules.md#sharedroutesmodule-names-istaken). It does not check that the path is free among the pages:
 
 ```php
 'path' => ['required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
@@ -150,10 +180,38 @@ panel the box under the path is checked, and an agent asks for it with `keep_red
   follows the page when it moves again. While the page is in [the trash](#the-trash) it answers 404 and is not listed, and it goes when the page is removed for good.
 - A page or a route always wins. Publishing a page at the old path deletes the redirect, and so does moving the page back.
 - While its page is a draft the redirect answers 404.
-- An administrator also writes one by hand at `/admin/site`, and an agent with `add_redirect`: from a path to the path of a page. The first must be one that a page could
-  take, with no page, drafts included, no route and no other redirect there. The second must be that of a page: not an address, a route or another redirect. In code: check with
+- An administrator also writes one by hand at `/admin/site`, and an agent with `add_redirect`: from [any path of an old site](#from-an-old-site) to the path of a page. At the first there must be no page, drafts
+  included, no route, no file and no other redirect. The second must be that of a page: not an address, a route or another redirect. In code: check with
   `Redirect::rules()`, then call `Redirect::add()`.
+- **Gone for good.** In place of a target, `gone` says that a page was removed on purpose and that nothing replaces it. Its path then answers with the status 410 and a page that says so. It is a row without a page,
+  and like the others it goes when a page is published at its path.
 - Administrators see and delete them at `/admin/site`. Browsers ask again each time, so a redirect that is deleted or changes takes effect at once.
+
+### From an old site
+
+The source of a redirect is wider than the path of a page, because another system chose it: `/chi_siamo.html`, `/Servizi/Trekking`, `/caff%C3%A8`. `App\Rules\RedirectPath` accepts what starts with one `/`, is UTF-8 without control
+characters and has 255 characters at most once decoded. `Redirect::form()` gives the one form that is stored and looked up: decoded once, without a slash at the end, with its capital letters, which count.
+
+- The query is not part of the path: it is passed on to the page. The exception is `/?p=12`, `/?page_id=12` and `/?cat=12`, with which WordPress names a page. These come before the page at `/`, and the query that chose the redirect is not passed on.
+- `/index.php/about` is stored as `/about`: that is what reaches Narvi. A space at the end counts only when it is written as `%20`.
+- An old address that ends in `.php` may need [a line in nginx](install.md#install).
+
+Many at once come from a CSV file, or from an agent with `add_redirects`, 500 at most in a call. All of them are added, or none when one is wrong, with a violation for each bad row:
+
+```csv
+from,to
+/chi_siamo.html,/about
+/Servizi/Trekking,/trekking
+/offerta-2019.html,410
+```
+
+```sh
+php artisan narvi:redirects:import old-site.csv --dry-run --json  # checks every row and writes nothing
+php artisan narvi:redirects:import old-site.csv
+```
+
+The first row names the columns. `410` in `to` means gone for good. The columns may also be separated by `;`, as Excel does in some languages. The JSON is `{ "ok", "dry_run", "added" }`, or `violations` with the `path` `/<row>/<column>`,
+where the row is the one that a spreadsheet shows when no row above it is split over several lines. The command exits with 1 when something is wrong. A row for a redirect that exists already is wrong too: take it out of the file.
 
 ## Publishing
 
@@ -164,7 +222,8 @@ panel the box under the path is checked, and an agent asks for it with `keep_red
 - With no published page at `/`, the site shows a [placeholder](site.md#what-a-visitor-gets) there.
 
 The public site checks the blocks again before showing them. A top-level block that is no longer valid, because
-the block it uses was changed or removed, is logged as an error and left out, and the rest of the page is shown. So is one whose component fails in the
+the block it uses was changed, is logged as an error and left out, and the rest of the page is shown. When a block inside it is gone, only that one is left out, unless nothing else is in there. The
+same happens to the blocks of a [module that is off](modules.md#on-and-off), without the line in the log. So is one whose component fails in the
 browser, with the error in the browser console only.
 
 A new primitive block needs `npm run build` before a page that uses it can be shown. A composite does not.
@@ -192,10 +251,23 @@ first one writes. They also keep the history. Never write to the table with a qu
 token), when, and a summary such as `blocks changed` or `published`. A command and the local MCP server have no user. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 
-**Restoring** brings back a whole state: path, title, description, share image, layout, blocks, and whether the page is public and hidden from search engines. So it can
+**Restoring** brings back a whole state: path, titles, description, share image, layout, language, group, blocks, and whether the page is public and hidden from search engines. So it can
 publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
-[publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken.
+[publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken. A state from before the site had languages says nothing of them, so the page keeps its language and its group.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
+
+## A proposed version
+
+An agent can leave a change of a public page next to it, with `"propose": true` of [`save_page`](mcp.md#a-person-publishes), and a person decides. Visitors see nothing of it until then, and the page keeps its revision and its history.
+
+- It is a row of `proposals`, model `App\Models\Proposal`: all the fields of the page but whether it is public, the revision it is based on, whether to keep a redirect, and who left it. It is checked as a public page is, with the same violations.
+- **A page has one.** A newer one takes its place, with another id, so nobody accepts what they did not read. A draft takes none: nobody sees it.
+- The dashboard, the list of pages and the builder lead to `/admin/pages/<id>/proposal`. It lists every field and every prop that differs, also those that a page does not show, such as the address of a link, and shows the two pages side by side.
+- **Accept and publish** puts it in the place of the page, for everyone, after the checks of [publishing](#publishing). It is a change of the person who accepts, and the summary in the history names the token that proposed it. **Refuse** deletes it. Any user who edits pages can do both.
+- When the page has changed since, it cannot be accepted: that would undo the other change. The agent reads the page again and proposes a new one.
+- Until it is answered or outdated, an image or a block that it uses cannot be deleted, and a block cannot be replaced by one that its content does not fit. Where [a person publishes](mcp.md#a-person-publishes), an agent replaces no block that it uses at all, except with a newer version of the same page.
+
+In code: fill the page, check it, then `Proposal::leave($page, $keepRedirect)`. To accept: `$page->fill((array) $proposal->content)`, `publicationViolations()`, `$proposal->accept($page)`.
 
 ## The trash
 
@@ -230,7 +302,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
-- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get.
+- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake. It follows what is on screen, saved or not. A click goes to the field.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
@@ -242,7 +314,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 Saving a published page changes the public site at once.
 
 Everything can be done with the keyboard. On the page and in the navigator the arrows select a block, Enter writes in it, Escape goes to what is around it, Delete removes it, and Alt with the arrows moves it.
-Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves. The question mark lists all the keys.
+Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves: inside the fields that a module saves apart from the page, those. The question mark lists all the keys.
 
 The panel builds the form of a block from its `props` schema:
 
@@ -266,12 +338,17 @@ The builder draws the page in the browser: `resources/js/components/builder/expa
 The [header and the footer](site.md#in-the-builder) of the site are edited with the same builder: `resources/js/components/builder/root.ts` says whose blocks are open.
 
 `POST /admin/pages/check` takes the `path` and the `blocks` as they are on screen and answers `{"violations": [], "warnings": []}`, as `validate_page` does over MCP. It stores nothing. The builder asks it shortly after each change.
-With `fields`, any of `title`, `path`, `description` and `share_image`, and the `id` of the page when it has one, the answer also has `fields`: why a save would refuse each of these, by name.
+With `fields`, any of `title`, `seo_title`, `path`, `description` and `share_image`, and the `id` of the page when it has one, the answer also has `fields`: why a save would refuse each of these, by name.
 
 Leaving with changes that are not saved asks first, also with Back and Forward. Two cases do not ask: Back and Forward in Safari, and in Firefox when Back or Forward opened the screen. There the browser does not say reliably
 how far it goes. Closing or reloading the tab shows the question of the browser itself.
 
 ## Not built yet
 
+- A block that leads a visitor to the same page in another language. Until then put the links in the header of each language.
+- Saying which versions are older than the page they translate, or comparing the two side by side.
+- Taking the links of a page to the versions in the other language when it is translated.
 - A redirect from the current path when restoring an old state changes it: [write it by hand](#redirects).
+- A redirect from any other query, such as `/index.php?id=12`, to another site, or from every path that starts the same way.
+- Changing a proposed version in the builder before accepting it, accepting a part of it, or telling the agent why it was refused.
 - Seeing the content of an old state, or what differs from the current one, before restoring it.

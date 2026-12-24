@@ -1,0 +1,14 @@
+[
+    {
+        "name": "default",
+        "props": { "category": "chairs" },
+        "data": {
+            "products": [{ "name": "Oak chair", "image": "/images/chair.jpg" }]
+        }
+    },
+    {
+        "name": "no-products",
+        "props": { "category": "tables" },
+        "data": { "products": [] }
+    }
+]

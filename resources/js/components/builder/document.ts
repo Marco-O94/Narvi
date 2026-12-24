@@ -27,11 +27,15 @@ import { plainText } from '@/lib/inline';
 /** All that a save sends about a page. Of the header or the footer of the site only the blocks count. A change copies only the way to what it changes. */
 export type PageDocument = {
     title: string;
+    seo_title: string;
     path: string;
     description: string;
     share_image: string;
     noindex: boolean;
     layout: 'template' | 'blank';
+    /** Only on a site with more than one language, and the path of a version in another one. */
+    language?: string;
+    translation_of?: string;
     blocks: BlockInstance[];
 };
 

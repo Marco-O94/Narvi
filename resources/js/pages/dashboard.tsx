@@ -1,18 +1,21 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, ExternalLink, FileText } from 'lucide-react';
+import { ChevronRight, FileText } from 'lucide-react';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
 import { Page, PageHeader } from '@/components/page';
 import { RelativeTime } from '@/components/relative-time';
+import { RenderingAlert } from '@/components/rendering-alert';
+import type { Rendering } from '@/components/rendering-alert';
 import { SectionCard } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StepStatus } from '@/components/step-status';
 import { Button } from '@/components/ui/button';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
+import { show as proposal } from '@/routes/admin/pages/proposal';
 import { edit as site } from '@/routes/admin/site';
 import { index as updates } from '@/routes/admin/updates';
 import { index as users } from '@/routes/users';
@@ -43,11 +46,15 @@ type Props = {
         published: boolean;
         updatedAt: string;
     }[];
+    /** The first pages of which an agent left another version. */
+    proposals: { id: number; title: string }[];
     /** Only for administrators. */
     administration: {
         pendingAccounts: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
+        /** Null when all is well. */
+        rendering: Rendering | null;
         update: {
             version: string;
             state: 'available' | 'security' | 'failed';
@@ -90,6 +97,7 @@ export default function Dashboard({
     counts,
     moduleSummaries,
     recentPages,
+    proposals,
     administration,
 }: Props) {
     const totals = [
@@ -141,6 +149,11 @@ export default function Dashboard({
                   },
               ]
             : []),
+        ...proposals.map(({ id, title }) => ({
+            title: `“${title}” has a proposed version`,
+            href: proposal.url(id),
+            action: 'Review',
+        })),
         // shortcut: the detail is all that a summary says about its number. Give it a flag when another module needs one.
         ...moduleSummaries
             .filter(({ total, detail }) => total > 0 && detail === 'unread')
@@ -159,18 +172,9 @@ export default function Dashboard({
                 <PageHeader
                     title="Dashboard"
                     actions={
-                        <>
-                            <Button variant="outline" asChild>
-                                {/* Not <Link>: only a full load changes <html lang> to the language of the site. */}
-                                <a href={home.url()}>
-                                    <ExternalLink aria-hidden="true" />
-                                    View site
-                                </a>
-                            </Button>
-                            <Button asChild>
-                                <Link href={create()}>New page</Link>
-                            </Button>
-                        </>
+                        <Button asChild>
+                            <Link href={create()}>New page</Link>
+                        </Button>
                     }
                 />
 
@@ -210,6 +214,10 @@ export default function Dashboard({
                     </section>
                 )}
 
+                {administration?.rendering && (
+                    <RenderingAlert {...administration.rendering} />
+                )}
+
                 {administration !== null && (
                     <SetupChecklist {...administration} />
                 )}
@@ -239,10 +247,10 @@ export default function Dashboard({
                                         }
                                         actions={
                                             <StatusBadge
-                                                tone={
+                                                state={
                                                     page.published
-                                                        ? 'positive'
-                                                        : 'neutral'
+                                                        ? 'done'
+                                                        : 'draft'
                                                 }
                                             >
                                                 {page.published

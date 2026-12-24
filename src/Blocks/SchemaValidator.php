@@ -48,6 +48,18 @@ final class SchemaValidator
     }
 
     /**
+     * Whether PostgreSQL takes it as JSON. Valid JSON can hold what it, or json_encode, refuses: "\u0000", and numbers that
+     * overflow, such as 1e999.
+     */
+    public static function isStorable(mixed $data): bool
+    {
+        $json = json_encode($data);
+
+        // Without the escaped backslashes, "\u0000" can only be a NUL and not the text of one.
+        return $json !== false && ! str_contains(str_replace('\\\\', '', $json), '\u0000');
+    }
+
+    /**
      * Validate decoded JSON (objects as stdClass) against a schema.
      *
      * @param  string|stdClass  $schema  a narvi://schemas/ id, or an inline schema

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
 use App\Site;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\ViteException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -242,6 +244,70 @@ class PublicPageTest extends TestCase
 
         $this->get('/draft')->assertNotFound();
         $this->get('/unknown')->assertNotFound();
+    }
+
+    public function test_the_words_of_the_404_page_are_in_the_language_of_the_site(): void
+    {
+        foreach (['it', 'it-CH', 'IT'] as $language) {
+            Site::current()->save(['name' => 'Oak', 'language' => $language]);
+
+            $this->get('/unknown')->assertNotFound()->assertSee('<title>Pagina non trovata · Oak</title>', false)->assertInertia(fn (Assert $page) => $page
+                ->where('words', Lang::get('site.not_found', [], 'it'))->where('words.link', 'Vai alla pagina iniziale')->where('lang', null));
+        }
+
+        // Without a file for the language they are in English, and the page says so.
+        foreach (['fi' => 'en', 'en-GB' => null] as $language => $lang) {
+            Site::current()->save(['language' => $language]);
+
+            $this->get('/unknown')->assertNotFound()->assertSee('<title>Page not found · Oak</title>', false)
+                ->assertInertia(fn (Assert $page) => $page->where('words.title', 'Page not found')->where('lang', $lang));
+        }
+    }
+
+    public function test_a_page_has_a_link_to_its_content_in_the_language_of_the_site(): void
+    {
+        Page::factory()->create(['path' => '/about']);
+
+        foreach (['it' => ['words' => 'Vai al contenuto', 'lang' => null], 'fi' => ['words' => 'Skip to the content', 'lang' => 'en']] as $language => $skip) {
+            Site::current()->save(['language' => $language]);
+
+            foreach (['/about', '/unknown'] as $path) {
+                $this->get($path)->assertInertia(fn (Assert $page) => $page->where('skip', $skip));
+            }
+        }
+    }
+
+    public function test_the_image_at_the_top_of_a_page_is_preloaded(): void
+    {
+        $media = Media::query()->create(['path' => 'media/oak.jpg', 'name' => 'oak.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 1000, 'height' => 500]);
+        $media->forceFill(['variants' => [['width' => 480, 'path' => 'media/oak-480.webp', 'bytes' => 1], ['width' => 960, 'path' => 'media/oak-960.webp', 'bytes' => 1]]])->save();
+        $image = fn (string $id, string $src): stdClass => self::node($id, 'core/image', ['src' => $src, 'alt' => '']);
+        $hero = self::node('h', 'core/hero-with-image', ['title' => 'Oak', 'text' => 'Tables.', 'buttonLabel' => 'Visit', 'buttonHref' => '/', 'src' => $media->src(), 'alt' => '']);
+        $preloads = fn (string $path): array => preg_match_all('/<link rel="preload" as="image".*>/', (string) $this->get($path)->assertOk()->getContent(), $tags) ? $tags[0] : [];
+
+        Page::factory()->create(['path' => '/hero', 'blocks' => [$hero, self::node('s', 'core/section', children: [$image('i', '/images/other.jpg')])]]);
+        $this->assertSame(['<link rel="preload" as="image" imagesrcset="/storage/media/oak-480.webp 480w, /storage/media/oak-960.webp 960w" imagesizes="100vw" fetchpriority="high">'], $preloads('/hero'));
+        $this->get('/hero')->assertInertia(fn (Assert $page) => $page->where('lead', $media->src()));
+
+        // Inside a list, and not of the library.
+        $gallery = self::node('g', 'core/gallery', ['images' => [(object) ['src' => 'https://example.com/a.jpg?b&c', 'alt' => ''], (object) ['src' => $media->src(), 'alt' => '']]]);
+        Page::factory()->create(['path' => '/gallery', 'blocks' => [self::node('s', 'core/section', children: [$gallery])]]);
+        $this->assertSame(['<link rel="preload" as="image" href="https://example.com/a.jpg?b&amp;c" fetchpriority="high">'], $preloads('/gallery'));
+
+        Page::factory()->create(['path' => '/text', 'blocks' => [self::node('a', 'core/section'), self::node('b', 'core/section', children: [$image('i', $media->src())])]]);
+        $this->assertSame([], $preloads('/text'));
+
+        // Not what a visitor sees first: in a closed tab, and under a long text.
+        $text = fn (string $id, int $length): stdClass => self::node($id, 'core/text', ['text' => str_repeat('a', $length)]);
+        $tabs = fn (stdClass ...$children): stdClass => self::node('t', 'core/tabs', ['label' => 'Tables', 'labels' => ['Oak', 'Ash']], $children);
+
+        foreach ([[0, $tabs($text('a', 9), $image('i', $media->src()))], [1, $tabs($image('i', $media->src()), $text('a', 9))], [0, self::node('s', 'core/stack', children: [$text('a', 1000), $image('i', $media->src())])], [1, self::node('s', 'core/stack', children: [$text('a', 500), $image('i', $media->src())])]] as $index => [$count, $block]) {
+            Page::factory()->create(['path' => "/lead-$index", 'blocks' => [$block]]);
+            $this->assertCount($count, $preloads("/lead-$index"), "Page $index");
+        }
+
+        $this->get('/text')->assertInertia(fn (Assert $page) => $page->where('lead', null));
+        $this->assertSame([], $preloads('/'));
     }
 
     public function test_existing_routes_win_over_a_page(): void

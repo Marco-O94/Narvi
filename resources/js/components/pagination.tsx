@@ -104,10 +104,13 @@ export function ListSearch({
     list,
     label,
     name = 'search',
+    filters = {},
 }: {
     list: List;
     label: string;
     name?: string;
+    /** What the address says beside the search, which stays when that changes. */
+    filters?: Record<string, string>;
 }) {
     const { url } = usePage();
     const id = useId();
@@ -129,6 +132,9 @@ export function ListSearch({
             aria-label={label}
             className="flex min-w-0 flex-1 items-center gap-3"
         >
+            {Object.entries(filters).map(([filter, value]) => (
+                <input key={filter} type="hidden" name={filter} value={value} />
+            ))}
             <Label htmlFor={id} className="sr-only">
                 {label}
             </Label>
@@ -157,7 +163,12 @@ export function ListSearch({
             </div>
             {list.search !== '' && (
                 <Button variant="link" size="sm" className="px-0" asChild>
-                    <Link href={address} preserveScroll preserveState>
+                    <Link
+                        href={address}
+                        data={filters}
+                        preserveScroll
+                        preserveState
+                    >
                         Clear
                     </Link>
                 </Button>

@@ -99,7 +99,7 @@ vi.mock('@inertiajs/react', () => ({
         on: () => () => {},
         visit: ({ url }: { url: string }) => drawn.visited.push(url),
     },
-    usePage: () => ({ url: '/admin/pages/1/edit', props: {} }),
+    usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
     useHttp: () => ({
         submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
             if (drawn.found) {
@@ -269,6 +269,7 @@ const open = (blocks: BlockInstance[], canEditSite = false) =>
                         title: 'A page',
                         path: '/a',
                         description: null,
+                        seo_title: null,
                         share_image: null,
                         noindex: false,
                         layout: 'template',
@@ -1250,4 +1251,29 @@ test('axe finds nothing to mend', async () => {
 
     click(button('Preview'));
     expect(await violations()).toEqual([]);
+});
+
+test('the keys that save the page save what is open over it instead, and never press another button', () => {
+    open([block('s', 'section')]);
+    drawn.sent = [];
+    const saved = vi.fn((event: Event) => event.preventDefault());
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.addEventListener('submit', saved);
+    dialog.innerHTML =
+        '<div role="dialog"><form id="part" data-save><input></form><button form="part">Save</button></div>' +
+        '<div role="dialog"><form><input><button>Restore</button></form></div>';
+    const [field, other] = dialog.querySelectorAll('input');
+
+    field.focus();
+    key('s', mod);
+    expect(saved).toHaveBeenCalledTimes(1);
+    other.focus();
+    key('s', mod);
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(drawn.sent).toEqual([]);
+
+    other.blur();
+    dialog.remove();
+    key('s', mod);
+    expect(drawn.sent).toHaveLength(1);
 });

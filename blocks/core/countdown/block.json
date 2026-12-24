@@ -13,17 +13,19 @@
             "endedText"
         ],
         "properties": {
-            "date": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]\\d\\d:\\d\\d)$",
-                "description": "When it ends: date, time and offset from UTC, such as \"2027-06-12T18:00:00+02:00\". The offset is that of the place, on that day."
-            },
             "title": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 120,
                 "description": "Text above the figures that says what happens and when, such as \"Doors open on 12 June at 18:00\"."
+            },
+            "date": {
+                "type": "string",
+                "role": "text",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]\\d\\d:\\d\\d)$",
+                "description": "When it ends: date, time and offset from UTC, such as \"2027-06-12T18:00:00+02:00\". The offset is that of the place, on that day."
             },
             "units": {
                 "type": "string",
@@ -37,6 +39,7 @@
             },
             "endedText": {
                 "type": "string",
+                "role": "text",
                 "pattern": "\\S",
                 "maxLength": 200,
                 "description": "The sentence shown when the date has passed, such as \"The doors are open: come in\". Write one that stays true for months."

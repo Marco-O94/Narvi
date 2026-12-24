@@ -15,6 +15,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { Elements } from '@/components/builder/elements';
 import { drawable, expand } from '@/components/builder/expand';
 import type { Part } from '@/components/builder/expand';
+import { LiveData } from '@/components/builder/live-data';
 import type { Writing } from '@/components/builder/writing';
 
 /** What every block of the canvas needs. It stays the same object, or each letter would draw the whole page. */
@@ -89,11 +90,16 @@ function Drawn({ block }: { block: BlockInstance }) {
             },
             catalogue,
         );
+        // The same tree, with the props as they are stored.
+        const stored = expand(block, catalogue);
 
-        return part ? (
-            <DrawnPart part={part} />
+        return part && stored ? (
+            <DrawnPart part={part} stored={stored} />
         ) : (
-            <Missing>A part of {type.title} is not installed.</Missing>
+            <Missing>
+                A part of {type.title} is not installed, or its module is off.
+                Visitors do not see that part.
+            </Missing>
         );
     }
 
@@ -104,7 +110,8 @@ function Drawn({ block }: { block: BlockInstance }) {
     if (!type || !Block) {
         return (
             <Missing>
-                {block.type} is not installed. Visitors do not see it.
+                {block.type} is not installed, or its module is off. Visitors do
+                not see it.
             </Missing>
         );
     }
@@ -112,46 +119,87 @@ function Drawn({ block }: { block: BlockInstance }) {
     return (
         <OriginsContext value={null}>
             <TypeContext value={block.type}>
-                <Block {...(drawable(type.props, block.props) as Props)}>
-                    {block.children.length > 0
-                        ? block.children.map((child) => (
-                              <CanvasBlock key={child.id} block={child} />
-                          ))
-                        : type.children.length > 0 && (
-                              <Empty title={type.title} />
-                          )}
-                </Block>
+                <Answered
+                    type={type}
+                    stored={block.props}
+                    props={drawable(type.props, block.props) as Props}
+                >
+                    {(props) => (
+                        <Block {...props}>
+                            {block.children.length > 0
+                                ? block.children.map((child) => (
+                                      <CanvasBlock
+                                          key={child.id}
+                                          block={child}
+                                      />
+                                  ))
+                                : type.children.length > 0 && (
+                                      <Empty title={type.title} />
+                                  )}
+                        </Block>
+                    )}
+                </Answered>
             </TypeContext>
         </OriginsContext>
     );
 }
 
+/** The props of a block, with what its source answers when it has one: to what is stored, as on the public page. */
+const Answered = ({
+    type,
+    stored,
+    props,
+    children,
+}: {
+    type: BlockType;
+    stored: Props;
+    props: Props;
+    children: (props: Props) => ReactNode;
+}) =>
+    type.data ? (
+        <LiveData type={type.type} title={type.title} props={stored}>
+            {(data) => children({ ...props, data })}
+        </LiveData>
+    ) : (
+        children(props)
+    );
+
 /** A primitive inside a composite. The author selects the composite, and never this. */
-function DrawnPart({ part }: { part: Part }) {
+function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     const { catalogue } = useContext(CanvasContext)!;
-    const schema = typeOf(catalogue, part.type)?.props;
+    const type = typeOf(catalogue, part.type);
     const Block = components[part.type] as unknown as AnyBlock | undefined;
 
-    if (!Block || !schema) {
+    if (!Block || !type) {
         return <Missing>{part.type} is not installed.</Missing>;
     }
-
-    const props = drawable(schema, part.props) as Props;
 
     return (
         <OriginsContext value={part.origins}>
             <TypeContext value={part.type}>
-                {part.children.length === 0 ? (
-                    <Block {...props} />
-                ) : (
-                    <Block {...props}>
-                        {part.children.map((child, index) => (
-                            // The parts of a composite never reorder.
-                            // eslint-disable-next-line react/no-array-index-key
-                            <DrawnPart key={index} part={child} />
-                        ))}
-                    </Block>
-                )}
+                <Answered
+                    type={type}
+                    stored={stored.props}
+                    props={drawable(type.props, part.props) as Props}
+                >
+                    {(props) =>
+                        part.children.length === 0 ? (
+                            <Block {...props} />
+                        ) : (
+                            <Block {...props}>
+                                {part.children.map((child, index) => (
+                                    <DrawnPart
+                                        // The parts of a composite never reorder.
+                                        // eslint-disable-next-line react/no-array-index-key
+                                        key={index}
+                                        part={child}
+                                        stored={stored.children[index]}
+                                    />
+                                ))}
+                            </Block>
+                        )
+                    }
+                </Answered>
             </TypeContext>
         </OriginsContext>
     );

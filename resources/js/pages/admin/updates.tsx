@@ -202,7 +202,7 @@ function Current(props: Props) {
             description={<LastCheck {...props} />}
             action={
                 isSecurity && (
-                    <StatusBadge tone="danger">
+                    <StatusBadge state="error">
                         Fixes a security problem
                     </StatusBadge>
                 )
@@ -568,7 +568,7 @@ function News({ releases }: { releases: Release[] }) {
                                 {date}
                             </p>
                             {security && (
-                                <StatusBadge tone="danger">
+                                <StatusBadge state="error">
                                     Security
                                 </StatusBadge>
                             )}
@@ -677,10 +677,10 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
 }
 
 const states = {
-    done: { label: 'Installed', tone: 'positive' },
-    failed: { label: 'Failed', tone: 'danger' },
-    refused: { label: 'Not started', tone: 'neutral' },
-    broken: { label: 'Not finished', tone: 'danger' },
+    done: { label: 'Installed', state: 'done' },
+    failed: { label: 'Failed', state: 'error' },
+    refused: { label: 'Not started', state: 'off' },
+    broken: { label: 'Not finished', state: 'error' },
 } as const;
 
 function Runs({ runs }: { runs: Props['runs'] }) {
@@ -695,7 +695,7 @@ function Runs({ runs }: { runs: Props['runs'] }) {
                                 <span className="truncate">
                                     {from} to {to}
                                 </span>
-                                <StatusBadge tone={states[state].tone}>
+                                <StatusBadge state={states[state].state}>
                                     {states[state].label}
                                 </StatusBadge>
                             </span>

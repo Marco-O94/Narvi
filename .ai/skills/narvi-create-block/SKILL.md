@@ -78,10 +78,15 @@ Replace the generated content in the steps below. Add no other file: the directo
   alternative text next to it `alt`: the picker fills it. In a composite, set the format on its own prop too.
 - For a text whose sentences may hold bold, italic and links use `"format": "inline"`, and `BlockText` with `format="inline"` in the component. In a composite, set it on the prop that the tree binds to such a text, such as the `text` of
   `core/text`: nothing checks that you did, but without it nobody knows that the prop takes the markers. See "Text with bold, italic and links" in `docs/blocks.md`.
-- Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props.
+- In a primitive give a `role` to each prop that holds content: `heading` with `level`, `text`, `quote`, `list`, `link` with `label`, `image` with `alt`. The page is also there as Markdown, for readers that do not run the component. As soon as one
+  prop has a role, those without one are left out; `none` says so for a block that has nothing to read. See "The role of a prop" in `docs/blocks.md`. A composite needs none.
+- Names are camelCase, at most 50 per object. `key`, `ref` and `children` cannot be top-level props, nor `data` in a block with a source.
 - List in `required` only what the block cannot render without. For the rest, declare a valid `default`
   and use the same value in the component: validation never writes the default into the data.
 - `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not` and `patternProperties` are refused.
+
+A primitive that shows what a module knows now, such as its products, names a source in `data`: see "Blocks with live data" in `docs/blocks.md`. Its props are the
+question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block.
 
 `children` lists the child types the block accepts: `[]` for none, `["*"]` for any. For a block with
 several areas, make each area its own child block and accept only those types.
@@ -123,12 +128,14 @@ A fixture child is a full instance: `id`, `type`, `version`, `props` and `childr
         "properties": {
             "title": {
                 "type": "string",
+                "role": "heading",
                 "minLength": 1,
                 "maxLength": 80,
                 "description": "Heading above the list, without final punctuation."
             },
             "items": {
                 "type": "array",
+                "role": "list",
                 "minItems": 1,
                 "maxItems": 12,
                 "uniqueItems": true,
@@ -194,7 +201,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` from `@/lib/`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.
@@ -204,6 +211,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`. One that needs the time uses `useNow` from `@/lib/use-now`, which gives `null` on the server.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
+  `<ImageCredit src={src} />` from the same module shows who made it, as the media library says, when the prop `showCredit` of the block is `true`.
 - Show a text from a prop with `<BlockText at="title" value={title} />` from `@/lib/block-text`, where `at` is its place in the props, such as `items/2/answer`: people then write it in place in the page builder. In a list of texts use the index as the `key`.
 - Padding and gaps of a block that holds others follow the theme: `gap-[calc(--spacing(6)*var(--density))]`, not `gap-6`.
 - For a wider page use `@2xl:` and `@5xl:`, never `sm:`, `md:` or `lg:`: a block follows the page around it, not the window. Use the
@@ -343,19 +351,20 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 
 ## Common violations
 
-| Rule                   | Usual cause                                                      | Fix                                                                    |
-| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `required`             | A prop without `description`, or an array without `maxItems`     | Add what the message names                                             |
-| `additionalProperties` | A keyword outside the subset, or a fixture prop the schema lacks | Remove it, or declare the prop                                         |
-| `file`                 | An extra file in the directory, or `index.tsx` in a composite    | Remove it                                                              |
-| `bind`                 | `$bind` names an undeclared prop, or has other keys beside it    | Use exactly `{"$bind": "<declared prop>"}`                             |
-| `reference`            | The tree or a fixture child uses a type that is not installed    | Use an installed type, or create that block first                      |
-| `import`               | A component imports a package outside the allowed list           | Use an allowed module or plain markup                                  |
-| `url`                  | An address from a prop in `href` or `src`                        | Pass it through `safeUrl`                                              |
-| `member`               | A computed name, `sizes[size]`                                   | `own(sizes, size)`, with `own` from `@/lib/own`                        |
-| `types`                | The component's props are narrower than the schema               | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
-| `a11y`                 | An image without `alt`, a button or a link without a name        | Fix the markup. If the text must come from data, add a prop for it     |
-| `size`                 | Too many blocks or too much text once the tree is expanded       | Use fewer blocks, or bind a long prop fewer times                      |
+| Rule                   | Usual cause                                                                                                | Fix                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `required`             | A prop without `description`, or an array without `maxItems`                                               | Add what the message names                                             |
+| `additionalProperties` | A keyword outside the subset, or a fixture prop the schema lacks                                           | Remove it, or declare the prop                                         |
+| `file`                 | An extra file in the directory, or `index.tsx` in a composite                                              | Remove it                                                              |
+| `bind`                 | `$bind` names an undeclared prop, or has other keys beside it                                              | Use exactly `{"$bind": "<declared prop>"}`                             |
+| `role`                 | A `role` that does not suit the type, or an `alt`, a `level` or a `label` without its image, title or link | Give the role to the right prop, or add the other one                  |
+| `reference`            | The tree or a fixture child uses a type that is not installed                                              | Use an installed type, or create that block first                      |
+| `import`               | A component imports a package outside the allowed list                                                     | Use an allowed module or plain markup                                  |
+| `url`                  | An address from a prop in `href` or `src`                                                                  | Pass it through `safeUrl`                                              |
+| `member`               | A computed name, `sizes[size]`                                                                             | `own(sizes, size)`, with `own` from `@/lib/own`                        |
+| `types`                | The component's props are narrower than the schema                                                         | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
+| `a11y`                 | An image without `alt`, a button or a link without a name                                                  | Fix the markup. If the text must come from data, add a prop for it     |
+| `size`                 | Too many blocks or too much text once the tree is expanded                                                 | Use fewer blocks, or bind a long prop fewer times                      |
 
 `install_block`, `remove_block` and `composites` of `save_page` add these:
 

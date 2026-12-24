@@ -6,6 +6,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LeaveSessionUnchanged;
 use App\Http\PanelErrorPage;
+use App\Measurement;
 use App\Narvi;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -25,7 +26,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // Logs out every other session once the password hash changes.
         $middleware->authenticateSessions();
 
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', Measurement::CHOICE]);
 
         $middleware->alias(['approved' => EnsureAccountIsApproved::class]);
 
@@ -39,6 +40,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused form is kept in the session, where a secret would be readable.
+        $exceptions->dontFlash(['client_secret', 'secrets']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*', 'mcp') || $request->expectsJson(),
         );

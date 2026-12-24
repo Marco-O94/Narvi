@@ -22,8 +22,8 @@ export function DetailSheet({
     onCloseAutoFocus,
     children,
 }: {
-    /** The button that opens it. It gets the focus back. */
-    trigger: ReactNode;
+    /** The button that opens it. It gets the focus back. Without it, say in onCloseAutoFocus what does. */
+    trigger?: ReactNode;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: string;
@@ -37,7 +37,7 @@ export function DetailSheet({
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetTrigger asChild>{trigger}</SheetTrigger>
+            {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
             <SheetContent
                 side={phone ? 'bottom' : 'right'}
                 className={cn(

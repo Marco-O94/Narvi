@@ -1,0 +1,31 @@
+{
+    "contract": 1,
+    "type": "measurement/choices",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Consent choices",
+    "description": "A button that opens the consent question again, so that a visitor can change or withdraw the answer. It is there only while a connected tool needs consent. Put it in the footer of the site, near the link to the privacy policy.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": [],
+    "data": {
+        "source": "measurement/choices",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "label"
+            ],
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "role": "none",
+                    "maxLength": 60
+                }
+            }
+        }
+    }
+}

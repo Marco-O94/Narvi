@@ -4,6 +4,7 @@ namespace Narvi\Core\Blocks;
 
 use Closure;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Str;
 use Narvi\Core\Pages\PageValidator;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -36,7 +37,7 @@ final class Installer
      * @param  string  $installed  the directory of the blocks installed at runtime
      * @param  Closure(): iterable<string, list<stdClass>>  $stored  every stored list of blocks, by owner, such as "page /about"
      * @param  Closure(): void  $changed  called after the installed blocks change
-     * @param  array<string, list<string>>  $modules  the directories of the composites of each module, by its namespace
+     * @param  array<string, list<string>|null>  $modules  the directories of the composites of each module, by its namespace. Null when it is off
      */
     public function __construct(
         private readonly string $shipped,
@@ -191,7 +192,7 @@ final class Installer
             }
 
             // A copy hidden by a block that now ships with the code, or left in the namespace of a module, is used by nobody.
-            $violations = is_dir("$this->shipped/$type") || isset($this->modules[dirname($type)]) ? [] : $this->usages($type);
+            $violations = is_dir("$this->shipped/$type") || array_key_exists(dirname($type), $this->modules) ? [] : $this->usages($type);
 
             if ($violations === [] && ! $dryRun) {
                 $this->move("$this->installed/$type", "$staging/$type");
@@ -354,6 +355,7 @@ final class Installer
     /**
      * Where a block is used: in the tree of another block, in a stored page, or in the header or footer.
      *
+     * @param  string  $type  or "<namespace>/*" for every block of that namespace
      * @return list<Violation>
      */
     public function usages(string $type): array
@@ -361,7 +363,7 @@ final class Installer
         $violations = [];
 
         foreach ($this->registry()->blocks as $block) {
-            if ($block->tree !== null && $block->type !== $type) {
+            if ($block->tree !== null && ! Str::is($type, $block->type)) {
                 foreach (self::find($type, $block->tree, '/tree') as $path) {
                     $violations[] = new Violation($block->type.'/'.BlockLoader::MANIFEST, $path, 'in_use', "The block \"$block->type\" uses this block.", $type);
                 }
@@ -384,7 +386,7 @@ final class Installer
      */
     private static function find(string $type, stdClass $node, string $path): array
     {
-        $found = $node->type === $type ? ["$path/type"] : [];
+        $found = Str::is($type, $node->type) ? ["$path/type"] : [];
 
         foreach ($node->children as $index => $child) {
             array_push($found, ...self::find($type, $child, "$path/children/$index"));

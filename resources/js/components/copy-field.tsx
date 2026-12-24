@@ -13,11 +13,14 @@ export function CopyField({
     label,
     value,
     kind = 'line',
+    compact = false,
 }: {
     label: string;
     value: string;
     /** Code and text take the lines they need. */
     kind?: 'line' | 'code' | 'text';
+    /** The label, a small field and the button in one row. */
+    compact?: boolean;
 }) {
     const id = useId();
     // One of the two, by the kind.
@@ -43,18 +46,27 @@ export function CopyField({
     };
 
     return (
-        <div className="grid min-w-0 gap-2">
+        <div
+            className={cn(
+                'min-w-0 gap-2',
+                compact ? 'flex items-center' : 'grid',
+            )}
+        >
             <Label htmlFor={id}>{label}</Label>
             <div
                 className={cn(
-                    'flex gap-2',
+                    'flex min-w-0 grow gap-2',
                     kind !== 'line' && 'items-start max-sm:flex-col',
                 )}
             >
                 {kind === 'line' ? (
                     <Input
                         {...field}
-                        className="font-mono md:text-[0.8125rem]"
+                        className={
+                            compact
+                                ? 'h-8 border-border bg-muted px-2 text-ellipsis text-muted-foreground max-md:h-10 md:text-xs'
+                                : 'bg-muted text-ellipsis'
+                        }
                     />
                 ) : (
                     <Textarea
@@ -70,6 +82,7 @@ export function CopyField({
                 <Button
                     type="button"
                     variant="outline"
+                    size={compact ? 'sm' : 'default'}
                     aria-label={`Copy: ${label}`}
                     // As wide for both words.
                     className="min-w-26"

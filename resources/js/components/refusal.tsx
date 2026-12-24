@@ -1,4 +1,5 @@
-import { CircleAlert } from 'lucide-react';
+import { OctagonAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Appear } from '@/components/motion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -8,7 +9,7 @@ export function Refusal({
     errors,
 }: {
     title: string;
-    errors: Record<string, string> | string[];
+    errors: Record<string, ReactNode> | string[];
 }) {
     const messages = Object.entries(errors);
 
@@ -19,7 +20,7 @@ export function Refusal({
     return (
         <Appear from={{ y: 6 }}>
             <Alert variant="destructive">
-                <CircleAlert aria-hidden="true" />
+                <OctagonAlert aria-hidden="true" />
                 <AlertTitle className="wrap-anywhere">{title}</AlertTitle>
                 <AlertDescription className="wrap-anywhere">
                     {messages.length === 1 ? (

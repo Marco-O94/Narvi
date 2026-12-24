@@ -1,0 +1,16 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "label": "Privacy choices"
+        }
+    },
+    {
+        "name": "italian",
+        "props": {},
+        "data": {
+            "label": "Scelte sulla privacy"
+        }
+    }
+]

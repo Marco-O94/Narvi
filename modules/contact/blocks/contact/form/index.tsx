@@ -91,7 +91,7 @@ export default function ContactForm({
                             message={errors.message}
                         />
                     </div>
-                    {/* Out of sight and of the tab order: only a program fills it in. The server drops what it sends. */}
+                    {/* Out of sight and of the tab order: who fills it in is mostly a program. The server keeps that apart. */}
                     <div aria-hidden="true" className="absolute -left-[9999px]">
                         <input
                             name="website"

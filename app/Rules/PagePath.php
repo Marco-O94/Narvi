@@ -7,6 +7,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use Narvi\Core\Modules\Modules;
 
 /**
  * A path the public site can serve a page at.
@@ -25,12 +26,15 @@ class PagePath implements ValidationRule
         }
 
         // The home route serves the page itself.
-        if ($value !== '/' && $this->isTaken($value)) {
+        if ($value !== '/' && self::isTaken($value)) {
             $fail('The :attribute is already used by the application.');
         }
     }
 
-    private function isTaken(string $path): bool
+    /**
+     * Whether a route or a file answers at this path, which is not percent-encoded. A route of a module can say that nothing is there: see Modules::sharedRoutes().
+     */
+    public static function isTaken(string $path): bool
     {
         // The web server answers for what is in public/, such as /build, before Laravel sees the request.
         // /storage appears there only after storage:link.
@@ -38,12 +42,15 @@ class PagePath implements ValidationRule
             return true;
         }
 
-        $request = Request::create($path);
+        $request = Request::create(implode('/', array_map(rawurlencode(...), explode('/', $path))));
+
+        $shared = array_merge([], ...array_values(app(Modules::class)->sharedRoutes));
 
         // Any method counts: a page at /logout would share its address with the form that signs people out.
         return array_any(
             Route::getRoutes()->getRoutes(),
-            fn ($route): bool => ! $route->isFallback && $route->matches($request, includingMethod: false),
+            fn ($route): bool => ! $route->isFallback && $route->matches($request, includingMethod: false)
+                && (array_find($shared, fn (Closure $isTaken, string $names): bool => str_starts_with((string) $route->getName(), $names)) ?? fn (): bool => true)($path),
         );
     }
 }

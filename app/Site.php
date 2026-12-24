@@ -2,12 +2,18 @@
 
 namespace App;
 
+use App\Models\Media;
+use App\Models\Page;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Rules\LanguageTag;
 use App\Rules\LibraryImage;
+use App\Rules\VerificationCode;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
@@ -24,10 +30,18 @@ final readonly class Site
     public const array BLOCKS = ['header', 'footer'];
 
     /**
+     * @param  array<string, bool>  $modules  the modules that somebody turned on or off. App\ModuleSwitch does it
      * @param  list<stdClass>  $header
      * @param  list<stdClass>  $footer
+     * @param  stdClass  $languages  the other languages of the site, each with its "header" and "footer" when it does not show those above
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
      * @param  bool  $discourage_search  asks search engines to leave out every page
+     * @param  string|null  $icon  the address of a square image of the media library, for the browser tab
+     * @param  string|null  $google_verification  the code that proves to Google who owns the site
+     * @param  string|null  $bing_verification  the same for Bing
+     * @param  bool  $allow_ai_search  lets the crawlers of AI search read the site
+     * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
+     * @param  bool  $person_publishes  refuses every call of the MCP server that would change what visitors see
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  int  $revision  goes up by one with each change, 0 before the first
      */
@@ -37,8 +51,16 @@ final readonly class Site
         public string $language,
         public ?string $share_image,
         public bool $discourage_search,
+        public ?string $icon,
+        public ?string $google_verification,
+        public ?string $bing_verification,
+        public bool $allow_ai_search,
+        public bool $allow_ai_training,
+        public bool $person_publishes,
+        public array $modules,
         public array $header,
         public array $footer,
+        public stdClass $languages,
         public stdClass $theme,
         public int $revision,
     ) {}
@@ -55,11 +77,137 @@ final readonly class Site
             language: $stored['site.language'] ?? str_replace('_', '-', app()->getLocale()),
             share_image: ($stored['site.share_image'] ?? '') ?: null,
             discourage_search: $stored['site.discourage_search'] ?? false,
+            icon: ($stored['site.icon'] ?? '') ?: null,
+            // Not "?:", which would drop a code that is "0".
+            google_verification: ($stored['site.google_verification'] ?? '') === '' ? null : $stored['site.google_verification'],
+            bing_verification: ($stored['site.bing_verification'] ?? '') === '' ? null : $stored['site.bing_verification'],
+            allow_ai_search: $stored['site.allow_ai_search'] ?? true,
+            allow_ai_training: $stored['site.allow_ai_training'] ?? true,
+            person_publishes: $stored['site.person_publishes'] ?? false,
+            modules: (array) ($stored['site.modules'] ?? []),
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
+            // An empty object comes back from the history as it was written, and from a release before this one as a list.
+            languages: (object) ($stored['site.languages'] ?? []),
             theme: Theme::fromStored($stored['site.theme'] ?? null),
             revision: $stored['site.revision'] ?? 0,
         );
+    }
+
+    /**
+     * The site as the pages in a language show it: with this language, its header and its footer. The description is written in the language
+     * of the site, so a page in another one has only its own.
+     *
+     * @param  string|null  $language  as a page stores it, null for that of the site
+     */
+    public function in(?string $language): self
+    {
+        if ($language === null || $language === $this->language) {
+            return $this;
+        }
+
+        $own = $this->languages->{$language} ?? new stdClass;
+
+        return clone ($this, [
+            'language' => $language,
+            'description' => null,
+            'header' => $own->header ?? $this->header,
+            'footer' => $own->footer ?? $this->footer,
+        ]);
+    }
+
+    /**
+     * @return list<string> that of the site first
+     */
+    public function allLanguages(): array
+    {
+        return [$this->language, ...array_map(strval(...), array_keys((array) $this->languages))];
+    }
+
+    /**
+     * The language of what is at a path: that of the page there, or else of the public pages that share the longest start of the path. That of
+     * the site when there are none. For an address that no page has, such as one that does not exist or that of a module.
+     */
+    public function languageOf(string $path): string
+    {
+        $start = '';
+        $starts = [];
+
+        foreach (array_slice(array_filter(explode('/', str_replace("\0", '', $path)), fn (string $part): bool => $part !== ''), 0, 10) as $part) {
+            $starts[] = $start .= "/$part";
+        }
+
+        $found = $starts === [] || (array) $this->languages === [] ? null : DB::selectOne(<<<'SQL'
+            select pages.language
+            from pages join jsonb_array_elements_text(?::jsonb) as start on pages.path = start or starts_with(pages.path, start || '/')
+            where pages.published_at is not null and pages.deleted_at is null
+            group by start, pages.language
+            order by length(start) desc, bool_or(pages.path = start) desc, count(*) desc, pages.language nulls first
+            limit 1
+            SQL, [json_encode($starts, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)]);
+
+        return $found->language ?? $this->language;
+    }
+
+    /**
+     * The path of the public home page in a language: the version of the one at "/", or "/" itself when there is none.
+     */
+    public static function home(string $language): string
+    {
+        $site = self::current();
+        $versions = $language === $site->language || (array) $site->languages === [] ? [] : Page::query()->firstWhere('path', '/')?->versions($site) ?? [];
+
+        // Not Page::alternates(), which is for search engines and leaves out what they may not list.
+        return array_find($versions, fn (array $version): bool => $version['language'] === $language && $version['published'])['path'] ?? '/';
+    }
+
+    /**
+     * Every list of blocks that the settings hold, by a name for who reads it.
+     *
+     * @return array<string, list<stdClass>>
+     */
+    public function lists(): array
+    {
+        $lists = ['header' => $this->header, 'footer' => $this->footer];
+
+        foreach ((array) $this->languages as $language => $own) {
+            foreach (array_intersect(self::BLOCKS, array_keys((array) $own)) as $list) {
+                $lists["$list in $language"] = $own->{$list};
+            }
+        }
+
+        return $lists;
+    }
+
+    /**
+     * The other languages after a change that names only what changes: a language with null goes away, a "header" or a "footer" with null
+     * becomes that of the site again.
+     *
+     * @param  mixed  $change  decoded JSON, such as {"en": {"header": [...]}, "de": null}. violations() refuses what is not
+     */
+    public function withLanguages(mixed $change): mixed
+    {
+        if (! $change instanceof stdClass) {
+            return $change;
+        }
+
+        $languages = (array) $this->languages;
+
+        foreach ((array) $change as $language => $own) {
+            $languages[$language] = $own instanceof stdClass
+                ? (object) array_filter([...(array) ($languages[$language] ?? []), ...(array) $own], fn (mixed $list): bool => $list !== null)
+                : $own;
+        }
+
+        return (object) array_filter($languages, fn (mixed $own): bool => $own !== null);
+    }
+
+    /**
+     * Whether the pages are also there as Markdown, with /llms.txt. Only AI services read them, so the choice about those counts.
+     */
+    public function offersMarkdown(): bool
+    {
+        return ! $this->discourage_search && $this->allow_ai_search;
     }
 
     /**
@@ -85,6 +233,12 @@ final readonly class Site
             'language' => ['required', new LanguageTag],
             'share_image' => ['nullable', new LibraryImage],
             'discourage_search' => ['sometimes', 'boolean:strict'],
+            'icon' => ['nullable', new LibraryImage(square: max(MediaVariants::ICONS))],
+            'google_verification' => ['nullable', new VerificationCode],
+            'bing_verification' => ['nullable', new VerificationCode],
+            'allow_ai_search' => ['sometimes', 'boolean:strict'],
+            'allow_ai_training' => ['sometimes', 'boolean:strict'],
+            'person_publishes' => ['sometimes', 'boolean:strict'],
         ];
     }
 
@@ -102,11 +256,66 @@ final readonly class Site
             }
         }
 
+        if (array_key_exists('language', $values) || array_key_exists('languages', $values)) {
+            array_push($violations, ...self::languageViolations($values, $validator));
+        }
+
         return array_key_exists('theme', $values) ? [...$violations, ...Theme::violations($values['theme'])] : $violations;
     }
 
     /**
-     * What the site was at a revision, by the names of the properties above.
+     * @param  array<string, mixed>  $values
+     * @return list<Violation>
+     */
+    private static function languageViolations(array $values, PageValidator $validator): array
+    {
+        $site = self::current();
+        $main = $values['language'] ?? $site->language;
+        // A null is a wrong value, and not one that is left out.
+        $languages = array_key_exists('languages', $values) ? $values['languages'] : $site->languages;
+        $refuse = fn (string $path, string $message, mixed $found = null): Violation => new Violation('languages', $path, 'language', $message, $found);
+
+        if (! $languages instanceof stdClass) {
+            return [$refuse('', 'The other languages must be an object by language, such as {"en": {}}.')];
+        }
+
+        $violations = [];
+        $seen = [strtolower(is_string($main) ? $main : '') => true];
+
+        foreach ((array) $languages as $language => $own) {
+            $language = (string) $language;
+            $path = SchemaValidator::pointer($language);
+
+            if (Validator::make(['language' => $language], ['language' => ['required', new LanguageTag]])->fails()) {
+                $violations[] = $refuse($path, 'This is not a language tag, such as "en", "it" or "pt-BR".', $language);
+            } elseif (isset($seen[strtolower($language)])) {
+                $violations[] = $refuse($path, "\"$language\" is the language of the site, or is there twice. The others are those that some pages have in its place.", $language);
+            } elseif (! $own instanceof stdClass || array_diff_key((array) $own, array_flip(self::BLOCKS)) !== []) {
+                $violations[] = $refuse($path, 'A language holds only "header" and "footer", or nothing to show those of the site.');
+            } else {
+                foreach ((array) $own as $list => $blocks) {
+                    foreach ($validator->check($blocks) as $violation) {
+                        $violations[] = new Violation('languages', "$path/$list$violation->path", $violation->rule, $violation->message, $violation->found);
+                    }
+                }
+            }
+
+            $seen[strtolower($language)] = true;
+        }
+
+        // Those of the trash and of the history are checked when they come back.
+        foreach (Page::query()->toBase()->whereNotNull('language')->selectRaw('language, count(*) as pages')->groupBy('language')->orderBy('language')->get() as $used) {
+            if (! property_exists($languages, $used->language)) {
+                $violations[] = $refuse(SchemaValidator::pointer($used->language), "The site must keep the language \"$used->language\": $used->pages ".Str::plural('page', $used->pages).' of the site '.($used->pages === 1 ? 'is' : 'are').' in it. Change or delete them first.', $used->language);
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * What the site was at a revision, by the names of the properties above, but for "person_publishes" and "modules": whoever brings back
+     * an old header must not change them without knowing.
      *
      * @return array<string, mixed>|null
      */
@@ -114,8 +323,24 @@ final readonly class Site
     {
         $values = Revision::content(null, $revision);
 
-        // A state from before the themes had the default one: without it, restoring that state would keep the theme of today.
-        return $values === null ? null : $values + ['theme' => Theme::defaults()];
+        if ($values !== null) {
+            // A language that the site got since stays: there may be pages in it. Not the one that was that of the site then.
+            $values['languages'] = (object) array_filter(
+                [...(array) self::current()->languages, ...(array) ($values['languages'] ?? [])],
+                fn (string $language): bool => strcasecmp($language, $values['language']) !== 0,
+                ARRAY_FILTER_USE_KEY,
+            );
+        }
+
+        // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
+        return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
+            'theme' => Theme::defaults(),
+            'icon' => null,
+            'google_verification' => null,
+            'bing_verification' => null,
+            'allow_ai_search' => true,
+            'allow_ai_training' => true,
+        ];
     }
 
     /**
@@ -129,7 +354,7 @@ final readonly class Site
      */
     public function save(array $values, ?string $summary = null): int
     {
-        return DB::transaction(function () use ($values, $summary): int {
+        $revision = DB::transaction(function () use ($values, $summary): int {
             // Before the first change there is no row to lock, and two writers would both go on.
             Setting::query()->insertOrIgnore(['key' => 'site.revision', 'value' => '0']);
             RevisionConflict::check('site', $this->revision, Setting::query()->lockForUpdate()->findOrFail('site.revision')->value);
@@ -156,5 +381,12 @@ final readonly class Site
 
             return $this->revision + 1;
         });
+
+        if (($icon = Media::findBySrc($values['icon'] ?? null)) !== null && $icon->src() !== $this->icon) {
+            // Without the copies the site shows the image itself.
+            rescue(fn () => app(MediaVariants::class)->generateIcons($icon));
+        }
+
+        return $revision;
     }
 }

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { HTMLMotionProps } from 'motion/react';
 import { useEffect, useRef } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -18,19 +18,8 @@ function useTiming() {
     } as const;
 }
 
-/** A list whose AnimatedItem children fade in and out, while the others slide to their new place. */
-export function AnimatedList({
-    ordered = false,
-    className,
-    children,
-}: {
-    ordered?: boolean;
-    className?: string;
-    children: ReactNode;
-}) {
-    const list = useRef<HTMLElement>(null);
-    const List = ordered ? motion.ol : motion.ul;
-
+/** Keeps the keyboard in a list whose item in use is gone. Give it the ref of the list, and call what it returns once the item left. */
+function useFocusAfter(list: RefObject<HTMLElement | null>) {
     // The last item takes the list with it: the keyboard then goes on from the content of the page. Later than the
     // list below, which comes first when it is still there.
     useEffect(
@@ -50,6 +39,35 @@ export function AnimatedList({
         [],
     );
 
+    return () => {
+        // The button that removed the item is gone with it: without this the keyboard starts again from the
+        // top of the page. Later, because the dialog also moves the focus when it closes.
+        setTimeout(() => {
+            // A test can end, and take the document away, before this runs.
+            if (
+                typeof document !== 'undefined' &&
+                document.activeElement === document.body
+            ) {
+                list.current?.focus({ preventScroll: true });
+            }
+        }, 50);
+    };
+}
+
+/** A list whose AnimatedItem children fade in and out, while the others slide to their new place. */
+export function AnimatedList({
+    ordered = false,
+    className,
+    children,
+}: {
+    ordered?: boolean;
+    className?: string;
+    children: ReactNode;
+}) {
+    const list = useRef<HTMLElement>(null);
+    const focus = useFocusAfter(list);
+    const List = ordered ? motion.ol : motion.ul;
+
     return (
         <List
             ref={list as Ref<never>}
@@ -60,19 +78,7 @@ export function AnimatedList({
             <AnimatePresence
                 initial={false}
                 mode="popLayout"
-                onExitComplete={() => {
-                    // The button that removed the item is gone with it: without this the keyboard starts again from the
-                    // top of the page. Later, because the dialog also moves the focus when it closes.
-                    setTimeout(() => {
-                        // A test can end, and take the document away, before this runs.
-                        if (
-                            typeof document !== 'undefined' &&
-                            document.activeElement === document.body
-                        ) {
-                            list.current?.focus({ preventScroll: true });
-                        }
-                    }, 50);
-                }}
+                onExitComplete={focus}
             >
                 {children}
             </AnimatePresence>
@@ -92,6 +98,58 @@ export function AnimatedItem(
             transition={useTiming()}
             {...props}
         />
+    );
+}
+
+/** The body of a table whose AnimatedRow children fade in and out, while the others slide to their new place. */
+export function AnimatedRows({ children }: { children: ReactNode }) {
+    const body = useRef<HTMLTableSectionElement>(null);
+    const focus = useFocusAfter(body);
+
+    return (
+        <tbody ref={body} tabIndex={-1} className="outline-none">
+            {/* Not "popLayout", which takes a row out of its table and its cells out of their columns. */}
+            <AnimatePresence initial={false} onExitComplete={focus}>
+                {children}
+            </AnimatePresence>
+        </tbody>
+    );
+}
+
+export function AnimatedRow(props: HTMLMotionProps<'tr'>) {
+    return (
+        <motion.tr
+            layout="position"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={useTiming()}
+            {...props}
+        />
+    );
+}
+
+/** Fades out what goes away for good, such as a ProposalBand that was answered, and what is below slides up. Put it right in a Page. Its child is there or null. */
+export function Leave({ children }: { children: ReactNode }) {
+    const transition = useTiming();
+    const page = useRef<HTMLElement>(null);
+    const focus = useFocusAfter(page);
+
+    return (
+        <AnimatePresence initial={false} onExitComplete={focus}>
+            {children && (
+                <motion.div
+                    ref={(element) => {
+                        page.current = element?.parentElement ?? page.current;
+                    }}
+                    className="overflow-hidden"
+                    exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+                    transition={transition}
+                >
+                    {children}
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }
 

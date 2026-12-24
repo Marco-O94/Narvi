@@ -2,21 +2,38 @@
 
 namespace Narvi\Core\Modules;
 
+use App\Models\Page;
+use App\Site;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Laravel\Mcp\Server\Tool;
 use LogicException;
+use stdClass;
 
 /**
  * What the installed modules add to Narvi. A module calls these methods from the boot() of its service provider,
  * with the name it declares in its composer.json.
  *
+ * A module that is off is in $off and nowhere else: its provider is never registered, so nothing it would add is there.
+ *
  * An attribute and not a binding in a provider: the providers of packages are registered before those of the application.
+ *
+ * @phpstan-type Manifest array{provider: class-string<ServiceProvider>, title: string, icon: string|null, position: int|null, description: string, adds: list<string>, on: bool}
  */
 #[Singleton]
 final class Modules
 {
+    /** @var array<string, Manifest> by module, what the packages declare in extra.laravel.narvi. Each of these can be on or off */
+    public private(set) array $included = [];
+
+    /** @var list<string> the included modules that are off */
+    public private(set) array $off = [];
+
     /** @var array<string, string> by module, the directory that holds <module>/<block>/ */
     public private(set) array $blocks = [];
 
@@ -37,6 +54,103 @@ final class Modules
 
     /** @var array<string, class-string<AccountPolicy>> at most one */
     public private(set) array $accountPolicy = [];
+
+    /** @var array<string, class-string<ConsentPolicy>> at most one */
+    public private(set) array $consentPolicy = [];
+
+    /** @var array<string, Closure(Page, Site): list<array<string, mixed>>> by module */
+    public private(set) array $structuredData = [];
+
+    /** @var array<string, Closure(Page, Site): array{properties?: array<string, string>, feeds?: array<string, string>}> by module */
+    public private(set) array $head = [];
+
+    /** @var array<string, array<string, array{title: string, file: string}>> by module and path */
+    public private(set) array $starterPages = [];
+
+    /** @var array<string, array<string, Closure(stdClass, string, Page|null): mixed>> by module and name */
+    public private(set) array $sources = [];
+
+    /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>, last: bool}> by module */
+    public private(set) array $pageTabs = [];
+
+    /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>> by module */
+    public private(set) array $sitemap = [];
+
+    /** @var array<string, array<string, array{adapter: class-string<MeasurementAdapter>, script: string}>> by module and name of the script */
+    public private(set) array $measurement = [];
+
+    /** @var array<string, array<string, class-string<IntegrationAdapter>>> by module and name */
+    public private(set) array $integrations = [];
+
+    /** @var array<string, array<string, Closure(string): bool>> by module and how the names of the routes start */
+    public private(set) array $sharedRoutes = [];
+
+    /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
+    public private(set) array $turningOff = [];
+
+    /** @var array<string, Closure(): (string|null)> by module */
+    public private(set) array $staysOn = [];
+
+    /**
+     * Say which modules there are. All are off until load().
+     *
+     * @param  array<string, array<string, mixed>>  $manifests  by module
+     */
+    public function include(array $manifests): void
+    {
+        foreach ($manifests as $module => $manifest) {
+            /** @var Manifest $manifest */
+            $manifest += ['title' => Str::headline($module), 'icon' => null, 'position' => null, 'description' => '', 'adds' => [], 'on' => false];
+            $this->included[$this->name($module)] = $manifest;
+            $this->off[] = $module;
+        }
+    }
+
+    /**
+     * Let an included module add what it adds, in this process. App\ModuleSwitch turns one on for the site.
+     */
+    public function load(Application $app, string $module): void
+    {
+        $this->off = array_values(array_diff($this->off, [$module]));
+        $app->register($this->included[$module]['provider']);
+
+        // Laravel lists the names of the routes once, when it has started. A test loads a module later.
+        if ($app->isBooted()) {
+            $app->make('router')->getRoutes()->refreshNameLookups();
+            $app->make('router')->getRoutes()->refreshActionLookups();
+        }
+    }
+
+    /**
+     * For what looks at the code and not at the site: a release holds the blocks and the pages of every module, on or off.
+     */
+    public function loadAll(Application $app): void
+    {
+        foreach ($this->off as $module) {
+            $this->load($app, $module);
+        }
+    }
+
+    /**
+     * Every module, for people and agents. One whose provider Laravel finds by itself is always on.
+     *
+     * @return list<array{name: string, title: string, icon: string|null, description: string, adds: list<string>, on: bool, switchable: bool}>
+     */
+    public function all(): array
+    {
+        $names = array_unique([...array_keys($this->included), ...$this->names()]);
+        sort($names);
+
+        return array_map(fn (string $name): array => [
+            'name' => $name,
+            'title' => $this->title($name),
+            'icon' => $this->included[$name]['icon'] ?? null,
+            'description' => $this->included[$name]['description'] ?? '',
+            'adds' => $this->included[$name]['adds'] ?? [],
+            'on' => ! in_array($name, $this->off, true),
+            'switchable' => isset($this->included[$name]),
+        ], $names);
+    }
 
     /**
      * Add the blocks in $directory/<module>/<block>/. No other source can install a block in the namespace <module>.
@@ -68,7 +182,7 @@ final class Modules
     }
 
     /**
-     * Add an entry to the menu of the panel.
+     * Add an entry to the menu of the panel. The entries of a module with more than one are in a group with its title and its icon.
      *
      * @param  string  $route  the name of a route of the module, without parameters
      * @param  string|null  $gate  who sees the entry. It does not protect the route: its middleware does
@@ -80,7 +194,43 @@ final class Modules
     }
 
     /**
-     * Add a number to the dashboard. Every approved user sees it.
+     * The menu entries of the modules that a person may see, by the "position" of the module in the menu.
+     *
+     * @param  Closure(string): bool  $passes  whether that person passes a gate
+     * @param  bool  $counts  whether to ask the modules how many wait
+     * @return list<array{title: string, href: string, group: string|null, icon: string|null, waiting: int}> "group" is null for the only entry of a module
+     */
+    public function menu(Closure $passes, bool $counts): array
+    {
+        $names = array_keys($this->navigation);
+        usort($names, fn (string $one, string $other): int => [$this->included[$one]['position'] ?? PHP_INT_MAX, $one] <=> [$this->included[$other]['position'] ?? PHP_INT_MAX, $other]);
+        $items = [];
+
+        foreach ($names as $name) {
+            foreach ($this->navigation[$name] as ['title' => $title, 'route' => $route, 'gate' => $gate]) {
+                if ($gate !== null && ! $passes($gate)) {
+                    continue;
+                }
+
+                $summaries = $counts ? array_filter($this->summaries[$name] ?? [], fn (array $summary): bool => $summary['route'] === $route) : [];
+
+                $items[] = [
+                    'title' => $title,
+                    'href' => route($route, absolute: false),
+                    'group' => count($this->navigation[$name]) > 1 ? $this->title($name) : null,
+                    'icon' => $this->included[$name]['icon'] ?? null,
+                    // A number that cannot be read must not take every screen of the panel with it.
+                    'waiting' => array_sum(array_map(fn (array $summary): int => rescue(fn (): int => $summary['value']()['total'], 0), $summaries)),
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Add a number to the dashboard, for every approved user: how many of something wait for a person. The menu shows it too, next to the entry
+     * for the same route.
      *
      * @param  Closure(): array{total: int, detail: string}  $value
      */
@@ -113,6 +263,163 @@ final class Modules
     }
 
     /**
+     * Say how visitors are asked before a tool measures them. Only one module can, and without one no tool of measurement() is loaded.
+     *
+     * @param  class-string<ConsentPolicy>  $policy
+     */
+    public function consentPolicy(string $module, string $policy): void
+    {
+        $this->refuseUnless($this->consentPolicy === [], $module, 'a consent policy');
+        $this->consentPolicy[$this->name($module)] = $policy;
+    }
+
+    /**
+     * Add structured data to the public pages that search engines may list. The core encodes it: a module gives arrays, never HTML.
+     *
+     * @param  Closure(Page, Site): list<array<string, mixed>>  $data  nodes of schema.org, each with its "@type". The site is in the language of the page
+     */
+    public function structuredData(string $module, Closure $data): void
+    {
+        $this->refuseUnless(! isset($this->structuredData[$this->name($module)]), $module, 'structured data');
+        $this->structuredData[$module] = $data;
+    }
+
+    /**
+     * Add to the head of the public pages. The core writes the tags: a module gives texts, never HTML.
+     *
+     * @param  Closure(Page, Site): array{properties?: array<string, string>, feeds?: array<string, string>}  $head  "properties" by name: "og:type" and those of the type, such as "article:published_time".
+     *                                                                                                               "feeds" are the names of RSS feeds by path. The site is in the language of the page
+     */
+    public function head(string $module, Closure $head): void
+    {
+        $this->refuseUnless(! isset($this->head[$this->name($module)]), $module, 'to the head of the pages');
+        $this->head[$module] = $head;
+    }
+
+    /**
+     * Add a draft to what narvi:starter creates.
+     *
+     * @param  string  $file  a JSON file with the blocks of the page
+     */
+    public function starterPage(string $module, string $path, string $title, string $file): void
+    {
+        $this->refuseUnless(! isset($this->starterPages[$this->name($module)][$path]), $module, "the starter page $path");
+        $this->starterPages[$module][$path] = ['title' => $title, 'file' => $file];
+    }
+
+    /**
+     * Answer the blocks whose block.json names "<module>/<name>" as the source of their data, on each view of a page.
+     *
+     * @param  Closure(stdClass, string, Page|null): mixed  $answer  gets the props of the block, the language of the page, such as "en", and the page, and gives what json_encode() turns into the
+     *                                                               object that block.json describes, or null when there is nothing to show. The page is null while the builder has none yet
+     */
+    public function source(string $module, string $name, Closure $answer): void
+    {
+        $this->refuseUnless(! isset($this->sources[$this->name($module)][$name]), $module, "the source \"$name\"");
+        $this->sources[$module][$name] = $answer;
+    }
+
+    /**
+     * Add a part to the Page tab of the builder, for what the module stores about a page. It saves on its own, with a route of
+     * the module.
+     *
+     * @param  string  $component  the name of a file in the directory builder/ of pages(), without .tsx
+     * @param  Closure(Page): array<string, mixed>  $props  for a page that was saved: a new one shows no part
+     * @param  bool  $last  under all that a person can change, for a part that is only read
+     */
+    public function pageTab(string $module, string $component, Closure $props, bool $last = false): void
+    {
+        $this->refuseUnless(! isset($this->pageTabs[$this->name($module)]), $module, 'a part to the Page tab');
+        $this->pageTabs[$module] = ['component' => $component, 'props' => $props, 'last' => $last];
+    }
+
+    /**
+     * Add the public addresses of the module to /sitemap.xml.
+     *
+     * @param  Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>  $addresses  without those that search engines should leave out. One with a "title" is
+     *                                                                                                                    also in /llms.txt, and must answer as Markdown with ".md" at the end
+     */
+    public function sitemap(string $module, Closure $addresses): void
+    {
+        $this->refuseUnless(! isset($this->sitemap[$this->name($module)]), $module, 'addresses to the sitemap');
+        $this->sitemap[$module] = $addresses;
+    }
+
+    /**
+     * Leave the addresses of some routes free while nothing of the module is there, for a page of the site or a redirect. The controller then
+     * gives such a request to App\Http\Controllers\Site\PageController.
+     *
+     * @param  string  $names  how the names of these routes start, such as "shop.site."
+     * @param  Closure(string): bool  $isTaken  whether visitors find something of the module at a path
+     */
+    public function sharedRoutes(string $module, string $names, Closure $isTaken): void
+    {
+        $this->refuseUnless(str_starts_with($names, "{$this->name($module)}.") && ! isset($this->sharedRoutes[$module][$names]), $module, "the shared routes \"$names\"");
+        $this->sharedRoutes[$module][$names] = $isTaken;
+    }
+
+    /**
+     * Add a tool that measures the visits. A page names its script only while the adapter gives settings, and loads it once the visitor agrees: see
+     * consentPolicy().
+     *
+     * @param  class-string<MeasurementAdapter>  $adapter
+     * @param  string  $script  the path of the TypeScript file, which reaches the build once published
+     */
+    public function measurement(string $module, string $adapter, string $script): void
+    {
+        $name = basename($script, '.ts');
+
+        // It becomes the name of a file in the repository, and the browser asks for it by that name.
+        if (preg_match('~^[a-z][a-z0-9-]*\.ts$~D', basename($script)) !== 1) {
+            throw new InvalidArgumentException("The script \"$script\" must be a .ts file named with lowercase letters, digits and hyphens.");
+        }
+
+        $this->refuseUnless(! isset($this->measurement[$this->name($module)][$name]), $module, "the measurement \"$name\"");
+        $this->measurement[$module][$name] = ['adapter' => $adapter, 'script' => $script];
+    }
+
+    /**
+     * Add a service that administrators connect in the panel, under Integrations. "<module>/<name>" is what it is called from
+     * then on: App\Models\Integration::connected() gives what was connected.
+     *
+     * @param  class-string<IntegrationAdapter>  $adapter
+     */
+    public function integration(string $module, string $name, string $adapter): void
+    {
+        // It is a part of an address.
+        if (preg_match('~^[a-z][a-z0-9-]*$~D', $name) !== 1) {
+            throw new InvalidArgumentException("The integration \"$name\" must be named with lowercase letters, digits and hyphens.");
+        }
+
+        $this->refuseUnless(! isset($this->integrations[$this->name($module)][$name]), $module, "the integration \"$name\"");
+        $this->integrations[$module][$name] = $adapter;
+    }
+
+    /**
+     * Delete what must not stay while the module is off, when nothing of it runs: personal data that its schedule deletes after some days. What
+     * else it stored stays.
+     *
+     * @param  Closure(): void  $delete  in the transaction that turns it off
+     * @param  string|null  $says  what is deleted for good and what stays, for the question before it. Null when nobody would miss what is deleted
+     */
+    public function turningOff(string $module, Closure $delete, ?string $says = null): void
+    {
+        $this->refuseUnless(! isset($this->turningOff[$this->name($module)]), $module, 'what it deletes when it is turned off');
+        $this->turningOff[$module] = ['delete' => $delete, 'says' => $says];
+    }
+
+    /**
+     * Refuse to be turned off for a while, such as when somebody waits for an answer that only the module can give.
+     *
+     * @param  Closure(): (string|null)  $reason  why not now, for whoever tries, or null
+     */
+    public function staysOn(string $module, Closure $reason): void
+    {
+        $this->refuseUnless(! isset($this->staysOn[$this->name($module)]), $module, 'when it stays on');
+        $this->staysOn[$module] = $reason;
+    }
+
+    /**
      * The Composer packages that say they are a module, by the name they declare.
      *
      * @return array<string, list<array{package: string, version: string}>> more than one when two claim the same name
@@ -122,8 +429,10 @@ final class Modules
         $packages = [];
 
         foreach (json_decode((string) file_get_contents("$vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR)['packages'] as $package) {
-            if (isset($package['extra']['narvi']['module'])) {
-                $packages[(string) $package['extra']['narvi']['module']][] = ['package' => $package['name'], 'version' => $package['version']];
+            $names = array_keys($package['extra']['laravel']['narvi'] ?? []);
+
+            foreach (array_unique(array_filter([$package['extra']['narvi']['module'] ?? null, ...$names])) as $name) {
+                $packages[(string) $name][] = ['package' => $package['name'], 'version' => $package['version']];
             }
         }
 
@@ -137,23 +446,38 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;
     }
 
     /**
-     * The directories of the composite blocks, which are read from the module. Its keys are the reserved namespaces.
+     * What a block.json can name as the source of its data.
      *
-     * @return array<string, list<string>>
+     * @return list<string>
+     */
+    public function sourceNames(): array
+    {
+        return array_merge([], ...array_map(
+            fn (string $module, array $sources): array => array_map(fn (string $name): string => "$module/$name", array_keys($sources)),
+            array_keys($this->sources),
+            $this->sources,
+        ));
+    }
+
+    /**
+     * The directories of the composite blocks, which are read from the module. Its keys are the reserved namespaces. Null for a
+     * module that is off: its blocks are not there, and neither are the published copies.
+     *
+     * @return array<string, list<string>|null>
      */
     public function composites(): array
     {
         return array_map(
             fn (array $directories): array => array_values(array_filter($directories, fn (string $directory): bool => ! self::isPrimitive($directory))),
             $this->blockDirectories(),
-        );
+        ) + array_fill_keys($this->off, null);
     }
 
     /**
@@ -188,6 +512,11 @@ final class Modules
     {
         // The loader refuses a composite with a component, and a primitive without one.
         return is_file("$directory/index.tsx");
+    }
+
+    private function title(string $module): string
+    {
+        return $this->included[$module]['title'] ?? Str::headline($module);
     }
 
     private function name(string $module): string

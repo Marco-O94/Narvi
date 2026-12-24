@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Installation\Check;
 use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
@@ -55,6 +57,8 @@ class DashboardController extends Controller
                     'published' => $page->published_at !== null,
                     'updatedAt' => $page->updated_at,
                 ]),
+            // The oldest first. The others come up as these are answered.
+            'proposals' => Page::query()->whereHas('proposal')->orderBy(Proposal::query()->select('id')->whereColumn('page_id', 'pages.id'))->limit(5)->get(['id', 'title']),
             'administration' => $request->user()?->can('administer') === true ? [
                 ...$this->administration($modules, $pages->home > 0),
                 'update' => $this->update($installation, $index, $updates),
@@ -88,13 +92,12 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>}
+     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
      */
     private function administration(Modules $modules, bool $homePage): array
     {
         return [
-            // Only verified accounts can be approved.
-            'pendingAccounts' => User::query()->whereNull('approved_at')->where('needs_approval', true)->whereNotNull('email_verified_at')->count(),
+            'pendingAccounts' => User::waiting()->count(),
             'setup' => [
                 'homePage' => $homePage,
                 'header' => Site::current()->header !== [],
@@ -107,6 +110,7 @@ class DashboardController extends Controller
                 'href' => route($step['route'], absolute: false),
                 'done' => $step['done'](),
             ], array_merge([], ...array_map(array_values(...), array_values($modules->setupSteps)))),
+            'rendering' => Checks::renderingProblem(),
         ];
     }
 }

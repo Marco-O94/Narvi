@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 /** A part of a screen on its own surface, with its title and its actions. */
 export function SectionCard({
     id,
+    media,
     title,
     description,
     action,
@@ -14,6 +15,8 @@ export function SectionCard({
     children,
 }: {
     id?: string;
+    /** Before the title: a small picture of what it is about. */
+    media?: ReactNode;
     title: string;
     description?: ReactNode;
     /** At the right of the title. */
@@ -36,8 +39,19 @@ export function SectionCard({
                 tone === 'danger' && 'border-danger/40',
             )}
         >
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-5 md:p-6">
-                <div className="min-w-0 flex-1 basis-60 space-y-1">
+            <div
+                className={cn(
+                    'flex flex-wrap items-start justify-between gap-y-3 p-5 md:p-6',
+                    media ? 'gap-x-3' : 'gap-x-6',
+                )}
+            >
+                {media}
+                <div
+                    className={cn(
+                        'min-w-0 flex-1 space-y-1',
+                        media ? 'self-center' : 'basis-60',
+                    )}
+                >
                     <h2
                         id={headingId}
                         className={cn(
@@ -48,7 +62,7 @@ export function SectionCard({
                         {title}
                     </h2>
                     {description && (
-                        <p className="max-w-prose text-sm/6 text-muted-foreground">
+                        <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
                             {description}
                         </p>
                     )}
@@ -60,7 +74,7 @@ export function SectionCard({
                     className={
                         flush
                             ? // The card is already the box of the list.
-                              'border-t [&>:is(ul,ol)]:rounded-none [&>:is(ul,ol)]:border-0 [&>:is(ul,ol)>li]:px-5 md:[&>:is(ul,ol)>li]:px-6'
+                              'border-t [&_tr>:first-child]:pl-5 md:[&_tr>:first-child]:pl-6 [&_tr>:last-child]:pr-5 md:[&_tr>:last-child]:pr-6 [&>:is(ul,ol)>li]:px-5 md:[&>:is(ul,ol)>li]:px-6 [&>:is(ul,ol,[data-empty])]:rounded-none [&>:is(ul,ol,[data-empty])]:border-0'
                             : 'p-5 pt-0 md:p-6 md:pt-0'
                     }
                 >

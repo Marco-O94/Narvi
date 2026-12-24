@@ -66,9 +66,7 @@ function ProviderRow({ provider }: { provider: Provider }) {
             title={
                 <span className="flex items-center gap-2">
                     {provider.label}
-                    <StatusBadge
-                        tone={provider.enabled ? 'positive' : 'neutral'}
-                    >
+                    <StatusBadge state={provider.enabled ? 'done' : 'off'}>
                         {provider.enabled ? 'On' : 'Off'}
                     </StatusBadge>
                 </span>

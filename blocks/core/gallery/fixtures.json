@@ -202,7 +202,8 @@
             "columns": "four",
             "aspect": "square",
             "gap": "none",
-            "enlarge": true
+            "enlarge": true,
+            "showCredit": true
         }
     },
     {

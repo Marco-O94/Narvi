@@ -7,6 +7,7 @@ import {
     X,
 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageInput } from '@/components/blocks/image-input';
 import { LinkInput } from '@/components/blocks/link-input';
@@ -62,6 +63,7 @@ export function ObjectFields({
     path,
     errors,
     only = () => true,
+    mark,
     onChange,
 }: {
     schema: PropSchema;
@@ -70,6 +72,8 @@ export function ObjectFields({
     errors: BlockErrors;
     /** Which fields to show. */
     only?: (name: string) => boolean;
+    /** What stands at the right of the label of a field, such as who filled it in. */
+    mark?: (name: string) => ReactNode;
     /** "arranged" is the list of which an item was added, removed or moved. */
     onChange: (value: Props, arranged?: { name: string; order: Order }) => void;
 }) {
@@ -83,7 +87,16 @@ export function ObjectFields({
 
         return (
             // The builder finds the field of a problem by its path.
-            <div key={name} data-path={`${path}/${name}`} className="min-w-0">
+            <div
+                key={name}
+                data-path={`${path}/${name}`}
+                className="relative min-w-0"
+            >
+                {mark && (
+                    <span className="absolute top-0 right-0 text-xs/4 text-muted-foreground">
+                        {mark(name)}
+                    </span>
+                )}
                 <Field
                     label={property.title ?? humanise(name)}
                     schema={property}

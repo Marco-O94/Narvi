@@ -1,27 +1,16 @@
-import { Head } from '@inertiajs/react';
-import { Blocks, Frame } from '@/blocks/frame';
-import type { FrameProps } from '@/blocks/frame';
+import type { ComponentProps } from 'react';
+import { Blocks } from '@/blocks/frame';
 import type { BlockNode } from '@/blocks/render';
+import SiteLayout from '@/layouts/site-layout';
 
-type Props = FrameProps & {
-    title: string;
-    description: string | null;
+type Props = Omit<ComponentProps<typeof SiteLayout>, 'children'> & {
     blocks: BlockNode[];
 };
 
-export default function Page({ title, description, blocks, ...frame }: Props) {
+export default function Page({ blocks, ...page }: Props) {
     return (
-        <Frame {...frame}>
-            <Head title={title}>
-                {description && (
-                    <meta
-                        head-key="description"
-                        name="description"
-                        content={description}
-                    />
-                )}
-            </Head>
+        <SiteLayout {...page}>
             <Blocks blocks={blocks} />
-        </Frame>
+        </SiteLayout>
     );
 }

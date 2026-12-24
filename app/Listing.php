@@ -3,6 +3,7 @@
 namespace App;
 
 use Closure;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -27,12 +28,12 @@ final class Listing
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
-     * @param  list<string>  $columns
+     * @param  list<string|Expression>  $columns  none when the query is already the search
      * @return Builder<TModel>
      */
     public static function search(Builder $query, string $text, array $columns): Builder
     {
-        return $text === '' ? $query : $query->whereAny($columns, 'ilike', '%'.addcslashes($text, '\\%_').'%');
+        return $text === '' || $columns === [] ? $query : $query->whereAny($columns, 'ilike', '%'.addcslashes($text, '\\%_').'%');
     }
 
     /**
@@ -44,7 +45,7 @@ final class Listing
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query  sorted by something unique in the end, or rows with the same value move between pages
-     * @param  list<string>  $columns  those to search
+     * @param  list<string|Expression>  $columns  those to search
      * @param  Closure(TModel): array<string, mixed>  $row
      * @param  string  $prefix  of the names in the address, for a second list on the same screen
      * @return array<string, mixed>

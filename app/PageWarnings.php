@@ -28,7 +28,14 @@ final class PageWarnings
     /** @var list<array{string, string}> the address of each link and where it is */
     private array $links = [];
 
-    private bool $hasTitle = false;
+    /** @var list<array{int, string}> the level of each heading and where it is */
+    private array $headings = [];
+
+    /** @var list<string> where an alternative text is empty */
+    private array $emptyAlts = [];
+
+    /** @var array<string, true> the types of the blocks that show something */
+    private array $types = [];
 
     private function __construct(private readonly BlockRegistry $registry) {}
 
@@ -53,25 +60,56 @@ final class PageWarnings
     }
 
     /**
+     * What the same walk finds in the blocks, for a check of the whole site. Each entry says where it is, as the path of a warning
+     * does. A heading of a primitive block that is not of the core is known by its prop "level", also when it has nothing to show.
+     *
+     * @param  list<stdClass>  $blocks  as SiteFrame::validBlocks() gives them
+     * @return array{links: list<array{string, string}>, headings: list<array{int, string}>, emptyAlts: list<string>, types: list<string>}
+     */
+    public static function read(array $blocks, BlockRegistry $registry): array
+    {
+        $found = new self($registry);
+
+        foreach ($blocks as $index => $block) {
+            $found->visit($block, "/$index");
+        }
+
+        return ['links' => $found->links, 'headings' => $found->headings, 'emptyAlts' => $found->emptyAlts, 'types' => array_keys($found->types)];
+    }
+
+    /**
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
      */
     private function visit(stdClass $node, string $path, bool $isInside = false): void
     {
+        // One that is not there, or is of a module that is off, shows nothing.
+        if (! isset($this->registry->blocks[$node->type])) {
+            return;
+        }
+
         if ($this->registry->blocks[$node->type]->tree !== null) {
             $this->visit($this->registry->expand($node), $path, true);
 
             return;
         }
 
+        $this->types[$node->type] = true;
         $at = fn (string $place): string => $isInside ? $path : $path.$place;
         $props = $node->props;
 
-        if (in_array($node->type, ['core/heading', 'core/styled-text'], true) && ($props->level ?? null) == 1) {
-            if ($this->hasTitle) {
-                $this->warn($at('/props/level'), 'heading', 'The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.', 1);
+        [$level, $place] = match ($node->type) {
+            'core/heading', 'core/styled-text' => [$props->level ?? null, '/props/level'],
+            'core/card' => [isset($props->title) ? 3 : null, '/props/title'],
+            // By its name, for the blocks of the modules and of the site: a prop "level" is that of the title they write.
+            default => [$props->level ?? $this->registry->blocks[$node->type]->props->properties->level->default ?? null, '/props/level'],
+        };
+
+        if (is_int($level) || is_float($level)) {
+            if ($level == 1 && in_array(1, array_column($this->headings, 0), true)) {
+                $this->warn($at($place), 'heading', 'The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.', 1);
             }
 
-            $this->hasTitle = true;
+            $this->headings[] = [(int) $level, $at($place)];
         }
 
         if ($node->type === 'core/box' && isset($props->anchor)) {
@@ -104,7 +142,7 @@ final class PageWarnings
 
     private function checkSpan(stdClass $child, int $columns, string $path, bool $isInside): void
     {
-        $isComposite = $this->registry->blocks[$child->type]->tree !== null;
+        $isComposite = ($this->registry->blocks[$child->type] ?? null)?->tree !== null;
         $child = $this->registry->expand($child);
         $span = $child->type === 'core/box' ? self::SPANS[$child->props->columnSpan ?? 'one'] ?? 1 : 1;
 
@@ -138,6 +176,8 @@ final class PageWarnings
 
             if ($name === 'href' && is_string($item)) {
                 $this->links[] = [$item, $place];
+            } elseif ($name === 'alt' && is_string($item) && trim($item) === '') {
+                $this->emptyAlts[] = $place;
             } else {
                 $this->readTexts($item, is_array($value) ? $schema?->items : $schema->properties->{$name} ?? null, $place, $isInside);
             }

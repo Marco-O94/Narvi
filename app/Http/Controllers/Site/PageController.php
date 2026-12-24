@@ -2,143 +2,117 @@
 
 namespace App\Http\Controllers\Site;
 
+use App\Events\AddressNotFound;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Redirect;
+use App\PublicPage;
 use App\Site;
 use App\SiteFrame;
 use App\Theme;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
-use Inertia\Response;
-use Narvi\Core\Blocks\BlockRegistry;
 use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class PageController extends Controller
 {
-    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame) {}
+    public function __construct(private readonly PublicPage $public, private readonly SiteFrame $frame) {}
 
     /**
-     * Show the published page at the requested path.
+     * Show the published page at the requested path. A route of a module calls it too, for an address where it has nothing.
      */
-    public function __invoke(Request $request): Response|SymfonyResponse
+    public function __invoke(Request $request): Response
     {
         $path = '/'.ltrim($request->path(), '/');
-        $page = Page::query()->where('path', $path)->whereNotNull('published_at')->first();
+        // An old site may have had a page at "/?p=12", and "/" has one of its own: only here a redirect comes first.
+        $old = $path === '/' ? '/?'.Arr::query(Arr::only($request->query(), Redirect::QUERIES)) : '';
+        $redirect = preg_match(Redirect::QUERY, $old) === 1 ? Redirect::at($old) : null;
+        $page = $redirect === null ? Page::query()->where('path', $path)->whereNotNull('published_at')->first() : null;
 
-        if ($page === null && ($target = Redirect::target($path)) !== null) {
-            $query = $request->server->getString('QUERY_STRING');
+        if ($page === null) {
+            $redirect ??= Redirect::at($path);
+        }
+
+        if ($page === null && $redirect === null && ($source = $this->markdownSource($path)) !== null) {
+            return $this->public->markdown($source);
+        }
+
+        if ($redirect?->page !== null) {
+            $query = $redirect->path === $old ? Arr::query(Arr::except($request->query(), Redirect::QUERIES)) : $request->server->getString('QUERY_STRING');
 
             // The browser asks each time: with a 301 it remembers, a page that moves back would send it round in circles.
             // The address has no host, because the one of the request is chosen by whoever sends it.
-            return (new RedirectResponse($target.($query === '' ? '' : "?$query"), 301))->setCache(['private' => true, 'no_cache' => true]);
+            return (new RedirectResponse($redirect->page->path.($query === '' ? '' : "?$query"), 301))->setCache(['private' => true, 'no_cache' => true]);
         }
+
+        $missing = $redirect === null ? 404 : 410;
 
         // An address of the panel that does not exist gets the error page of the panel.
-        abort_if($page === null && ($request->is('admin/*', 'settings/*') || $request->expectsJson()), 404);
-
-        $site = Site::current();
+        abort_if($page === null && ($request->is('admin/*', 'settings/*') || $request->expectsJson()), $missing);
 
         if ($page === null) {
-            return $request->routeIs('home') ? $this->placeholder($request, $site) : $this->notFound($request, $site);
+            $site = Site::current();
+
+            return $missing === 404 && $request->routeIs('home') ? $this->placeholder($request, $site) : $this->notFound($request, $site->in($site->languageOf($path)), $missing);
         }
 
-        $title = $page->path === '/' && $page->title === $site->name ? $site->name : "$page->title · $site->name";
-        $description = in_array($page->description, [null, ''], true) ? $site->description : $page->description;
-        $noindex = $page->noindex || $site->discourage_search;
-        $blocks = [
-            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site),
-            'blocks' => array_map($this->registry->expand(...), $this->frame->validBlocks("page $page->path", $page->blocks)),
-        ];
-
-        $response = Inertia::render('site/page', [
-            'title' => $title,
-            'description' => $description,
-            ...$blocks,
-            'images' => (object) Media::images($blocks),
-        ])->withViewData([
-            ...$this->look($site),
-            'title' => $title,
-            'description' => $description,
-            'language' => $site->language,
-            'noindex' => $noindex,
-            'share' => [
-                'title' => $page->title,
-                'site' => $site->name,
-                'url' => Site::url($page->path),
-                // An image restored from the history may have been deleted since.
-                'image' => Media::findBySrc($page->share_image) ?? Media::findBySrc($site->share_image),
-            ],
-        ])->toResponse($request);
-
-        $this->robots($response, $noindex);
-
-        // Only the browser of the visitor may keep it, and it asks each time: the props hold what is of one session, such
-        // as the errors of a form.
-        if ($request->user() === null) {
-            $response->setCache(['private' => true, 'no_cache' => true, 'etag' => hash('xxh128', (string) $response->getContent())]);
-            // Apache adds "-gzip" to the tag of a page it compresses, and does not take it off again.
-            $request->headers->set('If-None-Match', preg_replace('/-(gzip|br)"/', '"', (string) $request->headers->get('If-None-Match')));
-            $response->isNotModified($request);
-        }
-
-        return $response;
+        return $this->public->show($request, $page);
     }
 
-    private function placeholder(Request $request, Site $site): SymfonyResponse
+    /**
+     * The public page that "/about.md" is the Markdown of. No path of a page has a dot, and the home page is "/index.md".
+     */
+    private function markdownSource(string $path): ?Page
+    {
+        if (preg_match('~^(/.+)\.md$~D', $path, $match) !== 1 || ! Site::current()->offersMarkdown()) {
+            return null;
+        }
+
+        return Page::query()->where('path', $match[1] === '/index' ? '/' : $match[1])->whereNotNull('published_at')->where('noindex', false)->first();
+    }
+
+    private function placeholder(Request $request, Site $site): Response
     {
         $response = Inertia::render('site/placeholder', [
             'title' => $site->name,
             'canOpenPanel' => $request->user()?->isApproved() === true,
-        ])->withViewData([...$this->look($site), 'title' => $site->name, 'language' => $site->language, 'noindex' => $site->discourage_search])->toResponse($request);
+        ])->withViewData([...$this->public->look($site), 'title' => $site->name, 'language' => $site->language, 'noindex' => $site->discourage_search])->toResponse($request);
 
-        return $this->robots($response, $site->discourage_search);
+        return $this->public->robots($response, $site->discourage_search);
     }
 
-    private function notFound(Request $request, Site $site): SymfonyResponse
+    /**
+     * @param  Site  $site  in the language of the pages near this address
+     * @param  404|410  $status  410 for a page that was removed on purpose
+     */
+    private function notFound(Request $request, Site $site, int $status): Response
     {
-        $title = "Page not found · $site->name";
+        $path = Redirect::form($request->path());
+
+        // Such as that of a file of a module that is off: whoever lists the addresses must not learn it.
+        if ($status === 404 && $path !== null && ! Redirect::mayHoldSecret($path)) {
+            // What listens does not decide what the visitor gets.
+            rescue(fn () => AddressNotFound::dispatch($path), fn (Throwable $exception) => Theme::hourly('address-not-found', fn () => report($exception)), report: false);
+        }
+
+        ['words' => $words, 'lang' => $lang] = $this->public->words($status === 410 ? 'gone' : 'not_found', $site);
+        $title = "{$words['title']} · $site->name";
         $blocks = $this->frame->of($site);
 
         $response = Inertia::render('site/not-found', [
             'title' => $title,
+            'words' => $words,
+            'lang' => $lang,
+            'home' => Site::home($site->language),
+            'skip' => $this->public->words('skip', $site),
             ...$blocks,
-            'images' => (object) Media::images($blocks),
-        ])->withViewData([...$this->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
+            'images' => (object) Media::images($blocks, $site->language),
+        ])->withViewData([...$this->public->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
 
-        return $this->robots($response->setStatusCode(404), true);
-    }
-
-    /**
-     * @return array{theme: string, fonts: Htmlable}
-     */
-    private function look(Site $site): array
-    {
-        return [
-            'theme' => Theme::css($site->theme),
-            // A build older than the code does not have every font. The text then shows in one of the system.
-            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($site->theme)), function (Throwable $exception): Htmlable {
-                Theme::hourly('fonts', fn () => report($exception));
-
-                return Vite::fonts();
-            }, report: false),
-        ];
-    }
-
-    /**
-     * The same answer as the meta tag, for a reader that does not parse the page.
-     */
-    private function robots(SymfonyResponse $response, bool $noindex): SymfonyResponse
-    {
-        if ($noindex) {
-            $response->headers->set('X-Robots-Tag', 'noindex');
-        }
-
-        return $response;
+        return $this->public->robots($response->setStatusCode($status), true);
     }
 }

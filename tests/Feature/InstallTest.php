@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use App\Updates\Health;
 use App\Updates\Installation;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,7 +14,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Inertia\Ssr\BundleDetector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -79,7 +82,7 @@ class InstallTest extends TestCase
 
             $this->assertSame([
                 'php' => 'ok', 'app_key' => 'ok', 'storage' => 'ok', 'database' => 'ok', 'migrations' => 'ok', 'storage_link' => 'ok',
-                'assets' => 'ok', 'images' => 'ok', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
+                'assets' => 'ok', 'images' => 'ok', 'rendering' => 'warning', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
             ], $report);
             $this->assertMatchesRegularExpression('/^APP_KEY=base64:.{44}$/m', $environment = File::get("$this->site/.env"));
             $this->assertSame(realpath("$this->site/storage/app/public"), realpath("$this->site/public/storage"));
@@ -256,6 +259,34 @@ class InstallTest extends TestCase
         $this->assertStringContainsString('/nonexistent/logs', $storage['message']);
         $this->assertNotEmpty($storage['fix']);
         $this->artisan('narvi:doctor')->expectsOutputToContain('Fix: Run "npm ci"')->assertExitCode(1);
+    }
+
+    public function test_rendering_that_is_off_is_a_warning_and_one_that_does_not_answer_a_failure(): void
+    {
+        $this->report('narvi:install', self::ADMINISTRATOR);
+        config(['inertia.ssr' => ['enabled' => false, 'url' => 'http://127.0.0.1:13714', 'bundle' => "$this->site/public/build/manifest.json"]]);
+        $isHealthy = false;
+        Http::preventStrayRequests();
+        Http::fake(['127.0.0.1:13714/health' => function () use (&$isHealthy) {
+            return Http::response('', $isHealthy ? 200 : 500);
+        }]);
+
+        // The site works, so the command does not fail, and an update has no new problem to stop for.
+        $this->assertSame('warning', $this->report('narvi:doctor')['rendering']);
+        $this->artisan('narvi:doctor')->expectsOutputToContain('Fix: For a public site turn it on')->assertSuccessful();
+        $this->assertArrayNotHasKey('check rendering', $this->app->make(Health::class)->problems());
+        Http::assertNothingSent();
+
+        config(['inertia.ssr.enabled' => true]);
+        $this->assertSame('failed', $this->report('narvi:doctor', exitCode: 1)['rendering']);
+        $this->assertArrayHasKey('check rendering', $this->app->make(Health::class)->problems());
+
+        $isHealthy = true;
+        $this->assertSame('ok', $this->report('narvi:doctor')['rendering']);
+
+        // The process answers, but Inertia sends it nothing without the bundle.
+        $this->mock(BundleDetector::class)->shouldReceive('detect')->andReturnNull();
+        $this->assertSame('failed', $this->report('narvi:doctor', exitCode: 1)['rendering']);
     }
 
     public function test_a_full_disk_is_reported(): void

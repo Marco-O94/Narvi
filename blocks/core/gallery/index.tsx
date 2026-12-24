@@ -8,7 +8,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { BlockImage } from '@/lib/block-image';
+import { BlockImage, ImageCredit } from '@/lib/block-image';
 import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
@@ -57,6 +57,7 @@ type Props = Labels & {
     gap?: keyof typeof gaps;
     rounded?: keyof typeof corners;
     enlarge?: boolean;
+    showCredit?: boolean;
 };
 
 export default function Gallery({
@@ -66,6 +67,7 @@ export default function Gallery({
     gap = 'md',
     rounded = 'none',
     enlarge = false,
+    showCredit = false,
     enlargeLabel,
     previousLabel,
     nextLabel,
@@ -100,6 +102,7 @@ export default function Gallery({
                                     images={images}
                                     index={index}
                                     corner={own(corners, rounded)}
+                                    showCredit={showCredit}
                                     enlargeLabel={enlargeLabel}
                                     previousLabel={previousLabel}
                                     nextLabel={nextLabel}
@@ -110,6 +113,7 @@ export default function Gallery({
                             ) : (
                                 image
                             )}
+                            {showCredit && <ImageCredit src={src} />}
                             {caption && (
                                 <figcaption className="my-3 text-sm wrap-break-word text-current/80">
                                     <BlockText
@@ -132,6 +136,7 @@ function Enlarge({
     images,
     index,
     corner = '',
+    showCredit,
     enlargeLabel = 'Enlarge the image',
     previousLabel = 'Previous image',
     nextLabel = 'Next image',
@@ -141,6 +146,7 @@ function Enlarge({
     images: Item[];
     index: number;
     corner?: string;
+    showCredit: boolean;
     children: ReactNode;
 }) {
     const [shown, setShown] = useState(index);
@@ -178,8 +184,10 @@ function Enlarge({
                             key={shown}
                             src={image.src}
                             alt={image.alt}
+                            opened
                             className="mx-auto h-auto max-h-[70svh] w-auto max-w-full"
                         />
+                        {showCredit && <ImageCredit src={image.src} />}
                         {image.caption && (
                             <figcaption className="mt-3 text-sm wrap-break-word text-current/80">
                                 <BlockText

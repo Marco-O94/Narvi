@@ -28,17 +28,20 @@
                     "properties": {
                         "src": {
                             "type": "string",
+                            "role": "image",
                             "format": "image",
                             "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                             "description": "Address of the image file, from the media library: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
                         },
                         "alt": {
                             "type": "string",
+                            "role": "alt",
                             "pattern": "^$|\\S",
                             "description": "What the image shows, for people who cannot see it, in the language of the page. Use an empty string only for a purely decorative image. Spaces alone are not accepted."
                         },
                         "caption": {
                             "type": "string",
+                            "role": "text",
                             "format": "inline",
                             "pattern": "\\S",
                             "maxLength": 300,
@@ -88,6 +91,11 @@
                 ],
                 "default": "none",
                 "description": "Corners. \"md\" follows the site theme, \"full\" makes circles, for portraits of people."
+            },
+            "showCredit": {
+                "type": "boolean",
+                "default": false,
+                "description": "Whether to show under each image who made it and when, as written in the media library. It shows nothing for an image without a credit there, and never in a preview. Turn it on for photos by others, and for photos of your own work that prove first-hand experience."
             },
             "enlarge": {
                 "type": "boolean",

@@ -588,7 +588,8 @@ final class Updater
 
     private function cache(): void
     {
-        if (app()->configurationIsCached()) {
+        // Turning a module on or off deletes the cached configuration, and "optimize" had written the events too.
+        if (app()->configurationIsCached() || app()->eventsAreCached()) {
             $result = Process::path($this->site->root)->forever()->run([php_binary(), "{$this->site->root}/releases/{$this->journal['to']}/artisan", 'optimize']);
 
             if ($result->failed()) {

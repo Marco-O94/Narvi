@@ -31,6 +31,12 @@ class RemoveBlock extends NarviTool implements Administration
         ];
     }
 
+    protected function changesPublicSite(Request $request): bool
+    {
+        // A block that something uses is not removed.
+        return false;
+    }
+
     public function run(Request $request, Installer $installer): ResponseFactory
     {
         $violations = $this->check($request, [

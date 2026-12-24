@@ -83,6 +83,7 @@ class NoModulesTest extends TestCase
         $user->makeAdministrator();
         $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('administration.moduleSetup', []));
         $this->get(route('admin.site.edit'))->assertOk();
+        $this->withSession(['auth.password_confirmed_at' => time()])->get(route('admin.marketplace.index'))->assertInertia(fn (Assert $page) => $page->where('modules', []));
     }
 
     public function test_the_public_site_and_the_mcp_server_answer(): void
@@ -96,6 +97,6 @@ class NoModulesTest extends TestCase
         $token = User::factory()->create()->createToken('Agent', ['read'])->plainTextToken;
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => "Bearer $token"])
             ->assertOk()
-            ->assertJsonCount(26, 'result.tools');
+            ->assertJsonCount(28, 'result.tools');
     }
 }

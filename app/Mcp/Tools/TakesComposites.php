@@ -119,6 +119,23 @@ trait TakesComposites
     }
 
     /**
+     * Whether a composite would take the place of one that visitors see. One that is sent again as it is installed does not.
+     *
+     * @param  string|null  $except  as for isShown()
+     */
+    protected function replacesShown(Request $request, Installer $installer, ?string $except = null): bool
+    {
+        $sent = $request->get('composites');
+
+        return array_any(is_array($sent) ? $sent : [], function (mixed $composite) use ($installer, $except): bool {
+            $type = $composite->block->type ?? null;
+
+            // One that is not there may still be missing in a public page.
+            return is_string($type) && (($composite->replace ?? false) === true || ! $installer->holds($type)) && self::isShown($type, $except);
+        });
+    }
+
+    /**
      * Fixtures made of the first use of a block in a page that is not checked yet, or null when there is none.
      *
      * @return list<stdClass>|null

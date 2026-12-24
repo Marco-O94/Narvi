@@ -157,6 +157,7 @@ When that does not work either, go back by hand. In the folder of the site, with
 ```sh
 echo 0.1.0 > current
 rm -f releases/.update/journal.json
+php artisan optimize:clear
 php artisan up
 ```
 
@@ -171,9 +172,12 @@ leave again, but they install a newer one: choose **None** to stay where you are
 ```sh
 php artisan down
 echo 0.1.0 > current
+php artisan optimize:clear
 php artisan up
 php artisan narvi:doctor
 ```
+
+The version that you go back to has its own caches, which may be from before a [module](modules.md#on-and-off) was turned on or off: `optimize:clear` deletes them.
 
 The migrations of a release leave the database usable for the version before it, unless its **Upgrade notes** say that it cannot be undone. In that case only a backup from before the update takes you back, without what was written since.
 
@@ -218,7 +222,7 @@ php artisan up
 `--render` prepares the maintenance page before the update starts, so visitors see it, with the status 503, also while the packages or the database cannot be used.
 [Caches](install.md#caches) says when to run `optimize`.
 
-`narvi:media:variants` makes the [smaller copies](media.md#smaller-copies) of the images uploaded before they existed. It does nothing when
+`narvi:media:variants` makes the [smaller copies](media.md#smaller-copies), and the [one for shared links](media.md#image-for-shared-links), of the images uploaded before they existed. It does nothing when
 none is missing.
 
 **The reload** is what makes PHP run the new code when it does not look for changed files (`opcache.validate_timestamps=0`). Without it the old
@@ -228,7 +232,7 @@ With Apache and `mod_php`, reload Apache. With FrankenPHP, restart it.
 
 When the update changes a [module](modules.md) installed from outside this repository, run `php artisan narvi:modules:publish` before the build.
 
-With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer.
+With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer before `narvi:doctor`, which fails while it does not answer.
 
 ## Containers and several servers
 

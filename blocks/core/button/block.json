@@ -12,11 +12,13 @@
         "properties": {
             "label": {
                 "type": "string",
+                "role": "label",
                 "pattern": "\\S",
                 "description": "The visible text, not blank. Two to four words that say what happens, such as \"See our prices\". Avoid \"Click here\"."
             },
             "href": {
                 "type": "string",
+                "role": "link",
                 "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
                 "description": "Where the link goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
             },

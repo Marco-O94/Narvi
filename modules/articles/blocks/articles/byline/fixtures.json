@@ -1,0 +1,116 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "part": "all"
+        },
+        "data": {
+            "facts": [
+                {
+                    "kind": "author",
+                    "label": "By",
+                    "text": "Anna Rossi",
+                    "href": "/team/anna",
+                    "detail": "Head gardener"
+                },
+                {
+                    "kind": "published",
+                    "label": "Published",
+                    "day": "March 1, 2027",
+                    "date": "2027-03-01"
+                },
+                {
+                    "kind": "updated",
+                    "label": "Updated",
+                    "day": "April 12, 2027",
+                    "date": "2027-04-12"
+                },
+                {
+                    "kind": "reviewer",
+                    "label": "Reviewed by",
+                    "text": "Berta Neri",
+                    "detail": "Agronomist",
+                    "day": "February 27, 2027",
+                    "date": "2027-02-27"
+                }
+            ],
+            "categories": [
+                {
+                    "name": "Garden",
+                    "href": "/articles/category/garden"
+                },
+                {
+                    "name": "Roses",
+                    "href": "/articles/category/roses"
+                }
+            ]
+        }
+    },
+    {
+        "name": "with-picture",
+        "props": {
+            "showPicture": true,
+            "part": "people"
+        },
+        "data": {
+            "picture": "/images/anna.jpg",
+            "facts": [
+                {
+                    "kind": "author",
+                    "label": "By",
+                    "text": "Anna Rossi",
+                    "detail": "Head gardener"
+                },
+                {
+                    "kind": "published",
+                    "label": "Published",
+                    "day": "March 1, 2027",
+                    "date": "2027-03-01"
+                },
+                {
+                    "kind": "updated",
+                    "label": "Updated",
+                    "day": "April 12, 2027",
+                    "date": "2027-04-12"
+                }
+            ],
+            "categories": []
+        }
+    },
+    {
+        "name": "only-a-day",
+        "props": {
+            "publishedLabel": "Pubblicato il"
+        },
+        "data": {
+            "facts": [
+                {
+                    "kind": "published",
+                    "label": "Pubblicato il",
+                    "day": "1 marzo 2027",
+                    "date": "2027-03-01"
+                }
+            ],
+            "categories": []
+        }
+    },
+    {
+        "name": "only-a-category",
+        "props": {
+            "showPicture": false,
+            "authorLabel": "Di",
+            "updatedLabel": "Aggiornato il",
+            "reviewedLabel": "Rivisto da",
+            "part": "categories"
+        },
+        "data": {
+            "facts": [],
+            "categories": [
+                {
+                    "name": "Garden",
+                    "href": "/articles/category/garden"
+                }
+            ]
+        }
+    }
+]

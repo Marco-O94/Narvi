@@ -3,6 +3,7 @@ import {
     ArrowLeft,
     ExternalLink,
     Eye,
+    GitCompare,
     History as HistoryIcon,
     ListTree,
     Moon,
@@ -30,9 +31,11 @@ import type { HistoryEntry } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
+import { languageName } from '@/lib/language';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { index } from '@/routes/admin/pages';
+import { show as proposal } from '@/routes/admin/pages/proposal';
 import { edit as editSite } from '@/routes/admin/site';
 
 /** A button that is only an icon is a square, larger on a phone. */
@@ -152,7 +155,9 @@ export function TopBar({
                             {humanise(part.name)}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
-                            On every page
+                            {part.language
+                                ? `On every page in ${languageName(part.language)}`
+                                : 'On every page'}
                         </span>
                     </div>
                 ) : (
@@ -178,6 +183,16 @@ export function TopBar({
                         revision={revision}
                         onRevision={onRevision}
                     />
+                )}
+                {page?.proposed && (
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={proposal(page.id)}>
+                            <GitCompare aria-hidden="true" />
+                            <span className="max-xl:sr-only">
+                                Proposed version
+                            </span>
+                        </Link>
+                    </Button>
                 )}
                 {isDirty && (
                     <span className="ml-2 text-xs text-warning">
@@ -374,7 +389,7 @@ const PartStatus = ({ revision }: { revision: number | undefined }) => {
                     title={`Status of the ${root}`}
                     className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                    <StatusBadge tone="positive">
+                    <StatusBadge state="done">
                         Live
                         <Revision revision={revision} />
                     </StatusBadge>
@@ -433,9 +448,7 @@ function Status({
                         title="Status of the page"
                         className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                        <StatusBadge
-                            tone={page?.published ? 'positive' : 'neutral'}
-                        >
+                        <StatusBadge state={page?.published ? 'done' : 'draft'}>
                             {state}
                             <Revision revision={revision} />
                         </StatusBadge>

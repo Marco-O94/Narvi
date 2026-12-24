@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vite-plus/test';
+import { BlockImage, BlockImagesContext } from '@/lib/block-image';
 import Page from '@/pages/site/page';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
-    usePage: () => ({ url: '/' }),
+    usePage: () => ({ url: '/', props: { errors: {} }, flash: {} }),
 }));
 
 /** The <img> that the public site shows for core/image. */
-function show(props: Record<string, unknown>) {
+function show(props: Record<string, unknown>, lead?: string) {
     const container = document.createElement('div');
 
     container.innerHTML = renderToStaticMarkup(
@@ -25,6 +26,7 @@ function show(props: Record<string, unknown>) {
                 },
             ]}
             footer={[]}
+            lead={lead}
             images={{
                 '/storage/media/chair.jpg': {
                     width: 3000,
@@ -53,12 +55,13 @@ function show(props: Record<string, unknown>) {
             'width',
             'height',
             'loading',
+            'fetchpriority',
             'decoding',
         ].map((name) => [name, image?.getAttribute(name)]),
     );
 }
 
-const lazy = { loading: 'lazy', decoding: 'async' };
+const lazy = { fetchpriority: null, loading: 'lazy', decoding: 'async' };
 
 test('an image of the library offers its smaller copies and its size', () => {
     expect(
@@ -109,4 +112,38 @@ test('any other image is loaded from its own address', () => {
             ...lazy,
         });
     }
+});
+
+test('the image at the top of the page is loaded at once, with the widths that the server preloads', () => {
+    const src = '/storage/media/chair.jpg';
+
+    expect(show({ src, aspect: 'square' }, src)).toMatchObject({
+        srcset: '/storage/media/chair-480.webp 480w, /storage/media/chair-960.webp 960w',
+        sizes: '100vw',
+        loading: null,
+        fetchpriority: 'high',
+    });
+    expect(show({ src }, '/storage/media/logo.png')).toMatchObject(lazy);
+});
+
+test('an image opened in a window takes its width from the window, up to its own', () => {
+    const src = '/storage/media/chair.jpg';
+    const html = renderToStaticMarkup(
+        <BlockImagesContext
+            value={{
+                [src]: {
+                    width: 700,
+                    height: 500,
+                    variants: [
+                        { src: '/storage/media/chair-480.webp', width: 480 },
+                    ],
+                },
+            }}
+        >
+            <BlockImage src={src} alt="" opened />
+        </BlockImagesContext>,
+    );
+
+    expect(html).toContain('sizes="min(100vw, 700px)"');
+    expect(html).not.toContain('lazy');
 });

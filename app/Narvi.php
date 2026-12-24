@@ -11,7 +11,7 @@ namespace App;
 final class Narvi
 {
     /** The only place that holds the version. A release sets it together with the top entry of CHANGELOG.md. */
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.2.0-dev';
 
     /**
      * Whether this code came from the archive of a release.

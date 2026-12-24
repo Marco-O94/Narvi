@@ -1,0 +1,252 @@
+{
+    "contract": 1,
+    "type": "shop/list",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Products",
+    "description": "The public products of the shop, with their prices and stock as they are now. Use it for the page of the shop, for those of one category, or for the newest few on the home page. The page keeps only the question: a product appears here when it is published. For one chosen product use shop/product.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "category": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 255,
+                "description": "Only the products of this category: its \"slug\" in shop_list_products, such as \"coats\". Leave it out for all."
+            },
+            "order": {
+                "type": "string",
+                "enum": [
+                    "newest",
+                    "name",
+                    "cheapest",
+                    "dearest"
+                ],
+                "default": "newest",
+                "description": "\"newest\" by the day on which each was published, \"name\" by the alphabet, \"cheapest\" and \"dearest\" by the price now, from the lowest or from the highest."
+            },
+            "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 48,
+                "default": 12,
+                "description": "How many products at most, or on each page of the list with \"paging\"."
+            },
+            "paging": {
+                "type": "boolean",
+                "default": false,
+                "description": "Lead to the products that do not fit, each part at an address of its own, such as /products?page=2, and to the other categories. For one list of the page only."
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    2,
+                    3,
+                    4
+                ],
+                "default": 3,
+                "description": "The heading level of the titles: one more than the heading above the list."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "shop/list",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "products",
+                "empty",
+                "page",
+                "pages",
+                "pagesLabel"
+            ],
+            "properties": {
+                "categories": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "links"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string"
+                        },
+                        "links": {
+                            "type": "array",
+                            "role": "list",
+                            "maxItems": 24,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "href",
+                                    "isCurrent"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "role": "label"
+                                    },
+                                    "href": {
+                                        "type": "string",
+                                        "role": "link"
+                                    },
+                                    "isCurrent": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "description": "With \"paging\", the categories that a visitor can change to."
+                },
+                "products": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 48,
+                    "description": "The products, in the order that was asked.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "title",
+                            "href",
+                            "price"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "image": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "price": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "before": {
+                                "type": "string"
+                            },
+                            "beforeLabel": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "reduced": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "availability": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "later": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "colors": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "src",
+                                        "alt",
+                                        "isSoldOut"
+                                    ],
+                                    "properties": {
+                                        "src": {
+                                            "type": "string",
+                                            "format": "image"
+                                        },
+                                        "alt": {
+                                            "type": "string"
+                                        },
+                                        "isSoldOut": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            },
+                            "more": {
+                                "type": "string"
+                            },
+                            "choices": {
+                                "type": "string",
+                                "role": "text"
+                            }
+                        }
+                    }
+                },
+                "empty": {
+                    "type": "string",
+                    "description": "The words for a list without products."
+                },
+                "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Which part of the list this is."
+                },
+                "pages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many parts there are."
+                },
+                "pagesLabel": {
+                    "type": "string",
+                    "description": "The name of the links between the parts."
+                },
+                "previous": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "href"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "role": "label"
+                        },
+                        "href": {
+                            "type": "string",
+                            "role": "link"
+                        }
+                    },
+                    "description": "The part before."
+                },
+                "next": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "href"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "role": "label"
+                        },
+                        "href": {
+                            "type": "string",
+                            "role": "link"
+                        }
+                    },
+                    "description": "The next part."
+                }
+            }
+        }
+    }
+}

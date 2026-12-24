@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\Admin\AiController;
 use App\Http\Controllers\Admin\BlockController;
+use App\Http\Controllers\Admin\BlockDataController;
+use App\Http\Controllers\Admin\IntegrationController;
+use App\Http\Controllers\Admin\MarketplaceController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageCheckController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ProposalController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Middleware\LeaveSessionUnchanged;
@@ -20,6 +24,14 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::resource('pages', PageController::class)->except('show');
         Route::put('pages/{page}/publication', [PageController::class, 'publish'])->name('pages.publish');
         Route::delete('pages/{page}/publication', [PageController::class, 'unpublish'])->name('pages.unpublish');
+        Route::post('pages/{page}/translations', [PageController::class, 'translate'])->name('pages.translate');
+        Route::get('pages/{page}/proposal', [ProposalController::class, 'show'])->name('pages.proposal.show');
+        Route::get('pages/{page}/proposal/preview', [ProposalController::class, 'preview'])->name('pages.proposal.preview');
+        // Up to 18 digits: a longer id does not fit the column.
+        Route::where(['proposal' => '[0-9]{1,18}'])->group(function () {
+            Route::post('pages/{page}/proposal/{proposal}', [ProposalController::class, 'accept'])->name('pages.proposal.accept');
+            Route::delete('pages/{page}/proposal/{proposal}', [ProposalController::class, 'destroy'])->name('pages.proposal.refuse');
+        });
         Route::post('pages/{page}/revisions/{restore}', [PageController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('pages.restore');
     });
 
@@ -44,6 +56,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     });
 
     Route::get('blocks', [BlockController::class, 'index'])->name('blocks.index');
+    Route::post('blocks/data', BlockDataController::class)->middleware(LeaveSessionUnchanged::class)->name('blocks.data');
     Route::get('blocks/package', [BlockController::class, 'downloadAll'])->name('blocks.download-all');
     Route::get('blocks/{namespace}/{name}', [BlockController::class, 'show'])->name('blocks.show');
     Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
@@ -81,5 +94,21 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware(['can:administer', RequirePassword::class])->group(function () {
         Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
         Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
+    });
+
+    // A module can change what visitors see, who may register and what an agent may do.
+    Route::middleware(['can:administer', RequirePassword::class])->group(function () {
+        Route::get('marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
+        Route::put('marketplace/{module}', [MarketplaceController::class, 'update'])->name('marketplace.update');
+    });
+
+    // An integration holds a secret, and can send data of visitors to somebody else.
+    Route::middleware(['can:administer', RequirePassword::class])->prefix('integrations')->name('integrations.')->group(function () {
+        Route::get('/', [IntegrationController::class, 'index'])->name('index');
+        Route::put('{module}/{name}', [IntegrationController::class, 'update'])->name('update');
+        Route::delete('{module}/{name}', [IntegrationController::class, 'destroy'])->name('destroy');
+        Route::delete('{module}/{name}/proposal', [IntegrationController::class, 'refuse'])->name('refuse');
+        // It asks another service, and waits for the answer.
+        Route::post('{module}/{name}/test', [IntegrationController::class, 'test'])->middleware('throttle:6,1')->name('test');
     });
 });

@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import type { ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, test, vi } from 'vite-plus/test';
+import Proposal from '@/pages/admin/pages/proposal';
+import type { ProposalProps } from '@/pages/admin/pages/proposal';
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+const visit = vi.hoisted(() => vi.fn());
+
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    Form: () => null,
+    Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+    router: { visit },
+}));
+vi.mock('@/routes/admin/pages', () => ({ index: () => '', edit: () => '' }));
+vi.mock('@/routes/admin/pages/proposal', () => ({
+    preview: { url: (id: number) => `/admin/pages/${id}/proposal/preview` },
+}));
+vi.mock('@/actions/App/Http/Controllers/Admin/ProposalController', () => ({
+    default: {
+        accept: (ids: number[]) => `/accept/${ids.join('/')}`,
+        destroy: { form: () => ({}) },
+    },
+}));
+
+const props: ProposalProps = {
+    page: { id: 7, title: 'About', path: '/about', published: true },
+    proposal: {
+        id: 3,
+        outdated: false,
+        keepRedirect: false,
+        user: 'Ada',
+        token: 'Agent',
+        createdAt: '2026-12-24T10:00:00Z',
+    },
+    changes: {
+        fields: [{ name: 'path', from: '/about', to: '/about-us' }],
+        blocks: [
+            {
+                id: 'call',
+                type: 'core/button',
+                change: 'changed',
+                props: [
+                    {
+                        name: 'href',
+                        from: '/contact',
+                        to: 'https://example.net',
+                    },
+                ],
+            },
+        ],
+        moved: false,
+    },
+};
+
+const show = (changed: Partial<ProposalProps> = {}) => {
+    const screen = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(screen);
+    const render = (changed: Partial<ProposalProps>) =>
+        act(() => root.render(<Proposal {...props} {...changed} />));
+    render(changed);
+
+    return {
+        screen,
+        render,
+        accept: () =>
+            [...screen.querySelectorAll('button')].find(
+                ({ textContent }) => textContent === 'Accept and publish',
+            ),
+    };
+};
+
+test('a person sees what a picture of the page hides, and accepts that version', () => {
+    const { screen, accept } = show();
+
+    expect(screen.textContent).toContain('https://example.net');
+    expect(screen.textContent).toContain('/about answers “not found”');
+    expect(
+        [...screen.querySelectorAll('iframe')].map(({ src }) =>
+            src.replace(window.location.origin, ''),
+        ),
+    ).toEqual(['/about', '/admin/pages/7/proposal/preview']);
+
+    act(() => accept()!.click());
+    expect(visit.mock.calls[0][0]).toBe('/accept/7/3');
+
+    act(() => {
+        visit.mock.calls[0][1].onError({ blocks: 'A block is gone.' });
+    });
+    expect(screen.textContent).toContain('A block is gone.');
+});
+
+test('a newer version that takes its place is shown, not only accepted', () => {
+    const { screen, render } = show();
+    const [now, proposed] = screen.querySelectorAll('iframe');
+
+    render({ proposal: { ...props.proposal, id: 4 } });
+
+    const after = screen.querySelectorAll('iframe');
+    expect(after[0]).toBe(now);
+    expect(after[1]).not.toBe(proposed);
+});
+
+test('a version made before the last change of the page cannot be accepted', () => {
+    const { screen, accept } = show({
+        proposal: { ...props.proposal, outdated: true },
+    });
+
+    expect(accept()).toBeUndefined();
+    expect(screen.textContent).toContain('The page has changed since');
+});

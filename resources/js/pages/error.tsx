@@ -8,7 +8,7 @@ import { dashboard } from '@/routes';
 export default function ErrorPage({ status }: { status: number }) {
     const { title, text } = httpError(status);
     // Asking again gives the same answer.
-    const isFinal = status === 403 || status === 404;
+    const isFinal = [403, 404, 410].includes(status);
 
     return (
         <AuthCardLayout title={title} description={text}>

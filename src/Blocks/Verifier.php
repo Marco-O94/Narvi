@@ -30,8 +30,9 @@ final class Verifier
      * @param  bool  $execute  run the checks that execute component code, which need Node. Without them, a server without Node leaves the source rules out too
      * @param  BlockRegistry|null  $current  check the directory as blocks to install at runtime next to these
      * @param  list<string>  $composites  more block directories to check with it: those that modules keep in their package
+     * @param  list<string>|null  $sources  the sources that answer, as <module>/<name>. Null does not look
      */
-    public function verify(string $directory, bool $execute = true, ?BlockRegistry $current = null, array $composites = []): VerificationReport
+    public function verify(string $directory, bool $execute = true, ?BlockRegistry $current = null, array $composites = [], ?array $sources = null): VerificationReport
     {
         $violations = [];
         $definitions = [];
@@ -89,6 +90,12 @@ final class Verifier
                     fn (Violation $violation): bool => $violation->rule !== 'reference' || ! isset($directories[$violation->found]),
                 ),
             ]));
+        }
+
+        foreach ($sources === null ? [] : $definitions as $type => $definition) {
+            if ($definition->data !== null && ! in_array($definition->data->source, $sources, true)) {
+                $violations[] = new Violation($directories[$type].'/'.BlockLoader::MANIFEST, '/data/source', 'source', 'No installed module answers this source, so visitors would not see the block. Registered: '.(implode(', ', $sources) ?: 'none').'.', $definition->data->source);
+            }
         }
 
         $skipped = [];
@@ -255,11 +262,11 @@ final class Verifier
                     $cases[] = [
                         'file' => $directories[$type].'/'.BlockLoader::FIXTURES,
                         'path' => "/$index",
-                        'tree' => $registry->expand((object) [
+                        'tree' => $registry->example((object) [
                             'type' => $type,
                             'props' => $fixture->props,
                             'children' => $fixture->children ?? [],
-                        ]),
+                        ], $fixture->data ?? null),
                     ];
                 }
             }
@@ -298,10 +305,11 @@ final class Verifier
         foreach ($primitives as $index => $block) {
             $names = implode(' | ', array_map(
                 fn (int|string $name): string => (string) json_encode((string) $name),
-                [...array_keys(get_object_vars($block->props->properties)), 'children'],
+                [...array_keys(get_object_vars($block->props->properties)), 'children', ...$block->data === null ? [] : ['data']],
             ));
 
-            $lines[] = "export const accepts$index: ComponentType<".self::type($block->props)." & { children?: ReactNode }> = B$index;";
+            $data = $block->data === null ? '' : ' & { data: '.self::type($block->data->schema).' }';
+            $lines[] = "export const accepts$index: ComponentType<".self::type($block->props)."$data & { children?: ReactNode }> = B$index;";
             $lines[] = "export const declared$index: [Exclude<keyof ComponentProps<typeof B$index>, $names>] extends [never] ? true : false = true;";
 
             if ($block->children !== []) {

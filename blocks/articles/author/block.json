@@ -1,0 +1,141 @@
+{
+    "contract": 1,
+    "type": "articles/author",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Author",
+    "description": "Who the author is: role, what they know, qualifications, subjects and public profiles, from the list of authors. On the page of the site about an author it shows that person, and on an article who wrote it. Put it on the page about each author, where search engines then read a profile, and at the end of an article if you like.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "level": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2,
+                    3,
+                    4
+                ],
+                "default": 2,
+                "description": "The heading level of the name. Use 1 on the page about an author when no other block is its title."
+            },
+            "qualificationsLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Qualifications",
+                "description": "The title above the qualifications. Write it in the language of the page."
+            },
+            "subjectsLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Subjects",
+                "description": "The title above the subjects. Write it in the language of the page."
+            },
+            "profilesLabel": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Elsewhere",
+                "description": "The title above the links to their public profiles. Write it in the language of the page."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/authors",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "authors"
+            ],
+            "properties": {
+                "authors": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "level",
+                            "name",
+                            "lists"
+                        ],
+                        "properties": {
+                            "level": {
+                                "type": "integer",
+                                "role": "level",
+                                "description": "The prop \"level\", for the Markdown of the page."
+                            },
+                            "name": {
+                                "type": "string",
+                                "role": "heading"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "role": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "about": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "picture": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "lists": {
+                                "type": "array",
+                                "maxItems": 3,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "title",
+                                        "items"
+                                    ],
+                                    "properties": {
+                                        "title": {
+                                            "type": "string",
+                                            "role": "text"
+                                        },
+                                        "items": {
+                                            "type": "array",
+                                            "maxItems": 20,
+                                            "items": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "text"
+                                                ],
+                                                "properties": {
+                                                    "text": {
+                                                        "type": "string",
+                                                        "role": "label"
+                                                    },
+                                                    "href": {
+                                                        "type": "string",
+                                                        "role": "link"
+                                                    }
+                                                }
+                                            },
+                                            "role": "list"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "description": "One, or more on a page that several authors name."
+                }
+            }
+        }
+    }
+}
