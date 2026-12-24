@@ -26,7 +26,7 @@ vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Form: () => null,
     Link: () => null,
-    usePage: () => ({ url: '/admin/pages/1/edit', props: {} }),
+    usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
     router: { on: () => () => {} },
     useHttp: () => ({
         submit: () => Promise.resolve(),
@@ -96,6 +96,7 @@ function open(published: boolean, isNew = false) {
                               title: 'About',
                               path: '/about',
                               description: null,
+                              seo_title: null,
                               share_image: null,
                               noindex: false,
                               layout: 'template',
@@ -107,6 +108,13 @@ function open(published: boolean, isNew = false) {
                 history={[]}
                 catalogue={[]}
                 frame={{ header: [], footer: [] }}
+                site={{
+                    url: 'https://oak.example',
+                    name: 'Oak',
+                    description: 'Tables made to last.',
+                    share_image: null,
+                    discourage_search: false,
+                }}
                 canEditSite
             />,
         ),
@@ -121,12 +129,12 @@ function open(published: boolean, isNew = false) {
         container,
         button,
         offer: () => container.textContent?.includes('Redirect /about'),
-        moveTo: (path: string) => {
-            const input = container.querySelector<HTMLInputElement>('#path')!;
+        write: (id: string, text: string) => {
+            const input = container.querySelector<HTMLInputElement>(`#${id}`)!;
             Object.getOwnPropertyDescriptor(
                 HTMLInputElement.prototype,
                 'value',
-            )!.set!.call(input, path);
+            )!.set!.call(input, text);
             act(() => {
                 input.dispatchEvent(new Event('input', { bubbles: true }));
             });
@@ -144,7 +152,7 @@ test('moving a published page offers to redirect its old path', () => {
     expect(page.offer()).toBe(false);
     expect(page.save().keep_redirect).toBe(false);
 
-    page.moveTo('/about-us');
+    page.write('path', '/about-us');
     expect(page.offer()).toBe(true);
     expect(page.save()).toMatchObject({
         path: '/about-us',
@@ -155,7 +163,7 @@ test('moving a published page offers to redirect its old path', () => {
 
 test('a save is based on the last answer, and one whose answer another request took does not count as saved', () => {
     const page = open(false);
-    page.moveTo('/about-us');
+    page.write('path', '/about-us');
     // The page can be the one that someone else saved.
     state.props = { page: { revision: 7 } };
     expect(page.save().revision).toBe(3);
@@ -169,7 +177,7 @@ test('a save is based on the last answer, and one whose answer another request t
 
 test('a new page that has an id was saved, also when another request took the answer', () => {
     const page = open(false, true);
-    page.moveTo('/about');
+    page.write('path', '/about');
     page.save();
     expect(page.container.textContent).toContain('Unsaved changes');
 
@@ -181,7 +189,7 @@ test('a new page that has an id was saved, also when another request took the an
 
 test('moving a draft offers nothing: visitors never saw it', () => {
     const page = open(false);
-    page.moveTo('/about-us');
+    page.write('path', '/about-us');
 
     expect(page.offer()).toBe(false);
     expect(page.save().keep_redirect).toBe(false);
@@ -211,7 +219,7 @@ test('a draft is published with what is on the screen, and the next save is base
     document.body.append(page.container);
     const publish = () => act(() => page.button('Publish').click());
 
-    page.moveTo('/about-us');
+    page.write('path', '/about-us');
     // The save has no answer: then nothing is published either.
     publish();
     expect(visited.mock.calls).toEqual([['update']]);
@@ -243,10 +251,26 @@ test('a draft is published with what is on the screen, and the next save is base
 
 test('a new page is saved and published at once', () => {
     const page = open(false, true);
-    page.moveTo('/about');
+    page.write('path', '/about');
     state.props = { page: { id: 8, revision: 1 } };
     act(() => page.button('Publish').click());
 
     expect(visited.mock.calls).toEqual([['store'], ['publish']]);
     expect(sent).toHaveBeenLastCalledWith({ revision: 1 });
+});
+
+test('the preview shows the title that the public site gives to search engines and to a shared link', () => {
+    const { container, write } = open(false);
+    const titles = () =>
+        [...container.querySelectorAll('figure')].map(
+            (figure) => figure.querySelector('p.font-medium')?.textContent,
+        );
+
+    expect(titles()).toEqual(['About · Oak', 'About']);
+    expect(container.textContent).toContain('oak.example/about');
+    expect(container.textContent).toContain('Tables made to last.');
+
+    write('seo-title', 'Who makes our tables');
+    expect(titles()).toEqual(['Who makes our tables', 'Who makes our tables']);
+    expect(container.textContent).toContain('this one has 20.');
 });

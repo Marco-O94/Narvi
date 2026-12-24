@@ -22,9 +22,10 @@ class MessageRequest extends FormRequest
     }
 
     /**
-     * Whether the field that people cannot see was filled in, as programs that fill in every field do.
+     * Whether the field that people cannot see was filled in, as programs that fill in every field do. The assistant or the
+     * browser extension of a person can do it too.
      */
-    public function isFromBot(): bool
+    public function isSuspected(): bool
     {
         return $this->filled('website');
     }

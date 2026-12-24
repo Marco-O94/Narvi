@@ -25,12 +25,15 @@ class PagePath implements ValidationRule
         }
 
         // The home route serves the page itself.
-        if ($value !== '/' && $this->isTaken($value)) {
+        if ($value !== '/' && self::isTaken($value)) {
             $fail('The :attribute is already used by the application.');
         }
     }
 
-    private function isTaken(string $path): bool
+    /**
+     * Whether a route or a file answers at this path, which is not percent-encoded.
+     */
+    public static function isTaken(string $path): bool
     {
         // The web server answers for what is in public/, such as /build, before Laravel sees the request.
         // /storage appears there only after storage:link.
@@ -38,7 +41,7 @@ class PagePath implements ValidationRule
             return true;
         }
 
-        $request = Request::create($path);
+        $request = Request::create(implode('/', array_map(rawurlencode(...), explode('/', $path))));
 
         // Any method counts: a page at /logout would share its address with the form that signs people out.
         return array_any(

@@ -99,7 +99,7 @@ vi.mock('@inertiajs/react', () => ({
         on: () => () => {},
         visit: ({ url }: { url: string }) => drawn.visited.push(url),
     },
-    usePage: () => ({ url: '/admin/pages/1/edit', props: {} }),
+    usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
     useHttp: () => ({
         submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
             if (drawn.found) {
@@ -269,6 +269,7 @@ const open = (blocks: BlockInstance[], canEditSite = false) =>
                         title: 'A page',
                         path: '/a',
                         description: null,
+                        seo_title: null,
                         share_image: null,
                         noindex: false,
                         layout: 'template',

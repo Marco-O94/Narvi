@@ -237,11 +237,14 @@ class PageController extends Controller
 
     private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
+        $site = Site::current();
+
         return Inertia::render('admin/pages/edit', [
             'page' => $page === null ? null : [
                 'id' => $page->id,
                 'title' => $page->title,
                 'path' => $page->path,
+                'seo_title' => $page->seo_title,
                 'description' => $page->description,
                 'share_image' => $page->share_image,
                 'noindex' => $page->noindex,
@@ -252,7 +255,9 @@ class PageController extends Controller
             ],
             'history' => $page === null ? [] : Revision::history($page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of(Site::current()),
+            'frame' => $frame->of($site),
+            // For the preview of what search engines and shared links show.
+            'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search],
             'canEditSite' => Gate::allows('administer'),
         ]);
     }

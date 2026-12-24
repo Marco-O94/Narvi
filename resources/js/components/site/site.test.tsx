@@ -60,6 +60,7 @@ vi.mock('@inertiajs/react', () => ({
         };
     },
 }));
+vi.mock('@/components/blocks/image-input', () => ({ ImageInput: () => null }));
 vi.mock('@/components/share-image-field', () => ({
     ShareImageField: () => null,
 }));
@@ -127,11 +128,17 @@ beforeEach(() => {
                     language: 'en',
                     share_image: null,
                     discourage_search: false,
+                    icon: null,
+                    google_verification: null,
+                    bing_verification: null,
+                    allow_ai_search: true,
+                    allow_ai_training: true,
                     theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
                 redirects={{} as never}
                 history={[]}
+                rendering={null}
                 themeOptions={{} as never}
                 defaultTheme={{} as never}
             />,
@@ -160,6 +167,11 @@ test('one save sends the changes of every section, also from one that is not on 
             language: 'en',
             share_image: '',
             discourage_search: false,
+            icon: '',
+            google_verification: '',
+            bing_verification: '',
+            allow_ai_search: true,
+            allow_ai_training: true,
             theme: { radius: 'lg' },
             revision: 3,
         },
@@ -206,6 +218,7 @@ test('the address opens a section', () => {
                 site={{} as never}
                 redirects={{} as never}
                 history={[]}
+                rendering={null}
                 themeOptions={{} as never}
                 defaultTheme={{} as never}
             />,

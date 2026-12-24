@@ -3,6 +3,7 @@
 namespace Narvi\Contact;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -21,12 +22,14 @@ class ContactServiceProvider extends ServiceProvider
             fn () => throw ValidationException::withMessages(['message' => 'Too many messages were sent. Wait a minute, then try again.'])->status(429),
         ));
 
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('model:prune', ['--model' => [Message::class]])->daily());
+
         $modules->blocks('contact', __DIR__.'/../blocks');
         $modules->pages('contact', __DIR__.'/../resources/js/pages');
         $modules->tool('contact', ListContactMessages::class);
         $modules->navigation('contact', 'Messages', 'contact.messages.index');
         $modules->summary('contact', 'Messages', 'contact.messages.index', fn (): array => [
-            'total' => Message::query()->whereNull('read_at')->count(),
+            'total' => Message::query()->where('is_spam', false)->whereNull('read_at')->count(),
             'detail' => 'unread',
         ]);
     }

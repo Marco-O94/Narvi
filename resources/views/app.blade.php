@@ -35,8 +35,25 @@
             <style>{!! $theme !!}</style>
         @endif
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @if (($lead ?? null) !== null)
+            {{-- Without server-side rendering the browser would learn of it only when React runs. --}}
+            @if ($lead['srcset'] === '')
+                <link rel="preload" as="image" href="{{ $lead['src'] }}" fetchpriority="high">
+            @else
+                <link rel="preload" as="image" imagesrcset="{{ $lead['srcset'] }}" imagesizes="100vw" fetchpriority="high">
+            @endif
+        @endif
+
+        @if (($icon ?? null) !== null)
+            <link rel="icon" href="{{ App\MediaVariants::iconSrc($icon, 48) }}">
+            <link rel="apple-touch-icon" href="{{ App\MediaVariants::iconSrc($icon, 180) }}">
+        @else
+            <link rel="icon" href="/favicon.ico" sizes="any">
+            <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @endif
+        @foreach (array_filter($verification ?? [], is_string(...)) as $name => $code)
+            <meta name="{{ $name }}" content="{{ $code }}">
+        @endforeach
 
         @isset($fonts)
             {{ $fonts }}
@@ -71,11 +88,14 @@
                 <meta name="twitter:description" content="{{ $description }}">
             @endif
             @if ($share['image'] !== null)
-                <meta property="og:image" content="{{ App\Site::url($share['image']->src()) }}">
-                <meta property="og:image:type" content="{{ $share['image']->mime_type }}">
-                <meta property="og:image:width" content="{{ $share['image']->width }}">
-                <meta property="og:image:height" content="{{ $share['image']->height }}">
-                <meta name="twitter:image" content="{{ App\Site::url($share['image']->src()) }}">
+                {{-- The JPEG made for this, or the original when there is none. --}}
+                @php($copy = $share['image']->share ?: null)
+                @php($src = App\Site::url($copy === null ? $share['image']->src() : "/storage/{$copy['path']}"))
+                <meta property="og:image" content="{{ $src }}">
+                <meta property="og:image:type" content="{{ $copy === null ? $share['image']->mime_type : 'image/jpeg' }}">
+                <meta property="og:image:width" content="{{ $copy['width'] ?? $share['image']->width }}">
+                <meta property="og:image:height" content="{{ $copy['height'] ?? $share['image']->height }}">
+                <meta name="twitter:image" content="{{ $src }}">
                 @if (($share['image']->alt ?? '') !== '')
                     <meta property="og:image:alt" content="{{ $share['image']->alt }}">
                     <meta name="twitter:image:alt" content="{{ $share['image']->alt }}">

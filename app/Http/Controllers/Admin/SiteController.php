@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RevisionRequest;
 use App\Http\Requests\Admin\SitePartRequest;
 use App\Http\Requests\Admin\SiteRequest;
+use App\Installation\Checks;
 use App\Listing;
 use App\Models\Redirect;
 use App\Models\Revision;
@@ -29,13 +30,14 @@ class SiteController extends Controller
     {
         return Inertia::render('admin/site', [
             'site' => array_diff_key(get_object_vars(Site::current()), array_flip(Site::BLOCKS)),
-            'redirects' => Listing::page($request, Redirect::query()->whereHas('page')->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
+            'redirects' => Listing::page($request, Redirect::shown()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,
-                'page' => $redirect->page->only(['id', 'path', 'title']),
-                'published' => $redirect->page->published_at !== null,
+                'page' => $redirect->page?->only(['id', 'path', 'title']),
+                'published' => $redirect->page?->published_at !== null,
             ], 'redirects_'),
             'history' => Revision::history(null),
+            'rendering' => Checks::renderingProblem(),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
         ]);
@@ -134,9 +136,9 @@ class SiteController extends Controller
 
     public function storeRedirect(Request $request): RedirectResponse
     {
-        ['path' => $path, 'target' => $target] = $request->validate(Redirect::rules(), Redirect::messages());
+        $redirect = $request->validate(Redirect::rules(), Redirect::messages());
 
-        Redirect::add($path, $target);
+        Redirect::add($redirect['path'], $redirect['target'] ?? null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Redirect added.')]);
 
@@ -149,7 +151,7 @@ class SiteController extends Controller
     public function destroyRedirect(Redirect $redirect): RedirectResponse
     {
         // The one of a page in the trash is not shown, and comes back with the page.
-        abort_unless($redirect->page()->exists(), 404);
+        abort_unless(Redirect::shown()->whereKey($redirect->id)->exists(), 404);
 
         $redirect->delete();
 

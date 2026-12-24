@@ -42,11 +42,13 @@ class SavePage extends NarviTool
             'path' => $schema->string()->required()->max(255)
                 ->description('Where the page is: "/" for the home page, or segments of lowercase letters, digits and hyphens, such as "/about/team". It must be free: no other page and no route of the application may use it.'),
             'title' => $schema->string()->required()->max(255)
-                ->description('Shown in the browser tab and in search results. The page does not print it: add a heading block for that.'),
+                ->description('The name of the page. The browser tab and search results show it before the name of the site, unless there is a seo_title. The page does not print it: add a heading block for that.'),
+            'seo_title' => $schema->string()->nullable()->max(255)
+                ->description('A title for search engines and shared links, used as it is: without the title of the page and the name of the site. Leave it out unless the title alone does not say what the visitor finds. About 60 characters are shown. In an update, leave it out to keep the current one, or send null to remove it.'),
             'description' => $schema->string()->nullable()
                 ->description('The meta description for search engines: one or two sentences on what the visitor finds. In an update, leave it out to keep the current one, or send null to remove it.'),
             'share_image' => $schema->string()->nullable()
-                ->description('The image shown with a link to the page on social networks and in chats: the src of a JPEG or PNG from list_media, best about 1200 x 630 pixels. Without one the page uses that of the site. In an update, leave it out to keep the current one, or send null to remove it.'),
+                ->description('The image shown with a link to the page on social networks and in chats: the src of an image from list_media, best about 1200 x 630 pixels. Without one the page uses that of the site. In an update, leave it out to keep the current one, or send null to remove it.'),
             'noindex' => $schema->boolean()
                 ->description('true asks search engines to leave the page out, and takes it out of /sitemap.xml: for a page that only people with the link should find, such as a thank-you page. false for a new page. In an update, leave it out to keep the current value.'),
             'layout' => $schema->string()->enum(Page::LAYOUTS)
@@ -68,7 +70,7 @@ class SavePage extends NarviTool
             return $this->refuseMissingPage('id', $id);
         }
 
-        $this->trim($request, ['title', 'description']);
+        $this->trim($request, ['title', 'seo_title', 'description']);
 
         $violations = $this->check($request, [
             'id' => ['nullable', 'integer:strict'],
@@ -79,6 +81,7 @@ class SavePage extends NarviTool
             },
             'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
             'title' => ['required', 'string', 'max:255', self::NO_NUL],
+            'seo_title' => ['nullable', 'string', 'max:255', self::NO_NUL],
             'description' => ['nullable', 'string', self::NO_NUL],
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],
@@ -108,7 +111,7 @@ class SavePage extends NarviTool
         $dryRun = $request->get('dry_run', false);
         $action = $page->exists ? 'update' : 'create';
         $owner = $page->exists ? "page $page->path" : 'page';
-        $page->fill($request->all(['path', 'title', 'description', 'share_image', 'noindex', 'layout']));
+        $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout']));
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
 
         $blocks = $request->get('blocks');

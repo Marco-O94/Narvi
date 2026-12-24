@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Setting;
@@ -78,6 +79,7 @@ class DashboardTest extends TestCase
                     'pendingAccounts' => 1,
                     'setup' => ['homePage' => false, 'header' => false, 'registrationClosed' => false, 'storageLink' => false],
                     'moduleSetup' => [],
+                    'rendering' => json_decode((string) json_encode(Checks::rendering()), true),
                     'update' => null,
                 ]));
 

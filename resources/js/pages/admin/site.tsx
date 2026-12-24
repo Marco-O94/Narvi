@@ -1,12 +1,15 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
+import { ImageInput } from '@/components/blocks/image-input';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
 import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
+import { RenderingAlert } from '@/components/rendering-alert';
+import type { Rendering } from '@/components/rendering-alert';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
@@ -32,11 +35,17 @@ type Props = {
         language: string;
         share_image: string | null;
         discourage_search: boolean;
+        icon: string | null;
+        google_verification: string | null;
+        bing_verification: string | null;
+        allow_ai_search: boolean;
+        allow_ai_training: boolean;
         theme: Theme;
         revision: number;
     };
     redirects: Paginated<Redirect>;
     history: HistoryEntry[];
+    rendering: Rendering | null;
     themeOptions: ThemeOptions;
     defaultTheme: Theme;
 };
@@ -45,14 +54,26 @@ type Section = SectionNavItem & { settings: string[] };
 
 /** The sections of the screen, with the settings each one holds. Header and Footer open the builder, and the last two save on their own. */
 const sections: Section[] = [
-    { id: 'identity', title: 'Identity', settings: ['name', 'language'] },
+    {
+        id: 'identity',
+        title: 'Identity',
+        settings: ['name', 'language', 'icon'],
+    },
     { id: 'theme', title: 'Theme', settings: ['theme'] },
     { id: 'header', title: 'Header', settings: [], href: editPart('header') },
     { id: 'footer', title: 'Footer', settings: [], href: editPart('footer') },
     {
         id: 'search',
         title: 'Search and sharing',
-        settings: ['description', 'share_image', 'discourage_search'],
+        settings: [
+            'description',
+            'share_image',
+            'discourage_search',
+            'google_verification',
+            'bing_verification',
+            'allow_ai_search',
+            'allow_ai_training',
+        ],
     },
     { id: 'redirects', title: 'Redirects', settings: [] },
     { id: 'history', title: 'History', settings: [] },
@@ -66,6 +87,7 @@ export default function Site({
     site,
     redirects,
     history,
+    rendering,
     themeOptions,
     defaultTheme,
 }: Props) {
@@ -75,6 +97,11 @@ export default function Site({
         language: site.language,
         share_image: site.share_image ?? '',
         discourage_search: site.discourage_search,
+        icon: site.icon ?? '',
+        google_verification: site.google_verification ?? '',
+        bing_verification: site.bing_verification ?? '',
+        allow_ai_search: site.allow_ai_search,
+        allow_ai_training: site.allow_ai_training,
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
@@ -256,6 +283,33 @@ export default function Site({
                                                 />
                                             )}
                                         </FieldRow>
+                                        <FieldRow
+                                            id="icon"
+                                            label="Icon"
+                                            hint="Shown in browser tabs, in search results and on the home screen of a phone. Choose a square image from the library, best a PNG of 512 × 512 pixels."
+                                            error={form.errors.icon}
+                                        >
+                                            {(control) => (
+                                                <ImageInput
+                                                    {...control}
+                                                    label="the icon"
+                                                    spellCheck={false}
+                                                    value={form.data.icon}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'icon',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    onPick={(src) =>
+                                                        form.setData(
+                                                            'icon',
+                                                            src,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FieldRow>
                                     </div>
                                 </SectionCard>
                             </div>
@@ -273,7 +327,7 @@ export default function Site({
 
                         {section === 'search' && (
                             <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,42rem)_minmax(0,28rem)]">
-                                <div className="max-w-2xl min-w-0">
+                                <div className="max-w-2xl min-w-0 space-y-6">
                                     <SectionCard
                                         title="Search and sharing"
                                         description="For the pages that have no description or share image of their own."
@@ -328,11 +382,99 @@ export default function Site({
                                                     )
                                                 }
                                             />
+                                            {rendering && (
+                                                <RenderingAlert
+                                                    {...rendering}
+                                                />
+                                            )}
+                                        </div>
+                                    </SectionCard>
+                                    <SectionCard
+                                        title="AI crawlers"
+                                        description="What /robots.txt asks of the crawlers of OpenAI, Anthropic and Perplexity. A page that a person asks an assistant to open is not affected."
+                                    >
+                                        <div className="space-y-5">
+                                            <CheckboxField
+                                                label="Let AI search read the site"
+                                                hint="Without it, the site is less visible, or absent, in the answers of AI assistants."
+                                                checked={
+                                                    form.data.allow_ai_search
+                                                }
+                                                onChange={(checked) =>
+                                                    form.setData(
+                                                        'allow_ai_search',
+                                                        checked,
+                                                    )
+                                                }
+                                            />
+                                            <CheckboxField
+                                                label="Let the content train AI models"
+                                                hint="Without it, the crawlers that collect text for future models are asked to stay out. Search and answers do not change."
+                                                checked={
+                                                    form.data.allow_ai_training
+                                                }
+                                                onChange={(checked) =>
+                                                    form.setData(
+                                                        'allow_ai_training',
+                                                        checked,
+                                                    )
+                                                }
+                                            />
+                                        </div>
+                                    </SectionCard>
+                                    <SectionCard
+                                        title="Ownership of the site"
+                                        description="Proves to a search engine that the site is yours. From the tag it gives you, copy only what is between the quotes of content."
+                                    >
+                                        <div className="space-y-5">
+                                            {(
+                                                [
+                                                    [
+                                                        'google_verification',
+                                                        'Google Search Console code',
+                                                        'From the method called HTML tag.',
+                                                    ],
+                                                    [
+                                                        'bing_verification',
+                                                        'Bing Webmaster Tools code',
+                                                        'From the method called HTML meta tag.',
+                                                    ],
+                                                ] as const
+                                            ).map(([name, label, hint]) => (
+                                                <FieldRow
+                                                    key={name}
+                                                    id={name}
+                                                    label={label}
+                                                    hint={hint}
+                                                    error={form.errors[name]}
+                                                >
+                                                    {(control) => (
+                                                        <Input
+                                                            {...control}
+                                                            autoCapitalize="none"
+                                                            autoComplete="off"
+                                                            spellCheck={false}
+                                                            value={
+                                                                form.data[name]
+                                                            }
+                                                            onChange={(event) =>
+                                                                form.setData(
+                                                                    name,
+                                                                    event.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                </FieldRow>
+                                            ))}
                                         </div>
                                     </SectionCard>
                                 </div>
                                 <div className="max-w-md min-w-0 xl:sticky xl:top-40">
                                     <LinkPreview
+                                        // Never drawn on the server: the screen opens on another section.
+                                        address={window.location.host}
                                         name={form.data.name}
                                         description={form.data.description}
                                         image={form.data.share_image}

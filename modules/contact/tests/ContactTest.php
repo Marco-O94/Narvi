@@ -6,6 +6,8 @@ use App\Http\Requests\Settings\TokenRequest;
 use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -92,13 +94,56 @@ class ContactTest extends TestCase
         yield 'not UTF-8' => [['name' => "\xC3\x28", 'message' => "\xC3\x28"]];
     }
 
-    public function test_a_bot_that_fills_in_the_hidden_field_is_answered_and_ignored(): void
+    public function test_what_fills_in_the_hidden_field_gets_the_same_answer_and_is_kept_apart(): void
     {
-        $this->from('/contact')->post('/contact/messages', [...self::MESSAGE, 'website' => 'https://spam.example'])
-            ->assertRedirect('/contact')
-            ->assertSessionHasNoErrors();
+        foreach (['', 'https://spam.example'] as $website) {
+            $this->from('/contact')->post('/contact/messages', [...self::MESSAGE, 'website' => $website])
+                ->assertRedirect('/contact')
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('inertia.flash_data', ['sent' => '/contact/messages']);
+        }
 
-        $this->assertDatabaseEmpty('contact_messages');
+        [$message, $suspected] = Message::query()->orderBy('id')->get()->all();
+        $this->assertSame([false, true], [$message->is_spam, $suspected->is_spam]);
+
+        $this->actingAs(User::factory()->create());
+        $ids = fn (string $path): array => array_column($this->get($path)->viewData('page')['props']['messages']['data'], 'id');
+        $this->assertSame([[$message->id], [$suspected->id]], [$ids('/admin/contact/messages'), $ids('/admin/contact/messages/spam')]);
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('moduleSummaries.0.total', 1));
+        NarviServer::tool(ListContactMessages::class)->assertOk()->assertStructuredContentPaths(['messages.0.id' => $message->id, 'total' => 1]);
+
+        // A real one that was found there.
+        $this->from('/admin/contact/messages/spam')->put("/admin/contact/messages/$suspected->id/keep")->assertRedirect('/admin/contact/messages/spam');
+        $this->assertSame([[$suspected->id, $message->id], []], [$ids('/admin/contact/messages'), $ids('/admin/contact/messages/spam')]);
+    }
+
+    public function test_suspected_spam_is_deleted_after_some_days(): void
+    {
+        $old = now()->subDays(Message::SPAM_DAYS)->subMinute();
+        $rows = [['real', false, $old], ['old spam', true, $old], ['new spam', true, now()]];
+
+        foreach ($rows as [$name, $isSpam, $date]) {
+            (new Message([...self::MESSAGE, 'name' => $name]))->forceFill(['is_spam' => $isSpam, 'created_at' => $date])->save();
+        }
+
+        $command = array_find(app(Schedule::class)->events(), fn (Event $event): bool => str_contains((string) $event->command, 'Contact'));
+        $this->assertSame('0 0 * * *', $command?->expression);
+        $this->assertSame(0, Artisan::call('model:prune', ['--model' => [Message::class]]));
+
+        $this->assertSame(['new spam', 'real'], Message::query()->orderBy('name')->pluck('name')->all());
+    }
+
+    public function test_without_javascript_the_next_page_has_the_result_of_the_form_once(): void
+    {
+        Page::factory()->create(['path' => '/contact']);
+
+        $this->from('/contact')->post('/contact/messages', self::MESSAGE);
+        $this->assertSame('/contact/messages', $this->get('/contact')->viewData('page')['flash']['sent']);
+        $this->assertArrayNotHasKey('flash', $this->get('/contact')->viewData('page'));
+
+        $this->from('/contact')->post('/contact/messages', [...self::MESSAGE, 'email' => 'ada']);
+        $page = $this->get('/contact')->assertInertia(fn (Assert $page) => $page->has('errors.email'))->viewData('page');
+        $this->assertArrayNotHasKey('flash', $page);
     }
 
     public function test_one_address_sends_five_messages_a_minute(): void
@@ -119,7 +164,7 @@ class ContactTest extends TestCase
     public function test_only_approved_users_manage_the_messages(): void
     {
         $message = Message::query()->create(self::MESSAGE);
-        $requests = [['get', '/admin/contact/messages'], ['put', "/admin/contact/messages/$message->id/read"], ['delete', "/admin/contact/messages/$message->id"]];
+        $requests = [['get', '/admin/contact/messages'], ['get', '/admin/contact/messages/spam'], ['put', "/admin/contact/messages/$message->id/keep"], ['put', "/admin/contact/messages/$message->id/read"], ['delete', "/admin/contact/messages/$message->id"]];
 
         foreach ($requests as [$method, $path]) {
             $this->app['auth']->forgetGuards();

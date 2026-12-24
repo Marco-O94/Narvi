@@ -3,32 +3,36 @@ import type { ReactNode } from 'react';
 
 /** What others show of the site: a search engine, and a chat or a social network where someone shares a link. */
 export function LinkPreview({
+    address,
     name,
+    shared = name,
     description,
     image,
     hidden,
 }: {
+    /** Where the page is, without https://. */
+    address: string;
+    /** The title of the search result. */
     name: string;
+    /** The title of a shared link, when it is another one. */
+    shared?: string;
     description: string;
     image: string;
-    /** Search engines are asked to leave the site out. */
+    /** Search engines are asked to leave the page, or the whole site, out. */
     hidden: boolean;
 }) {
-    // Never drawn on the server: the screen opens on another section.
-    const { host } = window.location;
-
     return (
         <div className="space-y-6">
             <Example title="In search results">
                 {hidden ? (
                     <p className="p-5 text-sm/6 text-pretty text-muted-foreground">
-                        Search engines are asked to leave the whole site out, so
-                        there is no result to show.
+                        Search engines are asked to leave this out, so there is
+                        no result to show.
                     </p>
                 ) : (
                     <div className="space-y-1 p-5 wrap-anywhere">
                         <p className="text-xs/5 text-muted-foreground">
-                            {host}
+                            {address}
                         </p>
                         <p className="text-lg/7 font-medium">{name}</p>
                         <p className="line-clamp-3 text-sm/6 text-muted-foreground">
@@ -56,8 +60,8 @@ export function LinkPreview({
                     )}
                 </div>
                 <div className="space-y-1 px-5 py-4 wrap-anywhere">
-                    <p className="text-xs/5 text-muted-foreground">{host}</p>
-                    <p className="text-sm/5 font-medium">{name}</p>
+                    <p className="text-xs/5 text-muted-foreground">{address}</p>
+                    <p className="text-sm/5 font-medium">{shared}</p>
                     {description && (
                         <p className="line-clamp-2 text-sm/6 text-muted-foreground">
                             {description}

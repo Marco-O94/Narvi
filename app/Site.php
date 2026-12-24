@@ -2,10 +2,12 @@
 
 namespace App;
 
+use App\Models\Media;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Rules\LanguageTag;
 use App\Rules\LibraryImage;
+use App\Rules\VerificationCode;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
 use Narvi\Core\Blocks\Violation;
@@ -28,6 +30,11 @@ final readonly class Site
      * @param  list<stdClass>  $footer
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
      * @param  bool  $discourage_search  asks search engines to leave out every page
+     * @param  string|null  $icon  the address of a square image of the media library, for the browser tab
+     * @param  string|null  $google_verification  the code that proves to Google who owns the site
+     * @param  string|null  $bing_verification  the same for Bing
+     * @param  bool  $allow_ai_search  lets the crawlers of AI search read the site
+     * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  int  $revision  goes up by one with each change, 0 before the first
      */
@@ -37,6 +44,11 @@ final readonly class Site
         public string $language,
         public ?string $share_image,
         public bool $discourage_search,
+        public ?string $icon,
+        public ?string $google_verification,
+        public ?string $bing_verification,
+        public bool $allow_ai_search,
+        public bool $allow_ai_training,
         public array $header,
         public array $footer,
         public stdClass $theme,
@@ -55,6 +67,12 @@ final readonly class Site
             language: $stored['site.language'] ?? str_replace('_', '-', app()->getLocale()),
             share_image: ($stored['site.share_image'] ?? '') ?: null,
             discourage_search: $stored['site.discourage_search'] ?? false,
+            icon: ($stored['site.icon'] ?? '') ?: null,
+            // Not "?:", which would drop a code that is "0".
+            google_verification: ($stored['site.google_verification'] ?? '') === '' ? null : $stored['site.google_verification'],
+            bing_verification: ($stored['site.bing_verification'] ?? '') === '' ? null : $stored['site.bing_verification'],
+            allow_ai_search: $stored['site.allow_ai_search'] ?? true,
+            allow_ai_training: $stored['site.allow_ai_training'] ?? true,
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
             theme: Theme::fromStored($stored['site.theme'] ?? null),
@@ -85,6 +103,11 @@ final readonly class Site
             'language' => ['required', new LanguageTag],
             'share_image' => ['nullable', new LibraryImage],
             'discourage_search' => ['sometimes', 'boolean:strict'],
+            'icon' => ['nullable', new LibraryImage(square: max(MediaVariants::ICONS))],
+            'google_verification' => ['nullable', new VerificationCode],
+            'bing_verification' => ['nullable', new VerificationCode],
+            'allow_ai_search' => ['sometimes', 'boolean:strict'],
+            'allow_ai_training' => ['sometimes', 'boolean:strict'],
         ];
     }
 
@@ -114,8 +137,15 @@ final readonly class Site
     {
         $values = Revision::content(null, $revision);
 
-        // A state from before the themes had the default one: without it, restoring that state would keep the theme of today.
-        return $values === null ? null : $values + ['theme' => Theme::defaults()];
+        // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
+        return $values === null ? null : $values + [
+            'theme' => Theme::defaults(),
+            'icon' => null,
+            'google_verification' => null,
+            'bing_verification' => null,
+            'allow_ai_search' => true,
+            'allow_ai_training' => true,
+        ];
     }
 
     /**
@@ -129,7 +159,7 @@ final readonly class Site
      */
     public function save(array $values, ?string $summary = null): int
     {
-        return DB::transaction(function () use ($values, $summary): int {
+        $revision = DB::transaction(function () use ($values, $summary): int {
             // Before the first change there is no row to lock, and two writers would both go on.
             Setting::query()->insertOrIgnore(['key' => 'site.revision', 'value' => '0']);
             RevisionConflict::check('site', $this->revision, Setting::query()->lockForUpdate()->findOrFail('site.revision')->value);
@@ -156,5 +186,12 @@ final readonly class Site
 
             return $this->revision + 1;
         });
+
+        if (($icon = Media::findBySrc($values['icon'] ?? null)) !== null && $icon->src() !== $this->icon) {
+            // Without the copies the site shows the image itself.
+            rescue(fn () => app(MediaVariants::class)->generateIcons($icon));
+        }
+
+        return $revision;
     }
 }

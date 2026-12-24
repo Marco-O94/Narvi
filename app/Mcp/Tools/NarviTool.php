@@ -131,7 +131,7 @@ abstract class NarviTool extends Tool
         foreach ($names as $name) {
             if (is_string($value = $request->get($name)) && ! str_contains($value, "\0")) {
                 $value = Str::trim($value);
-                $request->merge([$name => $name === 'description' && $value === '' ? null : $value]);
+                $request->merge([$name => in_array($name, ['description', 'seo_title'], true) && $value === '' ? null : $value]);
             }
         }
     }

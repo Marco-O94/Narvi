@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Installation\Checks;
 use App\Mcp\Administration;
 use App\Mcp\Tools\AddRedirect;
+use App\Mcp\Tools\AddRedirects;
 use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
 use App\Mcp\Tools\GetBlock;
@@ -141,6 +142,7 @@ class NarviServer extends Server
         RestoreSiteRevision::class,
         ListRedirects::class,
         AddRedirect::class,
+        AddRedirects::class,
         DeleteRedirect::class,
         GetUpdates::class,
     ];

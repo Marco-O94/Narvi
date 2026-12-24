@@ -24,7 +24,11 @@ const modules = [
     ],
     [/^@\/lib\/utils$/, /^cn$/, 'cn'],
     [/^@\/lib\/block-form$/, /^BlockForm$/, 'BlockForm'],
-    [/^@\/lib\/block-image$/, /^BlockImage$/, 'BlockImage'],
+    [
+        /^@\/lib\/block-image$/,
+        /^(BlockImage|ImageCredit)$/,
+        'BlockImage and ImageCredit',
+    ],
     [/^@\/lib\/block-text$/, /^BlockText$/, 'BlockText'],
     [/^@\/lib\/own$/, /^own$/, 'own'],
     [/^@\/lib\/safe-url$/, /^safeUrl$/, 'safeUrl'],
@@ -560,8 +564,9 @@ function check(path, program) {
                 );
             } else if (
                 addresses.test(name) &&
-                // An image never runs code, whatever its address.
-                imported !== 'BlockImage'
+                // An image never runs code, whatever its address, and its credit only looks it up.
+                imported !== 'BlockImage' &&
+                imported !== 'ImageCredit'
             ) {
                 address(at, value, frame);
             }

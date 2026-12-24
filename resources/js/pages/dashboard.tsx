@@ -5,6 +5,8 @@ import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
 import { Page, PageHeader } from '@/components/page';
 import { RelativeTime } from '@/components/relative-time';
+import { RenderingAlert } from '@/components/rendering-alert';
+import type { Rendering } from '@/components/rendering-alert';
 import { SectionCard } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StepStatus } from '@/components/step-status';
@@ -48,6 +50,8 @@ type Props = {
         pendingAccounts: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
+        /** Null when all is well. */
+        rendering: Rendering | null;
         update: {
             version: string;
             state: 'available' | 'security' | 'failed';
@@ -208,6 +212,10 @@ export default function Dashboard({
                             ))}
                         </DataList>
                     </section>
+                )}
+
+                {administration?.rendering && (
+                    <RenderingAlert {...administration.rendering} />
                 )}
 
                 {administration !== null && (

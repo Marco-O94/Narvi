@@ -19,11 +19,25 @@ class SearchEngineController extends Controller
     ];
 
     /**
+     * The crawlers of the companies that name one for each purpose, by the setting that lets them in. Those that open a page
+     * because a person asked for it, such as ChatGPT-User, are left alone.
+     *
+     * @see https://developers.openai.com/api/docs/bots
+     * @see https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler
+     * @see https://docs.perplexity.ai/docs/resources/perplexity-crawlers
+     */
+    private const array AI_CRAWLERS = [
+        'allow_ai_search' => ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'],
+        'allow_ai_training' => ['GPTBot', 'ClaudeBot'],
+    ];
+
+    /**
      * When search engines are discouraged this still lets them read the pages: the "noindex" of a page works only for an
      * engine that opens it, and one that may not can still list its address.
      */
     public function robots(): Response
     {
+        $site = Site::current();
         $lines = ['User-agent: *'];
 
         foreach (self::PRIVATE_PATHS as $path) {
@@ -31,7 +45,15 @@ class SearchEngineController extends Controller
             array_push($lines, "Disallow: $path$", "Disallow: $path?", "Disallow: $path/");
         }
 
-        if (! Site::current()->discourage_search) {
+        // A crawler follows only the group that names it. One that is let in has none, so it follows the group above.
+        foreach (self::AI_CRAWLERS as $setting => $crawlers) {
+            if (! $site->{$setting}) {
+                array_push($lines, '', ...array_map(fn (string $crawler): string => "User-agent: $crawler", $crawlers));
+                $lines[] = 'Disallow: /';
+            }
+        }
+
+        if (! $site->discourage_search) {
             array_push($lines, '', 'Sitemap: '.Site::url('/sitemap.xml'));
         }
 

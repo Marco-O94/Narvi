@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Installation\Check;
 use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
@@ -88,7 +89,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>}
+     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
      */
     private function administration(Modules $modules, bool $homePage): array
     {
@@ -107,6 +108,7 @@ class DashboardController extends Controller
                 'href' => route($step['route'], absolute: false),
                 'done' => $step['done'](),
             ], array_merge([], ...array_map(array_values(...), array_values($modules->setupSteps)))),
+            'rendering' => Checks::renderingProblem(),
         ];
     }
 }

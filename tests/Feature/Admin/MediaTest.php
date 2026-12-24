@@ -54,7 +54,7 @@ class MediaTest extends TestCase
 
         $media = Media::sole();
         $this->assertMatchesRegularExpression("~^media/[A-Za-z0-9]{40}\.$extension$~D", $media->path);
-        $this->assertSame([$media->path], Storage::disk('public')->allFiles());
+        $this->assertEqualsCanonicalizing([$media->path, substr($media->path, 0, -strlen(".$extension")).'-share.jpg'], Storage::disk('public')->allFiles());
         $this->assertSame(self::image($extension), Storage::disk('public')->get($media->path));
         $this->assertSame(
             ['page.html', $mimeType, strlen(self::image($extension)), 3, 2, null, $user->id],
@@ -214,16 +214,55 @@ class MediaTest extends TestCase
         Storage::disk('public')->assertExists($media->path);
     }
 
-    public function test_a_share_image_is_not_deleted(): void
+    public function test_a_credit_written_in_the_library_changes_on_every_page(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Site::current()->save(['language' => 'it']);
+        $media = $this->media();
+        $image = (object) ['id' => 'i', 'type' => 'core/image', 'version' => 1, 'props' => (object) ['src' => $media->src(), 'alt' => '', 'showCredit' => true], 'children' => []];
+        Page::factory()->create(['path' => '/one', 'blocks' => [$image]]);
+        Page::factory()->create(['path' => '/two', 'blocks' => [(object) ['id' => 's', 'type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => [$image]]]]);
+        Page::factory()->create(['path' => '/without', 'blocks' => [(object) [...(array) $image, 'props' => (object) ['src' => $media->src(), 'alt' => '']]]]);
+        $credit = fn (string $path): mixed => $this->get($path)->assertOk()->viewData('page')['props']['images']->{$media->src()}['credit'] ?? null;
+
+        // A day alone credits nobody.
+        $this->put(route('admin.media.update', $media), ['alt' => 'A chair', 'taken_on' => '2025-06-01'])->assertSessionHasNoErrors();
+        $this->assertNull($credit('/one'));
+
+        $this->put(route('admin.media.update', $media), ['alt' => 'A chair', 'creator' => 'Anna Rossi', 'license_url' => 'https://oak.example/license'])->assertSessionHasNoErrors();
+
+        foreach (['/one', '/two'] as $path) {
+            $this->assertSame(['text' => null, 'creator' => 'Anna Rossi', 'date' => '2025-06-01', 'day' => '1 giugno 2025', 'license' => 'https://oak.example/license'], $credit($path));
+        }
+
+        // Visitors can read the source of the page.
+        $this->get('/without')->assertOk()->assertSee('chair1234')->assertDontSee('Anna Rossi');
+
+        // Sicilian, which Carbon does not have.
+        Site::current()->save(['language' => 'scn']);
+        $this->assertSame('2025-06-01', $credit('/one')['day']);
+
+        foreach (['creator' => ["a\0b", str_repeat('a', 256)], 'credit' => [['a']], 'taken_on' => ['yesterday', '2999-01-01'], 'license_url' => ['javascript:alert(1)', 'http://oak.example', '/license']] as $field => $values) {
+            foreach ($values as $value) {
+                $this->put(route('admin.media.update', $media), ['alt' => 'A chair', $field => $value])->assertSessionHasErrors($field);
+            }
+        }
+
+        $this->put(route('admin.media.update', $media), ['alt' => 'A chair', 'creator' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($credit('/two'));
+    }
+
+    public function test_a_share_image_and_the_icon_are_not_deleted(): void
     {
         $this->actingAs(User::factory()->create());
         $media = $this->media();
         Page::factory()->draft()->create(['title' => 'About', 'path' => '/about', 'share_image' => $media->src()]);
-        Site::current()->save(['share_image' => $media->src()]);
+        Site::current()->save(['share_image' => $media->src(), 'icon' => $media->src()]);
 
         $this->deleteJson(route('admin.media.destroy', $media))->assertUnprocessable()->assertJsonValidationErrors([
             'usages/0' => 'The page "About" (/about) uses this image.',
             'usages/1' => 'The site uses this image for links to its pages.',
+            'usages/2' => 'The site uses this image as its icon.',
         ]);
         $this->assertModelExists($media);
     }

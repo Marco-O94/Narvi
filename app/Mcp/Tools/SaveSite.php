@@ -37,9 +37,19 @@ class SaveSite extends NarviTool implements Administration
             'language' => $schema->string()->max(35)
                 ->description('The language the site is written in, as a BCP 47 tag: "en", "it", "pt-BR".'),
             'share_image' => $schema->string()->nullable()
-                ->description('The image shown with a link to a page that has none of its own, on social networks and in chats: the src of a JPEG or PNG from list_media, best about 1200 x 630 pixels. Send null to remove it.'),
+                ->description('The image shown with a link to a page that has none of its own, on social networks and in chats: the src of an image from list_media, best about 1200 x 630 pixels. Send null to remove it.'),
             'discourage_search' => $schema->boolean()
                 ->description('true asks search engines to leave out every page, and empties /sitemap.xml: for a site that is not ready. Set it to false when the site goes public, but only if the user agrees.'),
+            'icon' => $schema->string()->nullable()
+                ->description('The icon of the site in browser tabs, in search results and on the home screen of a phone: the src of a square image of at least 180 x 180 pixels from list_media, best a PNG of 512 x 512. Send null to go back to the default one.'),
+            'google_verification' => $schema->string()->nullable()->max(255)
+                ->description('The code that proves to Google Search Console who owns the site. Only the value of "content" in the tag that Google gives, never the tag. Send null to remove it.'),
+            'bing_verification' => $schema->string()->nullable()->max(255)
+                ->description('The same for Bing Webmaster Tools: only the value of "content" in the "msvalidate.01" tag. Send null to remove it.'),
+            'allow_ai_search' => $schema->boolean()
+                ->description('false asks the crawlers of AI search, such as OAI-SearchBot, to stay out: the site is then less visible, or absent, in the answers of AI assistants. It is true unless changed. Change it only if the user asks.'),
+            'allow_ai_training' => $schema->boolean()
+                ->description('false asks the crawlers that collect text to train AI models, such as GPTBot, to stay out. Search and answers do not change. It is true unless changed. Change it only if the user asks.'),
             'header' => $this->blocksSchema($schema)
                 ->description('The blocks above the content of every page, usually one core/section with a core/nav. An empty list removes the header.'),
             'footer' => $this->blocksSchema($schema)
@@ -50,7 +60,7 @@ class SaveSite extends NarviTool implements Administration
 
     public function run(Request $request, PageValidator $validator): ResponseFactory
     {
-        $this->trim($request, ['name', 'description', 'language']);
+        $this->trim($request, ['name', 'description', 'language', 'google_verification', 'bing_verification']);
 
         $violations = $this->check($request, [
             'revision' => ['required', 'integer:strict'],
@@ -64,7 +74,7 @@ class SaveSite extends NarviTool implements Administration
         unset($values['revision'], $values['dry_run']);
 
         if ($values === []) {
-            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, header and footer.');
+            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, icon, google_verification, bing_verification, allow_ai_search, allow_ai_training, header and footer.');
         }
 
         array_push($violations, ...Site::violations($values, $validator));

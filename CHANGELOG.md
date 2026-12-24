@@ -18,3 +18,18 @@ on one line and without markup, because a site shows them as plain text. The top
 - An archive of each release, with its packages and its assets, so that a server needs only PHP and PostgreSQL.
 - Updates from the panel, in the terminal or at night, only to releases signed by the project, with a copy of the database and a way back when one fails.
 - A daily look for new releases, with a mail to the administrators when one fixes a security problem.
+- The image at the top of a page loads at once, before the others and without waiting for JavaScript.
+- The page for an address that does not exist speaks the language of the site: Italian so far, and English for the others.
+- A choice for the crawlers of AI search and another for those that collect text to train AI models. Both may read the site until you change it.
+- An icon for the site, from the media library.
+- Fields for the codes that prove to Google and Bing who owns the site.
+- Redirects from any address of an old site, with capital letters, dots, accents or the page numbers of WordPress, also many at once from a CSV file or through an AI agent.
+- An address whose page was removed on purpose can say so to search engines, with the status 410.
+- Links to a page on social networks and in chats show a light JPEG in place of the original image. After the update run narvi:media:variants once for the images you already have.
+- A title for search engines and shared links on each page, with a preview of both.
+- A credit for each image, with who made it, when and its license, which the image and the gallery can show and search engines can read.
+- A quotation can link to where its words can be checked.
+- The dashboard, the Site page and narvi:doctor say when the pages have no text for readers without JavaScript, such as the crawlers of some AI services. For narvi:doctor it is a warning, or a failure when server-side rendering is on and does not answer.
+- What looks like spam in the contact form is kept in a list of its own for 30 days, and no longer dropped, so a real message is not lost.
+- The contact form shows its confirmation and its errors also without JavaScript, on a site with server-side rendering.
+- A first link, for who uses a keyboard, leads past the header to the content of the page.

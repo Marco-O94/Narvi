@@ -68,6 +68,7 @@ import { MoveTo } from '@/components/builder/move-to';
 import { Navigator, rowsOf } from '@/components/builder/navigator';
 import type { Problem } from '@/components/builder/navigator';
 import { PageTab } from '@/components/builder/page-tab';
+import type { SiteDefaults } from '@/components/builder/page-tab';
 import type { Point } from '@/components/builder/point-menu';
 import { AddSection, PageEnd } from '@/components/builder/presets';
 import { PreviewBar } from '@/components/builder/preview-bar';
@@ -98,6 +99,7 @@ import { edit as editPart } from '@/routes/admin/site/part';
 export type BuilderProps = {
     page:
         | (StoredPage & {
+              seo_title: string | null;
               description: string | null;
               share_image: string | null;
               noindex: boolean;
@@ -111,6 +113,8 @@ export type BuilderProps = {
     catalogue: BlockType[];
     /** The header and the footer of the site, as visitors see them. */
     frame: { header: BlockNode[]; footer: BlockNode[] };
+    /** What a page takes from the site for search engines and shared links. The header and the footer need none. */
+    site?: SiteDefaults;
     canEditSite: boolean;
 };
 
@@ -151,11 +155,13 @@ export function Builder({
     history,
     catalogue,
     frame,
+    site,
     canEditSite,
 }: BuilderProps) {
     const root = sitePart?.name ?? 'page';
     const stored: PageDocument = {
         title: page?.title ?? '',
+        seo_title: page?.seo_title ?? '',
         path: page?.path ?? '/',
         description: page?.description ?? '',
         share_image: page?.share_image ?? '',
@@ -1215,6 +1221,7 @@ export function Builder({
                                             setDoc('Change the page', values)
                                         }
                                         onSave={saving.save}
+                                        site={site}
                                         canEditSite={canEditSite}
                                     />
                                 )}

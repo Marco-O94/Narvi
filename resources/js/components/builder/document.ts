@@ -27,6 +27,7 @@ import { plainText } from '@/lib/inline';
 /** All that a save sends about a page. Of the header or the footer of the site only the blocks count. A change copies only the way to what it changes. */
 export type PageDocument = {
     title: string;
+    seo_title: string;
     path: string;
     description: string;
     share_image: string;

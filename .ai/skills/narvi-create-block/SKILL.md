@@ -204,6 +204,7 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   from `@/lib/block-form`: see "Sending data" in `docs/blocks.md`. One that needs the time uses `useNow` from `@/lib/use-now`, which gives `null` on the server.
 - Show an image with `<BlockImage src={src} alt={alt} className=... />` from `@/lib/block-image`, never with `<img>`. When it is
   cropped to a frame, also give `frame`, the width divided by the height: see "Showing an image" in `docs/blocks.md`.
+  `<ImageCredit src={src} />` from the same module shows who made it, as the media library says, when the prop `showCredit` of the block is `true`.
 - Show a text from a prop with `<BlockText at="title" value={title} />` from `@/lib/block-text`, where `at` is its place in the props, such as `items/2/answer`: people then write it in place in the page builder. In a list of texts use the index as the `key`.
 - Padding and gaps of a block that holds others follow the theme: `gap-[calc(--spacing(6)*var(--density))]`, not `gap-6`.
 - For a wider page use `@2xl:` and `@5xl:`, never `sm:`, `md:` or `lg:`: a block follows the page around it, not the window. Use the

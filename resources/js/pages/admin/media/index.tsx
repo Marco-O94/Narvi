@@ -15,6 +15,7 @@ import { Refusal } from '@/components/refusal';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
@@ -258,6 +259,34 @@ function useUpload(maxBytes: number) {
     return { status, uploading, errors, upload };
 }
 
+const credits = [
+    {
+        name: 'creator',
+        label: 'Made by',
+        hint: 'The person, such as the photographer.',
+        maxLength: 255,
+    },
+    {
+        name: 'credit',
+        label: 'Name to credit',
+        hint: 'An agency or a company, when there is one to name.',
+        maxLength: 255,
+    },
+    {
+        name: 'taken_on',
+        label: 'Made on',
+        hint: 'Shown only next to a name.',
+        type: 'date',
+    },
+    {
+        name: 'license_url',
+        label: 'License',
+        hint: 'The address of the page that says how others may use the image. It starts with https://.',
+        type: 'url',
+        maxLength: 2048,
+    },
+] as const;
+
 function MediaTile({ item }: { item: MediaItem }) {
     const [open, setOpen] = useState(false);
 
@@ -340,6 +369,33 @@ function MediaTile({ item }: { item: MediaItem }) {
                                 />
                             )}
                         </FieldRow>
+                        <fieldset className="space-y-3">
+                            <legend className="text-sm/5 font-medium">
+                                Credit
+                            </legend>
+                            <p className="text-xs/5 text-pretty text-muted-foreground">
+                                Shown under the image where the block says so. A
+                                change here is a change on every page.
+                            </p>
+                            {credits.map(({ name, label, hint, ...input }) => (
+                                <FieldRow
+                                    key={name}
+                                    id={name}
+                                    label={label}
+                                    hint={hint}
+                                    error={errors[name]}
+                                >
+                                    {(control) => (
+                                        <Input
+                                            {...control}
+                                            {...input}
+                                            name={name}
+                                            defaultValue={item[name] ?? ''}
+                                        />
+                                    )}
+                                </FieldRow>
+                            ))}
+                        </fieldset>
                         <Button disabled={processing}>Save</Button>
                     </>
                 )}

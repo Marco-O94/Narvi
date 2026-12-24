@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Inbox, SearchX } from 'lucide-react';
+import { ArrowLeft, Inbox, SearchX, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
@@ -20,6 +20,8 @@ type Message = {
     message: string;
     read: boolean;
     receivedAt: string;
+    /** Only for suspected spam. */
+    keepUrl: string | null;
     readUrl: string;
     deleteUrl: string;
 };
@@ -32,17 +34,42 @@ const mailto = (email: string) =>
 
 export default function Messages({
     messages,
+    isSpam,
+    spamDays,
 }: {
     messages: Paginated<Message>;
+    isSpam: boolean;
+    spamDays: number;
 }) {
+    const title = isSpam ? 'Suspected spam' : 'Messages';
+
     return (
         <>
-            <Head title="Messages" />
+            <Head title={title} />
 
             <Page>
                 <PageHeader
-                    title="Messages"
-                    description="What visitors sent with the contact form."
+                    title={title}
+                    description={
+                        isSpam
+                            ? `What filled in a field that people cannot see. Mostly programs, but a real message can be here. Each is deleted ${spamDays} days after it came.`
+                            : 'What visitors sent with the contact form.'
+                    }
+                    actions={
+                        <Button variant="ghost" asChild>
+                            {isSpam ? (
+                                <Link href={address}>
+                                    <ArrowLeft aria-hidden="true" />
+                                    Back to messages
+                                </Link>
+                            ) : (
+                                <Link href={`${address}/spam`}>
+                                    <ShieldAlert aria-hidden="true" />
+                                    Suspected spam
+                                </Link>
+                            )}
+                        </Button>
+                    }
                 />
 
                 <div className="space-y-4">
@@ -68,17 +95,25 @@ export default function Messages({
                             title="No message matches the search"
                             action={
                                 <Button variant="outline" asChild>
-                                    <Link href={address}>Clear search</Link>
+                                    <Link
+                                        href={
+                                            isSpam ? `${address}/spam` : address
+                                        }
+                                    >
+                                        Clear search
+                                    </Link>
                                 </Button>
                             }
                         />
+                    ) : isSpam ? (
+                        <EmptyState icon={Inbox} title="No suspected spam" />
                     ) : (
                         <EmptyState icon={Inbox} title="No messages yet">
                             They come from pages with the Contact form block.
                         </EmptyState>
                     )}
 
-                    <Pagination list={messages} label="Messages" />
+                    <Pagination list={messages} label={title} />
                 </div>
             </Page>
         </>
@@ -122,7 +157,24 @@ function MessageRow({ message }: { message: Message }) {
                                     Reply by email
                                 </a>
                             </Button>
-                            {!message.read && (
+                            {message.keepUrl && (
+                                <Form
+                                    action={message.keepUrl}
+                                    method="put"
+                                    options={{ preserveScroll: true }}
+                                    onSuccess={() => setOpen(false)}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Not spam
+                                        </Button>
+                                    )}
+                                </Form>
+                            )}
+                            {!message.keepUrl && !message.read && (
                                 <Form
                                     action={message.readUrl}
                                     method="put"
@@ -169,7 +221,7 @@ function MessageRow({ message }: { message: Message }) {
             meta={message.message}
             actions={
                 <span className="pointer-events-none flex items-center gap-3 text-sm text-muted-foreground">
-                    {!message.read && (
+                    {!message.keepUrl && !message.read && (
                         <StatusBadge tone="warning">Unread</StatusBadge>
                     )}
                     <span className="max-sm:hidden">

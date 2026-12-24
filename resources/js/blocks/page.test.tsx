@@ -6,7 +6,11 @@ import Page from '@/pages/site/page';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
-    usePage: () => ({ url: '/about?from=mail' }),
+    usePage: () => ({
+        url: '/about?from=mail',
+        props: { errors: {} },
+        flash: {},
+    }),
 }));
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -80,4 +84,34 @@ test('the navigation says which link leads to the page it is on', () => {
             (link) => link.textContent,
         ),
     ).toEqual(['/about']);
+});
+
+test('the first link leads to the content when the page has a header', () => {
+    const container = document.createElement('div');
+    const show = (header: ReturnType<typeof heading>[]) =>
+        act(() =>
+            root.render(
+                <Page
+                    title="About"
+                    description={null}
+                    header={header}
+                    blocks={[]}
+                    footer={[]}
+                    images={{}}
+                    skip={{ words: 'Skip', lang: 'en' }}
+                />,
+            ),
+        );
+    const root = createRoot(container);
+    show([heading('Header')]);
+
+    const link = container.querySelector('a')!;
+    expect(link).toBe(container.firstElementChild!.firstElementChild);
+    expect([link.textContent, link.lang]).toEqual(['Skip', 'en']);
+    expect(container.querySelector('main')!.id).toBe(
+        link.getAttribute('href')!.slice(1),
+    );
+
+    show([]);
+    expect(container.querySelector('a')).toBeNull();
 });

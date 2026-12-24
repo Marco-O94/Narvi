@@ -218,7 +218,7 @@ php artisan up
 `--render` prepares the maintenance page before the update starts, so visitors see it, with the status 503, also while the packages or the database cannot be used.
 [Caches](install.md#caches) says when to run `optimize`.
 
-`narvi:media:variants` makes the [smaller copies](media.md#smaller-copies) of the images uploaded before they existed. It does nothing when
+`narvi:media:variants` makes the [smaller copies](media.md#smaller-copies), and the [one for shared links](media.md#image-for-shared-links), of the images uploaded before they existed. It does nothing when
 none is missing.
 
 **The reload** is what makes PHP run the new code when it does not look for changed files (`opcache.validate_timestamps=0`). Without it the old
@@ -228,7 +228,7 @@ With Apache and `mod_php`, reload Apache. With FrankenPHP, restart it.
 
 When the update changes a [module](modules.md) installed from outside this repository, run `php artisan narvi:modules:publish` before the build.
 
-With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer.
+With server-side rendering on, build with `npm run build:ssr` instead and restart the renderer before `narvi:doctor`, which fails while it does not answer.
 
 ## Containers and several servers
 

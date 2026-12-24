@@ -6,7 +6,8 @@
             "alt": "A round oak table set for four",
             "caption": "The Langa table, 2025.",
             "aspect": "wide",
-            "rounded": "md"
+            "rounded": "md",
+            "showCredit": true
         }
     },
     {

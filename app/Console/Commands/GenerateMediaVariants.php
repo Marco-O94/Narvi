@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\MediaVariants;
 use App\Models\Media;
+use App\Site;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -13,7 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 #[Signature('narvi:media:variants {--json : Print the result as JSON}')]
-#[Description('Make the smaller copies of the uploaded images that do not have them')]
+#[Description('Make the copies of the uploaded images that are missing')]
 class GenerateMediaVariants extends Command
 {
     public function handle(MediaVariants $variants): int
@@ -23,7 +24,7 @@ class GenerateMediaVariants extends Command
         $failed = [];
 
         foreach (Media::query()->lazyById(100) as $media) {
-            if ($media->variants !== null && array_all($media->variants, fn (array $variant): bool => Storage::disk('public')->exists($variant['path']))) {
+            if ($media->variants !== null && $media->share !== null && array_all(MediaVariants::recorded($media), Storage::disk('public')->exists(...))) {
                 $unchanged++;
 
                 continue;
@@ -34,6 +35,16 @@ class GenerateMediaVariants extends Command
                 $generated++;
             } catch (Throwable $exception) {
                 $failed[] = ['src' => $media->src(), 'error' => $exception->getMessage()];
+            }
+        }
+
+        $icon = Media::findBySrc(Site::current()->icon);
+
+        if ($icon !== null && ! array_all(MediaVariants::ICONS, fn (int $side): bool => Storage::disk('public')->exists(MediaVariants::iconPath($icon, $side)))) {
+            try {
+                $variants->generateIcons($icon);
+            } catch (Throwable $exception) {
+                $failed[] = ['src' => $icon->src(), 'error' => $exception->getMessage()];
             }
         }
 

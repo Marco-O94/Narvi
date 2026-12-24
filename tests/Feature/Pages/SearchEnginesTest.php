@@ -13,6 +13,7 @@ use App\Models\Revision;
 use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -56,6 +57,91 @@ class SearchEnginesTest extends TestCase
             ->assertSee("\nSitemap: https://oak.example/sitemap.xml\n", false)
             ->assertSee(["Disallow: /admin$\n", "Disallow: /admin/\n", "Disallow: /login$\n", "Disallow: /settings/\n"], false)
             ->assertDontSee(["Disallow: /\n", "Disallow: /login\n"], false);
+    }
+
+    public function test_each_kind_of_ai_crawler_is_refused_on_its_own(): void
+    {
+        $this->assertStringNotContainsString('Bot', (string) $this->get('/robots.txt')->getContent());
+
+        Site::current()->save(['allow_ai_training' => false]);
+        $training = "\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nSitemap: ";
+        $this->get('/robots.txt')->assertSee($training, false)->assertDontSee('SearchBot')->assertDontSee('PerplexityBot')
+            ->assertSee("User-agent: *\nDisallow: /admin$\n", false);
+
+        Site::current()->save(['allow_ai_search' => false, 'allow_ai_training' => true]);
+        $this->get('/robots.txt')->assertDontSee('GPTBot')->assertDontSee('ClaudeBot')
+            ->assertSee("\n\nUser-agent: OAI-SearchBot\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\nDisallow: /\n\nSitemap: ", false);
+
+        // No group opens the panel.
+        Site::current()->save(['allow_ai_training' => false]);
+        $groups = array_filter(explode("\n\n", (string) $this->get('/robots.txt')->getContent()), fn (string $group): bool => str_starts_with($group, 'User-agent'));
+        $this->assertCount(3, $groups);
+
+        foreach ($groups as $group) {
+            $this->assertMatchesRegularExpression('~^Disallow: /(admin/)?$~m', $group);
+            $this->assertStringNotContainsString('Allow:', $group);
+        }
+    }
+
+    public function test_every_public_page_has_the_icon_and_the_codes_of_the_site(): void
+    {
+        $this->get('/')->assertSee('<link rel="icon" href="/favicon.ico" sizes="any">', false)->assertDontSee('site-verification')->assertDontSee('msvalidate');
+
+        $icon = self::image('icon', 512);
+        $this->actingAs(User::factory()->admin()->create())->putJson(route('admin.site.update'), [
+            'name' => 'Oak', 'language' => 'en', 'revision' => 0, 'icon' => $icon->src(), 'google_verification' => 'a-b_C1=', 'bing_verification' => '0', 'allow_ai_search' => false,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse(Site::current()->allow_ai_search);
+        $tags = [
+            '<link rel="icon" href="/storage/media/icon.jpg">', '<link rel="apple-touch-icon" href="/storage/media/icon.jpg">',
+            '<meta name="google-site-verification" content="a-b_C1=">', '<meta name="msvalidate.01" content="0">',
+        ];
+
+        // The site without pages, then a home page, and an address without a page.
+        $this->get('/')->assertInertia(fn ($page) => $page->component('site/placeholder'))->assertSee($tags, false)->assertDontSee('favicon.ico');
+        Page::factory()->create(['path' => '/']);
+        $this->get('/')->assertInertia(fn ($page) => $page->component('site/page'))->assertSee($tags, false);
+        $this->get('/nothing')->assertNotFound()->assertSee($tags, false);
+        $this->get('/admin')->assertSee('favicon.ico')->assertDontSee('msvalidate');
+
+        // An old state can name an image that was deleted since.
+        $icon->delete();
+        $this->get('/')->assertSee('favicon.ico');
+
+        // A state from before the settings existed brings back their defaults.
+        Revision::query()->update(['content' => '{"name": "Before"}']);
+        $this->postJson(route('admin.site.restore', 0), ['revision' => 1])->assertRedirect();
+        $this->assertSame([null, null, null, true], [Site::current()->icon, Site::current()->google_verification, Site::current()->bing_verification, Site::current()->allow_ai_search]);
+    }
+
+    public function test_only_the_code_and_a_square_image_are_accepted(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $site = ['name' => 'Oak', 'language' => 'en', 'revision' => 0];
+
+        foreach (['<meta name="google-site-verification" content="abc" />', 'a b', "abc\n", "a\0", 'é', '"', ['abc'], str_repeat('a', 256)] as $code) {
+            $response = NarviServer::tool(SaveSite::class, ['revision' => 0, 'google_verification' => $code, 'bing_verification' => $code]);
+
+            if ($code === "abc\n") {
+                // The line break of a paste is trimmed.
+                $response->assertOk();
+                Site::current()->save(['google_verification' => null, 'bing_verification' => null]);
+                $site['revision'] = Site::current()->revision;
+
+                continue;
+            }
+
+            $response->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/google_verification', 'violations.1.path' => '/bing_verification']);
+        }
+
+        $this->putJson(route('admin.site.update'), [...$site, 'google_verification' => '<meta name="google-site-verification" content="abc" />'])
+            ->assertUnprocessable()->assertOnlyJsonValidationErrors(['google_verification' => 'must be only the code']);
+
+        foreach ([self::image('wide')->src(), self::image('small', 179)->src(), '/storage/media/none.png'] as $icon) {
+            $this->putJson(route('admin.site.update'), [...$site, 'icon' => $icon])->assertUnprocessable()->assertOnlyJsonValidationErrors('icon');
+        }
+
+        $this->putJson(route('admin.site.update'), [...$site, 'allow_ai_training' => 'no'])->assertUnprocessable()->assertOnlyJsonValidationErrors('allow_ai_training');
     }
 
     public function test_discouraging_search_engines_covers_every_public_page(): void
@@ -112,6 +198,56 @@ class SearchEnginesTest extends TestCase
 
         Media::query()->delete();
         $this->get('/about')->assertSee('<meta name="twitter:card" content="summary">', false)->assertDontSee('og:image', false);
+    }
+
+    public function test_a_shared_link_gets_the_jpeg_made_for_it(): void
+    {
+        $image = self::image('page');
+        $image->forceFill(['share' => ['path' => 'media/page-share.jpg', 'width' => 900, 'height' => 450, 'bytes' => 9]])->save();
+        Page::factory()->create(['path' => '/about', 'share_image' => $image->src()]);
+
+        $this->get('/about')->assertSeeInOrder([
+            '<meta property="og:image" content="https://oak.example/storage/media/page-share.jpg">',
+            '<meta property="og:image:type" content="image/jpeg">',
+            '<meta property="og:image:width" content="900">',
+            '<meta property="og:image:height" content="450">',
+            '<meta name="twitter:image" content="https://oak.example/storage/media/page-share.jpg">',
+        ], false);
+
+        // An animation has none.
+        $image->forceFill(['share' => []])->save();
+        $this->get('/about')->assertSee('<meta property="og:image" content="https://oak.example/storage/media/page.jpg">', false);
+    }
+
+    public function test_a_title_for_search_engines_takes_the_place_of_the_other(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Site::current()->save(['name' => 'Oak']);
+        $page = Page::factory()->create(['path' => '/about', 'title' => 'About', 'description' => null, 'blocks' => []]);
+        $before = $page->revision;
+        $body = ['title' => 'About', 'path' => '/about', 'description' => null, 'blocks' => []];
+        $titles = fn (string $title, string $shared) => $this->get('/about')->assertSee(["<title>$title</title>", "<meta property=\"og:title\" content=\"$shared\">", "<meta name=\"twitter:title\" content=\"$shared\">"], false);
+
+        $titles('About · Oak', 'About');
+
+        $this->putJson(route('admin.pages.update', $page), [...$body, 'revision' => 1, 'seo_title' => 'Who makes our tables'])->assertRedirect();
+        $titles('Who makes our tables', 'Who makes our tables');
+        $this->assertSame('seo title changed', Revision::history($page->id)[0]['summary']);
+
+        // Left out, it stays. Null or a blank text removes it.
+        NarviServer::tool(SavePage::class, [...$body, 'id' => $page->id, 'revision' => 2, 'title' => 'About us'])->assertOk();
+        NarviServer::tool(GetPage::class, ['path' => '/about'])->assertOk()->assertStructuredContentPath('seo_title', 'Who makes our tables');
+        NarviServer::tool(SavePage::class, [...$body, 'id' => $page->id, 'revision' => 3, 'seo_title' => ' '])->assertOk();
+        $this->assertNull($page->refresh()->seo_title);
+        NarviServer::tool(SavePage::class, [...$body, 'id' => $page->id, 'revision' => 4, 'seo_title' => str_repeat('a', 256)])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/seo_title');
+
+        $this->postJson(route('admin.pages.restore', [$page, 3]), ['revision' => 4])->assertRedirect();
+        $this->assertSame('Who makes our tables', $page->refresh()->seo_title);
+
+        // A state from before the field existed.
+        DB::table('revisions')->where('page_id', $page->id)->where('revision', $before)->update(['content' => DB::raw("content - 'seo_title'")]);
+        $this->postJson(route('admin.pages.restore', [$page, $before]), ['revision' => 5])->assertRedirect();
+        $this->assertNull($page->refresh()->seo_title);
     }
 
     public function test_the_panel_saves_the_new_fields_and_the_history_brings_them_back(): void
@@ -200,8 +336,8 @@ class SearchEnginesTest extends TestCase
             ->assertStructuredContentPath('violations.0.path', '/discourage_search');
     }
 
-    private static function image(string $name): Media
+    private static function image(string $name, ?int $side = null): Media
     {
-        return Media::query()->create(['path' => "media/$name.jpg", 'name' => "$name.jpg", 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 1200, 'height' => 630, 'alt' => 'A "table"']);
+        return Media::query()->create(['path' => "media/$name.jpg", 'name' => "$name.jpg", 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => $side ?? 1200, 'height' => $side ?? 630, 'alt' => 'A "table"']);
     }
 }

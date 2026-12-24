@@ -30,6 +30,11 @@
                 "pattern": "\\S",
                 "maxLength": 100,
                 "description": "Who the author is, such as \"Owner of a restaurant in Turin\". Shown after the author, and not shown without one."
+            },
+            "source": {
+                "type": "string",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
+                "description": "Where the words can be read or checked, such as the review or the article they come from: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Shown as a link: its text is the name of that site, or the path as it is written here. Leave it out when the words are published nowhere else."
             }
         }
     },

@@ -43,7 +43,7 @@ class DeleteRedirect extends NarviTool implements Administration
             return $this->refuse($violations);
         }
 
-        $redirect = Redirect::query()->whereHas('page')->firstWhere('path', $request->get('path'));
+        $redirect = Redirect::shown()->firstWhere('path', $request->get('path'));
 
         if ($redirect === null) {
             return $this->refuse([new Violation('arguments', '/path', 'exists', 'No redirect has this path. Call list_redirects to see them.', $request->get('path'))]);
@@ -55,6 +55,6 @@ class DeleteRedirect extends NarviTool implements Administration
             $redirect->delete();
         }
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'delete', 'path' => $redirect->path, 'target' => $redirect->page->path]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'delete', 'path' => $redirect->path, 'target' => $redirect->page?->path]);
     }
 }

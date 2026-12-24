@@ -58,7 +58,7 @@ public function boot(Modules $modules): void
     $modules->tool('contact', ListContactMessages::class);
     $modules->navigation('contact', 'Messages', 'contact.messages.index');
     $modules->summary('contact', 'Messages', 'contact.messages.index', fn (): array => [
-        'total' => Message::query()->whereNull('read_at')->count(),
+        'total' => Message::query()->where('is_spam', false)->whereNull('read_at')->count(),
         'detail' => 'unread',
     ]);
 }
@@ -215,14 +215,17 @@ the catalogue and its form fails. The tables of the module stay in the database 
 ## The contact module
 
 The block `contact/form` posts to `/contact/messages`. The server checks the three fields, accepts five tries a minute from one
-address, and silently drops what fills in a hidden field, as programs do. The messages are under **Messages** in the panel, for
+address, and keeps apart what fills in a hidden field, as programs do: the assistant or the browser extension of a person can do it too. The messages are under **Messages** in the panel, for
 every approved user.
+
+- **Suspected spam** is a list of its own there. It is not counted as unread, `list_contact_messages` leaves it out, and each message is deleted after 30 days by the
+  [scheduler](install.md#requirements). **Not spam** moves one to the others. Whoever sent it gets the same answer as everybody.
+- The form also works without JavaScript, when [server-side rendering](install.md#server-side-rendering) is on: the next page has the confirmation or the errors.
+  After an error the fields are empty again, and on a site without HTTPS the browser gives no proof of where the form comes from, so the message is refused.
 
 - No email is sent when a message arrives.
 - The error messages are in the language of the application, `APP_LOCALE`, and not of the site.
 - [Behind a proxy](install.md#behind-a-proxy) that is not in `TRUSTED_PROXIES`, all the visitors share one address, and the limit.
-- The form needs JavaScript. With [server-side rendering](install.md#server-side-rendering) a visitor without it can send a message, but sees no
-  confirmation and no error.
 
 ## Planned: e-commerce
 

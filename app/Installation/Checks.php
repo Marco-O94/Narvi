@@ -11,6 +11,8 @@ use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Ssr\BundleDetector;
+use Inertia\Ssr\HttpGateway;
 use Symfony\Component\Finder\Finder;
 use Throwable;
 
@@ -45,6 +47,7 @@ final readonly class Checks
             $run('storage_link', $this->storageLink(...)),
             $run('assets', $this->assets(...)),
             $run('images', $this->images(...)),
+            $run('rendering', self::rendering(...)),
             $migrations->status === 'ok'
                 ? $run('administrator', $this->administrator(...))
                 : new Check('administrator', 'skipped', 'Needs "migrations", which did not pass.'),
@@ -60,6 +63,31 @@ final readonly class Checks
         // From the configuration, because asking the disk creates its directory.
         return is_dir(public_path('storage'))
             && realpath(public_path('storage')) === realpath(config('filesystems.disks.public.root'));
+    }
+
+    /**
+     * Whether the text of a page reaches a reader that runs no JavaScript.
+     */
+    public static function rendering(): Check
+    {
+        if (! config('inertia.ssr.enabled')) {
+            return new Check('rendering', 'warning', 'Server-side rendering is off, so who does not run JavaScript, such as the crawlers of some AI services, gets pages without their text.', 'For a public site turn it on: see "Server-side rendering" in docs/install.md. It needs Node on the server and a site deployed with git.');
+        }
+
+        // Without the bundle no page is sent to the process, also when it answers.
+        return app(BundleDetector::class)->detect() !== null && app(HttpGateway::class)->isHealthy()
+            ? new Check('rendering', 'ok', 'The renderer answers, so pages have their text without JavaScript.')
+            : new Check('rendering', 'failed', 'Server-side rendering is on and does not work, so who does not run JavaScript gets pages without their text.', 'Run "npm run build:ssr", then keep "php artisan inertia:start-ssr" running. To do without it, set INERTIA_SSR_ENABLED=false.');
+    }
+
+    /**
+     * The same for the panel, which shows only what is not right.
+     */
+    public static function renderingProblem(): ?Check
+    {
+        $check = self::rendering();
+
+        return $check->status === 'ok' ? null : $check;
     }
 
     /**

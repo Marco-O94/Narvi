@@ -56,7 +56,7 @@ later by the site.
     ```
 
 5. Point the web server at `public/`, with every path that is not a file sent to `public/index.php`. For nginx and PHP-FPM,
-   use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the two changes below. `public/.htaccess` does it for
+   use the [example of Laravel](https://laravel.com/docs/deployment#nginx) with the changes below. `public/.htaccess` does it for
    Apache, which needs `mod_rewrite`, and `mod_headers` for the headers that keep other sites from framing the panel.
 6. Add the line of [cron](#requirements).
 7. Open `/admin` and sign in. The dashboard lists what is left to set up.
@@ -65,6 +65,8 @@ In the nginx example:
 
 - Delete the line `location = /robots.txt { ... }`. Narvi writes that file itself, and with the line it answers 404, so search engines ignore it.
 - Add `client_max_body_size 12m;` to the `server` block. Without it nginx refuses an [image](media.md#setup) over 1 MB. A proxy in front needs it too.
+- Only when an old site had addresses that end in `.php`, and you [redirect](pages.md#from-an-old-site) them: a block such as `location ~ \.php$` sends them to PHP-FPM, which answers "File not found" before Narvi sees them. Add
+  `try_files $uri /index.php?$query_string;` inside it. The example of Laravel names only `index.php` there, and needs nothing.
 
 ### With git
 
@@ -148,7 +150,7 @@ visitors already use, publish the new pages soon: until then those links answer 
 `php artisan narvi:doctor` makes the same checks and changes nothing. Use it to find out what is wrong with a site. It sees
 what the user who runs it sees, so run it as the user of the web server.
 
-Both commands exit with 1 when a check failed, and with 0 otherwise. With `--json` they print:
+Both commands exit with 1 when a check failed, and with 0 otherwise, also with a warning. With `--json` they print:
 
 ```json
 {
@@ -164,7 +166,7 @@ Both commands exit with 1 when a check failed, and with 0 otherwise. With `--jso
 }
 ```
 
-`status` is `ok`, `failed` or `skipped`, and `fix` is null unless the check failed. Read the exit code or `ok` first, then
+`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today only `rendering` gives one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
 the `fix` of each failure.
 
 ## Assets
@@ -318,10 +320,11 @@ Visitors of the public site get [a page of the site](site.md#addresses-without-a
 
 ## Server-side rendering
 
-It is optional and off by default. A site needs no Node process.
+It is optional and off by default, and recommended for a public site [deployed with git](#with-git). A site needs no Node process to work.
 
 **Without it**, PHP sends the title, the [tags for search engines and shared links](site.md#search-engines-and-shared-links) and the `lang` of each public page in the HTML, and the content of
-the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler.
+the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler: Google runs it, and
+[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators, and the Site page.
 
 **With it**, a Node process on the same server turns each page into HTML, blocks included, before it is sent. To turn it on:
 
@@ -332,12 +335,12 @@ the page as JSON. The browser needs JavaScript to show the blocks, and so does a
 3. Keep `php artisan inertia:start-ssr` running with a process manager such as systemd or Supervisor. It listens on
    `127.0.0.1:13714`, and nothing outside the server should reach that port. Two sites on one server cannot share it: give
    one another port, in `ssr.url` of `config/inertia.php` and in `inertia({ ssr: { host: '127.0.0.1', port: 13715 } })` of `vite.config.ts`.
-4. Check it with `php artisan inertia:check-ssr`.
+4. Check it with `php artisan narvi:doctor`: the check `rendering` is `ok`.
 
 After each build, restart it: `php artisan inertia:stop-ssr` stops it, and the process manager starts it again.
 
-**When the process is down**, pages are still served, exactly as without server-side rendering. Nothing is logged, so watch
-`inertia:check-ssr`, which exits with 1. When the process accepts connections but does not answer, each page waits 3 seconds
+**When the process is down**, pages are still served, exactly as without server-side rendering. Nothing is logged, but the check
+`rendering` of `narvi:doctor` fails, with exit code 1, and the dashboard says so. When the process accepts connections but does not answer, each page waits 3 seconds
 first (`ssr.timeout` in `config/inertia.php`).
 
 To turn it off, set `INERTIA_SSR_ENABLED=false` and stop the process.
@@ -361,6 +364,8 @@ By the name of the check that failed in `narvi:doctor`:
 - **`php`**: install PHP 8.5 or the extensions it names. The command line and the web server often have their own PHP and
   their own list of extensions: check both.
 - **`images`**: install and enable `gd` or `imagick` with WebP, for both PHPs, then run `php artisan narvi:media:variants`.
+- **`rendering`**: a warning when [server-side rendering](#server-side-rendering) is off, and a failure when it is on and the process does not answer or `bootstrap/ssr` is missing. Build with
+  `npm run build:ssr` and start the process, or set `INERTIA_SSR_ENABLED=false`.
 - **`app_key`**: with no key, run `narvi:install`. When there is a key and it is not valid, restore it from a backup: it is
   never replaced for you. If `.env` has the key and the check still fails, run `php artisan config:clear`.
 - **`storage`**: create the directories it names, and give `storage/` and `bootstrap/cache/`, with all they hold, to the user of

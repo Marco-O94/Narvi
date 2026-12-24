@@ -6,6 +6,11 @@ export type MediaItem = {
     thumbnail: string;
     name: string;
     alt: string | null;
+    creator: string | null;
+    credit: string | null;
+    /** "2025-06-01" */
+    taken_on: string | null;
+    license_url: string | null;
     size: number;
     width: number;
     height: number;

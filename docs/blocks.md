@@ -415,6 +415,21 @@ export default function Heading({ text, level = 2 }: Props) {
   HTML: draw something without the time then.
 - **Movement is only a CSS transition**, which is off for people who ask for less motion.
 
+## One interface for people and agents
+
+An agent that visits a site for somebody reads the HTML, the accessibility tree and screenshots. What helps it helps people too, so there is one interface for everybody. For a
+block with states, such as a search, filters, a large menu or a cart:
+
+- **Each state that matters has an address.** A search, a filter or a page of a list is in the URL, so it can be opened, sent and found again.
+- **Each result is said in the text**, in a `role="status"` region: "12 products", "Added to the cart". A colour, an icon or a movement alone says nothing to who does not see it.
+- **Nothing appears only on hover.** What a pointer shows, the keyboard and a press show too.
+- **What leads somewhere is a link and what does something is a button**, each with a name in words. A field has a visible label.
+- **The page does not move under who reads it**: leave the room for what comes later.
+
+`resources/js/starter-site.test.ts` proves it on the starter site in Chrome, in CI: it finds the contact page from the menu and sends the form by role and name only, with JavaScript and without, uses the link to the
+content, and runs axe on whole pages. Without `NARVI_BROWSER_URL` it is skipped. To run it, publish the pages of `narvi:starter`, turn on [server-side rendering](install.md#server-side-rendering), then
+`NARVI_BROWSER_URL=http://127.0.0.1:8000 npx vp test run resources/js/starter-site.test.ts`. It sends messages, so never use the address of a real site. The form takes five a minute: a second run needs a minute of pause.
+
 ## Source rules
 
 `resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
@@ -422,7 +437,7 @@ component may use, and refuses the rest:
 
 | Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `BlockText`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                                             |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                                                                                                              |
 | `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
 | `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
 | `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
@@ -513,12 +528,15 @@ import { BlockImage } from '@/lib/block-image';
   query, every image of the [media library](media.md#smaller-copies) among the props, and sends the size and the smaller copies of each in the
   `images` prop of the page. `BlockImage` reads them from a React context, so no component receives, declares or loads them.
 - For an image with copies it writes `srcset` and `sizes`. For any image of the library it writes `width` and `height`, which keep its space on
-  the page. Every image is loaded lazily.
+  the page. Every image is loaded lazily, but the one [at the top of the page](media.md#smaller-copies).
 - An address that is not exactly `/storage/media/<file>` of the library, such as one of another site, is used as it is. So are all of them in fixtures
   and in the previews of the panel.
 - `frame` is the width of the frame divided by its height. Give it when the image is cropped to fill one: the browser then
   counts only the part that is shown.
 - `className` must set the width when the image has to fill its place. Without one it takes its own size: keep `max-w-full h-auto`.
+- `<ImageCredit src={src} />`, from the same module, shows [who made the image](media.md#credit) as the library says, and nothing when it does not say. Put it after the image, and not inside a button: it may hold a link.
+  The server sends the credit only for the images in the props of a block whose own prop `showCredit` is `true`, so the block needs one of that name, with `false` as its `default`.
+- `opened` is for an image that the visitor asked to see large, in a window: it loads at once, as wide as the window and never wider than the original. See `core/gallery`.
 
 ## Sending data
 
@@ -544,6 +562,8 @@ import { BlockForm } from '@/lib/block-form';
 - It sends the named fields with `POST`, protected against requests forged by other sites, without reloading the page. The
   fields are emptied when the server accepts them, and kept when it does not.
 - `errors` holds the first message of the server for each field it refused, and `sent` says that the last try was accepted.
+- Without JavaScript the browser sends the form by itself, and the first render of the next page has the same `errors` and `sent`. For `sent` the route calls
+  `Inertia::flash('sent', '<the action of the form>')`. The page opens at the form, because its address ends with the `id` of the form. Two forms of a page with a field of the same name would both show its error.
 - `action` is a path of this site, written in the component. Never take it from a prop: whoever edits a page would choose
   where the data of visitors goes. `narvi:verify` accepts only the form above: `action` first, as plain text that starts with
   one `/`, and no spread.
@@ -555,7 +575,7 @@ import { BlockForm } from '@/lib/block-form';
 
 ## Limits of the checks
 
-- Colour contrast is not checked: it needs a real browser.
+- Colour contrast is not checked: it needs a real browser. Only the pages of the starter site are, [in CI](#one-interface-for-people-and-agents).
 - `types` proves the component accepts every value the schema allows. It does not prove the
   component uses every prop.
 - An `<iframe>` in the first render stops the accessibility check, which cannot look inside it. Show the frame only once the

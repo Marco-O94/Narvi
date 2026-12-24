@@ -24,7 +24,7 @@ final readonly class Health
 
         foreach ($this->checks->run() as $check) {
             // One that was skipped before may fail now, and nobody knows whether it would have passed.
-            if ($check->status !== 'ok') {
+            if (in_array($check->status, ['failed', 'skipped'], true)) {
                 $problems["check $check->name"] = $check->message;
             }
         }

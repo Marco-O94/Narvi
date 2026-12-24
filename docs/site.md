@@ -3,16 +3,21 @@
 What every page of the public site shares. It is stored in the `settings` table, one row per key, and read and written
 through `App\Site`.
 
-| Field               | Key in `settings`        | Meaning                                                                                                              | Default         |
-| ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `name`              | `site.name`              | The name of the site, 255 characters at most                                                                         | `APP_NAME`      |
-| `description`       | `site.description`       | The meta description of pages that have none, 500 characters at most, or null                                        | null            |
-| `language`          | `site.language`          | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                    | `APP_LOCALE`    |
-| `share_image`       | `site.share_image`       | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null | null            |
-| `discourage_search` | `site.discourage_search` | Asks search engines to leave every page out: for a site that is not ready                                            | `false`         |
-| `header`            | `site.header`            | A list of blocks, shown above the content of every page                                                              | an empty list   |
-| `footer`            | `site.footer`            | A list of blocks, shown below the content of every page                                                              | an empty list   |
-| `theme`             | `site.theme`             | The [look](#theme) of every public page: colours, fonts, corners and spacing                                         | [below](#theme) |
+| Field                 | Key in `settings`          | Meaning                                                                                                              | Default         |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `name`                | `site.name`                | The name of the site, 255 characters at most                                                                         | `APP_NAME`      |
+| `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                        | null            |
+| `language`            | `site.language`            | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                    | `APP_LOCALE`    |
+| `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null | null            |
+| `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                            | `false`         |
+| `icon`                | `site.icon`                | The [icon](#site-icon) of the site: a square image of the media library, 180 pixels or more on a side, or null       | null            |
+| `google_verification` | `site.google_verification` | The [code](#who-owns-the-site) that proves to Google who owns the site, or null                                      | null            |
+| `bing_verification`   | `site.bing_verification`   | The same for Bing                                                                                                    | null            |
+| `allow_ai_search`     | `site.allow_ai_search`     | Lets the crawlers of AI search read the site: see [AI crawlers](#ai-crawlers)                                        | `true`          |
+| `allow_ai_training`   | `site.allow_ai_training`   | Lets the crawlers that collect text to train AI models read the site                                                 | `true`          |
+| `header`              | `site.header`              | A list of blocks, shown above the content of every page                                                              | an empty list   |
+| `footer`              | `site.footer`              | A list of blocks, shown below the content of every page                                                              | an empty list   |
+| `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners and spacing                                         | [below](#theme) |
 
 `site.revision` in the same table counts the changes, from 0: see [Revisions and history](#revisions-and-history).
 
@@ -22,7 +27,8 @@ There is no draft: a change is public at once, on every page.
 
 - The page is the header blocks in `<header>`, the blocks of the page in `<main>`, and the footer blocks in `<footer>`.
   An empty header or footer adds nothing, and a page with the [layout](pages.md#layout) `blank` has only `<main>`.
-- The title is `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
+- When there is a header, the first link of the page leads to `<main>`. It shows when the keyboard reaches it. Its words are in the language of the site, as those of a [page that does not exist](#addresses-without-a-page).
+- The title is the page's [title for search engines](pages.md#title-for-search-engines), or `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
 - The meta description is the one of the page, or that of the site. With neither, there is no tag.
 - `<html lang>` is the language of the site. The admin panel and the sign-in pages stay in the language of the application.
 - All of this is in the HTML that the server sends, so it needs no JavaScript. The blocks need it, unless [server-side
@@ -32,23 +38,50 @@ There is no draft: a change is public at once, on every page.
 
 ## Search engines and shared links
 
-All of it is made by the server, so it works without JavaScript and without server-side rendering. Every address in it
+The text of the pages reaches a reader without JavaScript only with [server-side rendering](install.md#server-side-rendering). When it is off or does not answer, the Site page says so next to
+**Hide the whole site from search engines**.
+
+What follows is made by the server, so it works without JavaScript and without server-side rendering. Every address in it
 starts with [`APP_URL`](install.md#environment): when that is wrong, engines are sent to the wrong site.
 
-| Where          | What                                                                                                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change. 50000 at most, the ones changed last                                                                                               |
-| `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                              |
-| the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, address and image. The image is that of the page, or of the site, and its alternative text is that of the media library |
+| Where          | What                                                                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change. 50000 at most, the ones changed last                                                                                                                                                   |
+| `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                                                                                  |
+| the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, address and image. The image is the [JPEG copy](media.md#image-for-shared-links) of that of the page, or of the site, and its alternative text is that of the media library |
 
 With `discourage_search` on, every page has `noindex`, also as the header `X-Robots-Tag`, and the sitemap is empty.
 `/robots.txt` still lets engines read the pages: one that may not open a page never sees its `noindex`, and can list the address anyway.
 It is a request, not a lock: anyone with the address still sees the site.
 
+### AI crawlers
+
+Some companies use one crawler for each purpose, so there is a choice for each. Both are on unless changed.
+
+| Setting             | Crawlers                                             | When it is off                                  |
+| ------------------- | ---------------------------------------------------- | ----------------------------------------------- |
+| `allow_ai_search`   | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | The site is less visible, or absent, in answers |
+| `allow_ai_training` | `GPTBot`, `ClaudeBot`                                | The content is not used for future models       |
+
+What is off becomes a group of `/robots.txt` that closes the whole site to those names. The others have no group of their own, so they follow the one for everybody, which
+keeps them out of the panel. What opens a page because a person asked for it, such as `ChatGPT-User`, is left alone. This too is a request: a crawler may ignore it. The names, with the page of each company, are in `SearchEngineController`.
+
+### Site icon
+
+`icon` is what browser tabs, search results and the home screen of a phone show for the public site. A save makes two PNG copies of it, of 48 and 180 pixels, next to the image as
+`<file>-icon-<side>.png`. When they cannot be made the reason goes to the log and the page names the image itself, as it does for an animation. [`narvi:media:variants`](media.md#smaller-copies) makes those that are missing.
+Without an icon the site shows `public/favicon.ico` and `public/apple-touch-icon.png`, and so does the panel, always.
+
+### Who owns the site
+
+Google Search Console and Bing Webmaster Tools give a tag to put in the page. `google_verification` and `bing_verification` take only its code, what is between the quotes of `content`: letters, digits, `-`, `_`
+and `=`, 255 at most. A whole tag is refused. Every public page then has the tag, also the placeholder of a site without a home page.
+
 ## Addresses without a page
 
 A path with no published page answers with the [redirect](pages.md#redirects) left there, if any, or with the status 404 and a page that says so,
-between the header and the footer of the site. Search engines are told to leave it out. A draft gives the same answer as nothing at all.
+between the header and the footer of the site. Its words are in the language of the site when `lang/<language>/site.php` exists, which today is so for `en` and `it`: `it-CH`
+uses that of `it`. Otherwise they are in English, and marked as such. Search engines are told to leave it out. When a redirect says that the page is [gone for good](pages.md#redirects), the status is 410 and the words say that the page was removed. A draft gives the same answer as nothing at all.
 
 Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of the panel instead: see [install.md](install.md#error-pages).
 
@@ -150,7 +183,7 @@ A header:
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
-  History. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
+  History. The icon is under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
   the setting and the path, such as `theme/band/light`, and the screen opens the first section that has one.
 - **Header** and **Footer** open the [builder of a page](pages.md#editing-pages-in-the-admin-panel) on that list, at `/admin/site/header` and `/admin/site/footer`:
   see [In the builder](#in-the-builder).
@@ -177,11 +210,11 @@ The header and the footer are built like a page: the same library, drag, writing
 ## Revisions and history
 
 They work as [those of a page](pages.md#revisions-and-history): each write carries the revision it is based on, is refused as a conflict when the
-site has changed since, and stores the state before it. The last 50 are kept. The eight settings share one revision, so a change
+site has changed since, and stores the state before it. The last 50 are kept. All the settings share one revision, so a change
 of the footer conflicts with one of the name.
 
-An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back the eight settings together,
-and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the themes existed brings back the default one. A share image that was deleted since is left out of the pages.
+An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together,
+and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. A share image or an icon that was deleted since is left out of the pages.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
@@ -190,5 +223,7 @@ Redirects are not settings, and have no history.
 
 - More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
 - More than one language, or a header or footer that differs between pages.
-- Words of the "Page not found" page in the language of the site: it is in English.
+- Words of the "Page not found" page and of the link to the content in languages other than English and Italian. A file in `lang/` adds one.
+- An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
+- Verification codes of other services than Google and Bing.
 - Marking the link of the current page in `core/nav`: a block does not know the address of the page.

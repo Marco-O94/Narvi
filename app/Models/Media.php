@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use stdClass;
 
 /**
  * An uploaded image. The web server serves the file, so its name and extension are always chosen by the server.
@@ -18,11 +19,16 @@ use Illuminate\Support\Carbon;
  * @property int $height
  * @property string|null $alt
  * @property list<array{width: int, path: string, bytes: int}>|null $variants smaller copies on the same disk, made by App\MediaVariants; null when they could not be made or nobody tried
+ * @property array{path: string, width: int, height: int, bytes: int}|array{}|null $share the JPEG for links to a page, on the same disk; [] and null as in $variants
+ * @property string|null $credit who to name with the image, such as an agency
+ * @property string|null $creator who made it
+ * @property Carbon|null $taken_on the day it was made
+ * @property string|null $license_url the page that says how others may use it
  * @property int|null $uploaded_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['path', 'name', 'mime_type', 'size', 'width', 'height', 'alt', 'uploaded_by'])]
+#[Fillable(['path', 'name', 'mime_type', 'size', 'width', 'height', 'alt', 'credit', 'creator', 'taken_on', 'license_url', 'uploaded_by'])]
 class Media extends Model
 {
     /** The images accepted, with the extension each is stored under. SVG is left out: it can carry script. */
@@ -39,7 +45,7 @@ class Media extends Model
      */
     protected function casts(): array
     {
-        return ['variants' => 'array'];
+        return ['variants' => 'array', 'share' => 'array', 'taken_on' => 'date'];
     }
 
     /**
@@ -59,23 +65,60 @@ class Media extends Model
     }
 
     /**
-     * What the browser needs to choose a file, for each image of the library that is a value somewhere in these blocks.
+     * What the browser needs to choose a file, and whom to credit, for each image of the library that is a value somewhere in
+     * these blocks. The credit is missing where nobody wrote who made the image, and where no block shows it: visitors can
+     * read all of this in the source of the page.
      *
-     * @param  array<mixed>  $blocks
-     * @return array<string, array{width: int, height: int, variants: list<array{src: string, width: int}>}> by address
+     * @param  array<string, list<stdClass>>  $blocks  by the part of the page
+     * @param  string  $language  of the day in a credit
+     * @return array<string, array{width: int, height: int, variants: list<array{src: string, width: int}>, credit?: array<string, string|null>}> by address
      */
-    public static function images(array $blocks): array
+    public static function images(array $blocks, string $language): array
     {
-        preg_match_all('~"/storage/(media/[\w.-]+)"~', (string) json_encode($blocks, JSON_UNESCAPED_SLASHES), $paths);
+        $paths = self::pathsIn($blocks);
+        $credited = self::pathsIn(self::propsWithCredit(array_merge(...array_values($blocks))));
 
-        return $paths[1] === [] ? [] : self::query()
-            ->whereIn('path', array_values(array_unique($paths[1])))
-            ->get(['path', 'width', 'height', 'variants'])
+        return $paths === [] ? [] : self::query()
+            ->whereIn('path', $paths)
+            ->get(['path', 'width', 'height', 'variants', 'credit', 'creator', 'taken_on', 'license_url'])
             ->mapWithKeys(fn (self $media): array => [$media->src() => [
                 'width' => $media->width,
                 'height' => $media->height,
                 'variants' => array_map(fn (array $variant): array => ['src' => "/storage/{$variant['path']}", 'width' => $variant['width']], $media->variants ?? []),
+                ...($media->credit === null && $media->creator === null) || ! in_array($media->path, $credited, true) ? [] : ['credit' => [
+                    'text' => $media->credit,
+                    'creator' => $media->creator,
+                    'date' => $media->taken_on?->toDateString(),
+                    // Empty in a language that Carbon does not have.
+                    'day' => $media->taken_on?->settings(['locale' => $language])->isoFormat('LL') ?: $media->taken_on?->toDateString(),
+                    'license' => $media->license_url,
+                ]],
             ]])
             ->all();
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     * @return list<string>
+     */
+    private static function pathsIn(array $value): array
+    {
+        preg_match_all('~"/storage/(media/[\w.-]+)"~', (string) json_encode($value, JSON_UNESCAPED_SLASHES), $paths);
+
+        return array_values(array_unique($paths[1]));
+    }
+
+    /**
+     * The props of the blocks, at any depth, that show who made their images.
+     *
+     * @param  list<stdClass>  $blocks
+     * @return list<stdClass>
+     */
+    private static function propsWithCredit(array $blocks): array
+    {
+        return array_merge(...array_map(fn (stdClass $block): array => [
+            ...($block->props->showCredit ?? false) === true ? [$block->props] : [],
+            ...self::propsWithCredit($block->children),
+        ], $blocks));
     }
 }

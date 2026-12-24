@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_redirects')]
-#[Description('List the redirects by path: "path" is the address that sends visitors away, and "page" the page they reach, wherever it is now. While the page is a draft the redirect answers 404. Answers with one page of the list: call again with "next_page" as "page" until it is null. "search" finds a redirect by its path.')]
+#[Description('List the redirects by path: "path" is the address that sends visitors away, and "page" the page they reach, wherever it is now, or null for an address that is gone for good and answers 410. While the page is a draft the redirect answers 404. Answers with one page of the list: call again with "next_page" as "page" until it is null. "search" finds a redirect by its path.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -33,13 +33,13 @@ class ListRedirects extends NarviTool implements Administration
             return $this->refuse($violations);
         }
 
-        $redirects = Redirect::query()->whereHas('page')->with('page:id,path,title,layout,published_at,revision,updated_at')->orderBy('path');
+        $redirects = Redirect::shown()->with('page:id,path,title,layout,published_at,revision,updated_at')->orderBy('path');
 
         return Response::structured($this->paginate(
             $request,
             Listing::search($redirects, $request->get('search') ?? '', ['path']),
             'redirects',
-            fn (Redirect $redirect): array => ['path' => $redirect->path, 'page' => $this->summary($redirect->page)],
+            fn (Redirect $redirect): array => ['path' => $redirect->path, 'page' => $redirect->page === null ? null : $this->summary($redirect->page)],
         ));
     }
 }

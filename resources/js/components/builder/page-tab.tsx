@@ -2,6 +2,7 @@ import type { PageDocument } from '@/components/builder/document';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { ShareImageField } from '@/components/share-image-field';
+import { LinkPreview } from '@/components/site/link-preview';
 import TextLink from '@/components/text-link';
 import { Input } from '@/components/ui/input';
 import {
@@ -14,11 +15,24 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { edit } from '@/routes/admin/site';
 
+/** What the public site uses for a page that says nothing else. */
+export type SiteDefaults = {
+    url: string;
+    name: string;
+    description: string | null;
+    share_image: string | null;
+    discourage_search: boolean;
+};
+
+/** About what a search engine shows. It cuts by width, so this is only a hint. */
+const shownTitle = 60;
+
 /** What the page is, apart from its blocks. */
 export function PageTab({
     doc,
     errors,
     redirect,
+    site,
     canEditSite,
     onChange,
     onSave,
@@ -31,10 +45,17 @@ export function PageTab({
         keep: boolean;
         onKeep: (keep: boolean) => void;
     } | null;
+    site: SiteDefaults | undefined;
     canEditSite: boolean;
     onChange: (values: Partial<PageDocument>) => void;
     onSave: () => void;
 }) {
+    const named =
+        doc.path === '/' && doc.title === site?.name
+            ? doc.title
+            : `${doc.title} · ${site?.name}`;
+    const title = doc.seo_title.trim() || named;
+
     return (
         <form
             noValidate
@@ -50,7 +71,7 @@ export function PageTab({
                 id="title"
                 label="Title"
                 required
-                hint="Shown in the browser tab, not on the page."
+                hint="The name of the page. The browser tab shows it, unless there is a title for search engines. The page itself does not."
                 error={errors.title}
             >
                 {(control) => (
@@ -142,6 +163,24 @@ export function PageTab({
                 )}
             </FieldRow>
 
+            <FieldRow
+                id="seo-title"
+                label="Title for search engines"
+                hint={`It takes the place of the title in the browser tab too. Leave it empty to use the title and the name of the site. Search engines show about ${shownTitle} characters, and this one has ${title.length}.`}
+                error={errors.seo_title}
+            >
+                {(control) => (
+                    <Input
+                        {...control}
+                        maxLength={255}
+                        value={doc.seo_title}
+                        onChange={(event) =>
+                            onChange({ seo_title: event.target.value })
+                        }
+                    />
+                )}
+            </FieldRow>
+
             <ShareImageField
                 value={doc.share_image}
                 hint="Leave it empty to use the one of the site."
@@ -155,6 +194,19 @@ export function PageTab({
                 checked={doc.noindex}
                 onChange={(noindex) => onChange({ noindex })}
             />
+
+            {site && (
+                <LinkPreview
+                    address={`${site.url.replace(/^https?:\/\//, '')}${doc.path === '/' ? '' : doc.path}`}
+                    name={title}
+                    shared={doc.seo_title.trim() || doc.title}
+                    description={
+                        doc.description.trim() || (site.description ?? '')
+                    }
+                    image={doc.share_image || (site.share_image ?? '')}
+                    hidden={doc.noindex || site.discourage_search}
+                />
+            )}
 
             <p className="border-t pt-4 text-xs/5 text-muted-foreground">
                 The header, the footer and the theme are shared by every page.{' '}

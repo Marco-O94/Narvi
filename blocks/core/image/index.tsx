@@ -1,4 +1,4 @@
-import { BlockImage } from '@/lib/block-image';
+import { BlockImage, ImageCredit } from '@/lib/block-image';
 import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 
@@ -30,6 +30,7 @@ type Props = {
     caption?: string;
     aspect?: keyof typeof aspects;
     rounded?: keyof typeof corners;
+    showCredit?: boolean;
 };
 
 export default function Image({
@@ -38,6 +39,7 @@ export default function Image({
     caption,
     aspect = 'wide',
     rounded = 'none',
+    showCredit = false,
 }: Props) {
     // Any other shape would make an ellipse.
     const shape =
@@ -51,6 +53,7 @@ export default function Image({
                 className={`${own(aspects, shape)} ${own(corners, rounded)}`}
                 frame={own(frames, shape)}
             />
+            {showCredit && <ImageCredit src={src} />}
             {caption && (
                 <figcaption className="mt-3 text-sm wrap-break-word text-current/80">
                     <BlockText at="caption" value={caption} format="inline" />

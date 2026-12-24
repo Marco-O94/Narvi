@@ -39,6 +39,7 @@ class PageRequest extends PageBlocksRequest
 
         return [
             'title' => ['required', 'string', 'max:255', $noNul],
+            'seo_title' => ['nullable', 'string', 'max:255', $noNul],
             'path' => ['bail', 'required', new PagePath, Rule::unique('pages')->ignore($page)->withoutTrashed()],
             'description' => ['nullable', 'string', $noNul],
             'share_image' => ['nullable', new LibraryImage],
@@ -68,6 +69,6 @@ class PageRequest extends PageBlocksRequest
      */
     public function page(): array
     {
-        return [...$this->safe()->only(['title', 'path', 'description', 'share_image', 'noindex', 'layout']), 'blocks' => $this->stored];
+        return [...$this->safe()->only(['title', 'seo_title', 'path', 'description', 'share_image', 'noindex', 'layout']), 'blocks' => $this->stored];
     }
 }

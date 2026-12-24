@@ -89,6 +89,11 @@
                 "default": "none",
                 "description": "Corners. \"md\" follows the site theme, \"full\" makes circles, for portraits of people."
             },
+            "showCredit": {
+                "type": "boolean",
+                "default": false,
+                "description": "Whether to show under each image who made it and when, as written in the media library. It shows nothing for an image without a credit there, and never in a preview. Turn it on for photos by others, and for photos of your own work that prove first-hand experience."
+            },
             "enlarge": {
                 "type": "boolean",
                 "default": false,

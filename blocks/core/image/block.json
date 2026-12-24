@@ -28,7 +28,7 @@
                 "type": "string",
                 "format": "inline",
                 "pattern": "\\S",
-                "description": "Text shown under the image, such as a credit or context. Do not repeat the alt text. Leave the prop out for no caption. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
+                "description": "Text shown under the image, such as context. Do not repeat the alt text. Leave the prop out for no caption. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
             },
             "aspect": {
                 "type": "string",
@@ -51,6 +51,11 @@
                 ],
                 "default": "none",
                 "description": "Corner shape. Use \"none\" for edge-to-edge images, \"md\" for images inside content, and \"full\" with aspect \"square\" for a circular portrait."
+            },
+            "showCredit": {
+                "type": "boolean",
+                "default": false,
+                "description": "Whether to show under the image who made it and when, as written in the media library. It shows nothing for an image without a credit there, and never in a preview. Turn it on for photos by others, and for photos of your own work that prove first-hand experience."
             }
         }
     },

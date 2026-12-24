@@ -17,7 +17,7 @@ export function ShareImageField({
         <FieldRow
             id="share-image"
             label="Share image"
-            hint={`Shown with a link on social networks and in chats. Choose a JPEG or PNG from the library, about 1200 × 630 pixels. ${hint}`}
+            hint={`Shown with a link on social networks and in chats. Choose an image from the library, about 1200 × 630 pixels. ${hint}`}
             error={error}
         >
             {(control) => (

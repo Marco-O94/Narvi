@@ -73,6 +73,7 @@ class NarviServerTest extends TestCase
             'restore_site_revision' => $write,
             'list_redirects' => $readOnly,
             'add_redirect' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
+            'add_redirects' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
             'delete_redirect' => $write,
             'get_updates' => $readOnly,
         ];
@@ -196,12 +197,12 @@ class NarviServerTest extends TestCase
     public function test_list_media_gives_the_address_a_block_stores(): void
     {
         $file = ['name' => 'a.jpg', 'mime_type' => 'image/jpeg', 'size' => 9, 'width' => 40, 'height' => 30];
-        $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', ...$file]);
+        $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', ...$file]);
         $new = Media::query()->create(['path' => 'media/new.jpg', ...$file]);
 
         NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
-            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
-            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'creator' => null, 'credit' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
         ], 'total' => 2, 'page' => 1, 'next_page' => null]);
     }
 

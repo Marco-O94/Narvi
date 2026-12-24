@@ -33,7 +33,7 @@ class HttpServerTest extends TestCase
 
     private const array WRITE = ['save_page', 'publish_page', 'delete_page', 'restore_page_revision', 'restore_deleted_page'];
 
-    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'save_theme', 'restore_site_revision', 'purge_deleted_page', 'list_redirects', 'add_redirect', 'delete_redirect', 'get_updates'];
+    private const array ADMIN = ['install_block', 'remove_block', 'save_site', 'save_theme', 'restore_site_revision', 'purge_deleted_page', 'list_redirects', 'add_redirect', 'add_redirects', 'delete_redirect', 'get_updates'];
 
     protected function setUp(): void
     {

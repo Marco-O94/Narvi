@@ -82,6 +82,8 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
       image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
+      When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
+    - A quotation in `core/quote` has only real words. When they are published somewhere, put that address in `source`.
     - To link to a part of a page, put the part in a `core/box` with an `anchor`, such as `prices`, and link to `/services#prices`.
     - An email address or a phone number is a `core/styled-text` with the `href` `mailto:info@example.com` or `tel:+441234567890`. A button takes neither.
     - Look at the width of a tablet too: a `core/grid` with a panel or a list in its narrow column needs `tabletColumns: 1`.
@@ -108,7 +110,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
    Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
-   sentences on what the visitor finds. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
+   sentences on what the visitor finds. Add a `seo_title` only when the `title` and the name of the site do not say it. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
 6. **Call `publish_page`** with that `id`, that `revision` and `published: true`, only if the user wants the page public.
 
@@ -314,9 +316,11 @@ When you publish a page that visitors should find, ask whether to add it to the 
 Before you say that a site is ready, go through the pages of `list_pages` and `get_site`:
 
 1. Every published page has a `description` of its own, and the site has one for the rest.
-2. The site has a `share_image`, a JPEG or a PNG of about 1200 x 630 pixels from `list_media`. If none fits, ask the user to upload one.
+2. The site has a `share_image`, an image of about 1200 x 630 pixels from `list_media`. If none fits, ask the user to upload one.
+   It also has an `icon`, a square image of at least 180 x 180 pixels, best a PNG of 512 x 512.
 3. `noindex` is `true` only on pages that visitors should not find with a search, such as a thank-you page.
 4. `discourage_search` is `false`, if the user wants the site to be found. Ask first: from then on search engines may list it.
+   Leave `allow_ai_search` and `allow_ai_training` as they are unless the user asks.
 5. `https://<site>/sitemap.xml` lists the pages it should, with the right domain. If the domain is wrong, tell the user to fix
    `APP_URL` in `.env`. If you cannot open addresses, ask the user to look.
 
@@ -360,7 +364,10 @@ To bring one back, find it with `list_deleted_pages` and call `restore_deleted_p
 ## Redirect a path
 
 To send the visitors of an address that no longer exists to a page, call `add_redirect` with `path` and `target`, the path of a page of the site. It needs the scope `admin`. `list_redirects` shows them and `delete_redirect`
-removes one. For a page that you move, use `keep_redirect` instead.
+removes one. For a page that you move, use `keep_redirect` instead. When nothing replaces the old page, send `gone: true` in place of the target.
+
+When a site moves to Narvi, ask for the list of its old addresses and send them with `add_redirects`, up to 500 in a call, first with `dry_run: true`. Write each `path` as the old site had it, such as `/chi_siamo.html` or `/?p=12`. Choose for each the page
+that has the same content. If there is none, ask the user whether the address is gone for good: do not send everything to the home page.
 
 ## Read violations
 

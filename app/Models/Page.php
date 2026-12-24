@@ -31,6 +31,7 @@ use stdClass;
  * @property int $id
  * @property string $path
  * @property string $title
+ * @property string|null $seo_title in place of the title and the name of the site, for search engines and shared links
  * @property string|null $description
  * @property string|null $share_image the address of an image of the media library, for links to the page on social networks
  * @property bool $noindex asks search engines to leave the page out
@@ -42,7 +43,7 @@ use stdClass;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['path', 'title', 'description', 'share_image', 'noindex', 'layout', 'blocks', 'published_at'])]
+#[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks', 'published_at'])]
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
@@ -172,7 +173,7 @@ class Page extends Model
 
     private function summary(): string
     {
-        $changed = array_intersect(['blocks', 'title', 'description', 'share_image', 'noindex', 'layout', 'path'], array_keys($this->getDirty()));
+        $changed = array_intersect(['blocks', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'path'], array_keys($this->getDirty()));
 
         return implode(', ', array_filter([
             $changed === [] ? null : str_replace('_', ' ', implode(', ', $changed)).' changed',
@@ -248,8 +249,8 @@ class Page extends Model
     {
         $values = Revision::content($this->id, $revision);
 
-        // A state from before the layouts had the header and the footer: without it, restoring that state would keep the layout of today.
-        return $values === null ? null : $values + ['layout' => 'template'];
+        // What a state from before these fields had: without it, restoring that state would keep the values of today.
+        return $values === null ? null : $values + ['layout' => 'template', 'seo_title' => null];
     }
 
     /**

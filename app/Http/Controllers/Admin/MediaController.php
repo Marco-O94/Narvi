@@ -87,9 +87,18 @@ class MediaController extends Controller
 
     public function update(Request $request, Media $media): RedirectResponse
     {
-        $media->update($request->validate(['alt' => ['present', 'nullable', 'string', 'max:1000', 'not_regex:/\x00/']]));
+        // PostgreSQL refuses NUL characters in text.
+        $noNul = 'not_regex:/\x00/';
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Alternative text saved.')]);
+        $media->update($request->validate([
+            'alt' => ['present', 'nullable', 'string', 'max:1000', $noNul],
+            'creator' => ['nullable', 'string', 'max:255', $noNul],
+            'credit' => ['nullable', 'string', 'max:255', $noNul],
+            'taken_on' => ['nullable', 'date_format:Y-m-d', 'after:1800-01-01', 'before_or_equal:tomorrow'],
+            'license_url' => ['nullable', 'string', 'max:2048', 'url:https'],
+        ]));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Image saved.')]);
 
         return back(fallback: route('admin.media.index'));
     }
@@ -110,7 +119,11 @@ class MediaController extends Controller
             $media->delete();
 
             // The original last: when a file cannot be deleted the image is still there.
-            if (! Storage::disk('public')->delete([...array_column($media->variants ?? [], 'path'), $media->path])) {
+            if (! Storage::disk('public')->delete([
+                ...MediaVariants::recorded($media),
+                ...array_map(fn (int $side): string => MediaVariants::iconPath($media, $side), MediaVariants::ICONS),
+                $media->path,
+            ])) {
                 throw new RuntimeException("Could not delete [$media->path].");
             }
         });
@@ -133,6 +146,10 @@ class MediaController extends Controller
                 'thumbnail' => isset($media->variants[0]) ? "/storage/{$media->variants[0]['path']}" : $media->src(),
                 'name' => $media->name,
                 'alt' => $media->alt,
+                'creator' => $media->creator,
+                'credit' => $media->credit,
+                'taken_on' => $media->taken_on?->toDateString(),
+                'license_url' => $media->license_url,
                 'size' => $media->size,
                 'width' => $media->width,
                 'height' => $media->height,
@@ -172,6 +189,10 @@ class MediaController extends Controller
 
         if ($site->share_image === $media->src()) {
             $usages[] = 'The site uses this image for links to its pages.';
+        }
+
+        if ($site->icon === $media->src()) {
+            $usages[] = 'The site uses this image as its icon.';
         }
 
         foreach ($registry->blocks as $block) {

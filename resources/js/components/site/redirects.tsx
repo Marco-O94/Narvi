@@ -2,6 +2,7 @@ import { Form, Link, router } from '@inertiajs/react';
 import { CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
+import { CheckboxField } from '@/components/checkbox-field';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
@@ -28,7 +29,8 @@ import type { Paginated } from '@/types';
 export type Redirect = {
     id: number;
     path: string;
-    page: { id: number; path: string; title: string };
+    /** Null for an address that is gone for good. */
+    page: { id: number; path: string; title: string } | null;
     published: boolean;
 };
 
@@ -44,9 +46,10 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                     Redirects
                 </h2>
                 <p className="max-w-prose text-sm/6 text-muted-foreground">
-                    Old paths that send visitors to a page, wherever it moves.
-                    Changing the path of a published page can add one. These are
-                    saved at once, without the Save button.
+                    Old paths that send visitors to a page, wherever it moves,
+                    or that say that a page is gone for good. Changing the path
+                    of a published page can add one. These are saved at once,
+                    without the Save button.
                 </p>
             </div>
             <Toolbar end={<AddRedirect />}>
@@ -91,13 +94,17 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                             }
                             meta={
                                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere whitespace-normal">
-                                    <span>
-                                        to{' '}
-                                        <TextLink href={editPage(page.id)}>
-                                            {page.path}
-                                        </TextLink>
-                                    </span>
-                                    {!published && (
+                                    {page ? (
+                                        <span>
+                                            to{' '}
+                                            <TextLink href={editPage(page.id)}>
+                                                {page.path}
+                                            </TextLink>
+                                        </span>
+                                    ) : (
+                                        <span>gone for good</span>
+                                    )}
+                                    {page && !published && (
                                         <span className="flex flex-wrap items-center gap-x-2">
                                             <StatusBadge tone="warning">
                                                 Draft page
@@ -119,7 +126,11 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                                         </Button>
                                     }
                                     title="Delete this redirect?"
-                                    description={`Visitors who open ${path} will get “not found”.`}
+                                    description={
+                                        page
+                                            ? `Visitors who open ${path} will get “not found”.`
+                                            : `Search engines will no longer be told that ${path} is gone for good. Visitors still get “not found”.`
+                                    }
                                     confirmLabel="Delete"
                                     form={SiteController.destroyRedirect.form(
                                         id,
@@ -154,9 +165,16 @@ const path = {
 
 function AddRedirect() {
     const [open, setOpen] = useState(false);
+    const [gone, setGone] = useState(false);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+            open={open}
+            onOpenChange={(open) => {
+                setOpen(open);
+                setGone(false);
+            }}
+        >
             <DialogTrigger asChild>
                 <Button variant="outline" className="text-foreground">
                     Add redirect
@@ -169,8 +187,12 @@ function AddRedirect() {
                 </DialogDescription>
                 <Form
                     {...SiteController.storeRedirect.form()}
+                    transform={(data) => ({ ...data, gone })}
                     options={{ preserveScroll: true }}
-                    onSuccess={() => setOpen(false)}
+                    onSuccess={() => {
+                        setOpen(false);
+                        setGone(false);
+                    }}
                     noValidate
                     className="space-y-5"
                 >
@@ -179,7 +201,7 @@ function AddRedirect() {
                             <FieldRow
                                 id="redirect-path"
                                 label="From"
-                                hint="The old path."
+                                hint="The old path, as it was: capital letters count."
                                 error={errors.path}
                                 required
                             >
@@ -192,22 +214,30 @@ function AddRedirect() {
                                     />
                                 )}
                             </FieldRow>
-                            <FieldRow
-                                id="redirect-target"
-                                label="To"
-                                hint="The path of a page of this site."
-                                error={errors.target}
-                                required
-                            >
-                                {(control) => (
-                                    <Input
-                                        {...control}
-                                        {...path}
-                                        name="target"
-                                        placeholder="/offers"
-                                    />
-                                )}
-                            </FieldRow>
+                            <CheckboxField
+                                label="Gone for good"
+                                hint="Nothing replaces the old page. Search engines are told that it was removed on purpose, with the status 410."
+                                checked={gone}
+                                onChange={setGone}
+                            />
+                            {!gone && (
+                                <FieldRow
+                                    id="redirect-target"
+                                    label="To"
+                                    hint="The path of a page of this site."
+                                    error={errors.target}
+                                    required
+                                >
+                                    {(control) => (
+                                        <Input
+                                            {...control}
+                                            {...path}
+                                            name="target"
+                                            placeholder="/offers"
+                                        />
+                                    )}
+                                </FieldRow>
+                            )}
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
