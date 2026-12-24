@@ -1,6 +1,6 @@
 # Working on Narvi
 
-Narvi is an open source CMS for Laravel, assembled by AI from prefabricated blocks. A page is a tree
+Narvi is a Fair Source CMS for Laravel (FSL-1.1-MIT, see [LICENSE](LICENSE)), assembled by AI from prefabricated blocks. A page is a tree
 of blocks, and a JSON Schema describes the props of each block. It is early work:
 the "Design" section of [README.md](README.md) says what is built and what is not.
 

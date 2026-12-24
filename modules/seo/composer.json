@@ -2,7 +2,7 @@
     "name": "narvi/seo",
     "description": "Search engine checks for Narvi: missing addresses, the facts of the business, pages to check again, an audit of the site, Google Search Console and IndexNow.",
     "version": "0.1.1",
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5",
         "firebase/php-jwt": "^7.0"

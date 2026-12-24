@@ -3,7 +3,7 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
-## [0.1.0] - 2026-12-23
+## [0.2.0] - 2026-12-24
 
 ### Added
 
@@ -15,17 +15,6 @@ on one line and without markup, because a site shows them as plain text. The top
 - With that module, a page Sales channels. An administrator puts categories or single products in each channel, with a reason that stays in the history, and nothing goes to a channel before.
 - With that module, a check says what each channel would refuse, on that page and next to each product. A product with an error stays out of the file, and a file that becomes much smaller waits for an administrator.
 - With that module, an AI agent can read that check, and can ask for a category or a product to go to a channel. An administrator confirms it.
-- Pages made of blocks, with drafts, a history that can be restored, a trash, and redirects from old paths.
-- A visual builder for pages, for the header and for the footer.
-- Blocks, from layout blocks to ready-made sections, and composite blocks that are installed without a build.
-- A theme with colours, fonts, corners and spacing, checked for contrast.
-- A media library that shows each image at the right size.
-- A contact form, as the first module.
-- An MCP server, local and over HTTP with access tokens, through which an AI agent builds and manages the site.
-- The commands narvi:install, narvi:doctor and narvi:starter, which install a site, check it and give it something to edit.
-- An archive of each release, with its packages and its assets, so that a server needs only PHP and PostgreSQL.
-- Updates from the panel, in the terminal or at night, only to releases signed by the project, with a copy of the database and a way back when one fails.
-- A daily look for new releases, with a mail to the administrators when one fixes a security problem.
 - The image at the top of a page loads at once, before the others and without waiting for JavaScript.
 - The page for an address that does not exist speaks the language of the site: Italian so far, and English for the others.
 - A choice for the crawlers of AI search and another for those that collect text to train AI models. Both may read the site until you change it.
@@ -86,3 +75,23 @@ on one line and without markup, because a site shows them as plain text. The top
 - A module that starts off, Shop. It keeps products with their variants, codes, stock, VAT rate, pictures, categories and texts in each language of the site. Nothing can be bought on the site yet.
 - With that module, every price that visitors could see is kept. A sale price is shown as a reduction only from the lowest price of the 30 days before it, which Narvi works out, and one that is no reduction is refused.
 - With that module, an AI agent can read and describe products, and change prices with a token of an administrator. A change of more than 20% waits until an administrator confirms it, and the limit can be changed.
+
+### Changed
+
+- The licence is now the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT): any use except a product or service that competes with Narvi, and each version becomes MIT two years after its release. Version 0.1.0 stays under the MIT licence.
+
+## [0.1.0] - 2026-12-23
+
+### Added
+
+- Pages made of blocks, with drafts, a history that can be restored, a trash, and redirects from old paths.
+- A visual builder for pages, for the header and for the footer.
+- Blocks, from layout blocks to ready-made sections, and composite blocks that are installed without a build.
+- A theme with colours, fonts, corners and spacing, checked for contrast.
+- A media library that shows each image at the right size.
+- A contact form, as the first module.
+- An MCP server, local and over HTTP with access tokens, through which an AI agent builds and manages the site.
+- The commands narvi:install, narvi:doctor and narvi:starter, which install a site, check it and give it something to edit.
+- An archive of each release, with its packages and its assets, so that a server needs only PHP and PostgreSQL.
+- Updates from the panel, in the terminal or at night, only to releases signed by the project, with a copy of the database and a way back when one fails.
+- A daily look for new releases, with a mail to the administrators when one fixes a security problem.

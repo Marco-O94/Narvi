@@ -2,7 +2,7 @@
     "name": "narvi/contact",
     "description": "A contact form for Narvi, with its messages in the admin panel.",
     "version": "0.1.2",
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5"
     },

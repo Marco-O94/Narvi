@@ -2,7 +2,7 @@
     "name": "narvi/shop",
     "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, and a file of them for each sales channel.",
     "version": "0.1.2",
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5"
     },

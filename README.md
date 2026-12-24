@@ -8,7 +8,7 @@
 <h1 align="center">Narvi</h1>
 
 <p align="center">
-  <strong>An open source CMS for Laravel that an AI agent can build and operate.</strong>
+  <strong>A Fair Source CMS for Laravel that an AI agent can build and operate.</strong>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/PHP-8.5%2B-777BB4" alt="PHP 8.5+">
   <img src="https://img.shields.io/badge/Laravel-13-FF2D20" alt="Laravel 13">
   <img src="https://img.shields.io/badge/PostgreSQL-only-336791" alt="PostgreSQL only">
-  <img src="https://img.shields.io/badge/license-MIT-f59e0b" alt="MIT licence">
+  <img src="https://img.shields.io/badge/license-FSL--1.1--MIT-f59e0b" alt="FSL-1.1-MIT licence">
 </p>
 
 <p align="center">
@@ -117,4 +117,6 @@ Not built yet: a checkout for the shop module, which so far shows a catalogue an
 
 ## License
 
-[MIT](LICENSE)
+Narvi is [Fair Source](https://fair.io), under the [Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT) from version 0.2.0. You can read, use, change and share the code for any purpose except a product or service that competes with Narvi. Two years after its release, each version becomes available under the MIT licence.
+
+Version 0.1.0 was released under the MIT licence and stays so.

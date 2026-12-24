@@ -2,7 +2,7 @@
     "name": "narvi/articles",
     "description": "Articles for Narvi: who wrote a page, when it was published and updated, who reviewed it, its sources and its categories.",
     "version": "0.1.1",
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5"
     },

@@ -2,7 +2,7 @@
     "name": "narvi/measurement",
     "description": "Measurement for Narvi: the tools for statistics and advertising, the consent of the visitors, and the results.",
     "version": "0.1.2",
-    "license": "MIT",
+    "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5",
         "firebase/php-jwt": "^7.0"
