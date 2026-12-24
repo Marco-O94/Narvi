@@ -549,6 +549,38 @@ class Product extends Model
     }
 
     /**
+     * What visitors are asked for its variants at this moment.
+     *
+     * @return array{from: int, to: int, currency: string|null}|null
+     */
+    public function priceRange(): ?array
+    {
+        $amounts = $this->variants->map(fn (Variant $variant): ?int => $variant->amount())->filter()->sort()->values();
+
+        return $amounts->isEmpty() ? null : ['from' => (int) $amounts->first(), 'to' => (int) $amounts->last(), 'currency' => $this->variants->firstWhere('price', '!=', null)?->currency];
+    }
+
+    /**
+     * What the panel shows above each part of a product: what it is, and what waits for a person in the other parts.
+     *
+     * @return array<string, mixed>
+     */
+    public function head(): array
+    {
+        $this->loadMissing('variants.waiting');
+
+        return [
+            ...$this->only(['id', 'title', 'code', 'revision']),
+            'path' => $this->pathIn(Site::current()->language),
+            'published' => $this->published_at !== null,
+            'picture' => $this->pictures[0]['src'] ?? null,
+            'price' => $this->priceRange(),
+            'waiting' => $this->variants->whereNotNull('waiting')->count(),
+            'problems' => count(Feed::warnings([$this->id])[$this->id] ?? []),
+        ];
+    }
+
+    /**
      * As people and agents read it, with the variants.
      *
      * @return array<string, mixed>

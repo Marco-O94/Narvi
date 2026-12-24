@@ -54,9 +54,11 @@ class PublicShopTest extends ShopTestCase
             $this->assertSame([Money::shown(8000, 'EUR', 'en'), Money::shown(10000, 'EUR', 'en'), $text], [$shown['price'], $shown['before'], $shown['availability']]);
             $this->assertSame(['sku' => $sku, 'value' => 8000, 'currency' => 'EUR'], $shown['event']);
             $this->assertSame([
-                'Lowest price of the 30 days before the reduction: '.Money::shown(10000, 'EUR', 'en'), 'Reduced until March 31, 2027', 'VAT included',
+                'VAT included', 'Lowest price of the 30 days before the reduction: '.Money::shown(10000, 'EUR', 'en'), 'Reduced until March 31, 2027',
             ], $shown['notes']);
-            $this->assertSame(['Rossi', 'Wool', 'Women', $sku, 'Keep away from fire.'], array_map(fn (string $name): ?string => array_column($shown['facts'], 'text', 'name')[$name] ?? null, ['Brand', 'Material', 'For', 'Code', 'Warnings']));
+            $this->assertSame(['Rossi', 'Wool', 'Women'], array_map(fn (string $name): ?string => array_column($shown['facts'], 'text', 'name')[$name] ?? null, ['Brand', 'Material', 'For']));
+            $this->assertSame([$sku, 'Reduced', 'Keep away from fire.'], [array_column($shown['maker'], 'text', 'name')['Code'], $shown['reduced'], $shown['warnings']['text']]);
+            $this->assertSame([$sku], array_column(array_filter($shown['variants'], fn (array $variant): bool => $variant['isChosen']), 'code'));
 
             // Every variant, from whichever address.
             $this->assertSame(array_column($expected, 0), array_column($shown['variants'], 'availability'));
@@ -110,6 +112,42 @@ class PublicShopTest extends ShopTestCase
         Media::query()->where('path', 'media/gone.jpg')->delete();
 
         $this->get('/products/category/coats')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.1.data.products.0.image', '/storage/media/there.jpg'));
+    }
+
+    public function test_a_card_says_what_is_reduced_what_is_gone_and_what_there_is_to_choose(): void
+    {
+        $categories = array_map(fn (string $name): Category => Category::query()->create(['name' => $name, 'slug' => strtolower($name)]), ['Coats', 'Shoes', 'Empty']);
+        $coat = self::publicCoat([
+            'category' => 'coats', 'options' => [['name' => 'Size', 'kind' => 'size'], ['name' => 'Colour', 'kind' => 'color']],
+            'variants' => [
+                ['sku' => 'M-RED', 'options' => ['M', 'Red'], 'stock' => 1, 'picture' => self::picture('red')],
+                ['sku' => 'L-BLUE', 'options' => ['L', 'Blue'], 'picture' => self::picture('blue')],
+            ],
+        ]);
+        self::publicCoat(['title' => 'Boots', 'category' => 'shoes', 'options' => [], 'variants' => [['sku' => 'BOOTS', 'when_sold_out' => 'backorder', 'available_on' => '2027-06-01']]]);
+        $this->travelTo('2027-03-15 10:00:00');
+        $cards = fn (): array => array_column(self::shown($this->get('/shop')->assertOk())['products'], null, 'title');
+        Page::factory()->create(['path' => '/shop', 'published_at' => now(), 'blocks' => [self::block('list', [])]]);
+
+        $card = $cards()['Wool coat'];
+        $this->assertArrayNotHasKey('before', $card);
+        $this->assertSame([['Red', false], ['Blue, out of stock', true]], array_map(fn (array $color): array => [$color['alt'], $color['isSoldOut']], $card['colors']));
+        $this->assertSame('M, L', $card['choices']);
+        $this->assertSame(['Out of stock', 'Available again from June 1, 2027'], [$cards()['Boots']['availability'], $cards()['Boots']['later']]);
+
+        self::price($coat, ['sale_price' => 8000]);
+        $this->assertSame([Money::shown(8000, 'EUR', 'en'), Money::shown(10000, 'EUR', 'en'), 'Reduced'], array_values(array_intersect_key($cards()['Wool coat'], array_flip(['price', 'before', 'reduced']))));
+
+        // An agent that reads the page gets it in words.
+        $markdown = (string) $this->get('/products/category/coats.md')->assertOk()->getContent();
+        $this->assertStringContainsString('- [Shoes]('.$categories[1]->pathIn('en').')', $markdown);
+        $this->assertStringContainsString(Money::shown(8000, 'EUR', 'en').' – Before: '.Money::shown(10000, 'EUR', 'en').' – Reduced', $markdown);
+
+        // From one category to the others, and only to those with something in them.
+        $this->get('/products/category/shoes')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.1.data.categories.links', [
+            ['name' => 'Coats', 'href' => $categories[0]->pathIn('en'), 'isCurrent' => false],
+            ['name' => 'Shoes', 'href' => $categories[1]->pathIn('en'), 'isCurrent' => true],
+        ]));
     }
 
     public function test_the_settings_of_the_site_are_not_read_for_each_product(): void
@@ -230,9 +268,9 @@ class PublicShopTest extends ShopTestCase
         $price = Money::shown(10000, 'EUR', 'en');
 
         $this->assertSame(implode("\n\n", [
-            '![A coat](/storage/media/picture1.jpg)', '# Wool coat', $price, '- VAT included', 'In stock', 'Warm.', 'All variants',
+            '![A coat](/storage/media/picture1.jpg)', '# Wool coat', $price, '- VAT included', 'In stock', 'Warm.',
+            'Details', "- Size – M\n- Condition – New", 'Manufacturer and codes', "- Code – COAT-M\n- Code of the product – WOOL-COAT", 'All variants',
             "- [M](/products/wool-coat?sku=COAT-M) – $price – In stock – COAT-M\n- [L](/products/wool-coat?sku=COAT-L) – $price – Out of stock – COAT-L",
-            'Details', "- Size – M\n- Condition – New\n- Code of the product – WOOL-COAT\n- Code – COAT-M",
         ])."\n", $this->get('/products/wool-coat.md')->assertOk()->getContent());
 
         Site::current()->save(['allow_ai_search' => false]);

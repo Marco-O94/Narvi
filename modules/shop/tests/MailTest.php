@@ -16,6 +16,7 @@ use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Orders\Tidy;
 use Narvi\Shop\Payments\Payments;
+use Narvi\Shop\Payments\Refunds;
 use Narvi\Shop\Payments\SeenStatus;
 use Narvi\Shop\Shop;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -150,6 +151,19 @@ class MailTest extends SellingTestCase
 
         $order->flag('dispute');
         $this->assertSame(['shop@example.com'], array_map(fn (Email $mail): string => $mail->getTo()[0]->getAddress(), $this->sent()));
+    }
+
+    public function test_a_refund_names_the_articles_that_it_is_for(): void
+    {
+        $order = $this->paid();
+        $this->sent();
+        Refunds::make($order, 0, [['line' => $order->lines->sole()->id, 'quantity' => 1, 'restock' => false]], 0, 0, 'withdrawal', null);
+        $text = (string) $this->sent()[0]->getTextBody();
+        $this->assertStringContainsString('We gave €100.00 back to you.', $text);
+        $this->assertStringContainsString('1 × Wool coat, Size: M (COAT-M)', $text);
+
+        Refunds::make($order, 1, [], 0, 500, 'agreement', null);
+        $this->assertStringNotContainsString('Wool coat', (string) $this->sent()[0]->getTextBody());
     }
 
     public function test_a_test_says_so_and_an_order_that_was_never_paid_says_nothing(): void

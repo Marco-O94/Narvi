@@ -91,12 +91,15 @@ final class SeoCheck
             foreach ([...Blocks::in($page->blocks), ...$hasFrame ? $frames[$language] ?? [] : []] as $block) {
                 if ($block->type === 'articles/list') {
                     $questions[] = (object) [...(array) $block->props, 'language' => $block->props->language ?? $language];
-                } elseif ($block->type !== 'articles/sources') {
+                } elseif ($block->type === 'articles/author' || Blocks::shows($block, 'people')) {
                     $reached += $pathOf($article?->author, $language);
                 }
 
-                if ($block->type === 'articles/byline') {
+                if (Blocks::shows($block, 'people')) {
                     $reached += $pathOf($article?->reviewer, $language);
+                }
+
+                if (Blocks::shows($block, 'categories')) {
                     // Each leads to the page of the category.
                     array_push($questions, ...$article?->categories->map(fn (Category $category): stdClass => (object) ['category' => $category->slug, 'language' => $language, 'paging' => true])->all() ?? []);
                 }

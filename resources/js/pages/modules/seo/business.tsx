@@ -1,17 +1,15 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
+import { CircleAlert, CircleDashed, Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
-import { Page, PageHeader } from '@/components/page';
+import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -56,6 +54,12 @@ export type Facts = Record<Text, string | number | null> & {
     profiles: string[];
 };
 
+const whoFields = ['kind', 'name', 'legal_name', 'tax_number'];
+const saidFields = ['profiles', 'about_page', 'contact_page', 'policies_page'];
+const reachFields = texts.filter(
+    (name) => !whoFields.includes(name) && !saidFields.includes(name),
+);
+
 const days = [
     'monday',
     'tuesday',
@@ -67,6 +71,55 @@ const days = [
 ];
 
 const address = '/admin/seo/business';
+
+type Interval = { opens: string; closes: string };
+/** The hours of each day, by its name. A day that is closed has one interval without times. */
+type Week = Record<string, Interval[]>;
+
+const closed: Interval = { opens: '', closes: '' };
+const isClosed = ({ opens, closes }: Interval) => !opens && !closes;
+
+const weekOf = (hours: Hours[]): Week =>
+    Object.fromEntries(
+        days.map((day) => {
+            const own = hours
+                .filter((row) => row.days.includes(day))
+                .map(({ opens, closes }) => ({ opens, closes }))
+                .sort((a, b) => a.opens.localeCompare(b.opens));
+
+            return [day, own.length > 0 ? own : [closed]];
+        }),
+    );
+
+/** The days with the same times together, as they are stored, and the number of the row that each interval is in, for its errors. */
+function grouped(week: Week) {
+    const hours: Hours[] = [];
+    const rows: Record<string, number> = {};
+
+    for (const day of days) {
+        week[day].forEach(({ opens, closes }, at) => {
+            if (isClosed({ opens, closes })) {
+                return;
+            }
+
+            let row = hours.findIndex(
+                (other) => other.opens === opens && other.closes === closes,
+            );
+
+            if (row === -1) {
+                row = hours.push({ days: [], opens, closes }) - 1;
+            }
+
+            if (!hours[row].days.includes(day)) {
+                hours[row].days.push(day);
+            }
+
+            rows[`${day}-${at}`] = row;
+        });
+    }
+
+    return { hours, rows };
+}
 
 export default function Business({
     facts,
@@ -80,7 +133,7 @@ export default function Business({
         ...(Object.fromEntries(
             texts.map((name) => [name, String(facts[name] ?? '')]),
         ) as Record<Text, string>),
-        hours: facts.hours,
+        hours: weekOf(facts.hours),
         exceptions: facts.exceptions,
         profiles: facts.profiles.join('\n'),
     });
@@ -90,22 +143,25 @@ export default function Business({
     const leaveDialog = useUnsavedChanges(
         JSON.stringify(form.data) !== JSON.stringify(saved),
     );
+    /** Of the hours that were sent last: the errors speak of them. */
+    const [sentRows, setSentRows] = useState<Record<string, number>>({});
     const errors = form.errors as Record<string, string>;
     const place = form.data.kind === 'local_business';
 
     const save = () => {
-        form.transform(
-            ({ hours, exceptions, latitude, longitude, ...data }) => ({
-                ...data,
-                // What is not on screen stays as it was saved.
-                ...(place && { hours, exceptions, latitude, longitude }),
-                revision,
-                profiles: data.profiles
-                    .split('\n')
-                    .map((line) => line.trim())
-                    .filter(Boolean),
-            }),
-        );
+        const { hours: sentHours, rows } = grouped(form.data.hours);
+        setSentRows(rows);
+        form.transform(({ exceptions, latitude, longitude, ...data }) => ({
+            ...data,
+            // What is not on screen stays as it was saved: JSON leaves out what is undefined.
+            hours: place ? sentHours : undefined,
+            ...(place && { exceptions, latitude, longitude }),
+            revision,
+            profiles: data.profiles
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean),
+        }));
         form.put(address, {
             preserveScroll: true,
             onSuccess: ({ flash }) => {
@@ -149,6 +205,44 @@ export default function Business({
         placeholder: '/about',
     } as const;
 
+    const parts = [
+        { id: 'who', title: 'Who you are', fields: whoFields },
+        {
+            id: 'reach',
+            title: 'Where and how to reach you',
+            fields: reachFields,
+        },
+        ...(place
+            ? [
+                  { id: 'hours', title: 'Opening hours', fields: ['hours'] },
+                  {
+                      id: 'other-days',
+                      title: 'Days with other hours',
+                      fields: ['exceptions'],
+                  },
+              ]
+            : []),
+        { id: 'said', title: 'Where it is said', fields: saidFields },
+    ];
+    const { data } = form;
+    const isOpen = days.some((day) => !data.hours[day].every(isClosed));
+    /** What is empty, with the field that takes it. */
+    const missing = (
+        [
+            ['street', 'Street and number', data.street],
+            ['city', 'City', data.city],
+            ['country', 'Country', data.country],
+            ['telephone', 'Telephone', data.telephone],
+            ['email', 'Email', data.email],
+            ['latitude', 'Position', !place || data.latitude],
+            ['hours-monday-0-opens', 'Opening hours', !place || isOpen],
+            ['profiles', 'Official profiles', data.profiles.trim()],
+            ['about_page', 'Page about you', data.about_page],
+            ['contact_page', 'Contact page', data.contact_page],
+            ['policies_page', 'Page on how you work', data.policies_page],
+        ] as const
+    ).filter(([, , value]) => !value);
+
     return (
         <>
             <Head title="Business facts" />
@@ -168,308 +262,293 @@ export default function Business({
 
                 <SaveErrors errors={errors} />
 
-                <form
-                    id="business"
-                    noValidate
-                    className="max-w-3xl space-y-6"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        save();
-                    }}
-                >
-                    <SectionCard
-                        title="Who you are"
-                        description="Leave empty what does not apply: only what you fill in is given to search engines, from the home page and from the pages named below. Say it on those pages too, because this form changes no text."
-                    >
-                        <div className="space-y-5">
-                            <FieldRow
-                                id="kind"
-                                label="Kind"
-                                hint="A place that people visit, or that serves an area, also has hours and a position."
-                                error={errors.kind}
-                            >
-                                {(control) => (
-                                    <Select
-                                        value={form.data.kind}
-                                        onValueChange={(kind) =>
-                                            form.setData(
-                                                'kind',
-                                                kind as Facts['kind'],
-                                            )
-                                        }
-                                    >
-                                        <SelectTrigger
-                                            id={control.id}
-                                            aria-invalid={
-                                                control['aria-invalid']
-                                            }
-                                            aria-describedby={
-                                                control['aria-describedby']
-                                            }
-                                            className="w-full"
+                <Columns
+                    aside={
+                        <div className="space-y-6 xl:sticky xl:top-36">
+                            <Missing missing={missing} />
+                            <SectionCard title="Parts of this form">
+                                <ul role="list" className="space-y-2 text-sm/5">
+                                    {parts.map(({ id, title, fields }) => (
+                                        <li
+                                            key={id}
+                                            className="flex items-center gap-2"
                                         >
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="organization">
-                                                Organization
-                                            </SelectItem>
-                                            <SelectItem value="local_business">
-                                                Local business
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            </FieldRow>
-                            {field(
-                                'name',
-                                'Name',
-                                'When it is empty, the name of the site is used.',
-                            )}
-                            <Pair>
-                                {field(
-                                    'legal_name',
-                                    'Legal name',
-                                    'When it is another one.',
-                                )}
-                                {field('tax_number', 'Tax or VAT number')}
-                            </Pair>
-                        </div>
-                    </SectionCard>
-
-                    <SectionCard title="Where and how to reach you">
-                        <div className="space-y-5">
-                            {field('street', 'Street and number')}
-                            <Pair>
-                                {field('postal_code', 'Postal code')}
-                                {field('city', 'City')}
-                                {field('region', 'Region or province')}
-                                {field(
-                                    'country',
-                                    'Country',
-                                    'Its code of two letters, such as IT.',
-                                    { maxLength: 2 },
-                                )}
-                                {field(
-                                    'telephone',
-                                    'Telephone',
-                                    'With the prefix, such as +39 06 1234567.',
-                                    { type: 'tel' },
-                                )}
-                                {field('email', 'Email', undefined, {
-                                    type: 'email',
-                                })}
-                                {place &&
-                                    field(
-                                        'latitude',
-                                        'Latitude',
-                                        'Such as 41.9028.',
-                                        { inputMode: 'decimal' },
-                                    )}
-                                {place &&
-                                    field(
-                                        'longitude',
-                                        'Longitude',
-                                        'Such as 12.4964.',
-                                        { inputMode: 'decimal' },
-                                    )}
-                            </Pair>
-                        </div>
-                    </SectionCard>
-
-                    {place && (
-                        <SectionCard
-                            title="Opening hours"
-                            description="For a day with a break add two rows. A day without a row is closed."
-                        >
-                            <Rows
-                                rows={form.data.hours}
-                                name="hours"
-                                errors={errors}
-                                add="Add hours"
-                                empty={{ days: [], opens: '', closes: '' }}
-                                onChange={(rows) => form.setData('hours', rows)}
-                            >
-                                {(row, change, label, of) => (
-                                    <>
-                                        <div
-                                            role="group"
-                                            aria-label={`Days of ${label}`}
-                                            aria-describedby={`${of('days').id}-error`}
-                                            className="flex flex-wrap gap-x-4 gap-y-2"
-                                        >
-                                            {days.map((day) => (
-                                                <Label
-                                                    key={day}
-                                                    className="flex items-center gap-2 capitalize"
-                                                >
-                                                    <Checkbox
-                                                        aria-invalid={
-                                                            of('days').error
-                                                                ? true
-                                                                : undefined
-                                                        }
-                                                        checked={row.days.includes(
-                                                            day,
-                                                        )}
-                                                        onCheckedChange={(on) =>
-                                                            change({
-                                                                days: days.filter(
-                                                                    (other) =>
-                                                                        other ===
-                                                                        day
-                                                                            ? on ===
-                                                                              true
-                                                                            : row.days.includes(
-                                                                                  other,
-                                                                              ),
-                                                                ),
-                                                            })
-                                                        }
+                                            <a href={`#${id}`} className={jump}>
+                                                {title}
+                                            </a>
+                                            {fields.some((field) =>
+                                                firstOf(errors, field),
+                                            ) && (
+                                                <>
+                                                    <CircleAlert
+                                                        aria-hidden="true"
+                                                        className="size-4 shrink-0 text-danger"
                                                     />
-                                                    {day}
-                                                </Label>
-                                            ))}
-                                        </div>
-                                        <InputError
-                                            id={`${of('days').id}-error`}
-                                            message={of('days').error}
-                                        />
+                                                    <span className="sr-only">
+                                                        has problems
+                                                    </span>
+                                                </>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </SectionCard>
+                        </div>
+                    }
+                >
+                    <form
+                        id="business"
+                        noValidate
+                        className="space-y-6"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            save();
+                        }}
+                    >
+                        <SectionCard
+                            id="who"
+                            title="Who you are"
+                            description="Leave empty what does not apply: only what you fill in is given to search engines, from the home page and from the pages named below. Say it on those pages too, because this form changes no text."
+                        >
+                            <div className="space-y-5">
+                                <FieldRow
+                                    id="kind"
+                                    label="Kind"
+                                    hint="A place that people visit, or that serves an area, also has hours and a position."
+                                    error={errors.kind}
+                                >
+                                    {(control) => (
+                                        <Select
+                                            value={form.data.kind}
+                                            onValueChange={(kind) =>
+                                                form.setData(
+                                                    'kind',
+                                                    kind as Facts['kind'],
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger
+                                                id={control.id}
+                                                aria-invalid={
+                                                    control['aria-invalid']
+                                                }
+                                                aria-describedby={
+                                                    control['aria-describedby']
+                                                }
+                                                className="w-full"
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="organization">
+                                                    Organization
+                                                </SelectItem>
+                                                <SelectItem value="local_business">
+                                                    Local business
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                </FieldRow>
+                                {field(
+                                    'name',
+                                    'Name',
+                                    'When it is empty, the name of the site is used.',
+                                )}
+                                <Pair>
+                                    {field(
+                                        'legal_name',
+                                        'Legal name',
+                                        'When it is another one.',
+                                    )}
+                                    {field('tax_number', 'Tax or VAT number')}
+                                </Pair>
+                            </div>
+                        </SectionCard>
+
+                        <SectionCard
+                            id="reach"
+                            title="Where and how to reach you"
+                        >
+                            <div className="space-y-5">
+                                {field('street', 'Street and number')}
+                                <Pair>
+                                    {field('postal_code', 'Postal code')}
+                                    {field('city', 'City')}
+                                    {field('region', 'Region or province')}
+                                    {field(
+                                        'country',
+                                        'Country',
+                                        'Its code of two letters, such as IT.',
+                                        { maxLength: 2 },
+                                    )}
+                                    {field(
+                                        'telephone',
+                                        'Telephone',
+                                        'With the prefix, such as +39 06 1234567.',
+                                        { type: 'tel' },
+                                    )}
+                                    {field('email', 'Email', undefined, {
+                                        type: 'email',
+                                    })}
+                                    {place &&
+                                        field(
+                                            'latitude',
+                                            'Latitude',
+                                            'Such as 41.9028.',
+                                            { inputMode: 'decimal' },
+                                        )}
+                                    {place &&
+                                        field(
+                                            'longitude',
+                                            'Longitude',
+                                            'Such as 12.4964.',
+                                            { inputMode: 'decimal' },
+                                        )}
+                                </Pair>
+                            </div>
+                        </SectionCard>
+
+                        {place && (
+                            <SectionCard
+                                id="hours"
+                                title="Opening hours"
+                                description="Leave a day empty when you are closed."
+                                flush
+                            >
+                                <WeekRows
+                                    week={form.data.hours}
+                                    errorOf={(day, at, field) =>
+                                        errors[
+                                            `hours.${sentRows[`${day}-${at}`]}.${field}`
+                                        ]
+                                    }
+                                    onChange={(week) =>
+                                        form.setData('hours', week)
+                                    }
+                                />
+                                <InputError
+                                    message={errors.hours}
+                                    className="px-5 pb-4 md:px-6"
+                                />
+                            </SectionCard>
+                        )}
+
+                        {place && (
+                            <SectionCard
+                                id="other-days"
+                                title="Days with other hours"
+                                description="Holidays and the like. Without times you are closed on those days."
+                            >
+                                <Rows
+                                    rows={form.data.exceptions}
+                                    name="exceptions"
+                                    errors={errors}
+                                    add="Add days"
+                                    empty={{
+                                        from: '',
+                                        to: '',
+                                        opens: null,
+                                        closes: null,
+                                    }}
+                                    onChange={(rows) =>
+                                        form.setData('exceptions', rows)
+                                    }
+                                >
+                                    {(row, change, _, of) => (
                                         <Pair>
+                                            <Cell
+                                                {...of('from')}
+                                                type="date"
+                                                label="From"
+                                                value={row.from}
+                                                onChange={(from) =>
+                                                    change({ from })
+                                                }
+                                            />
+                                            <Cell
+                                                {...of('to')}
+                                                type="date"
+                                                label="To, included"
+                                                value={row.to}
+                                                onChange={(to) =>
+                                                    change({ to })
+                                                }
+                                            />
                                             <Cell
                                                 {...of('opens')}
                                                 type="time"
                                                 label="Opens"
-                                                value={row.opens}
+                                                value={row.opens ?? ''}
                                                 onChange={(opens) =>
-                                                    change({ opens })
+                                                    change({
+                                                        opens: opens || null,
+                                                    })
                                                 }
                                             />
                                             <Cell
                                                 {...of('closes')}
                                                 type="time"
                                                 label="Closes"
-                                                value={row.closes}
+                                                value={row.closes ?? ''}
                                                 onChange={(closes) =>
-                                                    change({ closes })
+                                                    change({
+                                                        closes: closes || null,
+                                                    })
                                                 }
                                             />
                                         </Pair>
-                                    </>
-                                )}
-                            </Rows>
-                        </SectionCard>
-                    )}
+                                    )}
+                                </Rows>
+                            </SectionCard>
+                        )}
 
-                    {place && (
-                        <SectionCard
-                            title="Days with other hours"
-                            description="Holidays and the like. Without times you are closed on those days."
-                        >
-                            <Rows
-                                rows={form.data.exceptions}
-                                name="exceptions"
-                                errors={errors}
-                                add="Add days"
-                                empty={{
-                                    from: '',
-                                    to: '',
-                                    opens: null,
-                                    closes: null,
-                                }}
-                                onChange={(rows) =>
-                                    form.setData('exceptions', rows)
-                                }
-                            >
-                                {(row, change, _, of) => (
-                                    <Pair>
-                                        <Cell
-                                            {...of('from')}
-                                            type="date"
-                                            label="From"
-                                            value={row.from}
-                                            onChange={(from) =>
-                                                change({ from })
+                        <SectionCard id="said" title="Where it is said">
+                            <div className="space-y-5">
+                                <FieldRow
+                                    id="profiles"
+                                    label="Official profiles"
+                                    hint="One address on each line, starting with https://."
+                                    error={firstOf(errors, 'profiles')}
+                                >
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={4}
+                                            autoCapitalize="none"
+                                            spellCheck={false}
+                                            value={form.data.profiles}
+                                            onChange={({ target }) =>
+                                                form.setData(
+                                                    'profiles',
+                                                    target.value,
+                                                )
                                             }
                                         />
-                                        <Cell
-                                            {...of('to')}
-                                            type="date"
-                                            label="To, included"
-                                            value={row.to}
-                                            onChange={(to) => change({ to })}
-                                        />
-                                        <Cell
-                                            {...of('opens')}
-                                            type="time"
-                                            label="Opens"
-                                            value={row.opens ?? ''}
-                                            onChange={(opens) =>
-                                                change({ opens: opens || null })
-                                            }
-                                        />
-                                        <Cell
-                                            {...of('closes')}
-                                            type="time"
-                                            label="Closes"
-                                            value={row.closes ?? ''}
-                                            onChange={(closes) =>
-                                                change({
-                                                    closes: closes || null,
-                                                })
-                                            }
-                                        />
-                                    </Pair>
+                                    )}
+                                </FieldRow>
+                                {field(
+                                    'about_page',
+                                    'Page about you',
+                                    'The path of the page that says who runs the site.',
+                                    path,
                                 )}
-                            </Rows>
+                                {field(
+                                    'contact_page',
+                                    'Contact page',
+                                    'The path of the page that says how to reach you.',
+                                    { ...path, placeholder: '/contact' },
+                                )}
+                                {field(
+                                    'policies_page',
+                                    'Page on how you work',
+                                    'The path of the page that says how you choose and check what you publish.',
+                                    { ...path, placeholder: '/how-we-work' },
+                                )}
+                            </div>
                         </SectionCard>
-                    )}
-
-                    <SectionCard title="Where it is said">
-                        <div className="space-y-5">
-                            <FieldRow
-                                id="profiles"
-                                label="Official profiles"
-                                hint="One address on each line, starting with https://."
-                                error={firstOf(errors, 'profiles')}
-                            >
-                                {(control) => (
-                                    <Textarea
-                                        {...control}
-                                        rows={4}
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                        value={form.data.profiles}
-                                        onChange={({ target }) =>
-                                            form.setData(
-                                                'profiles',
-                                                target.value,
-                                            )
-                                        }
-                                    />
-                                )}
-                            </FieldRow>
-                            {field(
-                                'about_page',
-                                'Page about you',
-                                'The path of the page that says who runs the site.',
-                                path,
-                            )}
-                            {field(
-                                'contact_page',
-                                'Contact page',
-                                'The path of the page that says how to reach you.',
-                                { ...path, placeholder: '/contact' },
-                            )}
-                            {field(
-                                'policies_page',
-                                'Page on how you work',
-                                'The path of the page that says how you choose and check what you publish.',
-                                { ...path, placeholder: '/how-we-work' },
-                            )}
-                        </div>
-                    </SectionCard>
-                </form>
+                    </form>
+                </Columns>
             </Page>
         </>
     );
@@ -480,6 +559,232 @@ const firstOf = (errors: Record<string, string>, name: string) =>
     Object.entries(errors).find(
         ([key]) => key === name || key.startsWith(`${name}.`),
     )?.[1];
+
+const jump =
+    'rounded-sm underline decoration-muted-foreground/60 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
+/** What nobody filled in, each with the way to its field. */
+function Missing({
+    missing,
+}: {
+    missing: (readonly [id: string, label: string, ...unknown[]])[];
+}) {
+    return (
+        <SectionCard
+            title="Still empty"
+            description={
+                missing.length > 0
+                    ? 'Fill in what applies to you.'
+                    : 'Nothing: search engines get all of it.'
+            }
+        >
+            {missing.length > 0 && (
+                <ul role="list" className="space-y-2 text-sm/5">
+                    {missing.map(([id, label]) => (
+                        <li key={id} className="flex items-center gap-2">
+                            <CircleDashed
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <button
+                                type="button"
+                                className={jump}
+                                onClick={() =>
+                                    document.getElementById(id)?.focus()
+                                }
+                            >
+                                {label}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SectionCard>
+    );
+}
+
+/** One row for each day, from Monday to Sunday. */
+function WeekRows({
+    week,
+    errorOf,
+    onChange,
+}: {
+    week: Week;
+    errorOf: (
+        day: string,
+        at: number,
+        field: keyof Interval | 'days',
+    ) => string | undefined;
+    onChange: (week: Week) => void;
+}) {
+    return (
+        <ul role="list" className="divide-y">
+            {days.map((day) => {
+                const name = day[0].toUpperCase() + day.slice(1);
+                const own = week[day];
+                const set = (intervals: Interval[]) =>
+                    onChange({ ...week, [day]: intervals });
+
+                return (
+                    <li key={day} className="py-3">
+                        <div
+                            role="group"
+                            aria-label={name}
+                            aria-describedby={
+                                own
+                                    .flatMap((_, at) =>
+                                        errorOf(day, at, 'days')
+                                            ? `hours-${day}-${at}-days-error`
+                                            : [],
+                                    )
+                                    .join(' ') || undefined
+                            }
+                            className="grid gap-x-4 gap-y-2 text-sm/5 sm:grid-cols-[6rem_minmax(0,1fr)]"
+                        >
+                            <span className="font-medium sm:py-2">{name}</span>
+                            <div className="space-y-2">
+                                {own.map((interval, at) => {
+                                    const time = (
+                                        field: keyof Interval,
+                                        label: string,
+                                    ) => (
+                                        <Input
+                                            id={`hours-${day}-${at}-${field}`}
+                                            type="time"
+                                            aria-label={`${name}, ${at > 0 ? 'after the break, ' : ''}${label}`}
+                                            aria-invalid={
+                                                errorOf(day, at, field)
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            aria-describedby={
+                                                errorOf(day, at, field) &&
+                                                `hours-${day}-${at}-${field}-error`
+                                            }
+                                            className="w-30"
+                                            value={interval[field]}
+                                            onChange={({ target }) =>
+                                                set(
+                                                    own.map((other, index) =>
+                                                        index === at
+                                                            ? {
+                                                                  ...other,
+                                                                  [field]:
+                                                                      target.value,
+                                                              }
+                                                            : other,
+                                                    ),
+                                                )
+                                            }
+                                        />
+                                    );
+
+                                    return (
+                                        // An interval has nothing that names it, and all of what it shows is in the props.
+                                        <div key={at}>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {time('opens', 'opens')}
+                                                <span className="text-muted-foreground">
+                                                    to
+                                                </span>
+                                                {time('closes', 'closes')}
+                                                {at > 0 && (
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="ghost"
+                                                        onClick={() => {
+                                                            flushSync(() =>
+                                                                set(
+                                                                    own.filter(
+                                                                        (
+                                                                            _,
+                                                                            index,
+                                                                        ) =>
+                                                                            index !==
+                                                                            at,
+                                                                    ),
+                                                                ),
+                                                            );
+                                                            document
+                                                                .getElementById(
+                                                                    `hours-${day}-${at - 1}-closes`,
+                                                                )
+                                                                ?.focus();
+                                                        }}
+                                                    >
+                                                        <X aria-hidden="true" />
+                                                        <span className="sr-only">
+                                                            Remove the hours
+                                                            after the break of{' '}
+                                                            {name}
+                                                        </span>
+                                                    </Button>
+                                                )}
+                                                {at === own.length - 1 &&
+                                                    (!isClosed(interval) ? (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            onClick={() => {
+                                                                flushSync(() =>
+                                                                    set([
+                                                                        ...own,
+                                                                        closed,
+                                                                    ]),
+                                                                );
+                                                                document
+                                                                    .getElementById(
+                                                                        `hours-${day}-${at + 1}-opens`,
+                                                                    )
+                                                                    ?.focus();
+                                                            }}
+                                                        >
+                                                            <Plus aria-hidden="true" />
+                                                            Add a break
+                                                            <span className="sr-only">
+                                                                {' '}
+                                                                on {name}
+                                                            </span>
+                                                        </Button>
+                                                    ) : (
+                                                        at === 0 && (
+                                                            <span className="px-3 text-muted-foreground">
+                                                                Closed
+                                                            </span>
+                                                        )
+                                                    ))}
+                                            </div>
+                                            {(
+                                                [
+                                                    'days',
+                                                    'opens',
+                                                    'closes',
+                                                ] as const
+                                            ).map((field) => (
+                                                <InputError
+                                                    key={field}
+                                                    id={`hours-${day}-${at}-${field}-error`}
+                                                    message={errorOf(
+                                                        day,
+                                                        at,
+                                                        field,
+                                                    )}
+                                                    className="mt-1"
+                                                />
+                                            ))}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
 
 function Pair({ children }: { children: ReactNode }) {
     return (

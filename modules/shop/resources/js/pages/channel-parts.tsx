@@ -1,10 +1,13 @@
-import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { Bot, Check, ChevronRight } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Segments, SegmentButton } from '@/components/builder/segments';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FieldRow } from '@/components/field-row';
-import { RelativeTime } from '@/components/relative-time';
+import { AnimatedItem, AnimatedList, Leave } from '@/components/motion';
+import { Change, keepFocus, ProposalBand } from '@/components/proposal-band';
+import { Refusal } from '@/components/refusal';
 import { StatusBadge } from '@/components/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -14,6 +17,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Violations } from '@/components/violations';
+import { dateOf } from '@/pages/modules/shop/amounts';
+import { textLink } from '@/pages/modules/shop/product-parts';
 
 type Choice = 'in' | 'out' | 'category';
 
@@ -61,55 +66,79 @@ const actions: Record<Choice, string> = {
     category: 'Follow its category',
 };
 
-/** The two or three buttons that choose, each with a dialog that asks why. */
-export function ChoiceButtons({
+/** In or out, and for a product as its category. Another choice opens a dialog that asks why. */
+export function ChoiceSegments({
     channel,
     of,
     name,
     choice,
+    mayChange,
+    label = name,
 }: {
     channel: { name: string; title: string };
     /** What is sent: the slug of a category or the id of a product. */
     of: { category: string } | { product: number };
     name: string;
     choice: Choice | null;
+    mayChange: boolean;
+    /** What the row is about. */
+    label?: string;
 }) {
+    // The last one that was asked for stays while the dialog closes.
+    const [{ asked, isOpen }, setAsk] = useState<{
+        asked: Choice;
+        isOpen: boolean;
+    }>({ asked: 'in', isOpen: false });
     const offered: Choice[] =
         'product' in of ? ['in', 'out', 'category'] : ['in', 'out'];
+    // A product that nobody chose for follows its category, and such a category is neither.
+    const held = choice ?? ('product' in of ? 'category' : null);
 
-    return offered
-        .filter(
-            (one) => one !== choice && !(choice === null && one === 'category'),
-        )
-        .map((one) => (
+    if (!mayChange) {
+        return held === null ? 'Not chosen' : words[held];
+    }
+
+    return (
+        <>
+            <div className="flex w-fit [&_button]:flex-none">
+                <Segments label={`${label}: in or out`}>
+                    {offered.map((one) => (
+                        <SegmentButton
+                            key={one}
+                            active={one === held}
+                            onClick={() =>
+                                one !== held &&
+                                setAsk({ asked: one, isOpen: true })
+                            }
+                        >
+                            <span className="flex items-center gap-1.5 px-3 whitespace-nowrap">
+                                {one === held && <Check aria-hidden="true" />}
+                                {words[one]}
+                            </span>
+                        </SegmentButton>
+                    ))}
+                </Segments>
+            </div>
             <ConfirmDialog
-                key={one}
-                trigger={
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`${actions[one]}: ${name}`}
-                    >
-                        {actions[one]}
-                    </Button>
-                }
+                open={isOpen}
+                onOpenChange={(isOpen) => setAsk({ asked, isOpen })}
                 title={
-                    one === 'category'
+                    asked === 'category'
                         ? `Let ${name} follow its category?`
-                        : one === 'in'
+                        : asked === 'in'
                           ? `Put ${name} in ${channel.title}?`
                           : `Take ${name} out of ${channel.title}?`
                 }
                 description={
-                    one === 'in'
+                    asked === 'in'
                         ? 'A channel refuses some kinds of goods, and one refused product can put the whole account at risk. Read its policy first: Narvi does not know whether these goods are allowed.'
-                        : one === 'out'
+                        : asked === 'out'
                           ? 'It leaves the file at once, also when little is left in it, and the channel stops showing it when it reads the file the next time. For something that is only sold out, set the stock to 0 instead.'
                           : 'It is in the channel when its category is.'
                 }
-                confirmLabel={actions[one]}
+                confirmLabel={actions[asked]}
                 tone="default"
-                data={{ ...of, choice: one }}
+                data={{ ...of, choice: asked }}
                 form={{
                     action: `${channelsAddress}/${channel.name}/choices`,
                     method: 'post',
@@ -157,162 +186,269 @@ export function ChoiceButtons({
                     </>
                 )}
             </ConfirmDialog>
-        ));
-}
-
-export function ChoiceBadge({ choice }: { choice: Choice | null }) {
-    return (
-        <StatusBadge tone={choice === 'in' ? 'positive' : 'neutral'}>
-            {choice === null ? 'Out, not chosen yet' : words[choice]}
-        </StatusBadge>
+        </>
     );
 }
 
-const Why = ({ reason, policy }: Decided) => (
-    <>
-        {reason}{' '}
-        {policy && (
+const Policy = ({ policy }: { policy: string | null }) =>
+    policy && (
+        <>
+            {' '}
             <a
                 href={policy}
                 target="_blank"
                 rel="noreferrer"
-                className="underline underline-offset-4"
+                className={textLink}
             >
                 Policy
             </a>
-        )}
-    </>
-);
+        </>
+    );
 
-/** What an agent asks for, with the two answers for an administrator. */
-export function Waiting({
-    waiting,
-    name,
-    title,
-    mayChange,
+const whoOf = ({ by_agent, by, at }: Decided) =>
+    `${
+        by_agent
+            ? `Asked by an AI agent, confirmed by ${by ?? 'somebody'}`
+            : (by ?? 'Nobody who is still here')
+    }, ${dateOf(at)}`;
+
+/** The reason of the choice, who made it, and the ones before. */
+export function Why({
+    chosen: { history, waiting },
+    unchosen,
 }: {
+    chosen: Chosen;
+    /** Why it is as it is when nobody chose. */
+    unchosen: string;
+}) {
+    const [last, ...before] = history;
+
+    return (
+        <div className="space-y-1 wrap-anywhere">
+            {last ? (
+                <div>
+                    <p>
+                        {last.reason}
+                        <Policy {...last} />
+                    </p>
+                    <p className="text-xs/4 text-muted-foreground">
+                        {whoOf(last)}
+                    </p>
+                </div>
+            ) : (
+                <p className="text-muted-foreground">{unchosen}</p>
+            )}
+            {waiting && (
+                <StatusBadge state="waits">
+                    An AI agent asks for {words[waiting.choice]}
+                </StatusBadge>
+            )}
+            {before.length > 0 && (
+                <Collapsible>
+                    <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-sm text-xs/4 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:min-h-10">
+                        <ChevronRight
+                            aria-hidden="true"
+                            className="size-3.5 transition-transform group-data-[state=open]:rotate-90"
+                        />
+                        History
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <ul className="mt-1 space-y-2 border-l pl-3">
+                            {before.map((entry) => (
+                                <li key={entry.id}>
+                                    <p>
+                                        <strong className="font-medium">
+                                            {words[entry.choice]}:
+                                        </strong>{' '}
+                                        {entry.reason}
+                                        <Policy {...entry} />
+                                    </p>
+                                    <p className="text-xs/4 text-muted-foreground">
+                                        {whoOf(entry)}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    </CollapsibleContent>
+                </Collapsible>
+            )}
+        </div>
+    );
+}
+
+export type AskedChoice = {
     waiting: Decided;
+    /** What is chosen now. */
+    now: Choice | null;
+    /** Of the category or the product. */
     name: string;
     /** Of the channel. */
     title: string;
+};
+
+/** What an agent wants in or out, with the two answers for an administrator. */
+export function AskedChoices({
+    choices,
+    total = choices.length,
+    mayChange,
+}: {
+    choices: AskedChoice[];
+    /** When these are only the first ones. */
+    total?: number;
     mayChange: boolean;
 }) {
-    const answer = (
-        label: string,
-        question: string,
-        description: ReactNode,
-        method: 'post' | 'delete',
-    ) => (
-        <ConfirmDialog
-            trigger={
-                <Button
-                    size="sm"
-                    variant={method === 'post' ? 'default' : 'outline'}
-                    aria-label={`${label}: ${name} in ${title}`}
-                >
-                    {label}
-                </Button>
-            }
-            title={question}
-            description={description}
-            confirmLabel={label}
-            tone="default"
-            form={{ action: `/admin/shop/choices/${waiting.id}`, method }}
+    const band = useRef<HTMLDivElement>(null);
+    const [sending, setSending] = useState(false);
+    const [refused, setRefused] = useState<{
+        title: string;
+        errors: Record<string, string>;
+    } | null>(null);
+    const [first] = choices;
+
+    const answer = (choice: AskedChoice, method: 'post' | 'delete') =>
+        router.visit(`/admin/shop/choices/${choice.waiting.id}`, {
+            method,
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setSending(true),
+            onFinish: () => setSending(false),
+            onSuccess: () => {
+                setRefused(null);
+                keepFocus(band);
+            },
+            onError: (errors) =>
+                setRefused({
+                    title: `The answer for ${choice.name} was not saved`,
+                    errors,
+                }),
+        });
+    const change = ({ now, waiting }: AskedChoice) => (
+        <Change
+            from={now === null ? words.out : words[now]}
+            to={words[waiting.choice]}
         />
     );
-
-    return (
-        <Alert>
-            <AlertTitle>
-                An AI agent asks for “{words[waiting.choice]}” for {name}
-            </AlertTitle>
-            <AlertDescription>
-                <p className="wrap-anywhere">
-                    <Why {...waiting} />
-                </p>
-                <p>
-                    Nothing changes until an administrator confirms it. Read the
-                    policy yourself: an agent can be wrong about it.
-                </p>
-                {mayChange && (
-                    <div className="mt-1 flex gap-2">
-                        {answer(
-                            'Confirm',
-                            `${actions[waiting.choice]} ${name}?`,
-                            `What is taken out leaves the file for ${title} at once, and what is put in comes with the next one.`,
-                            'post',
-                        )}
-                        {answer(
-                            'Refuse',
-                            'Refuse what the agent asks for?',
-                            'Nothing changes.',
-                            'delete',
-                        )}
-                    </div>
-                )}
-            </AlertDescription>
-        </Alert>
-    );
-}
-
-export function ChoiceHistory({ entries }: { entries: Decided[] }) {
-    if (entries.length === 0) {
-        return null;
-    }
-
-    return (
-        <Collapsible>
-            <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="group -ml-3">
-                    <ChevronDown
-                        aria-hidden="true"
-                        className="group-data-[state=open]:rotate-180"
-                    />
-                    History
-                </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-                <ul className="mt-2 divide-y rounded-lg border">
-                    {entries.map((entry) => (
-                        <li key={entry.id} className="px-4 py-2 text-sm/6">
-                            <p className="font-medium">{words[entry.choice]}</p>
-                            <p className="wrap-anywhere">
-                                <Why {...entry} />
-                            </p>
-                            <p className="text-muted-foreground">
-                                {entry.by_agent
-                                    ? `Asked by an AI agent, confirmed by ${entry.by ?? 'somebody'}`
-                                    : (entry.by ?? 'Nobody who is still here')}
-                                , <RelativeTime date={entry.at} />
-                            </p>
-                        </li>
-                    ))}
-                </ul>
-            </CollapsibleContent>
-        </Collapsible>
-    );
-}
-
-export function Problems({ problems }: { problems: Problem[] }) {
-    return (
-        <ul className="space-y-2 text-sm/6">
-            {problems.map((problem, index) => (
-                <li
-                    key={`${index}-${problem.message}`}
-                    className="flex items-start gap-3"
+    const buttons = (choice: AskedChoice) =>
+        mayChange && (
+            <>
+                <Button
+                    variant="outline"
+                    disabled={sending}
+                    aria-label={`Refuse: ${choice.name} in ${choice.title}`}
+                    onClick={() => answer(choice, 'delete')}
                 >
-                    <StatusBadge
-                        tone={
-                            problem.severity === 'error' ? 'danger' : 'warning'
-                        }
-                    >
-                        {problem.severity === 'error' ? 'Error' : 'Warning'}
-                    </StatusBadge>
-                    <span className="min-w-0 wrap-anywhere">
-                        {problem.message}
-                    </span>
-                </li>
-            ))}
-        </ul>
+                    Refuse
+                </Button>
+                <Button
+                    variant="secondary"
+                    disabled={sending}
+                    aria-label={`Confirm: ${choice.name} in ${choice.title}`}
+                    onClick={() => answer(choice, 'post')}
+                >
+                    Confirm
+                </Button>
+            </>
+        );
+    const why = ({ waiting }: AskedChoice) => (
+        <>
+            “{waiting.reason}” Read the{' '}
+            {waiting.policy ? (
+                <a
+                    href={waiting.policy}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${textLink} text-foreground`}
+                >
+                    policy
+                </a>
+            ) : (
+                'policy'
+            )}{' '}
+            yourself: an agent can be wrong about it.
+        </>
+    );
+    const note = `Nothing changes until ${mayChange ? 'you confirm' : 'an administrator confirms'} it.`;
+
+    return (
+        <Leave>
+            {choices.length > 0 && (
+                <div
+                    ref={band}
+                    tabIndex={-1}
+                    className="space-y-4 outline-none"
+                >
+                    {total === 1 ? (
+                        <ProposalBand
+                            title={`An AI agent asks to ${asks(first)}`}
+                            media={<Agent />}
+                            change={change(first)}
+                            actions={buttons(first)}
+                        >
+                            {why(first)} {note}
+                        </ProposalBand>
+                    ) : (
+                        <ProposalBand
+                            title={`An AI agent asks for ${total} changes`}
+                            media={<Agent />}
+                            list={
+                                <AnimatedList className="divide-y border-t">
+                                    {choices.map((choice) => (
+                                        <AnimatedItem
+                                            key={choice.waiting.id}
+                                            className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 last:pb-0"
+                                        >
+                                            <div className="min-w-0 flex-1 basis-80 text-sm/6 wrap-anywhere max-sm:basis-full">
+                                                <p className="font-medium first-letter:uppercase">
+                                                    {asks(choice)}
+                                                </p>
+                                                <p className="text-muted-foreground">
+                                                    {why(choice)}
+                                                </p>
+                                            </div>
+                                            {change(choice)}
+                                            {mayChange && (
+                                                <div className="flex gap-2">
+                                                    {buttons(choice)}
+                                                </div>
+                                            )}
+                                        </AnimatedItem>
+                                    ))}
+                                </AnimatedList>
+                            }
+                        >
+                            {note}
+                            {total > choices.length &&
+                                ' The others come up as you answer these.'}
+                        </ProposalBand>
+                    )}
+                    {refused && <Refusal {...refused} />}
+                </div>
+            )}
+        </Leave>
     );
 }
+
+const asks = ({ waiting: { choice }, name, title }: AskedChoice) =>
+    choice === 'in'
+        ? `put ${name} in ${title}`
+        : choice === 'out'
+          ? `take ${name} out of ${title}`
+          : `let ${name} follow its category in ${title}`;
+
+const Agent = () => (
+    <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+        <Bot aria-hidden="true" className="size-6" />
+    </span>
+);
+
+export const problemsBadge = (problems: Problem[]) => {
+    const errors = problems.filter(({ severity }) => severity === 'error');
+    const count = errors.length || problems.length;
+    const word = errors.length > 0 ? 'error' : 'warning';
+
+    return (
+        <StatusBadge state={errors.length > 0 ? 'error' : 'improve'}>
+            {count} {count === 1 ? word : `${word}s`}
+        </StatusBadge>
+    );
+};

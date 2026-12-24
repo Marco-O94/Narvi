@@ -138,7 +138,7 @@ test('a group is there only when it has something', () => {
         integration({ name: 'demo/ads', group: 'Advertising' }),
     );
     expect(
-        [...container.querySelectorAll('section[aria-label] > h2')].map(
+        [...container.querySelectorAll('thead th:first-child')].map(
             (heading) => heading.textContent,
         ),
     ).toEqual(['Statistics', 'Advertising']);
@@ -169,7 +169,7 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
             ],
         }),
     );
-    expect(container.textContent).toContain('Property: A-2, now A-1');
+    expect(container.textContent).toContain('PropertyNow: A-1It would be: A-2');
     expect(sent).not.toHaveBeenCalled();
 
     press('Connect Demo');
@@ -183,7 +183,9 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
         ),
     ).toEqual([false, true]);
     expect(sheet.textContent).toContain('was for another “Property”');
-    expect(sheet.textContent).toContain('Addresses go to Demo. I confirm it.');
+    expect(sheet.textContent).toContain('Filled in by the agentProperty');
+    expect(sheet.textContent).toContain('Addresses go to Demo.');
+    expect(sheet.textContent).toContain('I confirm it');
 
     sheet.querySelectorAll<HTMLInputElement>(
         'input[type="password"]',
@@ -211,7 +213,7 @@ test('the address for the messages of a service is there before it is connected'
     expect(sheet.textContent).toContain('Add it at Demo.');
 });
 
-test('the focus stays in the card when the button that was pressed goes away', async () => {
+test('the focus stays on the service when the button that was pressed goes away', async () => {
     const connected = integration({
         connected_at: '2026-12-24T10:00:00+00:00',
         proposal: { property: 'A-2' },
@@ -225,6 +227,10 @@ test('the focus stays in the card when the button that was pressed goes away', a
         ],
         ['Disconnect Demo', integration()],
     ] as const) {
+        if (label === 'Disconnect Demo') {
+            press('Settings of Demo');
+        }
+
         act(() =>
             document
                 .querySelector<HTMLElement>(`button[aria-label="${label}"]`)!
@@ -232,8 +238,9 @@ test('the focus stays in the card when the button that was pressed goes away', a
         );
         press(label);
         await act(async () => {
-            document
-                .querySelector<HTMLFormElement>('[role="dialog"] form')!
+            [...document.querySelectorAll('[role="dialog"]')]
+                .at(-1)!
+                .querySelector('form')!
                 .requestSubmit();
             root.render(<Integrations integrations={[after]} />);
             await new Promise((done) => setTimeout(done, 50));
@@ -263,7 +270,11 @@ test('the state is that of the last answer', () => {
 
     show({ ...connected, worked_at: '2026-12-24T12:00:00+00:00' });
     expect(container.textContent).not.toContain('Not working');
-    expect(container.textContent).toContain('Demo refused the key.');
+    expect(container.textContent).toContain('Works');
+    press('Settings of Demo');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        'Demo refused the key.',
+    );
 
     act(() =>
         document

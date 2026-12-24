@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Narvi\Core\Modules\Purpose;
 use Narvi\Measurement\Tools\GivesResults;
 use Narvi\Measurement\Tools\Tool;
+use stdClass;
 use Throwable;
 
 /**
@@ -176,6 +177,28 @@ final class Results
         return $this->isRead($source['tool'], $day->subDays(self::AROUND), self::AROUND) && $this->isRead($source['tool'], $day->addDay(), self::AROUND)
             ? self::compare($this->sum($source['tool'], $places, $day->subDays(self::AROUND), self::AROUND), $this->sum($source['tool'], $places, $day->addDay(), self::AROUND))
             : null;
+    }
+
+    /**
+     * The page views of each day with numbers, of the days of the source and of as many before when it is compared with them.
+     *
+     * @param  Source  $source
+     * @return list<array{day: string, count: int}> the oldest first
+     */
+    public function daily(array $source): array
+    {
+        $from = CarbonImmutable::parse($source['from'])->subDays($source['compared'] ? self::DAYS : 0);
+
+        return array_values(Count::query()
+            ->where(['tool' => $source['tool'], 'event' => 'page_view'])
+            ->whereBetween('day', [$from->toDateString(), $source['to']])
+            ->groupBy('day')
+            ->orderBy('day')
+            ->selectRaw('day, sum(count) as total')
+            ->toBase()
+            ->get()
+            ->map(fn (stdClass $row): array => ['day' => (string) $row->day, 'count' => (int) $row->total])
+            ->all());
     }
 
     /**

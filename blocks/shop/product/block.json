@@ -75,6 +75,10 @@
                         }
                     }
                 },
+                "picturesLabel": {
+                    "type": "string",
+                    "description": "The name of the pictures to choose from."
+                },
                 "image": {
                     "type": "string",
                     "format": "image",
@@ -135,7 +139,13 @@
                 },
                 "beforeLabel": {
                     "type": "string",
-                    "description": "What a screen reader says ahead of it."
+                    "role": "text",
+                    "description": "The same in words, for a screen reader and in Markdown."
+                },
+                "reduced": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "The word for a price that is reduced, only with the earlier one."
                 },
                 "notes": {
                     "type": "array",
@@ -150,6 +160,56 @@
                     "type": "string",
                     "role": "text",
                     "description": "Whether it is in stock."
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "in_stock",
+                        "out_of_stock",
+                        "preorder",
+                        "backorder"
+                    ],
+                    "description": "The same as a key, for its sign."
+                },
+                "later": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "With \"card\", from when it can be had."
+                },
+                "colors": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "description": "With \"card\", a picture of each colour to choose from.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "src",
+                            "alt",
+                            "isSoldOut"
+                        ],
+                        "properties": {
+                            "src": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "alt": {
+                                "type": "string"
+                            },
+                            "isSoldOut": {
+                                "type": "boolean"
+                            }
+                        }
+                    }
+                },
+                "more": {
+                    "type": "string",
+                    "description": "How many colours are not among them, such as \"+3\"."
+                },
+                "choices": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "With \"card\", what else there is to choose, such as the sizes."
                 },
                 "options": {
                     "type": "array",
@@ -189,6 +249,10 @@
                                         },
                                         "isChosen": {
                                             "type": "boolean"
+                                        },
+                                        "image": {
+                                            "type": "string",
+                                            "format": "image"
                                         }
                                     }
                                 }
@@ -201,60 +265,35 @@
                     "role": "text",
                     "description": "The description, as plain text with line breaks."
                 },
-                "variantsTitle": {
-                    "type": "string",
-                    "role": "text",
-                    "description": "The words above the variants."
-                },
-                "variants": {
-                    "type": "array",
-                    "role": "list",
-                    "maxItems": 200,
-                    "description": "All of them, when there is more than one.",
-                    "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                            "title",
-                            "href",
-                            "price",
-                            "availability",
-                            "codes"
-                        ],
-                        "properties": {
-                            "title": {
-                                "type": "string",
-                                "role": "label"
-                            },
-                            "href": {
-                                "type": "string",
-                                "role": "link"
-                            },
-                            "price": {
-                                "type": "string",
-                                "role": "text"
-                            },
-                            "availability": {
-                                "type": "string",
-                                "role": "text"
-                            },
-                            "codes": {
-                                "type": "string",
-                                "role": "text"
-                            }
+                "warnings": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "title",
+                        "text"
+                    ],
+                    "properties": {
+                        "title": {
+                            "type": "string",
+                            "role": "text"
+                        },
+                        "text": {
+                            "type": "string",
+                            "role": "text"
                         }
-                    }
+                    },
+                    "description": "What to know to use it safely."
                 },
                 "factsTitle": {
                     "type": "string",
                     "role": "text",
-                    "description": "The words above the details."
+                    "description": "The words above them."
                 },
                 "facts": {
                     "type": "array",
                     "role": "list",
                     "maxItems": 24,
-                    "description": "The brand, the codes, the material and what else is known.",
+                    "description": "What it is: the options, the material, the brand and what else is known.",
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -270,6 +309,130 @@
                             "text": {
                                 "type": "string",
                                 "role": "text"
+                            }
+                        }
+                    }
+                },
+                "makerTitle": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "The words above who made it and the codes."
+                },
+                "maker": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 6,
+                    "description": "Who made it, and its codes.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "text"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "text": {
+                                "type": "string",
+                                "role": "text"
+                            }
+                        }
+                    }
+                },
+                "variantsTitle": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "The words above the variants."
+                },
+                "columns": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "variant",
+                        "price",
+                        "availability",
+                        "code",
+                        "gtin"
+                    ],
+                    "properties": {
+                        "variant": {
+                            "type": "string"
+                        },
+                        "price": {
+                            "type": "string"
+                        },
+                        "availability": {
+                            "type": "string"
+                        },
+                        "code": {
+                            "type": "string"
+                        },
+                        "gtin": {
+                            "type": "string"
+                        }
+                    },
+                    "description": "The names of the columns of the variants."
+                },
+                "variants": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 200,
+                    "description": "All of them, when there is more than one.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "title",
+                            "href",
+                            "price",
+                            "availability",
+                            "state",
+                            "code",
+                            "isChosen"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "image": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "price": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "availability": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "state": {
+                                "type": "string",
+                                "enum": [
+                                    "in_stock",
+                                    "out_of_stock",
+                                    "preorder",
+                                    "backorder"
+                                ]
+                            },
+                            "code": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "gtin": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "isChosen": {
+                                "type": "boolean"
                             }
                         }
                     }

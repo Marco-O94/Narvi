@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
     processing: false,
     flash: {} as { revision?: number },
     props: {} as object,
+    errors: {} as Record<string, string>,
 }));
 
 vi.mock('@inertiajs/react', () => ({
@@ -45,7 +46,7 @@ vi.mock('@inertiajs/react', () => ({
 
         return {
             data,
-            errors: {},
+            errors: state.errors,
             clearErrors: () => {},
             processing: state.processing,
             setData: (name: string, value: unknown) =>
@@ -55,10 +56,23 @@ vi.mock('@inertiajs/react', () => ({
             },
             submit: (
                 to: string,
-                { onSuccess }: { onSuccess: (page: object) => void },
+                {
+                    onSuccess,
+                    onError,
+                }: {
+                    onSuccess: (page: object) => void;
+                    onError: (errors: object) => void;
+                },
             ) => {
                 visited(to);
                 sent(transform(data));
+
+                if (Object.keys(state.errors).length > 0) {
+                    onError(state.errors);
+
+                    return;
+                }
+
                 onSuccess({ flash: state.flash, props: state.props });
             },
         };
@@ -86,6 +100,7 @@ afterEach(() => {
     visited.mockClear();
     state.flash = {};
     state.props = {};
+    state.errors = {};
 });
 
 /** The page is in Italian, with a version in English. */
@@ -141,6 +156,10 @@ function open(published: boolean, isNew = false, languages = ['it']) {
     return {
         container,
         button,
+        group: (title: string) =>
+            [...container.querySelectorAll('h3 > button')].find((button) =>
+                button.textContent?.startsWith(title),
+            ) as HTMLButtonElement,
         offer: () => container.textContent?.includes('Redirect /about'),
         write: (id: string, text: string) => {
             const input = container.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -273,11 +292,15 @@ test('a new page is saved and published at once', () => {
 });
 
 test('the preview shows the title that the public site gives to search engines and to a shared link', () => {
-    const { container, write } = open(false);
+    const { container, button, group, write } = open(false);
+    act(() => group('Search and sharing').click());
     const titles = () =>
-        [...container.querySelectorAll('figure')].map(
-            (figure) => figure.querySelector('p.font-medium')?.textContent,
-        );
+        ['In search', 'When shared'].map((name) => {
+            act(() => button(name).click());
+
+            return container.querySelector('[role=group] ~ * p.font-medium')
+                ?.textContent;
+        });
 
     expect(titles()).toEqual(['About · Oak', 'About']);
     expect(container.textContent).toContain('oak.example/about');
@@ -285,7 +308,7 @@ test('the preview shows the title that the public site gives to search engines a
 
     write('seo-title', 'Who makes our tables');
     expect(titles()).toEqual(['Who makes our tables', 'Who makes our tables']);
-    expect(container.textContent).toContain('this one has 20.');
+    expect(container.textContent).toContain('20 characters of about 60');
 });
 
 test('a site with one language says nothing of it, and one with more shows the versions of the page', () => {
@@ -300,7 +323,7 @@ test('a site with one language says nothing of it, and one with more shows the v
         'en',
         'de',
     ]);
-    expect(container.textContent).toContain('English, draft');
+    expect(container.textContent).toContain('EnglishDraft');
     act(() => button('Translate into German').click());
     expect(went).toHaveBeenCalledWith(
         'translate 1',
@@ -309,7 +332,24 @@ test('a site with one language says nothing of it, and one with more shows the v
 
     // The version may have moved since: only a change of the group is sent.
     expect(save()).toMatchObject({ language: 'it', translation_of: undefined });
+    act(() => button('Change the language, or tie another page').click());
     write('translation-of', '');
     expect(button('Translate into German').ariaDisabled).toBe('true');
     expect(save()).toMatchObject({ language: 'it', translation_of: '' });
+});
+
+test('a group with something to fix opens when the save is refused, and stays as whoever closes it wants', () => {
+    const { container, group, save } = open(false);
+    const field = () => container.querySelector('#description');
+    expect(field()).toBeNull();
+
+    state.errors = { description: 'It is too long.' };
+    save();
+    expect(field()).not.toBeNull();
+    expect(container.querySelector('#layout')).toBeNull();
+    expect(container.textContent).toContain('It is too long.');
+
+    act(() => group('Search and sharing').click());
+    expect(field()).toBeNull();
+    expect(group('Search and sharing').textContent).toContain('has problems');
 });

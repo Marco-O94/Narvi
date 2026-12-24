@@ -140,6 +140,11 @@ test('the question comes first in the page, names the tools and takes no focus',
     expect(document.querySelector('[role="status"]')?.textContent).toBe(
         'Your choice is saved.',
     );
+    // Also seen, beside the button that opens the question again, and heard once.
+    expect(button('Privacy choices')?.parentElement?.textContent).toBe(
+        'Privacy choicesYour choice is saved.',
+    );
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(sent).not.toHaveBeenCalled();
 });
 

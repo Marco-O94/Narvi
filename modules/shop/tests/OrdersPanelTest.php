@@ -102,6 +102,7 @@ class OrdersPanelTest extends SellingTestCase
         $this->assertSame([1002], $numbers('?state=sent'));
         $this->assertSame([1002, 1001], $numbers('?state=all'));
         $this->assertSame([], $numbers('?state=problem'));
+        $this->assertSame(['send' => 1, 'sent' => 1, 'problem' => 0, 'all' => 2, 'test' => 0], $this->get('/admin/shop/orders')->viewData('page')['props']['counts']);
         $this->assertSame([1002], $numbers('?search=1002'));
         $this->assertSame([1002], $numbers('?search=OTHER@example.com'));
         $this->assertSame([], $numbers('?search=other@example'));
@@ -127,7 +128,7 @@ class OrdersPanelTest extends SellingTestCase
         // A double click.
         $this->postJson($url, $data)->assertInvalid(['refund' => 'another refund']);
         // The browser says no amount: the pieces do, and never more than there are.
-        $this->postJson($url, [...$data, 'seen' => 1, 'pieces' => [['line' => $line, 'quantity' => 3, 'restock' => false]]])->assertInvalid(['refund' => 'more than what is left']);
+        $this->postJson($url, [...$data, 'seen' => 1, 'pieces' => [['line' => $line, 'quantity' => 3, 'restock' => false]]])->assertInvalid(['refund' => 'more than what is left of this order, or nothing. What is left: 205.00 EUR, 5.00 EUR of the delivery, 2 × Wool coat (COAT-M).']);
         $this->postJson($url, [...$data, 'seen' => 1, 'pieces' => [], 'shipping' => 501])->assertInvalid('refund');
         $this->postJson($url, [...$data, 'seen' => 1, 'pieces' => [], 'shipping' => 0, 'free' => 20501])->assertInvalid('refund');
         $this->postJson($url, [...$data, 'seen' => 1, 'pieces' => [], 'shipping' => -1, 'free' => 1.5])->assertInvalid(['shipping', 'free']);

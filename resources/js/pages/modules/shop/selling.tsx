@@ -1,7 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { FieldRow } from '@/components/field-row';
-import { Page, PageHeader } from '@/components/page';
+import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
@@ -89,8 +89,8 @@ const steps: Record<string, { text: string; href?: string; link?: string }> = {
 
 /** What a shop can sell without. */
 const advised: Record<string, string> = {
-    guarantee: 'Name a page about the legal guarantee, below.',
-    phone: 'Give a phone number of the seller, below.',
+    guarantee: 'Name a page about the legal guarantee.',
+    phone: 'Give a phone number of the seller.',
     withdraw:
         'Put a link to /shop/withdraw in the footer: there everybody can withdraw, also without the address of their order.',
     message:
@@ -211,13 +211,13 @@ export default function Selling({
                 <PageHeader
                     title="Selling"
                     description="Who sells, and by which rules."
+                    sticky
                     actions={
                         <Button form="selling" disabled={form.processing}>
                             Save
                         </Button>
                     }
                 />
-                <NoAdvice />
                 <SaveErrors errors={errors} />
 
                 <SectionCard
@@ -253,122 +253,130 @@ export default function Selling({
                             })}
                         </ul>
                     )}
-                    {advice.length > 0 && (
-                        <div className="text-sm/6">
-                            <p className="font-medium">Do this too</p>
-                            <ul className="list-disc space-y-1 pl-5">
-                                {advice.map((name) => (
-                                    <li key={name}>{advised[name] ?? name}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
                 </SectionCard>
 
                 <form
                     id="selling"
                     noValidate
-                    className="max-w-3xl space-y-6"
                     onSubmit={(event) => {
                         event.preventDefault();
                         save();
                     }}
                 >
-                    <SectionCard
-                        title="Seller"
-                        description="Buyers must be told all of it."
+                    <Columns
+                        aside={
+                            <>
+                                {advice.length > 0 && (
+                                    <SectionCard title="Do this too">
+                                        <ul className="list-disc space-y-1 pl-5 text-sm/6">
+                                            {advice.map((name) => (
+                                                <li key={name}>
+                                                    {advised[name] ?? name}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </SectionCard>
+                                )}
+                                <NoAdvice />
+                            </>
+                        }
                     >
-                        <div className="space-y-5">
-                            {seller(
-                                'name',
-                                'Name',
-                                'As in the company register.',
-                            )}
-                            {seller('address', 'Address', undefined, true)}
-                            {text(
-                                'country',
-                                'Country',
-                                'Its code, such as IT. A shop in the European Union can send to all of it, and any other only to its own country.',
-                            )}
-                            {seller('email', 'Email')}
-                            {seller(
-                                'phone',
-                                'Telephone',
-                                'The law asks for one where buyers can reach you.',
-                            )}
-                            {seller('tax_number', 'VAT number')}
-                            {seller(
-                                'register',
-                                'Company register',
-                                'Its place and the number, when there is one.',
-                            )}
-                            {text(
-                                'orders_email',
-                                'Email for the orders',
-                                'Where you hear of a new order. Empty for that of the seller.',
-                            )}
-                        </div>
-                    </SectionCard>
+                        <SectionCard
+                            title="Seller"
+                            description="Buyers must be told all of it."
+                        >
+                            <div className="space-y-5">
+                                {seller(
+                                    'name',
+                                    'Name',
+                                    'As in the company register.',
+                                )}
+                                {seller('address', 'Address', undefined, true)}
+                                {text(
+                                    'country',
+                                    'Country',
+                                    'Its code, such as IT. A shop in the European Union can send to all of it, and any other only to its own country.',
+                                )}
+                                {seller('email', 'Email')}
+                                {seller(
+                                    'phone',
+                                    'Telephone',
+                                    'The law asks for one where buyers can reach you.',
+                                )}
+                                {seller('tax_number', 'VAT number')}
+                                {seller(
+                                    'register',
+                                    'Company register',
+                                    'Its place and the number, when there is one.',
+                                )}
+                                {text(
+                                    'orders_email',
+                                    'Email for the orders',
+                                    'Where you hear of a new order. Empty for that of the seller.',
+                                )}
+                            </div>
+                        </SectionCard>
 
-                    <SectionCard title="VAT">
-                        <div className="space-y-5">
-                            {choice(
-                                'vat_mode',
-                                'For buyers in other countries of the European Union',
-                                {
-                                    destination:
-                                        'The VAT of the country where it goes',
-                                    home: 'The VAT of the shop, everywhere',
-                                },
-                                'The second one is for a shop below 10,000 EUR a year of such sales, all countries together, that did not choose the One Stop Shop.',
-                            )}
-                            {text(
-                                'vat_note',
-                                'Sentence about the VAT',
-                                'For the mails, such as the one that a small business without VAT must write.',
-                            )}
-                        </div>
-                    </SectionCard>
+                        <SectionCard title="VAT">
+                            <div className="space-y-5">
+                                {choice(
+                                    'vat_mode',
+                                    'For buyers in other countries of the European Union',
+                                    {
+                                        destination:
+                                            'The VAT of the country where it goes',
+                                        home: 'The VAT of the shop, everywhere',
+                                    },
+                                    'The second one is for a shop below 10,000 EUR a year of such sales, all countries together, that did not choose the One Stop Shop.',
+                                )}
+                                {text(
+                                    'vat_note',
+                                    'Sentence about the VAT',
+                                    'For the mails, such as the one that a small business without VAT must write.',
+                                )}
+                            </div>
+                        </SectionCard>
 
-                    <SectionCard
-                        title="Pages"
-                        description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
-                    >
-                        <div className="space-y-5">
-                            {text('terms_page', 'Conditions of sale')}
-                            {text('privacy_page', 'Privacy')}
-                            {text(
-                                'withdrawal_page',
-                                'Right of withdrawal',
-                                'With the form for it.',
-                            )}
-                            {text(
-                                'guarantee_page',
-                                'Legal guarantee',
-                                'You can sell without it here. Since 27 September 2026 the law asks for a notice on it.',
-                            )}
-                        </div>
-                    </SectionCard>
+                        <SectionCard
+                            title="Pages"
+                            description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
+                        >
+                            <div className="space-y-5">
+                                {text('terms_page', 'Conditions of sale')}
+                                {text('privacy_page', 'Privacy')}
+                                {text(
+                                    'withdrawal_page',
+                                    'Right of withdrawal',
+                                    'With the form for it.',
+                                )}
+                                {text(
+                                    'guarantee_page',
+                                    'Legal guarantee',
+                                    'You can sell without it here. Since 27 September 2026 the law asks for a notice on it.',
+                                )}
+                            </div>
+                        </SectionCard>
 
-                    <SectionCard title="Withdrawal and records">
-                        <div className="space-y-5">
-                            {text(
-                                'withdrawal_days',
-                                'Days to withdraw',
-                                'At least 14 in the European Union.',
-                            )}
-                            {choice(
-                                'return_cost',
-                                'Who pays to send an article back',
-                                { customer: 'The buyer', shop: 'The shop' },
-                            )}
-                            {text(
-                                'keep_years',
-                                'Years with the data of the buyer',
-                                'Then an order forgets the name, the addresses and the email, and the amounts stay. Ask whoever keeps your books.',
-                            )}
-                        </div>
-                    </SectionCard>
+                        <SectionCard title="Withdrawal and records">
+                            <div className="space-y-5">
+                                {text(
+                                    'withdrawal_days',
+                                    'Days to withdraw',
+                                    'At least 14 in the European Union.',
+                                )}
+                                {choice(
+                                    'return_cost',
+                                    'Who pays to send an article back',
+                                    { customer: 'The buyer', shop: 'The shop' },
+                                )}
+                                {text(
+                                    'keep_years',
+                                    'Years with the data of the buyer',
+                                    'Then an order forgets the name, the addresses and the email, and the amounts stay. Ask whoever keeps your books.',
+                                )}
+                            </div>
+                        </SectionCard>
+                    </Columns>
                 </form>
             </Page>
         </>

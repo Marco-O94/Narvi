@@ -53,10 +53,10 @@ class PublicArticlesTest extends TestCase
         $before = $this->get('/roses')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
             ->where('blocks.0.data', [
                 'facts' => [
-                    ['label' => 'By', 'text' => 'Anna', 'href' => '/team/anna', 'detail' => 'Gardener'],
-                    ['label' => 'Published', 'day' => 'March 1, 2027', 'date' => '2027-03-01'],
-                    ['label' => 'Updated', 'day' => 'March 5, 2027', 'date' => '2027-03-05'],
-                    ['text' => 'Berta', 'label' => 'Reviewed by', 'day' => 'February 27, 2027', 'date' => '2027-02-27'],
+                    ['kind' => 'author', 'label' => 'By', 'text' => 'Anna', 'href' => '/team/anna', 'detail' => 'Gardener'],
+                    ['kind' => 'published', 'label' => 'Published', 'day' => 'March 1, 2027', 'date' => '2027-03-01'],
+                    ['kind' => 'updated', 'label' => 'Updated', 'day' => 'March 5, 2027', 'date' => '2027-03-05'],
+                    ['text' => 'Berta', 'kind' => 'reviewer', 'label' => 'Reviewed by', 'day' => 'February 27, 2027', 'date' => '2027-02-27'],
                 ],
                 'categories' => [['name' => 'Garden', 'href' => '/articles/category/garden']],
             ])
@@ -96,6 +96,20 @@ class PublicArticlesTest extends TestCase
         $this->assertSame(['https://example.org/anna'], self::node($this->get('/roses'), 'Article')['author']['sameAs']);
     }
 
+    public function test_a_byline_with_one_part_tells_machines_only_that_part(): void
+    {
+        $garden = Category::query()->create(['name' => 'Garden', 'slug' => 'garden']);
+        $page = self::page('/roses', [self::block('byline', ['part' => 'categories'])]);
+        Article::write($page, ['author_id' => self::author('Anna')->id, 'published_on' => '2027-03-01', 'categories' => [$garden->id]], 0);
+
+        $response = $this->get('/roses')->assertDontSee('article:published_time')->assertDontSee('Anna');
+        $this->assertSame([['Garden'], null], [self::node($response, 'Article')['articleSection'], self::node($response, 'Article')['datePublished'] ?? null]);
+
+        $page->update(['blocks' => [self::block('byline', ['part' => 'people'])]]);
+        $response = $this->get('/roses')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.data.categories', []));
+        $this->assertSame(['Anna', '2027-03-01', null], [self::node($response, 'Article')['author']['name'], self::node($response, 'Article')['datePublished'], self::node($response, 'Article')['articleSection'] ?? null]);
+    }
+
     public function test_a_block_with_nothing_to_show_is_left_out_without_an_error(): void
     {
         $page = self::page('/plain', [self::block('byline'), self::block('sources'), self::block('author'), ['id' => 'h', 'type' => 'core/heading', 'version' => 1, 'props' => ['text' => 'Plain', 'level' => 1], 'children' => []]]);
@@ -106,7 +120,7 @@ class PublicArticlesTest extends TestCase
         // Without an author it is an article all the same.
         Article::write($page, [], 0);
         $this->get('/plain')->assertInertia(fn (Assert $inertia) => $inertia->has('blocks', 2)->where('blocks.0.data', [
-            'facts' => [['label' => 'Published', 'day' => 'March 1, 2027', 'date' => '2027-03-01']], 'categories' => [],
+            'facts' => [['kind' => 'published', 'label' => 'Published', 'day' => 'March 1, 2027', 'date' => '2027-03-01']], 'categories' => [],
         ]));
     }
 

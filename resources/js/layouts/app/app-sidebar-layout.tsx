@@ -26,7 +26,7 @@ export default function AppSidebarLayout({
                     key={section}
                     className={cn(
                         'min-w-0',
-                        section !== first && 'animate-in duration-200 fade-in',
+                        section !== first && 'animate-in duration-180 fade-in',
                     )}
                 >
                     {children}

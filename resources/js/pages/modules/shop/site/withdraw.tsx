@@ -2,7 +2,9 @@ import { Form, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { safeUrl } from '@/lib/safe-url';
-import { Field, FieldError, link, Sheet } from './parts';
+import { Field, FieldError, link, main, Sheet, Status } from './parts';
+
+const row = 'grid gap-x-6 py-3 @lg:grid-cols-3';
 
 /** Who and what, then a second page with one button, as the law wants it. */
 export default function Withdraw({
@@ -61,31 +63,29 @@ export default function Withdraw({
 
     if (isDone) {
         return (
-            <Sheet title={words.title}>
-                <p role="status" className="mt-5 text-lg/8">
-                    {words.done}
-                </p>
-                <p className="mt-2 text-base/7">{words.then}</p>
+            <Sheet title={words.title} isNarrow>
+                <Status>{words.done}</Status>
+                <p className="mt-4 text-base/7">{words.then}</p>
             </Sheet>
         );
     }
 
     if (confirm) {
         return (
-            <Sheet title={words.title}>
+            <Sheet title={words.title} isNarrow>
                 <p role="status" className="mt-5 text-base/7">
                     {words.check}
                 </p>
-                <dl className="mt-6 space-y-4 text-base/7">
+                <dl className="mt-6 divide-y border-y text-base/7">
                     {(['number', 'name', 'email'] as const).map((name) => (
-                        <div key={name}>
-                            <dt className="font-semibold">{words[name]}</dt>
-                            <dd>{confirm[name]}</dd>
+                        <div key={name} className={row}>
+                            <dt className="text-current/80">{words[name]}</dt>
+                            <dd className="@lg:col-span-2">{confirm[name]}</dd>
                         </div>
                     ))}
-                    <div>
-                        <dt className="font-semibold">{words.pieces}</dt>
-                        <dd className="whitespace-pre-line">
+                    <div className={row}>
+                        <dt className="text-current/80">{words.pieces}</dt>
+                        <dd className="whitespace-pre-line @lg:col-span-2">
                             {confirm.what.join('\n') || words.all}
                         </dd>
                     </div>
@@ -106,10 +106,7 @@ export default function Withdraw({
                                 id="form-error"
                                 message={refused.form ?? page.props.errors.form}
                             />
-                            <Button
-                                disabled={processing}
-                                className="h-12 px-8 text-base font-semibold"
-                            >
+                            <Button disabled={processing} className={main}>
                                 {words.confirm}
                             </Button>
                         </>
@@ -125,7 +122,7 @@ export default function Withdraw({
     }
 
     return (
-        <Sheet title={words.title}>
+        <Sheet title={words.title} isNarrow>
             <p className="mt-5 text-base/7">{words.text}</p>
             <Form
                 action={address}
@@ -230,10 +227,7 @@ export default function Withdraw({
                                 </Field>
                             )}
                             <FieldError id="form-error" message={errors.form} />
-                            <Button
-                                disabled={processing}
-                                className="h-12 px-8 text-base font-semibold"
-                            >
+                            <Button disabled={processing} className={main}>
                                 {words.next}
                             </Button>
                         </>

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Narvi\Shop\Checkout\Stock;
+use Narvi\Shop\Money;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Throwable;
@@ -48,9 +49,9 @@ final class Refunds
             self::refuseUnlessSeen($order, $seen);
 
             try {
-                $refunded = Refunded::of($order, self::valid($order, $payment), $pieces, $shipping, $free);
+                $refunded = Refunded::of($order, $earlier = self::valid($order, $payment), $pieces, $shipping, $free);
             } catch (InvalidArgumentException) {
-                throw self::refusal(__('That is more than what is left of this order, or nothing.'));
+                throw self::refusal(__('That is more than what is left of this order, or nothing. What is left: :left.', ['left' => self::left($order, $earlier, $pieces, $shipping)]));
             }
 
             return self::add($order, $payment, $refunded, $reason, $userId, $isElsewhere);
@@ -326,6 +327,27 @@ final class Refunds
     private static function valid(Order $order, Payment $payment): Collection
     {
         return $order->refunds()->where('payment_id', $payment->id)->where('status', '!=', RefundStatus::Failed)->get();
+    }
+
+    /**
+     * What a person can still give back, of all that they asked for.
+     *
+     * @param  Collection<int, Refund>  $earlier
+     * @param  list<array{line: int, quantity: int, restock: bool}>  $pieces
+     */
+    private static function left(Order $order, Collection $earlier, array $pieces, int $shipping): string
+    {
+        $left = [Money::text($order->total - (int) $earlier->sum('amount'), $order->currency)];
+
+        if ($shipping > 0) {
+            $left[] = __(':amount of the delivery', ['amount' => Money::text($order->shipping_total - (int) $earlier->sum('shipping'), $order->currency)]);
+        }
+
+        foreach ($order->lines->whereIn('id', array_column($pieces, 'line')) as $line) {
+            $left[] = "{$order->leftOf($line)} × $line->title ($line->sku)";
+        }
+
+        return implode(', ', $left);
     }
 
     /**

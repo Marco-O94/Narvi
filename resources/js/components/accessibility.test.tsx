@@ -77,7 +77,23 @@ vi.mock('@inertiajs/react', () => ({
         url: '/admin/pages',
         props: {
             auth: { user: { name: 'Ada', email: 'a@b.c', is_admin: true } },
-            moduleNavigation: [],
+            moduleNavigation: [
+                {
+                    title: 'Products',
+                    href: '/admin/shop/products',
+                    group: 'Shop',
+                    icon: 'shopping-bag',
+                    waiting: 1,
+                },
+                {
+                    title: 'Sales channels',
+                    href: '/admin/shop/channels',
+                    group: 'Shop',
+                    icon: 'shopping-bag',
+                    waiting: 2,
+                },
+            ],
+            waiting: { pages: 1, integrations: 0, users: 0 },
             hasIntegrations: true,
         },
     }),
@@ -127,6 +143,33 @@ test('the menu of a phone closes when another screen opens, and gives the focus 
     await settle();
     expect(document.activeElement?.getAttribute('data-sidebar')).toBe(
         'trigger',
+    );
+});
+
+test('the menu groups the screens of a module, and says in words what waits there', () => {
+    show(
+        <TooltipProvider>
+            <SidebarProvider>
+                <SidebarTrigger />
+                <AppSidebar />
+            </SidebarProvider>
+        </TooltipProvider>,
+    );
+    press('[data-sidebar="trigger"]');
+    const named = (name: string) =>
+        [...document.querySelectorAll<HTMLElement>('nav button, nav a')].find(
+            ({ textContent }) => textContent?.startsWith(name),
+        );
+
+    expect(named('Pages')!.textContent).toBe('Pages1 to look at');
+    expect(named('Shop')!.textContent).toBe('Shop3 to look at');
+    expect(named('Shop')!.ariaExpanded).toBe('false');
+    expect(named('Products')).toBeUndefined();
+
+    act(() => named('Shop')!.click());
+    expect(named('Shop')!.ariaExpanded).toBe('true');
+    expect(named('Sales channels')!.textContent).toBe(
+        'Sales channels2 to look at',
     );
 });
 

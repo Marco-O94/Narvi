@@ -2,7 +2,12 @@ import { lazy, Suspense, useCallback } from 'react';
 import type { ComponentType, Dispatch, SetStateAction } from 'react';
 
 /** What a module shows in the Page tab, with the props that the module sends. */
-export type ModulePart = { name: string; props: Record<string, unknown> };
+export type ModulePart = {
+    name: string;
+    props: Record<string, unknown>;
+    /** Under all that a person can change. */
+    last?: boolean;
+};
 
 /** What the builder adds to the props of the module. */
 export type ModulePartProps = {
@@ -30,7 +35,12 @@ export function ModuleParts({
     onDirty: Dispatch<SetStateAction<Record<string, boolean>>>;
 }) {
     return parts.map((part) => (
-        <Part key={part.name} {...part} onDirty={onDirty} />
+        <Part
+            key={part.name}
+            name={part.name}
+            props={part.props}
+            onDirty={onDirty}
+        />
     ));
 }
 
@@ -38,7 +48,7 @@ function Part({
     name,
     props,
     onDirty,
-}: ModulePart & {
+}: Pick<ModulePart, 'name' | 'props'> & {
     onDirty: Dispatch<SetStateAction<Record<string, boolean>>>;
 }) {
     const Component = components[name];

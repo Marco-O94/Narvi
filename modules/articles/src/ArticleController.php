@@ -21,7 +21,7 @@ class ArticleController extends Controller
     {
         return [
             'article' => Article::query()->with('categories')->find($page->id)?->shown(),
-            'authors' => Author::query()->orderBy('name')->orderBy('id')->get(['id', 'name'])->toArray(),
+            'authors' => Author::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'picture'])->toArray(),
             'categories' => Category::query()->orderBy('name')->orderBy('id')->get(['id', 'name'])->toArray(),
             'address' => route('articles.update', $page, absolute: false),
             'authorsUrl' => route('articles.authors.index', absolute: false),

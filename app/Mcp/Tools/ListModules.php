@@ -26,7 +26,7 @@ class ListModules extends NarviTool
         }
 
         return Response::structured(['modules' => array_map(
-            fn (array $module): array => array_diff_key($module, ['switchable' => null]),
+            fn (array $module): array => array_diff_key($module, ['switchable' => null, 'icon' => null]),
             $modules->all(),
         )]);
     }

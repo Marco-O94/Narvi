@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
+use Narvi\Shop\Blocks;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\OnlyWhenOpen;
 use Narvi\Shop\Customers\Customer;
@@ -19,7 +21,9 @@ use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Orders\Tidy;
 use Narvi\Shop\Payments\Payments;
+use Narvi\Shop\Payments\Refunds;
 use Narvi\Shop\Payments\SeenStatus;
+use Narvi\Shop\Product;
 
 require_once __DIR__.'/SellingTestCase.php';
 
@@ -73,7 +77,8 @@ class CustomerTest extends SellingTestCase
         $before = session()->getId();
         $this->post($door)->assertRedirect('/shop/account');
         $this->assertNotSame($before, session()->getId());
-        $this->get('/shop/account')->assertInertia(fn (Assert $page) => $page->component('modules/shop/site/account')->where('email', 'anna@example.com')->has('orders', 1)->where('orders.0.href', $order->path()));
+        $this->get('/shop/account')->assertInertia(fn (Assert $page) => $page->component('modules/shop/site/account')->where('email', 'anna@example.com')->has('orders', 1)->where('orders.0.href', $order->path())
+            ->where('orders.0.state', 'paid')->where('orders.0.stateText', Blocks::word('order.states.paid', 'en')));
 
         $this->flushSession();
         $this->post($door)->assertRedirect('/shop/account');
@@ -237,6 +242,26 @@ class CustomerTest extends SellingTestCase
         $this->assertNotNull($withdrawal->refresh()->handled_at);
     }
 
+    public function test_only_what_was_not_refunded_can_be_withdrawn_from(): void
+    {
+        $order = $this->paid();
+        $line = $order->lines->sole()->id;
+        $path = $order->path('/withdraw');
+        $refund = fn (int $seen) => Refunds::make($order, $seen, [['line' => $line, 'quantity' => 1, 'restock' => false]], 0, 0, 'withdrawal', null);
+        $refund(0);
+        $this->get($path)->assertInertia(fn (Assert $page) => $page->where('lines.0.quantity', 1));
+
+        // Too many, and none, which means all.
+        foreach ([[$line => 2], []] as $pieces) {
+            $this->post($path, ['name' => 'Anna Rossi', 'email' => 'anna@example.com', 'pieces' => $pieces])->assertSessionHasNoErrors();
+            $this->get($path)->assertInertia(fn (Assert $page) => $page->where('confirm.what', ['1 × Wool coat']));
+        }
+
+        $refund(1);
+        $this->get($path)->assertNotFound();
+        $this->get($order->path())->assertInertia(fn (Assert $page) => $page->where('withdraw', null));
+    }
+
     public function test_somebody_withdraws_without_the_address_of_the_order(): void
     {
         $order = $this->paid();
@@ -299,7 +324,13 @@ class CustomerTest extends SellingTestCase
         $test = $this->paid();
         $test->forceFill(['is_test' => true])->save();
         Mail::query()->where('order_id', $order->id)->update(['status' => 'sent']);
-        Tidy::turnOff();
+        // What the panel promises before, and then what happens: change one with the other.
+        ['says' => $says, 'delete' => $turnOff] = app(Modules::class)->turningOff['shop'];
+        $this->assertSame('Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on.', $says);
+        $this->assertDatabaseCount('shop_carts', 1);
+        $turnOff();
+        $this->assertDatabaseCount('shop_carts', 0);
+        $this->assertSame(1, Product::query()->count());
         $this->assertSame([$order->id], Order::query()->pluck('id')->all());
         $this->assertSame(0, Mail::query()->where('status', '!=', 'waiting')->count());
         $this->assertSame([0, 0], [SignInLink::query()->count(), Mail::query()->where('kind', 'sign_in')->count()]);

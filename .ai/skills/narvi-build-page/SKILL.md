@@ -405,7 +405,7 @@ With the tool `save_article`, a page can say who wrote it, when, and where its f
 4. Leave `published_on` out for a new text: it is the day the page becomes public. Send `updated_on` only when what the text says has changed, never for its layout or to make it look new.
 5. Send `reviewer_id` and `reviewed_on` only when the user says that this person checked the text on that day. You are not a reviewer.
 
-6. Put `articles/byline` below the title, `articles/sources` at the end when there are sources, and `articles/author` after it if the user wants the author introduced there. They show what the fields say: do not write the author, a day or the sources in other blocks too. Without the byline, visitors and search engines are told neither the author nor the days.
+6. Put `articles/byline` with `part` `categories` above the title when the article has a category, and one with `people` below it, `articles/sources` at the end when there are sources, and `articles/author` after it if the user wants the author introduced there. They show what the fields say: do not write the author, a day or the sources in other blocks too. Without the byline, visitors and search engines are told neither the author nor the days.
 7. Give the page a `description` and, when there is a picture that shows its subject, a `share_image`: the lists show both.
 
 A translation of an article starts with the same author, sources and categories.

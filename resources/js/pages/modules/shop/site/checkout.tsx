@@ -1,4 +1,5 @@
 import { Form, router, usePage } from '@inertiajs/react';
+import { CircleX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,12 +9,18 @@ import { measureCheckout } from './measure-once';
 import type { Sold } from './measure-once';
 import {
     AmountList,
+    Aside,
+    choice,
     Field,
     FieldError,
     fill,
     LineList,
     link,
+    main,
+    mark,
     Options,
+    other,
+    Part,
     ProviderChoice,
     select,
     Sheet,
@@ -170,7 +177,7 @@ export default function Checkout({
         kind: 'shipping' | 'billing',
         isItaly: boolean,
     ) => (
-        <div className="grid gap-5 @2xl:grid-cols-2">
+        <div className="mt-5 grid gap-5 @2xl:grid-cols-2">
             {text(errors, `${kind}.name`, words.name, `${kind} name`, {
                 maxLength: 100,
                 required: true,
@@ -222,344 +229,389 @@ export default function Checkout({
 
     return (
         <Sheet title={words.title}>
-            <Part title={words.where}>
-                <p className="mb-5 text-base/7">
-                    {fill(words.offer, {
-                        providers: providers
-                            .map(({ label }) => label)
-                            .join(', '),
-                    })}{' '}
-                    {delivers}
-                </p>
-                {/* Its own form, so that the total is right before anything else is typed, also without JavaScript. */}
-                <form action={address} method="get" className="space-y-5">
-                    <div className="@2xl:max-w-80">
-                        <Field
-                            id="country"
-                            label={words.country}
-                            error={page.props.errors.country}
-                        >
-                            {(control) => (
-                                <select
-                                    {...control}
-                                    name="country"
-                                    required
-                                    value={chosen.country ?? ''}
-                                    onChange={({ target }) =>
-                                        choose({ country: target.value })
-                                    }
-                                    autoComplete="shipping country"
-                                    className={select}
-                                >
-                                    <option value="" disabled>
-                                        {words.choose}
-                                    </option>
-                                    <Options countries={countries} />
-                                </select>
-                            )}
-                        </Field>
-                    </div>
-                    {refused && (
-                        <p role="alert" className="text-base/7 font-medium">
-                            {refused}
+            <div className="mt-6 grid items-start gap-x-14 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="min-w-0">
+                    <Part title={words.where} className="mt-0">
+                        <p className="mt-5 mb-5 text-base/7">
+                            {fill(words.offer, {
+                                providers: providers
+                                    .map(({ label }) => label)
+                                    .join(', '),
+                            })}{' '}
+                            {delivers}
                         </p>
-                    )}
-                    {country && ways.length > 0 && (
-                        <fieldset className="space-y-2">
-                            <legend className="mb-2 text-base font-medium">
-                                {words.how}
-                            </legend>
-                            {ways.map((one) => (
-                                <label
-                                    key={one.id}
-                                    className="flex min-h-11 items-start gap-3 rounded-md border px-4 py-2.5"
+                        {/* Its own form, so that the total is right before anything else is typed, also without JavaScript. */}
+                        <form
+                            action={address}
+                            method="get"
+                            className="space-y-5"
+                        >
+                            <div className="@2xl:max-w-80">
+                                <Field
+                                    id="country"
+                                    label={words.country}
+                                    error={page.props.errors.country}
                                 >
-                                    <input
-                                        type="radio"
-                                        name="way"
-                                        value={one.id}
-                                        checked={one.id === chosen.way}
-                                        onChange={() =>
-                                            choose({ country, way: one.id })
-                                        }
-                                        className="mt-1 size-4 shrink-0"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                        {one.name}
-                                        <WayText way={one} />
-                                    </span>
-                                    <span>{one.price}</span>
-                                </label>
-                            ))}
-                        </fieldset>
-                    )}
-                    <Button variant="outline" className="h-11 px-4">
-                        {words.update}
-                    </Button>
-                </form>
-                {/* Said each time that a choice changes it. */}
-                <p role="status" className="sr-only">
-                    {isOpen && `${words.total}: ${amounts.total}`}
-                </p>
-            </Part>
-
-            {wasOpen && (
-                <Form
-                    hidden={!isOpen}
-                    action={address}
-                    method="post"
-                    options={{ preserveScroll: 'errors' }}
-                    onError={() =>
-                        // Once the messages are there.
-                        setTimeout(() =>
-                            area.current
-                                ?.querySelector<HTMLElement>(
-                                    '[aria-invalid=true], [data-refused]',
-                                )
-                                ?.focus(),
-                        )
-                    }
-                >
-                    {({ processing, errors: refused }) => {
-                        const errors = { ...page.props.errors, ...refused };
-
-                        return (
-                            <div ref={area}>
-                                <input
-                                    type="hidden"
-                                    name="country"
-                                    value={country ?? ''}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="way"
-                                    value={way ?? ''}
-                                />
-                                <input type="hidden" name="seen" value={seen} />
-
-                                <Part title={words.who}>
-                                    {account && (
-                                        <p className="mb-5 text-base/7">
-                                            <a
-                                                href={safeUrl(account)}
-                                                className={link}
-                                            >
-                                                {words.sign_in}
-                                            </a>
-                                        </p>
-                                    )}
-                                    <div className="grid gap-5 @2xl:grid-cols-2">
-                                        {text(
-                                            errors,
-                                            'email',
-                                            words.email,
-                                            'email',
-                                            {
-                                                maxLength: 254,
-                                                required: true,
-                                                type: 'email',
-                                            },
-                                            words.email_hint,
-                                        )}
-                                        {text(
-                                            errors,
-                                            'phone',
-                                            words.phone,
-                                            'tel',
-                                            { maxLength: 30, type: 'tel' },
-                                        )}
-                                    </div>
-                                    <div className="mt-5">
-                                        <Field
-                                            id="note"
-                                            label={words.note}
-                                            hint={words.note_hint}
-                                            error={errors.note}
-                                        >
-                                            {(control) => (
-                                                <Textarea
-                                                    {...control}
-                                                    name="note"
-                                                    maxLength={500}
-                                                    defaultValue={old.note}
-                                                    className="min-h-24 md:text-base/6"
-                                                />
-                                            )}
-                                        </Field>
-                                    </div>
-                                </Part>
-
-                                {/* Hidden and not taken away: what was typed is there again with another way. */}
-                                <fieldset
-                                    disabled={isPickup}
-                                    hidden={isPickup}
-                                    className="min-w-0"
-                                >
-                                    <Part title={words.address}>
-                                        {addressFields(
-                                            errors,
-                                            'shipping',
-                                            country === 'IT',
-                                        )}
-                                        <label className="mt-5 flex min-h-11 items-center gap-3">
-                                            <input
-                                                type="checkbox"
-                                                name="other_billing"
-                                                value="1"
-                                                checked={hasOther}
-                                                onChange={({ target }) =>
-                                                    setHasOther(target.checked)
-                                                }
-                                                className="size-5 shrink-0"
-                                            />
-                                            {words.other_billing}
-                                        </label>
-                                    </Part>
-                                </fieldset>
-
-                                <fieldset
-                                    disabled={!isPickup && !hasOther}
-                                    hidden={!isPickup && !hasOther}
-                                    className="min-w-0"
-                                >
-                                    <Billing
-                                        title={
-                                            isPickup
-                                                ? words.your_address
-                                                : words.billing
-                                        }
-                                        label={words.country}
-                                        choose={words.choose}
-                                        countries={billingCountries}
-                                        first={
-                                            old['billing.country'] ??
-                                            country ??
-                                            ''
-                                        }
-                                        error={errors['billing.country']}
-                                    >
-                                        {(isItaly) =>
-                                            addressFields(
-                                                errors,
-                                                'billing',
-                                                isItaly,
-                                            )
-                                        }
-                                    </Billing>
-                                </fieldset>
-
-                                <Part title={words.payment}>
-                                    <ProviderChoice
-                                        providers={providers}
-                                        label={words.payment}
-                                        chosen={provider}
-                                        error={errors.provider}
-                                        onChoose={setProvider}
-                                    />
-                                </Part>
-
-                                <Part title={words.order}>
-                                    <LineList lines={lines} count="× :count" />
-                                    {codeProblem && (
-                                        <p className="mt-4 text-base/7 font-medium">
-                                            {codeProblem}
-                                        </p>
-                                    )}
-                                    <AmountList
-                                        amounts={amounts}
-                                        words={words}
-                                    />
-                                    <p className="mt-3 text-sm/6">
-                                        <a
-                                            href={safeUrl(cart)}
-                                            className={link}
-                                        >
-                                            {words.back}
-                                        </a>
-                                    </p>
-
-                                    <label className="mt-8 flex items-start gap-3 text-base/7">
-                                        <input
-                                            type="checkbox"
-                                            name="accept"
-                                            value="1"
+                                    {(control) => (
+                                        <select
+                                            {...control}
+                                            name="country"
                                             required
-                                            aria-invalid={Boolean(
-                                                errors.accept,
-                                            )}
-                                            aria-describedby={
-                                                errors.accept
-                                                    ? 'accept-error'
-                                                    : undefined
+                                            value={chosen.country ?? ''}
+                                            onChange={({ target }) =>
+                                                choose({
+                                                    country: target.value,
+                                                })
                                             }
-                                            className="mt-1 size-5 shrink-0"
-                                        />
-                                        {words.accept}
-                                    </label>
-                                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-8 text-sm/6">
-                                        {pages.map(({ name, href }) => (
-                                            <a
-                                                key={href}
-                                                href={safeUrl(href)}
-                                                target="_blank"
-                                                rel="noopener"
-                                                className={link}
-                                            >
-                                                {name}{' '}
-                                                <span className="sr-only">
-                                                    {words.new_tab}
-                                                </span>
-                                            </a>
-                                        ))}
-                                    </p>
-                                    <FieldError
-                                        id="accept-error"
-                                        message={errors.accept}
-                                    />
-                                    {errors.form && (
-                                        <p
-                                            role="alert"
-                                            data-refused
-                                            tabIndex={-1}
-                                            className="mt-5 rounded-lg border border-danger p-4 text-base/7 text-danger outline-none"
+                                            autoComplete="shipping country"
+                                            className={select}
                                         >
-                                            {errors.form}
-                                        </p>
+                                            <option value="" disabled>
+                                                {words.choose}
+                                            </option>
+                                            <Options countries={countries} />
+                                        </select>
                                     )}
-                                    <Button
-                                        // The total of another choice is on its way.
-                                        disabled={processing || asked !== null}
-                                        className="mt-5 h-12 w-full px-8 text-base font-semibold @2xl:w-fit"
-                                    >
-                                        {words.place}
-                                    </Button>
-                                    <p className="mt-2 text-sm/6 text-current/80">
-                                        {fill(words.then, {
-                                            provider:
-                                                providers.find(
-                                                    ({ name }) =>
-                                                        name === provider,
-                                                )?.label ?? '',
-                                        })}
-                                    </p>
-                                </Part>
+                                </Field>
                             </div>
-                        );
-                    }}
-                </Form>
-            )}
-        </Sheet>
-    );
-}
+                            {refused && (
+                                <p
+                                    role="alert"
+                                    className="flex items-start gap-2 text-base/7 font-medium"
+                                >
+                                    <CircleX
+                                        aria-hidden="true"
+                                        className="h-lh w-4 shrink-0 text-danger"
+                                    />
+                                    {refused}
+                                </p>
+                            )}
+                            {country && ways.length > 0 && (
+                                <fieldset className="space-y-3">
+                                    <legend className="mb-3 text-base font-medium">
+                                        {words.how}
+                                    </legend>
+                                    {ways.map((one) => (
+                                        <label key={one.id} className={choice}>
+                                            <input
+                                                type="radio"
+                                                name="way"
+                                                value={one.id}
+                                                checked={one.id === chosen.way}
+                                                onChange={() =>
+                                                    choose({
+                                                        country,
+                                                        way: one.id,
+                                                    })
+                                                }
+                                                className={mark}
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                {one.name}
+                                                <WayText way={one} />
+                                            </span>
+                                            <span className="font-semibold tabular-nums">
+                                                {one.price}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </fieldset>
+                            )}
+                            <Button variant="outline" className={other}>
+                                {words.update}
+                            </Button>
+                        </form>
+                        {/* Said each time that a choice changes it. */}
+                        <p role="status" className="sr-only">
+                            {isOpen && `${words.total}: ${amounts.total}`}
+                        </p>
+                    </Part>
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <section className="mt-10">
-            <h2 className="mb-4 border-b pb-2 text-xl/8 font-semibold">
-                {title}
-            </h2>
-            {children}
-        </section>
+                    {wasOpen && (
+                        <Form
+                            hidden={!isOpen}
+                            action={address}
+                            method="post"
+                            options={{ preserveScroll: 'errors' }}
+                            onError={() =>
+                                // Once the messages are there.
+                                setTimeout(() =>
+                                    area.current
+                                        ?.querySelector<HTMLElement>(
+                                            '[aria-invalid=true], [data-refused]',
+                                        )
+                                        ?.focus(),
+                                )
+                            }
+                        >
+                            {({ processing, errors: refused }) => {
+                                const errors = {
+                                    ...page.props.errors,
+                                    ...refused,
+                                };
+
+                                return (
+                                    <div ref={area}>
+                                        <input
+                                            type="hidden"
+                                            name="country"
+                                            value={country ?? ''}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="way"
+                                            value={way ?? ''}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="seen"
+                                            value={seen}
+                                        />
+
+                                        <Part title={words.who}>
+                                            {account && (
+                                                <p className="mt-5 text-base/7">
+                                                    <a
+                                                        href={safeUrl(account)}
+                                                        className={link}
+                                                    >
+                                                        {words.sign_in}
+                                                    </a>
+                                                </p>
+                                            )}
+                                            <div className="mt-5 grid gap-5 @2xl:grid-cols-2">
+                                                {text(
+                                                    errors,
+                                                    'email',
+                                                    words.email,
+                                                    'email',
+                                                    {
+                                                        maxLength: 254,
+                                                        required: true,
+                                                        type: 'email',
+                                                    },
+                                                    words.email_hint,
+                                                )}
+                                                {text(
+                                                    errors,
+                                                    'phone',
+                                                    words.phone,
+                                                    'tel',
+                                                    {
+                                                        maxLength: 30,
+                                                        type: 'tel',
+                                                    },
+                                                )}
+                                            </div>
+                                            <div className="mt-5">
+                                                <Field
+                                                    id="note"
+                                                    label={words.note}
+                                                    hint={words.note_hint}
+                                                    error={errors.note}
+                                                >
+                                                    {(control) => (
+                                                        <Textarea
+                                                            {...control}
+                                                            name="note"
+                                                            maxLength={500}
+                                                            defaultValue={
+                                                                old.note
+                                                            }
+                                                            className="min-h-24 md:text-base/6"
+                                                        />
+                                                    )}
+                                                </Field>
+                                            </div>
+                                        </Part>
+
+                                        {/* Hidden and not taken away: what was typed is there again with another way. */}
+                                        <fieldset
+                                            disabled={isPickup}
+                                            hidden={isPickup}
+                                            className="min-w-0"
+                                        >
+                                            <Part title={words.address}>
+                                                {addressFields(
+                                                    errors,
+                                                    'shipping',
+                                                    country === 'IT',
+                                                )}
+                                                <label className="mt-5 flex min-h-11 items-center gap-3">
+                                                    <input
+                                                        type="checkbox"
+                                                        name="other_billing"
+                                                        value="1"
+                                                        checked={hasOther}
+                                                        onChange={({
+                                                            target,
+                                                        }) =>
+                                                            setHasOther(
+                                                                target.checked,
+                                                            )
+                                                        }
+                                                        className={`${mark} mt-0`}
+                                                    />
+                                                    {words.other_billing}
+                                                </label>
+                                            </Part>
+                                        </fieldset>
+
+                                        <fieldset
+                                            disabled={!isPickup && !hasOther}
+                                            hidden={!isPickup && !hasOther}
+                                            className="min-w-0"
+                                        >
+                                            <Billing
+                                                title={
+                                                    isPickup
+                                                        ? words.your_address
+                                                        : words.billing
+                                                }
+                                                label={words.country}
+                                                choose={words.choose}
+                                                countries={billingCountries}
+                                                first={
+                                                    old['billing.country'] ??
+                                                    country ??
+                                                    ''
+                                                }
+                                                error={
+                                                    errors['billing.country']
+                                                }
+                                            >
+                                                {(isItaly) =>
+                                                    addressFields(
+                                                        errors,
+                                                        'billing',
+                                                        isItaly,
+                                                    )
+                                                }
+                                            </Billing>
+                                        </fieldset>
+
+                                        <Part title={words.payment}>
+                                            <div className="mt-5">
+                                                <ProviderChoice
+                                                    providers={providers}
+                                                    label={words.payment}
+                                                    isTitled
+                                                    chosen={provider}
+                                                    error={errors.provider}
+                                                    onChoose={setProvider}
+                                                />
+                                            </div>
+                                        </Part>
+
+                                        <Part title={words.order}>
+                                            <LineList
+                                                lines={lines}
+                                                count="× :count"
+                                            />
+                                            {codeProblem && (
+                                                <p className="mt-4 text-base/7 font-medium">
+                                                    {codeProblem}
+                                                </p>
+                                            )}
+                                            <div className="mt-5">
+                                                <AmountList
+                                                    amounts={amounts}
+                                                    words={words}
+                                                />
+                                            </div>
+                                            <p className="mt-3 text-sm/6">
+                                                <a
+                                                    href={safeUrl(cart)}
+                                                    className={link}
+                                                >
+                                                    {words.back}
+                                                </a>
+                                            </p>
+
+                                            <label className="mt-8 flex items-start gap-3 text-base/7">
+                                                <input
+                                                    type="checkbox"
+                                                    name="accept"
+                                                    value="1"
+                                                    required
+                                                    aria-invalid={Boolean(
+                                                        errors.accept,
+                                                    )}
+                                                    aria-describedby={
+                                                        errors.accept
+                                                            ? 'accept-error'
+                                                            : undefined
+                                                    }
+                                                    className={`${mark} mt-1`}
+                                                />
+                                                {words.accept}
+                                            </label>
+                                            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-8 text-sm/6">
+                                                {pages.map(({ name, href }) => (
+                                                    <a
+                                                        key={href}
+                                                        href={safeUrl(href)}
+                                                        target="_blank"
+                                                        rel="noopener"
+                                                        className={link}
+                                                    >
+                                                        {name}{' '}
+                                                        <span className="sr-only">
+                                                            {words.new_tab}
+                                                        </span>
+                                                    </a>
+                                                ))}
+                                            </p>
+                                            <FieldError
+                                                id="accept-error"
+                                                message={errors.accept}
+                                            />
+                                            {errors.form && (
+                                                <p
+                                                    role="alert"
+                                                    data-refused
+                                                    tabIndex={-1}
+                                                    className="mt-5 rounded-lg border border-danger p-4 text-base/7 font-medium text-danger outline-none"
+                                                >
+                                                    {errors.form}
+                                                </p>
+                                            )}
+                                            <Button
+                                                // The total of another choice is on its way.
+                                                disabled={
+                                                    processing || asked !== null
+                                                }
+                                                className={`${main} mt-5 w-full whitespace-normal @2xl:w-fit`}
+                                            >
+                                                {words.place}
+                                            </Button>
+                                            <p className="mt-2 text-sm/6 text-current/80">
+                                                {fill(words.then, {
+                                                    provider:
+                                                        providers.find(
+                                                            ({ name }) =>
+                                                                name ===
+                                                                provider,
+                                                        )?.label ?? '',
+                                                })}
+                                            </p>
+                                        </Part>
+                                    </div>
+                                );
+                            }}
+                        </Form>
+                    )}
+                </div>
+                {/* Beside the fields. In one column the same is above the button. */}
+                {isOpen && (
+                    <div className="sticky top-6 hidden @4xl:block">
+                        <Aside>
+                            <AmountList amounts={amounts} words={words} />
+                        </Aside>
+                    </div>
+                )}
+            </div>
+        </Sheet>
     );
 }
 
@@ -584,7 +636,7 @@ function Billing({
 
     return (
         <Part title={title}>
-            <div className="mb-5 @2xl:max-w-80">
+            <div className="mt-5 @2xl:max-w-80">
                 <Field id="billing.country" label={label} error={error}>
                     {(control) => (
                         <select

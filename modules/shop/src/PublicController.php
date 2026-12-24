@@ -54,8 +54,9 @@ class PublicController extends Controller
             'description' => Str::limit(Str::squish((string) $texts['description']), self::DESCRIPTION),
             'share_image' => $variant->picture ?? $product->pictures[0]['src'] ?? null,
             'language' => $language,
-            'blocks' => [self::block('core/section', ['width' => 'wide', 'padding' => 'lg'], [
+            'blocks' => [self::block('core/section', ['width' => 'wide', 'padding' => 'sm'], [
                 self::block('shop/product', ['product' => $product->code, 'layout' => 'whole', 'level' => 1]),
+                self::block('core/spacer', ['size' => 'xs']),
             ])],
         ]);
 
@@ -77,9 +78,10 @@ class PublicController extends Controller
             'path' => $category->pathIn($language),
             'title' => $category->nameIn($language),
             'language' => $language,
-            'blocks' => [self::block('core/section', ['width' => 'wide', 'padding' => 'lg'], [
+            'blocks' => [self::block('core/section', ['width' => 'wide', 'padding' => 'sm'], [
                 self::block('core/heading', ['text' => $category->nameIn($language), 'level' => 1]),
                 self::block('shop/list', $question),
+                self::block('core/spacer', ['size' => 'xs']),
             ])],
         ]);
 

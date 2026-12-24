@@ -1,7 +1,15 @@
+import {
+    CircleCheck,
+    CircleX,
+    Clock,
+    Hourglass,
+    OctagonAlert,
+} from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import { BlockImage } from '@/lib/block-image';
 import { safeUrl } from '@/lib/safe-url';
+import { cn } from '@/lib/utils';
 
 /** What the cart, the checkout and the page of an order share. Every price comes from the server, written out. */
 export type Line = {
@@ -39,6 +47,14 @@ export const control = 'h-11 text-base md:h-11 md:text-base';
 export const select =
     'h-11 w-full rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-danger';
 export const link = 'font-medium underline underline-offset-4';
+/** The one action of a page, and the others. */
+export const main = 'h-12 px-8 text-base font-semibold';
+export const other = 'h-11 border-input px-5 text-base';
+/** One of some answers, marked like the chosen variant of a product. */
+export const choice =
+    'flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-input bg-card px-4 py-2.5 text-base/6 text-card-foreground transition-colors duration-180 hover:border-foreground has-checked:ring-2 has-checked:ring-foreground';
+/** Its radio button, or a checkbox. */
+export const mark = 'mt-0.5 size-5 shrink-0 accent-foreground';
 
 export type Country = { code: string; name: string };
 
@@ -57,16 +73,113 @@ export const fill = (text: string, values: Record<string, string | number>) =>
 
 export function Sheet({
     title,
+    isNarrow = false,
     children,
 }: {
     title: string;
+    /** For what is read and filled in from top to bottom. */
+    isNarrow?: boolean;
     children: ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full max-w-5xl px-5 py-10 wrap-break-word @2xl:py-14">
-            <h1 className="text-3xl/9 font-semibold text-balance">{title}</h1>
-            {children}
+        <div className="px-5 pt-8 pb-18 wrap-break-word @2xl:px-8">
+            <div className="mx-auto w-full max-w-6xl">
+                <div className={isNarrow ? 'max-w-3xl' : undefined}>
+                    <h1 className="text-4xl/11 font-semibold tracking-tight text-balance">
+                        {title}
+                    </h1>
+                    {children}
+                </div>
+            </div>
         </div>
+    );
+}
+
+export function Part({
+    title,
+    children,
+    className,
+}: {
+    title: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <section className={cn('mt-12 min-w-0', className)}>
+            <h2 className="border-b pb-2 text-lg/7 font-semibold tracking-tight">
+                {title}
+            </h2>
+            {children}
+        </section>
+    );
+}
+
+/** What stands beside the articles: the total and what belongs to it. */
+export const Aside = ({ children }: { children: ReactNode }) => (
+    <div className="min-w-0 rounded-lg border bg-card p-5 text-card-foreground @lg:p-6">
+        {children}
+    </div>
+);
+
+const signs = {
+    done: { Icon: CircleCheck, look: 'text-success' },
+    unpaid: { Icon: Clock, look: 'text-warning' },
+    waiting: { Icon: Hourglass, look: '' },
+    look: { Icon: OctagonAlert, look: 'text-warning' },
+    failed: { Icon: CircleX, look: 'text-danger' },
+    over: { Icon: CircleX, look: 'text-current/80' },
+};
+
+/** The sign beside each state of an order. */
+export const signOf = {
+    pending: 'unpaid',
+    waiting: 'waiting',
+    processing: 'waiting',
+    failed: 'failed',
+    review: 'look',
+    paid: 'done',
+    shipped: 'done',
+    collected: 'done',
+    expired: 'over',
+    cancelled: 'over',
+} as const;
+
+/** In a list, where nothing reads it out. */
+export function OrderState({
+    state,
+    text,
+}: {
+    state: keyof typeof signOf;
+    text: string;
+}) {
+    const { Icon, look } = signs[signOf[state]];
+
+    return (
+        <span className="inline-flex items-start gap-1.5">
+            <Icon aria-hidden="true" className={`h-lh w-4 shrink-0 ${look}`} />
+            {text}
+        </span>
+    );
+}
+
+/** How something stands, read out when it changes. */
+export function Status({
+    sign = 'done',
+    children,
+}: {
+    sign?: keyof typeof signs;
+    children: ReactNode;
+}) {
+    const { Icon, look } = signs[sign];
+
+    return (
+        <p
+            role="status"
+            className="mt-6 flex max-w-3xl items-start gap-3 rounded-lg border bg-card px-5 py-4 text-base/7 font-medium text-card-foreground"
+        >
+            <Icon aria-hidden="true" className={`h-lh w-5 shrink-0 ${look}`} />
+            <span className="min-w-0">{children}</span>
+        </p>
     );
 }
 
@@ -81,7 +194,7 @@ export function LineList({
     children?: (line: Line) => ReactNode;
 }) {
     return (
-        <ul role="list" className="divide-y border-y">
+        <ul role="list" className="divide-y border-b">
             {lines.map((line) => (
                 <li key={line.id} className="flex gap-4 py-5">
                     {line.image && (
@@ -94,7 +207,7 @@ export function LineList({
                     )}
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
-                            <p className="font-medium">
+                            <p className="text-base/6 font-semibold">
                                 {line.href ? (
                                     <a
                                         href={safeUrl(line.href)}
@@ -107,7 +220,9 @@ export function LineList({
                                 )}
                             </p>
                             {line.total && !line.problem && (
-                                <p className="font-medium">{line.total}</p>
+                                <p className="text-base/6 font-semibold tabular-nums">
+                                    {line.total}
+                                </p>
                             )}
                         </div>
                         {line.options.map(({ name, value }) => (
@@ -126,7 +241,11 @@ export function LineList({
                             </p>
                         )}
                         {line.problem && (
-                            <p className="mt-1 text-sm/6 font-medium text-danger">
+                            <p className="mt-1 flex items-start gap-2 text-sm/6 font-medium text-danger">
+                                <CircleX
+                                    aria-hidden="true"
+                                    className="h-lh w-4 shrink-0"
+                                />
                                 {line.problem}
                             </p>
                         )}
@@ -146,14 +265,14 @@ export function AmountList({
     words: { discount: string; shipping: string; total: string };
 }) {
     return (
-        <div className="mt-5 text-base/7">
-            <dl>
+        <div className="text-base/7 tabular-nums">
+            <dl className="space-y-1">
                 {(['discount', 'shipping', 'total'] as const).map(
                     (name) =>
                         amounts[name] && (
                             <div
                                 key={name}
-                                className={`flex justify-between gap-6 ${name === 'total' ? 'text-xl/8 font-semibold' : ''}`}
+                                className={`flex justify-between gap-6 ${name === 'total' ? 'border-t pt-3 text-xl/8 font-semibold not-first:mt-3 first:border-0 first:pt-0' : ''}`}
                             >
                                 <dt>{words[name]}</dt>
                                 <dd>{amounts[name]}</dd>
@@ -162,7 +281,7 @@ export function AmountList({
                 )}
             </dl>
             {amounts.vat.map((text) => (
-                <p key={text} className="text-right text-sm/6 text-current/80">
+                <p key={text} className="text-sm/6 text-current/80">
                     {text}
                 </p>
             ))}
@@ -244,12 +363,15 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
 export function ProviderChoice({
     providers,
     label,
+    isTitled = false,
     chosen,
     error,
     onChoose,
 }: {
     providers: { name: string; label: string }[];
     label: string;
+    /** The heading above says the label already. */
+    isTitled?: boolean;
     chosen: string;
     error?: string;
     onChoose: (name: string) => void;
@@ -266,21 +388,22 @@ export function ProviderChoice({
     return (
         <fieldset
             aria-describedby={error ? 'provider-error' : undefined}
-            className="space-y-2"
+            className="space-y-3"
         >
-            <legend className="mb-2 text-base font-medium">{label}</legend>
+            <legend
+                className={isTitled ? 'sr-only' : 'mb-3 text-base font-medium'}
+            >
+                {label}
+            </legend>
             {providers.map(({ name, label }) => (
-                <label
-                    key={name}
-                    className="flex min-h-11 items-center gap-3 rounded-md border px-4"
-                >
+                <label key={name} className={choice}>
                     <input
                         type="radio"
                         name="provider"
                         value={name}
                         checked={name === chosen}
                         onChange={() => onChoose(name)}
-                        className="size-4"
+                        className={mark}
                     />
                     {label}
                 </label>

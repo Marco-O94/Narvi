@@ -102,6 +102,25 @@ const press = (name: string) =>
             .click(),
     );
 
+const cells = () =>
+    [...document.querySelectorAll('tbody tr:first-child > *')].map(
+        ({ textContent }) => textContent,
+    );
+/** What the menu of a row offers. */
+const items = async (label: string) => {
+    await act(async () => {
+        document
+            .querySelector(`[aria-label="${label}"]`)!
+            .dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            );
+    });
+
+    return [...document.querySelectorAll<HTMLElement>('[role=menuitem]')];
+};
+const names = (items: HTMLElement[]) =>
+    items.map(({ textContent }) => textContent);
+
 beforeEach(() => {
     root = createRoot(document.body.appendChild(document.createElement('div')));
 });
@@ -146,9 +165,7 @@ const delivery: DeliveryProps = {
 
 test('a way to deliver is sent in cents and whole days', async () => {
     await act(async () => root.render(<Delivery {...delivery} />));
-    expect(document.body.textContent).toContain(
-        '5.90 EUR, free from 50.00 EUR, 1–3 days',
-    );
+    expect(cells()).toEqual(['Courier', '5.90', '50.00', '1 to 3', 'On', '']);
 
     await press('Add a way to Italy');
     await type(field('names-en'), 'Express');
@@ -247,12 +264,11 @@ test('a code keeps its name and its moments, and one that was used stays', async
     await act(async () =>
         root.render(<Discounts discounts={list} currency="EUR" />),
     );
-    expect(document.body.textContent).toContain('10.5%, used 5 of 5');
-    expect(document.body.textContent).toContain('Used up');
-    expect(document.querySelector('[aria-label="Delete TEN"]')).toBeNull();
-    expect(document.querySelector('[aria-label="Delete NEW"]')).not.toBeNull();
-
-    await press('Edit TEN');
+    expect(cells().slice(0, 2)).toEqual(['TEN', '10.5%']);
+    expect(cells().slice(3, 5)).toEqual(['5 of 5', 'Used up']);
+    const edit = await items('Actions for TEN');
+    expect(names(edit)).toEqual(['Edit']);
+    await act(async () => edit[0].click());
     expect(field('code').disabled).toBe(true);
     expect(field('ends_at').value).toBe(local(discount.ends_at));
     await type(field('max_uses'), '');
@@ -271,6 +287,11 @@ test('a code keeps its name and its moments, and one that was used stays', async
             max_uses_each: null,
             is_active: true,
         },
+    ]);
+    await press('Cancel');
+    expect(names(await items('Actions for NEW'))).toEqual([
+        'Edit',
+        'Delete code',
     ]);
 });
 

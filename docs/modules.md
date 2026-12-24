@@ -22,6 +22,7 @@ A module is code. It enters like the rest of the code, with Composer and a revie
                 "contact": {
                     "provider": "Narvi\\Contact\\ContactServiceProvider",
                     "title": "Contact form",
+                    "icon": "inbox",
                     "description": "Visitors write to you from a page, and you read what they send in the panel.",
                     "adds": [
                         "The block “Contact form”, for any page",
@@ -38,13 +39,15 @@ A module is code. It enters like the rest of the code, with Composer and a revie
 `contact` is the name of the module: lowercase letters, digits and hyphens, neither `core` nor `site`. It is also the
 namespace of its blocks, and no other source can install a block there. The rest is what the [Marketplace](#on-and-off) says about it:
 
-| Field         | What it is                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| `provider`    | The service provider. **Never list it in `providers`**: Laravel would register it also while the module is off |
-| `title`       | The name for people                                                                                            |
-| `description` | One sentence: what a site gets from it                                                                         |
-| `adds`        | What appears on the site and in the panel, one short text each                                                 |
-| `on`          | Whether it is on for a site that never chose. `false` when it is left out                                      |
+| Field         | What it is                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provider`    | The service provider. **Never list it in `providers`**: Laravel would register it also while the module is off                                                                       |
+| `title`       | The name for people                                                                                                                                                                  |
+| `icon`        | Its icon in the menu: `chart-column`, `inbox`, `newspaper`, `shopping-bag` or `text-search`, those of `resources/js/components/module-icon.tsx`. Any other shows a piece of a puzzle |
+| `position`    | A number that sorts it among the modules of the menu. One without it comes after the others, by name                                                                                 |
+| `description` | One sentence: what a site gets from it                                                                                                                                               |
+| `adds`        | What appears on the site and in the panel, one short text each                                                                                                                       |
+| `on`          | Whether it is on for a site that never chose. `false` when it is left out                                                                                                            |
 
 It is under `laravel` because that is the part of a `composer.json` that Laravel keeps in `bootstrap/cache`, and each request reads it. **Raise the `version` of the module when you change
 it**: Composer installs a package again only when its version changes. In this repository, run `composer update narvi/<name>` after that.
@@ -74,7 +77,7 @@ A module has nothing to check. It does everything in its provider, and nothing i
 
 - **Its tables always exist.** Narvi runs `database/migrations/` of every included module, on or off, so an update has one set of migrations for every site, and turning a module on changes only a setting. It finds them next to `src/`, so **the provider lies directly in `src/`**: from `src/Providers/` they are not found, and nothing says so. Do
   not call `loadMigrationsFrom()`. The migrations follow [the rules of the releases](updates.md#making-a-release) like those of the core.
-- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete).
+- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete-says).
 - **Its files are in every build**: `narvi:modules:publish`, `narvi:modules` and `narvi:verify` look at every included module, because nothing is built on a server.
 - **A page that uses one of its blocks** keeps it, and visitors see the rest: a block that holds nothing else, such as a section around the form, goes with it. The builder shows a notice in its place. Until
   the block is taken out or the module is on again, a public page cannot be saved, and a draft can. The same holds for a block of the site that shows [data of the module](#sourcemodule-name-answer). The panel and the command say which pages, drafts, proposed versions, blocks and parts of the site these are before they turn a module off.
@@ -150,6 +153,9 @@ Send the addresses of the module to the page as props, with `route(..., absolute
 
 An entry in the menu of the panel, for the approved users that pass the gate. The route has a name and no parameters.
 
+The entries of a module that adds more than one are in a group, with the `title` and the `icon` of the module, so keep their names short: "Categories", not "Shop categories". The only entry of a module stands with those of
+the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value) has the same route.
+
 The gate only hides the entry. **The route protects itself**, with the same middleware as the routes of the core:
 
 ```php
@@ -191,7 +197,8 @@ schema, and answer with `paginate()`. For the same list in the panel use `App\Li
 
 ### `summary($module, $title, $route, $value)`
 
-A number on the dashboard, for every approved user. The closure runs each time the dashboard opens: keep it to one query, on an index.
+A number on the dashboard, for every approved user: how many of something wait for a person, never how many there are. The menu shows it next to the [entry](#navigationmodule-title-route-gate--null) with the same route, the sum when more
+than one has it. The closure runs each time a screen of the panel opens: keep it to one query, on an index.
 
 ### `setupStep($module, $label, $route, $done)`
 
@@ -258,7 +265,7 @@ $modules->source('shop', 'products', fn (stdClass $props, string $language): arr
 - It runs on every view, once for each block that asks. Keep it to a query on an index, and never call another site from it.
 - Only what every visitor may see, or what belongs to the visitor of this request. `request()` gives the address, such as for a filter in its query.
 
-### `pageTab($module, $component, $props)`
+### `pageTab($module, $component, $props, $last)`
 
 A part of the **Page** tab of the builder, for what the module stores about a page:
 
@@ -271,6 +278,8 @@ $modules->pageTab('articles', 'article', ArticleController::props(...)); // fn (
 - **It saves on its own**, with a route of the module, and not with the page: the page, its revision and its history stay as they are. Keep a revision of your own row, and check it with `App\RevisionConflict`.
 - Put `data-save` on its form: Ctrl or Cmd with S inside a dialog then presses the button that submits it. In a dialog without it the keys do nothing, and never save the page.
 - It stays in place while another tab is open, so nothing typed is lost. The panel is 320 pixels wide: open a longer form with `DetailSheet`.
+- Put what it shows in a `Group` of `@/components/builder/group`, as the core does: it closes, says the essential when closed, and has a `note` that is always seen, for what is not saved.
+- It stands after the languages of the page. With `last: true` it is under all the rest: for a part that is only read, such as the results of a page.
 - A new page has no part until it is saved. The closure runs each time the builder opens.
 - One for each module.
 
@@ -404,7 +413,7 @@ $answer->successful() ? $connection->worked() : $connection->failed('Acme refuse
 - One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
 - The secrets are encrypted with `APP_KEY`. When that changes they are asked again.
 
-### `turningOff($module, $delete)`
+### `turningOff($module, $delete, $says)`
 
 Deletes what must not stay while the module is off, in the transaction that turns it off. The schedule of a module that is off does not run, so personal data that it deletes after some days would stay without a limit.
 
@@ -413,6 +422,8 @@ $modules->turningOff('stats', fn () => WaitingEvent::query()->delete());
 ```
 
 Delete only that. What a person wrote or set stays, for when the module is turned on again.
+
+The panel asks before it turns a module off, and says "Its data stays, and is there again when you turn it back on". When a person would miss something of what you delete, give `$says`, which takes the place of that sentence: what is deleted for good, and what stays.
 
 ### `staysOn($module, $reason)`
 
@@ -630,6 +641,8 @@ Event::listen('Narvi\Seo\Auditing', function (object $audit): void {
 });
 ```
 
+The panel shows the findings of a page together. Of a question it puts the first sentence in bold. For another finding give `add()` a short `name` and a `text` to show under it, or it shows the whole message.
+
 ### Missing addresses
 
 The paths that visitors asked for and did not find, from [the event of the core](#a-missing-address), with how many times, the first and the last one, and the path of the page of this site that led there. It keeps no IP address, no
@@ -713,7 +726,7 @@ In the builder the fields are in the **Page** tab, under **Article**, and are sa
 
 | Block              | What it shows                                                                                                                                                                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `articles/byline`  | On an article: the author, the days, who reviewed it, and its categories, each with a link                                                                                           |
+| `articles/byline`  | On an article: the author, the days, who reviewed it, and its categories, each with a link. `part` shows only the `people` or only the `categories`                                  |
 | `articles/sources` | On an article: its sources. One without `https://` is a text with its address, not a link                                                                                            |
 | `articles/author`  | On the page about an author, or on a translation of it: that person. On a page that several authors name: all of them. On any other article: who wrote it                            |
 | `articles/list`    | The public articles in the language of the page, by category, number and order. It never lists the page it is on. With `paging` each part has an address, such as `/articles?page=2` |
@@ -721,7 +734,7 @@ In the builder the fields are in the **Page** tab, under **Article**, and are sa
 - The SEO check counts the links that these blocks and the pages of the categories show, also those in the header and the footer, and reports a link to a category without public articles.
 - They have [live data](blocks.md#blocks-with-live-data): the page stores what to ask for. So a list changes when an article is published, and moving a block changes no day. An empty field shows nothing, and a block with nothing to show is left out.
 - The words of the blocks, such as "Published", are props with an English default. The days are written in the language of the page.
-- **Search engines are told only what a block of the page shows**, from the same row: the author and the days with `articles/byline`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
+- **Search engines are told only what a block of the page shows**, from the same row: the author and the days with an `articles/byline` that shows the `people`, `articleSection` with one that shows the `categories`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
   about one author is then a `ProfilePage`. An article without these blocks is still an `Article`, with its title. Its `og:type` is `article`.
 - **Each category has a page** at `/articles/category/<slug>`, and at `/en/articles/category/<slug>` for another language of the site, while a public article in that language is in it. It is in the sitemap, and as Markdown with `.md` at the end. It hides a page of the site at the same address. It has `noindex` when all its articles have it.
 - **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
@@ -915,7 +928,7 @@ each change of a public product waits. **The limit counts from the last price th
 - **Each category has a page** at `/products/category/<slug>`, 24 products at a time, each part at `?page=2` and so on, while a public product in that language is in it.
 - All of them are in the sitemap, as Markdown with `.md` at the end, and in `/llms.txt`. A page of the site can be under `/products/` too, and so can a redirect. A product that is published at the same path hides it.
 - `narvi:starter` adds a draft of `/products` with the list of them all.
-- The page announces a reduction with the price before it, the lowest price of the days before and its last day. A list shows only the price of now, without a reduction, because there is no room for the rest.
+- The page announces a reduction with the price before it, the lowest price of the days before and its last day. A card in a list shows the price of now with the one before it struck through and the word for a reduction. The rest is on the page of the product.
 - The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` says the price and the stock, not that somebody can buy.
 - The check of the [search engines module](#the-search-engines-module) finds a link to a product or a category that is not there.
 

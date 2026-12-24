@@ -4,38 +4,98 @@ namespace Narvi\Seo;
 
 use App\Http\Controllers\Controller;
 use App\Listing;
+use App\Models\Page;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * @phpstan-type Finding array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}
+ */
 class AuditController extends Controller
 {
     public function __invoke(Request $request, Audit $audit): Response
     {
-        $findings = $audit->run();
+        $findings = collect($audit->run());
+        [$questions, $improvements] = $findings->partition('question');
+        $view = $request->query('view');
+        $view = in_array($view, ['improve', 'questions'], true) ? $view : 'all';
+
+        // What is better first, then what only a person knows. With as many the order of the check stays.
+        $places = array_values((match ($view) {
+            'improve' => $improvements,
+            'questions' => $questions,
+            default => $findings,
+        })->groupBy('file')->sortByDesc(fn (Collection $place): array => [$place->where('question', false)->count(), $place->count()])->all());
+
         $number = $request->query('page');
         // As App\Listing::page(), which reads a table: a number that makes no sense gives the nearest page.
-        $number = min(max(is_string($number) ? (int) $number : 1, 1), max(1, (int) ceil(count($findings) / Listing::PER_PAGE)));
-        $page = new LengthAwarePaginator(array_slice($findings, ($number - 1) * Listing::PER_PAGE, Listing::PER_PAGE), count($findings), Listing::PER_PAGE, $number, ['path' => '/'.$request->path()]);
+        $number = min(max(is_string($number) ? (int) $number : 1, 1), max(1, (int) ceil(count($places) / Listing::PER_PAGE)));
+        $page = new LengthAwarePaginator(array_slice($places, ($number - 1) * Listing::PER_PAGE, Listing::PER_PAGE), count($places), Listing::PER_PAGE, $number, ['path' => '/'.$request->path(), 'query' => $view === 'all' ? [] : ['view' => $view]]);
+        $titles = Page::query()->whereKey(array_filter($page->map(fn ($place) => $place[0]['page_id'])->all()))->pluck('title', 'id');
         $isAdministrator = $request->user()?->can('administer') === true;
 
         return Inertia::render('modules/seo/audit', [
-            'findings' => [
-                ...Arr::only($page->onEachSide(1)->through(fn (array $finding): array => [
-                    ...Arr::only($finding, ['file', 'path', 'rule', 'message', 'question']),
-                    'editUrl' => match (true) {
-                        $finding['rule'] === 'review' => route('seo.reviews.index', absolute: false),
-                        $finding['page_id'] !== null => route('admin.pages.edit', $finding['page_id'], absolute: false),
-                        ! $isAdministrator => null,
-                        $finding['file'] === 'site' => route('seo.business.edit', absolute: false),
-                        preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false),
-                        default => null,
+            'places' => [
+                ...Arr::only($page->onEachSide(1)->through(fn ($place): array => [
+                    'title' => $titles[$place[0]['page_id']] ?? match ($place[0]['file']) {
+                        'site' => 'The whole site',
+                        default => Str::ucfirst(Str::chopStart($place[0]['file'], 'page ')),
                     },
+                    'path' => str_starts_with($place[0]['file'], 'page ') ? substr($place[0]['file'], 5) : null,
+                    // Whether a page is still right is not said in its editor.
+                    'action' => $place->every('rule', 'review') ? null : $this->action($place[0], $isAdministrator),
+                    'findings' => $place->map($this->short(...))->all(),
                 ])->toArray(), ['data', 'links', 'from', 'to', 'total']),
                 'search' => '',
             ],
+            'view' => $view,
+            'counts' => ['all' => $findings->count(), 'improve' => $improvements->count(), 'questions' => $questions->count()],
         ]);
+    }
+
+    /**
+     * @param  Finding  $finding
+     * @return array{label: string, href: string}|null null for what this user cannot change
+     */
+    private function action(array $finding, bool $isAdministrator): ?array
+    {
+        return match (true) {
+            $finding['page_id'] !== null => ['label' => 'Edit page', 'href' => route('admin.pages.edit', $finding['page_id'], absolute: false)],
+            ! $isAdministrator => null,
+            $finding['file'] === 'site' => ['label' => 'Business facts', 'href' => route('seo.business.edit', absolute: false)],
+            preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => ['label' => "Edit $part[1]", 'href' => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false)],
+            default => null,
+        };
+    }
+
+    /**
+     * @param  Finding  $finding
+     * @return array{question: bool, name: string|null, text: string, reviewsUrl: string|null}
+     */
+    private function short(array $finding): array
+    {
+        if ($finding['rule'] === 'review') {
+            return [
+                'question' => true,
+                'name' => 'Is it still right?',
+                'text' => 'It was to be checked again by '.Carbon::parse($finding['found'])->format('M j, Y').'. When it is, say so under',
+                'reviewsUrl' => route('seo.reviews.index', absolute: false),
+            ];
+        }
+
+        $sentences = $finding['question'] && $finding['name'] === null ? explode('? ', $finding['message'], 2) : [];
+
+        return [
+            'question' => $finding['question'],
+            'name' => count($sentences) === 2 ? "$sentences[0]?" : $finding['name'],
+            'text' => $sentences[1] ?? $finding['text'] ?? $finding['message'],
+            'reviewsUrl' => null,
+        ];
     }
 }

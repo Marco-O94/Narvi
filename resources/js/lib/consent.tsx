@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react';
 import {
     createContext,
     useContext,
@@ -35,9 +36,10 @@ const example: ConsentQuestion = {
     choose: () => {},
 };
 
-type State = { isOpen: boolean; isSaved: boolean };
+/** "saved" are the words for an answer that was just stored. */
+type State = { isOpen: boolean; saved: string | null };
 
-const closed: State = { isOpen: false, isSaved: false };
+const closed: State = { isOpen: false, saved: null };
 let state = closed;
 /** The button that opened the question. None when it came by itself: it then takes no focus. */
 let opener: Element | null = null;
@@ -68,14 +70,14 @@ export function ConsentBanner({
 }: {
     /** The name of the region for a screen reader. */
     label: string;
-    /** What a screen reader says once the answer is stored. */
+    /** What a screen reader says once the answer is stored, and a ConsentButton shows. */
     saved: string;
     className?: string;
     children: (question: ConsentQuestion) => ReactNode;
 }) {
     const measurement = useContext(MeasurementContext);
     const [place, setPlace] = useState<HTMLElement | null>(null);
-    const { isOpen, isSaved } = useSyncExternalStore(
+    const { isOpen, saved: said } = useSyncExternalStore(
         subscribe,
         () => state,
         () => closed,
@@ -101,7 +103,7 @@ export function ConsentBanner({
     // Again with each page: another tab may have answered.
     useEffect(() => {
         opener = null;
-        change({ isOpen: mustAsk(), isSaved: false });
+        change({ isOpen: mustAsk(), saved: null });
     }, [measurement]);
 
     useEffect(() => {
@@ -140,7 +142,7 @@ export function ConsentBanner({
     return createPortal(
         <>
             <p role="status" className="sr-only">
-                {isSaved && saved}
+                {said}
             </p>
             {isOpen && (
                 <section
@@ -148,7 +150,7 @@ export function ConsentBanner({
                     aria-label={label}
                     tabIndex={-1}
                     className={cn(
-                        'fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[85svh] max-w-3xl overflow-y-auto rounded-lg border shadow-lg outline-none',
+                        'fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[85svh] max-w-6xl overflow-y-auto rounded-lg border shadow-raised outline-none',
                         className,
                     )}
                 >
@@ -158,7 +160,7 @@ export function ConsentBanner({
                             purposes,
                             choose: (agreed) => {
                                 choose(agreed);
-                                change({ isOpen: false, isSaved: true });
+                                change({ isOpen: false, saved });
 
                                 if (opener instanceof HTMLElement) {
                                     opener.focus();
@@ -188,20 +190,37 @@ export function ConsentButton({
         () => true,
         () => false,
     );
+    const { saved } = useSyncExternalStore(
+        subscribe,
+        () => state,
+        () => closed,
+    );
 
     return measurement === null ||
         (measurement && askedAbout(measurement).length === 0) ? null : (
-        <button
-            type="button"
-            className={cn(className, !isReady && 'invisible')}
-            onClick={({ currentTarget }) => {
-                if (measurement) {
-                    opener = currentTarget;
-                    change({ isOpen: true, isSaved: false });
-                }
-            }}
-        >
-            {children}
-        </button>
+        <span className="inline-flex flex-wrap items-center gap-x-4">
+            <button
+                type="button"
+                className={cn(className, !isReady && 'invisible')}
+                onClick={({ currentTarget }) => {
+                    if (measurement) {
+                        opener = currentTarget;
+                        change({ isOpen: true, saved: null });
+                    }
+                }}
+            >
+                {children}
+            </button>
+            {/* A screen reader hears it from the ConsentBanner. */}
+            {saved && (
+                <span
+                    aria-hidden="true"
+                    className="inline-flex items-center gap-1.5 text-sm"
+                >
+                    <CircleCheck className="size-4 shrink-0 text-success" />
+                    {saved}
+                </span>
+            )}
+        </span>
     );
 }

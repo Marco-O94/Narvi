@@ -1,8 +1,20 @@
 import { Form, usePage } from '@inertiajs/react';
+import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import { safeUrl } from '@/lib/safe-url';
-import { Field, link, Options, select, Sheet } from './parts';
+import {
+    Field,
+    link,
+    main,
+    Options,
+    OrderState,
+    other,
+    Part,
+    select,
+    Sheet,
+} from './parts';
 import type { Country } from './parts';
 
 const fields = [
@@ -51,7 +63,8 @@ export default function Account({
         href: string;
         name: string;
         day: string;
-        state: string;
+        state: ComponentProps<typeof OrderState>['state'];
+        stateText: string;
         total: string;
     }[];
     countries: Country[];
@@ -65,38 +78,40 @@ export default function Account({
     const [country, setCountry] = useState(values['address.country'] ?? '');
 
     return (
-        <Sheet title={words.title}>
+        <Sheet title={words.title} isNarrow>
             <p className="mt-2 text-base/7 text-current/80">{email}</p>
 
-            <section className="mt-10">
-                <h2 className="mb-4 border-b pb-2 text-xl/8 font-semibold">
-                    {words.orders}
-                </h2>
+            <Part title={words.orders}>
                 {orders.length === 0 && (
-                    <p className="text-base/7">{words.none}</p>
+                    <p className="mt-5 text-base/7">{words.none}</p>
                 )}
-                <ul role="list" className="divide-y">
+                <ul role="list" className="divide-y border-b empty:hidden">
                     {orders.map((order) => (
                         <li key={order.href} className="py-4 text-base/7">
                             <p className="flex flex-wrap justify-between gap-x-6">
                                 <a href={safeUrl(order.href)} className={link}>
                                     {order.name}
                                 </a>
-                                <span>{order.total}</span>
+                                <span className="font-semibold tabular-nums">
+                                    {order.total}
+                                </span>
                             </p>
-                            <p className="text-sm/6 text-current/80">
-                                {order.day}. {order.state}
+                            <p className="flex flex-wrap gap-x-4 text-sm/6">
+                                <span className="text-current/80">
+                                    {order.day}
+                                </span>
+                                <OrderState
+                                    state={order.state}
+                                    text={order.stateText}
+                                />
                             </p>
                         </li>
                     ))}
                 </ul>
-            </section>
+            </Part>
 
-            <section className="mt-10">
-                <h2 className="mb-4 border-b pb-2 text-xl/8 font-semibold">
-                    {words.details}
-                </h2>
-                <p className="mb-5 text-base/7">{words.details_hint}</p>
+            <Part title={words.details}>
+                <p className="mt-5 mb-5 text-base/7">{words.details_hint}</p>
                 <Form
                     action={`${address}/details`}
                     method="post"
@@ -169,45 +184,51 @@ export default function Account({
                                 <div className="mt-5 flex flex-wrap items-center gap-4">
                                     <Button
                                         disabled={processing}
-                                        className="h-11 px-6 text-base"
+                                        className={main}
                                     >
                                         {words.save}
                                     </Button>
                                     {isSaved && (
-                                        <p role="status">{words.saved}</p>
+                                        <p
+                                            role="status"
+                                            className="inline-flex items-center gap-2 text-base/6"
+                                        >
+                                            <CircleCheck
+                                                aria-hidden="true"
+                                                className="size-4 shrink-0 text-success"
+                                            />
+                                            {words.saved}
+                                        </p>
                                     )}
                                 </div>
                             </>
                         );
                     }}
                 </Form>
-            </section>
+            </Part>
 
-            <section className="mt-10">
-                <h2 className="mb-4 border-b pb-2 text-xl/8 font-semibold">
-                    {words.data}
-                </h2>
-                <p>
+            <Part title={words.data}>
+                <p className="mt-5">
                     <a href={safeUrl(`${address}/data`)} className={link}>
                         {words.download}
                     </a>
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
                     <Form action={`${address}/leave`} method="post">
-                        <Button variant="outline" className="h-11 px-5">
+                        <Button variant="outline" className={other}>
                             {words.leave}
                         </Button>
                     </Form>
                     <Form action={`${address}/leave`} method="post">
                         <input type="hidden" name="everywhere" value="1" />
-                        <Button variant="outline" className="h-11 px-5">
+                        <Button variant="outline" className={other}>
                             {words.everywhere}
                         </Button>
                     </Form>
                 </div>
                 {/* The second click, also without JavaScript. */}
                 <details className="mt-6">
-                    <summary className="w-fit cursor-pointer text-base/7 font-medium">
+                    <summary className="min-h-11 w-fit cursor-pointer py-2 text-base/7 font-medium">
                         {words.delete}
                     </summary>
                     <Form
@@ -216,12 +237,12 @@ export default function Account({
                         className="mt-3 space-y-4"
                     >
                         <p className="text-base/7">{words.delete_text}</p>
-                        <Button variant="destructive" className="h-11 px-5">
+                        <Button variant="destructive" className={main}>
                             {words.delete_sure}
                         </Button>
                     </Form>
                 </details>
-            </section>
+            </Part>
         </Sheet>
     );
 }

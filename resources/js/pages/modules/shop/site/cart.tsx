@@ -3,7 +3,15 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { safeUrl } from '@/lib/safe-url';
-import { control, FieldError, LineList, Sheet } from './parts';
+import {
+    Aside,
+    control,
+    FieldError,
+    LineList,
+    main,
+    other,
+    Sheet,
+} from './parts';
 import type { Line } from './parts';
 
 type Words = Record<
@@ -93,8 +101,8 @@ export default function Cart({
             </div>
             <FieldError id="cart-error" message={errors.form} />
             {lines.length > 0 && (
-                <div className="mt-8 grid items-start gap-x-12 gap-y-8 @4xl:grid-cols-3">
-                    <div className="min-w-0 @4xl:col-span-2">
+                <div className="mt-6 grid items-start gap-x-14 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="min-w-0 border-t">
                         <LineList lines={lines}>
                             {(line) => (
                                 <Change
@@ -107,13 +115,13 @@ export default function Cart({
                             )}
                         </LineList>
                     </div>
-                    <div className="min-w-0">
+                    <Aside>
                         {/* Said each time that it changes. */}
                         <div
                             ref={totals}
                             role="status"
                             tabIndex={-1}
-                            className="outline-none"
+                            className="tabular-nums outline-none"
                         >
                             <p className="flex justify-between gap-6 text-xl/8 font-semibold">
                                 <span>{words.subtotal}</span>
@@ -138,7 +146,7 @@ export default function Cart({
                         {checkout ? (
                             <Button
                                 asChild
-                                className="mt-5 h-12 w-full text-base font-semibold"
+                                className={`${main} mt-5 w-full whitespace-normal`}
                             >
                                 <a href={safeUrl(checkout)}>{words.checkout}</a>
                             </Button>
@@ -154,7 +162,7 @@ export default function Cart({
                             action={codeAction}
                             onDone={keepFocus}
                         />
-                    </div>
+                    </Aside>
                 </div>
             )}
         </Sheet>
@@ -177,12 +185,12 @@ function Code({
     const [typed, setTyped] = useStored(code ?? '');
 
     return (
-        <div className="mt-8">
+        <div className="mt-6 border-t pt-5">
             <Form
                 action={action}
                 method="post"
                 options={{ preserveScroll: true }}
-                className="flex items-end gap-3"
+                className="mb-2 flex items-end gap-3"
             >
                 <div className="grid min-w-0 flex-1 gap-1">
                     <label htmlFor="code" className="text-sm/6">
@@ -203,7 +211,7 @@ function Code({
                         className={control}
                     />
                 </div>
-                <Button variant="outline" className="h-11 px-4">
+                <Button variant="outline" className={`${other} px-4`}>
                     {words.use_code}
                 </Button>
             </Form>
@@ -216,7 +224,10 @@ function Code({
                     onSuccess={onDone}
                 >
                     <input type="hidden" name="code" value="" />
-                    <Button variant="ghost" className="mt-1 h-11 px-4">
+                    <Button
+                        variant="ghost"
+                        className="mt-1 -ml-4 h-11 px-4 text-base"
+                    >
                         {words.no_code}
                     </Button>
                 </Form>
@@ -245,7 +256,7 @@ function Change({
     return (
         <>
             {!isGone && (
-                <p className="text-sm/6 text-current/80">
+                <p className="text-sm/6 text-current/80 tabular-nums">
                     {line.price} {words.each}
                     {line.before && (
                         <>
@@ -255,14 +266,14 @@ function Change({
                     )}
                 </p>
             )}
-            <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div className="mt-3 flex flex-wrap items-end gap-2">
                 {!isGone && (
                     <Form
                         action={action}
                         method="post"
                         options={{ preserveScroll: true }}
                         onSuccess={onDone}
-                        className="flex items-end gap-3"
+                        className="flex items-end gap-2"
                     >
                         <input type="hidden" name="line" value={line.id} />
                         <div className="grid gap-1">
@@ -286,10 +297,10 @@ function Change({
                                 aria-describedby={
                                     error ? `${id}-error` : undefined
                                 }
-                                className={`${control} w-20`}
+                                className={`${control} w-16`}
                             />
                         </div>
-                        <Button variant="outline" className="h-11 px-4">
+                        <Button variant="outline" className={`${other} px-4`}>
                             {words.change}
                         </Button>
                     </Form>
@@ -302,7 +313,7 @@ function Change({
                 >
                     <input type="hidden" name="line" value={line.id} />
                     <input type="hidden" name="quantity" value={0} />
-                    <Button variant="ghost" className="h-11 px-4">
+                    <Button variant="ghost" className="h-11 px-2 text-base">
                         {words.remove}
                         <span className="sr-only">{line.title}</span>
                     </Button>

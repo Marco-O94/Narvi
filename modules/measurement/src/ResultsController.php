@@ -23,6 +23,7 @@ class ResultsController extends Controller
             'sources' => array_map(fn (array $source): array => [
                 ...$source,
                 'events' => $results->totals($source),
+                'days' => $results->daily($source),
                 'pages' => Results::pages([$source])->limit(self::PAGES)->get()->map(fn (Count $count): array => ['path' => $count->path, 'events' => json_decode((string) $count->getAttribute('events'))])->all(),
             ], $sources),
             'silent' => $results->silent($sources),

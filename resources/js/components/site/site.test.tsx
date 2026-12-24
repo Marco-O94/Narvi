@@ -69,6 +69,23 @@ vi.mock('@inertiajs/react', () => ({
         };
     },
 }));
+// The real one opens on a pointer, which jsdom does not have.
+vi.mock('@/components/row-menu', () => ({
+    RowMenu: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@/components/ui/dropdown-menu', () => ({
+    DropdownMenuItem: ({
+        children,
+        onSelect,
+    }: {
+        children: ReactNode;
+        onSelect: () => void;
+    }) => (
+        <button type="button" onClick={onSelect}>
+            {children}
+        </button>
+    ),
+}));
 vi.mock('@/components/blocks/image-input', () => ({ ImageInput: () => null }));
 vi.mock('@/components/share-image-field', () => ({
     ShareImageField: () => null,
@@ -255,7 +272,7 @@ test('a language that comes back before it is saved, or that the site must keep,
             remove.click();
         });
     const names = () =>
-        [...screen.querySelectorAll('li p:first-child')].map(
+        [...screen.querySelectorAll('tbody th .font-medium')].map(
             ({ textContent }) => textContent,
         );
 
@@ -273,14 +290,15 @@ test('a language that comes back before it is saved, or that the site must keep,
     press('Save');
     expect(sent.mock.lastCall![0].languages).toEqual({ it: null, de: {} });
     expect(names()).toEqual(['Italian it', 'German de']);
-    expect(screen.querySelector('li [role=alert]')?.textContent).toBe(
+    expect(screen.querySelector('tbody [role=alert]')?.textContent).toBe(
         'The site must keep it.',
     );
     expect(screen.querySelector('#new-language-error')).toBeNull();
     expect(unsaved()).toBe(false);
 
-    press('Use that of the site');
-    expect(document.activeElement?.textContent).toBe('Remove Italian');
+    expect(screen.textContent).toContain('Its own, header in Italian');
+    press('Use the header of the site');
+    expect(screen.textContent).toContain('That of the site, header in Italian');
 });
 
 test('a refused save opens the first section with an error and marks each one', () => {

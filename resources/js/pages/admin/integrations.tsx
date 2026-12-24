@@ -1,27 +1,36 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Form, Head, usePage } from '@inertiajs/react';
-import { Plug } from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import { Bot, CircleCheck, OctagonAlert, Plug } from 'lucide-react';
+import { useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import IntegrationController from '@/actions/App/Http/Controllers/Admin/IntegrationController';
 import { ObjectFields } from '@/components/blocks/field';
 import { humanise, initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
+import {
+    DataCell,
+    DataTable,
+    DataTableRow,
+    ListCard,
+    NameCell,
+    stacked,
+} from '@/components/data-table';
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
-import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import PasswordInput from '@/components/password-input';
-import { RelativeTime } from '@/components/relative-time';
-import { SectionCard } from '@/components/section-card';
+import { Change, ProposalBand } from '@/components/proposal-band';
+import { Elapsed, RelativeTime } from '@/components/relative-time';
 import { StatusBadge } from '@/components/status-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/integrations';
 
 export type Integration = {
@@ -64,12 +73,38 @@ const addressOf = ({ name }: Integration) => {
     return { module, name: own };
 };
 
+/** Both are ISO dates in UTC. */
+const fails = ({ failed_at, worked_at }: Integration) =>
+    failed_at !== null && failed_at > (worked_at ?? '');
+
+/** The button of the row, which is another one once the service is connected or no longer is. */
+const openerOf = ({ name, connected_at }: Integration) =>
+    document.getElementById(
+        `${connected_at === null ? 'connect' : 'settings'}-${name}`,
+    );
+
 export default function Integrations({
     integrations,
 }: {
     integrations: Integration[];
 }) {
-    const groups = [...new Set(integrations.map(({ group }) => group))];
+    const tested = usePage().flash.tested as Tested | undefined;
+    const [open, setOpen] = useState(false);
+    // It stays while the sheet closes.
+    const [name, setName] = useState<string>();
+    const shownOne = integrations.find((one) => one.name === name);
+    const show = (integration: Integration) => {
+        setName(integration.name);
+        setOpen(true);
+    };
+
+    // What does not work comes first.
+    const used = integrations
+        .filter((one) => one.connected_at !== null)
+        .sort((one, other) => Number(fails(other)) - Number(fails(one)));
+    const others = integrations.filter((one) => one.connected_at === null);
+    const groups = [...new Set(others.map(({ group }) => group))];
+    const notes = used.filter((one) => fails(one) || tested?.name === one.name);
 
     return (
         <>
@@ -81,169 +116,326 @@ export default function Integrations({
                     description="The services that this site can talk to. Nothing is sent to one, or loaded from it, until you connect it."
                 />
 
-                {groups.length === 0 && (
+                {integrations.length === 0 && (
                     <EmptyState icon={Plug} title="No integrations">
                         None of the modules that are on has a service to
                         connect.
                     </EmptyState>
                 )}
-                {groups.map((group) => (
-                    <section
-                        key={group}
-                        aria-label={group}
-                        className="space-y-4"
-                    >
-                        <h2 className="text-lg/7 font-semibold">{group}</h2>
-                        <div className="grid items-start gap-6 lg:grid-cols-2">
-                            {integrations
-                                .filter((one) => one.group === group)
-                                .map((integration) => (
-                                    <IntegrationCard
+
+                {integrations.map(
+                    (integration) =>
+                        integration.proposal !== null && (
+                            <Proposed
+                                key={integration.name}
+                                integration={integration}
+                                proposal={integration.proposal}
+                                onLook={() => show(integration)}
+                            />
+                        ),
+                )}
+
+                {used.length > 0 && (
+                    <ListCard label="In use" count={used.length}>
+                        {notes.length > 0 && (
+                            <div className="space-y-3 border-b p-4">
+                                {notes.map((integration) => (
+                                    <div
                                         key={integration.name}
-                                        integration={integration}
-                                    />
+                                        className="space-y-3"
+                                    >
+                                        {fails(integration) && (
+                                            <Failure
+                                                integration={integration}
+                                                onOpen={() => show(integration)}
+                                            />
+                                        )}
+                                        {tested?.name === integration.name && (
+                                            <TestResult
+                                                title={integration.title}
+                                                tested={tested}
+                                            />
+                                        )}
+                                    </div>
                                 ))}
-                        </div>
-                    </section>
-                ))}
+                            </div>
+                        )}
+                        <DataTable
+                            className={stacked}
+                            columns={[
+                                { title: 'Service', width: '34%' },
+                                { title: 'Kind', width: '14%' },
+                                { title: 'State', width: '14%' },
+                                { title: 'Last worked', width: '14%' },
+                                {
+                                    title: 'Actions',
+                                    width: '24%',
+                                    hidden: true,
+                                },
+                            ]}
+                        >
+                            {used.map((integration) => (
+                                <UsedRow
+                                    key={integration.name}
+                                    integration={integration}
+                                    onOpen={() => show(integration)}
+                                />
+                            ))}
+                        </DataTable>
+                    </ListCard>
+                )}
+
+                {others.length > 0 && (
+                    <ListCard
+                        label={
+                            used.length > 0
+                                ? 'You can also connect'
+                                : 'You can connect'
+                        }
+                        count={others.length}
+                    >
+                        {groups.map((group, position) => (
+                            <DataTable
+                                key={group}
+                                className={cn(
+                                    stacked,
+                                    '[&_thead_th:first-child]:text-foreground',
+                                    position > 0 && 'border-t',
+                                )}
+                                columns={[
+                                    { title: group, width: '20%' },
+                                    {
+                                        title: 'What you get',
+                                        width: '53%',
+                                        hidden: position > 0,
+                                    },
+                                    {
+                                        title: 'Data of visitors',
+                                        width: '15%',
+                                        hidden: position > 0,
+                                    },
+                                    {
+                                        title: 'Connect',
+                                        width: '12%',
+                                        hidden: true,
+                                    },
+                                ]}
+                            >
+                                {others
+                                    .filter((one) => one.group === group)
+                                    .map((integration) => (
+                                        <OtherRow
+                                            key={integration.name}
+                                            integration={integration}
+                                            onOpen={() => show(integration)}
+                                        />
+                                    ))}
+                            </DataTable>
+                        ))}
+                    </ListCard>
+                )}
             </Page>
+
+            {shownOne && (
+                <IntegrationSheet
+                    integration={shownOne}
+                    tested={tested}
+                    open={open}
+                    onOpenChange={setOpen}
+                />
+            )}
         </>
     );
 }
 
-function IntegrationCard({ integration }: { integration: Integration }) {
-    const { title, connected_at, worked_at, failed_at, error, proposal } =
-        integration;
-    const [open, setOpen] = useState(false);
-    // It stays when the card changes.
-    const settings = useRef<HTMLButtonElement>(null);
-    const tested = usePage().flash.tested as Tested | undefined;
-    const isConnected = connected_at !== null;
-    // Both are ISO dates in UTC.
-    const fails = failed_at !== null && failed_at > (worked_at ?? '');
-    const [tone, state] = !isConnected
-        ? (['neutral', 'Not connected'] as const)
-        : fails
-          ? (['danger', 'Not working'] as const)
-          : (['positive', 'Connected'] as const);
+function UsedRow({
+    integration,
+    onOpen,
+}: {
+    integration: Integration;
+    onOpen: () => void;
+}) {
+    const { name, title, worked_at } = integration;
+    const failing = fails(integration);
 
     return (
-        <SectionCard
-            title={title}
-            description={integration.description}
-            action={
-                <Appear key={state}>
-                    <StatusBadge tone={tone}>{state}</StatusBadge>
-                </Appear>
-            }
-            footer={
-                <>
-                    {isConnected && (
-                        <ConfirmDialog
-                            trigger={
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    aria-label={`Disconnect ${title}`}
-                                >
-                                    Disconnect
-                                </Button>
-                            }
-                            title={`Disconnect “${title}”?`}
-                            description="The site stops using it at once and forgets its secrets. The other settings stay, for when you connect it again."
-                            confirmLabel="Disconnect"
-                            fallbackFocus={settings}
-                            form={IntegrationController.destroy.form(
-                                addressOf(integration),
-                            )}
-                        />
+        <DataTableRow>
+            <NameCell
+                title={<span className="font-semibold">{title}</span>}
+                meta={integration.description}
+            />
+            <DataCell quiet>{integration.group}</DataCell>
+            <DataCell>
+                <StatusBadge state={failing ? 'error' : 'done'}>
+                    {failing
+                        ? 'Not working'
+                        : worked_at === null
+                          ? 'Connected'
+                          : 'Works'}
+                </StatusBadge>
+            </DataCell>
+            <DataCell
+                quiet={worked_at === null}
+                className={cn(
+                    'max-lg:mr-auto',
+                    failing && 'font-semibold text-danger',
+                )}
+            >
+                {worked_at === null ? (
+                    failing ? (
+                        'Never worked'
+                    ) : (
+                        'Not used yet'
+                    )
+                ) : (
+                    <>
+                        <span className="lg:hidden">Last worked </span>
+                        <RelativeTime date={worked_at} />
+                    </>
+                )}
+            </DataCell>
+            <DataCell>
+                <div className="flex gap-2 lg:justify-end">
+                    {integration.testable && (
+                        <SendTest integration={integration} size="sm" />
                     )}
-                    {isConnected && integration.testable && (
-                        <Form
-                            {...IntegrationController.test.form(
-                                addressOf(integration),
-                            )}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing }) => (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={processing}
-                                    aria-label={`Send a test to ${title}`}
-                                >
-                                    {processing ? 'Sending…' : 'Send a test'}
-                                </Button>
-                            )}
-                        </Form>
-                    )}
-                    <DetailSheet
-                        open={open}
-                        onOpenChange={setOpen}
-                        title={title}
-                        description={integration.description}
-                        trigger={
-                            <Button
-                                ref={settings}
-                                size="sm"
-                                variant={isConnected ? 'outline' : 'default'}
-                                aria-label={`${isConnected ? 'Settings of' : 'Connect'} ${title}`}
-                            >
-                                {isConnected ? 'Settings' : 'Connect'}
-                            </Button>
-                        }
+                    <Button
+                        id={`settings-${name}`}
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Settings of ${title}`}
+                        onClick={onOpen}
                     >
-                        <IntegrationForm
-                            integration={integration}
-                            onSaved={() => setOpen(false)}
-                        />
-                    </DetailSheet>
-                </>
-            }
-        >
-            {(isConnected || proposal !== null) && (
-                <div className="space-y-3 text-sm/6 wrap-anywhere">
-                    {isConnected && (
-                        <p className="text-muted-foreground">
-                            {worked_at ? (
-                                <>
-                                    Last worked{' '}
-                                    <RelativeTime date={worked_at} />.
-                                </>
-                            ) : fails ? (
-                                'It has not worked yet.'
-                            ) : (
-                                'It has not been used yet.'
-                            )}
-                        </p>
-                    )}
-                    {error !== null && failed_at !== null && (
-                        <p className={fails ? 'text-danger' : undefined}>
-                            Last error, <RelativeTime date={failed_at} />:{' '}
-                            {error}
-                        </p>
-                    )}
-                    {tested?.name === integration.name && (
-                        <div role="status" className="rounded-lg border p-4">
-                            <p className="font-medium">
-                                {tested.ok
-                                    ? 'The test worked'
-                                    : 'The test did not work'}
-                            </p>
-                            <p>Sent: {tested.sent}</p>
-                            <p>Came back: {tested.received}</p>
-                        </div>
-                    )}
-                    {proposal !== null && (
-                        <Proposed
-                            integration={integration}
-                            proposal={proposal}
-                            fallbackFocus={settings}
-                        />
-                    )}
+                        Settings
+                    </Button>
                 </div>
+            </DataCell>
+        </DataTableRow>
+    );
+}
+
+function OtherRow({
+    integration,
+    onOpen,
+}: {
+    integration: Integration;
+    onOpen: () => void;
+}) {
+    const { name, title, visitor_data } = integration;
+
+    return (
+        <DataTableRow>
+            <NameCell
+                title={
+                    <span className="flex flex-wrap items-center gap-2">
+                        {title}
+                        {integration.proposal !== null && (
+                            <StatusBadge state="waits">Proposed</StatusBadge>
+                        )}
+                    </span>
+                }
+            />
+            <DataCell quiet className="text-pretty max-lg:basis-full">
+                {integration.description}
+            </DataCell>
+            <DataCell quiet className="max-lg:mr-auto">
+                <span className="lg:hidden">Data of visitors: </span>
+                {visitor_data === null ? 'None' : 'Sent to it'}
+            </DataCell>
+            <DataCell className="text-right">
+                <Button
+                    id={`connect-${name}`}
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Connect ${title}`}
+                    onClick={onOpen}
+                >
+                    Connect
+                </Button>
+            </DataCell>
+        </DataTableRow>
+    );
+}
+
+function Failure({
+    integration: { title, worked_at, error },
+    onOpen,
+}: {
+    integration: Integration;
+    onOpen: () => void;
+}) {
+    return (
+        <Alert variant="destructive">
+            <OctagonAlert aria-hidden="true" />
+            <AlertTitle className="line-clamp-none">
+                {worked_at === null ? (
+                    `${title} has not worked yet`
+                ) : (
+                    <>
+                        {title} has not worked for <Elapsed since={worked_at} />
+                    </>
+                )}
+            </AlertTitle>
+            <AlertDescription className="block max-w-[110ch] wrap-anywhere">
+                {error}{' '}
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    Open its settings
+                </button>
+            </AlertDescription>
+        </Alert>
+    );
+}
+
+function TestResult({ title, tested }: { title: string; tested: Tested }) {
+    const Icon = tested.ok ? CircleCheck : OctagonAlert;
+
+    return (
+        <Alert
+            role="status"
+            variant={tested.ok ? 'default' : 'destructive'}
+            className={cn(
+                tested.ok && 'border-transparent bg-success-soft text-success',
             )}
-        </SectionCard>
+        >
+            <Icon aria-hidden="true" />
+            <AlertTitle className="line-clamp-none font-semibold">
+                The test of {title} {tested.ok ? 'worked' : 'did not work'}
+            </AlertTitle>
+            <AlertDescription className="block wrap-anywhere text-foreground">
+                <p>Sent: {tested.sent}</p>
+                <p>Came back: {tested.received}</p>
+            </AlertDescription>
+        </Alert>
+    );
+}
+
+function SendTest({
+    integration,
+    size,
+}: {
+    integration: Integration;
+    size?: ComponentProps<typeof Button>['size'];
+}) {
+    return (
+        <Form
+            {...IntegrationController.test.form(addressOf(integration))}
+            options={{ preserveScroll: true }}
+        >
+            {({ processing }) => (
+                <Button
+                    variant="outline"
+                    size={size}
+                    disabled={processing}
+                    aria-label={`Send a test to ${integration.title}`}
+                >
+                    {processing ? 'Sending…' : 'Send a test'}
+                </Button>
+            )}
+        </Form>
     );
 }
 
@@ -254,70 +446,219 @@ const shown = (value: unknown) =>
           ? value
           : JSON.stringify(value);
 
+/** The settings that an agent would change. */
+const changed = ({ schema, settings, proposal }: Integration) =>
+    proposal === null
+        ? []
+        : Object.keys(schema.properties ?? {}).filter(
+              (name) => shown(proposal[name]) !== shown(settings?.[name]),
+          );
+
 function Proposed({
     integration,
     proposal,
-    fallbackFocus,
+    onLook,
 }: {
     integration: Integration;
     proposal: Props;
-    fallbackFocus: RefObject<HTMLElement | null>;
+    onLook: () => void;
 }) {
-    const settings = integration.settings ?? {};
-    const { properties = {} } = integration.schema;
+    const { title, settings, schema } = integration;
 
     return (
-        <div className="space-y-2 rounded-lg border p-4">
-            <p className="font-medium">An AI agent proposes these settings</p>
-            <dl>
-                {Object.entries(properties)
-                    .filter(
-                        ([name]) =>
-                            shown(proposal[name]) !== shown(settings[name]),
-                    )
-                    .map(([name, schema]) => (
-                        <div key={name}>
-                            <dt className="inline text-muted-foreground">
-                                {schema.title ?? humanise(name)}:{' '}
+        <ProposalBand
+            title={
+                integration.connected_at === null
+                    ? `An AI agent proposes to connect ${title}`
+                    : `An AI agent proposes new settings for ${title}`
+            }
+            change={
+                <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+                    {changed(integration).map((name) => (
+                        <div key={name} className="min-w-0">
+                            <dt className="text-xs/4 text-muted-foreground">
+                                {schema.properties?.[name]?.title ??
+                                    humanise(name)}
                             </dt>
-                            <dd className="inline">
-                                {shown(proposal[name])}
-                                {integration.settings &&
-                                    `, now ${shown(settings[name])}`}
+                            <dd className="[&_strong]:text-sm/6">
+                                <Change
+                                    from={shown(settings?.[name])}
+                                    to={shown(proposal[name])}
+                                />
                             </dd>
                         </div>
                     ))}
-            </dl>
-            <p className="text-muted-foreground">
-                Nothing changes until you save them. Under “
-                {integration.connected_at === null ? 'Connect' : 'Settings'}”
-                they are filled in.
-            </p>
-            <ConfirmDialog
-                trigger={
+                </dl>
+            }
+            actions={
+                <>
+                    <Refuse
+                        integration={integration}
+                        trigger={
+                            <Button
+                                variant="outline"
+                                aria-label={`Refuse the settings proposed for ${title}`}
+                            >
+                                Refuse
+                            </Button>
+                        }
+                    />
                     <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Refuse the settings proposed for ${integration.title}`}
+                        variant="secondary"
+                        aria-label={`Look at the settings proposed for ${title}`}
+                        onClick={onLook}
                     >
-                        Refuse
+                        Look at them
                     </Button>
-                }
-                title="Refuse the proposed settings?"
-                description="They are removed, and nothing else changes. The agent is not told why."
-                confirmLabel="Refuse"
-                fallbackFocus={fallbackFocus}
-                form={IntegrationController.refuse.form(addressOf(integration))}
+                </>
+            }
+        >
+            Nothing changes until you save these settings.
+        </ProposalBand>
+    );
+}
+
+const Refuse = ({
+    integration,
+    trigger,
+    onRefused,
+}: {
+    integration: Integration;
+    trigger: ReactNode;
+    onRefused?: () => void;
+}) => (
+    <ConfirmDialog
+        trigger={trigger}
+        title="Refuse the proposed settings?"
+        description="They are removed, and nothing else changes. The agent is not told why."
+        confirmLabel="Refuse"
+        fallbackFocus={{
+            get current() {
+                return openerOf(integration);
+            },
+        }}
+        form={{
+            ...IntegrationController.refuse.form(addressOf(integration)),
+            onSuccess: onRefused,
+        }}
+    />
+);
+
+function IntegrationSheet({
+    integration,
+    tested,
+    open,
+    onOpenChange,
+}: {
+    integration: Integration;
+    tested: Tested | undefined;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const { title, connected_at, worked_at, failed_at, error } = integration;
+    const [saving, setSaving] = useState(false);
+    const isConnected = connected_at !== null;
+    const close = () => onOpenChange(false);
+
+    return (
+        <DetailSheet
+            open={open}
+            onOpenChange={onOpenChange}
+            title={isConnected ? title : `Connect ${title}`}
+            description={integration.description}
+            onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                openerOf(integration)?.focus();
+            }}
+            footer={
+                <>
+                    <div className="mr-auto flex flex-wrap gap-2">
+                        {isConnected && (
+                            <ConfirmDialog
+                                trigger={
+                                    <Button
+                                        variant="ghost"
+                                        className="-ml-3 px-3 text-danger hover:text-danger"
+                                        aria-label={`Disconnect ${title}`}
+                                    >
+                                        Disconnect
+                                    </Button>
+                                }
+                                title={`Disconnect “${title}”?`}
+                                description="The site stops using it at once and forgets its secrets. The other settings stay, for when you connect it again."
+                                confirmLabel="Disconnect"
+                                form={{
+                                    ...IntegrationController.destroy.form(
+                                        addressOf(integration),
+                                    ),
+                                    onSuccess: close,
+                                }}
+                            />
+                        )}
+                        {integration.proposal !== null && (
+                            <Refuse
+                                integration={integration}
+                                trigger={
+                                    <Button variant="outline">
+                                        Refuse the proposal
+                                    </Button>
+                                }
+                                onRefused={close}
+                            />
+                        )}
+                    </div>
+                    {isConnected && integration.testable ? (
+                        <SendTest integration={integration} />
+                    ) : (
+                        <Button variant="outline" onClick={close}>
+                            Cancel
+                        </Button>
+                    )}
+                    <Button form="integration" disabled={saving}>
+                        {isConnected ? 'Save' : 'Connect'}
+                    </Button>
+                </>
+            }
+        >
+            {isConnected && error !== null && failed_at !== null && (
+                <Alert variant={fails(integration) ? 'destructive' : 'default'}>
+                    <OctagonAlert aria-hidden="true" />
+                    <AlertTitle className="line-clamp-none wrap-anywhere">
+                        {error}
+                    </AlertTitle>
+                    <AlertDescription className="block">
+                        Last error <RelativeTime date={failed_at} />.{' '}
+                        {worked_at === null ? (
+                            'It has not worked yet.'
+                        ) : (
+                            <>
+                                It last worked <RelativeTime date={worked_at} />
+                                .
+                            </>
+                        )}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {isConnected && tested?.name === integration.name && (
+                <TestResult title={title} tested={tested} />
+            )}
+            <IntegrationForm
+                integration={integration}
+                onSaving={setSaving}
+                onSaved={close}
             />
-        </div>
+        </DetailSheet>
     );
 }
 
 function IntegrationForm({
     integration,
+    onSaving,
     onSaved,
 }: {
     integration: Integration;
+    /** The button is in the footer of the sheet. */
+    onSaving: (saving: boolean) => void;
     onSaved: () => void;
 }) {
     const { schema, secrets, messages, visitor_data } = integration;
@@ -326,6 +667,7 @@ function IntegrationForm({
             integration.settings ??
             (initialValue(schema) as Props),
     );
+    const proposed = changed(integration);
 
     return (
         <Form
@@ -335,17 +677,14 @@ function IntegrationForm({
                 ...fields,
                 settings: settings as Record<string, FormDataConvertible>,
             })}
+            id="integration"
+            onStart={() => onSaving(true)}
+            onFinish={() => onSaving(false)}
             onSuccess={onSaved}
             className="space-y-5"
         >
-            {({ processing, errors }) => (
+            {({ errors }) => (
                 <>
-                    {integration.proposal && (
-                        <p className="text-sm/6">
-                            The settings below are those that an AI agent
-                            proposes. Check them before you save.
-                        </p>
-                    )}
                     {messages && (
                         <div className="space-y-2">
                             <CopyField
@@ -362,6 +701,17 @@ function IntegrationForm({
                         value={settings}
                         path="settings"
                         errors={errors}
+                        mark={(name) =>
+                            proposed.includes(name) && (
+                                <span className="inline-flex items-center gap-1">
+                                    <Bot
+                                        aria-hidden="true"
+                                        className="size-3.5"
+                                    />
+                                    Filled in by the agent
+                                </span>
+                            )
+                        }
                         onChange={(next) => setSettings(next)}
                     />
                     {secrets.map((secret) => {
@@ -400,30 +750,33 @@ function IntegrationForm({
                         );
                     })}
                     {visitor_data !== null && (
-                        <div className="space-y-2">
-                            <div className="flex items-start gap-3">
+                        <section className="space-y-3 border-t pt-5">
+                            <h3 className="text-sm/5 font-semibold">
+                                What leaves this site
+                            </h3>
+                            <p
+                                id="visitor-data"
+                                className="text-sm/5 text-pretty"
+                            >
+                                {visitor_data}
+                            </p>
+                            <div className="flex items-center gap-3">
                                 <Checkbox
                                     id="confirmed"
                                     name="confirmed"
-                                    className="mt-0.5"
                                     aria-invalid={
                                         errors.confirmed ? true : undefined
                                     }
-                                    aria-describedby="confirmed-error"
+                                    aria-describedby="visitor-data confirmed-error"
                                 />
-                                <Label htmlFor="confirmed">
-                                    {visitor_data} I confirm it.
-                                </Label>
+                                <Label htmlFor="confirmed">I confirm it</Label>
                             </div>
                             <InputError
                                 id="confirmed-error"
                                 message={errors.confirmed}
                             />
-                        </div>
+                        </section>
                     )}
-                    <Button disabled={processing}>
-                        {integration.connected_at === null ? 'Connect' : 'Save'}
-                    </Button>
                 </>
             )}
         </Form>

@@ -155,6 +155,18 @@ const button = (text: string, within: ParentNode = document) =>
     [...within.querySelectorAll('button')].find((one) =>
         one.textContent?.startsWith(text),
     );
+/** What the menu of the order offers. */
+const items = () => {
+    act(() => {
+        container
+            .querySelector('[aria-label="More actions for Order 1001"]')
+            ?.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            );
+    });
+
+    return [...document.querySelectorAll<HTMLElement>('[role=menuitem]')];
+};
 const type = (id: string, value: string) =>
     act(() => {
         const input = document.getElementById(id) as HTMLInputElement;
@@ -218,7 +230,7 @@ test('a refund says its amount before anybody confirms it, and sends no amount f
 test('only an administrator who typed the password sees the buttons for money', () => {
     show({ mayRefund: false });
     expect(button('Refund')).toBeUndefined();
-    expect(button('Cancel order')).toBeUndefined();
+    expect(items()).toEqual([]);
     expect(button('Mark as sent')).toBeDefined();
 
     show({ isLocked: true });
@@ -229,7 +241,18 @@ test('only an administrator who typed the password sees the buttons for money', 
 
     show();
     expect(button('Refund')).toBeDefined();
-    expect(button('Cancel order')).toBeDefined();
+    const choices = items();
+    expect(choices.map(({ textContent }) => textContent)).toEqual([
+        'Change the address of its page',
+        'Cancel order',
+    ]);
+    act(() => choices[1].click());
+    act(() =>
+        document
+            .querySelector<HTMLFormElement>('[role=dialog] form')!
+            .requestSubmit(),
+    );
+    expect(sent).toHaveBeenLastCalledWith('/admin/shop/orders/7/cancel', {});
 });
 
 test('a problem says what to do, and what a buyer or a carrier wrote is only text', () => {
@@ -327,6 +350,59 @@ test('who withdraws from the whole order gets the standard delivery back too', (
     );
 });
 
+test('a refund never proposes more than the money that is left', () => {
+    // 12.00 of the 15.90 went back for a complaint, so one piece of 3.33 is all that fits.
+    const complaint = {
+        id: 'r',
+        status: 'done' as const,
+        amount: 1200,
+        currency: 'EUR',
+        shipping: 0,
+        lines: [],
+        free_amount: 1200,
+        reason: 'agreement',
+        is_outside: false,
+        error: null,
+        is_of_order: true,
+        created_at: row.placed_at,
+        done_at: row.placed_at,
+    };
+    show({
+        refunds: [complaint],
+        withdrawals: [
+            {
+                id: 4,
+                number: '1001',
+                name: 'Anna Rossi',
+                email: 'anna@example.com',
+                lines: [{ line: 3, quantity: 3 }],
+                what: ['3 × Cup'],
+                sent_at: row.placed_at,
+                is_handled: false,
+                order: '/admin/shop/orders/7',
+                url: '/admin/shop/withdrawals/4/done',
+            },
+        ],
+    });
+    act(() => button('Refund these')!.click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const values = () =>
+        ['pieces-3', 'shipping', 'free'].map(
+            (id) => (document.getElementById(id) as HTMLInputElement).value,
+        );
+    expect(values()).toEqual(['1', '', '0.57']);
+    expect(button('Give back', dialog)!.textContent).toBe('Give back 3.90 EUR');
+
+    type('pieces-3', '2');
+    expect(dialog.textContent).toContain(
+        'This is more than what is left of the order: 3.90 EUR.',
+    );
+    expect(button('Give back', dialog)!.ariaDisabled).toBe('true');
+
+    act(() => button('Choose all', dialog)!.click());
+    expect(values()).toEqual(['1', '', '0.57']);
+});
+
 test('the list says what to send', () => {
     act(() =>
         root.render(
@@ -349,21 +425,20 @@ test('the list says what to send', () => {
                     search: '',
                 }}
                 state="send"
+                counts={{ send: 1, sent: 0, problem: 1, all: 1, test: 0 }}
                 mayExport={false}
             />,
         ),
     );
-    expect(container.textContent).toContain('Order 1001, Anna Rossi');
+    expect(container.textContent).toContain('Order 1001Anna Rossi, IT');
     expect(container.textContent).toContain('15.90 EUR');
 
-    for (const text of [
-        'Problem',
-        'Mail failed',
-        'Partly refunded',
-        'To send',
-    ]) {
-        expect(container.textContent).toContain(text);
-    }
+    // The most urgent state has the badge, and the others are said under the name.
+    expect(container.querySelector('tbody tr')?.textContent).toMatch(
+        /^Order 1001Anna Rossi, IT, mail failed, to send, partly refunded.*Problem$/,
+    );
 
+    // The view of the tests is there once there is one.
+    expect(container.textContent).not.toContain('Tests');
     expect(container.textContent).not.toContain('Download CSV');
 });

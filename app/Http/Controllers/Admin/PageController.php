@@ -26,33 +26,55 @@ use Narvi\Core\Pages\PageValidator;
 
 class PageController extends Controller
 {
+    /** How many of the versions that wait for a person are at the top of the list. The others are in a view of it. */
+    private const int WAITING = 5;
+
     /**
-     * List the pages, drafts included.
+     * List the pages, drafts included, each once with its languages.
      */
     public function index(Request $request): Response
     {
         $site = Site::current();
+        $languages = array_map(strval(...), array_keys((array) $site->languages));
+        $views = [
+            'check' => ['has_proposal', []],
+            'drafts' => ['has_draft', []],
+            ...array_combine(array_map(fn (string $language): string => "without-$language", $languages), array_map(fn (string $language): array => ['? <> all(in_languages)', [$language]], $languages)),
+        ];
+        $view = $request->query('view');
+        $view = is_string($view) && isset($views[$view]) ? $view : 'all';
+
+        $pages = Page::once()->select(['pages.id', 'version_ids'])->orderByDesc('has_proposal')->orderBy('path');
         $list = Listing::page(
             $request,
-            Page::query()->select(['id', 'title', 'path', 'language', 'translation_group', 'published_at', 'revision', 'updated_at'])->withExists('proposal')->orderBy('path'),
-            ['title', 'path'],
-            fn (Page $page): array => [
+            $view === 'all' ? $pages : $pages->whereRaw(...$views[$view]),
+            ['words'],
+            fn (Page $page): array => $page->getAttribute('version_ids'),
+        );
+        $versions = Page::query()->select(['id', 'title', 'path', 'language', 'published_at', 'revision', 'updated_at'])->withExists('proposal')
+            ->whereKey(array_merge(...$list['data']))->get()->keyBy('id')->map(fn (Page $page): array => [
                 'id' => $page->id,
                 'title' => $page->title,
                 'path' => $page->path,
-                // A site with one language says nothing of it.
-                'language' => (array) $site->languages === [] ? null : $page->language ?? $site->language,
-                'versions' => $page->group(),
+                'language' => $page->language ?? $site->language,
                 'published' => $page->published_at !== null,
                 'proposed' => (bool) $page->getAttribute('proposal_exists'),
                 'revision' => $page->revision,
                 'updatedAt' => $page->updated_at,
-            ],
-        );
-        $versions = Page::versionsOf(array_column($list['data'], 'versions', 'id'), $site);
-        $list['data'] = array_map(fn (array $row): array => [...$row, 'versions' => $versions[$row['id']]], $list['data']);
+            ]);
+        $list['data'] = array_map(function (array $ids) use ($versions): array {
+            [$page, $others] = [$versions[$ids[0]], array_slice($ids, 1)];
 
-        return Inertia::render('admin/pages/index', ['pages' => $list]);
+            return [...$page, 'versions' => array_map(fn (int $id): array => $versions[$id], $others)];
+        }, $list['data']);
+
+        return Inertia::render('admin/pages/index', [
+            'pages' => $list,
+            'view' => $view,
+            'counts' => ['all' => Page::once()->count(), ...array_map(fn (array $condition): int => Page::once()->whereRaw(...$condition)->count(), $views)],
+            'languages' => [$site->language, ...$languages],
+            'proposed' => Page::query()->has('proposal')->orderBy('path')->limit(self::WAITING)->get(['id', 'title']),
+        ]);
     }
 
     /**
@@ -284,7 +306,7 @@ class PageController extends Controller
             ],
             // What the modules keep about the page, in the Page tab. Each saves its own part.
             'moduleParts' => $page === null ? [] : array_map(
-                fn (string $module, array $part): array => ['name' => "$module/{$part['component']}", 'props' => $part['props']($page)],
+                fn (string $module, array $part): array => ['name' => "$module/{$part['component']}", 'props' => $part['props']($page), 'last' => $part['last']],
                 array_keys($modules->pageTabs),
                 $modules->pageTabs,
             ),

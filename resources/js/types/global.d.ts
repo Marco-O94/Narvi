@@ -1,5 +1,6 @@
 import type { SiteTokens } from '@/components/blocks/site-theme';
 import type { Auth } from '@/types/auth';
+import type { ModuleEntry } from '@/types/navigation';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -12,8 +13,14 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
-            /** The menu entries of the modules that the user may see. */
-            moduleNavigation: { title: string; href: string }[];
+            /** The menu entries of the modules that the user may see, in the order of the menu. */
+            moduleNavigation: ModuleEntry[];
+            /** How many of the core wait for a person. Null for who is not in the panel. */
+            waiting: {
+                pages: number;
+                integrations: number;
+                users: number;
+            } | null;
             /** Whether a module has a service to connect. */
             hasIntegrations: boolean;
             sidebarOpen: boolean;

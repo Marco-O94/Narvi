@@ -9,7 +9,7 @@ use Narvi\Core\Blocks\Violation;
  */
 final class Auditing
 {
-    /** @var list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool}> */
+    /** @var list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}> */
     public private(set) array $findings = [];
 
     /** @var array<string, true> the paths that somebody links to */
@@ -32,10 +32,12 @@ final class Auditing
      * @param  Violation  $finding  with "page <path>", "header", "footer" or "site" as the file
      * @param  int|null  $pageId  the page to change, when it is one
      * @param  bool  $isQuestion  it may be right as it is, and only a person knows
+     * @param  string|null  $name  a few words for the list of the panel. Without them it shows the message, and of a question its first sentence
+     * @param  string|null  $text  what the panel shows under the name
      */
-    public function add(Violation $finding, ?int $pageId = null, bool $isQuestion = false): void
+    public function add(Violation $finding, ?int $pageId = null, bool $isQuestion = false, ?string $name = null, ?string $text = null): void
     {
-        $this->findings[] = [...$finding->jsonSerialize(), 'page_id' => $pageId, 'question' => $isQuestion];
+        $this->findings[] = [...$finding->jsonSerialize(), 'page_id' => $pageId, 'question' => $isQuestion, 'name' => $name, 'text' => $text];
     }
 
     /**
@@ -62,7 +64,7 @@ final class Auditing
     public function leadsNowhere(string $path): void
     {
         foreach ($this->elsewhere[$path] ?? [] as ['broken' => $broken, 'page_id' => $pageId]) {
-            $this->add($broken, $pageId);
+            $this->add($broken, $pageId, name: 'A link leads nowhere', text: "Nothing of the site is at $path. Correct the link, or publish the page.");
         }
 
         unset($this->elsewhere[$path]);

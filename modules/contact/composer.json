@@ -1,7 +1,7 @@
 {
     "name": "narvi/contact",
     "description": "A contact form for Narvi, with its messages in the admin panel.",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5"
@@ -17,6 +17,7 @@
                 "contact": {
                     "provider": "Narvi\\Contact\\ContactServiceProvider",
                     "title": "Contact form",
+                    "icon": "inbox",
                     "description": "Visitors write to you from a page, and you read what they send in the panel.",
                     "adds": [
                         "The block “Contact form”, for any page",

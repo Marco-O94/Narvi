@@ -65,7 +65,6 @@ import { keepPlace } from '@/components/builder/keep-place';
 import { anywhere, commandOf } from '@/components/builder/keys';
 import type { Command } from '@/components/builder/keys';
 import { isCalm, settle, watchCalm } from '@/components/builder/motion';
-import { ModuleParts } from '@/components/builder/module-parts';
 import type { ModulePart } from '@/components/builder/module-parts';
 import { MoveTo } from '@/components/builder/move-to';
 import { Navigator, rowsOf } from '@/components/builder/navigator';
@@ -1284,39 +1283,37 @@ export function Builder({
                                                     and drag it to move it.
                                                 </p>
                                             ))}
-                                        {tab === 'page' && (
-                                            <PageTab
-                                                doc={doc}
-                                                page={page}
-                                                isDirty={builder.dirty}
-                                                errors={pageErrors}
-                                                redirect={
-                                                    page && saving.moves
-                                                        ? {
-                                                              from: page.path,
-                                                              keep: saving.keepRedirect,
-                                                              onKeep: saving.setKeepRedirect,
-                                                          }
-                                                        : null
-                                                }
-                                                onChange={(values) =>
-                                                    setDoc(
-                                                        'Change the page',
-                                                        values,
-                                                    )
-                                                }
-                                                onSave={saving.save}
-                                                site={site}
-                                                canEditSite={canEditSite}
-                                            />
+                                        {/* Not taken away with the tab: what is not saved in the parts of the modules would be lost. */}
+                                        {!sitePart && (
+                                            <div hidden={tab !== 'page'}>
+                                                <PageTab
+                                                    doc={doc}
+                                                    page={page}
+                                                    isDirty={builder.dirty}
+                                                    errors={pageErrors}
+                                                    redirect={
+                                                        page && saving.moves
+                                                            ? {
+                                                                  from: page.path,
+                                                                  keep: saving.keepRedirect,
+                                                                  onKeep: saving.setKeepRedirect,
+                                                              }
+                                                            : null
+                                                    }
+                                                    onChange={(values) =>
+                                                        setDoc(
+                                                            'Change the page',
+                                                            values,
+                                                        )
+                                                    }
+                                                    onSave={saving.save}
+                                                    site={site}
+                                                    canEditSite={canEditSite}
+                                                    parts={moduleParts}
+                                                    onDirtyParts={setDirtyParts}
+                                                />
+                                            </div>
                                         )}
-                                        {/* Not taken away with the tab: what is not saved in it would be lost. */}
-                                        <div hidden={tab !== 'page'}>
-                                            <ModuleParts
-                                                parts={moduleParts}
-                                                onDirty={setDirtyParts}
-                                            />
-                                        </div>
                                     </div>
                                 </section>
 

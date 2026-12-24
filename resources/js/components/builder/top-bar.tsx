@@ -389,7 +389,7 @@ const PartStatus = ({ revision }: { revision: number | undefined }) => {
                     title={`Status of the ${root}`}
                     className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                    <StatusBadge tone="positive">
+                    <StatusBadge state="done">
                         Live
                         <Revision revision={revision} />
                     </StatusBadge>
@@ -448,9 +448,7 @@ function Status({
                         title="Status of the page"
                         className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                        <StatusBadge
-                            tone={page?.published ? 'positive' : 'neutral'}
-                        >
+                        <StatusBadge state={page?.published ? 'done' : 'draft'}>
                             {state}
                             <Revision revision={revision} />
                         </StatusBadge>

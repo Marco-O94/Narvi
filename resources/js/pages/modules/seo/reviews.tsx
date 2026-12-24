@@ -1,13 +1,19 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
 import { CalendarCheck, SearchX } from 'lucide-react';
 import { useState } from 'react';
-import { DataList, DataRow } from '@/components/data-list';
+import {
+    DataCell,
+    DataTable,
+    DataTableRow,
+    ListCard,
+    NameCell,
+    stacked,
+} from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
-import { StatusBadge } from '@/components/status-badge';
-import { Toolbar } from '@/components/toolbar';
+import { SectionNav } from '@/components/section-nav';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -19,6 +25,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 export type ReviewedPage = {
@@ -35,19 +42,40 @@ export type ReviewedPage = {
 
 const address = '/admin/seo/reviews';
 
+const views = [
+    ['due', 'Due'],
+    ['later', 'Later'],
+    ['none', 'No date'],
+] as const;
+
+type View = (typeof views)[number][0];
+
+const nothing: Record<View, [title: string, text: string]> = {
+    due: [
+        'No page is due',
+        'When the day of a page comes, you find it here and in the menu.',
+    ],
+    later: ['No page has a date to come', 'Give one under “No date”.'],
+    none: ['No page without a date', 'A new page starts here.'],
+};
+
 /** A day has no time zone: the one of the browser could show the day before. */
 const written = (day: string) =>
     new Date(day).toLocaleDateString('en', {
-        dateStyle: 'long',
+        dateStyle: 'medium',
         timeZone: 'UTC',
     });
 
 export default function Reviews({
     pages,
+    view,
+    counts,
     suggestion,
     tomorrow,
 }: {
     pages: Paginated<ReviewedPage>;
+    view: View;
+    counts: Record<View, number>;
     /** The day that the form proposes. */
     suggestion: string;
     tomorrow: string;
@@ -63,61 +91,115 @@ export default function Reviews({
                 />
 
                 <div className="space-y-4">
-                    <Toolbar>
-                        <ListSearch
-                            list={pages}
-                            label="Search by title or path"
-                        />
-                    </Toolbar>
-
-                    {pages.data.length > 0 ? (
-                        <DataList>
-                            {pages.data.map((page) => (
-                                <DataRow
-                                    key={page.id}
-                                    title={
-                                        <Link href={page.editUrl}>
-                                            {page.title}
-                                        </Link>
-                                    }
-                                    meta={[
-                                        page.path,
-                                        !page.published && 'draft',
-                                        page.checkBy &&
-                                            `check again by ${written(page.checkBy)}`,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(', ')}
-                                    actions={
-                                        <>
-                                            {page.due && (
-                                                <StatusBadge tone="warning">
-                                                    Due
-                                                </StatusBadge>
-                                            )}
+                    <ListCard
+                        label="Pages to check"
+                        views={
+                            <SectionNav
+                                label="Views of the pages"
+                                value={view}
+                                items={views.map(([id, title]) => ({
+                                    id,
+                                    title,
+                                    count: counts[id],
+                                }))}
+                                onSelect={(id) =>
+                                    router.get(
+                                        address,
+                                        {
+                                            view: id,
+                                            ...(pages.search && {
+                                                search: pages.search,
+                                            }),
+                                        },
+                                        {
+                                            preserveScroll: true,
+                                            preserveState: true,
+                                        },
+                                    )
+                                }
+                            />
+                        }
+                        search={
+                            <ListSearch
+                                list={pages}
+                                label="Search by title or path"
+                                filters={{ view }}
+                            />
+                        }
+                    >
+                        {pages.data.length > 0 ? (
+                            <DataTable
+                                className={cn(
+                                    'min-w-150',
+                                    stacked,
+                                    'max-lg:min-w-0',
+                                )}
+                                columns={[
+                                    { title: 'Page', width: '56%' },
+                                    { title: 'Check again by', width: '24%' },
+                                    {
+                                        title: 'Actions',
+                                        width: '20%',
+                                        hidden: true,
+                                    },
+                                ]}
+                            >
+                                {pages.data.map((page) => (
+                                    <DataTableRow key={page.id}>
+                                        <NameCell
+                                            title={
+                                                <Link href={page.editUrl}>
+                                                    {page.title}
+                                                </Link>
+                                            }
+                                            meta={
+                                                <span className="wrap-anywhere">
+                                                    {page.path}
+                                                    {!page.published &&
+                                                        ', draft'}
+                                                </span>
+                                            }
+                                        />
+                                        <DataCell
+                                            alert={page.due}
+                                            className="tabular-nums max-lg:empty:hidden"
+                                        >
+                                            {page.checkBy &&
+                                                written(page.checkBy)}
+                                        </DataCell>
+                                        <DataCell className="text-right max-lg:ml-auto">
                                             <DateDialog
                                                 page={page}
                                                 suggestion={suggestion}
                                                 tomorrow={tomorrow}
                                             />
-                                        </>
-                                    }
-                                />
-                            ))}
-                        </DataList>
-                    ) : pages.search ? (
-                        <EmptyState
-                            icon={SearchX}
-                            title="No page matches the search"
-                            action={
-                                <Button variant="outline" asChild>
-                                    <Link href={address}>Clear search</Link>
-                                </Button>
-                            }
-                        />
-                    ) : (
-                        <EmptyState icon={CalendarCheck} title="No pages yet" />
-                    )}
+                                        </DataCell>
+                                    </DataTableRow>
+                                ))}
+                            </DataTable>
+                        ) : pages.search ? (
+                            <EmptyState
+                                icon={SearchX}
+                                title={`No page matches “${pages.search}” here`}
+                                action={
+                                    <Button variant="outline" asChild>
+                                        <Link href={address} data={{ view }}>
+                                            Clear search
+                                        </Link>
+                                    </Button>
+                                }
+                            >
+                                It may be in another view.
+                            </EmptyState>
+                        ) : (
+                            <EmptyState
+                                icon={CalendarCheck}
+                                title={nothing[view][0]}
+                            >
+                                {nothing[view][1]}
+                            </EmptyState>
+                        )}
+                    </ListCard>
 
                     <Pagination list={pages} label="Pages" />
                 </div>

@@ -61,11 +61,18 @@ class ReviewTest extends TestCase
 
         $this->put("/admin/seo/reviews/$second->id", ['check_by' => now()->addDays(3)->toDateString()])->assertSessionHasNoErrors();
         $this->put("/admin/seo/reviews/$draft->id", ['check_by' => now()->addDays(4)->toDateString()])->assertSessionHasNoErrors();
-        $this->get('/admin/seo/reviews')->assertInertia(fn (Assert $page) => $page->where('pages.data', fn ($pages): bool => $pages->pluck('path')->all() === ['/b', '/c', '/a']));
+        $shown = fn (string $view, array $paths, array $counts) => $this->get("/admin/seo/reviews?view=$view")->assertInertia(fn (Assert $page) => $page
+            ->where('pages.data', fn ($pages): bool => $pages->pluck('path')->all() === $paths)
+            ->where('counts', array_combine(['due', 'later', 'none'], $counts)));
+        $shown('later', ['/b', '/c'], [0, 2, 1]);
+        $shown('none', ['/a'], [0, 2, 1]);
+        $shown('anything', [], [0, 2, 1]);
 
         // A draft and a page in the trash wait for nobody.
         $this->travel(5)->days();
         $this->assertSame(1, Review::due()->count());
+        $shown('due', ['/b'], [1, 1, 1]);
+        $shown('later', ['/c'], [1, 1, 1]);
         $second->delete();
         $this->assertSame(0, Review::due()->count());
 

@@ -11,6 +11,7 @@ import { ListSearch, Pagination } from '@/components/pagination';
 import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
+import { Badge } from '@/components/ui/badge';
 import TokenList from '@/components/token-list';
 import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
@@ -184,7 +185,7 @@ const unconfirmed = (user: UserRow) =>
 
 function AccountStatus({ user }: { user: UserRow }) {
     if (user.isAdmin) {
-        return <StatusBadge tone="neutral">Admin</StatusBadge>;
+        return <Badge variant="secondary">Admin</Badge>;
     }
 
     if (user.approved) {
@@ -192,9 +193,9 @@ function AccountStatus({ user }: { user: UserRow }) {
     }
 
     return user.needsApproval ? (
-        <StatusBadge tone="warning">Pending</StatusBadge>
+        <StatusBadge state="waits">Pending</StatusBadge>
     ) : (
-        <StatusBadge tone="neutral">Not for the panel</StatusBadge>
+        <StatusBadge state="off">Not for the panel</StatusBadge>
     );
 }
 
@@ -259,6 +260,7 @@ function AccountButton({ user }: { user: UserRow }) {
                 <Button
                     disabled={processing}
                     size="sm"
+                    variant="outline"
                     aria-label={`Approve ${user.name}`}
                 >
                     Approve

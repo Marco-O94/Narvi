@@ -21,6 +21,9 @@ class MarketplaceController extends Controller
             'modules' => array_map(fn (array $module): array => [
                 ...$module,
                 'usages' => $module['switchable'] && $module['on'] ? $switch->usages($module['name']) : [],
+                // Of one that is on: nothing knows what the others would add to the menu.
+                'screens' => array_values(array_map(fn (array $entry): array => ['title' => $entry['title'], 'href' => route($entry['route'], absolute: false)], $modules->navigation[$module['name']] ?? [])),
+                'turning_off' => $modules->turningOff[$module['name']]['says'] ?? null,
             ], $modules->all()),
         ]);
     }

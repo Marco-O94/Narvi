@@ -52,7 +52,7 @@ class ArticlesTest extends TestCase
         $this->get("/admin/pages/$page->id/edit")->assertInertia(fn (Assert $inertia) => $inertia
             ->where('moduleParts.0.name', 'articles/article')
             ->where('moduleParts.0.props.article', ['page_id' => $page->id, ...$sent, 'published_on' => '2027-03-01', 'revision' => $revision])
-            ->where('moduleParts.0.props.authors', [['id' => $anna->id, 'name' => 'Anna'], ['id' => $berta->id, 'name' => 'Berta']]));
+            ->where('moduleParts.0.props.authors', [['id' => $anna->id, 'name' => 'Anna', 'picture' => null], ['id' => $berta->id, 'name' => 'Berta', 'picture' => null]]));
         // The page is as it was: its history, its revision and what the machine says of it.
         $this->assertSame($row, $page->fresh()->getAttributes());
 
@@ -168,7 +168,7 @@ class ArticlesTest extends TestCase
 
         $anna = Author::query()->sole();
         $this->assertSame($about->id, $anna->page_id);
-        $this->get('/admin/articles/authors')->assertInertia(fn (Assert $inertia) => $inertia->component('modules/articles/authors')->where('authors.data.0.name', 'Anna Rossi'));
+        $this->get('/admin/articles/authors')->assertInertia(fn (Assert $inertia) => $inertia->component('modules/articles/authors')->where('authors.data.0.name', 'Anna Rossi')->where('authors.data.0.articles', 0)->where('authors.data.0.missing', []));
         $this->get('/admin/articles/authors/create')->assertOk();
         $this->get("/admin/articles/authors/$anna->id")->assertInertia(fn (Assert $inertia) => $inertia->where('author', ['id' => $anna->id, ...$sent, 'revision' => 1])->where('articles', 0));
 
@@ -182,7 +182,7 @@ class ArticlesTest extends TestCase
             $this->post('/admin/articles/authors', [...$sent, $field => $value])->assertSessionHasErrors($field);
         }
 
-        $this->post('/admin/articles/authors', [...$sent, 'profiles' => ['javascript:alert(1)']])->assertSessionHasErrors('profiles.0');
+        $this->post('/admin/articles/authors', [...$sent, 'profiles' => ['javascript:alert(1)']])->assertSessionHasErrors(['profiles.0' => 'Each address must start with https://.']);
     }
 
     public function test_the_page_of_an_author_stays_theirs_while_it_is_in_the_trash(): void
@@ -208,8 +208,10 @@ class ArticlesTest extends TestCase
         $anna = self::author('Anna');
         Article::write($page, ['reviewer_id' => $anna->id, 'reviewed_on' => '2027-03-02'], 0);
 
+        $this->get('/admin/articles/authors')->assertInertia(fn (Assert $inertia) => $inertia->where('authors.data.0.articles', 1)->where('authors.data.0.missing', ['picture', 'role', 'about']));
         $this->delete("/admin/articles/authors/$anna->id")->assertSessionHasErrors('author');
         $page->delete();
+        $this->get('/admin/articles/authors')->assertInertia(fn (Assert $inertia) => $inertia->where('authors.data.0.articles', 0));
         $this->delete("/admin/articles/authors/$anna->id")->assertSessionHasNoErrors();
 
         $this->assertModelMissing($anna);
@@ -230,7 +232,7 @@ class ArticlesTest extends TestCase
         $this->put("/admin/articles/categories/$category->id", ['name' => 'Cities', 'slug' => 'citta-darte', 'revision' => 1])->assertSessionHasNoErrors();
         $this->put("/admin/articles/categories/$category->id", ['name' => 'Towns', 'slug' => 'towns', 'revision' => 1])->assertSessionHasErrors('revision');
         $this->get('/admin/articles/categories')->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('categories.data.0', ['id' => $category->id, 'name' => 'Cities', 'slug' => 'citta-darte', 'revision' => 2, 'articles' => 1, 'url' => "/admin/articles/categories/$category->id"]));
+            ->where('categories.data.0', ['id' => $category->id, 'name' => 'Cities', 'slug' => 'citta-darte', 'revision' => 2, 'path' => '/articles/category/citta-darte', 'articles' => 1, 'url' => "/admin/articles/categories/$category->id"]));
 
         $this->delete("/admin/articles/categories/$category->id")->assertSessionHasNoErrors();
         $this->assertDatabaseCount('articles', 1);

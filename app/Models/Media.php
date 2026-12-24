@@ -53,6 +53,9 @@ class Media extends Model
         'negativeFilm', 'positiveFilm', 'print', 'softwareImage',
     ];
 
+    /** Those that the Media page calls made with AI, all of it or a part. */
+    public const array OF_AI = ['trainedAlgorithmicMedia', 'compositeWithTrainedAlgorithmicMedia'];
+
     /**
      * @return array<string, string>
      */

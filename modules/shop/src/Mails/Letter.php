@@ -19,6 +19,7 @@ use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderController;
 use Narvi\Shop\Orders\OrderLine;
 use Narvi\Shop\Payments\Providers;
+use Narvi\Shop\Payments\Refund;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
 use Symfony\Component\Mime\Email;
@@ -48,7 +49,7 @@ class Letter extends Mailable
             'confirmation' => $this->confirm(),
             'shipped' => $this->ship($isPickup),
             'cancelled' => $this->say($this->word('cancelled'))->toOrder(),
-            'refunded' => $this->say($this->word('refunded', ['amount' => Money::shown((int) $mail->data['amount'], (string) $mail->data['currency'], $mail->language)]))->toOrder(),
+            'refunded' => $this->giveBack(),
             'withdrawal' => $this->withdraw(),
             'orders' => $this->list(),
             'sign_in' => $this->say($this->word('sign_in'))->link($this->word('sign_in_link'), (string) $mail->data['path'])->say($this->word('not_you')),
@@ -166,6 +167,24 @@ class Letter extends Mailable
         }
 
         $this->parts[] = ['rows' => array_values($order->lines->map(fn (OrderLine $line): array => [self::article($line), ''])->all())];
+
+        return $this->toOrder();
+    }
+
+    /**
+     * How much, and for which articles when it is for some. Not what each costs: the delivery or another amount may be in it too.
+     */
+    private function giveBack(): self
+    {
+        $data = $this->mail->data ?? [];
+        $this->say($this->word('refunded', ['amount' => Money::shown((int) $data['amount'], (string) $data['currency'], $this->mail->language)]));
+        // One that waited since before an update has no refund.
+        $pieces = isset($data['refund']) ? Refund::query()->find($data['refund'])->lines ?? [] : [];
+
+        if ($pieces !== []) {
+            $lines = $this->order()->lines->keyBy('id');
+            $this->parts[] = ['rows' => array_values(array_map(fn (array $piece): array => [self::article($lines[$piece['line']], $piece['quantity']), ''], $pieces))];
+        }
 
         return $this->toOrder();
     }
@@ -301,8 +320,8 @@ class Letter extends Mailable
         return Blocks::word("mail.$name", $this->mail->language, ['site' => Site::current()->name, ...$values]);
     }
 
-    private static function article(OrderLine $line): string
+    private static function article(OrderLine $line, ?int $quantity = null): string
     {
-        return "$line->quantity × $line->title".implode('', array_map(fn (array $option): string => ", {$option['name']}: {$option['value']}", $line->options))." ($line->sku)";
+        return ($quantity ?? $line->quantity)." × $line->title".implode('', array_map(fn (array $option): string => ", {$option['name']}: {$option['value']}", $line->options))." ($line->sku)";
     }
 }

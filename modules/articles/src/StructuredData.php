@@ -4,6 +4,7 @@ namespace Narvi\Articles;
 
 use App\Models\Page;
 use App\Site;
+use stdClass;
 
 /**
  * What a page says of itself to machines. Only what one of its blocks shows to people, from the same row: a page without the
@@ -19,7 +20,7 @@ final class StructuredData
         $shown = $page->exists ? Blocks::on($page) : [];
         $article = $page->exists ? Article::query()->with(['author.page', 'reviewer.page', 'categories'])->find($page->id) : null;
         $about = in_array('articles/author', $shown, true) ? Author::about($page) : collect();
-        $hasByline = in_array('articles/byline', $shown, true);
+        $hasByline = self::hasByline($page, 'people');
         $hasAuthor = in_array('articles/author', $shown, true) && $about->isEmpty();
         $url = Site::url($page->path);
         $webPage = ['@id' => "$url#webpage"];
@@ -46,7 +47,7 @@ final class StructuredData
             'author' => $article->author !== null && ($hasByline || $hasAuthor) ? self::author($article->author, $site->language, $hasAuthor) : null,
             'datePublished' => $hasByline ? $article->published_on : null,
             'dateModified' => $hasByline ? $article->updated_on : null,
-            'articleSection' => $hasByline ? $article->categories->pluck('name')->all() : null,
+            'articleSection' => self::hasByline($page, 'categories') ? $article->categories->pluck('name')->all() : null,
             'citation' => in_array('articles/sources', $shown, true) ? array_map(fn (array $source): array => ['@type' => 'CreativeWork', 'name' => $source['title'], 'url' => $source['url']], $article->sources) : null,
         ]);
 
@@ -64,7 +65,7 @@ final class StructuredData
     public static function head(Page $page, Site $site): array
     {
         $article = $page->exists ? Article::query()->find($page->id) : null;
-        $hasByline = $article !== null && in_array('articles/byline', Blocks::on($page), true);
+        $hasByline = $article !== null && self::hasByline($page, 'people');
 
         return [
             'properties' => $article === null ? [] : Blocks::filled([
@@ -74,6 +75,14 @@ final class StructuredData
             ]),
             'feeds' => PublicController::listed($site->language)->exists() ? [Category::start($site->language).'/articles/feed.xml' => $site->name] : [],
         ];
+    }
+
+    /**
+     * @param  'people'|'categories'  $part
+     */
+    private static function hasByline(Page $page, string $part): bool
+    {
+        return $page->exists && array_any(Blocks::in($page->blocks), fn (stdClass $block): bool => Blocks::shows($block, $part));
     }
 
     /**

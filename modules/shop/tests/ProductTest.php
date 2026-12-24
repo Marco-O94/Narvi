@@ -42,8 +42,9 @@ class ProductTest extends ShopTestCase
         $this->assertSame(['WOOL-COAT', 'wool-coat', 1, ['material' => 'Wool', 'gender' => 'unisex']], [$coat->code, $coat->slug, $coat->revision, $coat->details]);
 
         $this->get("/admin/shop/products/$coat->id")->assertInertia(fn (Assert $inertia) => $inertia->component('modules/shop/product')
-            ->where('product.variants.0.sku', 'COAT-M')->where('product.variants.1.availability', 'out_of_stock')->where('product.category', 'coats')->where('product.path', '/products/wool-coat'));
-        $this->get('/admin/shop/products/create')->assertOk();
+            ->where('product.variants.0.sku', 'COAT-M')->where('product.variants.1.availability', 'out_of_stock')->where('product.category', 'coats')->where('product.path', '/products/wool-coat')
+            ->where('head', ['id' => $coat->id, 'title' => 'Wool coat', 'code' => 'WOOL-COAT', 'revision' => 1, 'path' => '/products/wool-coat', 'published' => false, 'picture' => self::picture('picture1'), 'price' => null, 'waiting' => 0, 'problems' => 0]));
+        $this->get('/admin/shop/products/create')->assertInertia(fn (Assert $inertia) => $inertia->where('head', null));
 
         // Nothing changed.
         $this->put("/admin/shop/products/$coat->id", [...$sent, 'revision' => 1])->assertSessionHasNoErrors();
@@ -302,6 +303,14 @@ class ProductTest extends ShopTestCase
 
         $this->get('/admin/shop/products?state=published')->assertInertia(fn (Assert $inertia) => $inertia
             ->where('products.data.0.price', ['from' => 10000, 'to' => 10000, 'currency' => 'EUR'])->where('products.data.0.stock', 3)->where('filters', ['state' => 'published']));
+        $this->get('/admin/shop/products?price=sale')->assertInertia(fn (Assert $inertia) => $inertia->where('products.data', [])->where('counts', fn ($counts): bool => $counts->all() === [
+            'all' => 2, 'state.published' => 1, 'state.draft' => 1, 'price.sale' => 0, 'stock.none' => 0, 'stock.sold_out' => 1, 'price.waiting' => 0, 'price.none' => 1, 'state.deleted' => 1,
+        ]));
+        self::price($coat, ['price' => 10000, 'sale_price' => 9000]);
+        $this->get('/admin/shop/products?price=sale')->assertInertia(fn (Assert $inertia) => $inertia->where('products.data.0.title', 'Wool coat')->where('products.data.0.on_sale', true)->where('products.total', 1));
+        Variant::query()->update(['stock' => 0]);
+        $this->get('/admin/shop/products?stock=none')->assertInertia(fn (Assert $inertia) => $inertia->where('products.total', 2));
+        Variant::query()->where('sku', 'HAT-1')->update(['stock' => 5]);
         $this->tool(ListProducts::class, ['search' => 'hat-1', 'status' => 'draft'])->assertOk()->assertStructuredContent([
             'products' => [['id' => $hat->id, 'code' => 'HAT', 'title' => 'Hat', 'path' => '/products/hat', 'status' => 'draft', 'category' => null, 'variants' => [
                 ['sku' => 'HAT-1', 'options' => ['M'], 'stock' => 5, 'availability' => 'in_stock', 'price' => null, 'sale_price' => null, 'waits' => false],

@@ -28,6 +28,20 @@ final readonly class Integrations
     }
 
     /**
+     * How many have settings that an agent proposes, of the modules that are on.
+     */
+    public function waiting(): int
+    {
+        $names = [];
+
+        foreach ($this->modules->integrations as $module => $adapters) {
+            array_push($names, ...array_map(fn (string $own): string => "$module/$own", array_keys($adapters)));
+        }
+
+        return $names === [] ? 0 : Integration::query()->whereIn('name', $names)->whereNotNull('proposal')->count();
+    }
+
+    /**
      * By group and then in alphabetical order, so that none is recommended. Never a secret, only whether there is one.
      *
      * @return list<array{name: string, group: IntegrationGroup, title: string, description: string, visitor_data: string|null, schema: stdClass, settings: stdClass|null, secrets: list<array{name: string, label: string, hint: string|null, required: bool, saved: bool, for: string|null}>, testable: bool, messages: array{address: string, hint: string}|null, connected_at: string|null, worked_at: string|null, failed_at: string|null, error: string|null, proposal: stdClass|null, proposed_at: string|null}>

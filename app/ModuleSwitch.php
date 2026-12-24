@@ -43,7 +43,7 @@ final readonly class ModuleSwitch
             );
 
             if (! $on && isset($this->modules->turningOff[$module])) {
-                $this->modules->turningOff[$module]();
+                $this->modules->turningOff[$module]['delete']();
             }
 
             // "php artisan optimize" wrote the routes and the configuration of the modules that were on then.

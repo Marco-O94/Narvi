@@ -77,7 +77,8 @@ shared as uploaded. The column `share` holds its `path`, `width`, `height` and `
 ## Finding an image
 
 The Media page and the picker of the builder show 50 images at a time, newest first, and search the name of the file
-and the alternative text. Describe an image to find it later.
+and the alternative text. Describe an image to find it later. The Media page also shows only the images without an alternative
+text, or only those made with AI, all of it or a part, with how many there are.
 
 ## Alternative text
 

@@ -26,11 +26,11 @@
             },
             "price": "€99.00",
             "before": "€129.00",
-            "beforeLabel": "Before:",
+            "beforeLabel": "Before: €129.00",
             "notes": [
+                "VAT included",
                 "Lowest price of the 30 days before the reduction: €129.00",
-                "Reduced until March 31, 2027",
-                "VAT included"
+                "Reduced until March 31, 2027"
             ],
             "availability": "In stock",
             "options": [
@@ -49,6 +49,24 @@
                             "note": "out of stock"
                         }
                     ]
+                },
+                {
+                    "name": "Colour",
+                    "values": [
+                        {
+                            "text": "Grey",
+                            "href": "/products/wool-coat?sku=COAT-M",
+                            "image": "/images/example.svg?n=40",
+                            "isChosen": true
+                        },
+                        {
+                            "text": "Blue",
+                            "href": "/products/wool-coat?sku=COAT-M-BLUE",
+                            "image": "/images/example.svg?n=41",
+                            "note": "out of stock",
+                            "isChosen": false
+                        }
+                    ]
                 }
             ],
             "description": "A warm coat of pure wool, lined.\n\nWash it by hand.",
@@ -59,14 +77,20 @@
                     "href": "/products/wool-coat?sku=COAT-M",
                     "price": "€99.00",
                     "availability": "In stock",
-                    "codes": "COAT-M"
+                    "state": "in_stock",
+                    "code": "COAT-M",
+                    "isChosen": true,
+                    "image": "/images/example.svg?n=42",
+                    "gtin": "4006381333931"
                 },
                 {
                     "title": "L",
                     "href": "/products/wool-coat?sku=COAT-L",
                     "price": "€99.00",
                     "availability": "Out of stock",
-                    "codes": "COAT-L"
+                    "state": "out_of_stock",
+                    "code": "COAT-L",
+                    "isChosen": false
                 }
             ],
             "factsTitle": "Details",
@@ -86,14 +110,6 @@
                 {
                     "name": "Material",
                     "text": "Wool"
-                },
-                {
-                    "name": "Code",
-                    "text": "COAT-M"
-                },
-                {
-                    "name": "Manufacturer",
-                    "text": "Rossi Srl\nVia Roma 1, Milan\ninfo@example.com"
                 }
             ],
             "event": {
@@ -112,6 +128,31 @@
                     "added": "It is in the cart.",
                     "see": "See the cart"
                 }
+            },
+            "state": "in_stock",
+            "picturesLabel": "Pictures",
+            "reduced": "Reduced",
+            "columns": {
+                "variant": "Variant",
+                "price": "Price",
+                "availability": "Availability",
+                "code": "Code",
+                "gtin": "GTIN"
+            },
+            "makerTitle": "Manufacturer and codes",
+            "maker": [
+                {
+                    "name": "Manufacturer",
+                    "text": "Rossi Srl\nVia Roma 1, Milan\ninfo@example.com"
+                },
+                {
+                    "name": "Code",
+                    "text": "COAT-M"
+                }
+            ],
+            "warnings": {
+                "title": "Warnings",
+                "text": "Keep away from fire."
             }
         }
     },
@@ -126,7 +167,23 @@
             "href": "/products/wool-coat",
             "image": "/images/example.svg?n=3",
             "price": "From €99.00",
-            "description": "A warm coat of pure wool, lined."
+            "description": "A warm coat of pure wool, lined.",
+            "before": "€129.00",
+            "beforeLabel": "Before: €129.00",
+            "reduced": "Reduced",
+            "colors": [
+                {
+                    "src": "/images/example.svg?n=43",
+                    "alt": "Grey",
+                    "isSoldOut": false
+                },
+                {
+                    "src": "/images/example.svg?n=44",
+                    "alt": "Blue, out of stock",
+                    "isSoldOut": true
+                }
+            ],
+            "choices": "M, L"
         }
     },
     {
@@ -141,7 +198,8 @@
             "title": "Scarf",
             "href": "/products/scarf",
             "price": "€19.00",
-            "availability": "Out of stock"
+            "availability": "Out of stock",
+            "later": "Available again from January 17, 2027"
         }
     },
     {
@@ -168,17 +226,22 @@
                 {
                     "name": "Condition",
                     "text": "New"
-                },
-                {
-                    "name": "Code",
-                    "text": "OIL-750"
                 }
             ],
             "event": {
                 "sku": "OIL-750",
                 "value": 1200,
                 "currency": "EUR"
-            }
+            },
+            "state": "preorder",
+            "picturesLabel": "Pictures",
+            "makerTitle": "Manufacturer and codes",
+            "maker": [
+                {
+                    "name": "Code",
+                    "text": "OIL-750"
+                }
+            ]
         }
     },
     {
@@ -1298,1400 +1361,1800 @@
                     "href": "/products/wool-coat?sku=SHOE-1",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-1"
+                    "state": "in_stock",
+                    "code": "SHOE-1",
+                    "isChosen": true
                 },
                 {
                     "title": "Size 2",
                     "href": "/products/wool-coat?sku=SHOE-2",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-2"
+                    "state": "in_stock",
+                    "code": "SHOE-2",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 3",
                     "href": "/products/wool-coat?sku=SHOE-3",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-3"
+                    "state": "in_stock",
+                    "code": "SHOE-3",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 4",
                     "href": "/products/wool-coat?sku=SHOE-4",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-4"
+                    "state": "in_stock",
+                    "code": "SHOE-4",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 5",
                     "href": "/products/wool-coat?sku=SHOE-5",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-5"
+                    "state": "in_stock",
+                    "code": "SHOE-5",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 6",
                     "href": "/products/wool-coat?sku=SHOE-6",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-6"
+                    "state": "in_stock",
+                    "code": "SHOE-6",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 7",
                     "href": "/products/wool-coat?sku=SHOE-7",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-7"
+                    "state": "in_stock",
+                    "code": "SHOE-7",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 8",
                     "href": "/products/wool-coat?sku=SHOE-8",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-8"
+                    "state": "in_stock",
+                    "code": "SHOE-8",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 9",
                     "href": "/products/wool-coat?sku=SHOE-9",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-9"
+                    "state": "in_stock",
+                    "code": "SHOE-9",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 10",
                     "href": "/products/wool-coat?sku=SHOE-10",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-10"
+                    "state": "in_stock",
+                    "code": "SHOE-10",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 11",
                     "href": "/products/wool-coat?sku=SHOE-11",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-11"
+                    "state": "in_stock",
+                    "code": "SHOE-11",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 12",
                     "href": "/products/wool-coat?sku=SHOE-12",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-12"
+                    "state": "in_stock",
+                    "code": "SHOE-12",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 13",
                     "href": "/products/wool-coat?sku=SHOE-13",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-13"
+                    "state": "in_stock",
+                    "code": "SHOE-13",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 14",
                     "href": "/products/wool-coat?sku=SHOE-14",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-14"
+                    "state": "in_stock",
+                    "code": "SHOE-14",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 15",
                     "href": "/products/wool-coat?sku=SHOE-15",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-15"
+                    "state": "in_stock",
+                    "code": "SHOE-15",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 16",
                     "href": "/products/wool-coat?sku=SHOE-16",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-16"
+                    "state": "in_stock",
+                    "code": "SHOE-16",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 17",
                     "href": "/products/wool-coat?sku=SHOE-17",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-17"
+                    "state": "in_stock",
+                    "code": "SHOE-17",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 18",
                     "href": "/products/wool-coat?sku=SHOE-18",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-18"
+                    "state": "in_stock",
+                    "code": "SHOE-18",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 19",
                     "href": "/products/wool-coat?sku=SHOE-19",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-19"
+                    "state": "in_stock",
+                    "code": "SHOE-19",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 20",
                     "href": "/products/wool-coat?sku=SHOE-20",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-20"
+                    "state": "in_stock",
+                    "code": "SHOE-20",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 21",
                     "href": "/products/wool-coat?sku=SHOE-21",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-21"
+                    "state": "in_stock",
+                    "code": "SHOE-21",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 22",
                     "href": "/products/wool-coat?sku=SHOE-22",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-22"
+                    "state": "in_stock",
+                    "code": "SHOE-22",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 23",
                     "href": "/products/wool-coat?sku=SHOE-23",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-23"
+                    "state": "in_stock",
+                    "code": "SHOE-23",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 24",
                     "href": "/products/wool-coat?sku=SHOE-24",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-24"
+                    "state": "in_stock",
+                    "code": "SHOE-24",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 25",
                     "href": "/products/wool-coat?sku=SHOE-25",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-25"
+                    "state": "in_stock",
+                    "code": "SHOE-25",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 26",
                     "href": "/products/wool-coat?sku=SHOE-26",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-26"
+                    "state": "in_stock",
+                    "code": "SHOE-26",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 27",
                     "href": "/products/wool-coat?sku=SHOE-27",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-27"
+                    "state": "in_stock",
+                    "code": "SHOE-27",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 28",
                     "href": "/products/wool-coat?sku=SHOE-28",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-28"
+                    "state": "in_stock",
+                    "code": "SHOE-28",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 29",
                     "href": "/products/wool-coat?sku=SHOE-29",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-29"
+                    "state": "in_stock",
+                    "code": "SHOE-29",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 30",
                     "href": "/products/wool-coat?sku=SHOE-30",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-30"
+                    "state": "in_stock",
+                    "code": "SHOE-30",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 31",
                     "href": "/products/wool-coat?sku=SHOE-31",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-31"
+                    "state": "in_stock",
+                    "code": "SHOE-31",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 32",
                     "href": "/products/wool-coat?sku=SHOE-32",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-32"
+                    "state": "in_stock",
+                    "code": "SHOE-32",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 33",
                     "href": "/products/wool-coat?sku=SHOE-33",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-33"
+                    "state": "in_stock",
+                    "code": "SHOE-33",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 34",
                     "href": "/products/wool-coat?sku=SHOE-34",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-34"
+                    "state": "in_stock",
+                    "code": "SHOE-34",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 35",
                     "href": "/products/wool-coat?sku=SHOE-35",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-35"
+                    "state": "in_stock",
+                    "code": "SHOE-35",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 36",
                     "href": "/products/wool-coat?sku=SHOE-36",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-36"
+                    "state": "in_stock",
+                    "code": "SHOE-36",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 37",
                     "href": "/products/wool-coat?sku=SHOE-37",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-37"
+                    "state": "in_stock",
+                    "code": "SHOE-37",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 38",
                     "href": "/products/wool-coat?sku=SHOE-38",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-38"
+                    "state": "in_stock",
+                    "code": "SHOE-38",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 39",
                     "href": "/products/wool-coat?sku=SHOE-39",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-39"
+                    "state": "in_stock",
+                    "code": "SHOE-39",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 40",
                     "href": "/products/wool-coat?sku=SHOE-40",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-40"
+                    "state": "in_stock",
+                    "code": "SHOE-40",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 41",
                     "href": "/products/wool-coat?sku=SHOE-41",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-41"
+                    "state": "in_stock",
+                    "code": "SHOE-41",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 42",
                     "href": "/products/wool-coat?sku=SHOE-42",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-42"
+                    "state": "in_stock",
+                    "code": "SHOE-42",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 43",
                     "href": "/products/wool-coat?sku=SHOE-43",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-43"
+                    "state": "in_stock",
+                    "code": "SHOE-43",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 44",
                     "href": "/products/wool-coat?sku=SHOE-44",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-44"
+                    "state": "in_stock",
+                    "code": "SHOE-44",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 45",
                     "href": "/products/wool-coat?sku=SHOE-45",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-45"
+                    "state": "in_stock",
+                    "code": "SHOE-45",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 46",
                     "href": "/products/wool-coat?sku=SHOE-46",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-46"
+                    "state": "in_stock",
+                    "code": "SHOE-46",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 47",
                     "href": "/products/wool-coat?sku=SHOE-47",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-47"
+                    "state": "in_stock",
+                    "code": "SHOE-47",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 48",
                     "href": "/products/wool-coat?sku=SHOE-48",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-48"
+                    "state": "in_stock",
+                    "code": "SHOE-48",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 49",
                     "href": "/products/wool-coat?sku=SHOE-49",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-49"
+                    "state": "in_stock",
+                    "code": "SHOE-49",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 50",
                     "href": "/products/wool-coat?sku=SHOE-50",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-50"
+                    "state": "in_stock",
+                    "code": "SHOE-50",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 51",
                     "href": "/products/wool-coat?sku=SHOE-51",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-51"
+                    "state": "in_stock",
+                    "code": "SHOE-51",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 52",
                     "href": "/products/wool-coat?sku=SHOE-52",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-52"
+                    "state": "in_stock",
+                    "code": "SHOE-52",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 53",
                     "href": "/products/wool-coat?sku=SHOE-53",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-53"
+                    "state": "in_stock",
+                    "code": "SHOE-53",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 54",
                     "href": "/products/wool-coat?sku=SHOE-54",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-54"
+                    "state": "in_stock",
+                    "code": "SHOE-54",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 55",
                     "href": "/products/wool-coat?sku=SHOE-55",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-55"
+                    "state": "in_stock",
+                    "code": "SHOE-55",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 56",
                     "href": "/products/wool-coat?sku=SHOE-56",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-56"
+                    "state": "in_stock",
+                    "code": "SHOE-56",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 57",
                     "href": "/products/wool-coat?sku=SHOE-57",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-57"
+                    "state": "in_stock",
+                    "code": "SHOE-57",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 58",
                     "href": "/products/wool-coat?sku=SHOE-58",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-58"
+                    "state": "in_stock",
+                    "code": "SHOE-58",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 59",
                     "href": "/products/wool-coat?sku=SHOE-59",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-59"
+                    "state": "in_stock",
+                    "code": "SHOE-59",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 60",
                     "href": "/products/wool-coat?sku=SHOE-60",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-60"
+                    "state": "in_stock",
+                    "code": "SHOE-60",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 61",
                     "href": "/products/wool-coat?sku=SHOE-61",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-61"
+                    "state": "in_stock",
+                    "code": "SHOE-61",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 62",
                     "href": "/products/wool-coat?sku=SHOE-62",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-62"
+                    "state": "in_stock",
+                    "code": "SHOE-62",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 63",
                     "href": "/products/wool-coat?sku=SHOE-63",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-63"
+                    "state": "in_stock",
+                    "code": "SHOE-63",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 64",
                     "href": "/products/wool-coat?sku=SHOE-64",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-64"
+                    "state": "in_stock",
+                    "code": "SHOE-64",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 65",
                     "href": "/products/wool-coat?sku=SHOE-65",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-65"
+                    "state": "in_stock",
+                    "code": "SHOE-65",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 66",
                     "href": "/products/wool-coat?sku=SHOE-66",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-66"
+                    "state": "in_stock",
+                    "code": "SHOE-66",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 67",
                     "href": "/products/wool-coat?sku=SHOE-67",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-67"
+                    "state": "in_stock",
+                    "code": "SHOE-67",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 68",
                     "href": "/products/wool-coat?sku=SHOE-68",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-68"
+                    "state": "in_stock",
+                    "code": "SHOE-68",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 69",
                     "href": "/products/wool-coat?sku=SHOE-69",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-69"
+                    "state": "in_stock",
+                    "code": "SHOE-69",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 70",
                     "href": "/products/wool-coat?sku=SHOE-70",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-70"
+                    "state": "in_stock",
+                    "code": "SHOE-70",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 71",
                     "href": "/products/wool-coat?sku=SHOE-71",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-71"
+                    "state": "in_stock",
+                    "code": "SHOE-71",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 72",
                     "href": "/products/wool-coat?sku=SHOE-72",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-72"
+                    "state": "in_stock",
+                    "code": "SHOE-72",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 73",
                     "href": "/products/wool-coat?sku=SHOE-73",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-73"
+                    "state": "in_stock",
+                    "code": "SHOE-73",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 74",
                     "href": "/products/wool-coat?sku=SHOE-74",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-74"
+                    "state": "in_stock",
+                    "code": "SHOE-74",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 75",
                     "href": "/products/wool-coat?sku=SHOE-75",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-75"
+                    "state": "in_stock",
+                    "code": "SHOE-75",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 76",
                     "href": "/products/wool-coat?sku=SHOE-76",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-76"
+                    "state": "in_stock",
+                    "code": "SHOE-76",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 77",
                     "href": "/products/wool-coat?sku=SHOE-77",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-77"
+                    "state": "in_stock",
+                    "code": "SHOE-77",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 78",
                     "href": "/products/wool-coat?sku=SHOE-78",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-78"
+                    "state": "in_stock",
+                    "code": "SHOE-78",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 79",
                     "href": "/products/wool-coat?sku=SHOE-79",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-79"
+                    "state": "in_stock",
+                    "code": "SHOE-79",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 80",
                     "href": "/products/wool-coat?sku=SHOE-80",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-80"
+                    "state": "in_stock",
+                    "code": "SHOE-80",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 81",
                     "href": "/products/wool-coat?sku=SHOE-81",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-81"
+                    "state": "in_stock",
+                    "code": "SHOE-81",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 82",
                     "href": "/products/wool-coat?sku=SHOE-82",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-82"
+                    "state": "in_stock",
+                    "code": "SHOE-82",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 83",
                     "href": "/products/wool-coat?sku=SHOE-83",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-83"
+                    "state": "in_stock",
+                    "code": "SHOE-83",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 84",
                     "href": "/products/wool-coat?sku=SHOE-84",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-84"
+                    "state": "in_stock",
+                    "code": "SHOE-84",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 85",
                     "href": "/products/wool-coat?sku=SHOE-85",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-85"
+                    "state": "in_stock",
+                    "code": "SHOE-85",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 86",
                     "href": "/products/wool-coat?sku=SHOE-86",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-86"
+                    "state": "in_stock",
+                    "code": "SHOE-86",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 87",
                     "href": "/products/wool-coat?sku=SHOE-87",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-87"
+                    "state": "in_stock",
+                    "code": "SHOE-87",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 88",
                     "href": "/products/wool-coat?sku=SHOE-88",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-88"
+                    "state": "in_stock",
+                    "code": "SHOE-88",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 89",
                     "href": "/products/wool-coat?sku=SHOE-89",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-89"
+                    "state": "in_stock",
+                    "code": "SHOE-89",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 90",
                     "href": "/products/wool-coat?sku=SHOE-90",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-90"
+                    "state": "in_stock",
+                    "code": "SHOE-90",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 91",
                     "href": "/products/wool-coat?sku=SHOE-91",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-91"
+                    "state": "in_stock",
+                    "code": "SHOE-91",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 92",
                     "href": "/products/wool-coat?sku=SHOE-92",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-92"
+                    "state": "in_stock",
+                    "code": "SHOE-92",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 93",
                     "href": "/products/wool-coat?sku=SHOE-93",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-93"
+                    "state": "in_stock",
+                    "code": "SHOE-93",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 94",
                     "href": "/products/wool-coat?sku=SHOE-94",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-94"
+                    "state": "in_stock",
+                    "code": "SHOE-94",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 95",
                     "href": "/products/wool-coat?sku=SHOE-95",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-95"
+                    "state": "in_stock",
+                    "code": "SHOE-95",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 96",
                     "href": "/products/wool-coat?sku=SHOE-96",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-96"
+                    "state": "in_stock",
+                    "code": "SHOE-96",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 97",
                     "href": "/products/wool-coat?sku=SHOE-97",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-97"
+                    "state": "in_stock",
+                    "code": "SHOE-97",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 98",
                     "href": "/products/wool-coat?sku=SHOE-98",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-98"
+                    "state": "in_stock",
+                    "code": "SHOE-98",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 99",
                     "href": "/products/wool-coat?sku=SHOE-99",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-99"
+                    "state": "in_stock",
+                    "code": "SHOE-99",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 100",
                     "href": "/products/wool-coat?sku=SHOE-100",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-100"
+                    "state": "in_stock",
+                    "code": "SHOE-100",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 101",
                     "href": "/products/wool-coat?sku=SHOE-101",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-101"
+                    "state": "in_stock",
+                    "code": "SHOE-101",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 102",
                     "href": "/products/wool-coat?sku=SHOE-102",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-102"
+                    "state": "in_stock",
+                    "code": "SHOE-102",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 103",
                     "href": "/products/wool-coat?sku=SHOE-103",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-103"
+                    "state": "in_stock",
+                    "code": "SHOE-103",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 104",
                     "href": "/products/wool-coat?sku=SHOE-104",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-104"
+                    "state": "in_stock",
+                    "code": "SHOE-104",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 105",
                     "href": "/products/wool-coat?sku=SHOE-105",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-105"
+                    "state": "in_stock",
+                    "code": "SHOE-105",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 106",
                     "href": "/products/wool-coat?sku=SHOE-106",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-106"
+                    "state": "in_stock",
+                    "code": "SHOE-106",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 107",
                     "href": "/products/wool-coat?sku=SHOE-107",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-107"
+                    "state": "in_stock",
+                    "code": "SHOE-107",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 108",
                     "href": "/products/wool-coat?sku=SHOE-108",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-108"
+                    "state": "in_stock",
+                    "code": "SHOE-108",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 109",
                     "href": "/products/wool-coat?sku=SHOE-109",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-109"
+                    "state": "in_stock",
+                    "code": "SHOE-109",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 110",
                     "href": "/products/wool-coat?sku=SHOE-110",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-110"
+                    "state": "in_stock",
+                    "code": "SHOE-110",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 111",
                     "href": "/products/wool-coat?sku=SHOE-111",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-111"
+                    "state": "in_stock",
+                    "code": "SHOE-111",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 112",
                     "href": "/products/wool-coat?sku=SHOE-112",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-112"
+                    "state": "in_stock",
+                    "code": "SHOE-112",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 113",
                     "href": "/products/wool-coat?sku=SHOE-113",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-113"
+                    "state": "in_stock",
+                    "code": "SHOE-113",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 114",
                     "href": "/products/wool-coat?sku=SHOE-114",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-114"
+                    "state": "in_stock",
+                    "code": "SHOE-114",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 115",
                     "href": "/products/wool-coat?sku=SHOE-115",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-115"
+                    "state": "in_stock",
+                    "code": "SHOE-115",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 116",
                     "href": "/products/wool-coat?sku=SHOE-116",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-116"
+                    "state": "in_stock",
+                    "code": "SHOE-116",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 117",
                     "href": "/products/wool-coat?sku=SHOE-117",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-117"
+                    "state": "in_stock",
+                    "code": "SHOE-117",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 118",
                     "href": "/products/wool-coat?sku=SHOE-118",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-118"
+                    "state": "in_stock",
+                    "code": "SHOE-118",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 119",
                     "href": "/products/wool-coat?sku=SHOE-119",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-119"
+                    "state": "in_stock",
+                    "code": "SHOE-119",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 120",
                     "href": "/products/wool-coat?sku=SHOE-120",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-120"
+                    "state": "in_stock",
+                    "code": "SHOE-120",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 121",
                     "href": "/products/wool-coat?sku=SHOE-121",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-121"
+                    "state": "in_stock",
+                    "code": "SHOE-121",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 122",
                     "href": "/products/wool-coat?sku=SHOE-122",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-122"
+                    "state": "in_stock",
+                    "code": "SHOE-122",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 123",
                     "href": "/products/wool-coat?sku=SHOE-123",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-123"
+                    "state": "in_stock",
+                    "code": "SHOE-123",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 124",
                     "href": "/products/wool-coat?sku=SHOE-124",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-124"
+                    "state": "in_stock",
+                    "code": "SHOE-124",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 125",
                     "href": "/products/wool-coat?sku=SHOE-125",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-125"
+                    "state": "in_stock",
+                    "code": "SHOE-125",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 126",
                     "href": "/products/wool-coat?sku=SHOE-126",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-126"
+                    "state": "in_stock",
+                    "code": "SHOE-126",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 127",
                     "href": "/products/wool-coat?sku=SHOE-127",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-127"
+                    "state": "in_stock",
+                    "code": "SHOE-127",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 128",
                     "href": "/products/wool-coat?sku=SHOE-128",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-128"
+                    "state": "in_stock",
+                    "code": "SHOE-128",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 129",
                     "href": "/products/wool-coat?sku=SHOE-129",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-129"
+                    "state": "in_stock",
+                    "code": "SHOE-129",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 130",
                     "href": "/products/wool-coat?sku=SHOE-130",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-130"
+                    "state": "in_stock",
+                    "code": "SHOE-130",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 131",
                     "href": "/products/wool-coat?sku=SHOE-131",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-131"
+                    "state": "in_stock",
+                    "code": "SHOE-131",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 132",
                     "href": "/products/wool-coat?sku=SHOE-132",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-132"
+                    "state": "in_stock",
+                    "code": "SHOE-132",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 133",
                     "href": "/products/wool-coat?sku=SHOE-133",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-133"
+                    "state": "in_stock",
+                    "code": "SHOE-133",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 134",
                     "href": "/products/wool-coat?sku=SHOE-134",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-134"
+                    "state": "in_stock",
+                    "code": "SHOE-134",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 135",
                     "href": "/products/wool-coat?sku=SHOE-135",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-135"
+                    "state": "in_stock",
+                    "code": "SHOE-135",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 136",
                     "href": "/products/wool-coat?sku=SHOE-136",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-136"
+                    "state": "in_stock",
+                    "code": "SHOE-136",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 137",
                     "href": "/products/wool-coat?sku=SHOE-137",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-137"
+                    "state": "in_stock",
+                    "code": "SHOE-137",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 138",
                     "href": "/products/wool-coat?sku=SHOE-138",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-138"
+                    "state": "in_stock",
+                    "code": "SHOE-138",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 139",
                     "href": "/products/wool-coat?sku=SHOE-139",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-139"
+                    "state": "in_stock",
+                    "code": "SHOE-139",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 140",
                     "href": "/products/wool-coat?sku=SHOE-140",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-140"
+                    "state": "in_stock",
+                    "code": "SHOE-140",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 141",
                     "href": "/products/wool-coat?sku=SHOE-141",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-141"
+                    "state": "in_stock",
+                    "code": "SHOE-141",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 142",
                     "href": "/products/wool-coat?sku=SHOE-142",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-142"
+                    "state": "in_stock",
+                    "code": "SHOE-142",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 143",
                     "href": "/products/wool-coat?sku=SHOE-143",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-143"
+                    "state": "in_stock",
+                    "code": "SHOE-143",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 144",
                     "href": "/products/wool-coat?sku=SHOE-144",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-144"
+                    "state": "in_stock",
+                    "code": "SHOE-144",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 145",
                     "href": "/products/wool-coat?sku=SHOE-145",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-145"
+                    "state": "in_stock",
+                    "code": "SHOE-145",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 146",
                     "href": "/products/wool-coat?sku=SHOE-146",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-146"
+                    "state": "in_stock",
+                    "code": "SHOE-146",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 147",
                     "href": "/products/wool-coat?sku=SHOE-147",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-147"
+                    "state": "in_stock",
+                    "code": "SHOE-147",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 148",
                     "href": "/products/wool-coat?sku=SHOE-148",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-148"
+                    "state": "in_stock",
+                    "code": "SHOE-148",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 149",
                     "href": "/products/wool-coat?sku=SHOE-149",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-149"
+                    "state": "in_stock",
+                    "code": "SHOE-149",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 150",
                     "href": "/products/wool-coat?sku=SHOE-150",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-150"
+                    "state": "in_stock",
+                    "code": "SHOE-150",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 151",
                     "href": "/products/wool-coat?sku=SHOE-151",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-151"
+                    "state": "in_stock",
+                    "code": "SHOE-151",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 152",
                     "href": "/products/wool-coat?sku=SHOE-152",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-152"
+                    "state": "in_stock",
+                    "code": "SHOE-152",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 153",
                     "href": "/products/wool-coat?sku=SHOE-153",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-153"
+                    "state": "in_stock",
+                    "code": "SHOE-153",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 154",
                     "href": "/products/wool-coat?sku=SHOE-154",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-154"
+                    "state": "in_stock",
+                    "code": "SHOE-154",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 155",
                     "href": "/products/wool-coat?sku=SHOE-155",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-155"
+                    "state": "in_stock",
+                    "code": "SHOE-155",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 156",
                     "href": "/products/wool-coat?sku=SHOE-156",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-156"
+                    "state": "in_stock",
+                    "code": "SHOE-156",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 157",
                     "href": "/products/wool-coat?sku=SHOE-157",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-157"
+                    "state": "in_stock",
+                    "code": "SHOE-157",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 158",
                     "href": "/products/wool-coat?sku=SHOE-158",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-158"
+                    "state": "in_stock",
+                    "code": "SHOE-158",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 159",
                     "href": "/products/wool-coat?sku=SHOE-159",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-159"
+                    "state": "in_stock",
+                    "code": "SHOE-159",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 160",
                     "href": "/products/wool-coat?sku=SHOE-160",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-160"
+                    "state": "in_stock",
+                    "code": "SHOE-160",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 161",
                     "href": "/products/wool-coat?sku=SHOE-161",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-161"
+                    "state": "in_stock",
+                    "code": "SHOE-161",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 162",
                     "href": "/products/wool-coat?sku=SHOE-162",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-162"
+                    "state": "in_stock",
+                    "code": "SHOE-162",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 163",
                     "href": "/products/wool-coat?sku=SHOE-163",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-163"
+                    "state": "in_stock",
+                    "code": "SHOE-163",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 164",
                     "href": "/products/wool-coat?sku=SHOE-164",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-164"
+                    "state": "in_stock",
+                    "code": "SHOE-164",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 165",
                     "href": "/products/wool-coat?sku=SHOE-165",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-165"
+                    "state": "in_stock",
+                    "code": "SHOE-165",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 166",
                     "href": "/products/wool-coat?sku=SHOE-166",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-166"
+                    "state": "in_stock",
+                    "code": "SHOE-166",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 167",
                     "href": "/products/wool-coat?sku=SHOE-167",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-167"
+                    "state": "in_stock",
+                    "code": "SHOE-167",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 168",
                     "href": "/products/wool-coat?sku=SHOE-168",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-168"
+                    "state": "in_stock",
+                    "code": "SHOE-168",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 169",
                     "href": "/products/wool-coat?sku=SHOE-169",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-169"
+                    "state": "in_stock",
+                    "code": "SHOE-169",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 170",
                     "href": "/products/wool-coat?sku=SHOE-170",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-170"
+                    "state": "in_stock",
+                    "code": "SHOE-170",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 171",
                     "href": "/products/wool-coat?sku=SHOE-171",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-171"
+                    "state": "in_stock",
+                    "code": "SHOE-171",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 172",
                     "href": "/products/wool-coat?sku=SHOE-172",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-172"
+                    "state": "in_stock",
+                    "code": "SHOE-172",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 173",
                     "href": "/products/wool-coat?sku=SHOE-173",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-173"
+                    "state": "in_stock",
+                    "code": "SHOE-173",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 174",
                     "href": "/products/wool-coat?sku=SHOE-174",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-174"
+                    "state": "in_stock",
+                    "code": "SHOE-174",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 175",
                     "href": "/products/wool-coat?sku=SHOE-175",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-175"
+                    "state": "in_stock",
+                    "code": "SHOE-175",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 176",
                     "href": "/products/wool-coat?sku=SHOE-176",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-176"
+                    "state": "in_stock",
+                    "code": "SHOE-176",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 177",
                     "href": "/products/wool-coat?sku=SHOE-177",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-177"
+                    "state": "in_stock",
+                    "code": "SHOE-177",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 178",
                     "href": "/products/wool-coat?sku=SHOE-178",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-178"
+                    "state": "in_stock",
+                    "code": "SHOE-178",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 179",
                     "href": "/products/wool-coat?sku=SHOE-179",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-179"
+                    "state": "in_stock",
+                    "code": "SHOE-179",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 180",
                     "href": "/products/wool-coat?sku=SHOE-180",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-180"
+                    "state": "in_stock",
+                    "code": "SHOE-180",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 181",
                     "href": "/products/wool-coat?sku=SHOE-181",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-181"
+                    "state": "in_stock",
+                    "code": "SHOE-181",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 182",
                     "href": "/products/wool-coat?sku=SHOE-182",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-182"
+                    "state": "in_stock",
+                    "code": "SHOE-182",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 183",
                     "href": "/products/wool-coat?sku=SHOE-183",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-183"
+                    "state": "in_stock",
+                    "code": "SHOE-183",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 184",
                     "href": "/products/wool-coat?sku=SHOE-184",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-184"
+                    "state": "in_stock",
+                    "code": "SHOE-184",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 185",
                     "href": "/products/wool-coat?sku=SHOE-185",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-185"
+                    "state": "in_stock",
+                    "code": "SHOE-185",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 186",
                     "href": "/products/wool-coat?sku=SHOE-186",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-186"
+                    "state": "in_stock",
+                    "code": "SHOE-186",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 187",
                     "href": "/products/wool-coat?sku=SHOE-187",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-187"
+                    "state": "in_stock",
+                    "code": "SHOE-187",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 188",
                     "href": "/products/wool-coat?sku=SHOE-188",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-188"
+                    "state": "in_stock",
+                    "code": "SHOE-188",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 189",
                     "href": "/products/wool-coat?sku=SHOE-189",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-189"
+                    "state": "in_stock",
+                    "code": "SHOE-189",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 190",
                     "href": "/products/wool-coat?sku=SHOE-190",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-190"
+                    "state": "in_stock",
+                    "code": "SHOE-190",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 191",
                     "href": "/products/wool-coat?sku=SHOE-191",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-191"
+                    "state": "in_stock",
+                    "code": "SHOE-191",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 192",
                     "href": "/products/wool-coat?sku=SHOE-192",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-192"
+                    "state": "in_stock",
+                    "code": "SHOE-192",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 193",
                     "href": "/products/wool-coat?sku=SHOE-193",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-193"
+                    "state": "in_stock",
+                    "code": "SHOE-193",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 194",
                     "href": "/products/wool-coat?sku=SHOE-194",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-194"
+                    "state": "in_stock",
+                    "code": "SHOE-194",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 195",
                     "href": "/products/wool-coat?sku=SHOE-195",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-195"
+                    "state": "in_stock",
+                    "code": "SHOE-195",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 196",
                     "href": "/products/wool-coat?sku=SHOE-196",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-196"
+                    "state": "in_stock",
+                    "code": "SHOE-196",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 197",
                     "href": "/products/wool-coat?sku=SHOE-197",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-197"
+                    "state": "in_stock",
+                    "code": "SHOE-197",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 198",
                     "href": "/products/wool-coat?sku=SHOE-198",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-198"
+                    "state": "in_stock",
+                    "code": "SHOE-198",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 199",
                     "href": "/products/wool-coat?sku=SHOE-199",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-199"
+                    "state": "in_stock",
+                    "code": "SHOE-199",
+                    "isChosen": false
                 },
                 {
                     "title": "Size 200",
                     "href": "/products/wool-coat?sku=SHOE-200",
                     "price": "€80.00",
                     "availability": "In stock",
-                    "codes": "SHOE-200"
+                    "state": "in_stock",
+                    "code": "SHOE-200",
+                    "isChosen": false
                 }
             ],
             "factsTitle": "Details",
@@ -2797,6 +3260,15 @@
                 "sku": "SHOE-1",
                 "value": 8000,
                 "currency": "EUR"
+            },
+            "state": "in_stock",
+            "picturesLabel": "Pictures",
+            "columns": {
+                "variant": "Variant",
+                "price": "Price",
+                "availability": "Availability",
+                "code": "Code",
+                "gtin": "GTIN"
             }
         }
     }

@@ -162,7 +162,13 @@ class PersonPublishesTest extends TestCase
 
         $this->actingAs($person);
         $this->get('/admin')->assertInertia(fn (Assert $inertia) => $inertia->where('proposals', [['id' => $page->id, 'title' => 'About']]));
-        $this->get('/admin/pages')->assertInertia(fn (Assert $inertia) => $inertia->where('pages.data.0.proposed', true));
+        Page::factory()->create(['path' => '/']);
+        // First, whatever its path.
+        $this->get('/admin/pages')->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('pages.data.0.proposed', true)
+            ->where('pages.data.1.path', '/')
+            ->where('proposed', [['id' => $page->id, 'title' => 'About']])
+            ->where('counts.check', 1));
         $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia->where('page.proposed', true));
         $this->get("$review/preview")->assertOk()->assertHeader('X-Robots-Tag', 'noindex')->assertInertia(fn (Assert $inertia) => $inertia
             ->component('site/page')->where('blocks.0.children.1.props.text', 'New title'));

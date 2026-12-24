@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { day } from '@/pages/modules/shop/order-parts';
+import { day } from '@/pages/modules/shop/amounts';
 
 export type WithdrawalRow = {
     id: number;

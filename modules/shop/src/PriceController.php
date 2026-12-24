@@ -19,10 +19,11 @@ class PriceController extends Controller
         $product->load(['variants.prices', 'variants.waiting']);
 
         return Inertia::render('modules/shop/prices', [
-            'product' => ['id' => $product->id, 'title' => $product->title, 'published' => $product->published_at !== null, 'revision' => $product->revision],
+            'product' => $product->head(),
             'variants' => $product->variants->map(fn (Variant $variant): array => [
                 ...$variant->shown(),
-                'seen' => $variant->waiting === null ? null : self::seen($variant->waiting),
+                'picture' => $variant->picture ?? $product->pictures[0]['src'] ?? null,
+                'seen' => $variant->waiting?->seen(),
                 'now' => $variant->offer()['amount'] ?? null,
                 'history' => $variant->prices->reverse()->take(self::SHOWN)->values()->map(fn (Price $price): array => [
                     'id' => $price->id,
@@ -63,7 +64,7 @@ class PriceController extends Controller
         ['revision' => $revision] = $request->validate(['revision' => ['required', 'integer']]);
         $waiting = $this->waiting($request, $product);
 
-        if ($request->input('seen') !== self::seen($waiting)) {
+        if ($request->input('seen') !== $waiting->seen()) {
             throw ValidationException::withMessages(['seen' => __('An agent changed this price after you opened it. Nothing was saved: reload to see it.')]);
         }
 
@@ -72,7 +73,8 @@ class PriceController extends Controller
         Price::change([['sku' => $request->input('sku'), 'revision' => (int) $revision, ...$values]], byAgent: false);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Price confirmed.')]);
 
-        return redirect()->route('shop.prices.edit', $product);
+        // The list of the products asks too.
+        return back(fallback: route('shop.prices.edit', $product));
     }
 
     public function refuse(Request $request, Product $product): RedirectResponse
@@ -80,7 +82,7 @@ class PriceController extends Controller
         $this->waiting($request, $product)->delete();
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Price refused. Nothing changed.')]);
 
-        return redirect()->route('shop.prices.edit', $product);
+        return back(fallback: route('shop.prices.edit', $product));
     }
 
     private function waiting(Request $request, Product $product): WaitingPrice
@@ -89,11 +91,6 @@ class PriceController extends Controller
 
         return $product->variants()->where('sku', $request->input('sku'))->first()->waiting
             ?? throw ValidationException::withMessages(['sku' => __('No price of this variant waits any more. Reload to see the present ones.')]);
-    }
-
-    private static function seen(WaitingPrice $waiting): string
-    {
-        return hash('xxh128', (string) json_encode($waiting->asked()));
     }
 
     /**

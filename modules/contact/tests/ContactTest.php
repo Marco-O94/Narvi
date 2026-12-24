@@ -191,7 +191,7 @@ class ContactTest extends TestCase
         // An ordinary user, not an administrator.
         $this->actingAs(User::factory()->create())->get('/admin/contact/messages')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('modules/contact/messages')
-            ->where('moduleNavigation', [['title' => 'Messages', 'href' => '/admin/contact/messages']])
+            ->where('moduleNavigation', [['title' => 'Messages', 'href' => '/admin/contact/messages', 'group' => null, 'icon' => 'inbox', 'waiting' => 1]])
             ->has('messages.data', 1)
             ->where('messages.data.0.message', self::MESSAGE['message'])
             ->where('messages.data.0.read', false)

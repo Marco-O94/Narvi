@@ -1,26 +1,32 @@
 [
     {
         "name": "default",
-        "props": {},
+        "props": {
+            "part": "all"
+        },
         "data": {
             "facts": [
                 {
+                    "kind": "author",
                     "label": "By",
                     "text": "Anna Rossi",
                     "href": "/team/anna",
                     "detail": "Head gardener"
                 },
                 {
+                    "kind": "published",
                     "label": "Published",
                     "day": "March 1, 2027",
                     "date": "2027-03-01"
                 },
                 {
+                    "kind": "updated",
                     "label": "Updated",
                     "day": "April 12, 2027",
                     "date": "2027-04-12"
                 },
                 {
+                    "kind": "reviewer",
                     "label": "Reviewed by",
                     "text": "Berta Neri",
                     "detail": "Agronomist",
@@ -43,14 +49,29 @@
     {
         "name": "with-picture",
         "props": {
-            "showPicture": true
+            "showPicture": true,
+            "part": "people"
         },
         "data": {
             "picture": "/images/anna.jpg",
             "facts": [
                 {
+                    "kind": "author",
                     "label": "By",
-                    "text": "Anna Rossi"
+                    "text": "Anna Rossi",
+                    "detail": "Head gardener"
+                },
+                {
+                    "kind": "published",
+                    "label": "Published",
+                    "day": "March 1, 2027",
+                    "date": "2027-03-01"
+                },
+                {
+                    "kind": "updated",
+                    "label": "Updated",
+                    "day": "April 12, 2027",
+                    "date": "2027-04-12"
                 }
             ],
             "categories": []
@@ -64,6 +85,7 @@
         "data": {
             "facts": [
                 {
+                    "kind": "published",
                     "label": "Pubblicato il",
                     "day": "1 marzo 2027",
                     "date": "2027-03-01"
@@ -78,7 +100,8 @@
             "showPicture": false,
             "authorLabel": "Di",
             "updatedLabel": "Aggiornato il",
-            "reviewedLabel": "Rivisto da"
+            "reviewedLabel": "Rivisto da",
+            "part": "categories"
         },
         "data": {
             "facts": [],

@@ -48,7 +48,7 @@ class SearchConsole implements TestableIntegration
 
     public function description(): string
     {
-        return 'Reads once a day how often Google showed each page, how many people opened it and what they searched for, so that your AI agent works on the pages that people look for.';
+        return 'What people search for before they find you.';
     }
 
     public function group(): IntegrationGroup

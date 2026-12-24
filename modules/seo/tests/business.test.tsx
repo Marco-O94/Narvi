@@ -101,14 +101,21 @@ afterEach(() => {
     document.body.innerHTML = '';
 });
 
-test('days are kept in the order of the week, and each save follows the last one', () => {
+const type = (id: string, value: string) =>
+    act(() => {
+        const input = document.getElementById(id) as HTMLInputElement;
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            'value',
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+test('days with the same hours are stored together, and each save follows the last one', () => {
     answer.flash = { revision: 4 };
     show(facts());
-    act(() =>
-        document
-            .querySelector<HTMLElement>('[aria-label="Days of row 1"] button')
-            ?.click(),
-    );
+    type('hours-monday-0-opens', '09:00');
+    type('hours-monday-0-closes', '18:00');
     press('Save');
     press('Save');
 
@@ -118,11 +125,30 @@ test('days are kept in the order of the week, and each save follows the last one
             revision: 3,
             name: 'Oak',
             latitude: '41.9',
-            hours: [{ days: ['monday', 'friday'] }],
+            hours: [
+                { days: ['monday', 'friday'], opens: '09:00', closes: '18:00' },
+            ],
             profiles: ['https://social.example/oak'],
         },
     ]);
     expect(sent.mock.calls[1][1].revision).toBe(4);
+});
+
+test('a day with a break has two rows of hours, and the focus follows it', () => {
+    show(facts());
+    press('Add a break');
+    expect(document.activeElement?.id).toBe('hours-friday-1-opens');
+    type('hours-friday-1-opens', '19:00');
+    type('hours-friday-1-closes', '22:00');
+    press('Save');
+    expect(sent.mock.calls[0][1].hours).toEqual([
+        { days: ['friday'], opens: '09:00', closes: '18:00' },
+        { days: ['friday'], opens: '19:00', closes: '22:00' },
+    ]);
+
+    press('Remove the hours after the break of Friday');
+    expect(document.getElementById('hours-friday-1-opens')).toBeNull();
+    expect(document.activeElement?.id).toBe('hours-friday-0-closes');
 });
 
 test('the hours that an organization does not show are left as they are', () => {
@@ -130,48 +156,46 @@ test('the hours that an organization does not show are left as they are', () => 
     expect(document.body.textContent).not.toContain('Opening hours');
     press('Save');
 
-    expect(sent.mock.calls[0][1]).not.toHaveProperty('hours');
-    expect(sent.mock.calls[0][1]).not.toHaveProperty('latitude');
+    const stored = JSON.parse(JSON.stringify(sent.mock.calls[0][1]));
+    expect(stored).not.toHaveProperty('hours');
+    expect(stored).not.toHaveProperty('latitude');
 });
 
-test('every error of a row is said at its field', () => {
-    answer.errors = {
-        'hours.1.days': 'Choose the days.',
-        'hours.1.opens': 'The opening time is required.',
-        'hours.1.closes': 'The closing time is required.',
-    };
-    show(facts());
-    press('Add hours');
+test('the error of a row is said at the hours of each of its days', () => {
+    answer.errors = { 'hours.1.closes': 'The closing time is required.' };
+    show(
+        facts({
+            hours: [
+                { days: ['monday'], opens: '09:00', closes: '18:00' },
+                { days: ['friday', 'saturday'], opens: '10:00', closes: '' },
+            ],
+        }),
+    );
     press('Save');
 
+    const invalid = [...document.querySelectorAll('[aria-invalid]')];
     expect(
-        document.querySelector('[aria-label="Row 2"]')?.textContent,
-    ).toContain('The opening time is required.');
-    expect(
-        document.querySelector('[aria-label="Row 1"]')?.textContent,
-    ).not.toContain('required');
-
-    const described = [
-        ...document.querySelectorAll('[aria-label="Row 2"] [aria-describedby]'),
-    ].map((control) => [
-        control.getAttribute('aria-invalid'),
-        document.getElementById(control.getAttribute('aria-describedby')!)
-            ?.textContent,
+        invalid.map((control) => [
+            control.id,
+            document.getElementById(control.getAttribute('aria-describedby')!)
+                ?.textContent,
+        ]),
+    ).toEqual([
+        ['hours-friday-0-closes', 'The closing time is required.'],
+        ['hours-saturday-0-closes', 'The closing time is required.'],
     ]);
-    expect(described).toEqual([
-        [null, 'Choose the days.'],
-        ['true', 'The opening time is required.'],
-        ['true', 'The closing time is required.'],
-    ]);
-    expect(
-        document.querySelectorAll('[aria-label="Row 1"] [aria-invalid]'),
-    ).toHaveLength(0);
 });
 
 test('the focus goes to the button that adds when the last row goes', () => {
-    show(facts());
+    show(
+        facts({
+            exceptions: [
+                { from: '2026-12-25', to: '2026-12-25', opens: '', closes: '' },
+            ],
+        }),
+    );
     press('Remove');
 
     expect(document.querySelector('[aria-label="Row 1"]')).toBeNull();
-    expect(document.activeElement?.textContent).toBe('Add hours');
+    expect(document.activeElement?.textContent).toBe('Add days');
 });

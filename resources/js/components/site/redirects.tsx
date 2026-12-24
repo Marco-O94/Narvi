@@ -106,7 +106,7 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                                     )}
                                     {page && !published && (
                                         <span className="flex flex-wrap items-center gap-x-2">
-                                            <StatusBadge tone="warning">
+                                            <StatusBadge state="draft">
                                                 Draft page
                                             </StatusBadge>
                                             visitors get “not found”

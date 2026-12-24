@@ -397,7 +397,7 @@ const order = {
         amounts,
         way: { name: 'Courier', days: '1–3', place: null },
         address: ['Anna', 'Milano'],
-        state: 'waiting',
+        state: 'waiting' as const,
         refunded: null,
         stateText: 'We are waiting.',
         isWaiting: true,

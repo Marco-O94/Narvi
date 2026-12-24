@@ -48,7 +48,7 @@ In the panel, on a site with more than one language:
 
 - The Page tab has the **language**, **The same page in another language**, which takes the path of any version of an existing group, and the other languages with a link to each version. **Translate** makes the missing one: a draft with a copy of the saved page, ready to be written in the other language. Its links still lead to
   the pages of the first one.
-- The list of pages shows the language of each page and its other versions.
+- The list of pages shows each page once, with its version in each language beside it.
 
 Over MCP they are `language` and `translation_of` of `save_page`. Narvi translates nothing by itself: a person or an agent writes the text.
 
@@ -302,7 +302,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
-- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get. A [module](modules.md#pagetabmodule-component-props) can add a part of its own, which it saves apart from the page.
+- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake. It follows what is on screen, saved or not. A click goes to the field.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.

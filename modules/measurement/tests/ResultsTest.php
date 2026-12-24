@@ -322,16 +322,22 @@ class ResultsTest extends TestCase
         $this->connect('plausible', self::PLAUSIBLE);
         $this->daysRead(56);
         $this->counted('/about', 'page_view', '2026-12-20', 12);
+        $this->counted('/about', 'page_view', '2026-10-29', 3);
 
         $this->get('/admin/measurement/results')->assertRedirect('/login');
         $this->actingAs(User::factory()->create())->get('/admin/measurement/results')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
             ->component('modules/measurement/results')
             ->where('connectUrl', null)
             ->where('sources.0.events.0.count', 12)
+            // One of each day that is compared, with the views of all the pages.
+            ->has('sources.0.days', 56)
+            ->where('sources.0.days.0', ['day' => '2026-10-29', 'count' => 3])
+            ->where('sources.0.days.52', ['day' => '2026-12-20', 'count' => 12])
             ->where('sources.0.pages', [['path' => '/about', 'events' => ['page_view' => 12]]])
             ->where('changes.0.path', '/about'));
         $this->get("/admin/pages/{$page->id}/edit")->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
             ->where('moduleParts.0.name', 'measurement/results')
+            ->where('moduleParts.0.last', true)
             ->where('moduleParts.0.props.sources.0.events.0.count', 12));
     }
 

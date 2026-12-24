@@ -131,7 +131,9 @@ test('a person signs that a tool needs no consent, by name and after a tick', as
     expect(button('Sign')?.getAttribute('aria-disabled')).toBe('true');
 
     await act(async () =>
-        document.querySelector<HTMLElement>('[role="checkbox"]')?.click(),
+        document
+            .querySelector<HTMLElement>('[role="dialog"] [role="checkbox"]')
+            ?.click(),
     );
     expect(button('Sign')?.hasAttribute('aria-disabled')).toBe(false);
 });
@@ -156,6 +158,23 @@ test('a tool for advertising cannot be exempted, and a statement on old settings
     ).toHaveLength(1);
     expect(document.body.textContent).toContain('Its settings have changed');
     expect(document.body.textContent).not.toContain('Nobody is asked');
+});
+
+test('the preview shows the words as they are written, and a tool for advertising only as an example', async () => {
+    show([]);
+    const preview = () =>
+        document.querySelector('aside [lang="it"].\\@container');
+    expect(preview()).toBeNull();
+
+    await act(async () =>
+        document.querySelector<HTMLElement>('#as-if')?.click(),
+    );
+    expect(preview()?.textContent).toContain('Va bene?');
+    expect(preview()?.textContent).toContain('Accetta');
+
+    show([tool({ purpose: 'marketing' })]);
+    expect(preview()?.textContent).toContain('Visits');
+    expect(document.querySelector('#as-if')).toBeNull();
 });
 
 test('it says when the question is nowhere, only while there is something to ask', () => {

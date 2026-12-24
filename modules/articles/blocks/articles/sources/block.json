@@ -59,6 +59,10 @@
                                 "type": "string",
                                 "role": "link"
                             },
+                            "host": {
+                                "type": "string",
+                                "description": "Where \"url\" leads, for people."
+                            },
                             "address": {
                                 "type": "string",
                                 "role": "text",

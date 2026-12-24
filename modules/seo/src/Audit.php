@@ -28,7 +28,7 @@ final class Audit
     public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame) {}
 
     /**
-     * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool}>
+     * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}>
      */
     public function run(): array
     {
@@ -64,7 +64,8 @@ final class Audit
 
         foreach ($listed as $path => $page) {
             if ($path !== '/' && ! isset($this->found->linked[$path])) {
-                $this->say($page, 'orphan', 'No other page links to this one, and neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.');
+                $this->say($page, 'orphan', 'No other page links to this one, and neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.',
+                    'No page links here', 'Neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.');
             }
         }
 
@@ -103,14 +104,15 @@ final class Audit
     private function headings(Page $page, array $headings): void
     {
         if (! in_array(1, array_column($headings, 0), true)) {
-            $this->say($page, 'heading', 'The page has no heading of level 1. Add one at the top that says what the page is about.');
+            $this->say($page, 'heading', 'The page has no heading of level 1. Add one at the top that says what the page is about.', 'No heading of level 1', 'Add one at the top that says what the page is about.');
         }
 
         $previous = null;
 
         foreach ($headings as [$level, $at]) {
             if ($previous !== null && $level > $previous + 1) {
-                $this->say($page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.', $at, $level);
+                $this->say($page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.',
+                    'A heading skips a level', "Level $level comes after level $previous. Use level ".($previous + 1).', or add the heading that is missing between the two.', $at, $level);
             }
 
             $previous = $level;
@@ -130,7 +132,7 @@ final class Audit
                     // The same name may be right in two languages.
                     $same[$rule]["$page->language ".Str::lower(Str::squish($text))][] = $path;
                 } else {
-                    $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.");
+                    $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.", "No $rule of its own", 'Write one or two sentences on what a visitor finds there.');
                 }
             }
         }
@@ -139,7 +141,8 @@ final class Audit
             foreach (array_filter($texts, fn (array $paths): bool => count($paths) > 1) as $paths) {
                 foreach ($paths as $path) {
                     $other = $paths[0] === $path ? $paths[1] : $paths[0];
-                    $this->say($pages[$path], $rule, "The page \"$other\"".(count($paths) > 2 ? ' and '.(count($paths) - 2).' more have' : ' has')." the same $rule. Give each page one that says what only it holds.");
+                    $more = count($paths) > 2 ? ' and '.(count($paths) - 2).' more' : '';
+                    $this->say($pages[$path], $rule, "The page \"$other\"$more ".($more === '' ? 'has' : 'have')." the same $rule. Give each page one that says what only it holds.", "Same $rule as $other$more", 'Give each page one that says what only it holds.');
                 }
             }
         }
@@ -182,10 +185,12 @@ final class Audit
 
             $broken = new Violation($file, $at, 'link', "The link leads nowhere: no published page, no redirect and nothing else of the site is at \"$path\". Correct it, or publish the page.", $link);
 
-            if (! $taken[$path] ??= PagePath::isTaken($path)) {
-                $this->found->add($broken, $page?->id);
-            } elseif (! isset($markdown[$path])) {
+            if (! ($markdown[$path] ?? false)) {
                 $this->found->leadsElsewhere($path, $broken, $page?->id);
+            }
+
+            if (! $taken[$path] ??= PagePath::isTaken($path)) {
+                $this->found->leadsNowhere($path);
             }
         }
     }
@@ -223,8 +228,11 @@ final class Audit
         }
     }
 
-    private function say(Page $page, string $rule, string $message, string $at = '', mixed $found = null): void
+    /**
+     * @param  string  $name  and $text: the same in the list of the panel
+     */
+    private function say(Page $page, string $rule, string $message, string $name, string $text, string $at = '', mixed $found = null): void
     {
-        $this->found->add(new Violation("page $page->path", $at, $rule, $message, $found), $page->id);
+        $this->found->add(new Violation("page $page->path", $at, $rule, $message, $found), $page->id, name: $name, text: $text);
     }
 }

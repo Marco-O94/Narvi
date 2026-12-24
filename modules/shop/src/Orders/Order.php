@@ -19,6 +19,7 @@ use Narvi\Shop\Mails\Mail;
 use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\PaymentStatus;
 use Narvi\Shop\Payments\Refund;
+use Narvi\Shop\Payments\RefundStatus;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
 
@@ -201,8 +202,16 @@ class Order extends Model
      */
     public function canBeWithdrawn(): bool
     {
-        return in_array($this->status, [OrderStatus::Paid, OrderStatus::Shipped], true) && $this->anonymised_at === null && $this->lines->contains('withdrawal', true)
+        return in_array($this->status, [OrderStatus::Paid, OrderStatus::Shipped], true) && $this->anonymised_at === null && $this->lines->contains(fn (OrderLine $line): bool => $line->withdrawal && $this->leftOf($line) > 0)
             && ($this->shipped_at === null || $this->shipped_at > now()->subDays(Selling::current()['withdrawal_days'] + 30));
+    }
+
+    /**
+     * The pieces of a line that were not refunded, those of a refund that is under way neither.
+     */
+    public function leftOf(OrderLine $line): int
+    {
+        return $line->quantity - $this->refunds->where('status', '!=', RefundStatus::Failed)->flatMap(fn (Refund $refund): array => $refund->lines)->where('line', $line->id)->sum('quantity');
     }
 
     /**

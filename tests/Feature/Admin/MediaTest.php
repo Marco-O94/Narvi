@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -159,6 +160,26 @@ class MediaTest extends TestCase
             ->assertJsonPath('media.data.0.alt', 'A chair');
     }
 
+    public function test_the_views_count_and_keep_the_images_that_need_a_look(): void
+    {
+        $chair = $this->media();
+        [$vase, $table] = array_map(fn (string $name): Media => tap($chair->replicate(), fn (Media $media) => $media->fill(['name' => $name, 'path' => "media/$name", 'alt' => null])->save()), ['vase.png', 'table.png']);
+        $chair->update(['digital_source_type' => 'trainedAlgorithmicMedia']);
+        $table->update(['alt' => 'A table', 'digital_source_type' => 'compositeWithTrainedAlgorithmicMedia']);
+        $this->withoutVite()->actingAs(User::factory()->create());
+
+        foreach (['all' => [$table, $vase, $chair], 'without-alt' => [$vase], 'ai' => [$table, $chair], 'nonsense' => [$table, $vase, $chair]] as $view => $shown) {
+            $this->get(route('admin.media.index', ['view' => $view]))->assertInertia(fn (Assert $page) => $page
+                ->where('view', $view === 'nonsense' ? 'all' : $view)
+                ->where('counts', ['all' => 3, 'without-alt' => 1, 'ai' => 2])
+                ->where('media.data', fn (Collection $media): bool => $media->pluck('id')->all() === array_column($shown, 'id')));
+        }
+
+        // The search stays in the view, and the picker of the builder has no views.
+        $this->get(route('admin.media.index', ['view' => 'ai', 'search' => 'vase']))->assertInertia(fn (Assert $page) => $page->where('media.total', 0)->where('media.search', 'vase'));
+        $this->get(route('admin.media.library', ['view' => 'without-alt']))->assertJsonPath('media.total', 3);
+    }
+
     public function test_the_alternative_text_is_updated_and_removed(): void
     {
         $media = $this->media();
@@ -208,7 +229,10 @@ class MediaTest extends TestCase
             'usages/2' => 'The page "Encoded" (/d) uses this image.',
             'usages/3' => 'The header of the site uses this image.',
             'usages/4' => 'The footer of the site uses this image.',
-        ]);
+        ])->assertInertiaFlash('usedAt', array_map(
+            fn (string $path): string => route('admin.pages.edit', Page::query()->where('path', $path)->sole(), absolute: false),
+            ['usages/0' => '/a', 'usages/1' => '/b', 'usages/2' => '/d'],
+        ));
 
         $this->assertModelExists($media);
         Storage::disk('public')->assertExists($media->path);

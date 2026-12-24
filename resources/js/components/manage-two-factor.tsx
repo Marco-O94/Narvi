@@ -54,7 +54,7 @@ export default function ManageTwoFactor(props: Props) {
         <SectionCard
             title="Two-factor authentication"
             action={
-                <StatusBadge tone={twoFactorEnabled ? 'positive' : 'neutral'}>
+                <StatusBadge state={twoFactorEnabled ? 'done' : 'off'}>
                     {twoFactorEnabled ? 'On' : 'Off'}
                 </StatusBadge>
             }

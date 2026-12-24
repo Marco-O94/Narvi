@@ -7,7 +7,7 @@ import { Page, PageHeader } from '@/components/page';
 import { Refusal } from '@/components/refusal';
 import { RelativeTime } from '@/components/relative-time';
 import { SectionCard } from '@/components/section-card';
-import { StatusBadge } from '@/components/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { edit, index } from '@/routes/admin/pages';
 import { preview } from '@/routes/admin/pages/proposal';
@@ -36,12 +36,6 @@ export type ProposalProps = {
         moved: boolean;
     };
 };
-
-const tones = {
-    added: 'positive',
-    removed: 'danger',
-    changed: 'neutral',
-} as const;
 
 export default function Proposal({ page, proposal, changes }: ProposalProps) {
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -148,9 +142,7 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
                                         <span className="font-normal text-muted-foreground">
                                             {id}
                                         </span>
-                                        <StatusBadge tone={tones[change]}>
-                                            {humanise(change)}
-                                        </StatusBadge>
+                                        <Badge>{humanise(change)}</Badge>
                                     </h3>
                                     <Differences items={props} />
                                 </li>

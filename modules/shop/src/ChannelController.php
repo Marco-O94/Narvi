@@ -16,15 +16,41 @@ class ChannelController extends Controller
     /** The products with problems that the page shows. The numbers above are of all of them. */
     private const int SHOWN = 50;
 
+    /** The choices that the page shows for a person to decide. */
+    private const int ASKED = 5;
+
     public function index(Request $request, string $channel = 'google'): Response
     {
         $feed = self::feed($channel);
         $isAdministrator = $request->user()?->can('administer') === true;
         $row = fn (Category|Product $of): array => ChannelChoice::shown(ChannelChoice::of($of instanceof Category ? 'category_id' : 'product_id', [$of->id])->where('channel', $channel)->values());
         $connection = $feed->connection();
+        $asked = ChannelChoice::query()->where('waits', true)->toBase()->selectRaw('channel, count(*) as total')->groupBy('channel')->pluck('total', 'channel');
 
         return Inertia::render('modules/shop/channels', [
-            'channels' => array_map(fn (string $name): array => ['name' => $name, 'title' => self::feed($name)->map()->title()], array_keys(Channel::ALL)),
+            'channels' => array_map(function (string $name) use ($asked): array {
+                $feed = self::feed($name);
+
+                return [
+                    'name' => $name,
+                    'title' => $feed->map()->title(),
+                    'connected' => $feed->connection() !== null,
+                    // As the number in the menu counts them.
+                    'waiting' => ($asked[$name] ?? 0) + (int) ($feed->held_rows !== null),
+                ];
+            }, array_keys(Channel::ALL)),
+            'asked' => [
+                'total' => $asked[$channel] ?? 0,
+                // The oldest first, wherever they are in the lists. The others come up as these are answered.
+                'choices' => ChannelChoice::query()->where(['channel' => $channel, 'waits' => true])->orderBy('id')->limit(self::ASKED)->get()->map(function (ChannelChoice $choice) use ($row): array {
+                    $of = $choice->category_id === null ? Product::withTrashed()->findOrFail($choice->product_id) : Category::query()->findOrFail($choice->category_id);
+
+                    ['choice' => $now, 'waiting' => $waiting] = $row($of);
+
+                    // A product that nobody chose for follows its category.
+                    return ['name' => $of instanceof Category ? $of->name : $of->title, 'choice' => $now ?? ($of instanceof Product ? 'category' : null), 'waiting' => $waiting];
+                })->all(),
+            ],
             'channel' => [
                 'name' => $channel,
                 'title' => $feed->map()->title(),
@@ -49,7 +75,7 @@ class ChannelController extends Controller
                 $request,
                 Product::query()->whereIn('id', ChannelChoice::query()->where('channel', $channel)->whereNotNull('product_id')->select('product_id'))->orderBy('title')->orderBy('id'),
                 [],
-                fn (Product $product): array => [...$product->only(['id', 'title']), ...$row($product)],
+                fn (Product $product): array => [...$product->only(['id', 'title']), 'picture' => $product->pictures[0]['src'] ?? null, ...$row($product)],
                 'products_',
             ),
             'mayChange' => $isAdministrator,
@@ -65,7 +91,7 @@ class ChannelController extends Controller
         $rows = ChannelChoice::of('product_id', [$product->id]);
 
         return Inertia::render('modules/shop/product-channels', [
-            'product' => [...$product->only(['id', 'title']), 'published' => $product->published_at !== null, 'category' => $product->category?->name],
+            'product' => [...$product->head(), 'category' => $product->category?->name],
             'channels' => array_map(function (string $name) use ($product, $rows): array {
                 $feed = self::feed($name);
 
@@ -155,7 +181,7 @@ class ChannelController extends Controller
                 $kind = $isSent ? 'warning' : 'error';
 
                 if (count($shown[$kind]) < self::SHOWN) {
-                    $shown[$kind][] = [...$product->only(['id', 'title']), 'sent' => $isSent, 'problems' => $problems];
+                    $shown[$kind][] = [...$product->only(['id', 'title']), 'picture' => $product->pictures[0]['src'] ?? null, 'sent' => $isSent, 'problems' => $problems];
                 }
             }
         }

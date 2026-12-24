@@ -176,9 +176,39 @@ class AuditTest extends TestCase
         $id = Page::query()->where('path', '/p-51')->value('id');
         $this->actingAs(User::factory()->create())->get('/admin/seo/audit?page=9')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('modules/seo/audit')
-            ->where('findings.total', 51)
-            ->where('findings.data.0.editUrl', "/admin/pages/$id/edit")
-            ->where('findings.links.1.url', '/admin/seo/audit?page=1'));
+            ->where('places.total', 51)
+            ->where('places.data.0.action.href', "/admin/pages/$id/edit")
+            ->where('places.links.1.url', '/admin/seo/audit?page=1'));
+    }
+
+    public function test_people_see_each_page_once_the_one_with_the_most_to_improve_first(): void
+    {
+        $this->page('/a', [self::block('core/image', ['src' => '/a.png', 'alt' => ''])]);
+        $this->page('/b', [self::block('core/heading', ['text' => 'x', 'level' => 4]), $this->link('/nowhere')], ['title' => 'Bowls']);
+        Business::save(['about_page' => null], 1);
+        Review::query()->create(['page_id' => Page::query()->where('path', '/contact')->value('id'), 'check_by' => now()->subDay()->toDateString()]);
+        $this->linkTo('/a');
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/admin/seo/audit')->assertInertia(fn (Assert $page) => $page
+            ->where('counts', ['all' => 6, 'improve' => 3, 'questions' => 3])
+            ->where('places.data', fn ($places): bool => $places->pluck('path')->all() === ['/b', null, '/a', '/contact'])
+            ->where('places.data.0.title', 'Bowls')
+            ->where('places.data.0.findings', fn ($findings): bool => $findings->pluck('text', 'name')->all() === [
+                'A heading skips a level' => 'Level 4 comes after level 1. Use level 2, or add the heading that is missing between the two.',
+                'A link leads nowhere' => 'Nothing of the site is at /nowhere. Correct the link, or publish the page.',
+                'No page links here' => 'Neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.',
+            ])
+            ->where('places.data.1.title', 'The whole site')
+            // Only an administrator changes the facts, and nobody says in the editor that a page is still right.
+            ->where('places.data.1.action', null)
+            ->where('places.data.2.findings.0.name', 'Is this image only decoration?')
+            ->where('places.data.3.action', null)
+            ->where('places.data.3.findings.0.reviewsUrl', '/admin/seo/reviews'));
+
+        $this->get('/admin/seo/audit?view=questions')->assertInertia(fn (Assert $page) => $page->where('view', 'questions')->where('places.total', 3));
+        $this->get('/admin/seo/audit?view=improve')->assertInertia(fn (Assert $page) => $page->where('places.total', 1)->has('places.data.0.findings', 3));
+        $this->get('/admin/seo/audit?view[]=x')->assertInertia(fn (Assert $page) => $page->where('view', 'all'));
     }
 
     public function test_the_blocks_that_visitors_do_not_see_are_not_read(): void

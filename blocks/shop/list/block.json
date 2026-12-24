@@ -37,7 +37,7 @@
             "paging": {
                 "type": "boolean",
                 "default": false,
-                "description": "Lead to the products that do not fit, each part at an address of its own, such as /products?page=2. For one list of the page only."
+                "description": "Lead to the products that do not fit, each part at an address of its own, such as /products?page=2, and to the other categories. For one list of the page only."
             },
             "level": {
                 "type": "integer",
@@ -65,6 +65,47 @@
                 "pagesLabel"
             ],
             "properties": {
+                "categories": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "label",
+                        "links"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string"
+                        },
+                        "links": {
+                            "type": "array",
+                            "role": "list",
+                            "maxItems": 24,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "href",
+                                    "isCurrent"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "role": "label"
+                                    },
+                                    "href": {
+                                        "type": "string",
+                                        "role": "link"
+                                    },
+                                    "isCurrent": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "description": "With \"paging\", the categories that a visitor can change to."
+                },
                 "products": {
                     "type": "array",
                     "role": "list",
@@ -95,7 +136,54 @@
                                 "type": "string",
                                 "role": "text"
                             },
+                            "before": {
+                                "type": "string"
+                            },
+                            "beforeLabel": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "reduced": {
+                                "type": "string",
+                                "role": "text"
+                            },
                             "availability": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "later": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "colors": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "src",
+                                        "alt",
+                                        "isSoldOut"
+                                    ],
+                                    "properties": {
+                                        "src": {
+                                            "type": "string",
+                                            "format": "image"
+                                        },
+                                        "alt": {
+                                            "type": "string"
+                                        },
+                                        "isSoldOut": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            },
+                            "more": {
+                                "type": "string"
+                            },
+                            "choices": {
                                 "type": "string",
                                 "role": "text"
                             }

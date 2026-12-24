@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import List from '../blocks/shop/list';
+import listFixtures from '../blocks/shop/list/fixtures.json';
 import fixtures from '../blocks/shop/product/fixtures.json';
 import Product from '../blocks/shop/product';
 import { FormResultContext } from '@/lib/block-form';
@@ -82,9 +84,61 @@ test('the chosen variant is said, and the others are links', async () => {
         ['/products/wool-coat?sku=COAT-L', null],
     ]);
     expect(document.querySelector('s')?.textContent).toBe('€129.00');
-    // Heard without the line through it.
-    expect(document.querySelector('s')?.parentElement?.textContent).toBe(
-        '€99.00 Before: €129.00',
+    // Heard in words, without the line through it.
+    expect(document.querySelector('s')?.previousSibling?.textContent).toBe(
+        ' Before: €129.00',
+    );
+    expect(document.querySelector('s')?.ariaHidden).toBe('true');
+});
+
+test('a small picture takes the place of the large one', async () => {
+    const pictures = [
+        { src: '/storage/media/front.jpg', alt: 'Front' },
+        { src: '/storage/media/back.jpg', alt: 'Back' },
+    ];
+    await act(async () =>
+        root.render(<Product {...whole} data={{ ...whole.data, pictures }} />),
+    );
+    const buttons = [
+        ...document.querySelectorAll<HTMLElement>('button[aria-pressed]'),
+    ];
+    const shown = () => [
+        document.querySelector('img')?.alt,
+        ...buttons.map((button) => button.ariaPressed),
+    ];
+    expect(shown()).toEqual(['Front', 'true', 'false']);
+
+    await act(async () => buttons[1].click());
+    expect(shown()).toEqual(['Back', 'false', 'true']);
+});
+
+test('a card says one exception, and the price before in words', async () => {
+    const { data } = listFixtures[0] as unknown as Parameters<typeof List>[0];
+    const [coat] = data.products;
+    await act(async () =>
+        root.render(
+            <List
+                data={{
+                    ...data,
+                    products: [
+                        coat,
+                        {
+                            ...coat,
+                            href: '/products/other',
+                            availability: 'Out of stock',
+                        },
+                    ],
+                }}
+            />,
+        ),
+    );
+    const [reduced, gone] = [...document.querySelectorAll('li')];
+    expect(reduced.textContent).toContain('Reduced');
+    expect(gone.textContent).toContain('Out of stock');
+    expect(gone.textContent).not.toContain('Reduced');
+    expect(gone.querySelector('s')?.textContent).toBe('€129.00');
+    expect(gone.querySelector('s')?.previousSibling?.textContent).toBe(
+        ' Before: €129.00',
     );
 });
 

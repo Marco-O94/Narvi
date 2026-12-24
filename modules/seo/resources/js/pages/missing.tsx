@@ -1,12 +1,19 @@
 import { Head, Link } from '@inertiajs/react';
 import { SearchX, Signpost } from 'lucide-react';
-import { DataList, DataRow } from '@/components/data-list';
+import {
+    DataCell,
+    DataTable,
+    DataTableRow,
+    ListCard,
+    NameCell,
+    stacked,
+} from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { RelativeTime } from '@/components/relative-time';
-import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 export type MissingAddress = {
@@ -41,78 +48,121 @@ export default function Missing({
                 />
 
                 <div className="space-y-4">
-                    <Toolbar>
-                        <ListSearch list={addresses} label="Search by path" />
-                    </Toolbar>
-
-                    {addresses.data.length > 0 ? (
-                        <DataList>
-                            {addresses.data.map((missing) => (
-                                <DataRow
-                                    key={missing.path}
-                                    title={
-                                        <span className="inline-block wrap-anywhere whitespace-normal">
-                                            {missing.path}
-                                        </span>
-                                    }
-                                    meta={
-                                        <span className="inline-block wrap-anywhere whitespace-normal">
-                                            {missing.hits === 1
-                                                ? 'Asked for once'
-                                                : `Asked for ${missing.hits} times`}
-                                            , last{' '}
-                                            <RelativeTime
-                                                date={missing.lastSeenAt}
-                                            />
-                                            {missing.referrer &&
-                                                `, from a link in ${missing.referrer}`}
-                                            {missing.draft &&
-                                                `. The page ${missing.draft} is a draft: publish it, and this address works`}
-                                        </span>
-                                    }
-                                    actions={
-                                        missing.redirectUrl && (
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                asChild
-                                            >
-                                                <Link
-                                                    href={missing.redirectUrl}
-                                                    aria-label={`Create redirect from ${missing.path}`}
-                                                >
-                                                    Create redirect
-                                                </Link>
-                                            </Button>
-                                        )
-                                    }
-                                />
-                            ))}
-                        </DataList>
-                    ) : addresses.search ? (
-                        <EmptyState
-                            icon={SearchX}
-                            title="No address matches the search"
-                            action={
-                                <Button variant="outline" asChild>
-                                    <Link href={address}>Clear search</Link>
-                                </Button>
-                            }
-                        />
-                    ) : (
-                        <EmptyState
-                            icon={Signpost}
-                            title="No missing addresses"
-                        >
-                            They appear here when a visitor asks for a page that
-                            is not there.
-                        </EmptyState>
-                    )}
+                    <ListCard
+                        label="Missing addresses"
+                        search={
+                            <ListSearch
+                                list={addresses}
+                                label="Search by path"
+                            />
+                        }
+                    >
+                        {addresses.data.length > 0 ? (
+                            <DataTable
+                                className={cn(
+                                    'min-w-190',
+                                    stacked,
+                                    'max-lg:min-w-0',
+                                )}
+                                columns={[
+                                    { title: 'Address', width: '38%' },
+                                    {
+                                        title: 'Times',
+                                        width: '8%',
+                                        numeric: true,
+                                    },
+                                    { title: 'Last time', width: '14%' },
+                                    { title: 'From a link in', width: '22%' },
+                                    {
+                                        title: 'Actions',
+                                        width: '18%',
+                                        hidden: true,
+                                    },
+                                ]}
+                            >
+                                {addresses.data.map((missing) => (
+                                    <MissingRow
+                                        key={missing.path}
+                                        missing={missing}
+                                    />
+                                ))}
+                            </DataTable>
+                        ) : addresses.search ? (
+                            <EmptyState
+                                icon={SearchX}
+                                title={`No address matches “${addresses.search}”`}
+                                action={
+                                    <Button variant="outline" asChild>
+                                        <Link href={address}>Clear search</Link>
+                                    </Button>
+                                }
+                            />
+                        ) : (
+                            <EmptyState
+                                icon={Signpost}
+                                title="No missing addresses"
+                            >
+                                They appear here when a visitor asks for a page
+                                that is not there.
+                            </EmptyState>
+                        )}
+                    </ListCard>
 
                     <Pagination list={addresses} label="Missing addresses" />
                 </div>
             </Page>
         </>
+    );
+}
+
+function MissingRow({
+    missing: { path, hits, referrer, lastSeenAt, draft, redirectUrl },
+}: {
+    missing: MissingAddress;
+}) {
+    return (
+        <DataTableRow>
+            <NameCell
+                title={path}
+                meta={
+                    draft && (
+                        <span className="wrap-anywhere">
+                            {draft === path ? 'The page' : `The page ${draft}`}{' '}
+                            is a draft: publish it, and this address works
+                        </span>
+                    )
+                }
+            />
+            <DataCell numeric>
+                {hits}
+                <span className="lg:hidden">
+                    {hits === 1 ? ' time' : ' times'}
+                </span>
+            </DataCell>
+            <DataCell quiet className="whitespace-nowrap">
+                <RelativeTime date={lastSeenAt} />
+            </DataCell>
+            <DataCell quiet className="wrap-anywhere max-lg:empty:hidden">
+                {referrer && (
+                    <>
+                        <span className="lg:hidden">from a link in </span>
+                        {referrer}
+                    </>
+                )}
+            </DataCell>
+            <DataCell className="text-right max-lg:ml-auto max-lg:empty:hidden">
+                {redirectUrl && (
+                    <Button size="sm" variant="outline" asChild>
+                        <Link
+                            href={redirectUrl}
+                            aria-label={`Create redirect from ${path}`}
+                        >
+                            Create redirect
+                        </Link>
+                    </Button>
+                )}
+            </DataCell>
+        </DataTableRow>
     );
 }
 

@@ -1,49 +1,61 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Package, SearchX } from 'lucide-react';
-import { DataList, DataRow } from '@/components/data-list';
+import {
+    DataCell,
+    DataTable,
+    DataTableRow,
+    ListCard,
+    NameCell,
+} from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { SectionCard } from '@/components/section-card';
+import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
-import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { priced } from '@/pages/modules/shop/amounts';
-import { day, nameOf, State } from '@/pages/modules/shop/order-parts';
+import { day, priced } from '@/pages/modules/shop/amounts';
+import { nameOf, statesOf } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
 import type { Paginated } from '@/types';
 
 const address = '/admin/shop/orders';
-const states = {
-    send: 'To send',
-    sent: 'Sent',
-    problem: 'With a problem',
-    all: 'All',
-    test: 'Tests',
+
+const states = [
+    ['send', 'To send'],
+    ['sent', 'Sent'],
+    ['problem', 'With a problem'],
+    ['all', 'All'],
+    ['test', 'Tests'],
+] as const;
+
+type Row = OrderRow & {
+    name: string | null;
+    url: string;
+    has_failed_mail: boolean;
 };
+
+/** What is wrong, then what waits for a person, then the rest. */
+const byUrgency = (order: Row) => [
+    ...(order.problem ? [['error', 'Problem'] as const] : []),
+    ...(order.has_failed_mail ? [['error', 'Mail failed'] as const] : []),
+    ...statesOf(order).sort(
+        ([one], [other]) => Number(other === 'waits') - Number(one === 'waits'),
+    ),
+];
 
 export default function Orders({
     orders,
     state,
+    counts,
     mayExport,
 }: {
-    orders: Paginated<
-        OrderRow & {
-            name: string | null;
-            url: string;
-            has_failed_mail: boolean;
-        }
-    >;
-    state: keyof typeof states;
+    orders: Paginated<Row>;
+    state: (typeof states)[number][0];
+    /** By state. */
+    counts: Record<string, number>;
     mayExport: boolean;
 }) {
     return (
@@ -57,97 +69,121 @@ export default function Orders({
                 />
 
                 <div className="space-y-4">
-                    <Toolbar>
-                        <div className="flex min-w-0 flex-1 max-sm:basis-full">
+                    <ListCard
+                        label="Orders"
+                        views={
+                            <SectionNav
+                                label="Views of the orders"
+                                value={state}
+                                items={states
+                                    .filter(
+                                        ([id]) =>
+                                            id !== 'test' ||
+                                            counts[id] > 0 ||
+                                            state === id,
+                                    )
+                                    .map(([id, title]) => ({
+                                        id,
+                                        title,
+                                        count: counts[id],
+                                    }))}
+                                onSelect={(state) =>
+                                    router.get(
+                                        address,
+                                        { state },
+                                        {
+                                            preserveScroll: true,
+                                            preserveState: true,
+                                        },
+                                    )
+                                }
+                            />
+                        }
+                        search={
                             <ListSearch
                                 list={orders}
-                                label="Search by number or whole email"
+                                label="Number or whole email"
                                 filters={{ state }}
                             />
-                        </div>
-                        <Select
-                            value={state}
-                            onValueChange={(state) =>
-                                router.get(
-                                    address,
-                                    { state },
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            <SelectTrigger
-                                aria-label="Show"
-                                className="max-sm:flex-1"
+                        }
+                    >
+                        {orders.data.length > 0 ? (
+                            <DataTable
+                                className="min-w-160"
+                                columns={[
+                                    { title: 'Order', width: '38%' },
+                                    { title: 'Ordered', width: '20%' },
+                                    {
+                                        title: 'Total',
+                                        width: '15%',
+                                        numeric: true,
+                                    },
+                                    { title: 'State' },
+                                ]}
                             >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {Object.entries(states).map(([name, text]) => (
-                                    <SelectItem key={name} value={name}>
-                                        {text}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </Toolbar>
+                                {orders.data.map((order) => {
+                                    const [[state, text], ...others] =
+                                        byUrgency(order);
 
-                    {orders.data.length > 0 ? (
-                        <DataList>
-                            {orders.data.map((order) => (
-                                <DataRow
-                                    key={order.id}
-                                    title={
-                                        <Link href={order.url}>
-                                            {[nameOf(order), order.name]
-                                                .filter(Boolean)
-                                                .join(', ')}
+                                    return (
+                                        <DataTableRow key={order.id}>
+                                            <NameCell
+                                                title={
+                                                    <Link href={order.url}>
+                                                        {nameOf(order)}
+                                                    </Link>
+                                                }
+                                                meta={[
+                                                    order.name,
+                                                    order.country,
+                                                    ...others.map(([, text]) =>
+                                                        text.toLowerCase(),
+                                                    ),
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(', ')}
+                                            />
+                                            <DataCell quiet>
+                                                {day(order.placed_at)}
+                                            </DataCell>
+                                            <DataCell numeric>
+                                                {priced(
+                                                    order.total,
+                                                    order.currency,
+                                                )}
+                                            </DataCell>
+                                            <DataCell>
+                                                <StatusBadge state={state}>
+                                                    {text}
+                                                </StatusBadge>
+                                            </DataCell>
+                                        </DataTableRow>
+                                    );
+                                })}
+                            </DataTable>
+                        ) : orders.search ? (
+                            <EmptyState
+                                icon={SearchX}
+                                title={`No order matches “${orders.search}”`}
+                                action={
+                                    <Button variant="outline" asChild>
+                                        <Link href={address} data={{ state }}>
+                                            Clear search
                                         </Link>
-                                    }
-                                    meta={[
-                                        day(order.placed_at),
-                                        order.country,
-                                        priced(order.total, order.currency),
-                                    ].join(', ')}
-                                    actions={
-                                        <>
-                                            {order.problem && (
-                                                <StatusBadge tone="danger">
-                                                    Problem
-                                                </StatusBadge>
-                                            )}
-                                            {order.has_failed_mail && (
-                                                <StatusBadge tone="danger">
-                                                    Mail failed
-                                                </StatusBadge>
-                                            )}
-                                            <State order={order} />
-                                        </>
-                                    }
-                                />
-                            ))}
-                        </DataList>
-                    ) : orders.search ? (
-                        <EmptyState
-                            icon={SearchX}
-                            title="No order matches the search"
-                            action={
-                                <Button variant="outline" asChild>
-                                    <Link href={address} data={{ state }}>
-                                        Clear search
-                                    </Link>
-                                </Button>
-                            }
-                        />
-                    ) : (
-                        <EmptyState
-                            icon={Package}
-                            title={
-                                state === 'send'
-                                    ? 'Nothing to send'
-                                    : 'No orders here'
-                            }
-                        />
-                    )}
+                                    </Button>
+                                }
+                            />
+                        ) : (
+                            <EmptyState
+                                icon={Package}
+                                title={
+                                    state === 'send'
+                                        ? 'Nothing to send'
+                                        : 'No orders here'
+                                }
+                            />
+                        )}
+                    </ListCard>
 
                     <Pagination list={orders} label="Orders" />
                 </div>

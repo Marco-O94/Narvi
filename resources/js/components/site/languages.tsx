@@ -1,9 +1,14 @@
+import { Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { DataCell, DataTable, NameCell } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
+import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { languageName } from '@/lib/language';
 import { edit as editPart } from '@/routes/admin/site/part';
@@ -83,6 +88,12 @@ export function LanguagesCard({
             setTag('');
         }
     };
+    const remove = (language: string) => {
+        const { [language]: _, ...others } = languages;
+        // The menu goes away with its row, and the focus would go with it.
+        flushSync(() => onChange(others));
+        field.current?.focus();
+    };
     const errorOf = (language: string) =>
         Object.entries(errors).find(([key]) =>
             `${key}/`.startsWith(`languages/${language}/`),
@@ -95,106 +106,116 @@ export function LanguagesCard({
         >
             <div className="space-y-5">
                 {Object.keys(languages).length > 0 && (
-                    <ul className="divide-y rounded-md border">
-                        {Object.entries(languages).map(([language, own]) => (
-                            <li
-                                key={language}
-                                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm/6"
-                            >
-                                <div>
-                                    <p className="font-medium">
-                                        {languageName(language)}{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            {language}
-                                        </span>
-                                    </p>
-                                    {parts.map((part) => (
-                                        <p
-                                            key={part}
-                                            className="text-muted-foreground"
-                                        >
-                                            {saved[language] ? (
-                                                <TextLink
-                                                    href={editPart(part, {
-                                                        query: { language },
-                                                    })}
+                    <div className="overflow-hidden rounded-md border">
+                        <DataTable
+                            className="min-w-0"
+                            columns={[
+                                { title: 'Language', width: '40%' },
+                                { title: 'Header', width: '27%' },
+                                { title: 'Footer', width: '27%' },
+                                {
+                                    title: 'Actions',
+                                    width: '6%',
+                                    hidden: true,
+                                },
+                            ]}
+                        >
+                            {Object.entries(languages).map(
+                                ([language, own]) => (
+                                    // Not a DataTableRow: it would keep the menu that took it away, and with it the focus.
+                                    <tr
+                                        key={language}
+                                        className="border-b last:border-0"
+                                    >
+                                        <NameCell
+                                            title={
+                                                <>
+                                                    {languageName(language)}{' '}
+                                                    <span className="font-normal text-muted-foreground">
+                                                        {language}
+                                                    </span>
+                                                </>
+                                            }
+                                            meta={
+                                                <InputError
+                                                    message={errorOf(language)}
+                                                />
+                                            }
+                                        />
+                                        {parts.map((part) => {
+                                            const whose = own[part]
+                                                ? 'Its own'
+                                                : 'That of the site';
+
+                                            return (
+                                                <DataCell key={part}>
+                                                    {saved[language] ? (
+                                                        <TextLink
+                                                            href={editPart(
+                                                                part,
+                                                                {
+                                                                    query: {
+                                                                        language,
+                                                                    },
+                                                                },
+                                                            )}
+                                                        >
+                                                            {whose}
+                                                            <span className="sr-only">
+                                                                {`, ${part} in ${languageName(language)}`}
+                                                            </span>
+                                                        </TextLink>
+                                                    ) : (
+                                                        whose
+                                                    )}
+                                                </DataCell>
+                                            );
+                                        })}
+                                        <DataCell className="text-right">
+                                            <RowMenu
+                                                label={`Actions for ${languageName(language)}`}
+                                            >
+                                                {parts
+                                                    .filter((part) => own[part])
+                                                    .map((part) => (
+                                                        <DropdownMenuItem
+                                                            key={part}
+                                                            onSelect={() =>
+                                                                onChange({
+                                                                    ...languages,
+                                                                    [language]:
+                                                                        {
+                                                                            ...own,
+                                                                            [part]: false,
+                                                                        },
+                                                                })
+                                                            }
+                                                        >
+                                                            <Undo2 aria-hidden="true" />
+                                                            Use the {part} of
+                                                            the site
+                                                        </DropdownMenuItem>
+                                                    ))}
+                                                <DropdownMenuItem
+                                                    variant="destructive"
+                                                    onSelect={() =>
+                                                        remove(language)
+                                                    }
                                                 >
-                                                    {part === 'header'
-                                                        ? 'Header'
-                                                        : 'Footer'}
+                                                    <Trash2 aria-hidden="true" />
+                                                    Remove
                                                     <span className="sr-only">
                                                         {' '}
-                                                        in{' '}
                                                         {languageName(language)}
                                                     </span>
-                                                </TextLink>
-                                            ) : part === 'header' ? (
-                                                'Header'
-                                            ) : (
-                                                'Footer'
-                                            )}
-                                            {own[part] ? (
-                                                <>
-                                                    : its own.{' '}
-                                                    <button
-                                                        type="button"
-                                                        className="underline underline-offset-4"
-                                                        onClick={({
-                                                            currentTarget,
-                                                        }) => {
-                                                            // This button goes away, and the focus would go with it.
-                                                            currentTarget
-                                                                .closest('li')
-                                                                ?.querySelector<HTMLElement>(
-                                                                    ':scope > button',
-                                                                )
-                                                                ?.focus();
-                                                            onChange({
-                                                                ...languages,
-                                                                [language]: {
-                                                                    ...own,
-                                                                    [part]: false,
-                                                                },
-                                                            });
-                                                        }}
-                                                    >
-                                                        Use that of the site
-                                                    </button>
-                                                </>
-                                            ) : (
-                                                ': that of the site'
-                                            )}
-                                        </p>
-                                    ))}
-                                    <InputError message={errorOf(language)} />
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        field.current?.focus();
-                                        onChange(
-                                            Object.fromEntries(
-                                                Object.entries(
-                                                    languages,
-                                                ).filter(
-                                                    ([other]) =>
-                                                        other !== language,
-                                                ),
-                                            ),
-                                        );
-                                    }}
-                                >
-                                    Remove
-                                    <span className="sr-only">
-                                        {' '}
-                                        {languageName(language)}
-                                    </span>
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
+                                                </DropdownMenuItem>
+                                            </RowMenu>
+                                        </DataCell>
+                                    </tr>
+                                ),
+                            )}
+                        </DataTable>
+                    </div>
                 )}
                 <FieldRow
                     id="new-language"

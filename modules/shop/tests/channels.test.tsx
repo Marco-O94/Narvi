@@ -9,7 +9,7 @@ import Channels from '@/pages/modules/shop/channels';
 import type { ChannelsProps } from '@/pages/modules/shop/channels';
 import ProductChannels from '@/pages/modules/shop/product-channels';
 
-const { sent } = vi.hoisted(() => {
+const { sent, answer } = vi.hoisted(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal(
         'ResizeObserver',
@@ -25,7 +25,7 @@ const { sent } = vi.hoisted(() => {
         removeEventListener() {},
     }));
 
-    return { sent: vi.fn() };
+    return { sent: vi.fn(), answer: { arrives: () => {} } };
 });
 
 vi.mock('@inertiajs/react', () => ({
@@ -58,7 +58,18 @@ vi.mock('@inertiajs/react', () => ({
         </form>
     ),
     Head: () => null,
-    Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+    Link: ({ href, children }: { href: string; children: ReactNode }) => (
+        <a href={href}>{children}</a>
+    ),
+    router: {
+        visit: (
+            address: string,
+            { method, onSuccess }: { method: string; onSuccess: () => void },
+        ) => {
+            answer.arrives = onSuccess;
+            sent(method, address);
+        },
+    },
     usePage: () => ({ url: '/admin/shop/channels' }),
 }));
 
@@ -113,7 +124,18 @@ const asked: Chosen = {
 };
 
 const props: ChannelsProps = {
-    channels: [{ name: 'google', title: 'Google Merchant Center' }],
+    channels: [
+        {
+            name: 'google',
+            title: 'Google Merchant Center',
+            connected: true,
+            waiting: 2,
+        },
+    ],
+    asked: {
+        total: 1,
+        choices: [{ name: 'Coats', choice: null, waiting: asked.waiting! }],
+    },
     channel: {
         name: 'google',
         title: 'Google Merchant Center',
@@ -145,11 +167,23 @@ const props: ChannelsProps = {
 
 test('an administrator puts a category in with a reason', async () => {
     await show(<Channels {...props} />);
-    expect(buttons()).toContain('Take out: Hats');
-    expect(buttons()).not.toContain('Put in: Hats');
-    expect(buttons()).not.toContain('Follow its category: Hats');
+    const pressed = () =>
+        [...document.querySelectorAll('[role="group"]')].map((group) => [
+            group.ariaLabel,
+            group.querySelector('[aria-pressed="true"]')?.textContent,
+        ]);
+    expect(pressed()).toEqual([
+        ['Coats: in or out', undefined],
+        ['Hats: in or out', 'In'],
+    ]);
 
-    await press('Put in: Coats');
+    await act(async () =>
+        document
+            .querySelector<HTMLButtonElement>(
+                '[aria-label="Coats: in or out"] button',
+            )!
+            .click(),
+    );
     await act(async () => {
         document.querySelector<HTMLTextAreaElement>('#reason')!.value =
             'Allowed.';
@@ -165,8 +199,9 @@ test('an administrator puts a category in with a reason', async () => {
 test('what an agent asks for is confirmed by its number, and a smaller file by its size', async () => {
     await show(<Channels {...props} />);
     await press('Confirm: Coats in Google Merchant Center');
-    await press('Confirm');
-    expect(sent).toHaveBeenLastCalledWith('post', '/admin/shop/choices/7', {});
+    expect(sent).toHaveBeenLastCalledWith('post', '/admin/shop/choices/7');
+    await press('Refuse: Coats in Google Merchant Center');
+    expect(sent).toHaveBeenLastCalledWith('delete', '/admin/shop/choices/7');
 
     await press('Use the smaller file');
     await press('Use the smaller file');
@@ -174,6 +209,32 @@ test('what an agent asks for is confirmed by its number, and a smaller file by i
         'post',
         '/admin/shop/channels/google/file',
         { accepted: 3 },
+    );
+});
+
+test('after one of several answers the keyboard goes on from the others', async () => {
+    const waiting = (total: number) =>
+        [1, 2].slice(-total).map((id) => ({
+            name: `Hats ${id}`,
+            choice: null,
+            waiting: { ...asked.waiting!, id },
+        }));
+    await show(
+        <Channels {...props} asked={{ total: 2, choices: waiting(2) }} />,
+    );
+    expect(document.body.textContent).toContain('asks for 2 changes');
+    [...document.querySelectorAll('button')]
+        .find(({ ariaLabel }) => ariaLabel?.startsWith('Confirm: Hats 1'))!
+        .focus();
+    await press('Confirm: Hats 1 in Google Merchant Center');
+    await show(
+        <Channels {...props} asked={{ total: 1, choices: waiting(1) }} />,
+    );
+    await act(async () => answer.arrives());
+    await vi.waitFor(() =>
+        expect(document.activeElement?.textContent).toMatch(
+            /^An AI agent asks to put Hats 2/,
+        ),
     );
 });
 
@@ -196,43 +257,80 @@ test('who is not an administrator only reads', async () => {
             mayChange={false}
         />,
     );
-    expect(document.body.textContent).toContain('An AI agent asks for “In”');
-    expect(buttons().filter((name) => name !== 'Search')).toEqual([]);
+    expect(document.body.textContent).toContain(
+        'An AI agent asks to put Coats in Google Merchant Center',
+    );
+    expect(
+        buttons().filter((name) =>
+            /^(In|Out|Confirm|Refuse|Make|Use|Change)/.test(name ?? ''),
+        ),
+    ).toEqual([]);
 });
 
-test('a product that is in and has an error is said to be left out', async () => {
+test('a product that is in and has an error is said to be left out, and each problem leads to its field', async () => {
+    const channel = (name: string, title: string, isRefused: boolean) => ({
+        name,
+        title,
+        connected: true,
+        category: 'in' as const,
+        choice: null,
+        waiting: null,
+        history: [],
+        problems: [
+            {
+                sku: null,
+                field: 'brand',
+                rule: 'missing',
+                severity: isRefused ? ('error' as const) : ('warning' as const),
+                message: `${title} asks for the brand.`,
+            },
+            {
+                sku: null,
+                field: 'options',
+                rule: 'kind',
+                severity: 'warning' as const,
+                message: `${title} has no field for the option "Glaze".`,
+            },
+        ],
+    });
     await show(
         <ProductChannels
             product={{
                 id: 1,
                 title: 'Coat',
+                path: '/products/coat',
+                code: 'COAT',
                 published: true,
+                revision: 1,
+                picture: null,
+                price: null,
+                waiting: 0,
+                problems: 2,
                 category: 'Coats',
             }}
             channels={[
-                {
-                    name: 'tiktok',
-                    title: 'TikTok',
-                    connected: true,
-                    category: 'in',
-                    choice: null,
-                    waiting: null,
-                    history: [],
-                    problems: [
-                        {
-                            sku: null,
-                            field: 'brand',
-                            rule: 'missing',
-                            severity: 'error',
-                            message: 'TikTok asks for the brand.',
-                        },
-                    ],
-                },
+                channel('google', 'Google Merchant Center', false),
+                channel('tiktok', 'TikTok', true),
             ]}
             mayChange
         />,
     );
-    expect(document.body.textContent).toContain('In, but left out');
-    expect(document.body.textContent).toContain('TikTok asks for the brand.');
-    expect(buttons()).toEqual(['Put in: Coat', 'Take out: Coat']);
+    const rows = [...document.querySelectorAll('tbody tr')].map(
+        ({ textContent }) => textContent,
+    );
+    expect(rows[0]).toContain('In the file');
+    expect(rows[1]).toContain('In, but left out');
+    // One row for both channels, that names neither.
+    expect(rows.slice(2)).toEqual([
+        'The brand is missingFor what you make yourself it is the name of your shop.WarningErrorWrite the brand',
+        'An option has no kindThe channel has no field for the option "Glaze".WarningWarningChoose the kind',
+    ]);
+    expect(
+        document.querySelector('a[href="/admin/shop/products/1#brand"]'),
+    ).not.toBeNull();
+    expect(
+        document.querySelector(
+            '[aria-label="TikTok: in or out"] [aria-pressed="true"]',
+        )?.textContent,
+    ).toBe('As its category');
 });

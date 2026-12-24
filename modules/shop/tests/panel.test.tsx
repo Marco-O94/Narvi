@@ -5,10 +5,11 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import { priced, typed, written } from '@/pages/modules/shop/amounts';
-import Prices, { local } from '@/pages/modules/shop/prices';
+import Prices, { local, stepsOf } from '@/pages/modules/shop/prices';
 import type { PricedVariant, PricesProps } from '@/pages/modules/shop/prices';
 import Product from '@/pages/modules/shop/product';
 import type { ProductProps, StoredProduct } from '@/pages/modules/shop/product';
+import type { ProductHead } from '@/pages/modules/shop/product-parts';
 
 const { sent, answer } = vi.hoisted(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -55,8 +56,14 @@ vi.mock('@inertiajs/react', () => ({
         </form>
     ),
     Head: () => null,
-    Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
-    router: { on: () => () => {} },
+    Link: ({ children, href }: { children: ReactNode; href: string }) => (
+        <a href={href}>{children}</a>
+    ),
+    router: {
+        on: () => () => {},
+        visit: (address: string, { method, data }: Record<string, unknown>) =>
+            sent(method, address, data),
+    },
     useForm: (initial: object | (() => object)) => {
         // eslint-disable-next-line react-hooks/rules-of-hooks
         const [data, setData] = useState(initial);
@@ -66,14 +73,17 @@ vi.mock('@inertiajs/react', () => ({
         const submit = (
             method: string,
             address: string,
-            options: { onSuccess: (page: object) => void; onError: () => void },
+            options: {
+                onSuccess: (page: object) => void;
+                onError: (errors: object) => void;
+            },
         ) => {
             // As it leaves the browser: without what is undefined.
             sent(method, address, JSON.parse(JSON.stringify(transform(data))));
             setErrors(answer.errors);
 
             if (Object.keys(answer.errors).length > 0) {
-                options.onError();
+                options.onError(answer.errors);
             } else {
                 options.onSuccess({ props: answer.props });
             }
@@ -151,9 +161,23 @@ test('an amount is read and written without a fraction', () => {
     expect(priced(1290, 'KWD')).toBe('1.290 KWD');
 });
 
+const head: ProductHead = {
+    id: 3,
+    title: 'Wool coat',
+    path: '/products/wool-coat',
+    code: 'WOOL-COAT',
+    published: true,
+    revision: 4,
+    picture: '/storage/media/a.jpg',
+    price: { from: 12000, to: 12000, currency: 'EUR' },
+    waiting: 0,
+    problems: 2,
+};
+
 const variant = (changed: Partial<PricedVariant> = {}): PricedVariant => ({
     sku: 'COAT-M',
     options: ['M'],
+    picture: null,
     price: 12000,
     sale_price: null,
     sale_from: null,
@@ -167,9 +191,15 @@ const variant = (changed: Partial<PricedVariant> = {}): PricedVariant => ({
 });
 
 const prices: PricesProps = {
-    product: { id: 3, title: 'Wool coat', published: true, revision: 4 },
+    product: head,
     variants: [
-        variant({ sku: 'COAT-S', price: null, sale_until: null, now: null }),
+        variant({
+            sku: 'COAT-S',
+            options: ['S'],
+            price: null,
+            sale_until: null,
+            now: null,
+        }),
         variant(),
     ],
     currency: 'EUR',
@@ -180,6 +210,7 @@ const prices: PricesProps = {
 test('prices are sent in cents on the revision that was read, and the errors come back to their variant', async () => {
     answer.errors = { 'prices.0.sale_price': 'Not lower than 100.00 EUR.' };
     await act(async () => root.render(<Prices {...prices} />));
+    await press('Reduction and history of M');
     await type('sale_price-1', '99,5');
     await type('sale_from-1', '2027-03-02T10:00');
 
@@ -189,6 +220,8 @@ test('prices are sent in cents on the revision that was read, and the errors com
             <Prices {...prices} product={{ ...prices.product, revision: 5 }} />,
         ),
     );
+    // Who is at another variant is led to the one with the error.
+    await press('Reduction and history of S');
     await press('Save prices');
 
     // The one without a price stays so, and the seconds of a moment that nobody touched stay.
@@ -207,7 +240,7 @@ test('prices are sent in cents on the revision that was read, and the errors com
         ],
     });
     expect(field('sale_price-1')!.getAttribute('aria-invalid')).toBe('true');
-    expect(field('sale_price-0')!.getAttribute('aria-invalid')).toBeNull();
+    expect(document.body.textContent).toContain('the sale price of M');
     expect(field('sale_price-1')!.value).toBe('99,5');
     expect(local(null)).toBe('');
 });
@@ -224,48 +257,105 @@ test('the page says what visitors read, and who confirms the price of an agent',
         mayChange: false,
         variants: [
             variant({ now: 9000, sale_price: 9000, earlier_price: 10000 }),
-            variant({ sku: 'B', now: 9000, sale_price: 9000 }),
-            variant({ sku: 'C', waiting_price: asked, seen: 'x' }),
+            variant({
+                sku: 'B',
+                options: ['B'],
+                now: 9000,
+                sale_price: 9000,
+            }),
+            variant({
+                sku: 'C',
+                options: ['C'],
+                waiting_price: asked,
+                seen: 'x',
+            }),
         ],
     };
     await act(async () => root.render(<Prices {...shown} />));
-    const text = document.body.textContent!;
+    const text = () => document.body.textContent!;
 
-    expect(text).toContain(
-        'Now 90.00 EUR, reduced from 100.00 EUR, the lowest price of the 30 days before.',
+    expect(text()).toContain(
+        '100.00 is the lowest price of the 30 days before.',
     );
-    expect(text).toContain('It is not shown as a reduction');
-    expect(text).toContain('asks for 50.00 EUR in place of 120.00 EUR');
-    expect(text).toContain('until an administrator confirms it');
+    expect(text()).toContain('An AI agent asks for a new price: C');
+    expect(text()).toContain('50.00 EUR in place of 120.00 EUR');
+    expect(text()).toContain('until an administrator confirms it');
     expect(field('price-0')!.disabled).toBe(true);
-    expect(text).not.toContain('Save prices');
+    expect(text()).not.toContain('Save prices');
+    expect(text()).not.toContain('Confirm');
+
+    await press('Reduction and history of B');
+    expect(text()).toContain('It is not shown as a reduction');
 });
 
-test('confirming the price of an agent does not send the form around the dialog', async () => {
-    answer.isDirty = false;
-    await act(async () =>
-        root.render(
-            <Prices
-                {...prices}
-                variants={[
-                    variant({
-                        waiting_price: {
-                            price: 9000,
-                            sale_price: null,
-                            sale_from: null,
-                            sale_until: null,
-                        },
-                        seen: 'x',
-                    }),
-                ]}
-            />,
-        ),
+test('the price of an agent is confirmed at once, and not while others are typed', async () => {
+    const shown = {
+        ...prices,
+        variants: [
+            variant({
+                waiting_price: {
+                    price: 9000,
+                    sale_price: null,
+                    sale_from: null,
+                    sale_until: null,
+                },
+                seen: 'x',
+            }),
+        ],
+    };
+    await act(async () => root.render(<Prices {...shown} />));
+    await press('Confirm the price of M');
+    expect(sent).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(
+        'Save or undo what you typed, then decide.',
     );
-    await press('Confirm the price of COAT-M');
-    await press('Confirm price');
 
+    answer.isDirty = false;
+    await act(async () => root.render(<Prices key="clean" {...shown} />));
+    await press('Confirm the price of M');
     expect(sent.mock.calls).toEqual([
-        ['dialog', '/admin/shop/products/3/prices/waiting'],
+        [
+            'post',
+            '/admin/shop/products/3/prices/waiting',
+            { sku: 'COAT-M', revision: 4, seen: 'x' },
+        ],
+    ]);
+});
+
+test('the line of the history has a step where a reduction begins and ends', () => {
+    const entry = (since: string, changed: object = {}) => ({
+        id: 1,
+        currency: 'EUR',
+        public: true,
+        since,
+        price: 100,
+        sale_price: null,
+        sale_from: null,
+        sale_until: null,
+        ...changed,
+    });
+    const at = (day: number) => Date.UTC(2027, 0, day);
+    const on = (day: number) => new Date(at(day)).toISOString();
+
+    expect(
+        stepsOf(
+            [
+                entry(on(10), {
+                    sale_price: 80,
+                    sale_from: on(12),
+                    sale_until: on(14),
+                }),
+                entry(on(5), { price: 120 }),
+                entry(on(1)),
+            ],
+            at(20),
+        ),
+    ).toEqual([
+        [at(1), 100],
+        [at(5), 120],
+        [at(10), 100],
+        [at(12), 80],
+        [at(14), 100],
     ]);
 });
 
@@ -305,6 +395,9 @@ const stored: StoredProduct = {
             available_on: null,
             measure: null,
             measure_unit: null,
+            currency: 'EUR',
+            price: 12000,
+            waiting_price: null,
         },
     ],
     path: '/products/wool-coat',
@@ -320,6 +413,7 @@ const stored: StoredProduct = {
 
 const props: ProductProps = {
     product: stored,
+    head,
     categories: [],
     language: 'en',
     languages: ['it'],
@@ -330,16 +424,18 @@ test('a product is sent whole, with the codes that it has', async () => {
     await act(async () => root.render(<Product {...props} />));
 
     expect(field('vat_rate')!.value).toBe('5.5');
-    expect(field('sku-0')!.readOnly).toBe(true);
+    // The code that it has is only text.
+    expect(field('sku-0')).toBeNull();
+    expect(document.body.textContent).toContain('2 to repair');
     // An option of this kind says it for each variant.
     expect(field('size')).toBeNull();
 
     await press('Remove the option Size');
     await press('Add variant');
-    expect(field('sku-1')!.readOnly).toBe(false);
     await type('sku-1', 'COAT-B');
     await type('variant-1-0', 'Blue');
     await type('stock-1', '2');
+    await press('Italian not shown');
     await type('it-title', 'Cappotto');
     await type('it-word-Red', 'Rosso');
     await press('Save');
@@ -385,7 +481,18 @@ test('a product is sent whole, with the codes that it has', async () => {
     expect(variants[0]).not.toHaveProperty('stock');
 
     // The next one is based on what was saved, and a language that nobody wrote is not there.
-    await press('Unpublish');
+    await act(async () =>
+        document
+            .querySelector('[aria-label="More actions for Wool coat"]')!
+            .dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            ),
+    );
+    await act(async () =>
+        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+            .find((item) => item.textContent === 'Unpublish')!
+            .click(),
+    );
     expect(sent.mock.calls[1][2]).toMatchObject({
         revision: 5,
         status: 'draft',
@@ -414,8 +521,26 @@ test('a stock is sent with the one that was read', async () => {
     });
 });
 
+test('a refused save names its field, opens what holds it and leads to it', async () => {
+    answer.errors = {
+        'translations.it.slug': 'Taken.',
+        'variants.0.available_on': 'Not a day.',
+    };
+    await act(async () => root.render(<Product {...props} />));
+    await press('Save');
+    const text = document.body.textContent!;
+    expect(text).toContain('2 fields need you');
+    expect(field('it-slug')!.getAttribute('aria-invalid')).toBe('true');
+
+    await press('the day of M, Red');
+    expect(document.activeElement).toBe(field('available_on-0'));
+    expect(document.body.textContent).toContain('Not a day.');
+});
+
 test('a new product begins as a draft with one variant', async () => {
-    await act(async () => root.render(<Product {...props} product={null} />));
+    await act(async () =>
+        root.render(<Product {...props} product={null} head={null} />),
+    );
     await type('title', 'Hat');
     await type('sku-0', 'HAT');
     await press('Save draft');

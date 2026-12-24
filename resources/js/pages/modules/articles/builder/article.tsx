@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { Group } from '@/components/builder/group';
 import type { ModulePartProps } from '@/components/builder/module-parts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DetailSheet } from '@/components/detail-sheet';
@@ -39,7 +40,7 @@ type Fields = {
 export type ArticleProps = {
     /** Null for a page that is not an article. */
     article: Fields | null;
-    authors: Named[];
+    authors: (Named & { picture: string | null })[];
     categories: Named[];
     address: string;
     authorsUrl: string;
@@ -60,7 +61,7 @@ const none: Fields = {
 /** A day has no time zone: the one of the browser could show the day before. */
 const written = (day: string) =>
     new Date(day).toLocaleDateString('en', {
-        dateStyle: 'long',
+        dateStyle: 'medium',
         timeZone: 'UTC',
     });
 
@@ -195,265 +196,328 @@ export default function Article({
     };
 
     const author = authors.find(({ id }) => id === stored.author_id);
+    const reviewer = authors.find(({ id }) => id === stored.reviewer_id);
+    const chosen = categories
+        .filter(({ id }) => stored.categories.includes(id))
+        .map(({ name }) => name)
+        .join(', ');
+    const isArticle = stored.revision > 0;
 
     return (
-        <section
-            aria-labelledby="article-title"
-            className="mx-4 mb-4 space-y-3 rounded-md border p-3"
+        <Group
+            title="Article"
+            summary={
+                isArticle
+                    ? [author?.name ?? 'No author yet', chosen]
+                          .filter(Boolean)
+                          .join(', ')
+                    : 'Not an article'
+            }
+            note={isDirty && 'You have changes here that are not saved.'}
+            startsOpen={isArticle}
         >
-            <div className="space-y-1">
-                <h3 id="article-title" className="text-sm/5 font-medium">
-                    Article
-                </h3>
-                <p className="text-xs/5 wrap-anywhere text-muted-foreground">
-                    {stored.revision === 0
-                        ? 'For a page that somebody wrote: say who, when, and where its facts come from.'
-                        : [
-                              author ? `By ${author.name}` : 'No author yet',
-                              stored.published_on &&
-                                  `published ${written(stored.published_on)}`,
-                              stored.updated_on &&
-                                  `updated ${written(stored.updated_on)}`,
-                          ]
-                              .filter(Boolean)
-                              .join(', ')}
-                </p>
-                {isDirty && (
-                    <p className="text-xs/5 font-medium">
-                        You have changes here that are not saved.
-                    </p>
-                )}
-            </div>
-
-            <DetailSheet
-                open={open}
-                onOpenChange={setOpen}
-                title="Article"
-                description="Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once."
-                trigger={
-                    <Button type="button" variant="outline" size="sm">
-                        {stored.revision === 0
-                            ? 'Make it an article'
-                            : 'Edit the article'}
-                    </Button>
-                }
-                footer={
-                    <>
-                        <Button
-                            form="article-form"
-                            disabled={saving.processing}
-                        >
-                            Save article
-                        </Button>
-                        {stored.revision > 0 && (
-                            <div className="ml-auto">
-                                <ConfirmDialog
-                                    trigger={
-                                        <Button
-                                            variant="ghost"
-                                            className="text-danger hover:bg-danger-soft hover:text-danger"
-                                        >
-                                            Not an article
-                                        </Button>
-                                    }
-                                    title="Turn it back into a page?"
-                                    description="The page and its text stay. Its author, its dates, its sources and its categories are deleted for good."
-                                    confirmLabel="Delete them"
-                                    data={{ revision: stored.revision }}
-                                    form={{
-                                        action: address,
-                                        method: 'delete',
-                                        onSuccess: () => {
-                                            setStored(none);
-                                            setData(none);
-                                            setOpen(false);
-                                        },
-                                    }}
-                                />
-                            </div>
+            {isArticle ? (
+                <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 wrap-anywhere [&>dt]:text-muted-foreground">
+                    <dt>Author</dt>
+                    <dd className="flex items-center gap-2">
+                        {author?.picture && (
+                            <img
+                                src={author.picture}
+                                alt=""
+                                className="size-5 shrink-0 rounded-full object-cover"
+                            />
                         )}
-                    </>
-                }
-            >
-                <form
-                    id="article-form"
-                    // The builder saves it with Ctrl+S, in place of the page.
-                    data-save
-                    noValidate
-                    className="space-y-5"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        save();
-                    }}
-                >
-                    <SaveErrors errors={errors} />
-
-                    {person(
-                        'author_id',
-                        'Author',
-                        'Nobody yet',
-                        'Who wrote it: a real person, or your organization when nobody signs.',
+                        {author?.name ?? 'Nobody yet'}
+                    </dd>
+                    <dt>Published</dt>
+                    <dd>
+                        {stored.published_on
+                            ? written(stored.published_on)
+                            : 'Not yet'}
+                    </dd>
+                    {stored.updated_on && (
+                        <>
+                            <dt>Updated</dt>
+                            <dd>{written(stored.updated_on)}</dd>
+                        </>
                     )}
-                    <p className="text-xs/5 text-muted-foreground">
-                        <TextLink href={authorsUrl}>Authors</TextLink> are not
-                        users of this panel. Add them there first.
-                    </p>
-                    {day(
-                        'published_on',
-                        'Published on',
-                        'Leave it empty for the day the page becomes public.',
-                    )}
-                    {day(
-                        'updated_on',
-                        'Updated on',
-                        'Change it only when what the article says has changed. Saving the page never changes it.',
-                    )}
-
-                    <fieldset className="space-y-2">
-                        <legend className="text-sm/5 font-medium">
-                            Categories
-                        </legend>
-                        {categories.map(({ id, name }) => (
-                            <Label
-                                key={id}
-                                className="flex min-h-6 items-center gap-2 font-normal wrap-anywhere"
-                            >
-                                <Checkbox
-                                    checked={data.categories.includes(id)}
-                                    onCheckedChange={(on) =>
-                                        change({
-                                            // In the order of the list, so that a change and its opposite leave nothing to save.
-                                            categories: categories
-                                                .map(({ id }) => id)
-                                                .filter((other) =>
-                                                    other === id
-                                                        ? on === true
-                                                        : data.categories.includes(
-                                                              other,
-                                                          ),
-                                                ),
-                                        })
-                                    }
-                                />
-                                {name}
-                            </Label>
-                        ))}
-                        <p className="text-xs/5 text-muted-foreground">
-                            <TextLink href={categoriesUrl}>
-                                {categories.length === 0
-                                    ? 'Add the first category'
-                                    : 'Change the categories'}
-                            </TextLink>
-                        </p>
-                        <InputError
-                            message={
-                                Object.entries(errors).find(([key]) =>
-                                    key.startsWith('categories'),
-                                )?.[1]
-                            }
-                        />
-                    </fieldset>
-
-                    {person(
-                        'reviewer_id',
-                        'Reviewed by',
-                        'Nobody',
-                        'Another author who checked the facts, for subjects such as health, money or safety.',
-                    )}
-                    {data.reviewer_id !== null &&
-                        day(
-                            'reviewed_on',
-                            'Reviewed on',
-                            'The day they checked it.',
-                        )}
-
-                    <fieldset className="space-y-3">
-                        <legend className="text-sm/5 font-medium">
-                            Sources
-                        </legend>
-                        <p className="text-xs/5 text-muted-foreground">
-                            Where the facts come from, in the order in which
-                            visitors read them.
-                        </p>
-                        {data.sources.map((source, index) => (
-                            <div
-                                // A source has nothing that names it, and all of what it shows is in the props.
-                                key={index}
-                                role="group"
-                                aria-label={`Source ${index + 1}`}
-                                className="space-y-4 rounded-lg border p-4"
-                            >
-                                {(['title', 'url'] as const).map((name) => (
-                                    <FieldRow
-                                        key={name}
-                                        id={`article-source-${index}-${name}`}
-                                        label={
-                                            name === 'title'
-                                                ? 'Title'
-                                                : 'Address'
-                                        }
-                                        error={
-                                            errors[`sources.${index}.${name}`]
-                                        }
-                                    >
-                                        {(control) => (
-                                            <Input
-                                                {...control}
-                                                maxLength={
-                                                    name === 'title'
-                                                        ? 255
-                                                        : 2048
-                                                }
-                                                {...(name === 'url' && {
-                                                    type: 'url',
-                                                    placeholder: 'https://',
-                                                })}
-                                                value={source[name]}
-                                                onChange={({ target }) =>
-                                                    setSource(index, {
-                                                        [name]: target.value,
-                                                    })
-                                                }
-                                            />
-                                        )}
-                                    </FieldRow>
-                                ))}
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => removeSource(index)}
-                                >
-                                    <X aria-hidden="true" />
-                                    Remove
-                                    <span className="sr-only">
-                                        {' '}
-                                        source {index + 1}
+                    {(stored.reviewed_on || reviewer) && (
+                        <>
+                            <dt>Reviewed</dt>
+                            <dd>
+                                {stored.reviewed_on &&
+                                    written(stored.reviewed_on)}{' '}
+                                {reviewer && (
+                                    <span className="text-muted-foreground">
+                                        by {reviewer.name}
                                     </span>
-                                </Button>
-                            </div>
-                        ))}
-                        <InputError message={errors.sources} />
-                        <Button
-                            ref={add}
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                change({
-                                    sources: [
-                                        ...data.sources,
-                                        { title: '', url: '' },
-                                    ],
-                                })
-                            }
-                        >
-                            <Plus aria-hidden="true" />
-                            Add source
+                                )}
+                            </dd>
+                        </>
+                    )}
+                    {stored.sources.length > 0 && (
+                        <>
+                            <dt>Sources</dt>
+                            <dd className="tabular-nums">
+                                {stored.sources.length}
+                            </dd>
+                        </>
+                    )}
+                    {chosen && (
+                        <>
+                            <dt>
+                                {stored.categories.length > 1
+                                    ? 'Categories'
+                                    : 'Category'}
+                            </dt>
+                            <dd>{chosen}</dd>
+                        </>
+                    )}
+                </dl>
+            ) : (
+                <p className="text-pretty text-muted-foreground">
+                    For a page that somebody wrote: say who, when, and where its
+                    facts come from.
+                </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <DetailSheet
+                    open={open}
+                    onOpenChange={setOpen}
+                    title="Article"
+                    description="Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once."
+                    trigger={
+                        <Button type="button" variant="outline" size="sm">
+                            {isArticle
+                                ? 'Edit the article'
+                                : 'Make it an article'}
                         </Button>
-                    </fieldset>
-                </form>
-            </DetailSheet>
-        </section>
+                    }
+                    footer={
+                        <>
+                            {isArticle && (
+                                <div>
+                                    <ConfirmDialog
+                                        trigger={
+                                            <Button
+                                                variant="ghost"
+                                                className="text-danger hover:bg-danger-soft hover:text-danger"
+                                            >
+                                                Not an article
+                                            </Button>
+                                        }
+                                        title="Turn it back into a page?"
+                                        description="The page and its text stay. Its author, its dates, its sources and its categories are deleted for good."
+                                        confirmLabel="Delete them"
+                                        data={{ revision: stored.revision }}
+                                        form={{
+                                            action: address,
+                                            method: 'delete',
+                                            onSuccess: () => {
+                                                setStored(none);
+                                                setData(none);
+                                                setOpen(false);
+                                            },
+                                        }}
+                                    />
+                                </div>
+                            )}
+                            <Button
+                                className="ml-auto"
+                                form="article-form"
+                                disabled={saving.processing}
+                            >
+                                Save article
+                            </Button>
+                        </>
+                    }
+                >
+                    <form
+                        id="article-form"
+                        // The builder saves it with Ctrl+S, in place of the page.
+                        data-save
+                        noValidate
+                        className="space-y-5"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            save();
+                        }}
+                    >
+                        <SaveErrors errors={errors} />
+
+                        {person(
+                            'author_id',
+                            'Author',
+                            'Nobody yet',
+                            'Who wrote it: a real person, or your organization when nobody signs.',
+                        )}
+                        <p className="text-xs/5 text-muted-foreground">
+                            <TextLink href={authorsUrl}>Authors</TextLink> are
+                            not users of this panel. Add them there first.
+                        </p>
+                        {day(
+                            'published_on',
+                            'Published on',
+                            'Leave it empty for the day the page becomes public.',
+                        )}
+                        {day(
+                            'updated_on',
+                            'Updated on',
+                            'Change it only when what the article says has changed. Saving the page never changes it.',
+                        )}
+
+                        <fieldset className="space-y-2">
+                            <legend className="text-sm/5 font-medium">
+                                Categories
+                            </legend>
+                            {categories.map(({ id, name }) => (
+                                <Label
+                                    key={id}
+                                    className="flex min-h-6 items-center gap-2 font-normal wrap-anywhere"
+                                >
+                                    <Checkbox
+                                        checked={data.categories.includes(id)}
+                                        onCheckedChange={(on) =>
+                                            change({
+                                                // In the order of the list, so that a change and its opposite leave nothing to save.
+                                                categories: categories
+                                                    .map(({ id }) => id)
+                                                    .filter((other) =>
+                                                        other === id
+                                                            ? on === true
+                                                            : data.categories.includes(
+                                                                  other,
+                                                              ),
+                                                    ),
+                                            })
+                                        }
+                                    />
+                                    {name}
+                                </Label>
+                            ))}
+                            <p className="text-xs/5 text-muted-foreground">
+                                <TextLink href={categoriesUrl}>
+                                    {categories.length === 0
+                                        ? 'Add the first category'
+                                        : 'Change the categories'}
+                                </TextLink>
+                            </p>
+                            <InputError
+                                message={
+                                    Object.entries(errors).find(([key]) =>
+                                        key.startsWith('categories'),
+                                    )?.[1]
+                                }
+                            />
+                        </fieldset>
+
+                        {person(
+                            'reviewer_id',
+                            'Reviewed by',
+                            'Nobody',
+                            'Another author who checked the facts, for subjects such as health, money or safety.',
+                        )}
+                        {data.reviewer_id !== null &&
+                            day(
+                                'reviewed_on',
+                                'Reviewed on',
+                                'The day they checked it.',
+                            )}
+
+                        <fieldset className="space-y-3">
+                            <legend className="text-sm/5 font-medium">
+                                Sources
+                            </legend>
+                            <p className="text-xs/5 text-muted-foreground">
+                                Where the facts come from, in the order in which
+                                visitors read them.
+                            </p>
+                            {data.sources.map((source, index) => (
+                                <div
+                                    // A source has nothing that names it, and all of what it shows is in the props.
+                                    key={index}
+                                    role="group"
+                                    aria-label={`Source ${index + 1}`}
+                                    className="space-y-4 rounded-lg border p-4"
+                                >
+                                    {(['title', 'url'] as const).map((name) => (
+                                        <FieldRow
+                                            key={name}
+                                            id={`article-source-${index}-${name}`}
+                                            label={
+                                                name === 'title'
+                                                    ? 'Title'
+                                                    : 'Address'
+                                            }
+                                            error={
+                                                errors[
+                                                    `sources.${index}.${name}`
+                                                ]
+                                            }
+                                        >
+                                            {(control) => (
+                                                <Input
+                                                    {...control}
+                                                    maxLength={
+                                                        name === 'title'
+                                                            ? 255
+                                                            : 2048
+                                                    }
+                                                    {...(name === 'url' && {
+                                                        type: 'url',
+                                                        placeholder: 'https://',
+                                                    })}
+                                                    value={source[name]}
+                                                    onChange={({ target }) =>
+                                                        setSource(index, {
+                                                            [name]: target.value,
+                                                        })
+                                                    }
+                                                />
+                                            )}
+                                        </FieldRow>
+                                    ))}
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => removeSource(index)}
+                                    >
+                                        <X aria-hidden="true" />
+                                        Remove
+                                        <span className="sr-only">
+                                            {' '}
+                                            source {index + 1}
+                                        </span>
+                                    </Button>
+                                </div>
+                            ))}
+                            <InputError message={errors.sources} />
+                            <Button
+                                ref={add}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    change({
+                                        sources: [
+                                            ...data.sources,
+                                            { title: '', url: '' },
+                                        ],
+                                    })
+                                }
+                            >
+                                <Plus aria-hidden="true" />
+                                Add source
+                            </Button>
+                        </fieldset>
+                    </form>
+                </DetailSheet>
+                <span className="text-xs/4 text-muted-foreground">
+                    Saved apart from the page
+                </span>
+            </div>
+        </Group>
     );
 }

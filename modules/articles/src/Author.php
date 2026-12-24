@@ -92,7 +92,7 @@ class Author extends Model
      */
     public static function messages(): array
     {
-        return ['page.exists' => 'No page has this path.'];
+        return ['page.exists' => 'No page has this path.', 'profiles.*.url' => 'Each address must start with https://.'];
     }
 
     /**
@@ -116,6 +116,19 @@ class Author extends Model
     public function articles(): Builder
     {
         return Article::query()->whereHas('page')->where(fn (Builder $query) => $query->where('author_id', $this->id)->orWhere('reviewer_id', $this->id));
+    }
+
+    /**
+     * The same, counted for each author of a list, as "articles_count".
+     *
+     * @return Builder<self>
+     */
+    public static function withArticlesCount(): Builder
+    {
+        return self::query()->select('article_authors.*')->selectSub(
+            Article::query()->whereHas('page')->where(fn (Builder $query) => $query->whereColumn('author_id', 'article_authors.id')->orWhereColumn('reviewer_id', 'article_authors.id'))->selectRaw('count(*)'),
+            'articles_count',
+        );
     }
 
     /**

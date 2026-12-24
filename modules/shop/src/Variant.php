@@ -4,7 +4,9 @@ namespace Narvi\Shop;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -135,11 +137,24 @@ class Variant extends Model
      */
     public function amount(?CarbonInterface $at = null): ?int
     {
-        return $this->isReduced($at ?? now()) ? $this->sale_price : $this->price;
+        return $this->isReduced($at) ? $this->sale_price : $this->price;
     }
 
-    private function isReduced(CarbonInterface $at): bool
+    /**
+     * Those with a reduction at this moment, as isReduced() says it of one.
+     *
+     * @param  Builder<self>  $variants
+     */
+    #[Scope]
+    protected function reduced(Builder $variants): void
     {
+        $variants->whereNotNull('sale_price')->where('sale_from', '<=', now())->where(fn (Builder $query) => $query->whereNull('sale_until')->orWhere('sale_until', '>', now()));
+    }
+
+    public function isReduced(?CarbonInterface $at = null): bool
+    {
+        $at ??= now();
+
         return $this->sale_price !== null && $this->sale_from <= $at && ($this->sale_until === null || $this->sale_until > $at);
     }
 

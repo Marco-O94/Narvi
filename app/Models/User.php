@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -87,6 +88,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isApproved(): bool
     {
         return $this->approved_at !== null;
+    }
+
+    /**
+     * The accounts that an administrator can let in now. Only verified ones can be approved.
+     *
+     * @return Builder<self>
+     */
+    public static function waiting(): Builder
+    {
+        return self::query()->whereNull('approved_at')->where('needs_approval', true)->whereNotNull('email_verified_at');
     }
 
     /**

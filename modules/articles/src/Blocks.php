@@ -5,6 +5,7 @@ namespace Narvi\Articles;
 use App\Models\Page;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 use Narvi\Core\Blocks\BlockRegistry;
 use stdClass;
 
@@ -26,19 +27,20 @@ final class Blocks
         }
 
         [$author, $reviewer] = [$article->author, $article->reviewer];
+        $part = $props->part ?? 'all';
         $data = self::filled([
-            'picture' => ($props->showPicture ?? true) ? $author?->picture : null,
-            'facts' => array_values(array_filter([
-                $author === null ? null : self::filled(['label' => $props->authorLabel ?? 'By', 'text' => $author->name, 'href' => $author->pathIn($language), 'detail' => $author->role]),
-                self::day($props->publishedLabel ?? 'Published', $article->published_on, $language),
-                self::day($props->updatedLabel ?? 'Updated', $article->updated_on, $language),
+            'picture' => $part !== 'categories' && ($props->showPicture ?? true) ? $author?->picture : null,
+            'facts' => $part === 'categories' ? [] : array_values(array_filter([
+                $author === null ? null : self::filled(['kind' => 'author', 'label' => $props->authorLabel ?? 'By', 'text' => $author->name, 'href' => $author->pathIn($language), 'detail' => $author->role]),
+                self::day($props->publishedLabel ?? 'Published', $article->published_on, $language, 'published'),
+                self::day($props->updatedLabel ?? 'Updated', $article->updated_on, $language, 'updated'),
                 $reviewer === null ? null : self::filled([
                     'text' => $reviewer->name, 'href' => $reviewer->pathIn($language), 'detail' => $reviewer->role,
                     ...self::day('', $article->reviewed_on, $language) ?? [],
-                    'label' => $props->reviewedLabel ?? 'Reviewed by',
+                    'kind' => 'reviewer', 'label' => $props->reviewedLabel ?? 'Reviewed by',
                 ]),
             ])),
-            'categories' => $article->categories->map(fn (Category $category): array => ['name' => $category->name, 'href' => $category->pathIn($language)])->all(),
+            'categories' => $part === 'people' ? [] : $article->categories->map(fn (Category $category): array => ['name' => $category->name, 'href' => $category->pathIn($language)])->all(),
         ]);
 
         return $data === [] ? null : $data + ['facts' => [], 'categories' => []];
@@ -110,7 +112,9 @@ final class Blocks
         return $sources === [] ? null : ['sources' => array_map(fn (array $source): array => [
             'title' => $source['title'],
             // Without https there is no link, and the address still says where the source is.
-            str_starts_with($source['url'], 'https://') ? 'url' : 'address' => $source['url'],
+            ...str_starts_with($source['url'], 'https://')
+                ? self::filled(['url' => $source['url'], 'host' => Str::chopStart((string) parse_url($source['url'], PHP_URL_HOST), 'www.')])
+                : ['address' => $source['url']],
         ], $sources)];
     }
 
@@ -125,13 +129,25 @@ final class Blocks
     }
 
     /**
+     * Whether a byline shows a part of the article to visitors.
+     *
+     * @param  'people'|'categories'  $part  the people come with the days
+     */
+    public static function shows(stdClass $block, string $part): bool
+    {
+        return $block->type === 'articles/byline' && in_array($block->props->part ?? 'all', ['all', $part], true);
+    }
+
+    /**
      * The day as people read it and as machines do, so that the two always agree.
      *
-     * @return array{label: string, day: string, date: string}|null
+     * @param  string|null  $kind  what the day is, for the block that shows it
+     * @return array{kind?: string, label: string, day: string, date: string}|null
      */
-    private static function day(string $label, ?string $date, string $language): ?array
+    private static function day(string $label, ?string $date, string $language, ?string $kind = null): ?array
     {
         return $date === null ? null : [
+            ...$kind === null ? [] : ['kind' => $kind],
             'label' => $label,
             // Empty in a language that Carbon does not have.
             'day' => Date::parse($date)->settings(['locale' => $language])->isoFormat('LL') ?: $date,

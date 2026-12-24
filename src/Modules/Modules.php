@@ -23,7 +23,7 @@ use stdClass;
  *
  * An attribute and not a binding in a provider: the providers of packages are registered before those of the application.
  *
- * @phpstan-type Manifest array{provider: class-string<ServiceProvider>, title: string, description: string, adds: list<string>, on: bool}
+ * @phpstan-type Manifest array{provider: class-string<ServiceProvider>, title: string, icon: string|null, position: int|null, description: string, adds: list<string>, on: bool}
  */
 #[Singleton]
 final class Modules
@@ -70,7 +70,7 @@ final class Modules
     /** @var array<string, array<string, Closure(stdClass, string, Page|null): mixed>> by module and name */
     public private(set) array $sources = [];
 
-    /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>}> by module */
+    /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>, last: bool}> by module */
     public private(set) array $pageTabs = [];
 
     /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>> by module */
@@ -85,7 +85,7 @@ final class Modules
     /** @var array<string, array<string, Closure(string): bool>> by module and how the names of the routes start */
     public private(set) array $sharedRoutes = [];
 
-    /** @var array<string, Closure(): void> by module */
+    /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
     public private(set) array $turningOff = [];
 
     /** @var array<string, Closure(): (string|null)> by module */
@@ -100,7 +100,7 @@ final class Modules
     {
         foreach ($manifests as $module => $manifest) {
             /** @var Manifest $manifest */
-            $manifest += ['title' => Str::headline($module), 'description' => '', 'adds' => [], 'on' => false];
+            $manifest += ['title' => Str::headline($module), 'icon' => null, 'position' => null, 'description' => '', 'adds' => [], 'on' => false];
             $this->included[$this->name($module)] = $manifest;
             $this->off[] = $module;
         }
@@ -134,7 +134,7 @@ final class Modules
     /**
      * Every module, for people and agents. One whose provider Laravel finds by itself is always on.
      *
-     * @return list<array{name: string, title: string, description: string, adds: list<string>, on: bool, switchable: bool}>
+     * @return list<array{name: string, title: string, icon: string|null, description: string, adds: list<string>, on: bool, switchable: bool}>
      */
     public function all(): array
     {
@@ -143,7 +143,8 @@ final class Modules
 
         return array_map(fn (string $name): array => [
             'name' => $name,
-            'title' => $this->included[$name]['title'] ?? Str::headline($name),
+            'title' => $this->title($name),
+            'icon' => $this->included[$name]['icon'] ?? null,
             'description' => $this->included[$name]['description'] ?? '',
             'adds' => $this->included[$name]['adds'] ?? [],
             'on' => ! in_array($name, $this->off, true),
@@ -181,7 +182,7 @@ final class Modules
     }
 
     /**
-     * Add an entry to the menu of the panel.
+     * Add an entry to the menu of the panel. The entries of a module with more than one are in a group with its title and its icon.
      *
      * @param  string  $route  the name of a route of the module, without parameters
      * @param  string|null  $gate  who sees the entry. It does not protect the route: its middleware does
@@ -193,7 +194,43 @@ final class Modules
     }
 
     /**
-     * Add a number to the dashboard. Every approved user sees it.
+     * The menu entries of the modules that a person may see, by the "position" of the module in the menu.
+     *
+     * @param  Closure(string): bool  $passes  whether that person passes a gate
+     * @param  bool  $counts  whether to ask the modules how many wait
+     * @return list<array{title: string, href: string, group: string|null, icon: string|null, waiting: int}> "group" is null for the only entry of a module
+     */
+    public function menu(Closure $passes, bool $counts): array
+    {
+        $names = array_keys($this->navigation);
+        usort($names, fn (string $one, string $other): int => [$this->included[$one]['position'] ?? PHP_INT_MAX, $one] <=> [$this->included[$other]['position'] ?? PHP_INT_MAX, $other]);
+        $items = [];
+
+        foreach ($names as $name) {
+            foreach ($this->navigation[$name] as ['title' => $title, 'route' => $route, 'gate' => $gate]) {
+                if ($gate !== null && ! $passes($gate)) {
+                    continue;
+                }
+
+                $summaries = $counts ? array_filter($this->summaries[$name] ?? [], fn (array $summary): bool => $summary['route'] === $route) : [];
+
+                $items[] = [
+                    'title' => $title,
+                    'href' => route($route, absolute: false),
+                    'group' => count($this->navigation[$name]) > 1 ? $this->title($name) : null,
+                    'icon' => $this->included[$name]['icon'] ?? null,
+                    // A number that cannot be read must not take every screen of the panel with it.
+                    'waiting' => array_sum(array_map(fn (array $summary): int => rescue(fn (): int => $summary['value']()['total'], 0), $summaries)),
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Add a number to the dashboard, for every approved user: how many of something wait for a person. The menu shows it too, next to the entry
+     * for the same route.
      *
      * @param  Closure(): array{total: int, detail: string}  $value
      */
@@ -288,11 +325,12 @@ final class Modules
      *
      * @param  string  $component  the name of a file in the directory builder/ of pages(), without .tsx
      * @param  Closure(Page): array<string, mixed>  $props  for a page that was saved: a new one shows no part
+     * @param  bool  $last  under all that a person can change, for a part that is only read
      */
-    public function pageTab(string $module, string $component, Closure $props): void
+    public function pageTab(string $module, string $component, Closure $props, bool $last = false): void
     {
         $this->refuseUnless(! isset($this->pageTabs[$this->name($module)]), $module, 'a part to the Page tab');
-        $this->pageTabs[$module] = ['component' => $component, 'props' => $props];
+        $this->pageTabs[$module] = ['component' => $component, 'props' => $props, 'last' => $last];
     }
 
     /**
@@ -362,11 +400,12 @@ final class Modules
      * else it stored stays.
      *
      * @param  Closure(): void  $delete  in the transaction that turns it off
+     * @param  string|null  $says  what is deleted for good and what stays, for the question before it. Null when nobody would miss what is deleted
      */
-    public function turningOff(string $module, Closure $delete): void
+    public function turningOff(string $module, Closure $delete, ?string $says = null): void
     {
         $this->refuseUnless(! isset($this->turningOff[$this->name($module)]), $module, 'what it deletes when it is turned off');
-        $this->turningOff[$module] = $delete;
+        $this->turningOff[$module] = ['delete' => $delete, 'says' => $says];
     }
 
     /**
@@ -473,6 +512,11 @@ final class Modules
     {
         // The loader refuses a composite with a component, and a primitive without one.
         return is_file("$directory/index.tsx");
+    }
+
+    private function title(string $module): string
+    {
+        return $this->included[$module]['title'] ?? Str::headline($module);
     }
 
     private function name(string $module): string

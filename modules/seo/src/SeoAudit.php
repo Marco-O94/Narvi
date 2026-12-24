@@ -5,6 +5,7 @@ namespace Narvi\Seo;
 use App\Listing;
 use App\Mcp\Tools\NarviTool;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -32,7 +33,8 @@ class SeoAudit extends NarviTool
             return $this->refuse($violations);
         }
 
-        $findings = $audit->run();
+        // The short words are for the list of the panel.
+        $findings = array_map(fn (array $finding): array => Arr::except($finding, ['name', 'text']), $audit->run());
         $page = $request->get('page') ?? 1;
         $perPage = $request->get('per_page') ?? Listing::PER_PAGE;
 

@@ -52,7 +52,14 @@ async function show(element: ReactElement): Promise<string> {
     return document.body.textContent ?? '';
 }
 
-test('the page says which tool counted, whom, and what small numbers mean', async () => {
+const open = async (element: ReactElement) => {
+    await show(element);
+    await act(async () => document.querySelector('button')!.click());
+
+    return document.body.textContent ?? '';
+};
+
+test('the page shows what a tool counted, whose visits, and the change that is chosen', async () => {
     const text = await show(
         <Results
             note="Counts, not people."
@@ -60,6 +67,12 @@ test('the page says which tool counted, whom, and what small numbers mean', asyn
                 {
                     ...source,
                     error: 'Plausible refused the key.',
+                    days: Array.from({ length: 56 }, (_, index) => ({
+                        day: new Date(Date.UTC(2026, 9, 29 + index))
+                            .toISOString()
+                            .slice(0, 10),
+                        count: index,
+                    })),
                     pages: [
                         {
                             path: '/about',
@@ -70,6 +83,16 @@ test('the page says which tool counted, whom, and what small numbers mean', asyn
             ]}
             silent={[{ title: 'Umami', error: null }]}
             changes={[
+                {
+                    day: '2026-12-22',
+                    page_id: null,
+                    path: null,
+                    title: null,
+                    summaries: ['name changed'],
+                    numbers: [
+                        { tool: source.tool, title: 'Plausible', events: null },
+                    ],
+                },
                 {
                     day: '2026-12-10',
                     page_id: 1,
@@ -91,36 +114,62 @@ test('the page says which tool counted, whom, and what small numbers mean', asyn
                         },
                     ],
                 },
-                {
-                    day: '2026-12-22',
-                    page_id: null,
-                    path: null,
-                    title: null,
-                    summaries: ['name changed'],
-                    numbers: [
-                        { tool: source.tool, title: 'Plausible', events: null },
-                    ],
-                },
             ]}
             connectUrl={null}
         />,
     );
 
     for (const part of [
-        'Counts, not people.',
-        'Nov 26, 2026 to Dec 23, 2026. Only visitors who agreed are counted. Compared with the 28 days before. Something is missing.',
-        'Page views1,200 more, 900 before',
-        'Forms sent4 no clear change, 1 before',
-        'Plausible refused the key.',
-        '/aboutPage views: 1,100, Forms sent: 4',
-        'Dec 10, 2026: Shorter title; New photo',
-        'Page views 40 before, 10 after (less)',
+        'The last reading of Plausible failed',
+        'Plausible refused the key. The numbers below end on Dec 23, 2026.',
+        'Nov 26 to Dec 23, 2026. Only visitors who agreed are counted.',
+        'Page views 1,200 More 900 before',
+        'The 28 days before, 378',
+        'Last 28 days, 1,162',
+        'Forms sent4 1 beforeNo clear change',
+        '1. Dec 10, About us',
+        'Shorter title; New photo. 40 page views in the 7 days before, 10 in the 7 days after.',
+        'Shorter title; New photo, /about',
+        '4010Less',
         'The whole site',
-        'not all the days around it have numbers',
+        'Days without numbers',
+        '/about1,1004',
         'Umami is connected with a key and has given no numbers yet. The first ones come the next morning.',
     ]) {
         expect(text).toContain(part);
     }
+
+    // Another change, from the list or from the chart.
+    const marks = [
+        ...document.querySelectorAll<HTMLElement>(
+            '[aria-label$="Dec 22, The whole site: show it in the chart"]',
+        ),
+    ];
+    expect(marks).toHaveLength(2);
+    await act(async () => marks[0].click());
+    expect(marks.map((mark) => mark.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'true',
+    ]);
+    expect(document.querySelector('[aria-live]')?.textContent).toBe(
+        '2. Dec 22, The whole siteName changed. Not all the days around it have numbers yet.',
+    );
+
+    const rows = async (name: string) => {
+        await act(async () =>
+            [...document.querySelectorAll('button')]
+                .find(({ textContent }) => textContent === name)!
+                .click(),
+        );
+
+        return document.body.textContent;
+    };
+    expect(await rows('How this is counted')).toContain(
+        'Counts, not people.Something is missing.Each tool counts in its own way',
+    );
+    expect(await rows('The numbers of each day')).toContain(
+        'Dec 23, 202655Nov 25, 202627Dec 22, 202654',
+    );
 });
 
 test('without numbers the page says how to get them, and links only who can', async () => {
@@ -165,5 +214,8 @@ test('beside a page there is nothing until a tool gives its numbers', async () =
                 ]}
             />,
         ),
-    ).toContain('Page views3');
+    ).toBe('Results3 page views');
+    const text = await open(<BesidePage {...props} sources={[source]} />);
+    expect(text).toContain('More, 900 in the 28 days before');
+    expect(text).toContain('Forms sent4 no clear change, 1 before');
 });

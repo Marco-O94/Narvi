@@ -2,8 +2,14 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { Percent } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    DataCell,
+    DataTable,
+    DataTableRow,
+    NameCell,
+} from '@/components/data-table';
 import InputError from '@/components/input-error';
-import { Page, PageHeader } from '@/components/page';
+import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -92,6 +98,7 @@ export default function Vat({
                 <PageHeader
                     title="VAT abroad"
                     description="What you charge in another country of the European Union for what has a rate at home."
+                    sticky={cells.length > 0}
                     actions={
                         cells.length > 0 && (
                             <Button form="rates" disabled={form.processing}>
@@ -103,47 +110,6 @@ export default function Vat({
                 <NoAdvice />
                 <SaveErrors errors={errors} />
 
-                <div className="max-w-prose space-y-3 text-sm/6 text-muted-foreground">
-                    <p>
-                        Above 10,000 EUR a year of sales to consumers in the
-                        other countries, all together, the VAT is that of the
-                        country where it goes. You can declare it at home with
-                        the{' '}
-                        <a
-                            href="https://vat-one-stop-shop.ec.europa.eu/index_en"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-medium text-foreground underline underline-offset-4"
-                        >
-                            One Stop Shop (OSS)
-                        </a>
-                        . Below it you may charge that of your country, and you
-                        say so on the page{' '}
-                        <Link
-                            href="/admin/shop/selling"
-                            className="font-medium text-foreground underline underline-offset-4"
-                        >
-                            Selling
-                        </Link>
-                        .
-                    </p>
-                    <p>
-                        <strong className="font-medium text-foreground">
-                            Visitors see the same price in every country.
-                        </strong>{' '}
-                        Only the part that is VAT changes, so a higher rate
-                        leaves you less. An article whose rate is missing here
-                        cannot be ordered to that country.
-                    </p>
-                    <p>
-                        Two articles with one rate at home and different ones
-                        abroad do not fit in this table. Do not send them to
-                        that country. The Azores, Madeira and some valleys of
-                        Austria have rates of their own, which are not here
-                        either.
-                    </p>
-                </div>
-
                 {!isUsed && (
                     <Alert variant="warning">
                         <AlertDescription>
@@ -153,180 +119,207 @@ export default function Vat({
                     </Alert>
                 )}
 
-                {cells.length === 0 ? (
-                    <EmptyState
-                        icon={Percent}
-                        title={
-                            countries.length === 0
-                                ? 'You send to no other country'
-                                : 'No product has a VAT rate yet'
-                        }
-                        action={
-                            countries.length === 0 && (
-                                <Button variant="outline" asChild>
-                                    <Link href="/admin/shop/delivery">
-                                        Delivery
+                <Columns
+                    aside={
+                        <SectionCard title="Good to know">
+                            <div className="space-y-3 text-sm/6 text-muted-foreground">
+                                <p>
+                                    Above 10,000 EUR a year of sales to
+                                    consumers in the other countries, all
+                                    together, the VAT is that of the country
+                                    where it goes. You can declare it at home
+                                    with the{' '}
+                                    <a
+                                        href="https://vat-one-stop-shop.ec.europa.eu/index_en"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-medium text-foreground underline underline-offset-4"
+                                    >
+                                        One Stop Shop (OSS)
+                                    </a>
+                                    . Below it you may charge that of your
+                                    country, and you say so on the page{' '}
+                                    <Link
+                                        href="/admin/shop/selling"
+                                        className="font-medium text-foreground underline underline-offset-4"
+                                    >
+                                        Selling
                                     </Link>
-                                </Button>
-                            )
-                        }
-                    />
-                ) : (
-                    <form
-                        id="rates"
-                        noValidate
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            save();
-                        }}
-                    >
-                        <SectionCard
-                            title="Rates"
-                            description={[
-                                missing > 0 && `${missing} missing.`,
-                                confirmedAt && `Last saved on ${confirmedAt}.`,
-                            ]
-                                .filter(Boolean)
-                                .join(' ')}
+                                    .
+                                </p>
+                                <p>
+                                    <strong className="font-medium text-foreground">
+                                        Visitors see the same price in every
+                                        country.
+                                    </strong>{' '}
+                                    Only the part that is VAT changes, so a
+                                    higher rate leaves you less. An article
+                                    whose rate is missing here cannot be ordered
+                                    to that country.
+                                </p>
+                                <p>
+                                    Two articles with one rate at home and
+                                    different ones abroad do not fit in this
+                                    table. Do not send them to that country. The
+                                    Azores, Madeira and some valleys of Austria
+                                    have rates of their own, which are not here
+                                    either.
+                                </p>
+                            </div>
+                        </SectionCard>
+                    }
+                >
+                    {cells.length === 0 ? (
+                        <EmptyState
+                            icon={Percent}
+                            title={
+                                countries.length === 0
+                                    ? 'You send to no other country'
+                                    : 'No product has a VAT rate yet'
+                            }
                             action={
-                                own !== undefined &&
-                                homeRates.includes(own) && (
-                                    <div className="max-w-xs space-y-1">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                form.setData(
-                                                    'rates',
-                                                    form.data.rates.map(
-                                                        (rate, index) =>
-                                                            rate.trim() ===
-                                                                '' &&
-                                                            cells[index]
-                                                                .home_rate ===
-                                                                own
-                                                                ? percent(
-                                                                      standard[
-                                                                          cells[
-                                                                              index
-                                                                          ]
-                                                                              .country
-                                                                      ],
-                                                                  )
-                                                                : rate,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            Propose the standard rates
-                                        </Button>
-                                        <p className="text-xs/5 text-muted-foreground">
-                                            From Your Europe, looked at on 13
-                                            July 2026. It fills in what is empty
-                                            beside {percent(own)}%. Check them:
-                                            nothing counts until you save.
-                                        </p>
-                                    </div>
+                                countries.length === 0 && (
+                                    <Button variant="outline" asChild>
+                                        <Link href="/admin/shop/delivery">
+                                            Open Delivery
+                                        </Link>
+                                    </Button>
                                 )
                             }
                         >
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b text-left">
-                                            <th
-                                                scope="col"
-                                                className="py-2 pr-4 font-medium"
+                            {countries.length === 0
+                                ? 'Add a country under Delivery, and its rates appear here.'
+                                : 'Write the rate of each product in its editor, and it appears here with that of the other countries.'}
+                        </EmptyState>
+                    ) : (
+                        <form
+                            id="rates"
+                            noValidate
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                save();
+                            }}
+                        >
+                            <SectionCard
+                                title="Rates"
+                                flush
+                                description={[
+                                    missing > 0 && `${missing} missing.`,
+                                    confirmedAt &&
+                                        `Last saved on ${confirmedAt}.`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                                action={
+                                    own !== undefined &&
+                                    homeRates.includes(own) && (
+                                        <div className="max-w-xs space-y-1">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'rates',
+                                                        form.data.rates.map(
+                                                            (rate, index) =>
+                                                                rate.trim() ===
+                                                                    '' &&
+                                                                cells[index]
+                                                                    .home_rate ===
+                                                                    own
+                                                                    ? percent(
+                                                                          standard[
+                                                                              cells[
+                                                                                  index
+                                                                              ]
+                                                                                  .country
+                                                                          ],
+                                                                      )
+                                                                    : rate,
+                                                        ),
+                                                    )
+                                                }
                                             >
-                                                Country
-                                            </th>
-                                            {homeRates.map((home) => (
-                                                <th
-                                                    key={home}
-                                                    scope="col"
-                                                    className="py-2 pr-4 font-medium"
-                                                >
-                                                    {percent(home)}% at home
-                                                </th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y">
-                                        {countries.map(
-                                            ({ code, name }, row) => (
-                                                <tr key={code}>
-                                                    <th
-                                                        scope="row"
-                                                        className="py-2 pr-4 text-left font-normal"
-                                                    >
-                                                        {name}
-                                                    </th>
-                                                    {homeRates.map(
-                                                        (home, column) => {
-                                                            const index =
-                                                                row *
-                                                                    homeRates.length +
-                                                                column;
-                                                            const error =
-                                                                errors[
-                                                                    `rates.${index}.rate`
-                                                                ];
+                                                Propose the standard rates
+                                            </Button>
+                                            <p className="text-xs/5 text-muted-foreground">
+                                                From Your Europe, looked at on
+                                                13 July 2026. It fills in what
+                                                is empty beside {percent(own)}%.
+                                                Check them: nothing counts until
+                                                you save.
+                                            </p>
+                                        </div>
+                                    )
+                                }
+                            >
+                                <DataTable
+                                    className="min-w-0"
+                                    columns={[
+                                        { title: 'Country' },
+                                        ...homeRates.map((home) => ({
+                                            title: `${percent(home)}% at home`,
+                                        })),
+                                    ]}
+                                >
+                                    {countries.map(({ code, name }, row) => (
+                                        <DataTableRow key={code}>
+                                            <NameCell title={name} />
+                                            {homeRates.map((home, column) => {
+                                                const index =
+                                                    row * homeRates.length +
+                                                    column;
+                                                const id = `rate-${index}`;
+                                                const error =
+                                                    errors[
+                                                        `rates.${index}.rate`
+                                                    ];
 
-                                                            return (
-                                                                <td
-                                                                    key={home}
-                                                                    className="py-2 pr-4 align-top"
-                                                                >
-                                                                    <Input
-                                                                        inputMode="decimal"
-                                                                        aria-label={`${name}, percentage for ${percent(home)}% at home`}
-                                                                        aria-invalid={
-                                                                            error
-                                                                                ? true
-                                                                                : undefined
-                                                                        }
-                                                                        aria-describedby={
-                                                                            error
-                                                                                ? `rate-${index}-error`
-                                                                                : undefined
-                                                                        }
-                                                                        value={
-                                                                            form
-                                                                                .data
-                                                                                .rates[
-                                                                                index
-                                                                            ]
-                                                                        }
-                                                                        onChange={({
-                                                                            target,
-                                                                        }) =>
-                                                                            write(
-                                                                                index,
-                                                                                target.value,
-                                                                            )
-                                                                        }
-                                                                        className="w-24"
-                                                                    />
-                                                                    <InputError
-                                                                        id={`rate-${index}-error`}
-                                                                        message={
-                                                                            error
-                                                                        }
-                                                                    />
-                                                                </td>
-                                                            );
-                                                        },
-                                                    )}
-                                                </tr>
-                                            ),
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </SectionCard>
-                    </form>
-                )}
+                                                return (
+                                                    <DataCell key={home}>
+                                                        <Input
+                                                            inputMode="decimal"
+                                                            aria-label={`${name}, percentage for ${percent(home)}% at home`}
+                                                            aria-invalid={
+                                                                error
+                                                                    ? true
+                                                                    : undefined
+                                                            }
+                                                            aria-describedby={
+                                                                error
+                                                                    ? `${id}-error`
+                                                                    : undefined
+                                                            }
+                                                            value={
+                                                                form.data.rates[
+                                                                    index
+                                                                ]
+                                                            }
+                                                            onChange={({
+                                                                target,
+                                                            }) =>
+                                                                write(
+                                                                    index,
+                                                                    target.value,
+                                                                )
+                                                            }
+                                                            className="w-24 tabular-nums"
+                                                        />
+                                                        <InputError
+                                                            id={`${id}-error`}
+                                                            message={error}
+                                                        />
+                                                    </DataCell>
+                                                );
+                                            })}
+                                        </DataTableRow>
+                                    ))}
+                                </DataTable>
+                            </SectionCard>
+                        </form>
+                    )}
+                </Columns>
             </Page>
         </>
     );

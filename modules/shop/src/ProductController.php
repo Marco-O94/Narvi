@@ -8,13 +8,20 @@ use App\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProductController extends Controller
 {
     /** What a person can ask the list for. What is not here is left out. */
-    private const array FILTERS = ['state' => ['published', 'draft', 'deleted'], 'stock' => ['sold_out'], 'price' => ['waiting', 'none']];
+    private const array FILTERS = ['state' => ['published', 'draft', 'deleted'], 'stock' => ['none', 'sold_out'], 'price' => ['sale', 'waiting', 'none']];
+
+    /** The filters whose number the list shows. */
+    private const array VIEWS = [['state', 'published'], ['state', 'draft'], ['price', 'sale'], ['stock', 'none'], ['stock', 'sold_out'], ['price', 'waiting'], ['price', 'none'], ['state', 'deleted']];
+
+    /** The prices that the list shows for a person to decide. */
+    private const int ASKED = 5;
 
     public function index(Request $request): Response
     {
@@ -32,44 +39,85 @@ class ProductController extends Controller
             $filters['category'] = $request->query('category');
         }
 
-        $products = Product::query()
-            ->when(($filters['state'] ?? null) === 'published', fn (Builder $query) => $query->whereNotNull('published_at'))
-            ->when(($filters['state'] ?? null) === 'draft', fn (Builder $query) => $query->whereNull('published_at'))
-            ->when(($filters['state'] ?? null) === 'deleted', fn (Builder $query) => $query->onlyTrashed())
-            ->when(isset($filters['stock']), fn (Builder $query) => $query->whereHas('variants', fn (Builder $variants) => $variants->where('stock', 0)))
-            ->when(($filters['price'] ?? null) === 'waiting', fn (Builder $query) => $query->whereHas('variants.waiting'))
-            ->when(($filters['price'] ?? null) === 'none', fn (Builder $query) => $query->whereHas('variants', fn (Builder $variants) => $variants->whereNull('price')))
-            ->when(isset($filters['category']), fn (Builder $query) => $query->whereRelation('category', 'slug', $filters['category'] ?? ''))
-            ->with(['category', 'variants.waiting'])
-            ->orderBy('title')
-            ->orderBy('id');
-
+        $products = self::filtered($filters)->with(['category', 'variants.waiting'])->orderBy('title')->orderBy('id');
         $main = Site::current()->language;
+        $counts = ['all' => Product::query()->count()];
+
+        foreach (self::VIEWS as [$name, $value]) {
+            $counts["$name.$value"] = self::filtered([$name => $value])->count();
+        }
+
+        $list = Listing::page($request, $products, Product::searched(), function (Product $product) use ($main): array {
+            $product->main = $main;
+            $stock = (int) $product->variants->sum('stock');
+
+            return [
+                'id' => $product->id,
+                'title' => $product->title,
+                'path' => $product->pathIn($main),
+                'code' => $product->code,
+                'published' => $product->published_at !== null,
+                'deleted' => $product->trashed(),
+                'picture' => $product->pictures[0]['src'] ?? null,
+                'category' => $product->category?->only(['slug', 'name']),
+                'variants' => $product->variants->count(),
+                'stock' => $stock,
+                'price' => $product->priceRange(),
+                'on_sale' => $product->variants->contains(fn (Variant $variant): bool => $variant->isReduced()),
+                // There is none, and it can be ordered all the same.
+                'in_advance' => $stock === 0 && $product->variants->contains(fn (Variant $variant): bool => $variant->owes()),
+                'has_vat_rate' => $product->vat_rate !== null,
+                'waiting' => $product->variants->whereNotNull('waiting')->count(),
+                'revision' => $product->revision,
+            ];
+        });
+        $warnings = Feed::warnings(array_column($list['data'], 'id'));
+        $list['data'] = array_map(fn (array $row): array => [...$row, 'problems' => array_map(fn (array $problem): array => Arr::only($problem, ['field', 'severity']), array_values($warnings[$row['id']] ?? []))], $list['data']);
+        $asked = WaitingPrice::query()->whereHas('variant.product');
 
         return Inertia::render('modules/shop/products', [
-            'products' => Listing::page($request, $products, Product::searched(), function (Product $product) use ($main): array {
-                $product->main = $main;
-                $amounts = $product->variants->map(fn (Variant $variant): ?int => $variant->amount())->filter()->sort()->values();
-
-                return [
-                    'id' => $product->id,
-                    'title' => $product->title,
-                    'path' => $product->pathIn($main),
-                    'code' => $product->code,
-                    'published' => $product->published_at !== null,
-                    'deleted' => $product->trashed(),
-                    'picture' => $product->pictures[0]['src'] ?? null,
-                    'category' => $product->category?->name,
-                    'variants' => $product->variants->count(),
-                    'stock' => (int) $product->variants->sum('stock'),
-                    'price' => $amounts->isEmpty() ? null : ['from' => $amounts->first(), 'to' => $amounts->last(), 'currency' => $product->variants->firstWhere('price', '!=', null)?->currency],
-                    'waiting' => $product->variants->whereNotNull('waiting')->count(),
-                    'revision' => $product->revision,
-                ];
-            }),
+            'products' => $list,
             'filters' => (object) $filters,
+            'counts' => $counts,
             'categories' => $categories,
+            'currency' => Shop::settings()['currency'],
+            'asked' => [
+                'total' => $asked->count(),
+                // The oldest first. The others come up as these are answered.
+                'prices' => $asked->with('variant.product')->orderBy('created_at')->orderBy('variant_id')->limit(self::ASKED)->get()->map(fn (WaitingPrice $waiting): array => [
+                    'product' => $waiting->variant->product->only(['id', 'title', 'revision']),
+                    'sku' => $waiting->variant->sku,
+                    'options' => $waiting->variant->options,
+                    'picture' => $waiting->variant->picture ?? $waiting->variant->product->pictures[0]['src'] ?? null,
+                    'now' => $waiting->variant->amount(),
+                    'seen' => $waiting->seen(),
+                    ...$waiting->asked(),
+                ])->all(),
+            ],
+            'mayChange' => $request->user()?->can('administer') === true,
         ]);
+    }
+
+    /**
+     * @param  array<string, string>  $filters
+     * @return Builder<Product>
+     */
+    private static function filtered(array $filters): Builder
+    {
+        $state = $filters['state'] ?? null;
+        $stock = $filters['stock'] ?? null;
+        $price = $filters['price'] ?? null;
+
+        return Product::query()
+            ->when($state === 'published', fn (Builder $query) => $query->whereNotNull('published_at'))
+            ->when($state === 'draft', fn (Builder $query) => $query->whereNull('published_at'))
+            ->when($state === 'deleted', fn (Builder $query) => $query->onlyTrashed())
+            ->when($stock === 'sold_out', fn (Builder $query) => $query->whereHas('variants', fn (Builder $variants) => $variants->where('stock', 0)))
+            ->when($stock === 'none', fn (Builder $query) => $query->whereDoesntHave('variants', fn (Builder $variants) => $variants->where('stock', '>', 0)))
+            ->when($price === 'sale', fn (Builder $query) => $query->whereHas('variants', fn (Builder $variants) => $variants->reduced()))
+            ->when($price === 'waiting', fn (Builder $query) => $query->whereHas('variants.waiting'))
+            ->when($price === 'none', fn (Builder $query) => $query->whereHas('variants', fn (Builder $variants) => $variants->whereNull('price')))
+            ->when(isset($filters['category']), fn (Builder $query) => $query->whereRelation('category', 'slug', $filters['category'] ?? ''));
     }
 
     public function create(): Response
@@ -121,6 +169,7 @@ class ProductController extends Controller
 
         return Inertia::render('modules/shop/product', [
             'product' => $product->exists ? $product->shown() : null,
+            'head' => $product->exists ? $product->head() : null,
             'categories' => self::categories(),
             'language' => $site->language,
             'languages' => Category::otherLanguages(),

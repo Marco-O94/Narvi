@@ -117,7 +117,7 @@ class Cart extends Model
     }
 
     /**
-     * Take what an order holds out of its cart, once it is paid or its money is on the way. What was added in the meantime stays. Call it with the order locked().
+     * Take what an order holds out of its cart, and the code that it used, once it is paid or its money is on the way. What was added in the meantime stays. Call it with the order locked().
      */
     public static function ordered(Order $order): void
     {
@@ -139,6 +139,6 @@ class Cart extends Model
             }
         }
 
-        $cart->update(['order_id' => null]);
+        $cart->update(['order_id' => null, ...$cart->code === $order->discount_code ? ['code' => null] : []]);
     }
 }

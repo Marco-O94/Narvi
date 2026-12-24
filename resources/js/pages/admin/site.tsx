@@ -407,7 +407,7 @@ export default function Site({
                                             </FieldRow>
                                             <ShareImageField
                                                 value={form.data.share_image}
-                                                hint="Used by the pages that have none of their own."
+                                                hint="Shown with a link on social networks and in chats. Choose an image from the library, about 1200 × 630 pixels. Used by the pages that have none of their own."
                                                 error={form.errors.share_image}
                                                 onChange={(src) =>
                                                     form.setData(

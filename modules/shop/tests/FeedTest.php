@@ -253,6 +253,11 @@ class FeedTest extends ShopTestCase
         $this->assertSame(['error missing', 'warning capitals', 'warning promotion'], $rules('tiktok'));
         // Google asks for a brand, and takes a product without one.
         $this->assertSame(['warning missing', 'warning capitals', 'warning promotion'], $rules('google'));
+        // The list of the products says each once, as the channel that is stricter.
+        $this->signIn();
+        $this->get('/admin/shop/products?search=HAT')->assertInertia(fn (Assert $inertia) => $inertia->where('products.total', 1)->where('products.data.0.problems', [
+            ['field' => 'brand', 'severity' => 'error'], ['field' => 'title', 'severity' => 'warning'], ['field' => 'title', 'severity' => 'warning'],
+        ]));
         $this->assertSame([3, 4], [Feed::of('tiktok')->rows, Feed::of('google')->rows]);
         $this->assertStringNotContainsString('HAT', (string) Storage::disk('local')->get('shop/feeds/tiktok.csv'));
 
@@ -305,6 +310,10 @@ class FeedTest extends ShopTestCase
         // A picture says its name, or two of them would be the same line.
         $coat->write(['pictures' => [...$picture('one', ['width' => 300]), ...$picture('two', ['width' => 300])]], $coat->revision, false);
         $this->assertSame(['one.jpg: Channels', 'two.jpg: Channels'], array_map(fn (array $problem): string => Str::before($problem['message'], ' get'), array_values(array_filter(Feed::of('google')->problems($coat), fn (array $problem): bool => $problem['rule'] === 'dimensions'))));
+        self::connect('google');
+        ChannelChoice::decide('google', [['product' => $coat->id, 'choice' => 'in', 'reason' => 'x']], User::factory()->create()->id);
+        // The number at the product is that of the rows of its page.
+        $this->assertSame(['pictures.0', 'pictures.1'], array_column(array_filter(Feed::warnings([$coat->id])[$coat->id], fn (array $problem): bool => $problem['rule'] === 'dimensions'), 'field'));
 
         config(['app.url' => 'http://localhost:8000']);
         $this->assertContains('error address', $rules($coat, 'google'));
@@ -417,10 +426,34 @@ class FeedTest extends ShopTestCase
         $this->signIn(false);
         $choose(['category' => 'coats', 'choice' => 'in'])->assertForbidden();
         // Everybody may read, and only administrators get the address.
-        $this->get('/admin/shop/channels')->assertInertia(fn (Assert $page) => $page->component('modules/shop/channels', false)->where('channel.url', null)->where('mayChange', false)->where('categories.data.0.choice', 'out')->has('products.data', 1));
+        $this->get('/admin/shop/channels')->assertInertia(fn (Assert $page) => $page->component('modules/shop/channels', false)->where('channel.url', null)->where('mayChange', false)->where('categories.data.0.choice', 'out')->has('products.data', 1)
+            ->where('channels.0.connected', true)->where('channels.1.connected', false)->where('products.data.0.picture', $hat->pictures[0]['src']));
         $this->signIn();
         $this->get('/admin/shop/channels/google')->assertInertia(fn (Assert $page) => $page->where('channel.url', Feed::of('google')->url()));
         $this->get('/admin/shop/channels/meta')->assertInertia(fn (Assert $page) => $page->where('channel.url', null)->where('categories.data.0.choice', null));
+    }
+
+    public function test_what_waits_is_shown_wherever_it_is_in_the_lists(): void
+    {
+        self::catalogue();
+
+        foreach (range(1, 60) as $number) {
+            Category::query()->create(['name' => "Belts $number", 'slug' => "belts-$number"]);
+        }
+
+        $ask = fn (string $channel, array $row) => $this->tool(SaveChannel::class, ['channel' => $channel, 'choices' => [['choice' => 'in', 'reason' => 'Allowed.', ...$row]]])->assertOk();
+        $ask('google', ['category' => 'coats']);
+        $hat = Product::query()->firstWhere('code', 'HAT');
+        $ask('meta', ['product' => $hat->id]);
+        $this->signIn();
+        $waiting = fn ($channels): bool => $channels->pluck('waiting', 'name')->filter()->all() === ['google' => 1, 'meta' => 1];
+
+        $this->get('/admin/shop/channels?search=belts')->assertInertia(fn (Assert $page) => $page->where('channels', $waiting)
+            ->where('asked.total', 1)->where('asked.choices.0.name', 'Coats')->where('asked.choices.0.choice', null)->where('asked.choices.0.waiting.reason', 'Allowed.'));
+        $this->get('/admin/shop/channels')->assertInertia(fn (Assert $page) => $page
+            ->where('categories.data', fn ($rows): bool => $rows->where('slug', 'coats')->isEmpty())->where('asked.choices.0.name', 'Coats'));
+        $this->get('/admin/shop/channels/meta')->assertInertia(fn (Assert $page) => $page->where('channels', $waiting)->where('asked.choices.0.name', $hat->title)->where('asked.choices.0.choice', 'category'));
+        $this->get('/admin/shop/channels/tiktok')->assertInertia(fn (Assert $page) => $page->where('asked', ['total' => 0, 'choices' => []]));
     }
 
     public function test_what_an_agent_asks_for_waits_for_an_administrator(): void

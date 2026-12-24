@@ -24,6 +24,11 @@ final class GoogleChannel extends Channel
     /** Read once for a whole file. */
     private ?bool $sells = null;
 
+    public function description(): string
+    {
+        return 'A file with your products, made every hour.';
+    }
+
     public function title(): string
     {
         return 'Google Merchant Center';

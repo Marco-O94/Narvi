@@ -56,7 +56,7 @@ export function RefundDialog({
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size={given ? 'sm' : 'default'} variant="outline">
                     {given ? 'Refund these' : 'Refund'}
                 </Button>
             </DialogTrigger>
@@ -107,44 +107,65 @@ function RefundForm({
         order.shipping_total -
         earlier.reduce((sum, { shipping }) => sum + shipping, 0);
     // What goes back of it with the whole order.
-    const standard = written(
-        Math.min(delivery, order.standard_shipping),
-        digits,
-    );
-    const [quantities, setQuantities] = useState<Record<number, number>>(() =>
-        Object.fromEntries(
-            lines.map((line) => [
-                line.id,
-                Math.min(
-                    line.quantity - line.had,
-                    given.find((one) => one.line === line.id)?.quantity ?? 0,
-                ),
-            ]),
+    const standard = Math.min(delivery, order.standard_shipping);
+    // An earlier refund can have given back an amount that belongs to no piece.
+    const left =
+        order.total - earlier.reduce((sum, { amount }) => sum + amount, 0);
+    const costOf = (line: (typeof lines)[number], pieces: number) =>
+        upTo(line.paid, line.had + pieces, line.quantity) -
+        upTo(line.paid, line.had, line.quantity);
+    /** These pieces, and the delivery with all of them, as far as the money that is left reaches. */
+    const filled = (wanted: (line: (typeof lines)[number]) => number) => {
+        let rest = left;
+        const quantities: Record<number, number> = {};
+
+        for (const line of lines) {
+            let pieces = Math.min(line.quantity - line.had, wanted(line));
+
+            while (pieces > 0 && costOf(line, pieces) > rest) {
+                pieces--;
+            }
+
+            quantities[line.id] = pieces;
+            rest -= costOf(line, pieces);
+        }
+
+        const isShort = lines.some(
+            (line) =>
+                quantities[line.id] <
+                Math.min(line.quantity - line.had, wanted(line)),
+        );
+        const isAll =
+            lines.length > 0 &&
+            lines.every(
+                (line) => quantities[line.id] === line.quantity - line.had,
+            );
+
+        return {
+            quantities,
+            shipping:
+                isAll && Math.min(standard, rest) > 0
+                    ? written(Math.min(standard, rest), digits)
+                    : '',
+            free: isShort && rest > 0 ? written(rest, digits) : '',
+        };
+    };
+    const [start] = useState(() =>
+        filled(
+            ({ id }) => given.find(({ line }) => line === id)?.quantity ?? 0,
         ),
     );
+    const [quantities, setQuantities] = useState(start.quantities);
     const [restock, setRestock] = useState<Record<number, boolean>>({});
     const [reason, setReason] = useState('withdrawal');
-    const [shipping, setShipping] = useState(() =>
-        lines.length > 0 &&
-        delivery > 0 &&
-        lines.every((line) => quantities[line.id] === line.quantity - line.had)
-            ? standard
-            : '',
-    );
-    const [free, setFree] = useState('');
+    const [shipping, setShipping] = useState(start.shipping);
+    const [free, setFree] = useState(start.free);
     const [elsewhere, setElsewhere] = useState(false);
 
     const amounts = [typed(shipping, digits) ?? 0, typed(free, digits) ?? 0];
     const total = amounts.every((amount) => typeof amount === 'number')
         ? lines.reduce(
-              (sum, line) =>
-                  sum +
-                  upTo(
-                      line.paid,
-                      line.had + (quantities[line.id] ?? 0),
-                      line.quantity,
-                  ) -
-                  upTo(line.paid, line.had, line.quantity),
+              (sum, line) => sum + costOf(line, quantities[line.id] ?? 0),
               amounts[0] + amounts[1],
           )
         : 0;
@@ -198,15 +219,10 @@ function RefundForm({
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                                setQuantities(
-                                    Object.fromEntries(
-                                        lines.map((line) => [
-                                            line.id,
-                                            line.quantity - line.had,
-                                        ]),
-                                    ),
-                                );
-                                setShipping(standard);
+                                const all = filled(({ quantity }) => quantity);
+                                setQuantities(all.quantities);
+                                setShipping(all.shipping);
+                                setFree(all.free);
                             }}
                         >
                             Choose all that is left
@@ -305,6 +321,18 @@ function RefundForm({
                             ),
                         )}
                     />
+                    <p
+                        role="status"
+                        className={
+                            total > left
+                                ? 'text-sm/6 font-medium text-danger'
+                                : 'text-sm/6 text-muted-foreground'
+                        }
+                    >
+                        {total > left
+                            ? `This is more than what is left of the order: ${price(left)}.`
+                            : `Left of the order: ${price(left)}.`}
+                    </p>
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
@@ -313,7 +341,7 @@ function RefundForm({
                         </DialogClose>
                         <Button
                             variant="destructive"
-                            disabled={processing || total < 1}
+                            disabled={processing || total < 1 || total > left}
                         >
                             {elsewhere ? 'Write down' : 'Give back'}{' '}
                             {price(total)}

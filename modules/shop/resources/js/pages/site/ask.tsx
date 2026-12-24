@@ -1,7 +1,7 @@
 import { Form, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { safeUrl } from '@/lib/safe-url';
-import { Field, FieldError, link, Sheet } from './parts';
+import { Field, FieldError, link, main, Sheet, Status } from './parts';
 
 /** One field for an email, to sign in or to find an order. */
 export default function Ask({
@@ -21,11 +21,9 @@ export default function Ask({
     const page = usePage();
 
     return (
-        <Sheet title={words.title}>
+        <Sheet title={words.title} isNarrow>
             {isSent ? (
-                <p role="status" className="mt-5 text-lg/8">
-                    {words.sent}
-                </p>
+                <Status>{words.sent}</Status>
             ) : (
                 <>
                     <p className="mt-5 max-w-prose text-base/7">{words.text}</p>
@@ -55,7 +53,7 @@ export default function Ask({
                                     />
                                     <Button
                                         disabled={processing}
-                                        className="h-12 px-8 text-base font-semibold"
+                                        className={main}
                                     >
                                         {words.send}
                                     </Button>

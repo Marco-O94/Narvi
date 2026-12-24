@@ -4,12 +4,18 @@ import { Button } from '@/components/ui/button';
 import { safeUrl } from '@/lib/safe-url';
 import {
     AmountList,
+    Aside,
     FieldError,
     fill,
     LineList,
     link,
+    main,
+    other,
+    Part,
     ProviderChoice,
     Sheet,
+    signOf,
+    Status,
     WayText,
 } from './parts';
 import type { Amounts, Line, Way } from './parts';
@@ -56,7 +62,7 @@ export default function Order({
         /** Null for an order from before the shop had ways. */
         way: Way | null;
         address: string[];
-        state: string;
+        state: keyof typeof signOf;
         stateText: string;
         /** The answer of the payment service is on its way. */
         isWaiting: boolean;
@@ -84,16 +90,18 @@ export default function Order({
             <p className="mt-2 text-sm/6 text-current/80">
                 {fill(words.day, { day: order.day })}
             </p>
-            <p role="status" className="mt-6 text-lg/7 font-medium">
-                {order.stateText}
-            </p>
+            <Status sign={signOf[order.state]}>{order.stateText}</Status>
             {order.isWaiting && <Waiting />}
 
             <FieldError id="order-error" message={errors.form} />
             {(pay || giveUp) && (
                 <div className="mt-5 flex flex-wrap items-end gap-3">
                     {pay && (
-                        <Form action={pay} method="post" className="space-y-4">
+                        <Form
+                            action={pay}
+                            method="post"
+                            className="w-full max-w-md space-y-4"
+                        >
                             {({ processing }) => (
                                 <>
                                     <ProviderChoice
@@ -107,7 +115,7 @@ export default function Order({
                                     />
                                     <Button
                                         disabled={processing}
-                                        className="h-12 px-8 text-base font-semibold"
+                                        className={main}
                                     >
                                         {words.pay}
                                     </Button>
@@ -121,7 +129,7 @@ export default function Order({
                                 <Button
                                     variant="outline"
                                     disabled={processing}
-                                    className="h-12 px-5 text-base"
+                                    className={`${other} h-12`}
                                 >
                                     {words.give_up}
                                 </Button>
@@ -131,45 +139,49 @@ export default function Order({
                 </div>
             )}
 
-            <section className="mt-10">
-                <h2 className="mb-3 text-xl/8 font-semibold">
-                    {words.articles}
-                </h2>
-                <LineList lines={order.lines} count={words.quantity} />
-                <AmountList amounts={order.amounts} words={words} />
-                {order.refunded && (
-                    <p className="mt-2 flex justify-between gap-6 text-base/7">
-                        <span>{words.refunded}</span>
-                        <span>{order.refunded}</span>
-                    </p>
-                )}
-            </section>
-
-            <dl className="mt-10 grid gap-8 text-base/7 @2xl:grid-cols-2">
-                {order.way && (
-                    <div>
-                        <dt className="font-semibold">{words.how}</dt>
-                        <dd>
-                            {order.way.name}
-                            <WayText way={order.way} />
-                        </dd>
-                    </div>
-                )}
-                {order.address.length > 0 && (
-                    <div>
-                        <dt className="font-semibold">{words.address}</dt>
-                        <dd className="whitespace-pre-line">
-                            {order.address.join('\n')}
-                        </dd>
-                    </div>
-                )}
-                {order.email && (
-                    <div>
-                        <dt className="font-semibold">{words.email}</dt>
-                        <dd>{order.email}</dd>
-                    </div>
-                )}
-            </dl>
+            <div className="mt-10 grid items-start gap-x-14 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <Part title={words.articles} className="mt-0">
+                    <LineList lines={order.lines} count={words.quantity} />
+                </Part>
+                <Aside>
+                    <AmountList amounts={order.amounts} words={words} />
+                    {order.refunded && (
+                        <p className="mt-2 flex justify-between gap-6 text-base/7 tabular-nums">
+                            <span>{words.refunded}</span>
+                            <span>{order.refunded}</span>
+                        </p>
+                    )}
+                    <dl className="mt-5 space-y-4 border-t pt-5 text-sm/6 empty:hidden">
+                        {order.way && (
+                            <div>
+                                <dt className="text-current/80">{words.how}</dt>
+                                <dd>
+                                    {order.way.name}
+                                    <WayText way={order.way} />
+                                </dd>
+                            </div>
+                        )}
+                        {order.address.length > 0 && (
+                            <div>
+                                <dt className="text-current/80">
+                                    {words.address}
+                                </dt>
+                                <dd className="whitespace-pre-line">
+                                    {order.address.join('\n')}
+                                </dd>
+                            </div>
+                        )}
+                        {order.email && (
+                            <div>
+                                <dt className="text-current/80">
+                                    {words.email}
+                                </dt>
+                                <dd>{order.email}</dd>
+                            </div>
+                        )}
+                    </dl>
+                </Aside>
+            </div>
             {withdraw && (
                 <p className="mt-10 text-base/7">
                     <a href={safeUrl(withdraw)} className={link}>
@@ -177,7 +189,7 @@ export default function Order({
                     </a>
                 </p>
             )}
-            <p className="mt-10 text-sm/6 text-current/80">{words.keep}</p>
+            <p className="mt-6 text-sm/6 text-current/80">{words.keep}</p>
         </Sheet>
     );
 }

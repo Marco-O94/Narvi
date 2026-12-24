@@ -4,12 +4,22 @@
     "version": 1,
     "kind": "primitive",
     "title": "Byline",
-    "description": "Who wrote the article of this page, when it was published and when its content changed, who reviewed it and its categories. It shows what the fields of the article say and stores none of it. Put one below the title of each article: search engines are told an author and a day only when this block shows them.",
+    "description": "Who wrote the article of this page, when it was published and when its content changed, who reviewed it and its categories. It shows what the fields of the article say and stores none of it. Put one with \"part\" \"categories\" above the title of each article and one with \"people\" below it: search engines are told an author and a day only when this block shows them.",
     "props": {
         "type": "object",
         "additionalProperties": false,
         "required": [],
         "properties": {
+            "part": {
+                "type": "string",
+                "enum": [
+                    "all",
+                    "people",
+                    "categories"
+                ],
+                "default": "all",
+                "description": "\"people\" for who wrote and reviewed it, with the days, \"categories\" for the links to its categories alone, to put above the title, and \"all\" for both in one block."
+            },
             "showPicture": {
                 "type": "boolean",
                 "default": true,
@@ -68,9 +78,19 @@
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
+                            "kind",
                             "label"
                         ],
                         "properties": {
+                            "kind": {
+                                "type": "string",
+                                "enum": [
+                                    "author",
+                                    "published",
+                                    "updated",
+                                    "reviewer"
+                                ]
+                            },
                             "label": {
                                 "type": "string",
                                 "role": "text"

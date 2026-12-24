@@ -222,7 +222,7 @@ function MessageRow({ message }: { message: Message }) {
             actions={
                 <span className="pointer-events-none flex items-center gap-3 text-sm text-muted-foreground">
                     {!message.keepUrl && !message.read && (
-                        <StatusBadge tone="warning">Unread</StatusBadge>
+                        <StatusBadge state="waits">Unread</StatusBadge>
                     )}
                     <span className="max-sm:hidden">
                         <RelativeTime date={message.receivedAt} />

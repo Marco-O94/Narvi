@@ -10,6 +10,7 @@ use App\MediaVariants;
 use App\Models\Media;
 use App\Models\Page;
 use App\Site;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,8 +31,17 @@ class MediaController extends Controller
 {
     public function index(Request $request): Response
     {
+        $views = [
+            'without-alt' => fn (Builder $images): Builder => $images->whereRaw("coalesce(alt, '') = ''"),
+            'ai' => fn (Builder $images): Builder => $images->whereIn('digital_source_type', Media::OF_AI),
+        ];
+        $view = $request->query('view');
+        $view = is_string($view) && isset($views[$view]) ? $view : 'all';
+
         return Inertia::render('admin/media/index', [
-            ...$this->media($request),
+            ...$this->media($request, $view === 'all' ? Media::query() : $views[$view](Media::query())),
+            'view' => $view,
+            'counts' => ['all' => Media::query()->count(), ...array_map(fn (Closure $only): int => $only(Media::query())->count(), $views)],
             // PHP may accept less than Narvi does.
             'maxBytes' => (int) min(MediaUploadRequest::MAX_KILOBYTES * 1024, UploadedFile::getMaxFilesize()),
         ]);
@@ -42,7 +52,7 @@ class MediaController extends Controller
      */
     public function library(Request $request): JsonResponse
     {
-        return response()->json($this->media($request));
+        return response()->json($this->media($request, Media::query()));
     }
 
     /**
@@ -115,10 +125,11 @@ class MediaController extends Controller
     {
         if (($usages = $this->usages($media, $registry)) !== []) {
             // One key per usage: Inertia sends the browser only the first message of a key.
-            throw ValidationException::withMessages(array_combine(
-                array_map(fn (int $index): string => "usages/$index", array_keys($usages)),
-                $usages,
-            ));
+            $keys = array_map(fn (int $index): string => "usages/$index", array_keys($usages));
+            // Where to change it, by the same keys. An error holds only text.
+            Inertia::flash('usedAt', array_filter(array_combine($keys, array_column($usages, 'href'))));
+
+            throw ValidationException::withMessages(array_combine($keys, array_column($usages, 'says')));
         }
 
         DB::transaction(function () use ($media): void {
@@ -142,13 +153,14 @@ class MediaController extends Controller
     }
 
     /**
+     * @param  Builder<Media>  $images
      * @return array{linked: bool, media: array<string, mixed>}
      */
-    private function media(Request $request): array
+    private function media(Request $request, Builder $images): array
     {
         return [
             'linked' => Checks::storageIsLinked(),
-            'media' => Listing::page($request, Media::query()->latest('id'), ['name', 'alt'], fn (Media $media): array => [
+            'media' => Listing::page($request, $images->latest('id'), ['name', 'alt'], fn (Media $media): array => [
                 'id' => $media->id,
                 'src' => $media->src(),
                 'thumbnail' => isset($media->variants[0]) ? "/storage/{$media->variants[0]['path']}" : $media->src(),
@@ -174,7 +186,7 @@ class MediaController extends Controller
      *
      * shortcut: a page saved at this very moment is not seen, lock the pages when many people edit at once
      *
-     * @return list<string>
+     * @return list<array{says: string, href: string|null}> the address is of the screen that changes a page
      */
     private function usages(Media $media, BlockRegistry $registry): array
     {
@@ -186,31 +198,37 @@ class MediaController extends Controller
         $site = Site::current();
         $usages = [];
 
-        foreach (Page::withTrashed()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['title', 'path', 'deleted_at']) as $page) {
-            $usages[] = "The page \"$page->title\" ($page->path)".($page->trashed() ? ', in the trash,' : '').' uses this image.';
+        foreach (Page::withTrashed()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
+            $usages[] = [
+                'says' => "The page \"$page->title\" ($page->path)".($page->trashed() ? ', in the trash,' : '').' uses this image.',
+                'href' => $page->trashed() ? null : route('admin.pages.edit', $page, absolute: false),
+            ];
         }
 
-        foreach (Page::withTrashed()->whereHas('proposal', fn (Builder $proposal) => $proposal->whereRaw('content::text ~ ?', [$file]))->orderBy('path')->get(['title', 'path']) as $page) {
-            $usages[] = "The proposed version of \"$page->title\" ($page->path) uses this image.";
+        foreach (Page::withTrashed()->whereHas('proposal', fn (Builder $proposal) => $proposal->whereRaw('content::text ~ ?', [$file]))->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
+            $usages[] = [
+                'says' => "The proposed version of \"$page->title\" ($page->path) uses this image.",
+                'href' => $page->trashed() ? null : route('admin.pages.proposal.show', $page, absolute: false),
+            ];
         }
 
         foreach ($site->lists() as $list => $blocks) {
             if ($isUsed($blocks)) {
-                $usages[] = "The $list of the site uses this image.";
+                $usages[] = ['says' => "The $list of the site uses this image.", 'href' => null];
             }
         }
 
         if ($site->share_image === $media->src()) {
-            $usages[] = 'The site uses this image for links to its pages.';
+            $usages[] = ['says' => 'The site uses this image for links to its pages.', 'href' => null];
         }
 
         if ($site->icon === $media->src()) {
-            $usages[] = 'The site uses this image as its icon.';
+            $usages[] = ['says' => 'The site uses this image as its icon.', 'href' => null];
         }
 
         foreach ($registry->blocks as $block) {
             if ($isUsed([$block->tree, $block->fixtures])) {
-                $usages[] = "The block \"$block->type\" uses this image.";
+                $usages[] = ['says' => "The block \"$block->type\" uses this image.", 'href' => null];
             }
         }
 

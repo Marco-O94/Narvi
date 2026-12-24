@@ -63,7 +63,7 @@ class MeasurementServiceProvider extends ServiceProvider
         $modules->turningOff('measurement', fn () => ServerEvent::query()->delete());
 
         $modules->navigation('measurement', 'Results', 'measurement.results');
-        $modules->pageTab('measurement', 'results', ResultsController::tab(...));
+        $modules->pageTab('measurement', 'results', ResultsController::tab(...), last: true);
         $modules->navigation('measurement', 'Consent', 'measurement.consent.edit', 'administer');
         $modules->tool('measurement', ListEvents::class);
         $modules->tool('measurement', GetResults::class);

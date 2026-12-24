@@ -1,7 +1,7 @@
 {
     "name": "narvi/seo",
     "description": "Search engine checks for Narvi: missing addresses, the facts of the business, pages to check again, an audit of the site, Google Search Console and IndexNow.",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5",
@@ -18,6 +18,8 @@
                 "seo": {
                     "provider": "Narvi\\Seo\\SeoServiceProvider",
                     "title": "Search engines",
+                    "icon": "text-search",
+                    "position": 3,
                     "description": "Shows what to improve so that people find the site and trust it.",
                     "adds": [
                         "A check of the published pages: titles, descriptions, headings, links and images",

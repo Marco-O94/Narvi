@@ -81,16 +81,16 @@ class ShopServiceProvider extends ServiceProvider
         $modules->starterPage('shop', '/products', 'Products', __DIR__.'/../resources/starter/products.json');
 
         $modules->pages('shop', __DIR__.'/../resources/js/pages');
-        $modules->navigation('shop', 'Products', 'shop.products.index');
-        $modules->navigation('shop', 'Product categories', 'shop.categories.index');
-        $modules->navigation('shop', 'Sales channels', 'shop.channels.index');
         $modules->navigation('shop', 'Orders', 'shop.orders.index');
         $modules->navigation('shop', 'Withdrawals', 'shop.withdrawals.index');
+        $modules->navigation('shop', 'Products', 'shop.products.index');
+        $modules->navigation('shop', 'Categories', 'shop.categories.index');
+        $modules->navigation('shop', 'Sales channels', 'shop.channels.index');
         $modules->navigation('shop', 'Discount codes', 'shop.discounts.index', 'administer');
         $modules->navigation('shop', 'Delivery', 'shop.delivery.index', 'administer');
         $modules->navigation('shop', 'VAT abroad', 'shop.vat.edit', 'administer');
         $modules->navigation('shop', 'Selling', 'shop.selling.edit', 'administer');
-        $modules->navigation('shop', 'Shop settings', 'shop.settings.edit', 'administer');
+        $modules->navigation('shop', 'Settings', 'shop.settings.edit', 'administer');
         $modules->summary('shop', 'Orders to send', 'shop.orders.index', fn (): array => [
             'total' => OrdersController::in(Order::query(), 'send')->count(),
             'detail' => ($problems = OrdersController::in(Order::query(), 'problem')->count()) === 0 ? 'paid' : "paid, and $problems with a problem",
@@ -138,7 +138,7 @@ class ShopServiceProvider extends ServiceProvider
         $modules->turningOff('shop', function (): void {
             Feed::forgetAll();
             Tidy::turnOff();
-        });
+        }, 'Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on.');
 
         RateLimiter::for('shop', function (Request $request): Limit {
             $name = Str::afterLast((string) $request->route()?->getName(), '.');

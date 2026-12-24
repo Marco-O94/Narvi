@@ -4,6 +4,7 @@ namespace Narvi\Articles;
 
 use App\Http\Controllers\Controller;
 use App\Listing;
+use App\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,6 +17,7 @@ class CategoryController extends Controller
         return Inertia::render('modules/articles/categories', [
             'categories' => Listing::page($request, Category::query()->withCount('articles')->orderBy('name')->orderBy('id'), ['name', 'slug'], fn (Category $category): array => [
                 ...$category->shown(),
+                'path' => $category->pathIn(Site::current()->language),
                 'articles' => $category->articles_count,
                 'url' => route('articles.categories.update', $category, absolute: false),
             ]),

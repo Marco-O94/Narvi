@@ -187,11 +187,12 @@ class LanguagesTest extends TestCase
         $this->assertSame('/de/chi-siamo/2', Page::query()->where('language', 'de')->sole()->path);
 
         $this->get(route('admin.pages.index', ['search' => 'chi-siamo/2']))->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('pages.data.1.language', 'en')
-            ->where('pages.data.1.versions', [
-                ['id' => $page->id, 'title' => 'Pagina', 'path' => '/chi-siamo', 'language' => 'it', 'published' => true],
-                ['id' => $copy->id + 1, 'title' => 'Pagina', 'path' => '/de/chi-siamo/2', 'language' => 'de', 'published' => false],
-            ]));
+            ->has('pages.data', 1)
+            ->where('pages.data.0.path', '/chi-siamo')
+            ->where('pages.data.0.language', 'it')
+            ->has('pages.data.0.versions', 2)
+            ->where('pages.data.0.versions.0', fn ($version): bool => [$version['path'], $version['language'], $version['published']] === ['/de/chi-siamo/2', 'de', false])
+            ->where('pages.data.0.versions.1.id', $copy->id));
         $this->get(route('admin.pages.edit', $copy))->assertInertia(fn (Assert $inertia) => $inertia
             ->where('page.language', 'en')
             ->has('page.versions', 2)

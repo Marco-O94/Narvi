@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { safeUrl } from '@/lib/safe-url';
-import { fill, link, Sheet } from './parts';
+import { fill, link, main, Sheet } from './parts';
 
 /** What the link of a mail opens. Only the button uses it up. */
 export default function Enter({
@@ -17,7 +17,7 @@ export default function Enter({
     words: Record<'title' | 'text' | 'enter' | 'ended' | 'again', string>;
 }) {
     return (
-        <Sheet title={words.title}>
+        <Sheet title={words.title} isNarrow>
             {email ? (
                 <Form action={action} method="post" className="mt-5 space-y-5">
                     {({ processing }) => (
@@ -25,10 +25,7 @@ export default function Enter({
                             <p className="text-base/7">
                                 {fill(words.text, { email })}
                             </p>
-                            <Button
-                                disabled={processing}
-                                className="h-12 px-8 text-base font-semibold"
-                            >
+                            <Button disabled={processing} className={main}>
                                 {words.enter}
                             </Button>
                         </>

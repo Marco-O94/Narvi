@@ -82,6 +82,27 @@ class DiscountTest extends SellingTestCase
         $this->assertDatabaseHas('shop_discount_uses', ['order_id' => $first->id, 'email_hash' => null]);
     }
 
+    public function test_a_paid_order_takes_its_code_out_of_the_cart(): void
+    {
+        self::code(['value' => 1000, 'max_uses' => 1]);
+        self::code(['code' => 'OTHER', 'value' => 500]);
+        PretendProvider::$status = SeenStatus::Paid;
+        $buy = function (?string $then = null): ?string {
+            $this->add('COAT-M');
+            $this->type('TEN-OFF')->assertSessionHasNoErrors();
+            $order = $this->order();
+            $then === null ?: $this->type($then);
+            Payments::settle($order->payments()->firstOrFail());
+
+            return Cart::query()->sole()->code;
+        };
+        $this->assertNull($buy());
+
+        // One that was typed since then stays.
+        Discount::query()->where('code', 'TEN-OFF')->update(['max_uses' => 2]);
+        $this->assertSame('OTHER', $buy('OTHER'));
+    }
+
     public function test_one_email_has_it_as_often_as_it_can(): void
     {
         self::code(['value' => 1000, 'max_uses_each' => 1]);

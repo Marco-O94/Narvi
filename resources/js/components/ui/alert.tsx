@@ -4,15 +4,15 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "relative w-full rounded-lg border px-4 py-3 text-sm grid has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] has-[>svg]:gap-x-3 gap-y-0.5 items-start [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative w-full rounded-md border px-4 py-3 text-sm grid has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] has-[>svg]:gap-x-3 gap-y-0.5 items-start [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
       variant: {
         default: "bg-card text-card-foreground",
         destructive:
-          "border-danger/40 bg-danger-soft text-danger *:data-[slot=alert-description]:text-current",
+          "border-transparent bg-danger-soft text-danger *:data-[slot=alert-title]:font-semibold *:data-[slot=alert-description]:text-foreground",
         warning:
-          "border-warning/40 bg-warning-soft text-warning *:data-[slot=alert-description]:text-current",
+          "border-transparent bg-warning-soft text-warning *:data-[slot=alert-title]:font-semibold *:data-[slot=alert-description]:text-foreground",
       },
     },
     defaultVariants: {

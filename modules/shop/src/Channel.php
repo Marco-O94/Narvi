@@ -46,7 +46,7 @@ abstract class Channel implements IntegrationAdapter
 
     public function description(): string
     {
-        return "Gives {$this->title()} a file with the products that you choose, made again every hour. Its address, and which products are in it, are under Sales channels.";
+        return 'A file with the products that you choose, made again every hour.';
     }
 
     public function group(): IntegrationGroup
@@ -62,7 +62,7 @@ abstract class Channel implements IntegrationAdapter
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'properties' => [
-            'language' => ['type' => 'string', 'enum' => Site::current()->allLanguages(), 'description' => 'The language of the texts and of the pages that the products lead to. Without one, that of the site.'],
+            'language' => ['type' => 'string', 'enum' => Site::current()->allLanguages(), 'description' => 'The language of the texts and of the pages that the products lead to. Without one, that of the site. The address of the file, and which products are in it, are under Sales channels.'],
         ]];
     }
 

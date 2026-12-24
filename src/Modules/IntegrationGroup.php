@@ -8,18 +8,18 @@ namespace Narvi\Core\Modules;
 enum IntegrationGroup: string
 {
     case Statistics = 'statistics';
-    case SearchEngines = 'search_engines';
     case Advertising = 'advertising';
     case ProductFeeds = 'product_feeds';
+    case SearchEngines = 'search_engines';
     case Payments = 'payments';
 
     public function title(): string
     {
         return match ($this) {
             self::Statistics => 'Statistics',
-            self::SearchEngines => 'Search engines',
             self::Advertising => 'Advertising',
             self::ProductFeeds => 'Product feeds',
+            self::SearchEngines => 'Search engines',
             self::Payments => 'Payments',
         };
     }

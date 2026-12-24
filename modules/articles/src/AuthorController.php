@@ -16,12 +16,19 @@ class AuthorController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('modules/articles/authors', [
-            'authors' => Listing::page($request, Author::query()->orderBy('name')->orderBy('id'), ['name', 'role'], fn (Author $author): array => [
+            'authors' => Listing::page($request, Author::withArticlesCount()->orderBy('name')->orderBy('id'), ['name', 'role'], fn (Author $author): array => [
                 'id' => $author->id,
                 'name' => $author->name,
                 'role' => $author->role,
                 'organization' => $author->kind === 'organization',
                 'picture' => $author->picture,
+                'articles' => $author->getAttribute('articles_count'),
+                // An organization has no role to write.
+                'missing' => array_keys(array_filter([
+                    'picture' => $author->picture === null,
+                    'role' => $author->kind === 'person' && $author->role === null,
+                    'about' => $author->about === null,
+                ])),
                 'editUrl' => route('articles.authors.edit', $author, absolute: false),
             ]),
         ]);

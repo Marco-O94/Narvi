@@ -22,9 +22,9 @@ type Words = {
 
 type Props = { data: Words };
 
-// The same for every answer: none may look like the right one.
+// The same for every answer, and none in the colour of the site: none may look like the right one.
 const answer =
-    'h-auto min-h-11 w-full px-5 py-2 text-base font-semibold whitespace-normal @lg:w-auto @lg:flex-1';
+    'h-auto min-h-11 flex-1 border-input px-5 py-2 text-base/6 font-semibold whitespace-normal';
 
 export default function Consent({ data }: Props) {
     return (
@@ -38,7 +38,8 @@ export default function Consent({ data }: Props) {
     );
 }
 
-function Question({
+/** Also what the panel shows while the words are written. */
+export function Question({
     words,
     purposes,
     choose,
@@ -48,86 +49,116 @@ function Question({
         purposes.filter(({ agreed }) => agreed).map(({ purpose }) => purpose),
     );
 
-    return (
-        <div className="space-y-4 p-5 text-sm/6 wrap-break-word @lg:p-6">
-            <div className="space-y-1">
-                <p className="text-base/6 font-semibold">{words.title}</p>
-                <p>
-                    {words.text}
-                    {words.policy && (
-                        <>
-                            {' '}
-                            <a
-                                href={safeUrl(words.policy.href)}
-                                className="underline underline-offset-4"
-                            >
-                                {words.policy.label}
-                            </a>
-                        </>
-                    )}
-                </p>
-            </div>
-            <ul role="list" className="space-y-3">
-                {purposes.map(({ purpose, tools }) => {
-                    const isMarketing = purpose === 'marketing';
-                    const name = isMarketing
-                        ? words.marketing
-                        : words.statistics;
-                    const about = `${id}-${purpose}`;
+    const hasChoice = purposes.length > 1;
 
-                    return (
-                        <li key={purpose} className="flex items-start gap-3">
-                            {purposes.length > 1 && (
-                                <Checkbox
-                                    id={about}
-                                    className="mt-1"
-                                    aria-describedby={`${about}-text`}
-                                    checked={chosen.includes(purpose)}
-                                    onCheckedChange={(on) =>
-                                        setChosen(
-                                            on === true
-                                                ? [...chosen, purpose]
-                                                : chosen.filter(
-                                                      (other) =>
-                                                          other !== purpose,
-                                                  ),
-                                        )
-                                    }
-                                />
-                            )}
-                            <div className="min-w-0">
-                                {purposes.length > 1 ? (
-                                    <Label
-                                        htmlFor={about}
-                                        className="text-sm/6 font-semibold"
-                                    >
-                                        {name}
-                                    </Label>
-                                ) : (
-                                    <p className="font-semibold">{name}</p>
+    return (
+        <div className="flex flex-col gap-x-8 gap-y-4 p-5 text-sm/6 wrap-break-word @lg:px-6 @3xl:flex-row @3xl:items-center">
+            <div
+                className={`flex min-w-0 flex-1 flex-col gap-x-8 gap-y-3 ${hasChoice ? '' : '@3xl:flex-row @3xl:items-center'}`}
+            >
+                <div className="min-w-0 flex-2">
+                    <p className="text-base/6 font-semibold">{words.title}</p>
+                    <p className="mt-1 max-w-[72ch]">
+                        {words.text}
+                        {words.policy && (
+                            <>
+                                {' '}
+                                <a
+                                    href={safeUrl(words.policy.href)}
+                                    className="underline underline-offset-4"
+                                >
+                                    {words.policy.label}
+                                </a>
+                            </>
+                        )}
+                    </p>
+                </div>
+                <ul
+                    role="list"
+                    className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-3 @lg:flex-row"
+                >
+                    {purposes.map(({ purpose, tools }) => {
+                        const isMarketing = purpose === 'marketing';
+                        const name = isMarketing
+                            ? words.marketing
+                            : words.statistics;
+                        const about = `${id}-${purpose}`;
+
+                        return (
+                            <li
+                                key={purpose}
+                                className="flex min-w-0 flex-1 items-start gap-2.5"
+                            >
+                                {hasChoice && (
+                                    <Checkbox
+                                        id={about}
+                                        className="mt-0.75 size-4.5"
+                                        aria-describedby={`${about}-text`}
+                                        checked={chosen.includes(purpose)}
+                                        onCheckedChange={(on) =>
+                                            setChosen(
+                                                on === true
+                                                    ? [...chosen, purpose]
+                                                    : chosen.filter(
+                                                          (other) =>
+                                                              other !== purpose,
+                                                      ),
+                                            )
+                                        }
+                                    />
                                 )}
-                                <p id={`${about}-text`}>
-                                    {isMarketing
-                                        ? words.marketingText
-                                        : words.statisticsText}
-                                    {tools.length > 0 && ` ${tools.join(', ')}`}
-                                </p>
-                            </div>
-                        </li>
-                    );
-                })}
-            </ul>
-            <div className="flex flex-col gap-3 @lg:flex-row">
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-x-2">
+                                        {hasChoice ? (
+                                            <Label
+                                                htmlFor={about}
+                                                className="text-sm/6 font-semibold"
+                                            >
+                                                {name}
+                                            </Label>
+                                        ) : (
+                                            <p className="font-semibold">
+                                                {name}
+                                            </p>
+                                        )}
+                                        {tools.map((tool) => (
+                                            <span
+                                                key={tool}
+                                                className="inline-flex min-h-6 items-center rounded-sm bg-muted px-2 text-xs/4 font-medium text-foreground"
+                                            >
+                                                {tool}
+                                            </span>
+                                        ))}
+                                    </div>
+                                    <p
+                                        id={`${about}-text`}
+                                        className="text-muted-foreground"
+                                    >
+                                        {isMarketing
+                                            ? words.marketingText
+                                            : words.statisticsText}
+                                    </p>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </div>
+            <div
+                className={`shrink-0 gap-2 ${hasChoice ? 'flex flex-col @3xl:w-50' : 'grid grid-cols-2 @3xl:w-70'}`}
+            >
                 <Button
                     type="button"
+                    variant="outline"
                     className={answer}
                     onClick={() => choose([])}
                 >
                     {words.refuse}
                 </Button>
-                {purposes.length > 1 && (
+                {hasChoice && (
                     <Button
                         type="button"
+                        variant="outline"
                         className={answer}
                         onClick={() => choose(chosen)}
                     >
@@ -136,6 +167,7 @@ function Question({
                 )}
                 <Button
                     type="button"
+                    variant="outline"
                     className={answer}
                     onClick={() =>
                         choose(purposes.map(({ purpose }) => purpose))

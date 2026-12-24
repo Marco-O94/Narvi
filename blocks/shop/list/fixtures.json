@@ -8,7 +8,23 @@
                     "title": "Wool coat",
                     "href": "/products/wool-coat",
                     "price": "From €99.00",
-                    "image": "/images/example.svg"
+                    "image": "/images/example.svg",
+                    "before": "€129.00",
+                    "beforeLabel": "Before: €129.00",
+                    "reduced": "Reduced",
+                    "colors": [
+                        {
+                            "src": "/images/example.svg?n=20",
+                            "alt": "Grey",
+                            "isSoldOut": false
+                        },
+                        {
+                            "src": "/images/example.svg?n=21",
+                            "alt": "Blue, out of stock",
+                            "isSoldOut": true
+                        }
+                    ],
+                    "choices": "M, L"
                 },
                 {
                     "title": "Scarf",
@@ -21,7 +37,8 @@
                     "href": "/products/umbrella",
                     "price": "€25.00",
                     "availability": "Out of stock",
-                    "image": "/images/example.svg?n=3"
+                    "image": "/images/example.svg?n=3",
+                    "later": "Available again from January 17, 2027"
                 },
                 {
                     "title": "Gloves",
@@ -82,6 +99,21 @@
             "next": {
                 "label": "Next page",
                 "href": "/products?page=3"
+            },
+            "categories": {
+                "label": "Categories",
+                "links": [
+                    {
+                        "name": "Coats",
+                        "href": "/products/category/coats",
+                        "isCurrent": true
+                    },
+                    {
+                        "name": "Accessories",
+                        "href": "/products/category/accessories",
+                        "isCurrent": false
+                    }
+                ]
             }
         }
     },
@@ -131,13 +163,79 @@
                     "title": "Wool coat with a long name that takes two lines, number 1",
                     "href": "/products/coat-1",
                     "price": "€1,299.00",
-                    "availability": "Out of stock"
+                    "availability": "Out of stock",
+                    "later": "Available again from September 30, 2027",
+                    "before": "€1,499.00",
+                    "beforeLabel": "Before: €1,499.00",
+                    "reduced": "Reduced",
+                    "colors": [
+                        {
+                            "src": "/images/example.svg?n=100",
+                            "alt": "A colour with a long name 0, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=101",
+                            "alt": "A colour with a long name 1, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=102",
+                            "alt": "A colour with a long name 2, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=103",
+                            "alt": "A colour with a long name 3, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=104",
+                            "alt": "A colour with a long name 4, out of stock",
+                            "isSoldOut": true
+                        }
+                    ],
+                    "more": "+195",
+                    "choices": "One size with a long name, another size with a long name, and one more, and one…"
                 },
                 {
                     "title": "Wool coat with a long name that takes two lines, number 2",
                     "href": "/products/coat-2",
                     "price": "€1,299.00",
-                    "availability": "Out of stock"
+                    "availability": "Out of stock",
+                    "later": "Available again from September 30, 2027",
+                    "before": "€1,499.00",
+                    "beforeLabel": "Before: €1,499.00",
+                    "reduced": "Reduced",
+                    "colors": [
+                        {
+                            "src": "/images/example.svg?n=110",
+                            "alt": "A colour with a long name 0, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=111",
+                            "alt": "A colour with a long name 1, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=112",
+                            "alt": "A colour with a long name 2, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=113",
+                            "alt": "A colour with a long name 3, out of stock",
+                            "isSoldOut": true
+                        },
+                        {
+                            "src": "/images/example.svg?n=114",
+                            "alt": "A colour with a long name 4, out of stock",
+                            "isSoldOut": true
+                        }
+                    ],
+                    "more": "+195",
+                    "choices": "One size with a long name, another size with a long name, and one more, and one…"
                 },
                 {
                     "title": "Wool coat with a long name that takes two lines, number 3",

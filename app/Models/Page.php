@@ -105,6 +105,27 @@ class Page extends Model
     }
 
     /**
+     * Each page once, however many languages it is in: its version in the language of the site, or the first of the others. With what is so in any
+     * of them, "version_ids" with all of them, "words" to search and "in_languages", where the language of the site is an empty text.
+     *
+     * @return Builder<self>
+     */
+    public static function once(): Builder
+    {
+        $order = 'order by language nulls first, id';
+        $groups = self::query()->groupByRaw(self::GROUP)->selectRaw(<<<SQL
+            (array_agg(id $order))[1] as lead_id,
+            json_agg(id $order) as version_ids,
+            string_agg(title || chr(10) || path, chr(10)) as words,
+            array_agg(coalesce(language, '')) as in_languages,
+            bool_or(published_at is null) as has_draft,
+            bool_or(exists (select from proposals where proposals.page_id = pages.id)) as has_proposal
+            SQL);
+
+        return self::query()->joinSub($groups, 'versions', 'versions.lead_id', '=', 'pages.id')->withCasts(['version_ids' => 'array']);
+    }
+
+    /**
      * The other versions of each of these pages, drafts included.
      *
      * @param  array<int, string>  $groups  the group() of each, by its id

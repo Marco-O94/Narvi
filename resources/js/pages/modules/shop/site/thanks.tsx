@@ -2,7 +2,15 @@ import { useEffect } from 'react';
 import { safeUrl } from '@/lib/safe-url';
 import { measurePurchase } from './measure-once';
 import type { Sold } from './measure-once';
-import { AmountList, fill, LineList, link, Sheet } from './parts';
+import {
+    AmountList,
+    Aside,
+    fill,
+    LineList,
+    link,
+    Sheet,
+    Status,
+} from './parts';
 import type { Amounts, Line } from './parts';
 
 export default function Thanks({
@@ -44,17 +52,19 @@ export default function Thanks({
 
     return (
         <Sheet title={words.title}>
-            <div className="mt-5 space-y-2 text-lg/8">
-                <p>
-                    {words.text}{' '}
-                    {order.number !== null &&
-                        fill(words.number, { number: order.number })}
-                </p>
-                <p>{words.email}</p>
-            </div>
-            <div className="mt-8">
-                <LineList lines={order.lines} count={words.quantity} />
-                <AmountList amounts={order.amounts} words={words} />
+            <Status>
+                {words.text}{' '}
+                {order.number !== null &&
+                    fill(words.number, { number: order.number })}
+                <span className="block font-normal">{words.email}</span>
+            </Status>
+            <div className="mt-8 grid items-start gap-x-14 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="min-w-0 border-t">
+                    <LineList lines={order.lines} count={words.quantity} />
+                </div>
+                <Aside>
+                    <AmountList amounts={order.amounts} words={words} />
+                </Aside>
             </div>
             <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
                 <a href={safeUrl(href)} className={link}>

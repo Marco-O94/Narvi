@@ -50,7 +50,7 @@ vi.mock('@inertiajs/react', () => ({
 
 const props: ArticleProps = {
     article: null,
-    authors: [{ id: 1, name: 'Anna' }],
+    authors: [{ id: 1, name: 'Anna', picture: null }],
     categories: [
         { id: 7, name: 'Garden' },
         { id: 8, name: 'Water' },
@@ -99,7 +99,7 @@ afterEach(async () => {
 test('what was changed stays when the fields are closed, and is saved on the revision that was read', async () => {
     await show({ article: stored });
     expect(document.body.textContent).toContain(
-        'By Anna, published March 1, 2027',
+        'AuthorAnnaPublishedMar 1, 2027CategoryWater',
     );
     await press('Edit the article');
     await press('Garden');
@@ -111,6 +111,11 @@ test('what was changed stays when the fields are closed, and is saved on the rev
         ),
     );
     expect(document.body.textContent).toContain('that are not saved');
+    // Also while the group is closed.
+    await press('ArticleAnna, Water');
+    expect(document.body.textContent).not.toContain('AuthorAnna');
+    expect(document.body.textContent).toContain('that are not saved');
+    await press('ArticleAnna, Water');
 
     // Somebody else changed it meanwhile: what is open here is still based on what it was.
     await show({ article: { ...stored, revision: 5 } });
@@ -136,7 +141,7 @@ test('the builder finds the part by the name that the module gives', async () =>
         ),
     );
     await vi.waitFor(() =>
-        expect(document.querySelectorAll('section')).toHaveLength(1),
+        expect(document.querySelectorAll('h3')).toHaveLength(1),
     );
 });
 
@@ -146,6 +151,7 @@ test.each([
     ['with nothing typed', false],
 ])('after a save %s it shows what the server stored', async (_, changes) => {
     await show();
+    await press('ArticleNot an article');
     await press('Make it an article');
 
     if (changes) {
@@ -158,7 +164,7 @@ test.each([
 
     expect(onDirty).toHaveBeenLastCalledWith(false);
     expect(document.body.textContent).toContain(
-        'No author yet, published March 1, 2027',
+        'AuthorNobody yetPublishedMar 1, 2027',
     );
     await press('Edit the article');
     expect(day('article-published_on').value).toBe('2027-03-01');

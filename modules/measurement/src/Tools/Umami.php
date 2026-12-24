@@ -28,7 +28,7 @@ class Umami extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'Visits and pages in a simple form, on your own server or in the cloud of Umami.';
+        return 'Visits and pages in a simple form.';
     }
 
     public function visitorData(): ?string

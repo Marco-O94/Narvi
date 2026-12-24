@@ -97,8 +97,7 @@ class DashboardController extends Controller
     private function administration(Modules $modules, bool $homePage): array
     {
         return [
-            // Only verified accounts can be approved.
-            'pendingAccounts' => User::query()->whereNull('approved_at')->where('needs_approval', true)->whereNotNull('email_verified_at')->count(),
+            'pendingAccounts' => User::waiting()->count(),
             'setup' => [
                 'homePage' => $homePage,
                 'header' => Site::current()->header !== [],

@@ -104,6 +104,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- The panel has a new look: the menu groups the screens of each module and counts what waits for you, the top bar says where you are, and a price that an AI agent asks for is confirmed or refused right above the list of the products.
 - The licence is now the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT): any use except a product or service that competes with Narvi, and each version becomes MIT two years after its release. Version 0.1.0 stays under the MIT licence.
 
 ## [0.1.0] - 2026-12-23

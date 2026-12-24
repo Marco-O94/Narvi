@@ -23,9 +23,7 @@ export default function TokenList({ tokens, revoke }: Props) {
                             <span className="truncate">{token.name}</span>
                             <Badge variant="secondary">{token.scope}</Badge>
                             {token.expired && (
-                                <StatusBadge tone="neutral">
-                                    Expired
-                                </StatusBadge>
+                                <StatusBadge state="off">Expired</StatusBadge>
                             )}
                         </span>
                     }

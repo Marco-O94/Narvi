@@ -100,7 +100,7 @@ class MarketplaceTest extends TestCase
         $this->assertSame([
             'route' => true, 'command' => true, 'schedule' => true, 'listener' => 1, 'block' => true, 'tool' => true,
             'menu' => ['Messages', 'Products'], 'summary' => ['Messages', 'Products'], 'setup' => ['Add a product'], 'source' => ['demo/products'],
-            'structured data' => true, 'head' => true, 'starter page' => ['demo'], 'page tab' => [['name' => 'demo/product', 'props' => ['path' => '/']]], 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
+            'structured data' => true, 'head' => true, 'starter page' => ['demo'], 'page tab' => [['name' => 'demo/product', 'props' => ['path' => '/'], 'last' => false]], 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
         ], $this->found($admin));
 
         $this->turn('demo', false);
@@ -205,13 +205,17 @@ class MarketplaceTest extends TestCase
         $this->put('/admin/marketplace/demo', ['on' => true])->assertForbidden();
         $this->assertSame([], Site::current()->modules);
 
+        $says = 'The messages are deleted.';
+        app(Modules::class)->turningOff('contact', fn () => null, $says);
         $this->actingAs(User::factory()->admin()->create())->get('/admin/marketplace')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/marketplace')
             ->has('modules', 2)
             ->where('modules.0.name', 'contact')
             ->where('modules.0.on', true)
             ->where('modules.0.title', 'Contact form')
-            ->where('modules.1', ['name' => 'demo', 'title' => 'Demo', 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false, 'switchable' => true, 'usages' => []]));
+            ->where('modules.0.screens', [['title' => 'Messages', 'href' => route('contact.messages.index', absolute: false)]])
+            ->where('modules.0.turning_off', $says)
+            ->where('modules.1', ['name' => 'demo', 'title' => 'Demo', 'icon' => null, 'description' => 'Sell from the site.', 'adds' => ['The products', 'Their pages'], 'on' => false, 'switchable' => true, 'usages' => [], 'screens' => [], 'turning_off' => null]));
     }
 
     public function test_a_page_loses_only_the_blocks_of_a_module_that_is_off(): void

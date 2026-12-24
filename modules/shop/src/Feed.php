@@ -300,6 +300,44 @@ class Feed extends Model
     }
 
     /**
+     * What is wrong with some products in the connected channels that they were chosen for: each problem once, whichever channel says it.
+     *
+     * @param  list<int>  $ids  those of one page of a list
+     * @return array<int, array<string, Problem>> by product, only of those with a problem
+     */
+    public static function warnings(array $ids): array
+    {
+        $found = [];
+
+        foreach (array_keys(Channel::ALL) as $channel) {
+            $feed = new self(['channel' => $channel]);
+
+            if ($feed->connection() === null) {
+                continue;
+            }
+
+            $products = $feed->chosen(Product::public())->whereKey($ids)->with(['variants', 'translations', 'category'])->get();
+            $library = Product::library($products);
+            $readable = $feed->readable($library);
+
+            foreach ($products as $product) {
+                $product->main = $feed->site()->language;
+
+                foreach ($feed->found($product, $library, $readable) as $problem) {
+                    $key = "{$problem['field']} {$problem['rule']}";
+
+                    // What one channel only advises, another can ask for.
+                    if ($problem['severity'] === 'error' || ! isset($found[$product->id][$key])) {
+                        $found[$product->id][$key] = $problem;
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * @param  Collection<int, Media>  $library  with the images of the product, from Product::library()
      * @param  array<string, string>  $readable  from readable()
      * @return list<Problem>
@@ -391,17 +429,19 @@ class Feed extends Model
     {
         $main = array_values(array_unique(array_filter([$product->pictures[0]['src'] ?? null, ...($product->published_at === null ? $product->variants : $product->sold())->pluck('picture')])));
         $name = fn (string $src): string => $library->first(fn (Media $media): bool => $media->src() === $src)->name ?? basename($src);
+        // Each has a field of its own, or two of them would count as one problem.
+        $field = fn (string $src): string => 'pictures'.(is_int($index = array_search($src, array_column($product->pictures, 'src'), true)) ? ".$index" : '');
         $problems = [];
 
         foreach ($main as $src) {
             if (! isset($readable[$src])) {
-                $problems[] = self::problem('error', 'pictures', 'picture', __(':channel cannot read the picture :name: the file is gone, or it is of a kind that it does not take. Upload it as a JPEG or a PNG.', ['channel' => $this->map()->title(), 'name' => $name($src)]));
+                $problems[] = self::problem('error', $field($src), 'picture', __(':channel cannot read the picture :name: the file is gone, or it is of a kind that it does not take. Upload it as a JPEG or a PNG.', ['channel' => $this->map()->title(), 'name' => $name($src)]));
             }
         }
 
         foreach ($product->pictureProblems($library) as $problem) {
             if ($problem['rule'] === 'dimensions' || ($problem['rule'] === 'bytes' && $this->channel === 'meta')) {
-                $problems[] = self::problem('warning', 'pictures', $problem['rule'], "{$name($problem['src'])}: {$problem['message']}");
+                $problems[] = self::problem('warning', $field($problem['src']), $problem['rule'], "{$name($problem['src'])}: {$problem['message']}");
             }
         }
 

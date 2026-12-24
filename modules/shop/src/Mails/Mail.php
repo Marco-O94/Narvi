@@ -118,7 +118,7 @@ class Mail extends Model
             'shipped' => ['shipped', (string) Str::uuid(), null],
             // Whoever never paid gave it up, and knows.
             'cancelled' => [$order->paid_at === null ? null : 'cancelled', "$order->id", null],
-            'refunded' => ['refunded', (string) $changed->data['refund'], ['amount' => $changed->data['amount'], 'currency' => $changed->data['currency']]],
+            'refunded' => ['refunded', (string) $changed->data['refund'], ['refund' => $changed->data['refund'], 'amount' => $changed->data['amount'], 'currency' => $changed->data['currency']]],
             default => [null, '', null],
         };
 

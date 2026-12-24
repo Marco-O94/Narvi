@@ -64,6 +64,7 @@ class OrdersController extends Controller
             ]),
             // A search looks at all of them.
             'state' => $search === '' ? $state : 'all',
+            'counts' => array_map(fn (string $state): int => self::in(Order::query(), $state)->count(), array_combine(self::STATES, self::STATES)),
             'mayExport' => $request->user()?->can('administer') === true,
         ]);
     }

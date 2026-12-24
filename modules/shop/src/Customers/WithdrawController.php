@@ -53,7 +53,8 @@ class WithdrawController extends Controller
             'isDone' => $request->session()->get('shop.withdrawn') === true,
             'number' => $order?->number,
             'isKnown' => $order !== null,
-            'lines' => $order === null ? [] : $order->lines->map(fn (OrderLine $line): array => [...$line->only(['id', 'title', 'quantity']), 'may' => $line->withdrawal, 'chosen' => (int) ($chosen[$line->id] ?? 0)])->all(),
+            'lines' => $order === null ? [] : $order->lines->reject(fn (OrderLine $line): bool => $line->withdrawal && $order->leftOf($line) < 1)->values()
+                ->map(fn (OrderLine $line): array => [...$line->only(['id', 'title']), 'quantity' => $order->leftOf($line), 'may' => $line->withdrawal, 'chosen' => (int) ($chosen[$line->id] ?? 0)])->all(),
             'old' => [
                 'number' => '', 'articles' => '',
                 'name' => $order?->addresses()->where('kind', 'billing')->first()->data['name'] ?? '', 'email' => $order->email ?? '',
@@ -137,17 +138,17 @@ class WithdrawController extends Controller
     }
 
     /**
-     * The pieces that somebody chose of an order, or all of those that they may give back when they chose none.
+     * The pieces that somebody chose of an order, or all that is left of those that they may give back when they chose none.
      *
      * @param  array<int|string, mixed>  $pieces  by the id of the line
      * @return list<array{line: int, quantity: int}>
      */
     private static function chosen(Order $order, array $pieces): array
     {
-        $lines = $order->lines->where('withdrawal', true);
-        $chosen = $lines->map(fn (OrderLine $line): array => ['line' => $line->id, 'quantity' => min($line->quantity, (int) ($pieces[$line->id] ?? 0))])->where('quantity', '>', 0);
+        $lines = $order->lines->filter(fn (OrderLine $line): bool => $line->withdrawal && $order->leftOf($line) > 0);
+        $chosen = $lines->map(fn (OrderLine $line): array => ['line' => $line->id, 'quantity' => min($order->leftOf($line), (int) ($pieces[$line->id] ?? 0))])->where('quantity', '>', 0);
 
-        return array_values(($chosen->isEmpty() ? $lines->map(fn (OrderLine $line): array => ['line' => $line->id, 'quantity' => $line->quantity]) : $chosen)->all());
+        return array_values(($chosen->isEmpty() ? $lines->map(fn (OrderLine $line): array => ['line' => $line->id, 'quantity' => $order->leftOf($line)]) : $chosen)->all());
     }
 
     /**

@@ -231,15 +231,15 @@ class OrderController extends Controller
     /**
      * How it stands, for a list. The page of the order looks closer.
      */
-    public static function stateText(Order $order, string $language): string
+    public static function stateOf(Order $order): string
     {
         $isUnderWay = $order->status === OrderStatus::Pending && $order->payments()->where('status', PaymentStatus::Processing)->exists();
 
-        return Blocks::word('order.states.'.match (true) {
+        return match (true) {
             $isUnderWay => 'processing',
             self::isCollected($order) => 'collected',
             default => $order->status->value,
-        }, $language);
+        };
     }
 
     /**

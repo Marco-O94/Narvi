@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, ExternalLink, FileText } from 'lucide-react';
+import { ChevronRight, FileText } from 'lucide-react';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
@@ -11,7 +11,7 @@ import { SectionCard } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StepStatus } from '@/components/step-status';
 import { Button } from '@/components/ui/button';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
@@ -172,18 +172,9 @@ export default function Dashboard({
                 <PageHeader
                     title="Dashboard"
                     actions={
-                        <>
-                            <Button variant="outline" asChild>
-                                {/* Not <Link>: only a full load changes <html lang> to the language of the site. */}
-                                <a href={home.url()}>
-                                    <ExternalLink aria-hidden="true" />
-                                    View site
-                                </a>
-                            </Button>
-                            <Button asChild>
-                                <Link href={create()}>New page</Link>
-                            </Button>
-                        </>
+                        <Button asChild>
+                            <Link href={create()}>New page</Link>
+                        </Button>
                     }
                 />
 
@@ -256,10 +247,10 @@ export default function Dashboard({
                                         }
                                         actions={
                                             <StatusBadge
-                                                tone={
+                                                state={
                                                     page.published
-                                                        ? 'positive'
-                                                        : 'neutral'
+                                                        ? 'done'
+                                                        : 'draft'
                                                 }
                                             >
                                                 {page.published

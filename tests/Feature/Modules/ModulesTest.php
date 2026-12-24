@@ -6,7 +6,9 @@ use App\Http\Requests\Settings\TokenRequest;
 use App\Mcp\Administration;
 use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\NarviTool;
+use App\Models\Integration;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\ServiceProvider;
 use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
 use JsonException;
@@ -264,19 +267,59 @@ class ModulesTest extends TestCase
         $this->modules->summary('demo', 'Orders', 'admin.pages.index', fn (): array => ['total' => 3, 'detail' => 'to ship']);
         $this->modules->setupStep('demo', 'Add a product', 'admin.pages.index', fn (): bool => false);
         $orders = ['title' => 'Orders', 'href' => '/admin/pages'];
+        $entry = fn (string $title, string $href, int $waiting): array => ['title' => $title, 'href' => $href, 'group' => 'Demo', 'icon' => null, 'waiting' => $waiting];
 
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('moduleNavigation', []));
         $this->actingAs(User::factory()->unapproved()->create())->get('/account/pending')
             ->assertInertia(fn (Assert $page) => $page->where('moduleNavigation', []));
 
         $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page
-            ->where('moduleNavigation', [$orders])
+            // A group also for who sees one of its entries.
+            ->where('moduleNavigation', [$entry('Orders', '/admin/pages', 3)])
             ->where('moduleSummaries', [[...$orders, 'total' => 3, 'detail' => 'to ship']])
             ->where('administration', null));
 
         $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page
-            ->where('moduleNavigation', [$orders, ['title' => 'Payments', 'href' => '/admin/site']])
+            ->where('moduleNavigation', [$entry('Orders', '/admin/pages', 3), $entry('Payments', '/admin/site', 0)])
             ->where('administration.moduleSetup', [['label' => 'Add a product', 'href' => '/admin/pages', 'done' => false]]));
+    }
+
+    public function test_the_menu_puts_the_modules_in_order_and_survives_a_number_that_cannot_be_read(): void
+    {
+        Exceptions::fake();
+        $this->modules->include([
+            'zoo' => ['provider' => ServiceProvider::class, 'title' => 'The zoo', 'icon' => 'inbox', 'position' => 1],
+            'ark' => ['provider' => ServiceProvider::class],
+        ]);
+        $this->modules->navigation('ark', 'Animals', 'admin.pages.index');
+        $this->modules->navigation('zoo', 'Cages', 'admin.media.index');
+        $this->modules->navigation('zoo', 'Tickets', 'admin.pages.index');
+        $this->modules->summary('zoo', 'Tickets', 'admin.pages.index', fn (): array => ['total' => 2, 'detail' => 'to print']);
+        $this->modules->summary('zoo', 'Refunds', 'admin.pages.index', fn (): array => ['total' => 1, 'detail' => 'to give']);
+        $this->modules->summary('ark', 'Animals', 'admin.pages.index', fn (): array => throw new RuntimeException('It sank.'));
+
+        $menu = $this->modules->menu(fn (): bool => true, true);
+        $this->assertSame(['Cages', 'Tickets', 'Animals'], array_column($menu, 'title'));
+        $this->assertSame(['The zoo', 'The zoo', null], array_column($menu, 'group'));
+        $this->assertSame(['inbox', 'inbox', null], array_column($menu, 'icon'));
+        $this->assertSame([0, 3, 0], array_column($menu, 'waiting'));
+        Exceptions::assertReported(RuntimeException::class);
+        // Nobody asks the modules for a number that is not shown.
+        $this->assertSame([0, 0, 0], array_column($this->modules->menu(fn (): bool => true, false), 'waiting'));
+    }
+
+    public function test_the_menu_says_what_of_the_core_waits_to_those_who_can_decide(): void
+    {
+        $this->modules->integration('demo', 'statistics', DemoStatistics::class);
+        Integration::query()->create(['name' => 'demo/statistics', 'proposal' => (object) ['site' => '1']]);
+        // Of a module that is off.
+        Integration::query()->create(['name' => 'gone/service', 'proposal' => (object) ['site' => '1']]);
+        User::factory()->unapproved()->create();
+        Proposal::query()->create(['page_id' => Page::factory()->create()->id, 'revision' => 1, 'content' => (object) [], 'keep_redirect' => false]);
+
+        $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('waiting', null));
+        $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'integrations' => 0, 'users' => 0]));
+        $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'integrations' => 1, 'users' => 1]));
     }
 
     public function test_a_module_adds_structured_data_and_cannot_break_the_page_with_it(): void

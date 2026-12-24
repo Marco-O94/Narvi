@@ -174,6 +174,7 @@ class PriceTest extends ShopTestCase
         $this->signIn();
         $this->put($address, $sent(['price' => 12900, 'sale_price' => null, 'sale_from' => null, 'sale_until' => null]))->assertSessionHasNoErrors()->assertRedirect($address);
         $this->assertSame([12900, 'EUR', 2], [Variant::query()->firstWhere('sku', 'COAT-M')->price, Variant::query()->firstWhere('sku', 'COAT-M')->currency, $coat->refresh()->revision]);
+        $this->get($address)->assertInertia(fn (Assert $inertia) => $inertia->where('product.price', ['from' => 12900, 'to' => 12900, 'currency' => 'EUR'])->where('variants.0.picture', $coat->pictures[0]['src']));
         $this->put($address, [...$sent(['price' => 1]), 'revision' => 1])->assertSessionHasErrors('revision');
 
         foreach ([
@@ -243,6 +244,28 @@ class PriceTest extends ShopTestCase
         $this->tool(SavePrices::class, ['currency' => 'EUR', 'prices' => [['sku' => 'NOTHING', 'revision' => 1, 'price' => 1]]])->assertHasErrors()->assertSee('NOTHING');
         $this->tool(SavePrices::class, ['currency' => 'EUR', 'prices' => [['sku' => 'COAT-M', 'revision' => 1, 'price' => 1]]])->assertHasErrors()->assertSee('conflict');
         $this->tool(SavePrices::class, $row(['price' => 130.5]))->assertHasErrors();
+    }
+
+    public function test_the_list_of_the_products_asks_for_the_price_that_waits(): void
+    {
+        $coat = self::publicCoat();
+        $list = '/admin/shop/products';
+        $this->tool(SavePrices::class, ['currency' => 'EUR', 'prices' => [['sku' => 'COAT-M', 'revision' => $coat->refresh()->revision, 'price' => 20000]]])->assertOk();
+
+        $this->signIn(false);
+        $this->get($list)->assertInertia(fn (Assert $inertia) => $inertia->where('mayChange', false)->where('asked.total', 1));
+        $this->signIn();
+        $asked = null;
+        $this->get($list)->assertInertia(function (Assert $inertia) use ($coat, &$asked): void {
+            $inertia->where('mayChange', true)->where('counts', fn ($counts): bool => $counts['price.waiting'] === 1)
+                ->has('asked.prices', 1, fn (Assert $price) => $price->where('product.id', $coat->id)->where('sku', 'COAT-M')->where('now', 10000)->where('price', 20000)->etc());
+            $asked = $inertia->toArray()['props']['asked']['prices'][0];
+        });
+
+        // The person stays where they answered.
+        $this->from($list)->post("$list/$coat->id/prices/waiting", ['sku' => $asked['sku'], 'revision' => $asked['product']['revision'], 'seen' => $asked['seen']])->assertSessionHasNoErrors()->assertRedirect($list);
+        $this->assertSame(20000, Variant::query()->firstWhere('sku', 'COAT-M')->price);
+        $this->get($list)->assertInertia(fn (Assert $inertia) => $inertia->where('asked', ['total' => 0, 'prices' => []]));
     }
 
     public function test_an_agent_does_not_move_the_price_with_the_days_of_a_reduction(): void
