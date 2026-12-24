@@ -291,6 +291,7 @@ const stored: StoredProduct = {
     vat_rate: 550,
     manufacturer: null,
     responsible_person: null,
+    withdrawal: true,
     translations: {},
     variants: [
         {
@@ -380,6 +381,8 @@ test('a product is sent whole, with the codes that it has', async () => {
         measure_unit: '',
     });
     expect(variants[0].options).toEqual(['Red']);
+    // An order may have lowered it since: only a stock that was changed is sent.
+    expect(variants[0]).not.toHaveProperty('stock');
 
     // The next one is based on what was saved, and a language that nobody wrote is not there.
     await press('Unpublish');
@@ -387,6 +390,27 @@ test('a product is sent whole, with the codes that it has', async () => {
         revision: 5,
         status: 'draft',
         translations: { it: null },
+    });
+});
+
+test('a stock is sent with the one that was read', async () => {
+    answer.errors = { 'variants.0.stock': 'The stock went from 3 to 2.' };
+    await act(async () => root.render(<Product {...props} />));
+    await type('stock-0', '10');
+    await press('Save');
+    expect(sent.mock.calls[0][2].variants[0]).toMatchObject({
+        stock: 10,
+        stock_was: 3,
+    });
+
+    // The refused save brings the product as it is now.
+    const now = structuredClone(stored);
+    now.variants[0].stock = 2;
+    await act(async () => root.render(<Product {...props} product={now} />));
+    await press('Save');
+    expect(sent.mock.calls[1][2].variants[0]).toMatchObject({
+        stock: 10,
+        stock_was: 2,
     });
 });
 
@@ -412,9 +436,10 @@ test('a new product begins as a draft with one variant', async () => {
 test('a text that a person changes is theirs, until they say that an AI wrote it', async () => {
     await act(async () => root.render(<Product {...props} />));
     const byAi = () =>
-        [...document.querySelectorAll('[role=checkbox]')].map(
-            (box) => box.ariaChecked ?? box.getAttribute('aria-checked'),
-        );
+        // The last one says whether it can be sent back.
+        [...document.querySelectorAll('[role=checkbox]')]
+            .slice(0, -1)
+            .map((box) => box.ariaChecked ?? box.getAttribute('aria-checked'));
 
     expect(document.body.textContent).toContain('Too small.');
     expect(

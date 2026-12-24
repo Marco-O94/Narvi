@@ -16,7 +16,7 @@ final class Money
     {
         $digits = self::digits($currency);
 
-        return $digits === 0 ? (string) $amount : substr_replace(str_pad((string) $amount, $digits + 1, '0', STR_PAD_LEFT), '.', -$digits, 0);
+        return $digits === 0 ? (string) $amount : ($amount < 0 ? '-' : '').substr_replace(str_pad((string) abs($amount), $digits + 1, '0', STR_PAD_LEFT), '.', -$digits, 0);
     }
 
     /**
@@ -42,6 +42,20 @@ final class Money
 
         // A fraction only to be written out: nobody counts with it, and it is exact for any price that the shop takes.
         return (string) $format->format((float) self::decimal($amount, $currency));
+    }
+
+    /**
+     * The other way of decimal(), for what a service answers. Null when it is no amount of this currency.
+     */
+    public static function cents(string $decimal, string $currency): ?int
+    {
+        $digits = self::digits($currency);
+
+        if (preg_match('/^(\d{1,12})(?:\.(\d+))?$/D', $decimal, $match) !== 1 || trim(substr($match[2] ?? '', $digits), '0') !== '') {
+            return null;
+        }
+
+        return (int) ($match[1].str_pad(substr($match[2] ?? '', 0, $digits), $digits, '0'));
     }
 
     private static function digits(string $currency): int

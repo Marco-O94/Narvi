@@ -4,6 +4,11 @@ namespace Narvi\Shop;
 
 use App\Models\Media;
 use App\Site;
+use Closure;
+use Narvi\Shop\Checkout\Delivery;
+use Narvi\Shop\Checkout\Vat;
+use Narvi\Shop\Checkout\Way;
+use Narvi\Shop\Checkout\Zone;
 
 /**
  * What the page of a product says of it to machines: only what the block shop/product shows there, from the same methods. A visitor chooses one
@@ -36,9 +41,10 @@ final class StructuredData
         ];
 
         $variants = $product->sold();
+        $conditions = Shop::sells() ? self::conditions($product) : fn (int $amount): array => [];
 
         if ($variants->count() < 2) {
-            return Blocks::filled(['@type' => 'Product', ...$shared, ...self::variant($chosen, $language, true)]);
+            return Blocks::filled(['@type' => 'Product', ...$shared, ...self::variant($chosen, $language, true, $conditions)]);
         }
 
         $main = Media::findBySrc($product->pictures[0]['src'] ?? null)?->shareUrl();
@@ -54,16 +60,17 @@ final class StructuredData
                 'name' => $variant->titleIn($language),
                 // The picture of another variant is on the page of that one.
                 'image' => $variant->is($chosen) ? $images[0] ?? null : ($variant->picture === null ? $main : null),
-                ...self::variant($variant, $language, $variant->is($chosen)),
+                ...self::variant($variant, $language, $variant->is($chosen), $conditions),
             ]))->all(),
         ]);
     }
 
     /**
      * @param  bool  $isChosen  the page shows all of it, and not only a line
+     * @param  Closure(int): array<string, mixed>  $conditions  see conditions()
      * @return array<string, mixed>
      */
-    private static function variant(Variant $variant, string $language, bool $isChosen): array
+    private static function variant(Variant $variant, string $language, bool $isChosen, Closure $conditions): array
     {
         $details = $variant->detailsIn($language);
         $currency = (string) $variant->currency;
@@ -91,7 +98,45 @@ final class StructuredData
                     'price' => Money::decimal($offer['earlier'], $currency),
                     'priceCurrency' => $currency,
                 ],
+                ...$conditions((int) $variant->amount()),
             ]),
+        ];
+    }
+
+    /**
+     * How one piece arrives, for how much, and whether it can come back: what the checkout and Selling say, and only while somebody can buy.
+     *
+     * @see https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+     *
+     * @return Closure(int): array<string, mixed> by what the piece costs, because the delivery can be free from an amount
+     */
+    private static function conditions(Product $product): Closure
+    {
+        $selling = Selling::current();
+        $currency = Shop::settings()['currency'];
+        // Without a rate of VAT an article does not go there.
+        $countries = array_keys(array_filter(Vat::charged([(int) $product->vat_rate], Delivery::countries())));
+        // Google wants the days of a delivery, and a shop may not say them.
+        $zones = Zone::query()->with(['ways' => fn ($ways) => $ways->where('is_active', true)->whereNotNull('days_min')->whereNotNull('days_max')])->orderBy('id')->get();
+        $region = fn (array $codes): array => array_map(fn (string $code): array => ['@type' => 'DefinedRegion', 'addressCountry' => $code], $codes);
+
+        return fn (int $amount): array => [
+            'shippingDetails' => $zones->flatMap(fn (Zone $zone): array => ($codes = array_values(array_intersect($zone->countries, $countries))) === [] ? [] : $zone->ways->map(fn (Way $way): array => [
+                '@type' => 'OfferShippingDetails',
+                'shippingRate' => ['@type' => 'MonetaryAmount', 'value' => Money::decimal($way->costs($amount, null), $currency), 'currency' => $currency],
+                'shippingDestination' => $region($codes),
+                'deliveryTime' => ['@type' => 'ShippingDeliveryTime', 'transitTime' => ['@type' => 'QuantitativeValue', 'minValue' => $way->days_min, 'maxValue' => $way->days_max, 'unitCode' => 'DAY']],
+            ])->all())->all(),
+            'hasMerchantReturnPolicy' => $countries === [] ? null : [
+                '@type' => 'MerchantReturnPolicy',
+                'applicableCountry' => $countries,
+                ...$product->withdrawal ? [
+                    'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+                    'merchantReturnDays' => $selling['withdrawal_days'],
+                    'returnMethod' => 'https://schema.org/ReturnByMail',
+                    'returnFees' => 'https://schema.org/'.($selling['return_cost'] === 'shop' ? 'FreeReturn' : 'ReturnFeesCustomerResponsibility'),
+                ] : ['returnPolicyCategory' => 'https://schema.org/MerchantReturnNotPermitted'],
+            ],
         ];
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Core\Modules\ChecksSecrets;
 use Narvi\Core\Modules\IntegrationAdapter;
 use Narvi\Core\Modules\TestableIntegration;
 use Throwable;
@@ -55,8 +56,16 @@ class IntegrationController extends Controller
             'confirmed.accepted' => __('Confirm it before you save.'),
         ])->errors()->messages();
 
+        $typed = array_filter(array_intersect_key($request->array('secrets'), $adapter->secrets()), filled(...));
+
         foreach ($violations as $violation) {
             $errors[ltrim($violation->path, '/')][] = $violation->message;
+        }
+
+        if ($errors === [] && $adapter instanceof ChecksSecrets) {
+            foreach ($adapter->secretErrors($typed, $saved) as $secret => $message) {
+                $errors["secrets.$secret"][] = $message;
+            }
         }
 
         if ($errors !== []) {
@@ -70,8 +79,9 @@ class IntegrationController extends Controller
 
         $connection->fill([
             'settings' => $settings,
-            'secrets' => [...$saved, ...array_filter(array_intersect_key($request->array('secrets'), $adapter->secrets()), filled(...))],
-            'connected_at' => $connection->connected_at ?? now(),
+            'secrets' => [...$saved, ...$typed],
+            // With these secrets: what came before says nothing about new ones.
+            'connected_at' => $typed === [] ? $connection->connected_at ?? now() : now(),
             // It was about the settings of before.
             'failed_at' => null,
             'error' => null,

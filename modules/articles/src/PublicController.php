@@ -140,10 +140,17 @@ class PublicController extends Controller
     }
 
     /**
-     * What the category page at a path lists, as the props of articles/list. Null when the path is not that of one, and false when it is and
-     * nobody finds an article there.
+     * Whether visitors find a category with articles at a path. Without one a page of the site or a redirect can be there.
      */
-    public static function questionAt(string $path): stdClass|false|null
+    public static function answers(string $path): bool
+    {
+        return self::questionAt($path) !== null;
+    }
+
+    /**
+     * What the category page at a path lists, as the props of articles/list. Null when nobody finds an article there.
+     */
+    public static function questionAt(string $path): ?stdClass
     {
         if (preg_match('~^(?:/([^/]+))?/articles/category/([a-z0-9-]+)(?:\.md)?$~D', $path, $match) !== 1) {
             return null;
@@ -152,7 +159,7 @@ class PublicController extends Controller
         $language = self::languageOf($match[1] === '' ? null : $match[1]);
         $question = (object) ['category' => $match[2], 'language' => $language, 'paging' => true];
 
-        return $language !== null && Blocks::asked($question, $language, null)->exists() ? $question : false;
+        return $language !== null && Blocks::asked($question, $language, null)->exists() ? $question : null;
     }
 
     /**

@@ -56,14 +56,14 @@ class MissingAddress extends Model
     }
 
     /**
-     * The path of the page of this site with the link that was followed, if it was one.
+     * The path of the page of this site with the link that was followed, if it was one. Not one with a secret, such as that of an order.
      */
     public static function referrer(Request $request): ?string
     {
         $referrer = parse_url((string) $request->headers->get('referer'));
         $path = is_array($referrer) && ($referrer['host'] ?? null) === $request->getHost() ? Redirect::form($referrer['path'] ?? '/') : null;
 
-        return $path !== null && mb_strlen($path) <= 255 ? $path : null;
+        return $path !== null && mb_strlen($path) <= 255 && ! Redirect::mayHoldSecret($path) ? $path : null;
     }
 
     public static function record(string $path, ?string $referrer): void

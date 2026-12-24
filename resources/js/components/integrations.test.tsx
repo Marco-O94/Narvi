@@ -92,6 +92,7 @@ const integration = (changed: Partial<Integration> = {}): Integration => ({
         },
     ],
     testable: true,
+    messages: null,
     connected_at: null,
     worked_at: null,
     failed_at: null,
@@ -191,6 +192,23 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
     expect(sent).toHaveBeenLastCalledWith('update demo/statistics', {
         settings: { property: 'A-2' },
     });
+});
+
+test('the address for the messages of a service is there before it is connected', () => {
+    show(
+        integration({
+            messages: {
+                address: 'https://example.com/messages',
+                hint: 'Add it at Demo.',
+            },
+        }),
+    );
+    press('Connect Demo');
+    const sheet = document.querySelector('[role="dialog"]')!;
+    expect(
+        sheet.querySelector<HTMLInputElement>('input[readonly]')!.value,
+    ).toBe('https://example.com/messages');
+    expect(sheet.textContent).toContain('Add it at Demo.');
 });
 
 test('the focus stays in the card when the button that was pressed goes away', async () => {

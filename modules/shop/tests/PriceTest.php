@@ -266,7 +266,7 @@ class PriceTest extends ShopTestCase
         $send(['sale_until' => '2027-06-20T00:00:00Z'])->assertSee('"waits":false');
     }
 
-    public function test_where_a_person_publishes_a_public_price_waits_and_that_of_a_draft_does_not(): void
+    public function test_where_a_person_publishes_every_public_price_waits(): void
     {
         $coat = self::publicCoat();
         $draft = self::coat(['title' => 'Draft', 'variants' => [['sku' => 'DRAFT', 'options' => ['M']]]]);
@@ -276,11 +276,43 @@ class PriceTest extends ShopTestCase
             ['sku' => 'COAT-M', 'revision' => $coat->refresh()->revision, 'price' => 10001], ['sku' => 'COAT-L', 'revision' => $coat->revision, 'price' => 10000], ['sku' => 'DRAFT', 'revision' => $draft->revision, 'price' => 500],
         ]])->assertOk();
 
-        $this->assertSame([10000, 500], [Variant::query()->firstWhere('sku', 'COAT-M')->price, Variant::query()->firstWhere('sku', 'DRAFT')->price]);
-        $this->assertSame(10001, WaitingPrice::query()->sole()->price);
+        $this->assertSame([10000, null], [Variant::query()->firstWhere('sku', 'COAT-M')->price, Variant::query()->firstWhere('sku', 'DRAFT')->price]);
+        $this->assertSame([500, 10001], WaitingPrice::query()->orderBy('price')->pluck('price')->all());
         $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => $coat->revision, 'title' => 'Coat'])->assertHasErrors()->assertSee('person');
         $this->tool(SaveProduct::class, ['id' => $draft->id, 'revision' => $draft->refresh()->revision, 'status' => 'published'])->assertHasErrors()->assertSee('person');
         $this->tool(SaveProduct::class, ['id' => $draft->id, 'revision' => $draft->revision, 'title' => 'Better'])->assertOk();
+    }
+
+    public function test_many_small_steps_do_not_pass_the_limit(): void
+    {
+        $coat = self::publicCoat();
+        $ask = fn (int $price) => $this->tool(SavePrices::class, ['currency' => 'EUR', 'prices' => [['sku' => 'COAT-M', 'revision' => $coat->refresh()->revision, 'price' => $price]]])->assertOk();
+
+        $ask(11500)->assertSee('"waits":false');
+        $ask(12000)->assertSee('"waits":false');
+        $ask(12500)->assertSee('"waits":true');
+        $this->assertSame(12000, $coat->refresh()->variants[0]->price);
+
+        // Once a person confirmed it, the limit counts from there, and also from a price that a person saved again.
+        $this->signIn();
+        $this->confirmPrices($coat);
+        $this->assertSame(12500, $coat->refresh()->variants[0]->price);
+        $ask(15000)->assertSee('"waits":false');
+        self::price($coat, ['price' => 15000]);
+        $ask(18000)->assertSee('"waits":false');
+        $ask(18001)->assertSee('"waits":true');
+    }
+
+    public function test_a_draft_with_a_price_that_nobody_confirmed_is_not_published(): void
+    {
+        $coat = self::coat();
+        $this->tool(SavePrices::class, ['currency' => 'EUR', 'prices' => array_map(fn (string $sku): array => ['sku' => $sku, 'revision' => $coat->revision, 'price' => 1], ['COAT-M', 'COAT-L'])])->assertOk()->assertSee('"waits":true');
+        $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => $coat->refresh()->revision, 'status' => 'published'])->assertHasErrors()->assertSee('An administrator confirms it');
+
+        $this->signIn();
+        $this->confirmPrices($coat);
+        $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => $coat->refresh()->revision, 'status' => 'published'])->assertOk();
+        $this->assertNotNull($coat->refresh()->published_at);
     }
 
     public function test_many_prices_change_all_or_none(): void
@@ -314,5 +346,22 @@ class PriceTest extends ShopTestCase
         $this->tool(SavePrices::class, ['currency' => 'CHF', 'prices' => [['sku' => 'COAT-M', 'revision' => $coat->refresh()->revision, 'price' => 1]]])->assertOk()->assertSee('"waits":false');
         $this->assertFalse(Shop::sells());
         $this->assertSame(1, Product::query()->sole()->variants[0]->price);
+    }
+
+    /**
+     * As an administrator does it who looks at each price.
+     */
+    private function confirmPrices(Product $product): void
+    {
+        foreach ($product->refresh()->variants as $index => $variant) {
+            $seen = null;
+            $this->get("/admin/shop/products/$product->id/prices")->assertInertia(function (Assert $page) use ($index, &$seen): void {
+                $seen = $page->toArray()['props']['variants'][$index]['seen'];
+            });
+
+            if ($seen !== null) {
+                $this->post("/admin/shop/products/$product->id/prices/waiting", ['sku' => $variant->sku, 'revision' => $product->refresh()->revision, 'seen' => $seen])->assertSessionHasNoErrors();
+            }
+        }
     }
 }

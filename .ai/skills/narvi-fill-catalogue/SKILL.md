@@ -8,7 +8,7 @@ metadata:
 
 # Fill a catalogue
 
-The tools `shop_*` keep the products of a site. When they are missing, the module Shop is off: an administrator turns it on under Marketplace. Nobody can buy on the site yet: never say that they can.
+The tools `shop_*` keep the products of a site. When they are missing, the module Shop is off: an administrator turns it on under Marketplace. `can_buy_on_site` of `shop_check_feeds` says whether a visitor can buy on the site: while it is false, never say that they can. For orders, delivery and what is missing before visitors can buy, use the skill `narvi-run-shop`.
 
 **The one rule: you write down what the owner knows, and you never make up a fact.** A wrong price, GTIN or material reaches buyers and can close the account of the owner at a channel.
 
@@ -42,10 +42,11 @@ With a list or a file from the owner, take the facts from it and ask only for th
 
 1. Write the title and the description from those facts only, as plain text. The title says what it is, such as "Wool coat": no capital letters for the whole of it, no "free shipping", no size and no colour, which go into `options`.
 2. Call `shop_save_product` with `dry_run` first, then without. A new one is a draft, and `missing` says what it needs to be public. Leave `written_by` as the tool asks: it tells the channels that an AI wrote the text.
-3. `shop_save_prices` takes whole cents with the VAT: 12900 is 129.00 EUR. Read `old` and `new` back to the user from a `dry_run`, then save. With `waits: true` nothing changed: an administrator confirms it in the panel, under Products.
+3. `shop_save_prices` takes whole cents with the VAT: 12900 is 129.00 EUR. Read `old` and `new` back to the user from a `dry_run`, then save. With `waits: true` nothing changed: an administrator confirms it in the panel, under Products. The first price of a variant waits, also in a draft, and the product cannot be published before. Never split a change into small steps: the limit counts from the last price of a person.
 4. For a reduction send `sale_price` and leave `price` as it is. When it is refused, tell the user the lowest price of the days before. Never raise the price first to make room for it.
 5. Publish only when the user asks. When you publish a product, or move it to another category, and that would send it to a sales channel or take it out, nothing changes there yet: `waiting_channels` names the channels, and an administrator confirms it under Sales channels. Tell the user.
 6. A variant that you add to a public product stays hidden until an administrator gives it a price: say so.
+7. Send a `stock` only when the user gives you a new one: orders lower it. `withdrawal` is `false` only for goods that the law excepts, and only when the user says so: ask.
 
 A product that is sold out stays public with a stock of 0. In another language send `translations`, with `words` for the options.
 

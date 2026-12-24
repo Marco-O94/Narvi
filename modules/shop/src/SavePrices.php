@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('shop_save_prices')]
-#[Description('Change the prices of up to 200 variants, all or none, and answer with the old and the new price of each. Prices are whole numbers of the smallest unit of the currency, with VAT: 12900 is 129.00 EUR. Send only prices that the user gave you: never make one up, round one, or copy that of another shop. For a reduction send "sale_price", with the price staying as it is. A reduction is announced from "earlier_price", the lowest price of the days before it, which the shop works out: a sale price that is not below it is refused. A price with "waits": true did not change: a person confirms it in the admin panel, under Products. Tell the user.')]
+#[Description('Change the prices of up to 200 variants, all or none, and answer with the old and the new price of each. Prices are whole numbers of the smallest unit of the currency, with VAT: 12900 is 129.00 EUR. Send only prices that the user gave you: never make one up, round one, or copy that of another shop. For a reduction send "sale_price", with the price staying as it is. A reduction is announced from "earlier_price", the lowest price of the days before it, which the shop works out: a sale price that is not below it is refused. A price with "waits": true did not change: a person confirms it in the admin panel, under Products. The first price of a variant always waits when the shop has a limit, and so does one further than the limit from the last price of a person. Tell the user.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

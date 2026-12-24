@@ -23,12 +23,16 @@ final readonly class ModuleSwitch
     /**
      * @param  string  $module  one of Modules::$included
      *
-     * @throws ValidationException when the cached routes or configuration cannot be removed, and then nothing changed
+     * @throws ValidationException when the module cannot be turned off now, or the cached routes or configuration cannot be removed, and then nothing changed
      */
     public function turn(string $module, bool $on): void
     {
         if (in_array($module, $this->modules->off, true) !== $on) {
             return;
+        }
+
+        if (! $on && ($reason = ($this->modules->staysOn[$module] ?? fn (): ?string => null)()) !== null) {
+            throw ValidationException::withMessages(['module' => $reason]);
         }
 
         DB::transaction(function () use ($module, $on): void {

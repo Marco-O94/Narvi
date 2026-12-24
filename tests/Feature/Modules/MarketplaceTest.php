@@ -181,6 +181,22 @@ class MarketplaceTest extends TestCase
         NarviServer::tool(GetSite::class)->assertOk()->assertStructuredContent(fn ($json) => $json->missing('modules')->etc());
     }
 
+    public function test_a_module_can_stay_on_for_a_while_and_says_why(): void
+    {
+        $reason = 'Somebody is paying now.';
+        app(Modules::class)->staysOn('contact', function () use (&$reason): ?string {
+            return $reason;
+        });
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $this->put('/admin/marketplace/contact', ['on' => false])->assertSessionHasErrors(['module' => $reason]);
+        $this->artisan('narvi:modules:turn contact off')->expectsOutputToContain($reason)->assertFailed();
+        $this->assertNotContains('contact', app(Modules::class)->off);
+
+        $reason = null;
+        $this->put('/admin/marketplace/contact', ['on' => false])->assertSessionHasNoErrors();
+        $this->assertFalse(Site::current()->modules['contact']);
+    }
+
     public function test_only_administrators_open_the_marketplace(): void
     {
         $this->get('/admin/marketplace')->assertRedirect(route('login'));

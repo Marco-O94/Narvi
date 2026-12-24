@@ -9,7 +9,7 @@ use Narvi\Articles\PublicController;
 // With the language in front when it is not that of the site, as the pages do.
 foreach (['', '{language}/'] as $start) {
     Route::middleware('web')->where(['language' => '[a-z]{2,3}(-[a-z0-9]+)*', 'slug' => '[a-z0-9-]+(\.md)?'])->group(function () use ($start) {
-        Route::get("{$start}articles/category/{slug}", [PublicController::class, 'category']);
+        Route::get("{$start}articles/category/{slug}", [PublicController::class, 'category'])->name($start === '' ? 'articles.site.category' : 'articles.site.language.category');
         Route::get("{$start}articles/feed.xml", [PublicController::class, 'feed']);
     });
 }

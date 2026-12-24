@@ -412,7 +412,7 @@ A translation of an article starts with the same author, sources and categories.
 
 ## Show products
 
-With the tools `shop_*` the site keeps a catalogue. To add or change a product, its price or its sales channels, use the skill `narvi-fill-catalogue`. Nobody can buy on the site yet: never say that they can, and build no button for it.
+With the tools `shop_*` the site keeps a catalogue. To add or change a product, its price or its sales channels, use the skill `narvi-fill-catalogue`. `sells` of `shop_get_selling` says whether visitors can buy: while it is false, never say that they can. A public product has its own button to buy, so build none. The footer of a shop that sells needs a link to `/shop/withdraw`, where a buyer withdraws from the contract, and may have one to `/shop/account`. `/shop/cart` is there too.
 
 **Never build a page for a product.** Each public one has its own at the `path` that `shop_list_products` gives, `?sku=` opens one variant, and each category has `/products/category/<slug>`. To show products on a page use `shop/list` with a question (`category`, `order`, `count`), or `shop/product` with the `code` of one. Never write a price, a stock or a reduction in a text: it would stay there when the product changes.
 

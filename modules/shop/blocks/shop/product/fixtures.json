@@ -100,6 +100,18 @@
                 "sku": "COAT-M",
                 "value": 9900,
                 "currency": "EUR"
+            },
+            "buy": {
+                "sku": "COAT-M",
+                "language": "en",
+                "max": 3,
+                "cart": "/shop/cart",
+                "words": {
+                    "add": "Add to the cart",
+                    "quantity": "Quantity",
+                    "added": "It is in the cart.",
+                    "see": "See the cart"
+                }
             }
         }
     },

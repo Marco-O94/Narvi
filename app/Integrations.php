@@ -8,6 +8,7 @@ use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\IntegrationAdapter;
 use Narvi\Core\Modules\IntegrationGroup;
 use Narvi\Core\Modules\Modules;
+use Narvi\Core\Modules\ReceivesMessages;
 use Narvi\Core\Modules\TestableIntegration;
 use stdClass;
 
@@ -29,7 +30,7 @@ final readonly class Integrations
     /**
      * By group and then in alphabetical order, so that none is recommended. Never a secret, only whether there is one.
      *
-     * @return list<array{name: string, group: IntegrationGroup, title: string, description: string, visitor_data: string|null, schema: stdClass, settings: stdClass|null, secrets: list<array{name: string, label: string, hint: string|null, required: bool, saved: bool, for: string|null}>, testable: bool, connected_at: string|null, worked_at: string|null, failed_at: string|null, error: string|null, proposal: stdClass|null, proposed_at: string|null}>
+     * @return list<array{name: string, group: IntegrationGroup, title: string, description: string, visitor_data: string|null, schema: stdClass, settings: stdClass|null, secrets: list<array{name: string, label: string, hint: string|null, required: bool, saved: bool, for: string|null}>, testable: bool, messages: array{address: string, hint: string}|null, connected_at: string|null, worked_at: string|null, failed_at: string|null, error: string|null, proposal: stdClass|null, proposed_at: string|null}>
      */
     public function all(): array
     {
@@ -62,6 +63,7 @@ final readonly class Integrations
                         'for' => $about['for'] ?? null,
                     ], array_keys($adapter->secrets()), $adapter->secrets()),
                     'testable' => $adapter instanceof TestableIntegration,
+                    'messages' => $adapter instanceof ReceivesMessages ? ['address' => $adapter->messagesAt(), 'hint' => $adapter->messagesHint()] : null,
                     'connected_at' => $connection->connected_at?->toIso8601String(),
                     'worked_at' => $connection->worked_at?->toIso8601String(),
                     'failed_at' => $connection->failed_at?->toIso8601String(),

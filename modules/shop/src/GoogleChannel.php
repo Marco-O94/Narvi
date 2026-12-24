@@ -15,9 +15,14 @@ final class GoogleChannel extends Channel
 
     public const string CONTENT_TYPE = 'text/tab-separated-values; charset=UTF-8';
 
+    public const string SEPARATOR = "\t";
+
     public const array PICTURES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
     public const bool ANY_OPTION = true;
+
+    /** Read once for a whole file. */
+    private ?bool $sells = null;
 
     public function title(): string
     {
@@ -69,7 +74,7 @@ final class GoogleChannel extends Channel
             'product_type' => $item['category'],
             ...$item['details'],
             // What makes a listing an offer to buy. It goes when Shop::sells() is true.
-            'excluded_destination' => Shop::sells() ? '' : 'Shopping_ads,Free_listings',
+            'excluded_destination' => ($this->sells ??= Shop::sells()) ? '' : 'Shopping_ads,Free_listings',
             // Never empty, because Google takes no tab at the end of a line.
             'condition' => $item['condition'],
         ];
@@ -93,6 +98,6 @@ final class GoogleChannel extends Channel
             };
         }
 
-        return implode("\t", $cells)."\n";
+        return implode(self::SEPARATOR, $cells)."\n";
     }
 }

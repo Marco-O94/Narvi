@@ -141,7 +141,7 @@ class PublicController extends Controller
      * @param  string|null  $named  as an address has it, null for the language of the site
      * @return string|null null when the site does not have it
      */
-    private static function languageOf(?string $named): ?string
+    public static function languageOf(?string $named): ?string
     {
         $site = Site::current();
 

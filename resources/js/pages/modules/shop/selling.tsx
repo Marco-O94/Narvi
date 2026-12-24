@@ -1,0 +1,380 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { FieldRow } from '@/components/field-row';
+import { Page, PageHeader } from '@/components/page';
+import { SaveErrors } from '@/components/save-errors';
+import { SectionCard } from '@/components/section-card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { typed } from '@/pages/modules/shop/amounts';
+import { NoAdvice } from '@/pages/modules/shop/selling-parts';
+
+type SellerName =
+    | 'name'
+    | 'address'
+    | 'email'
+    | 'phone'
+    | 'tax_number'
+    | 'register';
+type TextName =
+    | 'country'
+    | 'vat_note'
+    | 'orders_email'
+    | 'terms_page'
+    | 'privacy_page'
+    | 'withdrawal_page'
+    | 'guarantee_page';
+
+export type SellingProps = {
+    settings: Record<TextName, string | null> & {
+        seller: Record<SellerName, string | null>;
+        vat_mode: string;
+        withdrawal_days: number;
+        return_cost: string;
+        keep_years: number;
+    };
+    /** What stops visitors from buying, as Shop::missing() has it. */
+    missing: string[];
+    /** What is still worth doing, as Shop::advice() has it. */
+    advice: string[];
+    /** What is stored, in few characters: the server refuses the form when it is no longer that. */
+    seen: string;
+};
+
+const address = '/admin/shop/selling';
+
+const steps: Record<string, { text: string; href?: string; link?: string }> = {
+    seller: {
+        text: 'Fill in the name, the address and the email of the seller, and the country of the shop.',
+    },
+    pages: {
+        text: 'Name the pages with the conditions of sale, the privacy and the right of withdrawal, and publish them.',
+    },
+    delivery: {
+        text: 'Add a way to deliver, or a pickup.',
+        href: '/admin/shop/delivery',
+        link: 'Delivery',
+    },
+    vat: {
+        text: 'Enter the VAT rates of a country to which you deliver.',
+        href: '/admin/shop/vat',
+        link: 'VAT abroad',
+    },
+    currency: {
+        text: 'The payment services do not take the currency of the shop.',
+        href: '/admin/shop/settings',
+        link: 'Shop settings',
+    },
+    payment: {
+        text: 'Connect a payment service with real keys.',
+        href: '/admin/integrations',
+        link: 'Integrations',
+    },
+    mail: {
+        text: 'The mails of this site go to its log and to nobody else. Set a mail server with MAIL_MAILER in the file .env: an order must be confirmed by mail.',
+    },
+    scheduler: {
+        text: 'The schedule did not run in the last hour, and it sends the mails. Add the line of cron from docs/install.md, then wait a minute.',
+    },
+};
+
+/** What a shop can sell without. */
+const advised: Record<string, string> = {
+    guarantee: 'Name a page about the legal guarantee, below.',
+    phone: 'Give a phone number of the seller, below.',
+    withdraw:
+        'Put a link to /shop/withdraw in the footer: there everybody can withdraw, also without the address of their order.',
+    message:
+        'No signed message of a payment service has come with the real keys yet. Look at its page under Integrations.',
+};
+
+const link = 'font-medium text-foreground underline underline-offset-4';
+
+export default function Selling({
+    settings,
+    missing,
+    advice,
+    seen: loaded,
+}: SellingProps) {
+    // Of when the form was filled, and not of the answer that says that somebody else saved.
+    const [seen, setSeen] = useState(loaded);
+    const form = useForm({
+        ...settings,
+        withdrawal_days: String(settings.withdrawal_days),
+        keep_years: String(settings.keep_years),
+    });
+    const leaveDialog = useUnsavedChanges(form.isDirty);
+    const errors = form.errors as Record<string, string>;
+
+    const save = () => {
+        form.transform((data) => ({
+            ...data,
+            seen,
+            country: data.country?.trim().toUpperCase() || null,
+            withdrawal_days: typed(data.withdrawal_days, 0),
+            keep_years: typed(data.keep_years, 0),
+        }));
+        form.put(address, {
+            preserveScroll: true,
+            onSuccess: ({ props }) => setSeen(props.seen as string),
+        });
+    };
+
+    const seller = (
+        name: SellerName,
+        label: string,
+        hint?: string,
+        isLong = false,
+    ) => (
+        <FieldRow
+            id={`seller-${name}`}
+            label={label}
+            hint={hint}
+            error={errors[`seller.${name}`]}
+        >
+            {(control) => {
+                const Control = isLong ? Textarea : Input;
+
+                return (
+                    <Control
+                        {...control}
+                        type={name === 'email' ? 'email' : undefined}
+                        value={form.data.seller[name] ?? ''}
+                        onChange={({ target }: { target: { value: string } }) =>
+                            form.setData('seller', {
+                                ...form.data.seller,
+                                [name]: target.value,
+                            })
+                        }
+                    />
+                );
+            }}
+        </FieldRow>
+    );
+    const text = (
+        name: TextName | 'withdrawal_days' | 'keep_years',
+        label: string,
+        hint?: string,
+    ) => (
+        <FieldRow id={name} label={label} hint={hint} error={errors[name]}>
+            {(control) => (
+                <Input
+                    {...control}
+                    value={form.data[name] ?? ''}
+                    onChange={({ target }) => form.setData(name, target.value)}
+                />
+            )}
+        </FieldRow>
+    );
+    const choice = (
+        name: 'vat_mode' | 'return_cost',
+        label: string,
+        choices: Record<string, string>,
+        hint?: string,
+    ) => (
+        <FieldRow id={name} label={label} hint={hint} error={errors[name]}>
+            {(control) => (
+                <Select
+                    value={form.data[name]}
+                    onValueChange={(value) => form.setData(name, value)}
+                >
+                    <SelectTrigger {...control} className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {Object.entries(choices).map(([value, text]) => (
+                            <SelectItem key={value} value={value}>
+                                {text}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+        </FieldRow>
+    );
+
+    return (
+        <>
+            <Head title="Selling" />
+            {leaveDialog}
+
+            <Page>
+                <PageHeader
+                    title="Selling"
+                    description="Who sells, and by which rules."
+                    actions={
+                        <Button form="selling" disabled={form.processing}>
+                            Save
+                        </Button>
+                    }
+                />
+                <NoAdvice />
+                <SaveErrors errors={errors} />
+
+                <SectionCard
+                    title={
+                        missing.length === 0
+                            ? 'Visitors can buy'
+                            : 'Visitors cannot buy yet'
+                    }
+                    description={
+                        missing.length === 0
+                            ? 'Nothing is missing.'
+                            : 'Until all of this is there, no product has a button to buy.'
+                    }
+                >
+                    {missing.length > 0 && (
+                        <ul className="list-disc space-y-1 pl-5 text-sm/6">
+                            {missing.map((name) => {
+                                const step = steps[name];
+
+                                return (
+                                    <li key={name}>
+                                        {step?.text ?? name}{' '}
+                                        {step?.href && (
+                                            <Link
+                                                href={step.href}
+                                                className={link}
+                                            >
+                                                {step.link}
+                                            </Link>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                    {advice.length > 0 && (
+                        <div className="text-sm/6">
+                            <p className="font-medium">Do this too</p>
+                            <ul className="list-disc space-y-1 pl-5">
+                                {advice.map((name) => (
+                                    <li key={name}>{advised[name] ?? name}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </SectionCard>
+
+                <form
+                    id="selling"
+                    noValidate
+                    className="max-w-3xl space-y-6"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        save();
+                    }}
+                >
+                    <SectionCard
+                        title="Seller"
+                        description="Buyers must be told all of it."
+                    >
+                        <div className="space-y-5">
+                            {seller(
+                                'name',
+                                'Name',
+                                'As in the company register.',
+                            )}
+                            {seller('address', 'Address', undefined, true)}
+                            {text(
+                                'country',
+                                'Country',
+                                'Its code, such as IT. A shop in the European Union can send to all of it, and any other only to its own country.',
+                            )}
+                            {seller('email', 'Email')}
+                            {seller(
+                                'phone',
+                                'Telephone',
+                                'The law asks for one where buyers can reach you.',
+                            )}
+                            {seller('tax_number', 'VAT number')}
+                            {seller(
+                                'register',
+                                'Company register',
+                                'Its place and the number, when there is one.',
+                            )}
+                            {text(
+                                'orders_email',
+                                'Email for the orders',
+                                'Where you hear of a new order. Empty for that of the seller.',
+                            )}
+                        </div>
+                    </SectionCard>
+
+                    <SectionCard title="VAT">
+                        <div className="space-y-5">
+                            {choice(
+                                'vat_mode',
+                                'For buyers in other countries of the European Union',
+                                {
+                                    destination:
+                                        'The VAT of the country where it goes',
+                                    home: 'The VAT of the shop, everywhere',
+                                },
+                                'The second one is for a shop below 10,000 EUR a year of such sales, all countries together, that did not choose the One Stop Shop.',
+                            )}
+                            {text(
+                                'vat_note',
+                                'Sentence about the VAT',
+                                'For the mails, such as the one that a small business without VAT must write.',
+                            )}
+                        </div>
+                    </SectionCard>
+
+                    <SectionCard
+                        title="Pages"
+                        description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
+                    >
+                        <div className="space-y-5">
+                            {text('terms_page', 'Conditions of sale')}
+                            {text('privacy_page', 'Privacy')}
+                            {text(
+                                'withdrawal_page',
+                                'Right of withdrawal',
+                                'With the form for it.',
+                            )}
+                            {text(
+                                'guarantee_page',
+                                'Legal guarantee',
+                                'You can sell without it here. Since 27 September 2026 the law asks for a notice on it.',
+                            )}
+                        </div>
+                    </SectionCard>
+
+                    <SectionCard title="Withdrawal and records">
+                        <div className="space-y-5">
+                            {text(
+                                'withdrawal_days',
+                                'Days to withdraw',
+                                'At least 14 in the European Union.',
+                            )}
+                            {choice(
+                                'return_cost',
+                                'Who pays to send an article back',
+                                { customer: 'The buyer', shop: 'The shop' },
+                            )}
+                            {text(
+                                'keep_years',
+                                'Years with the data of the buyer',
+                                'Then an order forgets the name, the addresses and the email, and the amounts stay. Ask whoever keeps your books.',
+                            )}
+                        </div>
+                    </SectionCard>
+                </form>
+            </Page>
+        </>
+    );
+}
+
+Selling.layout = {
+    breadcrumbs: [{ title: 'Selling', href: address }],
+};

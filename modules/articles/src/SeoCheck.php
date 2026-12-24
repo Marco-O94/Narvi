@@ -30,9 +30,7 @@ final class SeoCheck
         foreach ($audit->elsewhere as $path => $links) { // @phpstan-ignore property.notFound
             $question = PublicController::questionAt($path);
 
-            if ($question === false) {
-                $audit->leadsNowhere($path); // @phpstan-ignore method.notFound
-            } elseif ($question !== null) {
+            if ($question !== null) {
                 foreach ($links as ['page_id' => $page]) {
                     $lists[$page ?? 0][] = $question;
                 }

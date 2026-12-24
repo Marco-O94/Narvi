@@ -69,6 +69,8 @@ export type StoredProduct = Texts & {
     vat_rate: number | null;
     manufacturer: string | null;
     responsible_person: string | null;
+    /** Whether a buyer can send it back. */
+    withdrawal: boolean;
     translations: Record<string, Texts & { words: Record<string, string> }>;
     variants: StoredVariant[];
     /** Why sales channels may refuse a picture. */
@@ -145,6 +147,8 @@ const fields = (variant?: StoredVariant) =>
         mpn: variant?.mpn ?? '',
         picture: variant?.picture ?? '',
         stock: String(variant?.stock ?? 0),
+        /** What it was when the page was opened: null for a new variant. */
+        stock_was: variant?.stock ?? null,
         when_sold_out: variant?.when_sold_out ?? 'stop',
         available_on: variant?.available_on ?? '',
         measure: String(variant?.measure ?? ''),
@@ -180,6 +184,7 @@ export default function Product(props: ProductProps) {
             key={open.count}
             {...props}
             product={open.product}
+            now={props.product}
             onSaved={(product) => setOpen({ count: open.count + 1, product })}
         />
     );
@@ -187,11 +192,16 @@ export default function Product(props: ProductProps) {
 
 function Editor({
     product,
+    now,
     categories,
     language,
     languages,
     onSaved,
-}: ProductProps & { onSaved: (product: StoredProduct) => void }) {
+}: ProductProps & {
+    /** As the server gave it last, also with a refused save. */
+    now: StoredProduct | null;
+    onSaved: (product: StoredProduct) => void;
+}) {
     const form = useForm(() => {
         const { words: _, ...own } = texts(product ?? undefined);
 
@@ -213,6 +223,7 @@ function Editor({
                     : String(Number(written(product.vat_rate, 2))),
             manufacturer: product?.manufacturer ?? '',
             responsible_person: product?.responsible_person ?? '',
+            withdrawal: product?.withdrawal ?? true,
             translations: Object.fromEntries(
                 languages.map((tag) => [
                     tag,
@@ -267,15 +278,32 @@ function Editor({
                         : own,
                 ]),
             ),
-            variants: data.variants.map((row) => {
-                const { isStored: _, ...variant } = withoutKey(row);
+            variants: data.variants.map((row, index) => {
+                const {
+                    isStored: _,
+                    stock,
+                    stock_was,
+                    ...variant
+                } = withoutKey(row);
+                const wasRefused = `variants.${index}.stock` in errors;
+                const sent = typed(stock, 0) ?? 0;
 
                 return {
                     ...variant,
                     options: data.options.map(
                         (_, index) => variant.options[index] ?? '',
                     ),
-                    stock: typed(variant.stock, 0) ?? 0,
+                    // Only what was changed: an order may have lowered the others since.
+                    ...((stock_was === null ||
+                        wasRefused ||
+                        sent !== stock_was) && {
+                        stock: sent,
+                        // Whoever was told that it changed has seen the present one.
+                        stock_was: wasRefused
+                            ? now?.variants.find(({ sku }) => sku === row.sku)
+                                  ?.stock
+                            : (stock_was ?? undefined),
+                    }),
                     measure: typed(variant.measure, 0),
                 };
             }),
@@ -688,6 +716,17 @@ function Editor({
                                 5000,
                             )}
                         </div>
+                    </SectionCard>
+
+                    <SectionCard title="Returns">
+                        <CheckboxField
+                            label="A buyer can send it back"
+                            hint="Consumers have 14 days to withdraw from what they buy at a distance. The law lists the few exceptions, such as goods made to measure or that go off quickly: turn it off only for one of those."
+                            checked={data.withdrawal}
+                            onChange={(withdrawal) =>
+                                form.setData('withdrawal', withdrawal)
+                            }
+                        />
                     </SectionCard>
 
                     <SectionCard title="Address and code">

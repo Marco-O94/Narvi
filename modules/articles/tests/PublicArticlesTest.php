@@ -4,7 +4,10 @@ namespace Narvi\Articles\Tests;
 
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\Redirect;
 use App\Models\User;
+use App\Rules\PagePath;
+use App\Rules\RedirectPath;
 use App\Site;
 use App\Sitemap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -213,6 +216,21 @@ class PublicArticlesTest extends TestCase
         $this->assertArrayNotHasKey('/it/articles/category/garden', app(Sitemap::class)->addresses);
         $italian->update(['published_at' => null]);
         $this->get('/it/articles/category/garden')->assertNotFound();
+    }
+
+    public function test_a_page_and_a_redirect_can_have_an_address_that_no_category_has(): void
+    {
+        $garden = Category::query()->create(['name' => 'Garden', 'slug' => 'garden']);
+        Article::write(self::page('/a1', []), ['categories' => [$garden->id]], 0);
+        $isFree = fn (string $path): bool => validator(['path' => $path], ['path' => [new PagePath]])->passes();
+        $this->assertSame([true, true, false, false], array_map($isFree, ['/articles/category/news', '/it/articles/category/garden', '/articles/category/garden', '/articles/feed.xml']));
+        $this->assertTrue(validator(['path' => '/articles/category/old'], ['path' => [new RedirectPath]])->passes());
+
+        self::page('/articles/category/news', []);
+        $this->get('/articles/category/news')->assertOk();
+        Redirect::add('/articles/category/old', '/articles/category/news');
+        $this->get('/articles/category/old')->assertRedirect('/articles/category/news');
+        $this->get('/articles/category/garden')->assertOk();
     }
 
     public function test_the_feed_holds_the_articles_of_its_language(): void

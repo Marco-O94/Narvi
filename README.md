@@ -82,10 +82,11 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 
 ## Working with AI agents
 
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Four skills cover the work:
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Five skills cover the work:
 
 - [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
 - [narvi-fill-catalogue](.ai/skills/narvi-fill-catalogue/SKILL.md): describe the products of the shop module and get them ready for the sales channels.
+- [narvi-run-shop](.ai/skills/narvi-run-shop/SKILL.md): read the orders of the shop module, mark them as sent, and say what is missing before visitors can buy.
 - [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
 - [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
@@ -103,7 +104,8 @@ a [history](docs/pages.md#revisions-and-history) of both with restore, and write
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, [turned on and off](docs/modules.md#on-and-off) in the panel, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
-Not built yet: a checkout for the shop module, which so far shows a catalogue and makes the files for the sales channels, OAuth for the MCP server, caching public pages in a proxy or CDN.
+A [shop](docs/modules.md#the-shop-module) with a catalogue, sales channels, a cart, payments with Stripe and PayPal, orders, refunds and mails, which opens to visitors once a person has set [what selling needs](docs/modules.md#before-you-sell).
+Not built yet: OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.

@@ -294,7 +294,7 @@ A route such as `/shop/{slug}` answers at every address of that form, so no page
 $modules->sharedRoutes('shop', 'shop.site.', fn (string $path): bool => Product::isAt($path));
 ```
 
-`$names` is how the names of these routes start, and `$isTaken` says whether visitors find something of the module at a path. The controller gives every other request to `App\Http\Controllers\Site\PageController`, which answers with the page, the redirect or the 404 of the site. The [SEO check](#seo-check) then finds the links to what is not there.
+`$names` is how the names of these routes start, and `$isTaken` says whether visitors find something of the module at a path. The controller gives every other request to `App\Http\Controllers\Site\PageController`, which answers with the page, the redirect or the 404 of the site. The [SEO check](#seo-check) then finds the links to what is not there. Without it a route with a placeholder blocks every page and redirect under its beginning, also those that no visitor ever finds there. Call it once for each part of the module that opens and closes on its own.
 
 ### `measurement($module, $adapter, $script)`
 
@@ -343,7 +343,7 @@ export default start;
 - **A yes is for the settings of that moment.** After a change of what `settings()` gives, visitors are asked again and the tool waits.
 - `load()`, `decimal()`, `products()` and `total()` of `@/lib/measure-tool` load the script of a tool, turn cents into the amount that most tools want (with the digits of `schemas/currencies.json`, the list of ISO 4217 that PHP reads too), and read the products of an event of a shop. Turn off what the tool measures by itself, such as each new address: Narvi already says it.
 - What happened before the visitor agreed is not kept. The page on which they agree is sent as a `page_view`, and so is the product that it showed last, as a `product_view`.
-- After a withdrawal the script gets `stop()`, what it `leaves()` is deleted, and the page is loaded again without it. No tool hears that this page closes.
+- After a withdrawal the script gets `stop()`, what it `leaves()` is deleted, and the page is loaded again without it. No tool hears that this page closes. The same happens when the visitor goes on to a page that is not measured, only that nothing is deleted.
 - The script is downloaded after the page has loaded, and the events wait for it.
 - A script that cannot be reached or that throws writes to the console, and stops neither the page nor the other tools.
 - The page that says "not found" and what the panel shows in a frame, such as the two versions of a page, are not measured.
@@ -375,7 +375,7 @@ The class implements `Narvi\Core\Modules\IntegrationAdapter`:
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `title()`       | The name of the service. A group is in alphabetical order, so none is recommended                                                                                                                                                                                                                                                                                                                                                  |
 | `description()` | What the site gets from it, in one sentence                                                                                                                                                                                                                                                                                                                                                                                        |
-| `group()`       | `IntegrationGroup::Statistics`, `SearchEngines`, `Advertising` or `ProductFeeds`. A group without integrations is not shown                                                                                                                                                                                                                                                                                                        |
+| `group()`       | `IntegrationGroup::Statistics`, `SearchEngines`, `Advertising`, `ProductFeeds` or `Payments`. A group without integrations is not shown                                                                                                                                                                                                                                                                                            |
 | `visitorData()` | Which data of visitors goes to whom, such as "The address of each page that a visitor opens goes to Acme.". A person confirms this text each time they save. `null` when nothing about visitors leaves the site                                                                                                                                                                                                                    |
 | `schema()`      | The settings, in the subset of [props](blocks.md#blockjson). **Agents read them**, and with `measurement()` every visitor: never a secret                                                                                                                                                                                                                                                                                          |
 | `secrets()`     | What only goes in, by name: `['key' => ['label' => 'Key', 'hint' => '...', 'required' => false]]`. `hint` can be left out, and a secret is required unless it says otherwise. No secret has the name of a setting. When a setting says to which host the secret goes, name it: `'for' => 'address'`. With another value there the stored secret is deleted and typed again, so nobody has it sent to a host that an agent proposed |
@@ -396,6 +396,9 @@ $answer->successful() ? $connection->worked() : $connection->failed('Acme refuse
 - `settings` is an object that was valid when it was saved, and `secrets` an array. An optional one may be missing: use the `default` of the schema yourself. When a later version changes the schema, go on reading what is stored.
 - `worked()` and `failed()` are what the panel and the agents see. Write the error in plain words. **Never the message of an exception**, which can hold an address with a key in it: `report()` it. The stored secrets are taken out of the text, and it is cut at 500 characters.
 - Implement `TestableIntegration` too for the button **Send a test**: `sendTest($connection)` returns `['ok' => bool, 'sent' => '...', 'received' => '...']`, in plain words. Send something harmless, with a short timeout: a person is waiting. The core calls `worked()` or `failed()`.
+- Implement `ReceivesMessages` too when the service sends messages to the site: `messagesAt()` is the whole address, and `messagesHint()` says what to do with it there. The panel shows both also before anything is connected, because a service often gives its secret only for an address. The module adds the route, without the group `web`, and **checks the signature of each message** itself.
+- Implement `ChecksSecrets` too when a wrong secret can be known by its look, such as a public key in the place of the secret one, or when two secrets go together: `secretErrors($secrets, $saved)` gets those that were just typed and those that are stored, by name, and returns an error for each wrong one, without a part of it.
+- `connected_at` is the moment since when the service is connected with its present secrets: typing one again moves it.
 - An agent [reads the state and proposes settings](mcp.md#tools), never a secret. Nothing changes until a person saves them.
 - **Disconnect** deletes the secrets and the state, and keeps the settings. A module that is turned off keeps its connections.
 - One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
@@ -410,6 +413,14 @@ $modules->turningOff('stats', fn () => WaitingEvent::query()->delete());
 ```
 
 Delete only that. What a person wrote or set stays, for when the module is turned on again.
+
+### `staysOn($module, $reason)`
+
+Says why the module cannot be turned off at this moment, or `null` when it can. The Marketplace shows the text, and nothing changes. Use it only for what ends by itself, such as a visitor who is paying: an administrator must always be able to turn a module off a little later.
+
+```php
+$modules->staysOn('stats', fn (): ?string => Export::isRunning() ? 'An export is running. Try again in a minute.' : null);
+```
 
 ### `accountPolicy($module, $class)`
 
@@ -466,6 +477,7 @@ Route::middleware('web')->get('/shop/{slug}', function (Request $request, string
 - For an address where the module has nothing, call the controller `App\Http\Controllers\Site\PageController`, as above: it follows a [redirect](pages.md#redirects) or answers 404 as for any other.
 - A closure of [`structuredData()`](#structureddatamodule-data) runs for these pages too, with a page whose `exists` is `false`.
 - Add the address to the [sitemap](#sitemapmodule-addresses) yourself.
+- `measured: false` is for a page whose address or content belongs to one visitor, such as that of an order: no measurement tool is loaded there. Mark it `noindex`, and answer with `Cache-Control: no-store`.
 
 ### The language of a page
 
@@ -834,8 +846,9 @@ An order is paid later, and a payment service says so without the visitor. A sho
 1. In the request in which the visitor orders, `$visit = $measurement->visit($request)`. Store it with the order in a column with the cast `encrypted:array`: it holds an IP address and cookies. It is `null` when no tool may hear of it: one that the visitor agreed to, and that takes events from the server with the key that it needs.
 2. When the payment is confirmed, and after the transaction is committed: `$measurement->confirm('purchase', ['order' => $order->code, 'items' => [['sku' => 'CHAIR-1', 'quantity' => 2, 'value' => 12900]], 'value' => 25800, 'currency' => 'EUR'], $visit, $order->code)`. Amounts are in cents.
 3. Empty that column. Do it also for an order that is never paid.
-4. On the page that thanks for the order, a block calls `measure('purchase', ...)` with the same `order`. Its code is the id for the tools, so the order counts once.
+4. On the page that thanks for the order, call `measure('purchase', ..., order)` with the same `order`, as `modules/shop/resources/js/pages/site/thanks.tsx` does. Its code is the id for the tools, so the order counts once.
 
+- A form that does something else than sending a message says so with `measured` in the flash: `['name' => 'cart_add', 'fields' => ['sku' => 'CHAIR-1', 'quantity' => 1, 'value' => 12900, 'currency' => 'EUR']]` is sent in place of `form_sent`, and `null` sends nothing.
 - `confirm()` takes only `form_sent` and `purchase`, with the fields of `schemas/events.json`. It never throws: a wrong field goes to the log, without its value.
 - The same id said twice is sent once, so a payment service may repeat itself.
 - It sends `App\Events\EventConfirmed`. A module that listens writes with `defer()` and calls no service: somebody is waiting for the answer.
@@ -844,7 +857,7 @@ An order is paid later, and a payment service says so without the visitor. A sho
 
 ## The shop module
 
-`modules/shop` starts off. It is a **catalogue**: visitors see the products with their price and stock, and nobody can buy on the site yet.
+`modules/shop` starts off. It is a **catalogue**: visitors see the products with their price and stock. The [cart, the checkout and the orders](#selling) are there, with [Stripe and PayPal](#stripe-and-paypal) for the payments, and stay closed to visitors until a person has set [all that selling needs](#before-you-sell).
 
 A **product** is what a visitor looks at, and a **variant** is what they buy: a coat, and its sizes. A product without choices has one variant.
 
@@ -858,24 +871,25 @@ A **product** is what a visitor looks at, and a **variant** is what they buy: a 
 | `pictures`                                | Up to 20 of the media library, the main one first                                                                                                                                                |
 | `vat_rate`                                | In hundredths of a percent: 2200 is 22%. The prices hold the VAT                                                                                                                                 |
 | `manufacturer`, `responsible_person`      | For the European rules on product safety                                                                                                                                                         |
+| `withdrawal`                              | Whether a buyer can send it back in the days of withdrawal. Yes, until somebody says no: the law lists the few exceptions, such as goods made to measure                                         |
 | texts in other languages                  | Title, description, warnings, `slug`, and a word for each option and detail. A product without texts in a language is not there in it. Codes, stock and prices are the same in all               |
 
-| Of the variant                  | What it is                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sku`                           | Its code for every channel and every order. **It never changes, and is never used for another variant**, also after the product was deleted |
-| `options`                       | One value for each option of the product. Two variants with the same ones are refused                                                       |
-| `gtin`, `mpn`                   | The last digit of a GTIN is checked. Nobody makes one up: it stays empty                                                                    |
-| `stock`                         | How many there are                                                                                                                          |
-| `when_sold_out`, `available_on` | At a stock of 0: `stop`, or `preorder` and `backorder` until that day                                                                       |
-| `measure`, `measure_unit`       | What is in it, such as 750 `ml`, for the price per kilogram, litre, metre, square metre or piece                                            |
-| `picture`                       | When it looks different                                                                                                                     |
+| Of the variant                  | What it is                                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sku`                           | Its code for every channel and every order. **It never changes, and is never used for another variant**, also after the product was deleted                           |
+| `options`                       | One value for each option of the product. Two variants with the same ones are refused                                                                                 |
+| `gtin`, `mpn`                   | The last digit of a GTIN is checked. Nobody makes one up: it stays empty                                                                                              |
+| `stock`                         | How many there are. An order takes from it when it is paid. Whoever changes it sends `stock_was`, the number they read: when an order changed it since, it is refused |
+| `when_sold_out`, `available_on` | At a stock of 0: `stop`, or `preorder` and `backorder` until that day                                                                                                 |
+| `measure`, `measure_unit`       | What is in it, such as 750 `ml`, for the price per kilogram, litre, metre, square metre or piece                                                                      |
+| `picture`                       | When it looks different                                                                                                                                               |
 
 - A product is a draft until somebody publishes it. A public one needs a description, a picture and a VAT rate, a description in each of its languages, and a price for each variant: a save that would leave it without one is refused.
 - **A variant that is added to a public product stays hidden until it has a price**: it is not on the page, in the lists, in the structured data or in the files. A product has at most 200 variants.
 - A variant that is taken away comes back with its history when its code is sent again for the same product. A deleted product is under the filter **Deleted** and comes back as a draft.
 - The media library does not delete a picture that a product or a variant uses, also a deleted one, which can come back, and names each product.
 - **Product categories** have a name in each language, a `slug`, and the category of Google. A product has one. Deleting a category leaves its products without one.
-- Every approved user changes all of this. **Only administrators change prices, sales channels and Shop settings.**
+- Every approved user changes all of this. **Only administrators change prices, sales channels, Shop settings, and all that [selling](#selling) needs.**
 
 ### Prices
 
@@ -889,8 +903,8 @@ A reduction is a sale price with a beginning and an end, next to the price. **No
 - A price that was only in a draft does not count. A product that was never public at another price has a price and no reduction.
 - This is not legal advice: some countries have other rules for goods that go off quickly, for new products and for reductions that grow.
 
-An AI agent changes prices with `shop_save_prices`, which needs the scope `admin`. One that moves a price, or what visitors pay now or when a reduction begins or ends, by more than 20% changes nothing, and neither does the first price of a variant of a public product: it **waits until an administrator confirms it** on the page of the prices, and the dashboard says so. The settings have the limit. Where [a person publishes](mcp.md#a-person-publishes),
-each change of a public product waits. Any other change of that price takes the place of the one that waits, and an agent takes it back by sending the present price.
+An AI agent changes prices with `shop_save_prices`, which needs the scope `admin`. One that moves a price, or what visitors pay now or when a reduction begins or ends, by more than 20% changes nothing, and neither does the first price of a variant, also in a draft: it **waits until an administrator confirms it** on the page of the prices, and the dashboard says so. The settings have the limit. Where [a person publishes](mcp.md#a-person-publishes),
+each change of a public product waits. **The limit counts from the last price that a person set or confirmed**, so many small steps wait like a large one. A product with a price that waits for its first confirmation cannot be published. Any other change of that price takes the place of the one that waits, and an agent takes it back by sending the present price.
 
 **Shop settings** has the time zone of the shop. It decides which day visitors read as the last one of a reduction: one that ends at midnight in New York ends on the day before.
 
@@ -938,9 +952,11 @@ The site makes a file of products for each channel, and the channel comes to rea
 
 A file has a row for each variant of the products that are public, in the channel, and without an error. Its price, stock and texts come from the same methods as the page of the product, which is where each row leads. A value with a quote, a comma or a new line is quoted, and nothing else of it changes. Do not open a file in a spreadsheet: it would run a text that begins with `=` as a formula. A text that an AI wrote says so where the channel has a field for it.
 
-**A file that would lose more than half of its variants waits.** A channel may delete what is no longer in the file, so it still gets the old one until an administrator accepts the smaller one. While it waits, the prices and the stock in the old one stay as they were: the page and the dashboard say so. When making a file fails, the old one stays too, and the page says why, or that the file is more than three hours old.
+**What an administrator takes out leaves the file at once**, also when it is most of it: Narvi takes those rows out of the file that is there, and does not wait for the next one. The channel stops showing them when it reads the file again.
 
-**Nobody can buy on the site yet**, and the files do not say otherwise. Each product leads to its page, with its true stock. Google shows only what a visitor can buy, so its file keeps the products out of Shopping ads and free listings with `excluded_destination`, and Merchant Center can check them already. ChatGPT is told that there is no checkout. `Shop::sells()` is the one switch.
+**A file that would lose more than half of its variants for another reason waits.** A channel may delete what is no longer in the file, so it still gets the old one until an administrator accepts the smaller one. While it waits, the prices and the stock in the old one stay as they were: the page and the dashboard say so. When making a file fails, the old one stays too, and the page says why, or that the file is more than three hours old. Turning the module off deletes the files, so an old one is not there when it is turned on again: the next run makes them.
+
+**While nobody can buy on the site**, the files do not say otherwise. Each product leads to its page, with its true stock. Google shows only what a visitor can buy, so its file keeps the products out of Shopping ads and free listings with `excluded_destination`, and Merchant Center can check them already. ChatGPT is told that there is no checkout. `Shop::sells()` is the one switch.
 
 #### In or out
 
@@ -965,24 +981,211 @@ Before the channel says so itself, the panel and `shop_check_feeds` say what is 
 
 The check reads what Narvi stores. It does not open the pages or the pictures as the channel would.
 
+### Selling
+
+Visitors can buy once `Shop::sells()` is true. That needs all of this, and the page **Selling** of the panel says what is missing: who sells and in which country, the public pages with the conditions of sale, the privacy and the right of withdrawal, a way to deliver or a pickup, a rate of VAT for one country at least, a currency that the providers take, a payment provider with real keys, a mail server, and a schedule that ran in the last hour, because it sends [the mails](#the-mails-of-the-shop). When one of them goes missing, the shop closes by itself. Until then `/shop/cart`, `/shop/checkout` and the others are free for the pages of the site, and no product has a button. With test keys an administrator who is signed in can try it all, also without mails: such an order takes no stock and gets no number.
+
+| Address                                                | What is there                                                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `/shop/cart`                                           | The articles at the price of now. What cannot be bought any more says why, and stops the checkout                               |
+| `/shop/checkout`                                       | Country, address, provider and the whole order, above the button **Order with obligation to pay**. No account is needed         |
+| `/shop/orders/<48 letters>`                            | One order, for whoever has the address. It asks the provider when a payment is open, and there a visitor pays again or gives up |
+| `/shop/thanks`                                         | After a payment, only in the browser that ordered. It names no buyer, because tools can measure it                              |
+| `/shop/orders/<48 letters>/withdraw`, `/shop/withdraw` | [Withdraw from the contract](#withdrawal), with the address of the order or without                                             |
+| `/shop/find-order`                                     | Sends the addresses of their orders to who types the email                                                                      |
+| `/shop/account`                                        | The [account](#customers) of who wants one                                                                                      |
+
+The first two are there while the shop sells, and the others also after it stopped, as long as there are orders.
+
+The checkout first asks for the country, and shows the ways to deliver there and the total. The rest of the form follows. An order keeps a copy of the conditions, the withdrawal and the guarantee as the buyer accepted them.
+
+In another language they are under its tag, such as `/it/shop/cart`. All work without JavaScript, and no search engine lists them. The page of an order, the account and the withdrawal are not [measured](#measurementmodule-adapter-script): their address or their content belongs to one person. When a tool of the page before still runs, the page is loaded again without it. No page, log or tool gets an address with a secret as the one a visitor came from.
+
+**The amounts.** Each total is computed on the server, from the database. An order copies what it sold: title, code, options, price, VAT rate. It never changes with the product. When a price, the stock or the VAT changed since the visitor looked, nothing is ordered, and the page says so. The price holds the VAT, which is worked out once for each rate, on what is paid.
+
+A discount is shared among the articles, and the delivery among their rates, each in proportion. The cents that are left go one each to the largest remainders, so the parts always make the whole. **The amounts of an order are those of the checkout**, and nobody computes them again: a refund takes its part of them with `Refunded::of()`, and the refunds of a whole order give back exactly what was paid, for each rate too.
+
+**Narvi computes with the rates and the rules that you enter. This is not tax or legal advice: have them checked by whoever keeps your books.**
+
+**Delivery.** A zone is a group of countries, and each country is in one zone at most. A zone has ways to deliver, each with a name in every language, a price with VAT, the days it takes, and, when you want, an amount from which it is free: that of the articles after the discount. A **pickup** at the shop is free and in no zone. A shop in the European Union can send to all of it, and one elsewhere only to its own country. Nothing goes to the places that belong to a country of the Union and not to its VAT, such as Livigno, the Canary Islands or Åland: the checkout refuses their postcodes. The list is in `Vat::OUTSIDE`. The Faroe Islands and Greenland are countries of their own there, and are not offered.
+
+**VAT abroad.** Under **Selling** you choose what a buyer in another country of the Union pays:
+
+- **The VAT of the country where it goes**, which is the rule above 10,000 EUR a year of such sales, and the choice at the start. The page **VAT abroad** has a table: for each country and each rate of your products, the rate there. A person enters it. One button proposes the standard rates, those of [Your Europe](https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm) on 13 July 2026, and nothing counts until somebody saves. **An article whose rate is missing cannot be ordered to that country.** Narvi never takes the rate at home in its place.
+- **The VAT of the shop, everywhere**, for a shop below that amount which did not choose the One Stop Shop.
+
+The price is the same in every country, and only the part that is VAT changes. A pickup has the VAT of the shop. Narvi does not add up your sales, does not tell you when you reach the amount, and files nothing.
+
+**Discount codes.** A code gives a percentage or an amount off the articles, or free delivery. It can have a beginning, an end, an amount from which it counts, and a number of uses, in all and for each email. One code counts for an order. The code and its kind never change, and one that an order used is turned off, not deleted. An order that is given up or not paid in time gives its use back. Two visitors cannot take the last use. One order can go beyond the limit: that whose money comes after its time was over, because its price was promised. The limit for each email stops nobody who has two.
+
+**The stock.** What is in a cart is not kept for anybody. An order keeps its pieces for the 45 minutes in which it can be paid, and they leave the stock when it is paid. Two visitors cannot order the last piece. **What was paid and not sent is promised too**: when the pieces of an order were gone, those that you add to the stock are for it first, and they leave the stock when it is marked as sent. A `preorder` or a `backorder` can be ordered beyond the stock.
+
+| State                  | When                                                                                                                                                             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`              | Ordered, not paid                                                                                                                                                |
+| `paid`                 | **The provider said so to the server**, with the same amount and currency. The visitor who comes back proves nothing. It then gets its number: they have no gaps |
+| `shipped`              | A person marked it as sent, or as picked up, with the carrier and the link to follow it when they typed them                                                     |
+| `expired`, `cancelled` | Not paid in time, or given up: its articles stay in the cart. An administrator can also cancel a paid order that was not sent                                    |
+
+Every five minutes the scheduler asks the provider about what is open, so an order is right also when a message is lost. While a provider does not answer, an order waits for a day, and is asked for once an hour. Then it ends as not paid, and the provider is still asked for 14 days: money that comes late pays it. A visitor who gives up need not wait: the order ends 15 minutes after the page of the provider closed. **Giving up never takes money**, also when the visitor had agreed at PayPal. These need a person, and `problem` of the order says which: `amount` (another amount or currency came), `stock` (paid late, and pieces were gone), `twice` (two payments), `after_end` (paid after it was cancelled), `unreachable`, `refund` (one did not go through, or nobody knows) and `dispute` (the buyer asked their bank or PayPal for the money). **Nothing is refunded by itself.**
+
+#### The orders in the panel
+
+**Orders** lists what to send first. The search takes the number of an order or the whole email: names and addresses are encrypted, so nobody can search them. Every approved user sees the orders with their addresses, marks them as sent, takes that back and ends a problem. **Only an administrator gives money back, cancels, makes a new address for the page of an order, or downloads the file**, and types the password again for the first two. An AI agent [reads orders without the buyer and marks them as sent](#what-an-agent-can-do-with-orders), and no tool moves money.
+
+- **A refund** is for pieces of the order, for the delivery, or an amount for no article. The server computes what the pieces cost, and never gives back more than came in. The cost of the delivery that the form proposes is that of the cheapest way offered, which is what a withdrawal gives back. For a withdrawal from the whole order it is filled in. Pieces go back to the stock only when the person says so, and never more than the order took from it.
+- **Cancelling** gives back all that is left of a paid order that was not sent, and puts its pieces back in the stock. When the provider refuses, the order stays cancelled and has the problem `refund`: a person tries again.
+- **A payment that is no part of the order**, such as a second one, goes back as a whole from its own row.
+- **Without an answer of the provider** a refund is neither done nor failed. For 20 hours the scheduler looks for it at the provider, and when it is not there asks again with the same key, by which the provider makes only one. After that it only looks.
+- **A refund made on the site of the provider** comes in as a message and counts for the order. The stock does not change. One that a person made in cash or by a bank is written down with **I gave the money back elsewhere**. When the provider then tells of a refund of the same amount, the two are taken for one, and with another amount the order gets the problem `refund`. So do not write down an amount in cash that you also give back at the provider.
+- **The file for the books** has a line for each order, day and rate of VAT, and the refunds with a minus on their own day. It has no name. The rates and the VAT are those of the order: whoever keeps your books checks them.
+
+#### Customers
+
+**A guest needs no account.** The address of the order, with its 48 letters, is in every mail. Who lost it types the email at `/shop/find-order`, and gets a mail with the addresses of at most 20 orders. The answer is the same for an email that never bought, so nobody learns who did.
+
+**The account is a choice of the buyer**, and has no password. They type the email at `/shop/account`, and the mail has a link that opens the account once, for 30 minutes. Opening it only shows a button, because programs that check mails open every link. In the account they see their orders, keep an address for the checkout, download all that the shop has about them, sign out here or everywhere, and delete the account. Signing out also empties the cart of that browser and forgets its last order. Their orders then stay without it.
+
+**A customer is nobody in the panel.** Customers are in a table of their own, `shop_customers`, and are no `User`: `$request->user()`, `auth` and every permission do not know them. They never reach `/admin`, need no approval, and a closed registration of the panel stays closed. The other way round, somebody of the panel is no customer. In the code, `Customer::of($request)` says who is signed in to the shop.
+
+Each form that sends a mail to a typed address takes 20 tries an hour from one IP address, and 5 for one email.
+
+#### Withdrawal
+
+Since 19 June 2026 a shop on the web must have a function to withdraw from the contract (article 11a of [directive 2011/83/EU](https://eur-lex.europa.eu/eli/dir/2011/83/oj), in Italy 54-bis of the consumer code). Every paid order has the link **Withdraw from the contract here** on its page and in its confirmation. `/shop/withdraw` is for who does not have that address: **put a link to it in the footer**.
+
+The buyer says who they are and what they give back, and confirms on a second page. They get a receipt by mail with the day and the time, and you get a mail too. When neither the order nor the email is known, the receipt repeats nothing of what was typed but the number, so that nobody sends words to a stranger in the name of the shop. No reason is asked, and nothing is refused as too late: the shop does not know the day of the delivery, so a person judges. The link stays until 30 days after the days of withdrawal, counted from the day it was sent. An article without a right of withdrawal says so.
+
+**A withdrawal refunds nothing.** It is on the page of the order, where an administrator opens the refund with those pieces filled in, and under **Withdrawals**, also when no order has that number and that email. The money is due within 14 days.
+
+#### The mails of the shop
+
+| To the buyer                                                         | To the shop, at the address for orders under **Selling** or else that of the seller |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| The payment is on its way, for a means of payment that takes days    | An order to send                                                                    |
+| It failed, and the order can be paid again for a day                 | An order with a problem                                                             |
+| **The confirmation of the contract**, once it is paid                | A withdrawal                                                                        |
+| It was sent, or handed over. It was cancelled. A refund              |                                                                                     |
+| The receipt of a withdrawal, the link to sign in, their orders again |                                                                                     |
+
+- The confirmation has what the law asks for: who sells, the articles, the amounts with the VAT, the delivery, the withdrawal and the guarantee. The conditions are attached as a text file, as they were at the order. It is not an invoice, and says so.
+- They are in the language of the order, in English when the module has no words for it. Those for the shop are in the language of the site. What a buyer typed is shown as plain text.
+- Each is written in the database together with what it is about, and the [schedule](install.md#requirements) sends it, usually within a minute. **No order waits for a mail server or fails because of it.** One that fails goes again after 1, 5, 25, 125 and 625 minutes, and then stops. The page of the order says why and has a button to send it again, and the dashboard counts those that failed.
+- When the process stops between sending and writing it down, a mail goes twice.
+
+#### Events
+
+For the [tools that measure](#the-measurement-module), and only to those that the visitor agreed to: `product_view`, `cart_add` once the server put it in the cart, `checkout_start` once in a tab for each content of the cart, with the articles after the discount, and `purchase`. The server says `purchase` when the provider confirmed the payment, and the page of the thanks says it too, with the same number, so a tool counts one. A test order is no purchase. A refund sends nothing, so the numbers of the tools are those before refunds. No event has a name, an email or an address.
+
+#### What an agent can do with orders
+
+| Tool               | What it does                                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shop_list_orders` | Lists orders by state                                                                                                                                                                                   |
+| `shop_get_order`   | Reads one: articles, amounts, how it is sent, refunds, its story                                                                                                                                        |
+| `shop_get_selling` | Reads what is still missing before visitors can buy, the zones, the rates, the codes, and whether each payment service has real or test keys                                                            |
+| `shop_ship_order`  | Marks a paid order as sent. **The buyer gets a mail**, so it is only for an order that a person said has left. The carrier is a short name, and the tracking a code or an https address: no other words |
+
+**No tool gives the name, the email, the address, the telephone, the message or the secret address of a buyer.** None refunds, cancels, marks as paid, changes a rate, a price of the delivery, a discount code or a setting of selling, or writes to a buyer in its own words: a person does it in the panel. The skill [narvi-run-shop](../.ai/skills/narvi-run-shop/SKILL.md) tells an agent so.
+
+`shop_ship_order` works also on a site where [a person publishes](mcp.md#a-person-publishes): it changes no page.
+
+#### Before you sell
+
+Under **Selling** the panel counts what is missing. In this order:
+
+1. **Who sells**: the name, the address, the email, the telephone, the VAT number and the entry in the register of companies.
+2. **The texts that the law asks**, as pages of the site: conditions of sale, privacy, right of withdrawal with its form, legal guarantee. Narvi writes none of them. Have them checked by a lawyer. The privacy page names the payment services, and says how long you keep orders.
+3. **The VAT**: the rate of each product, and those of the countries to which you deliver. Ask whoever keeps your books about the One Stop Shop, and how you make receipts and invoices: Narvi makes none.
+4. **Where you deliver**, how, for how much and in how many days, and who pays to send something back.
+5. **The products that nobody can send back**: in each product, only where the law excepts them.
+6. **A mail server** (`MAIL_MAILER`) and the line of [cron](install.md#requirements), `APP_URL` with HTTPS.
+7. **The link to `/shop/withdraw`** in the footer.
+8. **A payment service with test keys**, with its webhook. Signed in as an administrator, buy something. Read the mails. Mark it as sent, give a part back, cancel another one, withdraw from a third. Do it with each service that you connect.
+9. **The real keys**, with their own webhook. Then buy the cheapest article yourself, look at the money at the provider, and give it back.
+10. **How long orders are kept**: 10 years at first. Ask whoever keeps your books.
+
+**This is no legal or tax advice, and the list may not be whole for your goods or your country.**
+
+#### Stripe and PayPal
+
+Both are under **Integrations**, and a site can use one or both. The visitor pays on the page of the provider. Narvi uses their plain HTTPS API, and no package.
+
+|              | Stripe                                                                                                                                    | PayPal                                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Where        | [dashboard.stripe.com](https://dashboard.stripe.com), a restricted key that writes Checkout Sessions and Refunds and reads PaymentIntents | An app at [developer.paypal.com](https://developer.paypal.com)                                              |
+| What to type | The key and the signing secret of the webhook                                                                                             | The environment, the client ID, the ID of the webhook and the client secret                                 |
+| To try it    | A key that begins with `sk_test_` or `rk_test_`                                                                                           | The environment `sandbox`                                                                                   |
+| What it gets | The email, the amount, the language and the address of the page of the order                                                              | The name and the address of the delivery, the amount, the language and the address of the page of the order |
+
+1. Copy the address under **Address for its messages** into the webhook of the provider, with the events that the panel lists. It needs HTTPS and the right `APP_URL`.
+2. Type the keys, save, and press **Send a test**. It charges nothing. It says whether the keys work and may read what the shop needs, whether they are test keys, and whether a signed message has come since the keys were typed. That a restricted key may also write shows only with the first payment and the first refund.
+3. Buy something with test keys while you are signed in as an administrator. Then connect the real ones: they have their own webhook and secret, and Stripe refuses a real key without a new one.
+
+- **An order is paid only by the answer of the provider to the server.** A message with a wrong or old signature is refused, and a right one only makes the server ask. So one that comes twice, late or never changes nothing: the scheduler asks too.
+- **Another amount, another currency or a test key never pays an order.** It gets the problem `amount`, and a person decides.
+- PayPal takes the money only when the server asks for it, after the visitor agreed. The server does that only while the pieces are there.
+- In Stripe turn off the means of payment that take days, such as a bank debit: an order waits for them with its pieces. When one fails, the buyer gets a mail and has a day to pay again.
+- When the keys cannot be read any more, as after a change of `APP_KEY`, the provider counts as not connected.
+- The keys are encrypted, and no page, tool or log shows them. Leave the webhook in place when you change a key, and disconnect a provider only when no payment and no refund is open.
+- The module cannot be turned off while somebody is paying, or while a refund waits for its answer.
+- **After you restore an older backup**, orders and refunds made since are missing here and exist at the provider. Compare with its list before you send or refund anything.
+
+#### The data of who orders
+
+| What                                                                          | How it is kept                             | Until                                                                                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| A cart: codes and quantities, no name                                         | A cookie `narvi_cart`, needed for the cart | 30 days after the last change, or the module is turned off                                                                  |
+| Email, telephone, message, addresses                                          | Encrypted with `APP_KEY`                   | With the order                                                                                                              |
+| Who used a discount code: a hash of the email                                 | `HMAC` with `APP_KEY`                      | With the name of the order                                                                                                  |
+| An order that was not paid, or a test                                         |                                            | 30 days                                                                                                                     |
+| An order that ended and for which money came all the same                     |                                            | As a paid one                                                                                                               |
+| A paid order                                                                  |                                            | The years under **Selling**, 10 at first. Then the name, the addresses, the email and the tracking go, and the amounts stay |
+| What the measurement needs, only of a visitor who agreed: IP address, cookies | Encrypted                                  | The order is paid or ends                                                                                                   |
+| The messages of the provider: id and kind, no content                         |                                            | 90 days                                                                                                                     |
+| A mail: its address and what is not in the order                              | Encrypted                                  | 30 days after it was written, or with its order                                                                             |
+| A withdrawal: name, email, articles                                           | Encrypted                                  | With its order, or 2 years when it belongs to none                                                                          |
+| An account: email and address                                                 | Encrypted                                  | The customer deletes it                                                                                                     |
+| The link to sign in: a hash of it, and the email                              | Encrypted                                  | 30 minutes, and deleted within a day                                                                                        |
+
+**Turning the module off** stops what deletes. So it deletes at once the carts, the links to sign in, the mails that went or failed, the orders that ended without money and the tests. Paid orders, withdrawals and accounts stay, and nothing of them is deleted while it is off: turn it on again, or delete them yourself, when their time is over.
+
+No card data passes through the site. None of this is in a log, an event or a tool. The cookies that the shop needs are `narvi_cart` and that of the session, which every form of the site uses: the statement on cookies names both, and they need no consent. When a visitor agreed to a tool, the browser also keeps in the tab which cart and which order it told it (`narvi_checkout_start`, `narvi_purchase`). Stripe and PayPal keep what they got by their own rules: name them on the privacy page. **A backup without `APP_KEY` cannot give the names and addresses back.** The owner decides how long orders are kept, says it on the privacy page, and answers who asks for their data.
+
+More is for the owner: the conditions of sale, the information on the withdrawal and the notice on the legal guarantee, which Narvi does not write, how many years orders are kept, which VAT is charged, and how invoices and receipts are made. No tool of an AI agent sets a rate of VAT, a price of the delivery or a discount code: a person does it in the panel.
+
+#### A payment provider
+
+A class that implements `Narvi\Shop\Payments\PaymentProvider`, added with `app(Providers::class)->add('acme', AcmeProvider::class)`. Its keys are those of the integration `shop/acme`. `HostedProvider` has what Stripe and PayPal share. Only `Payments::settle()` makes an order paid: call it when a message comes, in any order and as often as it comes. It asks the provider, and never believes the message. The route for the messages, `POST /shop/payments/acme/messages`, is there: `hear()` checks the signature and says which payment or refund a message is about. `modules/shop/tests/PretendProvider.php` is the one for the tests, and never runs on a site.
+
 ### In the code of the shop
 
 Pages, feeds and a cart ask the same methods, so they cannot say two different things:
 
-| Method                                               | What it gives                                                                                                                                     |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Product::public()`, `Product::publicIn($language)`  | The query of those that visitors can open                                                                                                         |
-| `Product::at($language, $slug)`                      | The public product at a path, also at an old one: when `pathIn($language)` differs, answer 301                                                    |
-| `$product->textsIn($language)`, `word()`, `pathIn()` | Its texts, an option or a detail in a language, and its path. `null` when it is not there in that language                                        |
-| `$product->sold()`                                   | The variants that visitors and channels get: those with a price                                                                                   |
-| `$variant->offer()`                                  | `currency`, `amount`, `earlier` (what a reduction is announced from, or `null`) and `until`. `null` without a price                               |
-| `$variant->availability()`                           | `in_stock`, `out_of_stock`, `preorder` or `backorder`, by the stock and the day                                                                   |
-| `$variant->titleIn()`, `pathIn()`, `detailsIn()`     | Of the variant in a language: the path has `?sku=` when the product has more than one                                                             |
-| `$variant->perUnit($amount)`                         | The price per kilogram, litre or other unit                                                                                                       |
-| `Money::decimal()`, `text()`, `shown()`              | An amount as `129.00`, as `129.00 EUR`, and as a visitor of a language reads it                                                                   |
-| `$product->pictureProblems()`                        | Why a channel may refuse a picture: `src`, `rule` (`format`, `dimensions` or `bytes`) and `message`                                               |
-| `Media::shareUrl()`                                  | The whole address of the copy of a picture for a channel                                                                                          |
-| `Shop::sells()`                                      | Whether a visitor can buy on the site. **It is false until there is a checkout**, and the feeds read it: nothing may tell a channel anything else |
+| Method                                               | What it gives                                                                                                                                                                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Product::public()`, `Product::publicIn($language)`  | The query of those that visitors can open                                                                                                                                                                                                                |
+| `Product::at($language, $slug)`                      | The public product at a path, also at an old one: when `pathIn($language)` differs, answer 301                                                                                                                                                           |
+| `$product->textsIn($language)`, `word()`, `pathIn()` | Its texts, an option or a detail in a language, and its path. `null` when it is not there in that language                                                                                                                                               |
+| `$product->sold()`                                   | The variants that visitors and channels get: those with a price                                                                                                                                                                                          |
+| `$variant->offer()`                                  | `currency`, `amount`, `earlier` (what a reduction is announced from, or `null`) and `until`. `null` without a price                                                                                                                                      |
+| `$variant->availability()`                           | `in_stock`, `out_of_stock`, `preorder` or `backorder`, by the stock and the day                                                                                                                                                                          |
+| `$variant->titleIn()`, `pathIn()`, `detailsIn()`     | Of the variant in a language: the path has `?sku=` when the product has more than one                                                                                                                                                                    |
+| `$variant->perUnit($amount)`                         | The price per kilogram, litre or other unit                                                                                                                                                                                                              |
+| `Money::decimal()`, `text()`, `shown()`              | An amount as `129.00`, as `129.00 EUR`, and as a visitor of a language reads it                                                                                                                                                                          |
+| `$product->pictureProblems()`                        | Why a channel may refuse a picture: `src`, `rule` (`format`, `dimensions` or `bytes`) and `message`                                                                                                                                                      |
+| `Media::shareUrl()`                                  | The whole address of the copy of a picture for a channel                                                                                                                                                                                                 |
+| `Shop::sells()`                                      | Whether a visitor can buy on the site. **It is false until all that [selling](#selling) needs is there**, and the feeds, the structured data and the notes of the channels read it: nothing may tell a channel anything else. `Shop::missing()` says why |
+| `Checkout::offer()`                                  | What a cart costs in a country, with a way and its code: the articles, the totals, the ways, and why something cannot go there. The page and the order both use it                                                                                       |
+| `Totals::of()`, `Totals::share()`                    | The amounts of an order from its articles, discount, way and rates, and an amount shared without losing a cent                                                                                                                                           |
+| `Refunded::of()`                                     | What a refund gives back of an order, by pieces, delivery or a free amount, with the VAT in it. It refuses more than what is left                                                                                                                        |
+| `Selling::current()`                                 | Who sells, the country, the VAT, the pages, the days of withdrawal and the years. `Selling::pages($language)` has those pages that are public                                                                                                            |
+| `Payments::settle()`                                 | The only way to a paid order: it asks the provider                                                                                                                                                                                                       |
+| `Refunds::make()`, `cancel()`, `giveBack()`          | The only ways to give money back                                                                                                                                                                                                                         |
+| `Order::send()`                                      | Marks a paid order as sent. The buyer gets a mail                                                                                                                                                                                                        |
+| `Customer::of($request)`                             | Who is signed in to the shop, which is nobody of the panel                                                                                                                                                                                               |
+| `Mail::add()`, `tellShop()`                          | Write a mail that the schedule sends. A new kind is a line in `Mail::KINDS`, its content in `Letter` and its words in `lang/`                                                                                                                            |
+| `OrderChanged`                                       | The event of an order that was paid, sent, refunded or ended, inside the transaction. Listen to it to write, and do the slow work after the commit                                                                                                       |
 
 `Product::write()`, `removeAt()`, `restoreAt()`, `Category::saveAt()` and `Price::change()` are the only ways to write: they check the revision and keep the history of the prices. `ChannelChoice::decide()` and `accept()` are those for the channels.
 
@@ -994,7 +1197,7 @@ Pages, feeds and a cart ask the same methods, so they cannot say two different t
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
 - In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a list of the articles in the panel, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
-- In the measurement module: Google Tag Manager, which runs code that nobody reviewed, a PostHog on your own server, the script of Plausible before the one with a name for each site (`script.js`), and the click codes of the ads in the address that Google Analytics gets. The events of a shop are ready in the browser and on the server, and nothing sends them yet.
+- In the measurement module: Google Tag Manager, which runs code that nobody reviewed, a PostHog on your own server, the script of Plausible before the one with a name for each site (`script.js`), and the click codes of the ads in the address that Google Analytics gets.
 - In the measurement module: a proof of the choice of each visitor on the server, a history of the words and of the statements, and words in languages other than English and Italian.
 - In the results of the measurement module: charts, visits or people, where visitors came from, a choice of the days, the numbers of Google Ads, Meta, OpenAI and TikTok, a button that reads them at once, and more than the 100000 busiest rows of a day in Google Analytics, 50000 in PostHog and 10000 in Plausible and Umami.
 - In the events from the server: those to Google and to the statistics tools, refunds, and the data of a customer, such as a hashed email address.
@@ -1004,5 +1207,5 @@ Pages, feeds and a cart ask the same methods, so they cannot say two different t
 - Who connected an integration and when each setting changed: only the present state is kept.
 - A redirect to an address of a module: a redirect leads only to a page.
 - In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
-- In the shop module: everything that buying needs, which is a cart, a checkout, orders, payments, shipping, VAT by country, refunds and discount codes. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
+- In the shop module, of what buying needs: other payment providers, a mail when a cart is left, one about stock that came back, a text of the mails that you can change, a delivery slip, a reply to a buyer from the panel, a password for customers, a change of the address of an order by its buyer, a guess of the day of delivery, means of payment inside the page of the shop, invoices, an answer to a dispute, which is given on the site of the provider, and a change of an order after it was paid. Delivery outside the European Union, a price of the delivery by weight or by region, a tracking of parcels, sales to a business without VAT, a sum of the sales abroad and a file of them for the One Stop Shop, another rate abroad for two products that have the same one at home, the rates of the Azores, of Madeira and of Jungholz and Mittelberg, a discount on some products only or by itself, and two codes in one order. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
 - The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.

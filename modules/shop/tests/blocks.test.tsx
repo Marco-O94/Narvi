@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import fixtures from '../blocks/shop/product/fixtures.json';
 import Product from '../blocks/shop/product';
+import { FormResultContext } from '@/lib/block-form';
 
 const { measure } = vi.hoisted(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -12,7 +14,20 @@ const { measure } = vi.hoisted(() => {
     return { measure: vi.fn() };
 });
 
-vi.mock('@/lib/measure', () => ({ measure }));
+vi.mock('@/lib/measure', () => ({ measure, measureForm: vi.fn() }));
+vi.mock('@inertiajs/react', () => ({
+    Form: ({
+        children,
+        action,
+    }: {
+        children: (state: object) => ReactNode;
+        action: string;
+    }) => (
+        <form action={action}>
+            {children({ errors: {}, processing: false, wasSuccessful: false })}
+        </form>
+    ),
+}));
 
 type Props = Parameters<typeof Product>[0];
 const [whole, card] = fixtures.map(
@@ -70,5 +85,67 @@ test('the chosen variant is said, and the others are links', async () => {
     // Heard without the line through it.
     expect(document.querySelector('s')?.parentElement?.textContent).toBe(
         '€99.00 Before: €129.00',
+    );
+});
+
+test('a product goes into the cart, also without JavaScript', async () => {
+    const answered = (result: {
+        sent?: string;
+        errors: Record<string, string>;
+    }) =>
+        act(async () => {
+            root.unmount();
+            root = createRoot(document.body.firstElementChild!);
+            root.render(
+                <FormResultContext value={result}>
+                    <Product {...whole} />
+                </FormResultContext>,
+            );
+        });
+
+    await answered({ errors: {} });
+    const form = document.querySelector('form')!;
+    expect(form.getAttribute('action')).toMatch(/^\/shop\/cart\/add#/);
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+        sku: 'COAT-M',
+        language: 'en',
+        quantity: '1',
+    });
+    expect(document.querySelector('[role=status]')!.textContent).toBe('');
+
+    await answered({ sent: '/shop/cart/add', errors: {} });
+    expect(
+        document.querySelector('[role=status] a')!.getAttribute('href'),
+    ).toBe('/shop/cart');
+
+    await answered({ errors: { form: 'Only 3 left.' } });
+    const input = document.querySelector('[name=quantity]')!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(
+        document.getElementById(input.getAttribute('aria-describedby')!)!
+            .textContent,
+    ).toBe('Only 3 left.');
+
+    // Nobody can buy: nothing to send.
+    await act(async () =>
+        root.render(
+            <Product {...whole} data={{ ...whole.data, buy: undefined }} />,
+        ),
+    );
+    expect(document.querySelector('form :is(input, button)')).toBeNull();
+    expect(document.querySelector('[role=alert]')).toBeNull();
+
+    // The last piece went to somebody else while this one was asking for it.
+    await act(async () => root.unmount());
+    root = createRoot(document.body.firstElementChild!);
+    await act(async () =>
+        root.render(
+            <FormResultContext value={{ errors: { form: 'Sold out.' } }}>
+                <Product {...whole} data={{ ...whole.data, buy: undefined }} />
+            </FormResultContext>,
+        ),
+    );
+    expect(document.querySelector('[role=alert]')!.textContent).toBe(
+        'Sold out.',
     );
 });

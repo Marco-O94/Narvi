@@ -46,8 +46,9 @@ final readonly class PublicPage
      * @param  array<string, mixed>  $props  for the component
      * @param  string|null  $lead  the address of the image that the component shows first. For blocks it is found
      * @param  list<array<string, mixed>>  $structuredData  nodes of schema.org about this page, each with its "@type"
+     * @param  bool  $measured  false for a page whose address or content belongs to one visitor, such as that of an order: no tool is loaded there
      */
-    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = []): Response
+    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = [], bool $measured = true): Response
     {
         // The browser draws no layout of the panel and loads the blocks only for these.
         if ($component !== null && preg_match('~^modules/[^/]+/site/~', $component) !== 1) {
@@ -71,7 +72,7 @@ final readonly class PublicPage
         $url = Site::url($page->path).($number > 1 ? "?page=$number" : '');
         $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1)) : $lead;
         // What is under /admin is a preview, and nobody visits it.
-        $measurement = $request->is('admin/*') ? null : $this->measurement->forPage();
+        $measurement = $request->is('admin/*') || ! $measured ? null : $this->measurement->forPage();
 
         $own = [
             'title' => $title,

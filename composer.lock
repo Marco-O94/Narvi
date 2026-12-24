@@ -3019,7 +3019,7 @@
                 }
             },
             "license": [
-                "MIT"
+                "FSL-1.1-MIT"
             ],
             "description": "Articles for Narvi: who wrote a page, when it was published and updated, who reviewed it, its sources and its categories.",
             "transport-options": {
@@ -3061,7 +3061,7 @@
                 }
             },
             "license": [
-                "MIT"
+                "FSL-1.1-MIT"
             ],
             "description": "A contact form for Narvi, with its messages in the admin panel.",
             "transport-options": {
@@ -3108,7 +3108,7 @@
                 }
             },
             "license": [
-                "MIT"
+                "FSL-1.1-MIT"
             ],
             "description": "Measurement for Narvi: the tools for statistics and advertising, the consent of the visitors, and the results.",
             "transport-options": {
@@ -3154,7 +3154,7 @@
                 }
             },
             "license": [
-                "MIT"
+                "FSL-1.1-MIT"
             ],
             "description": "Search engine checks for Narvi: missing addresses, the facts of the business, pages to check again, an audit of the site, Google Search Console and IndexNow.",
             "transport-options": {
@@ -3163,7 +3163,7 @@
         },
         {
             "name": "narvi/shop",
-            "version": "0.1.2",
+            "version": "0.1.3",
             "dist": {
                 "type": "path",
                 "url": "modules/shop"
@@ -3178,7 +3178,7 @@
                         "shop": {
                             "provider": "Narvi\\Shop\\ShopServiceProvider",
                             "title": "Shop",
-                            "description": "Your products described once and shown on the site, with their variants, stock and prices, and listed for Google, Meta, ChatGPT and TikTok. Visitors cannot buy on the site yet.",
+                            "description": "Your products described once and shown on the site, with their variants, stock and prices, and listed for Google, Meta, ChatGPT and TikTok. Visitors buy with Stripe or PayPal once you have set who sells, the delivery, the VAT and the legal pages.",
                             "adds": [
                                 "The products, with their variants, pictures, stock and the data that sales channels ask for, in each language of the site",
                                 "The prices, with their history, reductions with dates, and the lowest price of the last 30 days",
@@ -3187,7 +3187,11 @@
                                 "The categories of the products",
                                 "A file of the products for each sales channel, made every hour, with what each channel gets",
                                 "A check of what a channel would refuse, before it says so itself",
-                                "Tools with which an AI agent reads and describes the products, changes prices up to a limit that you choose, checks the sales channels, and asks for changes there"
+                                "Tools with which an AI agent reads and describes the products, changes prices up to a limit that you choose, checks the sales channels, and asks for changes there",
+                                "A cart and a checkout, with delivery by country, pickup, VAT by country and discount codes",
+                                "Payments on the pages of Stripe and PayPal, and orders with refunds, in the panel",
+                                "The mails to who bought and to the shop, an account without a password for who wants one, and the withdrawal from the contract",
+                                "Tools with which an AI agent reads the orders without the buyer, and marks one as sent"
                             ],
                             "on": false
                         }
@@ -3200,9 +3204,9 @@
                 }
             },
             "license": [
-                "MIT"
+                "FSL-1.1-MIT"
             ],
-            "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, and a file of them for each sales channel.",
+            "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, a file of them for each sales channel, and a cart, a checkout, payments with Stripe and PayPal, and orders.",
             "transport-options": {
                 "relative": true
             }

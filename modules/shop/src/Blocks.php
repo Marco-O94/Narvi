@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
+use Narvi\Shop\Checkout\Cart;
 use stdClass;
 
 /**
@@ -128,6 +129,18 @@ final class Blocks
     }
 
     /**
+     * All the words of a part of lang/<language>/site.php, for a page that sends them to the browser.
+     *
+     * @return array<string, mixed>
+     */
+    public static function words(string $part, string $language): array
+    {
+        $short = strtolower(explode('-', $language)[0]);
+
+        return (array) Lang::get("shop::site.$part", [], Lang::hasForLocale("shop::site.$part", $short) ? $short : 'en');
+    }
+
+    /**
      * What a list says of a product. It announces no reduction, because that needs the earlier price beside it.
      *
      * @param  Collection<int, Media>  $library  with the images of the product, from Product::library()
@@ -193,8 +206,29 @@ final class Blocks
             'factsTitle' => self::word('facts', $language),
             'facts' => self::facts($variant, $language),
             'category' => $category === null ? null : ['title' => self::word('category', $language), 'name' => $category->nameIn($language), 'href' => $category->pathIn($language)],
+            'buy' => self::buy($variant, $language),
             'event' => ['sku' => $variant->sku, 'value' => $offer['amount'], 'currency' => $offer['currency']],
         ]);
+    }
+
+    /**
+     * What the visitor needs to put it in the cart, or null when it cannot be bought now.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function buy(Variant $variant, string $language): ?array
+    {
+        if ($variant->offer() === null || $variant->availability() === 'out_of_stock' || ! Shop::opensFor(request())) {
+            return null;
+        }
+
+        return [
+            'sku' => $variant->sku,
+            'language' => $language,
+            'max' => $variant->owes() ? Cart::PIECES : min(Cart::PIECES, $variant->stock),
+            'cart' => Shop::path($language, 'cart'),
+            'words' => self::words('buy', $language),
+        ];
     }
 
     /**
@@ -254,11 +288,13 @@ final class Blocks
 
     private static function availability(Variant $variant, string $language): string
     {
-        return self::word($variant->availability(), $language, ['day' => $variant->available_on === null ? '' : self::day(Date::parse($variant->available_on), $language)]);
+        return self::word($variant->availability(), $language, ['day' => $variant->available_on === null ? '' : self::day($variant->available_on, $language)]);
     }
 
-    private static function day(CarbonInterface $day, string $language): string
+    public static function day(CarbonInterface|string $day, string $language): string
     {
+        $day = Date::parse($day);
+
         // Empty in a language that Carbon does not have.
         return $day->settings(['locale' => $language])->isoFormat('LL') ?: $day->toDateString();
     }

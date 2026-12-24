@@ -84,22 +84,24 @@ class ChannelController extends Controller
 
     public function choose(Request $request, string $channel): RedirectResponse
     {
-        self::feed($channel);
+        $feed = self::feed($channel);
         /** @var list<array{category?: string, product?: int, choice: 'in'|'out'|'category', reason: string, policy?: string|null}> $rows */
         $rows = validator(['choices' => [$request->only(['category', 'product', 'choice', 'reason', 'policy'])]], ChannelChoice::rules(), [
             'choices.*.reason.required' => __('Write why: the history keeps it.'),
             'choices.*.policy.url' => __('Write a whole address that begins with https://.'),
         ])->validate()['choices'];
         ChannelChoice::decide($channel, $rows, self::user($request)->id);
+        $feed->leaveOut();
 
-        return self::done(__('Saved. The next file follows it.'));
+        return self::done(__('Saved. What you take out leaves the file at once, and what you put in comes with the next one.'));
     }
 
     public function accept(Request $request, ChannelChoice $choice): RedirectResponse
     {
         $choice->accept(self::user($request)->id);
+        self::feed($choice->channel)->leaveOut();
 
-        return self::done(__('Confirmed. The next file follows it.'));
+        return self::done(__('Confirmed. What is taken out leaves the file at once, and what is put in comes with the next one.'));
     }
 
     public function refuse(ChannelChoice $choice): RedirectResponse

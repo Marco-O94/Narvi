@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { BlockForm } from '@/lib/block-form';
 import { BlockImage } from '@/lib/block-image';
 import { measure } from '@/lib/measure';
 import { safeUrl } from '@/lib/safe-url';
@@ -14,6 +17,14 @@ type Variant = {
     price: string;
     availability: string;
     codes: string;
+};
+
+type Buy = {
+    sku: string;
+    language: string;
+    max: number;
+    cart: string;
+    words: { add: string; quantity: string; added: string; see: string };
 };
 
 type Data = {
@@ -34,6 +45,7 @@ type Data = {
     variants?: Variant[];
     factsTitle?: string;
     facts?: { name: string; text: string }[];
+    buy?: Buy;
     event?: { sku: string; value: number; currency: string };
 };
 
@@ -106,6 +118,7 @@ function Whole({ data }: { data: Data }) {
         variants = [],
         factsTitle,
         facts = [],
+        buy,
         event,
     } = data;
     const Title = `h${level}` as const;
@@ -206,6 +219,23 @@ function Whole({ data }: { data: Data }) {
                     </nav>
                 ))}
 
+                {buy && <AddToCart key={buy.sku} {...buy} />}
+                {!buy && (
+                    // The last piece went to somebody else, and the form that asked for it is gone. An empty one knows what the server said.
+                    <BlockForm action="/shop/cart/add">
+                        {({ errors }) =>
+                            errors.form && (
+                                <p
+                                    role="alert"
+                                    className="mt-8 text-sm text-danger"
+                                >
+                                    {errors.form}
+                                </p>
+                            )
+                        }
+                    </BlockForm>
+                )}
+
                 {description && (
                     <p className="mt-8 text-base/7 whitespace-pre-line">
                         {description}
@@ -264,5 +294,77 @@ function Whole({ data }: { data: Data }) {
                 )}
             </div>
         </article>
+    );
+}
+
+function AddToCart({ sku, language, max, cart, words }: Buy) {
+    const id = useId();
+
+    return (
+        <BlockForm action="/shop/cart/add" className="mt-8">
+            {({ processing, sent, errors }) => {
+                const error = errors.form ?? errors.quantity ?? errors.sku;
+
+                return (
+                    <>
+                        <input type="hidden" name="sku" value={sku} />
+                        <input type="hidden" name="language" value={language} />
+                        <div className="flex flex-wrap items-end gap-3">
+                            <div className="grid gap-2">
+                                <label
+                                    htmlFor={id}
+                                    className="text-sm/6 font-medium"
+                                >
+                                    {words.quantity}
+                                </label>
+                                <Input
+                                    id={id}
+                                    name="quantity"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={1}
+                                    max={max}
+                                    defaultValue={1}
+                                    required
+                                    aria-invalid={Boolean(error)}
+                                    aria-describedby={
+                                        error ? `${id}-error` : undefined
+                                    }
+                                    className="h-11 w-24 text-base md:h-11 md:text-base"
+                                />
+                            </div>
+                            <Button
+                                disabled={processing}
+                                className="h-11 px-6 text-base font-semibold"
+                            >
+                                {words.add}
+                            </Button>
+                        </div>
+                        {error && (
+                            <p
+                                id={`${id}-error`}
+                                role="alert"
+                                className="mt-2 text-sm text-danger"
+                            >
+                                {error}
+                            </p>
+                        )}
+                        <p role="status" className="mt-3 text-base/7">
+                            {sent && (
+                                <>
+                                    {words.added}{' '}
+                                    <a
+                                        href={safeUrl(cart)}
+                                        className="font-medium underline underline-offset-4"
+                                    >
+                                        {words.see}
+                                    </a>
+                                </>
+                            )}
+                        </p>
+                    </>
+                );
+            }}
+        </BlockForm>
     );
 }

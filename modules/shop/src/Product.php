@@ -47,6 +47,7 @@ use Illuminate\Validation\ValidationException;
  * @property string|null $manufacturer
  * @property string|null $responsible_person
  * @property string|null $warnings
+ * @property bool $withdrawal whether a buyer can send it back within the days of the law. False for goods that the law excepts, such as made to measure
  * @property Carbon|null $published_at null means draft
  * @property int $revision goes up by one with each change of the product, its variants, its translations or its prices
  * @property Carbon|null $updated_at
@@ -56,7 +57,7 @@ use Illuminate\Validation\ValidationException;
  * @property-read Collection<int, Translation> $translations
  */
 #[Table('shop_products')]
-#[Fillable(['code', 'slug', 'title', 'description', 'title_by_ai', 'description_by_ai', 'brand', 'condition', 'category_id', 'options', 'details', 'pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings', 'published_at'])]
+#[Fillable(['code', 'slug', 'title', 'description', 'title_by_ai', 'description_by_ai', 'brand', 'condition', 'category_id', 'options', 'details', 'pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings', 'withdrawal', 'published_at'])]
 class Product extends Model
 {
     use SoftDeletes;
@@ -78,14 +79,14 @@ class Product extends Model
     public const int VARIANTS = 200;
 
     /** What write() takes and stores as it is. */
-    private const array FIELDS = ['title', 'description', 'brand', 'condition', 'options', 'pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings'];
+    private const array FIELDS = ['title', 'description', 'brand', 'condition', 'options', 'pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings', 'withdrawal'];
 
     private const array TRANSLATED = ['slug', 'title', 'description', 'warnings', 'words'];
 
     /** @var array<string, mixed> */
     protected $attributes = [
         'code' => null, 'slug' => null, 'title' => null, 'description' => null, 'title_by_ai' => false, 'description_by_ai' => false, 'brand' => null, 'condition' => 'new',
-        'category_id' => null, 'options' => '[]', 'details' => '[]', 'pictures' => '[]', 'vat_rate' => null, 'manufacturer' => null, 'responsible_person' => null, 'warnings' => null,
+        'category_id' => null, 'options' => '[]', 'details' => '[]', 'pictures' => '[]', 'vat_rate' => null, 'manufacturer' => null, 'responsible_person' => null, 'warnings' => null, 'withdrawal' => true,
         'published_at' => null, 'revision' => 1,
     ];
 
@@ -97,7 +98,7 @@ class Product extends Model
      */
     protected function casts(): array
     {
-        return ['title_by_ai' => 'boolean', 'description_by_ai' => 'boolean', 'options' => 'array', 'details' => 'array', 'pictures' => 'array', 'published_at' => 'datetime'];
+        return ['title_by_ai' => 'boolean', 'description_by_ai' => 'boolean', 'options' => 'array', 'details' => 'array', 'pictures' => 'array', 'withdrawal' => 'boolean', 'published_at' => 'datetime'];
     }
 
     /**
@@ -254,6 +255,7 @@ class Product extends Model
             'manufacturer' => [...$text, 'max:1000'],
             'responsible_person' => [...$text, 'max:1000'],
             'warnings' => [...$text, 'max:5000'],
+            'withdrawal' => ['boolean:strict'],
             'translations' => ['array:'.implode(',', Category::otherLanguages())],
             'translations.*' => ['nullable', 'array:'.implode(',', self::TRANSLATED)],
             'translations.*.slug' => $slug,
@@ -286,16 +288,19 @@ class Product extends Model
     }
 
     /**
-     * What a person can also say in the panel: which texts an AI wrote. An agent says it for all of them, with "written_by".
+     * What the panel can also say: which texts an AI wrote, and what a stock was when the page was opened. An agent says the first for all of them,
+     * with "written_by".
      *
      * @return array<string, list<mixed>>
      */
-    public static function rulesOfAuthorship(): array
+    public static function rulesOfPanel(): array
     {
         $names = ['title_by_ai', 'description_by_ai'];
 
         return [
             ...array_fill_keys($names, ['boolean']),
+            'variants.*' => ['array:'.implode(',', [...Variant::FIELDS, 'stock_was'])],
+            'variants.*.stock_was' => ['integer:strict'],
             'translations.*' => ['nullable', 'array:'.implode(',', [...self::TRANSLATED, ...$names])],
             ...array_fill_keys(array_map(fn (string $name): string => "translations.*.$name", $names), ['boolean']),
         ];
@@ -341,7 +346,8 @@ class Product extends Model
     /**
      * Store the product with its variants and its translations. What is left out stays.
      *
-     * "variants" is the whole list: one that is not in it is taken away, and comes back with its history when its code is sent again. "translations" holds
+     * "variants" is the whole list: one that is not in it is taken away, and comes back with its history when its code is sent again. Leave out the "stock" that
+     * nobody changed, because an order may have lowered it. With "stock_was" the save is refused when the stock is no longer that. "translations" holds
      * texts by language, and null takes a language away. "status" is "draft" or "published", and a public product is saved only when it could be published, but
      * for the price of a new variant: visitors see the others until it has one.
      *
@@ -464,7 +470,9 @@ class Product extends Model
 
         foreach ($this->variants as $index => $variant) {
             if ($variant->price === null) {
-                $errors["variants.$index.price"] = __('The variant :sku has no price. An administrator sets it under Prices.', ['sku' => $variant->sku]);
+                $errors["variants.$index.price"] = $variant->waiting === null
+                    ? __('The variant :sku has no price. An administrator sets it under Prices.', ['sku' => $variant->sku])
+                    : __('The price that an AI agent asked for :sku waits. An administrator confirms it under Prices.', ['sku' => $variant->sku]);
             }
         }
 
@@ -558,7 +566,7 @@ class Product extends Model
             'category' => $this->category?->slug,
             'options' => $this->options,
             'details' => (object) $this->details,
-            ...$this->only(['pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings']),
+            ...$this->only(['pictures', 'vat_rate', 'manufacturer', 'responsible_person', 'warnings', 'withdrawal']),
             'translations' => (object) $this->translations->mapWithKeys(fn (Translation $texts): array => [$texts->language => $texts->shown()])->all(),
             'variants' => $this->variants->map(fn (Variant $variant): array => $variant->shown())->all(),
             'picture_problems' => $this->pictureProblems(),
@@ -638,6 +646,14 @@ class Product extends Model
             $errors["variants.$index.sku"] = $other === null || ($other->product_id === $this->id && $other->sku === $sku)
                 ? null
                 : __('The code :sku was already used, and a code is never used again. Choose another one.', ['sku' => $other->sku]);
+        }
+
+        foreach ($rows as $index => $row) {
+            $stock = $used->get(strtolower($row['sku']))->stock ?? null;
+
+            if (isset($row['stock'], $row['stock_was']) && ! in_array($stock, [null, $row['stock_was'], $row['stock']], true)) {
+                $errors["variants.$index.stock"] = __('The stock went from :before to :now while you were writing. Look at it and save again.', ['before' => $row['stock_was'], 'now' => $stock]);
+            }
         }
 
         self::refuse($errors);

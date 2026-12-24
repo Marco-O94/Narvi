@@ -36,6 +36,7 @@ use LogicException;
  * @property int|null $sale_price
  * @property Carbon|null $sale_from
  * @property Carbon|null $sale_until the first moment without the reduction
+ * @property array{price: int, sale_price: int|null, sale_from: string|null, sale_until: string|null}|null $confirmed the last price that a person set or confirmed. Only Price::change() writes it
  * @property-read Product $product
  */
 #[Table('shop_variants')]
@@ -78,7 +79,7 @@ class Variant extends Model
      */
     protected function casts(): array
     {
-        return ['options' => 'array', 'sale_from' => 'datetime', 'sale_until' => 'datetime'];
+        return ['options' => 'array', 'confirmed' => 'array', 'sale_from' => 'datetime', 'sale_until' => 'datetime'];
     }
 
     /**
@@ -167,9 +168,17 @@ class Variant extends Model
     {
         return match (true) {
             $this->stock > 0 => 'in_stock',
-            in_array($this->when_sold_out, ['preorder', 'backorder'], true) && $this->available_on > now()->toDateString() => $this->when_sold_out,
+            in_array($this->when_sold_out, ['preorder', 'backorder'], true) && $this->owes() => $this->when_sold_out,
             default => 'out_of_stock',
         };
+    }
+
+    /**
+     * Whether more can be ordered than there is, to be sent on a day that is still to come.
+     */
+    public function owes(): bool
+    {
+        return $this->when_sold_out !== 'stop' && $this->available_on > now()->toDateString();
     }
 
     /**

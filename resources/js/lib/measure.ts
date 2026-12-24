@@ -36,7 +36,7 @@ export type MeasurementScript = (
 export type MeasurementTool = {
     /** Translates an event and gives it to the tool. The page may close at once: send with "keepalive" or a beacon. */
     send: (event: MeasuredEvent, page: MeasuredPage) => void;
-    /** The visitor withdrew: send nothing more, not even while the page closes. It is loaded again right after. */
+    /** The visitor withdrew, or the next page is measured by nothing: send nothing more, not even while the page closes. It is loaded again right after. */
     stop?: () => void;
 };
 
@@ -105,12 +105,38 @@ let viewed: Events['product_view'] | undefined;
 let isShown: Promise<unknown> = Promise.resolve();
 let isListening = false;
 
-/** Say that something happened, to every tool that the visitor agreed to. With none it does nothing. */
+/**
+ * What the server says that a form did, in its flash "measured": an event in place of "form_sent", or null when it counts as
+ * nothing.
+ */
+export function measureForm(
+    action: string,
+    flash: Record<string, unknown> | undefined,
+) {
+    if (flash?.measured !== undefined) {
+        const event = flash.measured as MeasuredEvent | null;
+
+        if (event) {
+            measure(event.name, event.fields, event.id);
+        }
+
+        return;
+    }
+
+    // The server says it too, with the same one.
+    measure(
+        'form_sent',
+        { form: action },
+        flash?.sent_id as string | undefined,
+    );
+}
+
+/** Say that something happened, to every tool that the visitor agreed to. With none it does nothing, and answers false. */
 export function measure<N extends keyof Events>(
     name: N,
     fields: Events[N],
     id?: string,
-) {
+): boolean {
     if (current.tools.length > 0) {
         if (name === 'product_view') {
             viewed = fields as Events['product_view'];
@@ -118,6 +144,8 @@ export function measure<N extends keyof Events>(
 
         deliver(name, fields, current.tools, id);
     }
+
+    return current.tools.some(isAllowed);
 }
 
 function deliver(
@@ -259,6 +287,14 @@ export function measurePage(
     if (current.tools.length === 0) {
         measuredPath = undefined;
 
+        if (started.size > 0) {
+            // A tool of the page before still runs, and this one may show what no tool shall see, such as an order. It is opened again without them.
+            end([...started.values()]);
+            void (shown ?? Promise.resolve()).then(() =>
+                window.location.reload(),
+            );
+        }
+
         return;
     }
 
@@ -287,11 +323,7 @@ export function measurePage(
 
         // The browser sent this form by itself, before the scripts were there.
         if (typeof flash?.sent === 'string') {
-            measure(
-                'form_sent',
-                { form: flash.sent },
-                flash.sent_id as string | undefined,
-            );
+            measureForm(flash.sent, flash);
         }
     }
 }
@@ -452,26 +484,7 @@ export function choose(purposes: Purpose[]) {
     forget(refused);
 
     if (running.length > 0) {
-        for (const tool of running) {
-            void tool
-                .then((connected) => connected?.stop?.())
-                .catch(console.error);
-        }
-
-        // Many tools send what they still have, or how long the visit was, when the page closes.
-        for (const closing of [
-            'blur',
-            'visibilitychange',
-            'pagehide',
-            'beforeunload',
-            'unload',
-        ]) {
-            window.addEventListener(
-                closing,
-                (event) => event.stopImmediatePropagation(),
-                true,
-            );
-        }
+        end(running);
 
         // Only a new page is sure to be without the script. After the lines above, which run before any timer.
         setTimeout(() => {
@@ -490,6 +503,28 @@ export function choose(purposes: Purpose[]) {
         if (viewed) {
             deliver('product_view', viewed, agreed);
         }
+    }
+}
+
+/** Stop tools that run. The page must be loaded again right after: only a new one is sure to be without their scripts. */
+function end(running: Promise<MeasurementTool | null>[]) {
+    for (const tool of running) {
+        void tool.then((connected) => connected?.stop?.()).catch(console.error);
+    }
+
+    // Many tools send what they still have, or how long the visit was, when the page closes.
+    for (const closing of [
+        'blur',
+        'visibilitychange',
+        'pagehide',
+        'beforeunload',
+        'unload',
+    ]) {
+        window.addEventListener(
+            closing,
+            (event) => event.stopImmediatePropagation(),
+            true,
+        );
     }
 }
 

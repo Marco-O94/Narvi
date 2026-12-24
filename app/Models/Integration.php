@@ -16,7 +16,7 @@ use stdClass;
  * @property string $name "<module>/<name>", as Modules::integration() got them
  * @property stdClass|null $settings valid against the schema of the adapter when they were saved
  * @property array<string, string>|null $secrets reading it throws when APP_KEY is not the one that encrypted it
- * @property Carbon|null $connected_at null while it is not connected
+ * @property Carbon|null $connected_at since when with these secrets, null while it is not connected
  * @property Carbon|null $worked_at
  * @property Carbon|null $failed_at
  * @property string|null $error the last one, in plain words

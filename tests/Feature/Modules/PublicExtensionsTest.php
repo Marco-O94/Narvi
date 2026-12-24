@@ -309,6 +309,10 @@ class PublicExtensionsTest extends TestCase
             ->where('measurement', ['consent' => null, 'tools' => [['name' => 'demo/counter', 'title' => 'Counter', 'purpose' => 'statistics', 'settings' => ['property' => 'A-1'], 'version' => Measurement::fingerprint((object) ['property' => 'A-1']), 'leaves' => ['_demo_']]]]));
         $this->get('/nowhere')->assertNotFound()->assertInertia(fn (Assert $page) => $page->missing('measurement'));
 
+        // A module says that a page belongs to one visitor.
+        Route::middleware('web')->get('/demo', fn (Request $request) => app(PublicPage::class)->show($request, new Page(['path' => '/demo', 'title' => 'Demo']), measured: false));
+        $this->get('/demo')->assertOk()->assertInertia(fn (Assert $page) => $page->missing('measurement'));
+
         // Wrong settings, such as a secret that the schema does not have, do not reach a visitor.
         Counter::$settings = ['property' => 'A-1', 'secret' => 'x'];
         $this->get('/about')->assertOk()->assertInertia(fn (Assert $page) => $page->missing('measurement'));

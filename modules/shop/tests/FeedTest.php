@@ -5,6 +5,7 @@ namespace Narvi\Shop\Tests;
 use App\Models\Integration;
 use App\Models\Media;
 use App\Models\User;
+use App\ModuleSwitch;
 use App\Site;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Date;
@@ -172,6 +173,53 @@ class FeedTest extends ShopTestCase
         Feed::makeAll();
         $this->assertStringStartsWith('id,title,description,', (string) Storage::disk('local')->get('shop/feeds/meta.csv'));
         $this->assertNull(Integration::connected('shop/meta')->error);
+    }
+
+    #[DataProvider('channels')]
+    public function test_goods_that_are_taken_out_leave_the_file_at_once(string $channel): void
+    {
+        self::catalogue();
+        $coat = Product::query()->where('code', 'COAT')->sole();
+        self::connect($channel);
+        self::choose($channel, 'coats');
+        $coat->write(['description' => "Warm, \"soft\"\nand long."], $coat->refresh()->revision, false);
+        Feed::makeAll();
+        $whole = self::rows($channel);
+        $codes = $coat->refresh()->variants->pluck('sku')->all();
+        $others = array_values(array_filter($whole, fn (array $row): bool => ! in_array(reset($row), $codes, true)));
+        $this->assertGreaterThan(count($others), count($whole) - count($others));
+
+        // More than half of the file: a mistake would wait, and this is what an administrator chose.
+        $this->signIn();
+        $this->post("/admin/shop/channels/$channel/choices", ['product' => $coat->id, 'choice' => 'out', 'reason' => 'Not allowed there.'])->assertSessionHasNoErrors();
+        $feed = Feed::of($channel);
+        $this->assertSame([$others, count($others), null], [self::rows($channel), $feed->rows, $feed->held_rows]);
+        Feed::makeAll();
+        $this->assertSame([$others, null], [self::rows($channel), $feed->refresh()->held_rows]);
+
+        // What is put in comes with the next file.
+        $this->post("/admin/shop/channels/$channel/choices", ['product' => $coat->id, 'choice' => 'category', 'reason' => 'Allowed.'])->assertSessionHasNoErrors();
+        $this->assertSame($others, self::rows($channel));
+        Feed::makeAll();
+        $this->assertSame($whole, self::rows($channel));
+    }
+
+    public function test_once_the_shop_was_off_no_old_file_is_served(): void
+    {
+        self::catalogue();
+        self::connect('google');
+        self::choose('google', 'coats');
+        Feed::makeAll();
+        $path = substr(Feed::of('google')->url(), strlen('https://example.com'));
+        $this->get($path)->assertOk();
+
+        // The routes stay in this process, as they are again once the shop is turned on.
+        app(ModuleSwitch::class)->turn('shop', false);
+        $this->get($path)->assertNotFound();
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        // The address stays, and the next run makes a new file, however large.
+        Feed::makeAll();
+        $this->get($path)->assertOk();
     }
 
     public function test_a_file_that_cannot_be_made_leaves_the_last_one(): void

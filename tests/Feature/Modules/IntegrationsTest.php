@@ -18,9 +18,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
+use Narvi\Core\Modules\ChecksSecrets;
 use Narvi\Core\Modules\IntegrationAdapter;
 use Narvi\Core\Modules\IntegrationGroup;
 use Narvi\Core\Modules\Modules;
+use Narvi\Core\Modules\ReceivesMessages;
 use Tests\fixtures\modules\demo\src\DemoStatistics;
 use Tests\TestCase;
 
@@ -130,6 +132,22 @@ class IntegrationsTest extends TestCase
         $this->putJson('/admin/integrations/demo/nothing', [])->assertNotFound();
 
         $this->assertSame(0, Integration::query()->count());
+    }
+
+    public function test_a_service_that_sends_messages_and_knows_its_keys_by_their_look(): void
+    {
+        $this->modules->integration('demo', 'messenger', DemoMessenger::class);
+        $url = '/admin/integrations/demo/messenger';
+        // Before it is connected, because the service may want the address first.
+        $this->get('/admin/integrations')->assertInertia(fn (Assert $page) => $page
+            ->where('integrations', fn ($all): bool => collect($all)->pluck('messages', 'name')->all() === ['demo/statistics' => null, 'demo/messenger' => ['address' => 'https://example.com/messages', 'hint' => 'Add it there.']]));
+
+        $this->putJson($url, ['settings' => (object) [], 'secrets' => ['key' => 'public-1']])->assertInvalid(['secrets.key' => 'It starts with secret-.'])->assertDontSee('public-1');
+        $this->assertNull(Integration::connected('demo/messenger'));
+        $this->putJson($url, ['settings' => (object) [], 'secrets' => ['key' => 'secret-1']])->assertRedirect();
+        // Left empty, there is nothing to look at.
+        $this->putJson($url, ['settings' => (object) [], 'secrets' => ['key' => '']])->assertRedirect();
+        $this->assertSame('secret-1', Integration::connected('demo/messenger')->secrets['key']);
     }
 
     public function test_the_order_recommends_none_and_an_unreadable_secret_is_typed_again(): void
@@ -294,5 +312,28 @@ class AnotherStatistics extends DemoStatistics
     public function title(): string
     {
         return 'Another';
+    }
+}
+
+class DemoMessenger extends DemoSearch implements ChecksSecrets, ReceivesMessages
+{
+    public function secrets(): array
+    {
+        return ['key' => ['label' => 'Key']];
+    }
+
+    public function secretErrors(array $secrets, array $saved): array
+    {
+        return isset($secrets['key']) && ! str_starts_with($secrets['key'], 'secret-') ? ['key' => 'It starts with secret-.'] : [];
+    }
+
+    public function messagesAt(): string
+    {
+        return 'https://example.com/messages';
+    }
+
+    public function messagesHint(): string
+    {
+        return 'Add it there.';
     }
 }

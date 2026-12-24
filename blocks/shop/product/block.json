@@ -295,6 +295,57 @@
                         }
                     },
                     "description": "What is measured when the whole product is shown, with the price in the smallest unit of the currency."
+                },
+                "buy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "sku",
+                        "language",
+                        "max",
+                        "cart",
+                        "words"
+                    ],
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "language": {
+                            "type": "string"
+                        },
+                        "max": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "cart": {
+                            "type": "string"
+                        },
+                        "words": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "add",
+                                "quantity",
+                                "added",
+                                "see"
+                            ],
+                            "properties": {
+                                "add": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "string"
+                                },
+                                "added": {
+                                    "type": "string"
+                                },
+                                "see": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "description": "What puts it in the cart. Not there while nobody can buy it."
                 }
             }
         }

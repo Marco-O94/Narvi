@@ -8,6 +8,7 @@ import { ObjectFields } from '@/components/blocks/field';
 import { humanise, initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { CopyField } from '@/components/copy-field';
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
@@ -44,6 +45,8 @@ export type Integration = {
         for: string | null;
     }[];
     testable: boolean;
+    /** Where the service sends its messages, and how to tell it. */
+    messages: { address: string; hint: string } | null;
     connected_at: string | null;
     worked_at: string | null;
     failed_at: string | null;
@@ -317,7 +320,7 @@ function IntegrationForm({
     integration: Integration;
     onSaved: () => void;
 }) {
-    const { schema, secrets, visitor_data } = integration;
+    const { schema, secrets, messages, visitor_data } = integration;
     const [settings, setSettings] = useState(
         integration.proposal ??
             integration.settings ??
@@ -342,6 +345,17 @@ function IntegrationForm({
                             The settings below are those that an AI agent
                             proposes. Check them before you save.
                         </p>
+                    )}
+                    {messages && (
+                        <div className="space-y-2">
+                            <CopyField
+                                label="Address for its messages"
+                                value={messages.address}
+                            />
+                            <p className="text-sm/6 text-muted-foreground">
+                                {messages.hint}
+                            </p>
+                        </div>
                     )}
                     <ObjectFields
                         schema={schema}

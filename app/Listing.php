@@ -28,12 +28,12 @@ final class Listing
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
-     * @param  list<string|Expression>  $columns
+     * @param  list<string|Expression>  $columns  none when the query is already the search
      * @return Builder<TModel>
      */
     public static function search(Builder $query, string $text, array $columns): Builder
     {
-        return $text === '' ? $query : $query->whereAny($columns, 'ilike', '%'.addcslashes($text, '\\%_').'%');
+        return $text === '' || $columns === [] ? $query : $query->whereAny($columns, 'ilike', '%'.addcslashes($text, '\\%_').'%');
     }
 
     /**

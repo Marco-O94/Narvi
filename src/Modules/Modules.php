@@ -88,6 +88,9 @@ final class Modules
     /** @var array<string, Closure(): void> by module */
     public private(set) array $turningOff = [];
 
+    /** @var array<string, Closure(): (string|null)> by module */
+    public private(set) array $staysOn = [];
+
     /**
      * Say which modules there are. All are off until load().
      *
@@ -367,6 +370,17 @@ final class Modules
     }
 
     /**
+     * Refuse to be turned off for a while, such as when somebody waits for an answer that only the module can give.
+     *
+     * @param  Closure(): (string|null)  $reason  why not now, for whoever tries, or null
+     */
+    public function staysOn(string $module, Closure $reason): void
+    {
+        $this->refuseUnless(! isset($this->staysOn[$this->name($module)]), $module, 'when it stays on');
+        $this->staysOn[$module] = $reason;
+    }
+
+    /**
      * The Composer packages that say they are a module, by the name they declare.
      *
      * @return array<string, list<array{package: string, version: string}>> more than one when two claim the same name
@@ -393,7 +407,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->measurement, ...$this->integrations, ...$this->turningOff]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

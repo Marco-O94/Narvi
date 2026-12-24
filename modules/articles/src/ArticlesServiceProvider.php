@@ -29,6 +29,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->structuredData('articles', StructuredData::nodes(...));
         $modules->head('articles', StructuredData::head(...));
         $modules->sitemap('articles', PublicController::addresses(...));
+        $modules->sharedRoutes('articles', 'articles.site.', PublicController::answers(...));
         $modules->starterPage('articles', '/articles', 'Articles', __DIR__.'/../resources/starter/articles.json');
         $modules->pages('articles', __DIR__.'/../resources/js/pages');
         $modules->navigation('articles', 'Authors', 'articles.authors.index');

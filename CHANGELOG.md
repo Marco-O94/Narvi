@@ -7,6 +7,32 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- With the module Shop, a cart, a checkout and orders, which open to visitors once all that selling needs is there.
+- With that module, an administrator sets where the shop delivers, how and for how much, a pickup, and the VAT that a buyer in another country of the European Union pays. Narvi computes with the rates that you enter, and gives no tax advice.
+- With that module, discount codes: a percentage, an amount or free delivery, with dates and a number of uses.
+- With that module, the page Selling says who sells and by which rules, and what is missing before visitors can buy: also the pages with the conditions, the privacy and the withdrawal, which you write.
+- With that module, an order keeps its pieces while the visitor pays, so two visitors cannot order the last one.
+- With that module, Stripe and PayPal to connect under Integrations. A visitor pays on their page, and an order is paid only when the provider says so to the site. With test keys an administrator can try it all.
+- With that module, a page Orders: what to send, what needs a person, and a file for whoever keeps the books. An administrator cancels an order or gives back all or a part of the money, after typing the password.
+- With that module, a buyer gets a mail when an order is confirmed, sent, cancelled or refunded, and the shop gets one for each order and each problem. The conditions come with the confirmation. The site needs a mail server and the line of cron: without them the shop does not open.
+- With that module, a buyer needs no account. Who lost the address of an order gets it again by mail, and who wants an account signs in with a link in a mail, without a password. Customers are never users of the panel.
+- With that module, a buyer withdraws from the contract on the site, as European law asks since 19 June 2026, and gets a receipt. The page Withdrawals of the panel shows it, and a person gives the money back.
+- With that module, an AI agent reads the orders without the name or the address of the buyer, says what is missing before visitors can buy, and marks an order as sent. It cannot refund, cancel or change a rate.
+- With that module and Measurement, the tools that a visitor agreed to hear of a checkout that begins and, on the page that thanks for it, of the purchase.
+- With that module, search engines read on the page of a product how it is delivered and whether it can come back, once visitors can buy.
+- With that module, a product says whether a buyer can send it back.
+- With that module, pieces that were paid and not sent yet are kept for who paid, and are not sold again when you add to the stock.
+- With that module, giving up an order never takes money, and a payment service that does not answer holds nobody for more than a day.
+- With that module, a buyer whose payment failed gets a mail and has a day to pay again.
+- With that module, the settings under Selling and VAT abroad are not saved over a change that somebody else made in the meantime.
+- A page that no tool may measure, such as that of an order, is loaded again without the tools of the page before. No address with a secret in it goes to a tool or to the list of the missing addresses.
+- A service under Integrations counts as connected anew when you type its key again.
+- Under Integrations, a service that sends messages to the site says to which address, before you connect it.
+- A module can refuse for a moment to be turned off in the Marketplace, and says why, such as while a visitor is paying.
+- With that module, an AI agent cannot get past the limit of the prices with many small changes, and its first price of a variant waits for an administrator also in a draft.
+- With that module, a stock that an order changed while you were writing is not overwritten.
+- With that module, what an administrator takes out of a sales channel leaves its file at once, and turning the module off deletes the files.
+- With the module Articles, a page or a redirect can have an address under /articles/category/ while no category is there.
 - With the module Shop, a variant can be added to a public product: visitors see it once it has a price. The settings of the shop have its time zone, which decides the last day of a reduction.
 - With that module, an AI agent that publishes a product or moves it to another category changes no sales channel until an administrator confirms it.
 - A page or a redirect can have an address under that of a module, such as /products/size-guide, while the module has nothing there.
@@ -72,7 +98,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - With that module, two blocks show products on any page, a list or a chosen one, always with the price and the stock of that moment. The measurement tools are told which products visitors look at.
 - With that module, the panel says which pictures a sales channel would refuse, and lets a person say which texts an AI wrote.
 - The media library says how an image was made, such as with AI. It reads it from the file, a person can change it, and the copy for shared links and sales channels carries it.
-- A module that starts off, Shop. It keeps products with their variants, codes, stock, VAT rate, pictures, categories and texts in each language of the site. Nothing can be bought on the site yet.
+- A module that starts off, Shop. It keeps products with their variants, codes, stock, VAT rate, pictures, categories and texts in each language of the site.
 - With that module, every price that visitors could see is kept. A sale price is shown as a reduction only from the lowest price of the 30 days before it, which Narvi works out, and one that is no reduction is refused.
 - With that module, an AI agent can read and describe products, and change prices with a token of an administrator. A change of more than 20% waits until an administrator confirms it, and the limit can be changed.
 

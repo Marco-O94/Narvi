@@ -183,6 +183,13 @@ class ServerEventsTest extends TestCase
             $visit = app(Measurement::class)->visit(HttpRequest::create('/', cookies: [Measurement::CHOICE => (string) json_encode($this->choice(['meta']))]));
             $this->assertSame($tools, $visit['tools'] ?? null);
         }
+
+        // The address of an order opens it: a tool never hears it.
+        foreach (['/contact' => '/contact', '/shop/orders/'.str_repeat('aB3x', 12) => '/'] as $path => $told) {
+            request()->headers->set('referer', "https://oak.example$path");
+            $visit = app(Measurement::class)->visit(HttpRequest::create('/', cookies: [Measurement::CHOICE => (string) json_encode($this->choice(['meta']))]));
+            $this->assertSame("https://oak.example$told", $visit['address'] ?? null);
+        }
     }
 
     public function test_a_module_that_is_off_keeps_no_data_of_visitors(): void

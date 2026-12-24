@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Events\EventConfirmed;
+use App\Models\Redirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -150,7 +151,7 @@ final readonly class Measurement
 
             $starts = array_merge([], ...array_column($tools, 'leaves'));
             $path = url()->previousPath();
-            $isMeasured = (new SchemaValidator)->check((object) ['path' => $path], self::events()->page_view->fields, 'page') === [];
+            $isMeasured = ! Redirect::mayHoldSecret($path) && (new SchemaValidator)->check((object) ['path' => $path], self::events()->page_view->fields, 'page') === [];
 
             return [
                 'tools' => array_column($tools, 'name'),

@@ -11,6 +11,7 @@ enum IntegrationGroup: string
     case SearchEngines = 'search_engines';
     case Advertising = 'advertising';
     case ProductFeeds = 'product_feeds';
+    case Payments = 'payments';
 
     public function title(): string
     {
@@ -19,6 +20,7 @@ enum IntegrationGroup: string
             self::SearchEngines => 'Search engines',
             self::Advertising => 'Advertising',
             self::ProductFeeds => 'Product feeds',
+            self::Payments => 'Payments',
         };
     }
 }

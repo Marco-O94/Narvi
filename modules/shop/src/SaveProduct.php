@@ -54,6 +54,7 @@ class SaveProduct extends NarviTool
             'manufacturer' => $text(1000, 'Name, postal address and email or website of the manufacturer, which the European rules on product safety ask for.'),
             'responsible_person' => $text(1000, 'The same for who answers for it in the European Union, when the manufacturer is elsewhere.'),
             'warnings' => $text(5000, 'The safety warnings, word for word as they are on the product.'),
+            'withdrawal' => $schema->boolean()->description('Whether a buyer can send it back within 14 days, true for a new product. false only when the user says so: the law lists the few goods without this right, such as made to measure ones.'),
             'translations' => $schema->object()->description('The texts in the other languages of the site, by language: {"en": {"title", "description", "slug", "warnings", "words"}}. What you leave out stays, and null for a language takes it away. "words" gives the names and the values of the options and of the details in that language, such as {"Taglia": "Size"}, and is replaced as a whole. Translate only what the product says.'),
             'variants' => $schema->array()->max(200)->description('The variants to add or change, by sku. Those you leave out stay as they are.')->items($schema->object([
                 'sku' => $schema->string()->required()->max(50)->description('The code that the shop gave it. It identifies the variant for good: it never changes, and is never used for another one. Ask the user for it.'),
@@ -61,7 +62,7 @@ class SaveProduct extends NarviTool
                 'gtin' => $text(14, 'The number under the barcode, EAN or UPC, as the manufacturer gives it.'),
                 'mpn' => $text(70, 'The part number of the manufacturer.'),
                 'picture' => $schema->string()->nullable()->description('The src of a picture of this variant, when it looks different.'),
-                'stock' => $schema->integer()->min(0)->max(1_000_000)->description('How many there are, as the user said. 0 for a new variant without it.'),
+                'stock' => $schema->integer()->min(0)->max(1_000_000)->description('How many there are, as the user said. Left out, it stays, and is 0 for a new variant. Orders lower it: never send a number that you read before.'),
                 'when_sold_out' => $schema->string()->enum(Variant::WHEN_SOLD_OUT)->description('What happens at a stock of 0: "stop", or orders for "available_on" as a "preorder" or a "backorder".'),
                 'available_on' => $schema->string()->nullable()->format('date')->description('The day on which a preorder or a backorder is sent, such as "2027-03-01".'),
                 'measure' => $schema->integer()->nullable()->min(1)->description('How much is in it, in "measure_unit": 750 with "ml". The price per unit is worked out from it.'),
@@ -109,7 +110,8 @@ class SaveProduct extends NarviTool
         $removed = $request->get('remove_variants') ?? [];
 
         if ($id !== null && (isset($values['variants']) || $removed !== [])) {
-            $stored = $product->variants->keyBy('sku')->map(fn (Variant $variant): array => $variant->only(Variant::FIELDS))->all();
+            // Without the stock, which an order may lower before it is written.
+            $stored = $product->variants->keyBy('sku')->map(fn (Variant $variant): array => $variant->only(array_diff(Variant::FIELDS, ['stock'])))->all();
 
             if (($unknown = array_diff($removed, array_map(strval(...), array_keys($stored)))) !== []) {
                 return $this->refuse([new Violation('arguments', '/remove_variants', 'exists', 'The product has no variant with these codes.', array_values($unknown))]);

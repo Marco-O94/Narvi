@@ -21,6 +21,8 @@ abstract class Channel implements IntegrationAdapter
 
     public const string CONTENT_TYPE = 'text/csv; charset=UTF-8';
 
+    public const string SEPARATOR = ',';
+
     /** The kinds of picture that it takes. */
     public const array PICTURES = ['image/jpeg', 'image/png'];
 
@@ -96,7 +98,7 @@ abstract class Channel implements IntegrationAdapter
      */
     public function line(array $row): string
     {
-        return implode(',', array_map(fn (string $value): string => preg_match('/[",\s]/u', $value) === 1 ? self::quoted($value) : $value, $row))."\n";
+        return implode(static::SEPARATOR, array_map(fn (string $value): string => preg_match('/[",\s]/u', $value) === 1 ? self::quoted($value) : $value, $row))."\n";
     }
 
     protected static function quoted(string $value): string

@@ -27,6 +27,8 @@ No queue worker is needed. Run `php artisan schedule:run` every minute from cron
 Write the path that `command -v php` prints: cron looks for programs in few directories, and with this line nobody sees that it did not find PHP. Run the line once by hand,
 from `cd` to `schedule:run`, to see what it says.
 
+The [shop](modules.md#before-you-sell) sends its mails with it, and closes when it did not run for an hour. A shop also needs a mail server, HTTPS, the right `APP_URL`, and the address of its messages, `/shop/payments/<provider>/messages`, in the webhook of each payment provider.
+
 Once a day it removes for good the pages that have been in the [trash](pages.md#the-trash) for 30 days, and from the lists the access tokens that
 expired. It also looks for [updates](updates.md) and installs them. Without it the site works, but the trash is never emptied and the button for updates is off. Expired tokens are refused in any case.
 
@@ -211,7 +213,7 @@ The variables of `.env` that matter. Leave the others as they are in `.env.examp
 | `DB_CONNECTION`                                                   | `pgsql`                                                                                                                                                                                                    |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The PostgreSQL database                                                                                                                                                                                    |
 | `SESSION_SECURE_COOKIE`                                           | `true` when the site uses HTTPS                                                                                                                                                                            |
-| `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password                                                                                                   |
+| `MAIL_MAILER` and the other `MAIL_*`                              | A mail server. The default writes emails to the log, so nobody can verify an address or reset a password, and the [shop](modules.md#before-you-sell) does not sell                                         |
 | `TRUSTED_PROXIES`                                                 | The proxies in front of the site: see [Behind a proxy](#behind-a-proxy). Empty by default: nobody is trusted                                                                                               |
 | `INERTIA_SSR_ENABLED`                                             | `true` for [server-side rendering](#server-side-rendering). Off by default                                                                                                                                 |
 | `NARVI_UPDATES`, `NARVI_PG_DUMP`                                  | Optional: see [the settings of updates](updates.md#settings)                                                                                                                                               |

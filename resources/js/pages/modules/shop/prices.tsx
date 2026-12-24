@@ -79,7 +79,7 @@ export const local = (moment: string | null): string => {
 };
 
 /** What the field holds, or the stored moment when nobody touched it: the field has no seconds. */
-const moment = (value: string, stored: string | null): string | null =>
+export const moment = (value: string, stored: string | null): string | null =>
     value === local(stored)
         ? stored
         : value === ''

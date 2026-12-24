@@ -40,6 +40,12 @@ class MissingAddressTest extends TestCase
         ]], array_map(fn (object $row): array => (array) $row, DB::table('seo_missing_addresses')->get()->all()));
     }
 
+    public function test_a_page_with_a_secret_in_its_address_is_never_written_down(): void
+    {
+        $this->get('/gone', ['Referer' => 'http://localhost/shop/orders/'.str_repeat('aB3x', 12)])->assertNotFound();
+        $this->assertDatabaseHas('seo_missing_addresses', ['path' => '/gone', 'referrer' => null]);
+    }
+
     public function test_probes_and_what_is_not_a_missing_page_are_left_out(): void
     {
         Page::factory()->create(['path' => '/about']);

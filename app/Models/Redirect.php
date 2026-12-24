@@ -60,6 +60,15 @@ class Redirect extends Model
     }
 
     /**
+     * Whether a path has a long word of letters and digits, which can be a secret, such as the one of an order or of a file: nobody may write such a path
+     * down or send it on.
+     */
+    public static function mayHoldSecret(string $path): bool
+    {
+        return preg_match('/(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{32}/', $path) === 1;
+    }
+
+    /**
      * Those that people see. The one of a page in the trash is not shown, and comes back with the page.
      *
      * @return Builder<self>

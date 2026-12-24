@@ -348,6 +348,30 @@ test('a form is counted when the server accepts it', async () => {
             id: 'x-1',
         },
     ]);
+
+    // The server names what the form did, or says that it counts as nothing.
+    sent.events = [];
+    const added = {
+        name: 'cart_add',
+        fields: { sku: 'HAT', quantity: 2, value: 2500, currency: 'EUR' },
+        id: 'x-2',
+    };
+    form.onSuccess({ flash: { sent: '/shop/cart/add', measured: added } });
+    form.onSuccess({ flash: { sent: '/shop/cart/add', measured: null } });
+    await settle();
+    expect(sent.events).toEqual([added]);
+});
+
+test('a form without JavaScript counts as what the server names', async () => {
+    const fields = { sku: 'HAT', quantity: 2, value: 2500, currency: 'EUR' };
+    measuring.measurePage(
+        page('/products/hat', [adapter('counter')], {
+            sent: '/shop/cart/add',
+            measured: { name: 'cart_add', fields },
+        }),
+    );
+    await settle();
+    expect(sent.events.slice(1)).toEqual([{ name: 'cart_add', fields }]);
 });
 
 test('each event of the list passes with its example, and only its fields are wanted', async () => {
@@ -564,6 +588,27 @@ test('who withdraws stops the tool, deletes what it left and gets a new page', a
     expect(sent.events).toHaveLength(1);
     expect(sent.stopped).toBe(1);
     expect(document.cookie).not.toContain('_demo_id');
+    expect(reload).toHaveBeenCalledOnce();
+});
+
+test('a page that is measured by nothing is opened again when a tool of the page before runs', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', {
+        href: window.location.href,
+        host: window.location.host,
+        hostname: 'localhost',
+        protocol: 'http:',
+        reload,
+    });
+    measuring.measurePage(page('/', both));
+    measuring.choose(['statistics']);
+    await settle();
+    measuring.measurePage(page('/shop/orders/x', []));
+    await settle();
+    vi.unstubAllGlobals();
+
+    expect(sent.events).toHaveLength(1);
+    expect(sent.stopped).toBe(1);
     expect(reload).toHaveBeenCalledOnce();
 });
 

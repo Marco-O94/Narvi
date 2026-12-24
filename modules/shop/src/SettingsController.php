@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Shop\Checkout\Discount;
+use Narvi\Shop\Checkout\Way;
 
 class SettingsController extends Controller
 {
@@ -37,8 +39,11 @@ class SettingsController extends Controller
         return redirect()->route('shop.settings.edit');
     }
 
+    /**
+     * Also of the delivery and the discount codes.
+     */
     private static function hasPrices(): bool
     {
-        return Variant::withTrashed()->whereNotNull('price')->exists();
+        return Variant::withTrashed()->whereNotNull('price')->exists() || Way::query()->exists() || Discount::query()->exists();
     }
 }

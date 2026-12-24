@@ -667,7 +667,7 @@ import { BlockForm } from '@/lib/block-form';
 - `narvi:verify` still refuses `fetch` and every other network call, and also a plain `<form>`, `formAction`, and `BlockForm` used
   other than as a tag.
 - In the previews of the admin panel a form sends nothing.
-- A form that the server accepted is [measured](modules.md#measurementmodule-adapter-script) as `form_sent`: the block does nothing for it.
+- A form that the server accepted is [measured](modules.md#measurementmodule-adapter-script) as `form_sent`: the block does nothing for it. A route can name another event, or none: see [`measured`](modules.md#events-from-the-server).
 
 ## Measuring
 
@@ -696,12 +696,12 @@ import { measure } from '@/lib/measure';
 | `file_download`  | `file`, its path                        | The site, for a link to a file, by its extension or its `download` attribute                                |
 | `form_sent`      | `form`, the `action`                    | `BlockForm`                                                                                                 |
 | `product_view`   | `sku`, `value`, `currency`              | A block                                                                                                     |
-| `cart_add`       | `sku`, `quantity`, `value`, `currency`  | A block                                                                                                     |
-| `checkout_start` | `items`, `value`, `currency`            | A block                                                                                                     |
-| `purchase`       | `order`, `items`, `value`, `currency`   | A block                                                                                                     |
+| `cart_add`       | `sku`, `quantity`, `value`, `currency`  | `BlockForm`, when the route says so                                                                         |
+| `checkout_start` | `items`, `value`, `currency`            | The checkout of the shop                                                                                    |
+| `purchase`       | `order`, `items`, `value`, `currency`   | The server, or a block                                                                                      |
 
 - `schemas/events.json` is the list, for TypeScript and for PHP: each event with its fields as a JSON Schema and an example. `value` is a whole number in the smallest unit of the currency, such as cents. Each of the `items` has `sku`, `quantity` and `value`.
-- `shop/product` of the [shop module](modules.md#the-shop-module) sends `product_view` when it shows a whole product, once for each variant that a visitor opens. Nothing sends the last three yet: they need a checkout.
+- `shop/product` of the [shop module](modules.md#the-shop-module) sends `product_view` when it shows a whole product, once for each variant that a visitor opens, and `cart_add` when the server put the product in the cart. Its checkout sends `checkout_start`. The server sends `purchase` once an order is paid, and the page of the thanks says it with the same number.
 - The list is closed. A field that is not in it is dropped, and an event with a wrong value or another name is not sent: in development the console says which one, never the value. A file whose name has a space, a plus or an at sign counts as a wrong value. A click with the middle button is not counted. **Never pass a name, an email address, a telephone number or the text of a message**, also not inside a code or a path.
 - For a form and an order the server can [say it too](modules.md#an-event-that-the-server-confirms), and a tool counts both as one.
 - It does nothing until a module [connects a tool](modules.md#measurementmodule-adapter-script) and the visitor [agrees](modules.md#the-measurement-module), and in the panel.

@@ -39,6 +39,8 @@ use Throwable;
 #[Fillable(['channel', 'secret', 'rows', 'held_rows', 'made_at', 'read_at'])]
 class Feed extends Model
 {
+    private const string DIRECTORY = 'shop/feeds';
+
     /** The products that are read together. */
     private const int CHUNK = 100;
 
@@ -140,6 +142,7 @@ class Feed extends Model
         }
 
         $before = $this->isOf($connection) ? $this->rows : null;
+        $choice = $this->lastChoice();
         self::disk()->makeDirectory(dirname($this->path()));
         $draft = self::disk()->path($this->path().'.'.Str::random(8));
 
@@ -159,12 +162,99 @@ class Feed extends Model
                 $this->update(['rows' => $rows, 'held_rows' => null, 'made_at' => now()]);
                 // It was about an earlier try.
                 $connection->update(['worked_at' => now(), 'failed_at' => null, 'error' => null]);
+
+                // Somebody chose while this file was being made from what held before.
+                if ($choice !== $this->lastChoice()) {
+                    $this->leaveOut();
+                }
             }
         } finally {
             if (is_file($draft)) {
                 unlink($draft);
             }
         }
+    }
+
+    /**
+     * Take what is no longer chosen for the channel out of the file that is there, and leave the rest as it is. Somebody who takes goods out may
+     * do it because the channel forbids them, so they do not wait for the next file, or for an administrator to accept that it is smaller.
+     */
+    public function leaveOut(): void
+    {
+        $connection = $this->connection();
+        $path = $this->file();
+
+        if ($connection === null || $path === null) {
+            return;
+        }
+
+        $kept = array_flip(Variant::withTrashed()->whereIn('product_id', $this->chosen(Product::withTrashed())->select('id'))->pluck('sku')->all());
+        $draft = $path.'.'.Str::random(8);
+        $from = fopen($path, 'r') ?: throw new RuntimeException('The file of the products cannot be read.');
+        $to = fopen($draft, 'x') ?: throw new RuntimeException('The file of the products cannot be written.');
+        $rows = -1;
+
+        try {
+            while (true) {
+                $start = (int) ftell($from);
+                $cells = fgetcsv($from, separator: $this->map()::SEPARATOR, escape: '');
+
+                if ($cells === false) {
+                    break;
+                }
+
+                // The first line has the names, and the first cell of the others is the sku in every channel.
+                if ($rows === -1 || isset($kept[$cells[0]])) {
+                    $rows++;
+                    $length = (int) ftell($from) - $start;
+                    fseek($from, $start);
+
+                    if (stream_copy_to_stream($from, $to, $length) !== $length) {
+                        throw new RuntimeException('The file of the products cannot be written to its end.');
+                    }
+                }
+            }
+
+            if ($rows !== $this->rows) {
+                rename($draft, $path) ?: throw new RuntimeException('The file of the products could not be put in its place.');
+
+                if ($this->held_rows !== null) {
+                    // It was compared with more than there is now: the next one says again whether it is too small.
+                    $connection->update(['failed_at' => null, 'error' => null]);
+                }
+
+                $this->update(['rows' => $rows, 'held_rows' => null]);
+            }
+        } finally {
+            fclose($from);
+            fclose($to);
+
+            if (is_file($draft)) {
+                unlink($draft);
+            }
+        }
+    }
+
+    /**
+     * While the module is off no file is made, so the last one says prices that are over: once it is on again a channel waits for a new one.
+     */
+    public static function forgetAll(): void
+    {
+        self::query()->update(['rows' => null, 'held_rows' => null, 'made_at' => null]);
+        self::disk()->deleteDirectory(self::DIRECTORY);
+    }
+
+    /**
+     * @param  Builder<Product>  $products
+     * @return Builder<Product> those that were chosen for the channel, by themselves or with their category
+     */
+    private function chosen(Builder $products): Builder
+    {
+        ['category' => $categories, 'product' => $own] = ChannelChoice::current($this->channel);
+        $in = fn (array $choices): array => array_keys($choices, 'in', true);
+
+        return $products->where(fn (Builder $query) => $query->whereIn('id', $in($own))
+            ->orWhere(fn (Builder $query) => $query->whereIn('category_id', $in($categories))->whereNotIn('id', array_keys($own))));
     }
 
     /**
@@ -177,12 +267,7 @@ class Feed extends Model
      */
     public function products(): Generator
     {
-        ['category' => $categories, 'product' => $products] = ChannelChoice::current($this->channel);
-        $in = fn (array $choices): array => array_keys($choices, 'in', true);
-        $chosen = Product::public()
-            ->where(fn (Builder $query) => $query->whereIn('id', $in($products))
-                ->orWhere(fn (Builder $query) => $query->whereIn('category_id', $in($categories))->whereNotIn('id', array_keys($products))))
-            ->with(['variants', 'translations', 'category']);
+        $chosen = $this->chosen(Product::public())->with(['variants', 'translations', 'category']);
         $days = Shop::settings()['price_days'];
         $language = $this->language();
 
@@ -451,6 +536,11 @@ class Feed extends Model
         return $items;
     }
 
+    private function lastChoice(): int
+    {
+        return (int) ChannelChoice::query()->where('channel', $this->channel)->where('waits', false)->max('id');
+    }
+
     private function isOf(Integration $connection): bool
     {
         return $this->made_at !== null && $this->made_at >= $connection->connected_at;
@@ -458,7 +548,7 @@ class Feed extends Model
 
     private function path(): string
     {
-        return "shop/feeds/$this->channel.".$this->map()::EXTENSION;
+        return self::DIRECTORY."/$this->channel.".$this->map()::EXTENSION;
     }
 
     private static function disk(): Filesystem

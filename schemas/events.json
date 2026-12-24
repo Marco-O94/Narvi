@@ -106,7 +106,7 @@
         "example": { "sku": "CHAIR-1", "value": 12900, "currency": "EUR" }
     },
     "cart_add": {
-        "description": "A product was put in the cart. For a shop: nothing sends it yet.",
+        "description": "A product was put in the cart.",
         "fields": {
             "type": "object",
             "additionalProperties": false,
@@ -142,7 +142,7 @@
         }
     },
     "checkout_start": {
-        "description": "A visitor began to pay. For a shop: nothing sends it yet.",
+        "description": "A visitor began to pay. The checkout of the shop module sends it, once for each content of the cart. The total is that of the articles after the discount, before the delivery.",
         "fields": {
             "type": "object",
             "additionalProperties": false,
@@ -185,7 +185,7 @@
         }
     },
     "purchase": {
-        "description": "An order was confirmed. For a shop: nothing sends it yet.",
+        "description": "An order was paid.",
         "fields": {
             "type": "object",
             "additionalProperties": false,

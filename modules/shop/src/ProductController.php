@@ -140,7 +140,7 @@ class ProductController extends Controller
      */
     private function values(Request $request, bool $isNew): array
     {
-        return $request->validate([...Product::rules($isNew), ...Product::rulesOfAuthorship(), 'status' => ['filled', 'in:draft,published']], [...Product::messages(), 'vat_rate.integer' => __('Write the percentage, such as 22 or 5.5.')], [
+        return $request->validate([...Product::rules($isNew), ...Product::rulesOfPanel(), 'status' => ['filled', 'in:draft,published']], [...Product::messages(), 'vat_rate.integer' => __('Write the percentage, such as 22 or 5.5.')], [
             'variants.*.sku' => __('code'), 'variants.*.options.*' => __('option'), 'options.*.name' => __('name of the option'), 'options.*.kind' => __('kind of the option'),
             'variants.*.stock' => __('stock'), 'variants.*.measure' => __('quantity'), 'vat_rate' => __('VAT rate'), 'translations.*.title' => __('title'),
         ]);

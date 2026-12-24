@@ -104,7 +104,7 @@ export function ChoiceButtons({
                     one === 'in'
                         ? 'A channel refuses some kinds of goods, and one refused product can put the whole account at risk. Read its policy first: Narvi does not know whether these goods are allowed.'
                         : one === 'out'
-                          ? 'The next file leaves it out, and the channel then stops showing it. For something that is only sold out, set the stock to 0 instead.'
+                          ? 'It leaves the file at once, also when little is left in it, and the channel stops showing it when it reads the file the next time. For something that is only sold out, set the stock to 0 instead.'
                           : 'It is in the channel when its category is.'
                 }
                 confirmLabel={actions[one]}
@@ -239,7 +239,7 @@ export function Waiting({
                         {answer(
                             'Confirm',
                             `${actions[waiting.choice]} ${name}?`,
-                            `The next file for ${title} follows it.`,
+                            `What is taken out leaves the file for ${title} at once, and what is put in comes with the next one.`,
                             'post',
                         )}
                         {answer(

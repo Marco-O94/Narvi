@@ -68,8 +68,9 @@ class Price extends Model
     /**
      * Change the prices of some variants, all or none. What a row leaves out stays, and "sale_price" null ends the reduction.
      *
-     * A person changes them at once. What an agent asks waits for a person when the change is above the limit of the shop, and on a public
-     * product also while only a person may publish.
+     * A person changes them at once. What an agent asks waits for a person when it is above the limit of the shop, counted from the last price
+     * of a person, and on a public product also while only a person may publish. The first price of a variant is above any limit, so a draft
+     * cannot be published with one that nobody confirmed.
      *
      * @param  list<array{sku: string, revision: int, price?: int, sale_price?: int|null, sale_from?: string|null, sale_until?: string|null}>  $rows  checked with rules(). "revision" is that of the product
      * @return list<array{sku: string, currency: string, old: array<string, int|string|null>, new: array<string, int|string|null>, earlier_price: int|null, waits: bool, product: array{id: int, revision: int}}>
@@ -116,7 +117,7 @@ class Price extends Model
                 }
 
                 $isChanged = $variant->isDirty();
-                $waits = $isChanged && $byAgent && (($personPublishes && $product->published_at !== null) || self::isAbove($settings['price_limit'], $old, $variant->only(self::FIELDS), $product->published_at !== null));
+                $waits = $isChanged && $byAgent && (($personPublishes && $product->published_at !== null) || self::isAbove($settings['price_limit'], $variant->confirmed, $variant->only(self::FIELDS)));
 
                 if ($waits) {
                     WaitingPrice::query()->updateOrCreate(['variant_id' => $variant->id], $variant->only(self::FIELDS));
@@ -127,6 +128,11 @@ class Price extends Model
                 } elseif ($byAgent) {
                     // It took back what it asked for. The panel sends every variant of the product, so there it says nothing.
                     WaitingPrice::query()->whereKey($variant->id)->delete();
+                }
+
+                if (! $byAgent) {
+                    // Also a price that did not change: the person read it and saved it.
+                    Variant::query()->whereKey($variant->id)->toBase()->update(['confirmed' => json_encode(self::shown($variant->only(self::FIELDS)))]);
                 }
 
                 $answers[] = ['variant' => $variant, 'old' => $old, 'waits' => $waits];
@@ -286,19 +292,18 @@ class Price extends Model
 
     /**
      * Whether what visitors pay, now or when a reduction begins or ends, or the price without the reduction, moves by more than this percentage.
-     * A first price moves nothing, but nobody looks at that of a public product before visitors do.
+     * Not from the price just before this one, or many small changes would pass.
      *
-     * shortcut: each change is compared with the price just before it, so many small ones pass. Compare with the last price of a person when that happens.
-     *
-     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>|null  $confirmed  the last that a person set or confirmed, null when none did
      * @param  array<string, mixed>  $new
      */
-    private static function isAbove(?int $limit, array $old, array $new, bool $isPublic): bool
+    private static function isAbove(?int $limit, ?array $confirmed, array $new): bool
     {
-        if ($limit === null || $old['price'] === null) {
-            return $limit !== null && $isPublic;
+        if ($limit === null || $confirmed === null) {
+            return $limit !== null;
         }
 
+        $old = (new Variant($confirmed))->only(self::FIELDS);
         $now = now();
         $moments = array_filter([$old['sale_from'], $old['sale_until'], $new['sale_from'], $new['sale_until']], fn (?CarbonInterface $moment): bool => $moment > $now);
 
