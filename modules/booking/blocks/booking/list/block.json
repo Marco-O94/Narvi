@@ -1,0 +1,113 @@
+{
+    "contract": 1,
+    "type": "booking/list",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Offers to book",
+    "description": "What visitors can book, such as the rooms or the tours, each with its price as it is now and a link to the page where they choose a day and book. Use it for the page of the bookings, or for some chosen offers on the home page. The page keeps only the question: an offer appears here when it is published. For one offer use booking/offer.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "offers": {
+                "type": "array",
+                "maxItems": 24,
+                "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "maxLength": 100
+                },
+                "description": "The codes of the offers to show, in this order: \"code\" in booking_list_offers. Leave it out for all, in the order of the panel. One that is not public is left out."
+            },
+            "columns": {
+                "type": "integer",
+                "enum": [
+                    2,
+                    3,
+                    4
+                ],
+                "default": 3,
+                "description": "How many stand side by side in a wide section. On a phone they are one below the other."
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    2,
+                    3,
+                    4
+                ],
+                "default": 3,
+                "description": "The heading level of the titles: one more than the heading above the list."
+            },
+            "empty": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 200,
+                "description": "The sentence shown while there is no offer. Left out, it says so in the language of the page."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "booking/list",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "offers",
+                "empty"
+            ],
+            "properties": {
+                "offers": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 48,
+                    "description": "The offers, in the order that was asked.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "title",
+                            "href",
+                            "see"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "role": "label"
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link"
+                            },
+                            "image": {
+                                "type": "string",
+                                "format": "image"
+                            },
+                            "summary": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "price": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "facts": {
+                                "type": "string",
+                                "role": "text"
+                            },
+                            "see": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "empty": {
+                    "type": "string",
+                    "description": "The words for a list without offers."
+                }
+            }
+        }
+    }
+}

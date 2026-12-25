@@ -353,6 +353,63 @@ test('another address for the invoice opens its fields', async () => {
     });
 });
 
+test('Klarna is a choice until a company is typed, and nothing is chosen in its stead', async () => {
+    const show = (names: string[], old: Record<string, string> = {}) =>
+        act(async () =>
+            root.render(
+                <Checkout
+                    {...checkout}
+                    key={names.join()}
+                    providers={names.map((name) => ({ name, label: name }))}
+                    old={old}
+                />,
+            ),
+        );
+    const type = (kind: string, value: string) =>
+        act(async () => {
+            const field = document.querySelector<HTMLInputElement>(
+                `[name="${kind}[company]"]`,
+            )!;
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                'value',
+            )!.set!.call(field, value);
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    const choices = () =>
+        [...document.querySelectorAll<HTMLInputElement>('[name=provider]')].map(
+            ({ value, checked }) => `${value}${checked ? '*' : ''}`,
+        );
+
+    await show(['stripe', 'klarna', 'paypal']);
+    await act(async () =>
+        document
+            .querySelector<HTMLInputElement>('[name=provider][value=klarna]')!
+            .click(),
+    );
+    expect(choices()).toEqual(['stripe', 'klarna*', 'paypal']);
+    await type('shipping', 'Rossi srl');
+    expect(choices()).toEqual(['stripe', 'paypal']);
+    expect(document.body.textContent).toContain('klarna_company');
+
+    // The invoice goes to a person.
+    await act(async () =>
+        document
+            .querySelector<HTMLInputElement>('[name=other_billing]')!
+            .click(),
+    );
+    expect(choices()).toEqual(['stripe', 'klarna*', 'paypal']);
+    expect(document.body.textContent).not.toContain('klarna_company');
+    await type('billing', 'Rossi srl');
+    expect(choices()).toEqual(['stripe', 'paypal']);
+
+    // One that is left alone is said, with what was refused.
+    page.props.errors = { provider: 'Not with Klarna.' };
+    await show(['stripe'], { provider: 'klarna' });
+    expect(forms()[1][2]).toMatchObject({ provider: 'stripe' });
+    expect(document.body.textContent).toContain('Not with Klarna.');
+});
+
 test('what was typed and what was refused is there without JavaScript', async () => {
     page.props.errors = {
         'shipping.city': 'Fill in this field.',
@@ -397,6 +454,7 @@ const order = {
         amounts,
         way: { name: 'Courier', days: '1–3', place: null },
         address: ['Anna', 'Milano'],
+        paidWith: null,
         state: 'waiting' as const,
         refunded: null,
         stateText: 'We are waiting.',
@@ -436,6 +494,13 @@ test('an order that is not paid can be paid or given up', async () => {
         ['post', '/shop/orders/x/pay', { provider: 'one' }],
         ['post', '/shop/orders/x/give-up', {}],
     ]);
+
+    await act(async () =>
+        root.render(
+            <Order {...order} order={{ ...order.order, paidWith: 'Klarna' }} />,
+        ),
+    );
+    expect(document.body.textContent).toContain('paid_withKlarna');
 });
 
 test('an order that was paid leads to the withdrawal', async () => {

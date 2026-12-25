@@ -5,6 +5,7 @@ namespace Narvi\Shop\Checkout;
 use Collator;
 use Illuminate\Support\Facades\DB;
 use Locale;
+use Narvi\Payments\Money;
 use Narvi\Shop\Selling;
 
 /**
@@ -43,7 +44,7 @@ final class Vat
      */
     public static function in(int $gross, int $rate): int
     {
-        return self::divide($gross * $rate, 10000 + $rate);
+        return Money::vatIn($gross, $rate);
     }
 
     /**
@@ -51,7 +52,7 @@ final class Vat
      */
     public static function divide(int $amount, int $by): int
     {
-        return intdiv(2 * $amount + $by, 2 * $by);
+        return Money::divide($amount, $by);
     }
 
     /**

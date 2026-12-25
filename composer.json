@@ -45,8 +45,10 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "narvi/articles": "^0.1",
+        "narvi/booking": "^0.1",
         "narvi/contact": "^0.1",
         "narvi/measurement": "^0.1",
+        "narvi/payments": "^0.1",
         "narvi/seo": "^0.1",
         "narvi/shop": "^0.1",
         "opis/json-schema": "^2.6"

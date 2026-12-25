@@ -145,8 +145,8 @@ class ModulesTest extends TestCase
         foreach (['blocks', './blocks'] as $directory) {
             Artisan::call('narvi:verify', ['directory' => $directory, '--json' => true, '--no-execute' => true]);
             $report = json_decode(Artisan::output(), true);
-            // The published blocks of modules/articles, modules/measurement and modules/shop, whose sources nobody registers here.
-            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|measurement|shop)/#', $violation['file']) !== 1));
+            // The published blocks of modules/articles, modules/booking, modules/measurement and modules/shop, whose sources nobody registers here.
+            $this->assertSame([], array_filter($report['violations'], fn (array $violation): bool => $violation['rule'] !== 'source' || preg_match('#^blocks/(articles|booking|measurement|shop)/#', $violation['file']) !== 1));
             $this->assertStringEndsWith('demo/blocks/demo/title', implode(' ', $report['blocks']));
         }
 
@@ -180,6 +180,17 @@ class ModulesTest extends TestCase
             $this->artisan('narvi:make:block', ['type' => 'demo/card', '--directory' => $directory])->expectsOutputToContain('belongs to a module')->assertExitCode(1);
             $this->assertDirectoryDoesNotExist(base_path('blocks/demo'));
         }
+    }
+
+    public function test_a_module_that_is_off_stays_off_when_another_package_adds_an_integration_under_its_name(): void
+    {
+        $this->modules->include(['demo' => ['provider' => ServiceProvider::class]]);
+        $this->modules->integration('demo', 'statistics', DemoStatistics::class);
+
+        $this->assertSame(['demo'], $this->modules->names());
+        // Null and not an empty list: its blocks are known as those of a module that is off.
+        $this->assertSame(['demo' => null], $this->modules->composites());
+        $this->assertSame([false], array_column($this->modules->all(), 'on'));
     }
 
     public function test_publishing_copies_primitives_and_pages_and_says_what_changed(): void

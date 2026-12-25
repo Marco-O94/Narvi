@@ -70,7 +70,6 @@ return [
         'code_minimum' => 'This code counts from :amount of articles.',
     ],
     'checkout' => [
-        'stripe' => 'Stripe, by card',
         'title' => 'Checkout',
         'where' => 'Where it goes',
         'offer' => 'You can pay with: :providers.',
@@ -108,6 +107,7 @@ return [
         'accept' => 'I have read the conditions and the information on the right of withdrawal.',
         'place' => 'Order with obligation to pay',
         'then' => 'You pay on the page of :provider.',
+        'klarna_company' => 'Klarna is not for companies.',
         'changed' => 'Something changed since you looked. Check the articles and the total, and order again.',
         'code_used' => 'This email has used the discount code already. Remove the code in the cart to order.',
         'busy' => 'Your last payment is still being checked. Wait a minute, then try again.',
@@ -125,6 +125,7 @@ return [
     'order' => [
         'at' => 'Order at :site',
         'refunded' => 'Given back',
+        'paid_with' => 'Paid with',
         'title' => 'Your order',
         'number' => 'Order :number',
         'test' => 'This is a test: nothing is sold and no money moves.',
@@ -245,7 +246,8 @@ return [
             'shop_withdrawal' => 'Somebody withdrew from a contract',
         ],
         'processing' => 'We have your order. The payment is on its way, which can take some days. You get another mail when it is there. You do not have to do anything.',
-        'payment_failed' => 'The payment that was on its way did not arrive, and nothing was charged. You can pay again within a day with this link, as long as the articles are there. After that the order ends by itself.',
+        'payment_failed' => 'The payment that was on its way did not arrive, and nothing was charged. You can pay again until :until with this link, as long as the articles are there. After that the order ends by itself.',
+        'payment_failed_late' => 'The payment that was on its way did not arrive, and nothing was charged. This order cannot be paid any more, so nothing is sent. If you still want the articles, order them again.',
         'confirmation' => 'Thank you. Your order of :day is paid, and this mail confirms the contract. Keep it.',
         'paid_with' => 'Paid with: :provider',
         'withdrawal_title' => 'Right of withdrawal',

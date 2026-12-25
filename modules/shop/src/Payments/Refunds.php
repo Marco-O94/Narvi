@@ -7,26 +7,25 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Narvi\Payments\Money;
+use Narvi\Payments\PaymentChanged;
+use Narvi\Payments\PaymentNews;
+use Narvi\Payments\ProviderUnreachable;
+use Narvi\Payments\Refunds as Engine;
+use Narvi\Payments\RefundStatus;
+use Narvi\Payments\SeenRefund;
 use Narvi\Shop\Checkout\Stock;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
-use Throwable;
 
 /**
- * The only way to give money back. A person decides each refund, and it is written before the provider is asked, with an id by which the provider makes only one:
- * without an answer the same one is asked again, and never a second one is made.
+ * The only way to give money of an order back. A person decides each refund, and it is written here, with its pieces and its VAT, before the engine that all modules share
+ * asks the provider for it.
  */
 final class Refunds
 {
     /** Why, as a person chooses it. "outside" is only for one that was found at the provider. */
     public const array REASONS = ['withdrawal', 'defect', 'agreement', 'cancelled', 'other'];
-
-    /** How long the same refund is asked again. Stripe remembers its id for 24 hours. */
-    private const int HOURS = 20;
-
-    /** After these days without any answer nobody waits any more. */
-    private const int DAYS = 14;
 
     /**
      * Give back a part of a paid order, or all of it.
@@ -57,7 +56,7 @@ final class Refunds
             return self::add($order, $payment, $refunded, $reason, $userId, $isElsewhere);
         });
 
-        return $isElsewhere ? $refund : self::send($refund);
+        return $isElsewhere ? $refund : Engine::send($refund);
     }
 
     /**
@@ -80,7 +79,7 @@ final class Refunds
             return self::add($order, $payment, $left, 'other', $userId, $isElsewhere);
         });
 
-        return $isElsewhere ? $refund : self::send($refund);
+        return $isElsewhere ? $refund : Engine::send($refund);
     }
 
     /**
@@ -115,54 +114,7 @@ final class Refunds
             return $payment === null || $order->total <= $earlier->sum('amount') ? null : self::add($order, $payment, self::everything($order, $earlier), 'cancelled', $userId);
         });
 
-        return $refund === null ? null : self::send($refund);
-    }
-
-    /**
-     * What the provider says of a refund, which may be one that somebody made on its site. For a message, which only makes this server ask.
-     *
-     * @throws ProviderUnreachable
-     */
-    public static function settle(Payment $payment, string $reference): void
-    {
-        [$provider, $connection] = Payments::service($payment);
-        $seen = $provider->lookRefund((new Refund(['reference' => $reference]))->setRelation('payment', $payment), $connection);
-
-        if ($seen === null) {
-            return;
-        }
-
-        self::changing($payment->order_id, function (Order $order) use ($payment, $seen): void {
-            $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
-            $all = Refund::query()->where('payment_id', $payment->id)->lockForUpdate()->get();
-            $refund = $all->first(fn (Refund $refund): bool => $refund->reference === $seen->reference || $refund->id === $seen->ours);
-
-            if ($refund === null) {
-                if ($all->contains(fn (Refund $refund): bool => $refund->status === RefundStatus::Created && $refund->reference === null)) {
-                    // It may be this one, whose answer is not written yet.
-                    throw new ProviderUnreachable('A refund of this payment is still without its answer.');
-                }
-
-                if ($seen->status === RefundStatus::Failed) {
-                    return;
-                }
-
-                // What a person wrote down as given back elsewhere, and had given back on the site of the provider.
-                $written = $all->filter(fn (Refund $refund): bool => $refund->is_outside && $refund->reference === null && $refund->status === RefundStatus::Done);
-                $refund = $written->firstWhere('amount', $seen->amount);
-
-                if ($refund === null) {
-                    $refund = self::found($order, $payment, $seen);
-
-                    if ($written->isNotEmpty()) {
-                        // It may be in the books twice, with two amounts.
-                        $order->flag('refund', ['amount' => $seen->amount, 'currency' => $payment->received_currency ?? $order->currency]);
-                    }
-                }
-            }
-
-            self::write($order, $refund, $seen->status, $seen->reference, $seen->error);
-        });
+        return $refund === null ? null : Engine::send($refund);
     }
 
     /**
@@ -170,115 +122,36 @@ final class Refunds
      */
     public static function checkAll(): void
     {
-        foreach (Refund::query()->whereIn('status', [RefundStatus::Created, RefundStatus::Pending])->where('check_at', '<=', now())->lazyById(100) as $refund) {
-            self::check($refund);
-        }
+        Engine::checkAll(Payment::class);
     }
 
     public static function check(Refund $refund): void
     {
-        $isNew = $refund->created_at > now()->subHours(self::HOURS);
+        Engine::check($refund);
+    }
 
-        if ($refund->status === RefundStatus::Created && $isNew) {
-            self::send($refund);
-
-            return;
-        }
-
-        if (! in_array($refund->status, [RefundStatus::Created, RefundStatus::Pending], true)) {
-            return;
-        }
-
-        try {
-            [$provider, $connection] = Payments::service($refund->payment()->firstOrFail());
-            $seen = $provider->lookRefund($refund, $connection);
-
-            if ($seen !== null) {
-                self::answered($refund, $seen->status, $seen->reference, $seen->error);
-            } elseif ($refund->status === RefundStatus::Created) {
-                self::answered($refund, RefundStatus::Failed, null, 'The provider never got it, so nothing was given back. Try again.');
-            } else {
-                $refund->update(['check_at' => now()->addDay()]);
+    /**
+     * What follows for the order from what became of a refund. In the transaction that writes the refund, with the order, the payment and the refund locked.
+     */
+    public static function heard(Order $order, Refund $refund, PaymentChanged $event): void
+    {
+        if ($event->news === PaymentNews::Unreachable) {
+            if ($order->problem === null) {
+                $order->flag('refund', ['amount' => $refund->amount]);
             }
-        } catch (Throwable $exception) {
-            self::unanswered($refund, $exception);
-        }
-    }
-
-    private static function send(Refund $refund): Refund
-    {
-        try {
-            [$provider, $connection] = Payments::service($refund->payment()->firstOrFail());
-            // After a try without an answer look first: PayPal does not say for how long it remembers the id.
-            $seen = ($refund->wasRecentlyCreated ? null : $provider->lookRefund($refund, $connection)) ?? $provider->refund($refund, $connection);
-            self::answered($refund, $seen->status, $seen->reference, $seen->error);
-        } catch (ProviderRefused $refused) {
-            // Only of the first try is it sure that nothing was made: an earlier one without an answer may have worked, and now the keys are wrong.
-            $refund->wasRecentlyCreated ? self::answered($refund, RefundStatus::Failed, null, $refused->getMessage()) : self::unanswered($refund, $refused);
-        } catch (Throwable $exception) {
-            self::unanswered($refund, $exception);
-        }
-
-        return $refund->refresh();
-    }
-
-    /**
-     * Nobody knows whether the money went back, so nothing else may be made of it: the same refund is asked again.
-     */
-    private static function unanswered(Refund $refund, Throwable $exception): void
-    {
-        if (! $exception instanceof ProviderUnreachable && ! $exception instanceof ProviderRefused) {
-            report($exception);
-        }
-
-        if ($refund->created_at <= now()->subDays(self::DAYS) && $refund->status === RefundStatus::Created) {
-            self::answered($refund, RefundStatus::Failed, null, 'The provider did not answer for days. Look on its site whether the money went back, before you do anything else.');
 
             return;
         }
 
-        $isNew = $refund->created_at > now()->subHours(self::HOURS);
-        $refund->update(['error' => Payments::reason($exception), 'checks' => $refund->checks + 1, 'check_at' => $isNew ? now()->addMinutes(5) : now()->addHours(6)]);
-
-        if (! $isNew) {
-            self::changing($refund->order_id, fn (Order $order) => $order->problem === null && $order->flag('refund', ['amount' => $refund->amount]));
-        }
-    }
-
-    private static function answered(Refund $refund, RefundStatus $status, ?string $reference, ?string $error): void
-    {
-        self::changing($refund->order_id, function (Order $order) use ($refund, $status, $reference, $error): void {
-            Payment::query()->whereKey($refund->payment_id)->lockForUpdate()->first();
-            self::write($order, Refund::query()->lockForUpdate()->findOrFail($refund->id), $status, $reference, $error);
-        });
-    }
-
-    /**
-     * What became of a refund, with the order, the payment and the refund locked. The same news twice changes nothing.
-     */
-    private static function write(Order $order, Refund $refund, RefundStatus $status, ?string $reference, ?string $error): void
-    {
-        $was = $refund->status;
-        $refund->fill(['reference' => $reference ?? $refund->reference, 'error' => $error]);
-
-        // One that is done can only fail later. News that came late, such as "pending", says nothing new.
-        if ($status === $was || ($was === RefundStatus::Done && $status !== RefundStatus::Failed)) {
-            $refund->fill($was === RefundStatus::Pending ? ['check_at' => now()->addDay()] : [])->save();
-
-            return;
-        }
-
-        $isFirst = $refund->done_at === null;
-        $refund->fill(['status' => $status, 'done_at' => $refund->done_at ?? ($status === RefundStatus::Done ? now() : null), 'check_at' => $status === RefundStatus::Pending ? now()->addDay() : null])->save();
-        $data = ['amount' => $refund->amount, 'currency' => $refund->payment->received_currency ?? $order->currency, 'refund' => $refund->id];
+        $data = ['amount' => $refund->amount, 'currency' => $event->payment->received_currency ?? $order->currency, 'refund' => $refund->id];
         self::count($order);
 
-        if ($status === RefundStatus::Failed) {
+        if ($event->news === PaymentNews::RefundFailed) {
             $order->flag('refund', $data);
         }
 
-        if ($status === RefundStatus::Done) {
-            if ($isFirst && ($back = self::toRestock($order, $refund)) !== []) {
+        if ($event->news === PaymentNews::Refunded) {
+            if ($event->isFirst && ($back = self::toRestock($order, $refund)) !== []) {
                 Stock::giveBack($order, $back);
             }
 
@@ -376,9 +249,9 @@ final class Refunds
     }
 
     /**
-     * One that somebody made on the site of the provider.
+     * Write one that somebody made on the site of the provider. For Payment::found().
      */
-    private static function found(Order $order, Payment $payment, SeenRefund $seen): Refund
+    public static function found(Order $order, Payment $payment, SeenRefund $seen, bool $mayBeTwice): Refund
     {
         $refunded = $seen->amount;
 
@@ -391,7 +264,14 @@ final class Refunds
             }
         }
 
-        return self::add($order, $payment, $refunded, 'outside', null, isOutside: true, reference: $seen->reference);
+        $refund = self::add($order, $payment, $refunded, 'outside', null, isOutside: true, reference: $seen->reference);
+
+        if ($mayBeTwice) {
+            // It may be in the books twice, with two amounts.
+            $order->flag('refund', ['amount' => $seen->amount, 'currency' => $payment->received_currency ?? $order->currency]);
+        }
+
+        return $refund;
     }
 
     /**
@@ -399,15 +279,12 @@ final class Refunds
      */
     private static function add(Order $order, Payment $payment, Refunded|int $refunded, string $reason, ?int $userId, bool $isElsewhere = false, bool $isOutside = false, ?string $reference = null): Refund
     {
+        $amount = is_int($refunded) ? $refunded : $refunded->amount;
+
         if (! $isElsewhere && ! $isOutside) {
-            try {
-                Payments::service($payment);
-            } catch (ProviderUnreachable) {
-                throw self::refusal(__('The provider is not connected with the keys of this payment. Connect it, or give the money back in another way and write that down here.'));
-            }
+            Engine::refuseUnlessPossible($payment, $amount);
         }
 
-        $amount = is_int($refunded) ? $refunded : $refunded->amount;
         $refund = $order->refunds()->create([
             'payment_id' => $payment->id, 'status' => RefundStatus::Created, 'amount' => $amount, 'reason' => $reason, 'user_id' => $userId, 'reference' => $reference,
             'shipping' => is_int($refunded) ? 0 : $refunded->shipping, 'lines' => is_int($refunded) ? [] : $refunded->lines, 'vat' => is_int($refunded) ? [] : $refunded->vat,
@@ -415,7 +292,7 @@ final class Refunds
         ]);
 
         if ($isElsewhere) {
-            self::write($order, $refund, RefundStatus::Done, null, null);
+            Engine::done($refund);
         }
 
         return $refund;

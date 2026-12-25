@@ -69,7 +69,6 @@ return [
         'code_minimum' => 'Questo codice vale da :amount di articoli.',
     ],
     'checkout' => [
-        'stripe' => 'Stripe, con carta',
         'title' => 'Cassa',
         'where' => 'Dove va',
         'offer' => 'Puoi pagare con: :providers.',
@@ -107,6 +106,7 @@ return [
         'accept' => 'Ho letto le condizioni e le informazioni sul diritto di recesso.',
         'place' => 'Ordine con obbligo di pagare',
         'then' => 'Paghi sulla pagina di :provider.',
+        'klarna_company' => 'Klarna non è per le aziende.',
         'changed' => 'Qualcosa è cambiato da quando hai guardato. Controlla gli articoli e il totale, poi ordina di nuovo.',
         'code_used' => 'Questa email ha già usato il codice sconto. Togli il codice nel carrello per ordinare.',
         'busy' => 'L’ultimo pagamento è ancora in verifica. Aspetta un minuto, poi riprova.',
@@ -124,6 +124,7 @@ return [
     'order' => [
         'at' => 'Ordine da :site',
         'refunded' => 'Rimborsato',
+        'paid_with' => 'Pagato con',
         'title' => 'Il tuo ordine',
         'number' => 'Ordine :number',
         'test' => 'Questa è una prova: non si vende nulla e non si muove denaro.',
@@ -244,7 +245,8 @@ return [
             'shop_withdrawal' => 'Qualcuno ha esercitato il recesso',
         ],
         'processing' => 'Abbiamo il tuo ordine. Il pagamento è in arrivo e può richiedere qualche giorno. Quando arriva ricevi un’altra email. Non devi fare nulla.',
-        'payment_failed' => 'Il pagamento in arrivo non è andato a buon fine e non è stato addebitato nulla. Puoi pagare di nuovo entro un giorno con questo link, finché gli articoli ci sono. Poi l’ordine finisce da solo.',
+        'payment_failed' => 'Il pagamento in arrivo non è andato a buon fine e non è stato addebitato nulla. Puoi pagare di nuovo fino a :until con questo link, finché gli articoli ci sono. Poi l’ordine finisce da solo.',
+        'payment_failed_late' => 'Il pagamento in arrivo non è andato a buon fine e non è stato addebitato nulla. Questo ordine non si può più pagare, quindi non viene spedito nulla. Se vuoi ancora gli articoli, ordinali di nuovo.',
         'confirmation' => 'Grazie. Il tuo ordine del :day è pagato e questa email conferma il contratto. Conservala.',
         'paid_with' => 'Pagato con: :provider',
         'withdrawal_title' => 'Diritto di recesso',

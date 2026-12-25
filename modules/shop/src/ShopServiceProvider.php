@@ -14,6 +14,10 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Narvi\Core\Modules\Modules;
+use Narvi\Payments\PaymentChanged;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
+use Narvi\Payments\RefundStatus;
 use Narvi\Shop\Checkout\OnlyWhenOpen;
 use Narvi\Shop\Customers\Withdrawal;
 use Narvi\Shop\Mails\Mail;
@@ -22,34 +26,14 @@ use Narvi\Shop\Orders\OrderChanged;
 use Narvi\Shop\Orders\Tidy;
 use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\PayPal;
-use Narvi\Shop\Payments\Providers;
 use Narvi\Shop\Payments\Refund;
 use Narvi\Shop\Payments\Refunds;
-use Narvi\Shop\Payments\RefundStatus;
-use Narvi\Shop\Payments\Stripe;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 class ShopServiceProvider extends ServiceProvider
 {
     /** How often one address may ask for each of the routes "shop.buy.", in a minute. The others 10 times, because each of them asks a provider or writes an order. */
     private const array PER_MINUTE = ['add' => 60, 'change' => 60, 'order' => 60, 'return' => 30];
-
-    private const array PROVIDERS = [Stripe::class, PayPal::class];
-
-    public function register(): void
-    {
-        $this->app->singleton(Providers::class, function (): Providers {
-            $providers = new Providers;
-
-            foreach (self::PROVIDERS as $provider) {
-                $providers->add($provider::NAME, $provider);
-            }
-
-            return $providers;
-        });
-    }
 
     public function boot(Modules $modules): void
     {
@@ -58,6 +42,7 @@ class ShopServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'shop');
 
         Event::listen(OrderChanged::class, Mail::about(...));
+        Event::listen(PaymentChanged::class, Payments::heard(...));
 
         // A product without its picture would leave every channel. Media looks for its use in the pages, and not in a module. A deleted product counts,
         // because it can come back.
@@ -123,9 +108,8 @@ class ShopServiceProvider extends ServiceProvider
             $modules->integration('shop', $name, $channel);
         }
 
-        foreach (self::PROVIDERS as $provider) {
-            $modules->integration('shop', $provider::NAME, $provider);
-        }
+        // Stripe and PayPal, which administrators can connect from now on.
+        $this->app->make(Providers::class)->serve('shop', Payment::class);
 
         // Nobody would hear that the money arrived. A page that nobody closed counts no more after an hour, also when the schedule does not run.
         $modules->staysOn('shop', fn (): ?string => match (true) {
@@ -138,7 +122,7 @@ class ShopServiceProvider extends ServiceProvider
         $modules->turningOff('shop', function (): void {
             Feed::forgetAll();
             Tidy::turnOff();
-        }, 'Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on.');
+        }, 'Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.');
 
         RateLimiter::for('shop', function (Request $request): Limit {
             $name = Str::afterLast((string) $request->route()?->getName(), '.');
@@ -165,8 +149,9 @@ class ShopServiceProvider extends ServiceProvider
         // As often as the channel that reads most often, on the hour, when most reductions begin.
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Feed::makeAll(...))->name('shop-feeds')->hourly()->withoutOverlapping(30));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(function (): void {
-            Payments::checkAll();
-            Refunds::checkAll();
+            // So that a fault in one never stops the other.
+            rescue(Payments::checkAll(...));
+            rescue(Refunds::checkAll(...));
         })->name('shop-payments')->everyFiveMinutes()->withoutOverlapping(30));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Mail::sendAll(...))->name('shop-mails')->everyMinute()->withoutOverlapping(10));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Tidy::run(...))->name('shop-tidy')->daily());

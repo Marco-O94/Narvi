@@ -4,11 +4,11 @@ namespace Narvi\Shop\Tests;
 
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
+use Narvi\Payments\Money;
 use Narvi\Shop\Checkout\Discount;
 use Narvi\Shop\Checkout\Item;
 use Narvi\Shop\Checkout\Totals;
 use Narvi\Shop\Checkout\Way;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderLine;
 use Narvi\Shop\Payments\Refund;

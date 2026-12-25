@@ -27,9 +27,11 @@ async function send(page: Page, email: string) {
 describe.skipIf(!baseURL)('the starter site in a browser', () => {
     let browser: Browser;
 
+    // The first start of Chrome on a CI runner can take more than the 10 seconds of a hook. One that never starts fails before the hook does, with
+    // what Chrome said.
     beforeAll(async () => {
-        browser = await chromium.launch({ channel: 'chrome' });
-    });
+        browser = await chromium.launch({ channel: 'chrome', timeout: 50_000 });
+    }, 60_000);
     afterAll(() => browser?.close());
 
     test.each([true, false])(

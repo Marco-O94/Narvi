@@ -36,7 +36,7 @@ import {
     typed,
     written,
 } from '@/pages/modules/shop/amounts';
-import { FormDialog, useDialogs } from '@/pages/modules/shop/form-dialog';
+import { FormDialog, useDialogs } from '@/components/form-dialog';
 import { local, moment } from '@/pages/modules/shop/prices';
 import type { Paginated } from '@/types';
 

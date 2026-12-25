@@ -12,17 +12,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
+use Narvi\Payments\PaymentMessage;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\PayPal;
+use Narvi\Payments\RefundStatus;
+use Narvi\Payments\Stripe;
 use Narvi\Shop\Checkout\Reservation;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Payments\Payment;
-use Narvi\Shop\Payments\PaymentMessage;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\PayPal;
 use Narvi\Shop\Payments\Refunds;
-use Narvi\Shop\Payments\RefundStatus;
-use Narvi\Shop\Payments\Stripe;
 use Narvi\Shop\Product;
 use Narvi\Shop\Shop;
 use Symfony\Component\HttpFoundation\Response;
@@ -564,9 +564,9 @@ class OnlineProvidersTest extends SellingTestCase
         $this->get('/admin/integrations')->assertSee('https:\/\/example.com\/shop\/payments\/stripe\/messages', false)->assertSee('https:\/\/example.com\/shop\/payments\/paypal\/messages', false);
         $save = fn (string $name, array $settings, array $secrets): TestResponse => $this->putJson("/admin/integrations/shop/$name", ['settings' => (object) $settings, 'secrets' => $secrets, 'confirmed' => true]);
 
-        $save('stripe', [], ['key' => 'pk_live_1', 'webhookSecret' => 'we_1'])->assertInvalid(['secrets.key' => 'publishable', 'secrets.webhookSecret' => 'whsec_'])->assertDontSee('pk_live_1');
-        $save('stripe', [], ['key' => 'rk_test_1234567890', 'webhookSecret' => self::SECRET])->assertRedirect();
-        $save('stripe', [], ['key' => ''])->assertRedirect();
+        $save('stripe', ['klarna' => 'no'], ['key' => 'pk_live_1', 'webhookSecret' => 'we_1'])->assertInvalid(['secrets.key' => 'publishable', 'secrets.webhookSecret' => 'whsec_'])->assertDontSee('pk_live_1');
+        $save('stripe', ['klarna' => 'no'], ['key' => 'rk_test_1234567890', 'webhookSecret' => self::SECRET])->assertRedirect();
+        $save('stripe', ['klarna' => 'no'], ['key' => ''])->assertRedirect();
         $this->assertTrue((new Stripe)->isTest(Integration::connected('shop/stripe')));
 
         $this->answers['GET /v1/checkout/sessions'] = $this->answers['GET /v1/payment_intents'] = ['data' => []];
@@ -581,8 +581,8 @@ class OnlineProvidersTest extends SellingTestCase
         PaymentMessage::query()->create(['provider' => 'stripe', 'message_id' => 'evt_1', 'type' => 'x', 'received_at' => now()]);
         $this->assertStringContainsString('The last signed message came', (new Stripe)->sendTest(Integration::connected('shop/stripe'))['received']);
         $this->travel(1)->minutes();
-        $save('stripe', [], ['key' => 'sk_live_1234567890'])->assertInvalid(['secrets.webhookSecret' => 'different webhooks']);
-        $save('stripe', [], ['key' => 'sk_live_1234567890', 'webhookSecret' => 'whsec_live'])->assertRedirect();
+        $save('stripe', ['klarna' => 'no'], ['key' => 'sk_live_1234567890'])->assertInvalid(['secrets.webhookSecret' => 'different webhooks']);
+        $save('stripe', ['klarna' => 'no'], ['key' => 'sk_live_1234567890', 'webhookSecret' => 'whsec_live'])->assertRedirect();
         $this->assertStringContainsString('No signed message has come with these keys yet', (new Stripe)->sendTest(Integration::connected('shop/stripe'))['received']);
         $this->assertContains('message', Shop::advice());
 
@@ -667,7 +667,9 @@ class OnlineProvidersTest extends SellingTestCase
      */
     private function answerSession(Payment $payment, array $values = []): void
     {
-        $this->answers["GET /v1/checkout/sessions/$payment->reference"] = $values + ['payment_intent' => ['id' => 'pi_1', 'status' => 'succeeded']] + $this->checkout($payment);
+        // Nobody paid on a page that is still open or that ended.
+        $intent = ['id' => 'pi_1', 'status' => ($values['status'] ?? 'complete') === 'complete' ? 'succeeded' : 'requires_payment_method'];
+        $this->answers["GET /v1/checkout/sessions/$payment->reference"] = $values + ['payment_intent' => $intent] + $this->checkout($payment);
     }
 
     /**

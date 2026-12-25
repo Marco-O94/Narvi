@@ -4,6 +4,7 @@ namespace Narvi\Shop\Checkout;
 
 use App\Http\Controllers\Controller;
 use App\Measurement;
+use App\Models\Integration;
 use App\Models\Page;
 use App\PublicPage;
 use Illuminate\Contracts\Validation\Validator;
@@ -13,14 +14,17 @@ use Illuminate\Support\Facades\Validator as Validate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Narvi\Payments\HostedProvider;
+use Narvi\Payments\Klarna;
+use Narvi\Payments\Money;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
+use Narvi\Payments\Stripe;
 use Narvi\Shop\Blocks;
 use Narvi\Shop\Customers\Customer;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\OrderController;
 use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\Providers;
 use Narvi\Shop\PublicController;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
@@ -33,7 +37,7 @@ class CheckoutController extends Controller
 
     private const array ADDRESS = ['name', 'company', 'line1', 'line2', 'postcode', 'city', 'region'];
 
-    public function show(Request $request, PublicPage $public, Providers $providers): Response
+    public function show(Request $request, PublicPage $public): Response
     {
         $language = (string) PublicController::languageOf($request->route('language'));
         $cart = Cart::of($request);
@@ -64,6 +68,11 @@ class CheckoutController extends Controller
         $currency = CartController::currency($items);
         $customer = Customer::of($request);
         $known = $customer === null ? [] : ['email' => $customer->email, ...$customer->address === null ? [] : ['shipping' => $customer->address, 'billing' => $customer->address]];
+        // What a visitor without JavaScript typed before the server refused it, or else what the account knows.
+        $typed = (array) $request->old() ?: $known;
+        $connected = Shop::providers($request);
+        // The page hides it when a company is typed only now, and place() looks again.
+        $klarna = self::klarna($connected, data_get($typed, 'billing.company') ?? data_get($typed, 'shipping.company'), $items, $offer->way?->isPickup() ? null : $country);
         $words = [...Arr::except(Blocks::words('checkout', $language), ['errors', 'pages']), ...Arr::only(Blocks::words('order', $language), OrderController::AMOUNTS)];
 
         return $public->show($request, new Page(['path' => Shop::path($language, 'checkout'), 'title' => $words['title'], 'language' => $language, 'noindex' => true]), 'modules/shop/site/checkout', [
@@ -88,7 +97,7 @@ class CheckoutController extends Controller
             'codeProblem' => $offer->problem,
             'billingCountries' => self::listed(Vat::countries($language, self::billing())),
             'pages' => array_map(fn (string $name, Page $page): array => ['name' => Blocks::word("checkout.pages.$name", $language), 'href' => $page->path], array_keys($pages), $pages),
-            'providers' => OrderController::providers($providers->for($request), $language),
+            'providers' => app(Providers::class)->choices($connected, $language, $klarna),
             'seen' => $offer->seen,
             'address' => Shop::path($language, 'checkout'),
             'cart' => Shop::path($language, 'cart'),
@@ -100,8 +109,7 @@ class CheckoutController extends Controller
                 'items' => array_map(fn (Item $item): array => ['sku' => $item->sku, 'quantity' => $item->quantity, 'value' => $item->unit], $items),
                 'value' => $totals->items - $totals->discount, 'currency' => $currency,
             ],
-            // What a visitor without JavaScript typed before the server refused it, or else what the account knows.
-            'old' => array_filter(Arr::dot(Arr::only((array) $request->old() ?: $known, ['email', 'phone', 'note', 'other_billing', 'provider', 'shipping', 'billing'])), is_string(...)),
+            'old' => array_filter(Arr::dot(Arr::only($typed, ['email', 'phone', 'note', 'other_billing', 'provider', 'shipping', 'billing'])), is_string(...)),
         ]);
     }
 
@@ -114,26 +122,35 @@ class CheckoutController extends Controller
             return redirect(Shop::path($language, 'cart'), 303);
         }
 
-        $connected = $providers->for($request);
+        $connected = Shop::providers($request);
         $isPickup = in_array(self::whole($request->input('way')), array_column(Delivery::pickups(), 'id'), true);
 
         try {
-            $values = $this->check($request, array_keys($connected), $isPickup, $language)->validate();
+            $values = $this->check($request, array_column($providers->choices($connected, $language, true), 'name'), $isPickup, $language)->validate();
             $shipping = $isPickup ? null : self::address($values['shipping'], $values['country']);
 
             if ($shipping !== null && Vat::isOutside($values['country'], (string) $shipping['postcode'])) {
                 throw ValidationException::withMessages(['shipping.postcode' => Blocks::word('checkout.errors.outside', $language)]);
             }
 
+            $billing = $shipping === null || $request->boolean('other_billing') ? self::address($values['billing'], $values['billing']['country']) : $shipping;
+            $provider = Providers::behind($values['provider']);
+            $items = $values['provider'] === Klarna::NAME ? $cart->items($language) : [];
+
+            // Of a cart that is empty by now Checkout says so.
+            if ($items !== [] && ! self::klarna($connected, $billing['company'], $items, $shipping['country'] ?? null)) {
+                throw ValidationException::withMessages(['provider' => HostedProvider::word('no_klarna', $language)]);
+            }
+
             $payment = Checkout::place(
                 $cart,
                 [
                     'email' => $values['email'], 'phone' => $values['phone'] ?? null, 'note' => $values['note'] ?? null, 'country' => $values['country'], 'way' => (int) $values['way'], 'shipping' => $shipping,
-                    'billing' => $shipping === null || $request->boolean('other_billing') ? self::address($values['billing'], $values['billing']['country']) : $shipping,
+                    'billing' => $billing,
                     'customer' => Customer::of($request)?->id,
                 ],
                 $values['provider'],
-                $providers->of($values['provider'])?->isTest($connected[$values['provider']]) ?? true,
+                $providers->of($provider)?->isTest($connected[$provider]) ?? true,
                 $language,
                 $values['seen'],
                 Selling::terms($language),
@@ -153,6 +170,19 @@ class CheckoutController extends Controller
     public static function handOver(Payment $payment): Response
     {
         return $payment->status === PaymentStatus::Open && $payment->url !== null ? Inertia::location($payment->url) : Inertia::location($payment->order->path());
+    }
+
+    /**
+     * Whether an order of these items may be paid with Klarna. Payment::klarna() asks the same of the order that was made.
+     *
+     * @param  array<string, Integration>  $connected
+     * @param  string|null  $company  that the invoice names
+     * @param  list<Item>  $items
+     * @param  string|null  $country  where it is sent, null for a pickup
+     */
+    private static function klarna(array $connected, ?string $company, array $items, ?string $country): bool
+    {
+        return Klarna::offers($connected[Stripe::NAME] ?? null, blank($company) && ! array_any($items, fn (Item $item): bool => $item->availableOn !== null), CartController::currency($items), $country) === true;
     }
 
     /**

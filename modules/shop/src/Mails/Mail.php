@@ -4,64 +4,28 @@ namespace Narvi\Shop\Mails;
 
 use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Table;
-use Illuminate\Database\Eloquent\Attributes\Unguarded;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail as Mailer;
 use Illuminate\Support\Str;
+use Narvi\Core\Mails\WaitingMail;
+use Narvi\Payments\PaymentStatus;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderChanged;
+use Narvi\Shop\Orders\OrderStatus;
+use Narvi\Shop\Payments\Payments;
 use Narvi\Shop\Selling;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
-use Throwable;
 
 /**
- * A mail that waits, was sent or failed. What makes it necessary writes it in its own transaction, so none is lost, and the schedule sends it: nobody waits for
- * a mail server, and an order never fails because of one.
+ * A mail of the shop. What is not in the order is in its data.
  *
- * @property int $id
  * @property int|null $order_id
- * @property string $kind one of KINDS
- * @property string $key why, so that the same news makes one mail
- * @property string $to
- * @property string $language
- * @property array<string, mixed>|null $data what is not in the order
- * @property string $status "waiting", "sent" or "failed"
- * @property int $tries
- * @property Carbon|null $try_at
- * @property string|null $error in plain words, without the address
- * @property Carbon|null $sent_at
- * @property Carbon $created_at
  * @property-read Order|null $order
  */
 #[Table('shop_mails')]
-#[Unguarded]
-class Mail extends Model
+class Mail extends WaitingMail
 {
     /** Those that begin with "shop_" are for the shop, and the others for who bought. */
     public const array KINDS = ['processing', 'payment_failed', 'confirmation', 'shipped', 'cancelled', 'refunded', 'withdrawal', 'orders', 'sign_in', 'shop_order', 'shop_problem', 'shop_withdrawal'];
-
-    /** The minutes before each new try. */
-    private const array AGAIN = [1, 5, 25, 125, 625];
-
-    /** How many go in one run of the schedule, which comes each minute. */
-    private const int EACH = 50;
-
-    /** The row of shop_counters with the moment of the last run. */
-    public const string LAST_RUN = 'mails';
-
-    public $timestamps = false;
-
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return ['to' => 'encrypted', 'data' => 'encrypted:array', 'try_at' => 'datetime', 'sent_at' => 'datetime', 'created_at' => 'datetime'];
-    }
 
     /**
      * @return BelongsTo<Order, $this>
@@ -134,65 +98,38 @@ class Mail extends Model
     }
 
     /**
-     * For the schedule. It also writes that it ran: without it nobody gets a mail, and Shop::missing() closes the shop.
+     * What came since has a mail of its own, or whoever would read this did it.
      */
-    public static function sendAll(): void
+    public function isCurrent(): bool
     {
-        DB::table('shop_counters')->upsert(['name' => self::LAST_RUN, 'value' => now()->getTimestamp()], 'name');
+        $order = $this->order;
 
-        foreach (self::query()->where('status', 'waiting')->where('try_at', '<=', now())->orderBy('id')->limit(self::EACH)->get() as $mail) {
-            $mail->send();
-        }
+        return $order === null || match ($this->kind) {
+            'processing' => $order->status === OrderStatus::Pending && $order->payments()->where('status', PaymentStatus::Processing)->exists(),
+            // When nobody can pay it any more, it says so: nobody else tells who thought that the money was on its way. Not while money may still come.
+            'payment_failed' => $this->canBePaid() || (in_array($order->status, [OrderStatus::Pending, OrderStatus::Expired], true)
+                && $order->payments()->where(fn (Builder $query) => $query->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Processing, PaymentStatus::Review])->orWhereNotNull('check_at'))->doesntExist()),
+            'confirmation', 'shop_order' => in_array($order->status, [OrderStatus::Paid, OrderStatus::Shipped], true),
+            'shop_problem' => $order->problem !== null,
+            default => true,
+        };
     }
 
     /**
-     * Whether the schedule ran in the last hour.
+     * Whether the buyer can still pay the order. It can wait for a day more after the last try.
      */
-    public static function isRunning(): bool
+    public function canBePaid(): bool
     {
-        return (int) DB::table('shop_counters')->where('name', self::LAST_RUN)->value('value') > now()->subHour()->getTimestamp();
+        return $this->order !== null && $this->order->pay_until > now() && Payments::canTryAgain($this->order);
     }
 
-    public function sendAgain(): void
+    protected function letter(): Letter
     {
-        $this->update(['status' => 'waiting', 'tries' => 0, 'try_at' => now(), 'error' => null]);
+        return new Letter($this);
     }
 
-    private function send(): void
+    protected static function counters(): string
     {
-        if ($this->tries > count(self::AGAIN)) {
-            // Its process died each time.
-            $this->update(['status' => 'failed', 'try_at' => null]);
-
-            return;
-        }
-
-        // Taken for ten minutes: when this process dies, the mail goes again. Twice is better than never.
-        $isMine = self::query()->whereKey($this->id)->where('status', 'waiting')->where('tries', $this->tries)->update(['tries' => $this->tries + 1, 'try_at' => now()->addMinutes(10)]) === 1;
-
-        if (! $isMine) {
-            return;
-        }
-
-        $this->refresh();
-
-        try {
-            Mailer::to($this->to)->send(new Letter($this));
-            $this->update(['status' => 'sent', 'sent_at' => now(), 'try_at' => null, 'error' => null]);
-        } catch (Throwable $exception) {
-            $minutes = self::AGAIN[$this->tries - 1] ?? null;
-            $this->update(['status' => $minutes === null ? 'failed' : 'waiting', 'try_at' => $minutes === null ? null : now()->addMinutes($minutes), 'error' => self::reason($exception)]);
-            // Never the message: mail servers repeat the address in it.
-            Log::error("The mail $this->id of the shop could not be sent.", ['kind' => $this->kind, 'exception' => $exception::class, 'code' => $exception->getCode(), 'at' => $exception->getFile().':'.$exception->getLine()]);
-        }
-    }
-
-    private static function reason(Throwable $exception): string
-    {
-        return match (true) {
-            ! $exception instanceof TransportExceptionInterface => 'The mail could not be written. The log of the application says where.',
-            $exception->getCode() >= 400 => "The mail server refused it, with the code {$exception->getCode()}.",
-            default => 'The mail server could not be reached, or refused the connection. Check the settings MAIL_ of the site.',
-        };
+        return 'shop_counters';
     }
 }

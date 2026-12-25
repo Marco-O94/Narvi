@@ -1,0 +1,215 @@
+[
+    {
+        "name": "whole-by-night",
+        "props": {
+            "offer": "double-room",
+            "layout": "whole",
+            "level": 1
+        },
+        "data": {
+            "level": 1,
+            "title": "Double room",
+            "href": "/book/double-room",
+            "image": "/images/example.svg",
+            "summary": "A quiet room on the garden, with breakfast.",
+            "price": "From €100.00 a night",
+            "facts": "1 to 3 people",
+            "see": "See the free dates",
+            "description": "A bed for two, a desk and a bath.\n\nThe third person sleeps on a sofa.",
+            "rulesTitle": "If you cancel",
+            "rules": [
+                "Until 3 days before the start, all that you paid online comes back.",
+                "Until 24 hours before the start, 50% of what you paid online comes back.",
+                "After that, nothing comes back."
+            ],
+            "free": {
+                "title": "Next days on which 2 people can arrive, for 2 nights",
+                "none": "Nothing is free in the next 60 days.",
+                "starts": [
+                    {
+                        "text": "Tuesday, March 2, 2027",
+                        "href": "/book/double-room?people=2&units=2&date=2027-03-02#times"
+                    },
+                    {
+                        "text": "Wednesday, March 3, 2027",
+                        "href": "/book/double-room?people=2&units=2&date=2027-03-03#times"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "whole-by-request-with-children",
+        "props": {
+            "offer": "double-room",
+            "layout": "whole",
+            "level": 1
+        },
+        "data": {
+            "level": 1,
+            "title": "Double room",
+            "href": "/book/double-room",
+            "image": "/images/example.svg",
+            "summary": "A quiet room on the garden, with breakfast.",
+            "price": "From €100.00 a night",
+            "facts": "1 to 3 people",
+            "see": "See the free dates",
+            "description": "A bed for two, a desk and a bath.\n\nThe third person sleeps on a sofa.",
+            "rulesTitle": "If you cancel",
+            "rules": [
+                "Until 3 days before the start, all that you paid online comes back.",
+                "Until 24 hours before the start, 50% of what you paid online comes back.",
+                "After that, nothing comes back."
+            ],
+            "free": {
+                "title": "Next days on which 2 people can arrive, for 2 nights",
+                "none": "Nothing is free in the next 60 days.",
+                "starts": [
+                    {
+                        "text": "Tuesday, March 2, 2027",
+                        "href": "/book/double-room?people=2&units=2&date=2027-03-02#times"
+                    },
+                    {
+                        "text": "Wednesday, March 3, 2027",
+                        "href": "/book/double-room?people=2&units=2&date=2027-03-03#times"
+                    }
+                ]
+            },
+            "answer": "You ask for it first, and a person answers within 2 days. Before that you pay nothing.",
+            "childrenTitle": "Children",
+            "children": [
+                "Children 3 to 12: 50% of the price of an adult",
+                "Under 3: free"
+            ]
+        }
+    },
+    {
+        "name": "card",
+        "props": {
+            "offer": "walking-tour"
+        },
+        "data": {
+            "level": 2,
+            "title": "Walking tour",
+            "href": "/book/walking-tour",
+            "image": "/images/example.svg?n=2",
+            "summary": "Three hours through the old town.",
+            "price": "From €22.00 a person",
+            "facts": "3 hours, 1 to 6 people",
+            "see": "See the free dates"
+        }
+    },
+    {
+        "name": "card-without-a-price-or-a-picture",
+        "props": {
+            "offer": "dinner",
+            "level": 3
+        },
+        "data": {
+            "level": 3,
+            "title": "Dinner",
+            "href": "/book/dinner",
+            "facts": "2 hours, 1 to 4 people",
+            "see": "See the free dates"
+        }
+    },
+    {
+        "name": "whole-with-nothing-free",
+        "props": {
+            "offer": "dinner",
+            "layout": "whole"
+        },
+        "data": {
+            "level": 2,
+            "title": "Dinner",
+            "href": "/book/dinner",
+            "facts": "2 hours, 1 to 4 people",
+            "see": "See the free dates",
+            "rulesTitle": "If you cancel",
+            "rules": [
+                "You can cancel on the page of your booking until it begins. You pay nothing online."
+            ],
+            "free": {
+                "title": "Next free times for 2 people",
+                "zone": "Local time (Europe/Rome)",
+                "none": "Nothing is free in the next 60 days.",
+                "starts": []
+            }
+        }
+    },
+    {
+        "name": "whole-while-nobody-can-book",
+        "props": {
+            "offer": "walking-tour",
+            "layout": "whole"
+        },
+        "data": {
+            "level": 2,
+            "title": "Walking tour",
+            "href": "/book/walking-tour",
+            "image": "/images/example.svg?n=2",
+            "summary": "Three hours through the old town.",
+            "price": "From €22.00 a person",
+            "facts": "3 hours, 1 to 6 people",
+            "see": "See the free dates",
+            "rulesTitle": "If you cancel",
+            "rules": [
+                "Nothing of what you paid online comes back."
+            ]
+        }
+    },
+    {
+        "name": "the-longest",
+        "props": {
+            "offer": "long",
+            "layout": "whole",
+            "level": 4
+        },
+        "data": {
+            "level": 4,
+            "title": "Appartamentosupercalifragilisticosupercalifragilisticosupercalifragilisticosupercalifragilistico",
+            "href": "/book/double-room",
+            "image": "/images/example.svg",
+            "summary": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+            "price": "From €100.00 a night",
+            "facts": "1 to 3 people",
+            "see": "See the free dates",
+            "description": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+            "rulesTitle": "If you cancel",
+            "rules": [
+                "Nothing of what you paid online comes back."
+            ],
+            "free": {
+                "title": "Next free times for 6 people",
+                "zone": "Local time (America/Argentina/Buenos Aires)",
+                "none": "Nothing is free in the next 60 days.",
+                "starts": [
+                    {
+                        "text": "Wednesday, September 22, 2027, 10:00",
+                        "href": "/book/long?people=6&units=1&date=2027-09-22&n=0#times"
+                    },
+                    {
+                        "text": "Wednesday, September 22, 2027, 10:15",
+                        "href": "/book/long?people=6&units=1&date=2027-09-22&n=15#times"
+                    },
+                    {
+                        "text": "Wednesday, September 22, 2027, 10:30",
+                        "href": "/book/long?people=6&units=1&date=2027-09-22&n=30#times"
+                    },
+                    {
+                        "text": "Wednesday, September 29, 2027, 10:00",
+                        "href": "/book/long?people=6&units=1&date=2027-09-29&n=0#times"
+                    },
+                    {
+                        "text": "Wednesday, September 29, 2027, 10:15",
+                        "href": "/book/long?people=6&units=1&date=2027-09-29&n=15#times"
+                    },
+                    {
+                        "text": "Wednesday, September 29, 2027, 10:30",
+                        "href": "/book/long?people=6&units=1&date=2027-09-29&n=30#times"
+                    }
+                ]
+            }
+        }
+    }
+]

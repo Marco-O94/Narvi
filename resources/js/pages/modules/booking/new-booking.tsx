@@ -1,0 +1,338 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { CalendarDays } from 'lucide-react';
+import { useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { FieldRow } from '@/components/field-row';
+import InputError from '@/components/input-error';
+import { Page, PageHeader } from '@/components/page';
+import { SaveErrors } from '@/components/save-errors';
+import { SectionCard } from '@/components/section-card';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { priced } from '@/lib/amounts';
+import { languageName } from '@/lib/language';
+import {
+    Choice,
+    grid,
+    Line,
+    textLink,
+    Tick,
+} from '@/pages/modules/booking/parts';
+import {
+    askedOf,
+    Beyond,
+    childrenOf,
+    Trial,
+} from '@/pages/modules/booking/trial';
+import type { Tried, TrialOffer } from '@/pages/modules/booking/trial';
+
+export type NewBookingProps = {
+    /** The published ones. */
+    offers: TrialOffer[];
+    /** From the calendar. */
+    preset: Record<'offer' | 'resource' | 'date' | 'time', string | null>;
+    languages: string[];
+    canAskToPay: boolean;
+    /** The same form sent twice makes one booking. */
+    formKey: string;
+};
+
+const address = '/admin/booking/bookings';
+
+export default function NewBooking({
+    offers,
+    preset,
+    languages,
+    canAskToPay,
+    formKey,
+}: NewBookingProps) {
+    const serves = ({ resources }: TrialOffer) =>
+        resources.some(({ id }) => String(id) === preset.resource);
+    const [offer, setOffer] = useState(
+        () =>
+            offers.find(({ id }) => String(id) === preset.offer) ??
+            offers.find(serves) ??
+            offers[0],
+    );
+    const presetOf = (offer: TrialOffer) =>
+        askedOf(offer, {
+            date: preset.date ?? '',
+            time: offer.unit === 'slot' ? (preset.time ?? '') : '',
+            resource: serves(offer) ? (preset.resource ?? '') : '',
+        });
+    const [asked, setAsked] = useState(() => offer && presetOf(offer));
+    const [start, setStart] = useState<Tried | null>(null);
+    const [asksToPay, setAsksToPay] = useState(false);
+    const form = useForm({
+        name: '',
+        email: '',
+        phone: '',
+        note: '',
+        language: languages[0],
+        pay_until: '',
+    });
+    const { data } = form;
+    const errors = form.errors as Record<string, string>;
+    const leaveDialog = useUnsavedChanges(form.isDirty);
+
+    if (!offer || !asked) {
+        return (
+            <>
+                <Head title="New booking" />
+                <Page>
+                    <PageHeader title="New booking" />
+                    <EmptyState
+                        icon={CalendarDays}
+                        title="Nothing can be booked yet"
+                        action={
+                            <Button variant="outline" asChild>
+                                <Link href="/admin/booking/offers">Offers</Link>
+                            </Button>
+                        }
+                    >
+                        Publish an offer first, with what serves it and a price.
+                    </EmptyState>
+                </Page>
+            </>
+        );
+    }
+
+    const save = () => {
+        form.transform((data) => ({
+            ...data,
+            form_key: formKey,
+            offer: offer.id,
+            when: start?.key ?? '',
+            people: Number(asked.people),
+            children: childrenOf(asked),
+            units: Number(asked.units),
+            resource: asked.resource ? Number(asked.resource) : null,
+            beyond: start?.beyond ?? false,
+            asks_to_pay: asksToPay,
+            pay_until: asksToPay ? data.pay_until : null,
+        }));
+        form.post(address, { onError: () => window.scrollTo({ top: 0 }) });
+    };
+    const line = (
+        name: 'name' | 'email' | 'phone',
+        label: string,
+        hint?: string,
+    ) => (
+        <Line
+            id={name}
+            label={label}
+            hint={hint}
+            type={name === 'email' ? 'email' : undefined}
+            required={name === 'name' || (name === 'email' && asksToPay)}
+            autoComplete="off"
+            error={errors[name]}
+            value={data[name]}
+            onChange={(value) => form.setData({ ...data, [name]: value })}
+        />
+    );
+    const price = start?.price;
+
+    return (
+        <>
+            <Head title="New booking" />
+            {leaveDialog}
+
+            <Page>
+                <PageHeader
+                    sticky
+                    title="New booking"
+                    description="Made by telephone or at the desk."
+                    actions={
+                        <Button
+                            form="booking"
+                            disabled={form.processing || start === null}
+                        >
+                            {asksToPay ? 'Hold the place' : 'Book'}
+                        </Button>
+                    }
+                />
+                <SaveErrors
+                    errors={errors}
+                    fields={{
+                        offer: 'what',
+                        'try-date': 'when',
+                        name: 'the name',
+                        email: 'the email',
+                        phone: 'the telephone',
+                        pay_until: 'the day of the payment',
+                    }}
+                />
+
+                <form
+                    id="booking"
+                    noValidate
+                    className="grid items-start gap-6 xl:grid-cols-2"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+
+                        // Enter in a field before a time is chosen.
+                        if (start) {
+                            save();
+                        }
+                    }}
+                >
+                    <SectionCard title="What and when">
+                        <div className="space-y-5">
+                            <Choice
+                                id="offer"
+                                label="What"
+                                error={errors.offer}
+                                value={String(offer.id)}
+                                options={offers.map(({ id, title }) => [
+                                    String(id),
+                                    title,
+                                ])}
+                                onChange={(id) => {
+                                    const other = offers.find(
+                                        (one) => String(one.id) === id,
+                                    )!;
+                                    setOffer(other);
+                                    setStart(null);
+                                    setAsked({
+                                        ...askedOf(other),
+                                        date: asked.date,
+                                    });
+                                }}
+                            />
+                            <Trial
+                                key={offer.id}
+                                offer={offer}
+                                asked={asked}
+                                onAsk={setAsked}
+                                chosen={start}
+                                onChoose={setStart}
+                            />
+                            <InputError message={errors.when} />
+                            <Beyond start={start} />
+                        </div>
+                    </SectionCard>
+
+                    <div className="space-y-6">
+                        <SectionCard title="Who">
+                            <div className="space-y-5">
+                                {line('name', 'Name')}
+                                <div className={grid.two}>
+                                    {line('phone', 'Telephone')}
+                                    {line(
+                                        'email',
+                                        'Email',
+                                        'With it they get a confirmation, and the page of their booking.',
+                                    )}
+                                </div>
+                                <FieldRow
+                                    id="note"
+                                    label="Note"
+                                    hint="Nothing about health or other private matters."
+                                    error={errors.note}
+                                >
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={3}
+                                            maxLength={2000}
+                                            value={data.note}
+                                            onChange={({ target }) =>
+                                                form.setData(
+                                                    'note',
+                                                    target.value,
+                                                )
+                                            }
+                                        />
+                                    )}
+                                </FieldRow>
+                                {languages.length > 1 && (
+                                    <Choice
+                                        id="language"
+                                        label="Language of their mails"
+                                        error={errors.language}
+                                        value={data.language}
+                                        options={languages.map((tag) => [
+                                            tag,
+                                            languageName(tag),
+                                        ])}
+                                        onChange={(language) =>
+                                            form.setData({ ...data, language })
+                                        }
+                                    />
+                                )}
+                            </div>
+                        </SectionCard>
+
+                        <SectionCard
+                            title="Payment"
+                            description={
+                                price
+                                    ? price.total === 0
+                                        ? 'There is nothing to pay.'
+                                        : asksToPay
+                                          ? `It costs ${priced(price.total, price.currency)}. The place is held until the payment arrives.`
+                                          : `It costs ${priced(price.total, price.currency)}. The booking is confirmed at once, and paid on arrival.`
+                                    : undefined
+                            }
+                        >
+                            <div className="space-y-4">
+                                {price?.total !== 0 &&
+                                    (canAskToPay ? (
+                                        <Tick
+                                            checked={asksToPay}
+                                            onChange={setAsksToPay}
+                                        >
+                                            Ask for the payment online first
+                                            <span className="block text-xs/5 text-muted-foreground">
+                                                The place is held until then,
+                                                and confirmed when the money is
+                                                there.
+                                            </span>
+                                        </Tick>
+                                    ) : (
+                                        <p className="text-sm/6 text-muted-foreground">
+                                            To ask for a payment online, connect
+                                            Stripe or PayPal under{' '}
+                                            <Link
+                                                href="/admin/integrations"
+                                                className={textLink}
+                                            >
+                                                Integrations
+                                            </Link>
+                                            .
+                                        </p>
+                                    ))}
+                                {asksToPay && price?.total !== 0 && (
+                                    <Line
+                                        id="pay_until"
+                                        label="Hold it until the end of"
+                                        type="date"
+                                        required
+                                        hint={
+                                            price
+                                                ? `They pay ${priced(price.due || price.total, price.currency)}.`
+                                                : undefined
+                                        }
+                                        error={errors.pay_until}
+                                        value={data.pay_until}
+                                        onChange={(pay_until) =>
+                                            form.setData({ ...data, pay_until })
+                                        }
+                                    />
+                                )}
+                            </div>
+                        </SectionCard>
+                    </div>
+                </form>
+            </Page>
+        </>
+    );
+}
+
+NewBooking.layout = {
+    breadcrumbs: [
+        { title: 'Bookings', href: address },
+        { title: 'New booking', href: `${address}/create` },
+    ],
+};

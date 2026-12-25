@@ -1,12 +1,12 @@
 <?php
 
+use App\Http\Middleware\NotStored;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 use Narvi\Shop\CategoryController;
 use Narvi\Shop\ChannelController;
 use Narvi\Shop\Checkout\CartController;
 use Narvi\Shop\Checkout\CheckoutController;
-use Narvi\Shop\Checkout\NotStored;
 use Narvi\Shop\Checkout\OnlyWhenOpen;
 use Narvi\Shop\Customers\AccountController;
 use Narvi\Shop\Customers\WithdrawController;
@@ -15,7 +15,6 @@ use Narvi\Shop\DiscountController;
 use Narvi\Shop\FeedController;
 use Narvi\Shop\Orders\OrderController;
 use Narvi\Shop\OrdersController;
-use Narvi\Shop\Payments\MessageController;
 use Narvi\Shop\PriceController;
 use Narvi\Shop\ProductController;
 use Narvi\Shop\PublicController;
@@ -86,9 +85,6 @@ foreach (['', '{language}/'] as $start) {
 
 // Without a session: only the sales channels ask for it.
 Route::get('feeds/{channel}-{secret}.{extension}', FeedController::class)->where(['channel' => '[a-z]+', 'secret' => '[A-Za-z0-9]{40}', 'extension' => 'csv|tsv']);
-
-// Without a session, a cookie or a limit: only a provider sends here, and it signs what it sends.
-Route::post('shop/payments/{provider}/messages', MessageController::class)->where('provider', '[a-z]+')->name('shop.messages');
 
 Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/shop')->name('shop.')->group(function () {
     Route::get('products', [ProductController::class, 'index'])->name('products.index');

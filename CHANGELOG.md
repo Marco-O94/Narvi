@@ -3,6 +3,39 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- With the module Shop or Bookings, visitors can choose Klarna beside the card, and pay on a page of Stripe that takes only Klarna. Choose it in the settings of Stripe under Integrations, after you read there what Klarna asks of a business. It is off for a new connection, and left out for a company, for what is sent later and for a deposit. For stays, tours and down payments Klarna wants an approval first. Once you saved a choice, a buyer who pays in US dollars and may not use Klarna does not see Link either, because Klarna can be chosen in it too.
+- With either module, the test of Stripe under Integrations says whether Klarna is on in the Dashboard of Stripe.
+- A module Bookings, off at first: rooms by the night, tables, tours with places and appointments, with prices, opening hours, closing days, deposits and the time zone of the place. No place is given twice, also while somebody is paying.
+- With that module, a calendar by month, week and day, bookings made by telephone or at the desk, moving and cancelling them, and what was paid at the desk. An administrator gives money back, and downloads a file for the books.
+- With that module, trying a date on an offer shows what a visitor would be offered, and which row of the price list gives the price.
+- With that module, visitors see what is free under /book, book in English or Italian, and pay in full, a deposit or on arrival. An address under /book or /booking that a page of your site has is taken over once an offer is public.
+- With that module, who booked has a page of their own to pay, cancel or withdraw from the contract, and gets a mail about each change. You get one for each new booking, and when something needs you.
+- With that module, two blocks show what can be booked on any page, all of it or one offer with its next free times, and lead to where visitors book. The pages of the offers are in the sitemap.
+- With that module, an agent says what is free and what it costs, writes the texts of an offer, and reads the bookings without the names. It books, cancels and gives back nothing.
+- With that module, an offer can wait for your answer: a visitor asks and pays nothing, the place is held, and you accept or refuse it with a reason under Bookings. Without an answer in the hours that you choose, 48 at first, the request ends by itself. What is paid online is asked for after you accept.
+- With that module, children can be counted apart from the adults: you name each kind, such as Children 3 to 12, and choose a price, a percentage of the price of an adult or nothing, and whether they take a place. The page, the mails, the panel and the list of who comes say how many of each come.
+- With that module, a room that you also sell on Booking.com, Airbnb or another site: add the iCal address of that site to the resource, and what is busy there cannot be booked here. Narvi reads it every 15 minutes. When both sold the same nights before one read the other, nothing is cancelled: the booking gets a problem, and you decide. The dashboard says when a calendar was not read for hours, or only in part.
+- With that module, each resource has a calendar for other sites at a secret address, which says when it is taken and never by whom. Those sites read it when they want to, often only every few hours, so until then they can still sell what was booked here.
+- Turning that module off deletes the bookings that nobody paid and the tests. Everything else stays. Download the list of who comes first: the confirmed bookings stay valid, and the panel does not show them while it is off.
+
+### Changed
+
+- In the shop, a mail that waited long no longer says what is not true any more, such as to pay again an order that is paid. It is left out, and one about a failed payment names the moment until which the buyer can pay, or says that it is too late.
+- In the shop, the mail with somebody's orders goes to the address written on each order, not to the spelling typed in the form.
+- A connection to Stripe made before this release works as it did, also with Klarna when it is on in the Dashboard of Stripe. The next time you save its settings you choose whether to offer Klarna.
+- In the shop, the mail that confirms an order, the page of the order and the panel say with what it was paid, such as Stripe, by card, or Klarna, once Stripe tells. When it does not, they say only Stripe.
+- In the shop, of two people who save who sells for the first time at the same moment, the second is told, and nothing is lost.
+- In the shop, an order, a payment or a refund that goes wrong in the scheduler no longer holds up the others.
+- In the shop, a buyer who finishes on the page of Klarna after the page of Stripe ended is not lost: Narvi asks again for some hours.
+- On the page of an order that is not paid, the button to pay and the one to cancel stand side by side on a wide screen.
+- In the shop, the page VAT abroad writes the day of the last save as the other pages do.
+- The question before you turn the module Measurement off says what is deleted for good: the orders and the forms that a tool was still to be told.
+- The question before you turn the shop off says that a dispute or a refund made at Stripe or PayPal is not noted meanwhile. Look there when you turn it back on.
+
 ## [0.2.1] - 2026-12-24
 
 ### Added

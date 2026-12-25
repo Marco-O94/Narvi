@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { safeUrl } from '@/lib/safe-url';
-import { measureCheckout } from './measure-once';
-import type { Sold } from './measure-once';
+import { measureCheckout } from '@/lib/measure-once';
+import type { Sold } from '@/lib/measure-once';
 import {
     AmountList,
     Aside,
@@ -61,7 +61,8 @@ type Words = Record<
     | 'back'
     | 'accept'
     | 'place'
-    | 'then',
+    | 'then'
+    | 'klarna_company',
     string
 >;
 
@@ -121,6 +122,10 @@ export default function Checkout({
     const [provider, setProvider] = useState(
         old.provider ?? providers[0]?.name ?? '',
     );
+    const [companies, setCompanies] = useState({
+        shipping: old['shipping.company'] ?? '',
+        billing: old['billing.company'] ?? '',
+    });
     // As text: each answer of the server brings another object with the same cart.
     const sold = JSON.stringify(event);
 
@@ -135,6 +140,16 @@ export default function Checkout({
     } | null>(null);
     const chosen = asked ?? { country, way };
     const isPickup = ways.find(({ id }) => id === way)?.isPickup === true;
+    // Klarna is for persons. The server looks again.
+    const isCompany =
+        companies[isPickup || hasOther ? 'billing' : 'shipping'].trim() !== '';
+    const choices = providers.filter(
+        ({ name }) => name !== 'klarna' || !isCompany,
+    );
+    const paysWith =
+        choices.length === 1
+            ? choices[0]
+            : choices.find(({ name }) => name === provider);
     const isOpen = country !== null && way !== null;
     // From then on it is only hidden, with what was typed, while nothing goes to the chosen country.
     const [wasOpen, setWasOpen] = useState(isOpen);
@@ -158,7 +173,12 @@ export default function Checkout({
         name: string,
         label: string,
         autoComplete: string,
-        input: { maxLength: number; required?: boolean; type?: string },
+        input: {
+            maxLength: number;
+            required?: boolean;
+            type?: string;
+            onChange?: (event: { target: { value: string } }) => void;
+        },
         hint?: string,
     ) => (
         <Field
@@ -187,7 +207,14 @@ export default function Checkout({
                 `${kind}.company`,
                 words.company,
                 `${kind} organization`,
-                { maxLength: 100 },
+                {
+                    maxLength: 100,
+                    onChange: ({ target }) =>
+                        setCompanies((all) => ({
+                            ...all,
+                            [kind]: target.value,
+                        })),
+                },
             )}
             {text(
                 errors,
@@ -234,9 +261,10 @@ export default function Checkout({
                     <Part title={words.where} className="mt-0">
                         <p className="mt-5 mb-5 text-base/7">
                             {fill(words.offer, {
-                                providers: providers
+                                // A label can have a comma.
+                                providers: choices
                                     .map(({ label }) => label)
-                                    .join(', '),
+                                    .join('; '),
                             })}{' '}
                             {delivers}
                         </p>
@@ -493,13 +521,26 @@ export default function Checkout({
                                         <Part title={words.payment}>
                                             <div className="mt-5">
                                                 <ProviderChoice
-                                                    providers={providers}
+                                                    providers={choices}
                                                     label={words.payment}
                                                     isTitled
-                                                    chosen={provider}
+                                                    chosen={
+                                                        paysWith?.name ?? ''
+                                                    }
                                                     error={errors.provider}
                                                     onChoose={setProvider}
                                                 />
+                                                {/* Always there: many readers say nothing of one that appears with its text. */}
+                                                <div role="status">
+                                                    {choices.length <
+                                                        providers.length && (
+                                                        <p className="mt-3 text-sm/6 text-current/80">
+                                                            {
+                                                                words.klarna_company
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </div>
                                             </div>
                                         </Part>
 
@@ -585,16 +626,14 @@ export default function Checkout({
                                             >
                                                 {words.place}
                                             </Button>
-                                            <p className="mt-2 text-sm/6 text-current/80">
-                                                {fill(words.then, {
-                                                    provider:
-                                                        providers.find(
-                                                            ({ name }) =>
-                                                                name ===
-                                                                provider,
-                                                        )?.label ?? '',
-                                                })}
-                                            </p>
+                                            {paysWith && (
+                                                <p className="mt-2 text-sm/6 text-current/80">
+                                                    {fill(words.then, {
+                                                        provider:
+                                                            paysWith.label,
+                                                    })}
+                                                </p>
+                                            )}
                                         </Part>
                                     </div>
                                 );

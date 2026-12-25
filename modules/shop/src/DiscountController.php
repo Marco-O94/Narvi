@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Payments\Money;
 use Narvi\Shop\Checkout\Discount;
 
 class DiscountController extends Controller

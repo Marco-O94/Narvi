@@ -21,7 +21,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Violations } from '@/components/violations';
 import { languageName } from '@/lib/language';
-import { FormDialog, useDialogs } from '@/pages/modules/shop/form-dialog';
+import { FormDialog, useDialogs } from '@/components/form-dialog';
 import { textLink } from '@/pages/modules/shop/product-parts';
 import type { Paginated } from '@/types';
 

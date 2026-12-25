@@ -25,7 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { languageName } from '@/lib/language';
 import { digitsOf, typed, written } from '@/pages/modules/shop/amounts';
-import { FormDialog, useDialogs } from '@/pages/modules/shop/form-dialog';
+import { FormDialog, useDialogs } from '@/components/form-dialog';
 
 type Way = {
     id: number;

@@ -205,7 +205,7 @@ test('the standard rates fill only what is empty, and nothing is saved by itself
                 ]}
                 homeRates={[2200, 400]}
                 rates={[{ country: 'DE', home_rate: 2200, rate: 1800 }]}
-                confirmedAt={null}
+                confirmedAt="2026-12-24T12:00:00+00:00"
                 country="IT"
                 isUsed
                 standard={{ IT: 2200, DE: 1900, FI: 2550 }}
@@ -216,7 +216,9 @@ test('the standard rates fill only what is empty, and nothing is saved by itself
     expect(document.body.textContent).toContain(
         'This is not tax or legal advice',
     );
-    expect(document.body.textContent).toContain('3 missing.');
+    expect(document.body.textContent).toContain(
+        '3 missing. Last saved on Dec 24, 2026.',
+    );
     await press('Propose the standard rates');
     expect(
         [...document.querySelectorAll('input')].map(({ value }) => value),

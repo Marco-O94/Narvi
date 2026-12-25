@@ -4,29 +4,27 @@ namespace Narvi\Shop;
 
 use App\Models\Page;
 use App\Models\Setting;
-use App\PublicPage;
-use App\Site;
+use App\RevisionConflict;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Narvi\Payments\Providers;
+use Narvi\Payments\Seller;
 use Narvi\Shop\Checkout\Vat;
 
 /**
- * Who sells and by which rules: the setting "shop.selling". It is apart from Shop::settings(), so that saving one never loses the other.
+ * Who sells and by which rules: what Seller knows for every module, and in the same setting what only the shop asks. It is apart from Shop::settings(), so that saving one never loses the other.
  *
  * @phpstan-type Settings array{seller: array{name: string|null, address: string|null, email: string|null, phone: string|null, tax_number: string|null, register: string|null}, country: string|null, vat_mode: string, vat_note: string|null, orders_email: string|null, terms_page: int|null, privacy_page: int|null, withdrawal_page: int|null, guarantee_page: int|null, withdrawal_days: int, return_cost: string, keep_years: int}
  */
 final class Selling
 {
     /** Stored by id, so that a page can move. */
-    public const array PAGES = ['terms_page', 'privacy_page', 'withdrawal_page', 'guarantee_page'];
+    public const array PAGES = Seller::PAGES;
 
     /** Without these nobody can buy. */
     private const array NEEDED = ['terms_page', 'privacy_page', 'withdrawal_page'];
 
-    /** Those that both providers take with two decimals. */
-    public const array CURRENCIES = ['EUR', 'CZK', 'DKK', 'PLN', 'SEK', 'GBP', 'CHF', 'NOK', 'USD'];
-
-    private const string SETTING = 'shop.selling';
+    public const array CURRENCIES = Providers::CURRENCIES;
 
     /**
      * "vat_mode" is "destination" for the rates of the country of the buyer, or "home". "vat_note" is a sentence for the mails. "orders_email" gets those for
@@ -37,14 +35,11 @@ final class Selling
      */
     public static function current(): array
     {
-        $stored = json_decode((string) json_encode(Setting::read(self::SETTING)), true) ?? [];
-
         /** @var Settings */
         return [
-            'country' => null, 'vat_mode' => 'destination', 'vat_note' => null, 'orders_email' => null, ...array_fill_keys(self::PAGES, null),
-            'withdrawal_days' => 14, 'return_cost' => 'customer', 'keep_years' => 10,
-            ...$stored,
-            'seller' => [...array_fill_keys(['name', 'address', 'email', 'phone', 'tax_number', 'register'], null), ...$stored['seller'] ?? []],
+            'vat_mode' => 'destination', 'orders_email' => null, 'withdrawal_days' => 14, 'return_cost' => 'customer',
+            ...Seller::stored(),
+            ...Seller::current(),
         ];
     }
 
@@ -53,13 +48,13 @@ final class Selling
      */
     public static function save(array $settings): void
     {
-        Setting::write(self::SETTING, $settings);
+        Setting::write(Seller::SETTING, $settings);
     }
 
     /**
      * As save(), for a form that a person opened.
      *
-     * @param  string  $seen  Shop::seen() of what the form showed
+     * @param  string  $seen  RevisionConflict::seen() of what the form showed
      * @param  array<string, mixed>  $values
      *
      * @throws ValidationException when somebody else saved in the meantime
@@ -67,8 +62,8 @@ final class Selling
     public static function change(string $seen, array $values): void
     {
         DB::transaction(function () use ($seen, $values): void {
-            Setting::query()->lockForUpdate()->find(self::SETTING);
-            Shop::refuseUnlessSeen($seen, self::current());
+            Seller::lock();
+            RevisionConflict::refuseUnlessSeen($seen, self::current());
             self::save([...self::current(), ...$values]);
         });
     }
@@ -91,9 +86,7 @@ final class Selling
 
     public static function knowsSeller(): bool
     {
-        ['seller' => $seller, 'country' => $country] = self::current();
-
-        return $country !== null && $seller['name'] !== null && $seller['address'] !== null && $seller['email'] !== null;
+        return Seller::knows();
     }
 
     /**
@@ -101,15 +94,12 @@ final class Selling
      */
     public static function terms(string $language): string
     {
-        $public = app(PublicPage::class);
-        $pages = array_diff_key(self::pages($language), ['privacy_page' => 0]);
-
-        return implode("\n\n", array_map(fn (Page $page): string => trim((string) $public->markdown($page)->getContent()), $pages));
+        return Seller::terms($language, ['terms_page', 'withdrawal_page', 'guarantee_page']);
     }
 
     public static function hasPages(): bool
     {
-        return array_diff(self::NEEDED, array_keys(self::pages(Site::current()->language))) === [];
+        return Seller::hasPages(self::NEEDED);
     }
 
     /**
@@ -119,20 +109,6 @@ final class Selling
      */
     public static function pages(string $language): array
     {
-        $ids = array_filter(array_intersect_key(self::current(), array_flip(self::PAGES)));
-        $stored = $ids === [] ? collect() : Page::query()->whereKey($ids)->get()->keyBy('id');
-        $versions = Page::versionsOf($stored->map(fn (Page $page): string => $page->group())->all(), Site::current());
-        $pages = [];
-
-        foreach ($ids as $name => $id) {
-            $other = array_find($versions[$id] ?? [], fn (array $version): bool => $version['language'] === $language && $version['published']);
-            $page = $other === null ? $stored->get($id) : Page::query()->find($other['id']);
-
-            if ($page?->published_at !== null) {
-                $pages[$name] = $page;
-            }
-        }
-
-        return $pages;
+        return Seller::pages($language);
     }
 }

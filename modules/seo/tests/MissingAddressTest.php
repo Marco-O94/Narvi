@@ -100,6 +100,8 @@ class MissingAddressTest extends TestCase
         $page = Page::factory()->create(['path' => '/new']);
         Redirect::add('/old', '/new');
         $page->update(['published_at' => null]);
+        // The list puts the last one seen first: within one moment the path decides.
+        $this->freezeTime();
 
         foreach (['/new', '/old', '/other'] as $path) {
             $this->get($path)->assertNotFound();

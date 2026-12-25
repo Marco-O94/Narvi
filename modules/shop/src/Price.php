@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Narvi\Payments\Money;
 
 /**
  * What was asked for a variant from "since" until the next row, or until now. A row is never changed: the lowest price of the

@@ -47,24 +47,3 @@ export const State = ({ order }: { order: OrderRow }) =>
             {text}
         </StatusBadge>
     ));
-
-export const Elsewhere = ({
-    checked,
-    onChange,
-}: {
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-}) => (
-    <label className="flex items-start gap-3 text-sm/6">
-        <input
-            type="checkbox"
-            className="mt-1.5 accent-foreground"
-            checked={checked}
-            onChange={({ target }) => onChange(target.checked)}
-        />
-        <span>
-            I gave the money back already in another way. The provider is not
-            asked, and this only writes it down.
-        </span>
-    </label>
-);

@@ -80,7 +80,7 @@
         "example": { "form": "/contact/messages" }
     },
     "product_view": {
-        "description": "The page of a product was opened, or another variant of it. The shop module sends it.",
+        "description": "The page of a product was opened, or another variant of it, or the page of something that can be booked. The modules for the shop and for bookings send it.",
         "fields": {
             "type": "object",
             "additionalProperties": false,
@@ -142,7 +142,7 @@
         }
     },
     "checkout_start": {
-        "description": "A visitor began to pay. The checkout of the shop module sends it, once for each content of the cart. The total is that of the articles after the discount, before the delivery.",
+        "description": "A visitor began to pay. The checkout of the shop module sends it, once for each content of the cart: the total is that of the articles after the discount, before the delivery. That of the bookings module sends it with the whole price, also when only a deposit is paid.",
         "fields": {
             "type": "object",
             "additionalProperties": false,
@@ -185,7 +185,7 @@
         }
     },
     "purchase": {
-        "description": "An order was paid.",
+        "description": "An order was paid, or money came in for a booking. Its value is the whole price, also after a deposit.",
         "fields": {
             "type": "object",
             "additionalProperties": false,

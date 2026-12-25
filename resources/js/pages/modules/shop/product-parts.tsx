@@ -1,15 +1,19 @@
-import { CircleAlert, ExternalLink, ImageOff, Trash2 } from 'lucide-react';
+import { CircleAlert, ExternalLink, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PageHeader } from '@/components/page';
+import { Picture } from '@/components/picture';
 import { RowMenu } from '@/components/row-menu';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
+import { textLink } from '@/components/text-link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
+
+export { Picture } from '@/components/picture';
+export { textLink } from '@/components/text-link';
 
 /** What the three screens of a product have in common. */
 export type ProductHead = {
@@ -30,39 +34,6 @@ export type ProductHead = {
 };
 
 const address = '/admin/shop/products';
-
-/** A link or a button inside a sentence. */
-export const textLink =
-    'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
-
-export function Picture({
-    src,
-    className = 'size-10',
-}: {
-    src: string | null;
-    className?: string;
-}) {
-    return src ? (
-        <img
-            src={src}
-            alt=""
-            loading="lazy"
-            className={cn(
-                'shrink-0 rounded-md bg-muted object-cover',
-                className,
-            )}
-        />
-    ) : (
-        <span
-            className={cn(
-                'flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground',
-                className,
-            )}
-        >
-            <ImageOff aria-hidden="true" className="size-5" />
-        </span>
-    );
-}
 
 /** The product and its three parts. Its first button is in "actions". */
 export function ProductHeader({

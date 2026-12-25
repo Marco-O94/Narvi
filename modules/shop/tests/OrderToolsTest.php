@@ -4,6 +4,8 @@ namespace Narvi\Shop\Tests;
 
 use App\Site;
 use Narvi\Core\Modules\Modules;
+use Narvi\Payments\SeenStatus;
+use Narvi\Payments\Tests\PretendProvider;
 use Narvi\Shop\GetOrder;
 use Narvi\Shop\GetSelling;
 use Narvi\Shop\ListOrders;
@@ -11,7 +13,6 @@ use Narvi\Shop\Mails\Mail;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\SeenStatus;
 use Narvi\Shop\ShipOrder;
 
 require_once __DIR__.'/SellingTestCase.php';

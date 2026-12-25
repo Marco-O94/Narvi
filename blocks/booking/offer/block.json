@@ -1,0 +1,184 @@
+{
+    "contract": 1,
+    "type": "booking/offer",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Offer to book",
+    "description": "One thing that visitors can book, such as a room, a table, a tour or an appointment, with its price as it is now and a link to its page, where they choose a day and book. Use \"card\" to lead to it from any page, and \"whole\" on a page that is about it alone. The page keeps only its code: never write a price, a rule or a free time in a page. It shows nothing while the offer is a draft. For several use booking/list.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "offer"
+        ],
+        "properties": {
+            "offer": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 100,
+                "description": "The code of the offer: \"code\" in booking_list_offers, and under the name for the address on the screen of the offer."
+            },
+            "layout": {
+                "type": "string",
+                "enum": [
+                    "card",
+                    "whole"
+                ],
+                "default": "card",
+                "description": "\"card\" for the picture, the title, the summary, the price and a link. \"whole\" adds the description, what happens if one cancels and the next free times."
+            },
+            "level": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2,
+                    3,
+                    4
+                ],
+                "default": 2,
+                "description": "The heading level of the title: one more than the heading above it, and 1 only when it is the title of the page."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "booking/offer",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "level",
+                "title",
+                "href",
+                "see"
+            ],
+            "properties": {
+                "level": {
+                    "type": "integer",
+                    "enum": [
+                        1,
+                        2,
+                        3,
+                        4
+                    ],
+                    "role": "level"
+                },
+                "title": {
+                    "type": "string",
+                    "role": "heading"
+                },
+                "href": {
+                    "type": "string",
+                    "role": "link"
+                },
+                "image": {
+                    "type": "string",
+                    "format": "image",
+                    "description": "The first picture."
+                },
+                "summary": {
+                    "type": "string",
+                    "role": "text"
+                },
+                "price": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "Such as \"From €100.00 a night\". None for what costs nothing."
+                },
+                "facts": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "How long it takes and for how many people."
+                },
+                "see": {
+                    "type": "string",
+                    "description": "The words of the link."
+                },
+                "description": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "With \"whole\", as the rest."
+                },
+                "answer": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "That a person answers each visitor first, and in what time. None when one books at once."
+                },
+                "childrenTitle": {
+                    "type": "string",
+                    "role": "text"
+                },
+                "children": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "What each kind of children pays, when the offer counts them apart."
+                },
+                "rulesTitle": {
+                    "type": "string",
+                    "role": "text"
+                },
+                "rules": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "What comes back to whoever cancels."
+                },
+                "free": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "title",
+                        "none",
+                        "starts"
+                    ],
+                    "description": "None while visitors cannot book.",
+                    "properties": {
+                        "title": {
+                            "type": "string",
+                            "role": "text"
+                        },
+                        "zone": {
+                            "type": "string",
+                            "role": "text",
+                            "description": "By which clock the times are."
+                        },
+                        "none": {
+                            "type": "string",
+                            "description": "The words when nothing is free."
+                        },
+                        "starts": {
+                            "type": "array",
+                            "role": "list",
+                            "maxItems": 6,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "text",
+                                    "href"
+                                ],
+                                "properties": {
+                                    "text": {
+                                        "type": "string",
+                                        "role": "label"
+                                    },
+                                    "href": {
+                                        "type": "string",
+                                        "role": "link"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

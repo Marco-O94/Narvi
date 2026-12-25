@@ -60,7 +60,7 @@ class MeasurementServiceProvider extends ServiceProvider
         });
 
         // The schedule above is gone then, and with it what deletes the data of the visitors.
-        $modules->turningOff('measurement', fn () => ServerEvent::query()->delete());
+        $modules->turningOff('measurement', fn () => ServerEvent::query()->delete(), 'Deleted for good: the orders and the forms that the server still had to tell a tool, and the list of those that it told in the last 30 days. What is connected, the consent and the results stay, and are there again when you turn it back on. While it is off, no tool loads and nothing is measured.');
 
         $modules->navigation('measurement', 'Results', 'measurement.results');
         $modules->pageTab('measurement', 'results', ResultsController::tab(...), last: true);

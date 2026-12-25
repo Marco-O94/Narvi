@@ -210,6 +210,16 @@ class ReleaseTest extends TestCase
         $this->assertDirectoryDoesNotExist("$this->folder/out/narvi");
     }
 
+    public function test_a_release_holds_every_package_of_the_modules(): void
+    {
+        // It is built with "composer install --no-dev", and has no other package than these.
+        $packages = array_column(json_decode((string) file_get_contents(base_path('composer.lock')), true)['packages'], 'name');
+
+        foreach (File::directories(base_path('modules')) as $directory) {
+            $this->assertContains('narvi/'.basename($directory), $packages);
+        }
+    }
+
     public function test_a_checkout_that_is_not_ready_is_not_packaged(): void
     {
         $this->checkout();

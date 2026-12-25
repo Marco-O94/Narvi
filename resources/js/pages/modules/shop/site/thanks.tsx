@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { safeUrl } from '@/lib/safe-url';
-import { measurePurchase } from './measure-once';
-import type { Sold } from './measure-once';
+import { measurePurchase } from '@/lib/measure-once';
+import type { Sold } from '@/lib/measure-once';
 import {
     AmountList,
     Aside,
