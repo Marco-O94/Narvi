@@ -412,6 +412,19 @@ class BookingsPanelTest extends PanelTestCase
         $this->assertSame(BookingStatus::Cancelled, $booking->refresh()->status);
     }
 
+    public function test_money_written_down_to_zero_still_needs_an_administrator_to_cancel(): void
+    {
+        $this->signIn(isAdministrator: false);
+        $this->postJson(self::URL.'/bookings', self::form(self::tour(), '2027-06-26 10:00'))->assertRedirect();
+        $booking = Booking::query()->sole();
+        $paid = fn (int $amount) => $this->postJson(self::url($booking, '/paid'), ['amount' => $amount, 'revision' => $booking->refresh()->revision]);
+        $paid(5000)->assertRedirect();
+        $paid(0)->assertRedirect();
+        $this->assertSame(0, $booking->refresh()->paid_outside);
+        $this->post(self::url($booking, '/cancel'), ['revision' => $booking->revision])->assertForbidden();
+        $this->assertSame(BookingStatus::Confirmed, $booking->refresh()->status);
+    }
+
     public function test_one_that_changed_since_a_person_looked_is_not_cancelled(): void
     {
         $rooms = self::rooms();

@@ -339,10 +339,11 @@ class BookingsController extends Controller
 
     /**
      * Whether money came for it or is on its way, also when it is another amount than was asked and no part of the booking.
+     * Money once written down as paid outside counts for good: whoever may not cancel could set it to zero first.
      */
     private static function hasMoney(Booking $booking): bool
     {
-        return $booking->paid_total + $booking->paid_outside > 0 || $booking->payments->contains(fn (Payment $payment): bool => in_array($payment->status, [PaymentStatus::Processing, PaymentStatus::Paid, PaymentStatus::Review], true));
+        return $booking->paid_total + $booking->paid_outside > 0 || $booking->history()->where('what', 'paid_outside')->exists() || $booking->payments->contains(fn (Payment $payment): bool => in_array($payment->status, [PaymentStatus::Processing, PaymentStatus::Paid, PaymentStatus::Review], true));
     }
 
     public function refund(Request $request, Booking $booking): RedirectResponse

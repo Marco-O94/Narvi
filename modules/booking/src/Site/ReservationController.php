@@ -309,10 +309,11 @@ class ReservationController extends Controller
         $path = Bookings::path($language, 'find');
         $email = CheckoutController::check($request, ['email' => CheckoutController::EMAIL], $language, $path)['email'];
         $bookings = Booking::query()->where('email_hash', Booking::emailHash($email))
-            ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhere('status', BookingStatus::Pending)->orWhere('paid_total', '>', 0))->latest('id')->limit(self::MAILED)->pluck('id')->all();
+            ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhere('status', BookingStatus::Pending)->orWhere('paid_total', '>', 0))->latest('id')->limit(self::MAILED)->get();
 
-        if ($bookings !== []) {
-            Mail::add('bookings', (string) Str::uuid(), $email, $language, data: ['bookings' => $bookings]);
+        if ($bookings->isNotEmpty()) {
+            // To the address that was written when booking, not to the typed one: two spellings can have the same hash.
+            Mail::add('bookings', (string) Str::uuid(), (string) $bookings[0]->email, $language, data: ['bookings' => $bookings->modelKeys()]);
         }
 
         $request->session()->flash(self::ASKED, true);
@@ -323,7 +324,7 @@ class ReservationController extends Controller
     public static function toThanks(Request $request, Booking $booking): RedirectResponse
     {
         $request->session()->forget(self::RETURNED);
-        $request->session()->put(self::DONE, $booking->id);
+        $request->session()->put(self::DONE, [$booking->id, $booking->secret_hash]);
 
         return redirect(Bookings::path($booking->language, 'thanks'), 303);
     }
@@ -378,9 +379,11 @@ class ReservationController extends Controller
 
     private static function done(Request $request): ?Booking
     {
-        $id = $request->session()->get(self::DONE);
+        [$id, $hash] = [...(array) $request->session()->get(self::DONE), null, null];
+        $booking = is_int($id) ? Booking::query()->whereNotNull('confirmed_at')->find($id) : null;
 
-        return is_int($id) ? Booking::query()->whereNotNull('confirmed_at')->find($id) : null;
+        // A new secret address ends the sessions that knew the old one.
+        return $booking !== null && is_string($hash) && hash_equals($booking->secret_hash, $hash) ? $booking : null;
     }
 
     private static function refusal(string $word, Booking $booking): ValidationException
