@@ -160,7 +160,7 @@ Send the addresses of the module to the page as props, with `route(..., absolute
 
 An entry in the menu of the panel, for the approved users that pass the gate. The route has a name and no parameters.
 
-The entries of a module that adds more than one are in a group, with the `title` and the `icon` of the module, so keep their names short: "Categories", not "Shop categories". The only entry of a module stands with those of
+The entries of a module that adds more than one are in a group, with the `title` and the `icon` of the module, so keep their names short: "Categories", not "Shop categories". When the address of one entry starts with that of another, the longest one that fits is the current one. The only entry of a module stands with those of
 the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value) has the same route.
 
 The gate only hides the entry. **The route protects itself**, with the same middleware as the routes of the core:
@@ -716,6 +716,8 @@ Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-an
 | `reviewer_id`, `reviewed_on` | Another author who checked it, and the day. One needs the other                                                                                                                                                            |
 | `sources`                    | Titles and addresses, up to 50, in the order in which visitors read them                                                                                                                                                   |
 | categories                   | Up to 20                                                                                                                                                                                                                   |
+
+**Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, until somebody types one. It makes an empty draft page and its article in one transaction, with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
 
 A day that has not come is refused, and so is an update before the publication. The days are in UTC when Narvi fills them in.
 
@@ -1508,7 +1510,7 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page tells an agent in the browser what it can do there, such as sending a form: it is still on trial in Chrome. `BlockForm` is the one place to add it.
 - `hreflang` for the public pages of a module: each says its language, and not where the other versions are.
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
-- In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a list of the articles in the panel, tools that delete, and the texts on an author or the name of a category in more than one language.
+- In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a filter of the list in the panel by author or category, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
 - In the measurement module: Google Tag Manager, which runs code that nobody reviewed, a PostHog on your own server, the script of Plausible before the one with a name for each site (`script.js`), and the click codes of the ads in the address that Google Analytics gets.
 - In the measurement module: a proof of the choice of each visitor on the server, a history of the words and of the statements, and words in languages other than English and Italian.

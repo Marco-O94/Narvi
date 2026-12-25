@@ -32,6 +32,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->sharedRoutes('articles', 'articles.site.', PublicController::answers(...));
         $modules->starterPage('articles', '/articles', 'Articles', __DIR__.'/../resources/starter/articles.json');
         $modules->pages('articles', __DIR__.'/../resources/js/pages');
+        $modules->navigation('articles', 'Articles', 'articles.index');
         $modules->navigation('articles', 'Authors', 'articles.authors.index');
         $modules->navigation('articles', 'Categories', 'articles.categories.index');
         $modules->pageTab('articles', 'article', ArticleController::props(...));

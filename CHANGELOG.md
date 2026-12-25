@@ -7,6 +7,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

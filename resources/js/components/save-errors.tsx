@@ -48,7 +48,7 @@ export function SaveErrors({
                     ) : (
                         <p>
                             {refused.length > 0
-                                ? `Fix the ${refused.length === 1 ? 'field' : 'fields'} marked below, then save again: `
+                                ? `Fix the marked ${refused.length === 1 ? 'field' : 'fields'}, then save again: `
                                 : 'Fix the fields and blocks marked below, then save again.'}
                             {refused.map(([id, label], index) => (
                                 <Fragment key={id}>

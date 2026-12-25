@@ -9,6 +9,7 @@ use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
 use Tests\TestCase;
@@ -74,6 +75,8 @@ class ErrorPagesTest extends TestCase
 
     public function test_the_headers_of_a_screen_fit_in_the_buffer_of_a_proxy(): void
     {
+        // The files of the build, also while a dev server runs in this checkout.
+        Vite::useHotFile(storage_path('framework/no-hot-file'));
         $links = (string) $this->get('/login')->assertOk()->headers->get('Link');
 
         // As many as there may be: the sign-in page loads more files.

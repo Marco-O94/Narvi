@@ -11,18 +11,9 @@ import InputError from '@/components/input-error';
 import { SaveErrors } from '@/components/save-errors';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-
-type Named = { id: number; name: string };
+import { CategoriesField, PersonField, written } from '../article-fields';
+import type { Named } from '../article-fields';
 
 type Fields = {
     author_id: number | null;
@@ -57,13 +48,6 @@ const none: Fields = {
     categories: [],
     revision: 0,
 };
-
-/** A day has no time zone: the one of the browser could show the day before. */
-const written = (day: string) =>
-    new Date(day).toLocaleDateString('en', {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
-    });
 
 /** In the Page tab of the builder: what the page has more when it is an article. */
 export default function Article({
@@ -140,38 +124,23 @@ export default function Article({
         empty: string,
         hint: string,
     ) => (
-        <FieldRow
+        <PersonField
             id={`article-${name}`}
             label={label}
+            empty={empty}
             hint={hint}
             error={errors[name]}
-        >
-            {(control) => (
-                <Select
-                    value={String(data[name] ?? 'none')}
-                    onValueChange={(id) =>
-                        change({
-                            [name]: id === 'none' ? null : Number(id),
-                            // Nobody reviewed it on that day.
-                            ...(name === 'reviewer_id' &&
-                                id === 'none' && { reviewed_on: null }),
-                        })
-                    }
-                >
-                    <SelectTrigger {...control} className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="none">{empty}</SelectItem>
-                        {authors.map(({ id, name }) => (
-                            <SelectItem key={id} value={String(id)}>
-                                {name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            )}
-        </FieldRow>
+            authors={authors}
+            value={data[name]}
+            onChange={(id) =>
+                change({
+                    [name]: id,
+                    // Nobody reviewed it on that day.
+                    ...(name === 'reviewer_id' &&
+                        id === null && { reviewed_on: null }),
+                })
+            }
+        />
     );
 
     const setSource = (
@@ -367,35 +336,12 @@ export default function Article({
                             'Change it only when what the article says has changed. Saving the page never changes it.',
                         )}
 
-                        <fieldset className="space-y-2">
-                            <legend className="text-sm/5 font-medium">
-                                Categories
-                            </legend>
-                            {categories.map(({ id, name }) => (
-                                <Label
-                                    key={id}
-                                    className="flex min-h-6 items-center gap-2 font-normal wrap-anywhere"
-                                >
-                                    <Checkbox
-                                        checked={data.categories.includes(id)}
-                                        onCheckedChange={(on) =>
-                                            change({
-                                                // In the order of the list, so that a change and its opposite leave nothing to save.
-                                                categories: categories
-                                                    .map(({ id }) => id)
-                                                    .filter((other) =>
-                                                        other === id
-                                                            ? on === true
-                                                            : data.categories.includes(
-                                                                  other,
-                                                              ),
-                                                    ),
-                                            })
-                                        }
-                                    />
-                                    {name}
-                                </Label>
-                            ))}
+                        <CategoriesField
+                            categories={categories}
+                            chosen={data.categories}
+                            errors={errors}
+                            onChange={(categories) => change({ categories })}
+                        >
                             <p className="text-xs/5 text-muted-foreground">
                                 <TextLink href={categoriesUrl}>
                                     {categories.length === 0
@@ -403,14 +349,7 @@ export default function Article({
                                         : 'Change the categories'}
                                 </TextLink>
                             </p>
-                            <InputError
-                                message={
-                                    Object.entries(errors).find(([key]) =>
-                                        key.startsWith('categories'),
-                                    )?.[1]
-                                }
-                            />
-                        </fieldset>
+                        </CategoriesField>
 
                         {person(
                             'reviewer_id',

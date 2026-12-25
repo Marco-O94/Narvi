@@ -15,6 +15,9 @@ foreach (['', '{language}/'] as $start) {
 }
 
 Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/articles')->name('articles.')->group(function () {
+    Route::get('/', [ArticleController::class, 'index'])->name('index');
+    Route::post('/', [ArticleController::class, 'store'])->name('store');
+
     Route::get('authors', [AuthorController::class, 'index'])->name('authors.index');
     Route::get('authors/create', [AuthorController::class, 'create'])->name('authors.create');
     Route::post('authors', [AuthorController::class, 'store'])->name('authors.store');

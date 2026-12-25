@@ -104,9 +104,19 @@ export function useNavigation() {
         });
     }
 
-    // The address of every section starts with that of the dashboard.
-    const isActive = ({ href }: NavItem) =>
-        isCurrentUrl(href, undefined, toUrl(href) !== dashboard.url());
+    const here = sections
+        .flatMap(({ entries }) =>
+            entries.flatMap((entry) =>
+                'items' in entry ? entry.items : [entry],
+            ),
+        )
+        // The address of every section starts with that of the dashboard.
+        .filter(({ href }) =>
+            isCurrentUrl(href, undefined, toUrl(href) !== dashboard.url()),
+        )
+        // That of a screen may start with the one of another: the longest says where you are.
+        .sort((a, b) => toUrl(b.href).length - toUrl(a.href).length)[0];
+    const isActive = (item: NavItem) => item === here;
 
     /** What comes before the title of the screen in the breadcrumbs: the name of the module, or of the part of the menu. */
     const place =
