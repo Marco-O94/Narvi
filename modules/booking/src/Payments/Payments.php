@@ -3,6 +3,7 @@
 namespace Narvi\Booking\Payments;
 
 use App\Measurement;
+use App\Models\Integration;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Narvi\Booking\Reservations\Booking;
@@ -13,6 +14,7 @@ use Narvi\Payments\PaymentChanged;
 use Narvi\Payments\PaymentNews;
 use Narvi\Payments\Payments as Engine;
 use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
 use Narvi\Payments\ProviderUnreachable;
 
 /**
@@ -26,9 +28,9 @@ final class Payments
     /**
      * Write that somebody is going to pay what is due, in the transaction that makes the booking or that tries again.
      */
-    public static function add(Booking $booking, string $provider): Payment
+    public static function add(Booking $booking, string $choice): Payment
     {
-        return Engine::add($booking->payments(), $provider, $booking->is_test, $booking->due_now, $booking->currency);
+        return Engine::add($booking->payments(), $choice, $booking->is_test, $booking->due_now, $booking->currency);
     }
 
     public static function start(Payment $payment): Payment
@@ -40,11 +42,12 @@ final class Payments
      * Begin another payment for a booking that is not paid yet, or the first one of a booking that a person made and asks to pay. The place is held again, when it is still
      * free. Call it outside a transaction.
      *
+     * @param  string  $choice  of Providers::choices()
      * @return Payment|null null when it is too late for that, the place is gone, or it was paid after all
      *
      * @throws ProviderUnreachable when the last page may still be open
      */
-    public static function tryAgain(Booking $booking, string $provider): ?Payment
+    public static function tryAgain(Booking $booking, string $choice): ?Payment
     {
         $last = $booking->payments()->first();
 
@@ -52,7 +55,7 @@ final class Payments
             Engine::close($last, mayCapture: false);
         }
 
-        $payment = DB::transaction(function () use ($booking, $provider): ?Payment {
+        $payment = DB::transaction(function () use ($booking, $choice): ?Payment {
             $booking = Booking::locked($booking->id);
 
             if (! self::canTryAgain($booking) || ! Reservations::extend($booking, now()->addMinutes(Holds::MINUTES))) {
@@ -61,7 +64,7 @@ final class Payments
 
             self::closeAll($booking);
 
-            return self::add($booking, $provider);
+            return self::add($booking, $choice);
         });
 
         return $payment === null ? null : self::start($payment);
@@ -73,6 +76,18 @@ final class Payments
 
         return $booking->status === BookingStatus::Pending && $booking->starts_at > now() && $payments->count() < self::TRIES
             && ! $payments->contains(fn (Payment $payment): bool => in_array($payment->status, [PaymentStatus::Processing, PaymentStatus::Review], true));
+    }
+
+    /**
+     * The services with which one can pay it. Also while nobody can book, because a person promised the place: only the kind of the keys must be that of the booking.
+     *
+     * @return array<string, Integration>
+     */
+    public static function providers(Booking $booking): array
+    {
+        $providers = app(Providers::class);
+
+        return array_filter($providers->connected(), fn (Integration $connection, string $name): bool => $providers->of($name)?->isTest($connection) === $booking->is_test, ARRAY_FILTER_USE_BOTH);
     }
 
     /**
@@ -120,7 +135,7 @@ final class Payments
             PaymentNews::Review => self::review($booking, $payment),
             PaymentNews::Disputed => $booking->flag('dispute', ['provider' => $payment->provider]),
             // Once: whoever looked at it is not told again each hour.
-            PaymentNews::Unreachable => $booking->problem === null && $booking->history()->where('data->problem', 'unreachable')->doesntExist() && $booking->flag('unreachable', ['provider' => $payment->provider]),
+            PaymentNews::Unreachable => in_array($booking->problem, [null, 'clash'], true) && $booking->history()->where('data->problem', 'unreachable')->doesntExist() && $booking->flag('unreachable', ['provider' => $payment->provider]),
             PaymentNews::Refunded, PaymentNews::RefundFailed => null,
         };
     }

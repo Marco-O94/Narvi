@@ -489,22 +489,50 @@ class BookingSiteTest extends SiteTestCase
         $this->assertSame(0, Booking::query()->count());
     }
 
-    public function test_klarna_is_named_only_when_the_booking_may_be_paid_with_it(): void
+    public function test_klarna_is_a_choice_only_when_the_booking_may_be_paid_with_it(): void
     {
         $this->travelTo('2027-06-01 10:00:00');
         Http::preventStrayRequests();
-        Http::fake(['api.stripe.com/v1/payment_method_configurations*' => Http::response(['data' => [['is_default' => true, 'active' => true, 'application' => null, 'klarna' => ['available' => true, 'display_preference' => ['value' => 'on']]]]])]);
+        Http::fake([
+            'api.stripe.com/v1/payment_method_configurations*' => Http::response(['data' => [['is_default' => true, 'active' => true, 'application' => null, 'klarna' => ['available' => true, 'display_preference' => ['value' => 'on']]]]]),
+            'api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_1']),
+        ]);
+        Integration::query()->where('name', 'shop/pretend')->delete();
         Integration::query()->create(['name' => 'shop/stripe', 'settings' => (object) ['klarna' => 'yes'], 'secrets' => ['key' => 'sk_live_1', 'webhookSecret' => 'whsec_1'], 'connected_at' => now()]);
         $tour = self::tour();
-        $label = fn (string $checkout): string => array_column($this->props($checkout)['providers'], 'label', 'name')['stripe'];
+        $names = fn (string $checkout): array => array_column($this->props($checkout)['providers'], 'label', 'name');
+        [$card, $both] = [['stripe' => 'Stripe, by card'], ['stripe' => 'Stripe, by card', 'klarna' => 'Klarna, through Stripe']];
         $near = self::checkout($tour, '2027-06-26 10:00');
-        $this->assertSame('Stripe, by card', $label($near));
-
-        Bookings::save([...Bookings::settings(), 'klarna' => true]);
-        $this->assertSame('Stripe, by card or Klarna', $label($near));
         // More than 28 days ahead, and a deposit.
-        $this->assertSame('Stripe, by card', $label(self::checkout($tour, '2027-07-03 10:00')));
-        $this->assertSame('Stripe, by card', $label(self::checkout(self::rooms(), '2027-06-24', 2, 2)));
+        $others = [self::checkout($tour, '2027-07-03 10:00'), self::checkout(self::rooms(), '2027-06-24', 2, 2)];
+        $refuse = function (string $checkout) use ($names, $card): void {
+            $this->assertSame($card, $names($checkout));
+            $this->post('/booking/checkout', $this->form($checkout, ['provider' => 'klarna']))->assertSessionHasErrors(['provider' => 'Klarna cannot be used for this. Choose another way to pay.'])->assertRedirect('/booking/checkout');
+            $this->assertSame(0, Booking::query()->count());
+        };
+        // The bookings have a switch of their own.
+        $refuse($near);
+        Bookings::save([...Bookings::settings(), 'klarna' => true]);
+        array_map($refuse, $others);
+
+        $this->assertSame($both, $names($near));
+        $form = $this->form($near, ['provider' => 'klarna']);
+        $this->post('/booking/checkout', $form)->assertRedirect('https://checkout.stripe.com/c/pay/cs_1');
+        // The same form again gives the same booking.
+        $this->post('/booking/checkout', $form)->assertRedirect('https://checkout.stripe.com/c/pay/cs_1');
+        $booking = Booking::query()->sole();
+        $this->assertSame([['stripe', 'klarna']], $booking->payments->map(fn ($payment): array => [$payment->provider, $payment->method])->all());
+
+        $this->assertSame($both, array_column($this->props($booking->path())['providers'], 'label', 'name'));
+        $booking->payments()->update(['status' => 'failed']);
+        Bookings::save([...Bookings::settings(), 'klarna' => false]);
+        $this->assertSame($card, array_column($this->props($booking->path())['providers'], 'label', 'name'));
+        $this->post($booking->path('/pay'), ['provider' => 'klarna'])->assertSessionHasErrors(['form' => 'Klarna cannot be used for this. Choose another way to pay.']);
+        $this->assertSame(1, $booking->payments()->count());
+
+        $booking->payments()->update(['status' => 'paid', 'paid_at' => now()]);
+        $booking->update(['status' => BookingStatus::Confirmed, 'confirmed_at' => now(), 'paid_total' => $booking->total]);
+        $this->assertSame('Klarna, through Stripe', $this->props($booking->path())['booking']['paidWith']);
     }
 
     public function test_the_payments_of_one_booking_stop_after_five(): void

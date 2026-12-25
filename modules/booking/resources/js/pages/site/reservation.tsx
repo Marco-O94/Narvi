@@ -24,6 +24,7 @@ type Words = Record<
     | 'details'
     | 'name'
     | 'email'
+    | 'paid_with'
     | 'pay'
     | 'choose'
     | 'total'
@@ -58,8 +59,12 @@ export default function Reservation({
         day: string;
         name: string | null;
         email: string | null;
+        /** Null while nothing was paid online. */
+        paidWith: string | null;
         state: keyof typeof signOf;
         stateText: string;
+        /** Why a person refused it, or null. */
+        refusal: string | null;
         /** The answer of the payment service is on its way. */
         isWaiting: boolean;
         amounts: Amounts | null;
@@ -88,6 +93,11 @@ export default function Reservation({
                 {fill(words.day, { day: booking.day })}
             </p>
             <Status sign={signOf[booking.state]}>{booking.stateText}</Status>
+            {booking.refusal && (
+                <p className="mt-3 max-w-prose text-base/7 whitespace-pre-line">
+                    {booking.refusal}
+                </p>
+            )}
             {booking.isWaiting && <Waiting />}
             <div className="mt-3">
                 <FieldError id="booking-error" message={errors.form} />
@@ -168,6 +178,7 @@ export default function Reservation({
                         {[
                             [words.name, booking.name],
                             [words.email, booking.email],
+                            [words.paid_with, booking.paidWith],
                         ].map(
                             ([name, value]) =>
                                 value && (

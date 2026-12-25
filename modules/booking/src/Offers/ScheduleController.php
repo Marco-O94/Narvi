@@ -94,7 +94,7 @@ class ScheduleController extends Controller
      */
     private static function inside(ScheduleRow $row): Builder
     {
-        return Booking::query()->whereIn('status', [BookingStatus::Pending, BookingStatus::Confirmed])->where('is_test', false)->where('ends_at', '>', now())->onDates($row->from_date, $row->until_date)
+        return Booking::query()->whereIn('status', BookingStatus::OPEN)->where('is_test', false)->where('ends_at', '>', now())->onDates($row->from_date, $row->until_date)
             ->when($row->offer_id, fn (Builder $query) => $query->where('offer_id', $row->offer_id))
             ->when($row->resource_id, fn (Builder $query) => $query->hadResource((int) $row->resource_id));
     }

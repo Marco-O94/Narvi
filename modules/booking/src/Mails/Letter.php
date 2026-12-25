@@ -30,7 +30,7 @@ class Letter extends PlainLetter
 
         match ($kind) {
             'confirmation' => $this->confirm(),
-            'pay' => $this->hold('pay')->what()->link($this->word('pay_link'), $this->booking()->path())->contact(),
+            'pay' => $this->accepted()->hold('pay')->what()->link($this->word('pay_link'), $this->booking()->path())->contact(),
             'payment_failed' => $this->hold('payment_failed')->link($this->word('pay_link'), $this->booking()->path()),
             'moved' => $this->move(),
             'cancelled' => $this->cancel(),
@@ -38,6 +38,12 @@ class Letter extends PlainLetter
             'no_place' => $this->say($this->word('no_place'))->say($this->back())->what()->toBooking(),
             'withdrawal' => $this->say($this->word('withdrawal'))->withdrawn()->toBooking(),
             'bookings' => $this->list(),
+            'requested' => $this->hold('requested')->say($this->word($this->booking()->due_now > 0 ? 'requested_pay' : 'requested_free'))->what()->toBooking()->contact(),
+            'refused' => $this->say($this->word('refused'))->say($this->booking()->refusal)->what()->contact(),
+            'unanswered', 'taken_back' => $this->say($this->word($kind))->what()->contact(),
+            // Never that nothing was charged while nobody knows it.
+            'unpaid' => $this->say($this->word(($mail->data['is_unsure'] ?? false) ? 'unpaid_unsure' : 'unpaid'))->what()->contact(),
+            'own_request' => $this->hold('own_request')->what()->who()->panel(),
             'own_booking' => $this->what()->who()->panel(),
             'own_cancelled' => $this->say($this->word('own_cancelled'))->what()->panel(),
             'own_withdrawal' => $this->say($this->word('own_withdrawal'))->withdrawn()->panel(),
@@ -92,11 +98,11 @@ class Letter extends PlainLetter
         $booking = $this->booking();
         $language = $this->mail->language;
         $payment = $booking->paidBy();
-        $this->say($this->word('confirmation'))
+        $this->accepted()->say($this->word('confirmation'))
             ->say($booking->is_test ? Words::word('reservation.test', $language) : null)
             ->what()
             ->say(Seller::current()['vat_note'])
-            ->say($payment === null ? null : $this->word('paid_with', ['provider' => app(Providers::class)->paidWith($payment->provider, $language)]))
+            ->say($payment === null ? null : $this->word('paid_with', ['provider' => app(Providers::class)->paidWith($payment->provider, $language, $payment->method)]))
             ->toBooking()
             ->heading(Words::word('cancel.title', $language));
 
@@ -113,6 +119,14 @@ class Letter extends PlainLetter
         return $this->contact()
             ->say($booking->terms_hash === null ? null : $this->word('attached', ['file' => $this->word('file')]))
             ->say($this->word('no_invoice'));
+    }
+
+    /**
+     * That a person said yes, to whoever asked first.
+     */
+    private function accepted(): self
+    {
+        return $this->say($this->booking()->is_request ? $this->word('accepted') : null);
     }
 
     /**
@@ -194,7 +208,7 @@ class Letter extends PlainLetter
         $language = $this->mail->language;
         $resource = $this->isForOwner() ? implode(', ', $booking->resource_names) : Shown::resourceOf($booking, $language);
         $isByNight = $booking->unit === 'night';
-        $this->heading($booking->title)->say(implode("\n", [...Shown::when($booking->start(), $isByNight, $language), Words::count('people', $booking->people, $language), ...in_array($resource, [null, ''], true) ? [] : [$resource]]));
+        $this->heading($booking->title)->say(implode("\n", [...Shown::when($booking->start(), $isByNight, $language), $booking->party()->text($language), ...in_array($resource, [null, ''], true) ? [] : [$resource]]));
 
         if ($booking->total === 0) {
             return $this;

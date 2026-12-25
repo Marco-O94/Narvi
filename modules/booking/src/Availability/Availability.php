@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Collection;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Refused;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\Occupancy;
 
 /**
- * What can be booked and what is free. It only reads: what it says is true for a moment, and a promise only in Reservations, which locks the resources before it asks.
+ * What can be booked and what is free. The people are those who take a place: see Party. It only reads: what it says is true for a moment, and a promise only in Reservations, which locks the resources before it asks.
  */
 final class Availability
 {
@@ -122,12 +123,13 @@ final class Availability
     /**
      * The resource that a party gets at a start of find() and what it costs there: the lowest price when the visitor could choose and did not, or else the first of the start.
      *
+     * @param  int|Party  $people  a number when nobody is counted apart
      * @param  string|null  $currency  that of the settings, for whoever asks for many starts and read it
      * @return array{BookingResource, Quote}
      *
      * @throws Refused when the price list has no row for it
      */
-    public static function choose(Offer $offer, Start $start, int $people, ?string $currency = null): array
+    public static function choose(Offer $offer, Start $start, int|Party $people, ?string $currency = null): array
     {
         $found = [];
         $currency ??= Bookings::settings()['currency'];
@@ -191,7 +193,9 @@ final class Availability
 
         return match (true) {
             $overlapping === [] => $resource->capacity,
-            $offer->takes === 'all', $resource->shares === 'same' && array_any($overlapping, fn (array $row): bool => $row[3] !== $session) => 0,
+            $offer->takes === 'all', $resource->shares === 'same' && array_any($overlapping, fn (array $row): bool => $row[3] !== $session),
+            // Before peak(), which looks at each row for each row: another calendar can take it thousands of times.
+            array_any($overlapping, fn (array $row): bool => $row[2] >= $resource->capacity) => 0,
             default => max(0, $resource->capacity - self::peak($overlapping, $from, $until)),
         };
     }
@@ -208,7 +212,7 @@ final class Availability
         $found = [];
         $rows = Occupancy::query()->toBase()->whereIn('resource_id', $resources)->where('from_at', '<', $until)->where('until_at', '>', $from)
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->when($without, fn ($query) => $query->where('booking_id', '!=', $without))
+            ->when($without, fn ($query) => $query->where(fn ($query) => $query->whereNull('booking_id')->orWhere('booking_id', '!=', $without)))
             ->get(['resource_id', 'offer_id', 'starts_at', 'from_at', 'until_at', 'units']);
 
         foreach ($rows as $row) {
@@ -220,13 +224,13 @@ final class Availability
     }
 
     /**
-     * The bookings of a resource that are more than it has room for from now on, such as after its capacity was lowered.
+     * The bookings of a resource that are more than it has room for from now on, such as after its capacity was lowered. What another calendar takes too is for Clashes.
      *
      * @return list<int> their ids
      */
     public static function tooMany(BookingResource $resource): array
     {
-        $rows = Occupancy::query()->toBase()->where('resource_id', $resource->id)->where('until_at', '>', now())
+        $rows = Occupancy::query()->toBase()->where('resource_id', $resource->id)->whereNotNull('booking_id')->where('until_at', '>', now())
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('from_at')->get(['booking_id', 'from_at', 'until_at', 'units']);
         $taken = array_values($rows->map(fn (object $row): array => [(int) strtotime("$row->from_at UTC"), (int) strtotime("$row->until_at UTC"), (int) $row->units])->all());
 

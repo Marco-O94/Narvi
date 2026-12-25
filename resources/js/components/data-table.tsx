@@ -59,7 +59,7 @@ export function ListCard({
                         <div
                             className={cn(
                                 'my-1.5 ml-3 flex max-w-full min-w-0 empty:hidden max-sm:w-full',
-                                wideSearch ? 'w-80' : 'w-70',
+                                wideSearch ? 'sm:min-w-80' : 'w-70',
                                 !views && 'sm:ml-auto',
                             )}
                         >

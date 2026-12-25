@@ -37,13 +37,14 @@ final class Payments
      * @template T of Payment
      *
      * @param  HasMany<T, covariant Model>  $payments  those of what they pay for
+     * @param  string  $choice  of Providers::choices(): a provider, or Klarna
      * @param  int  $amount  computed on this server, in the smallest unit of the currency
      * @return T
      */
-    public static function add(HasMany $payments, string $provider, bool $isTest, int $amount, string $currency): Payment
+    public static function add(HasMany $payments, string $choice, bool $isTest, int $amount, string $currency): Payment
     {
         return $payments->create([
-            'provider' => $provider, 'is_test' => $isTest, 'status' => PaymentStatus::Created, 'amount' => $amount, 'currency' => $currency,
+            'provider' => Providers::behind($choice), 'method' => $choice === Klarna::NAME ? $choice : null, 'is_test' => $isTest, 'status' => PaymentStatus::Created, 'amount' => $amount, 'currency' => $currency,
             'closes_at' => now()->addMinutes(self::PAGE_MINUTES), 'check_at' => now()->addMinutes(self::CHECKS[0]),
         ]);
     }
@@ -289,7 +290,7 @@ final class Payments
         }
 
         $was = $payment->status;
-        $payment->fill(['error' => $seen->error, 'charge' => $seen->charge ?? $payment->charge]);
+        $payment->fill(['error' => $seen->error, 'charge' => $seen->charge ?? $payment->charge, 'method' => $seen->method ?? $payment->method]);
 
         if (! in_array($seen->status, [SeenStatus::Failed, SeenStatus::Expired], true)) {
             $payment->fill(['received' => $seen->amount, 'received_currency' => $seen->currency]);

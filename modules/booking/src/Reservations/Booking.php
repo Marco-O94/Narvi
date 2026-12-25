@@ -20,6 +20,7 @@ use Narvi\Booking\Availability\Quote;
 use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Payments\Payment;
 use Narvi\Booking\Payments\Refund;
 use Narvi\Payments\PaymentStatus;
@@ -30,6 +31,7 @@ use Narvi\Payments\RefundStatus;
  * VAT. Whoever changes one has it locked().
  *
  * @phpstan-import-type Line from Quote
+ * @phpstan-import-type Children from Party
  *
  * @property int $id
  * @property int|null $number from the moment it is confirmed, shown by code(). A test has none
@@ -42,12 +44,14 @@ use Narvi\Payments\RefundStatus;
  * @property string $source "site" or "panel"
  * @property int|null $created_by
  * @property string|null $problem what a person must look at, one of PROBLEMS
+ * @property list<array{int, int, int}>|null $clashes those of which a person was told: see Clashes
  * @property int $revision it grows with each line of the history
  * @property int|null $offer_id
  * @property string $title
  * @property array<int, string> $resource_names by the id of the resource. It stays when the place is free again
  * @property int|null $resource_id the one that was chosen, null when any would do
- * @property int $people
+ * @property int $people who takes a place: see Party
+ * @property list<Children>|null $children with the names and the prices that they had. Null when the offer counted nobody apart
  * @property int $units nights, or slots in a row
  * @property string $unit "night" or "slot"
  * @property CarbonImmutable $starts_at
@@ -79,7 +83,10 @@ use Narvi\Payments\RefundStatus;
  * @property Carbon|null $withdrawn_at
  * @property string|null $terms_hash
  * @property Carbon|null $accepted_at when the visitor accepted the conditions
- * @property Carbon|null $hold_until while it is pending
+ * @property bool $is_request a visitor asked for it, and a person answers first
+ * @property Carbon|null $answered_at when a person accepted or refused it
+ * @property string|null $refusal why it was refused, as the visitor reads it
+ * @property Carbon|null $hold_until while it is requested or pending
  * @property Carbon $placed_at
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $ended_at when it expired or was cancelled
@@ -100,9 +107,10 @@ class Booking extends Model
     /**
      * "no_place": it was paid when its place was gone, so it is not confirmed. "twice": two payments arrived. "after_end": money for a cancelled one arrived. "amount": the
      * provider received another amount. "refund": money could not go back. "dispute": who paid, or their bank, wants it back. "unreachable": the provider did not answer for a
-     * day while a payment was open. "withdrawal": who booked withdraws from the contract.
+     * day while a payment was open. "withdrawal": who booked withdraws from the contract. "clash": the place is busy in the calendar of another place too, see Clashes. It
+     * never hides one about money.
      */
-    public const array PROBLEMS = ['no_place', 'twice', 'after_end', 'amount', 'refund', 'dispute', 'unreachable', 'withdrawal'];
+    public const array PROBLEMS = ['no_place', 'twice', 'after_end', 'amount', 'refund', 'dispute', 'unreachable', 'withdrawal', 'clash'];
 
     public $timestamps = false;
 
@@ -112,9 +120,9 @@ class Booking extends Model
     protected function casts(): array
     {
         return [
-            'status' => BookingStatus::class, 'is_test' => 'boolean', 'resource_names' => 'array', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'lines' => 'array',
-            'cancellation' => 'array', 'withdrawal' => 'boolean', 'no_show' => 'boolean', 'visit' => 'encrypted:array', ...array_fill_keys(['secret', 'name', 'email', 'phone', 'note'], 'encrypted'),
-            ...array_fill_keys(['withdrawn_at', 'accepted_at', 'hold_until', 'placed_at', 'confirmed_at', 'ended_at', 'anonymised_at'], 'datetime'),
+            'status' => BookingStatus::class, 'is_test' => 'boolean', 'resource_names' => 'array', 'children' => 'array', 'clashes' => 'array', 'is_request' => 'boolean', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'lines' => 'array',
+            'cancellation' => 'array', 'withdrawal' => 'boolean', 'no_show' => 'boolean', 'visit' => 'encrypted:array', ...array_fill_keys(['secret', 'name', 'email', 'phone', 'note', 'refusal'], 'encrypted'),
+            ...array_fill_keys(['withdrawn_at', 'accepted_at', 'answered_at', 'hold_until', 'placed_at', 'confirmed_at', 'ended_at', 'anonymised_at'], 'datetime'),
         ];
     }
 
@@ -202,6 +210,46 @@ class Booking extends Model
         return Bookings::path($this->language, "reservations/$this->secret$below");
     }
 
+    /**
+     * Who comes, as it was when it was booked.
+     */
+    public function party(): Party
+    {
+        return new Party($this->people - array_sum(array_map(fn (array $band): int => $band['counts'] ? $band['count'] : 0, $this->children ?? [])), $this->children);
+    }
+
+    /**
+     * Whether it holds its place only for a while, for an answer or for its money.
+     */
+    public function isWaiting(): bool
+    {
+        return in_array($this->status, [BookingStatus::Requested, BookingStatus::Pending], true);
+    }
+
+    /**
+     * Whether nobody answered what the visitor asked for, in the time that there was.
+     */
+    public function isUnanswered(): bool
+    {
+        return $this->is_request && $this->answered_at === null && ($this->status === BookingStatus::Expired || ($this->status === BookingStatus::Requested && $this->hold_until <= now()));
+    }
+
+    /**
+     * Whether the visitor took back what they asked for before anybody answered. When a person of the site ended it, the history says who.
+     */
+    public function isTakenBack(): bool
+    {
+        return $this->is_request && $this->answered_at === null && $this->status === BookingStatus::Cancelled && $this->history()->where('what', 'cancelled')->whereNotNull('user_id')->doesntExist();
+    }
+
+    /**
+     * Whether money may have come, or may still come, although it is not paid: one is on its way, is another amount than was asked, or is still asked about.
+     */
+    public function isMoneyUnsure(): bool
+    {
+        return $this->payments()->where(fn (Builder $query) => $query->whereIn('status', [PaymentStatus::Processing, PaymentStatus::Review])->orWhereNotNull('check_at'))->exists();
+    }
+
     public function start(): Start
     {
         return new Start($this->starts_at, $this->ends_at, $this->timezone, $this->first_date, $this->last_date, $this->units);
@@ -220,8 +268,8 @@ class Booking extends Model
             $this->refunded_total > 0 => $this->refunded_total >= $came ? 'refunded' : 'part_refunded',
             $came > 0 => $came >= $this->total ? 'paid' : 'part',
             $this->payments->contains(fn (Payment $payment): bool => $payment->status === PaymentStatus::Processing) => 'on_its_way',
-            $this->total === 0, in_array($this->status, [BookingStatus::Cancelled, BookingStatus::Expired], true) => 'none',
-            $this->status === BookingStatus::Pending => 'waiting',
+            $this->total === 0, in_array($this->status, [BookingStatus::Cancelled, BookingStatus::Refused, BookingStatus::Expired], true) => 'none',
+            $this->status === BookingStatus::Pending, $this->status === BookingStatus::Requested && $this->due_now > 0 => 'waiting',
             default => 'on_arrival',
         };
     }
@@ -318,7 +366,7 @@ class Booking extends Model
         }
 
         $isConfirmed = $to === BookingStatus::Confirmed;
-        $hasEnded = in_array($to, [BookingStatus::Cancelled, BookingStatus::Expired], true);
+        $hasEnded = in_array($to, [BookingStatus::Cancelled, BookingStatus::Refused, BookingStatus::Expired], true);
 
         if ($isConfirmed && ! $this->is_test) {
             $this->number = (int) DB::selectOne("update booking_counters set value = value + 1 where name = 'bookings' returning value", [], false)->value;
@@ -367,7 +415,7 @@ class Booking extends Model
         DB::transaction(function (): void {
             $secret = Str::random(48);
             DB::table('booking_mails')->where('booking_id', $this->id)->delete();
-            $this->update([...array_fill_keys(['name', 'email', 'email_hash', 'phone', 'note', 'visit', 'form_key', 'print'], null), 'secret' => $secret, 'secret_hash' => hash('sha256', $secret), 'anonymised_at' => now()]);
+            $this->update([...array_fill_keys(['name', 'email', 'email_hash', 'phone', 'note', 'refusal', 'visit', 'form_key', 'print'], null), 'secret' => $secret, 'secret_hash' => hash('sha256', $secret), 'anonymised_at' => now()]);
         });
     }
 }

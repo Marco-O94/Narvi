@@ -4,7 +4,6 @@ namespace Narvi\Booking\Site;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Site\PageController;
-use App\Models\Integration;
 use App\Models\Page;
 use App\PublicPage;
 use App\Site;
@@ -22,6 +21,8 @@ use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Words;
+use Narvi\Payments\HostedProvider;
+use Narvi\Payments\Klarna;
 use Narvi\Payments\Money;
 use Narvi\Payments\Payments as Engine;
 use Narvi\Payments\PaymentStatus;
@@ -59,6 +60,7 @@ class ReservationController extends Controller
         }
 
         $payment = $booking->payments()->first();
+        $paidBy = $booking->paidBy();
         $hasReturned = $request->session()->get(self::RETURNED) === $booking->id;
 
         if ($booking->status === BookingStatus::Pending && $payment !== null && in_array($payment->status, [PaymentStatus::Open, PaymentStatus::Processing], true)) {
@@ -73,25 +75,31 @@ class ReservationController extends Controller
 
         $language = $booking->language;
         $words = Words::words('reservation', $language);
+        // Nothing is booked while nobody said yes, nor after a no.
+        $isAsked = $booking->is_request && ($booking->answered_at === null || $booking->status === BookingStatus::Refused);
+        $words = [...Arr::except($words, ['request']), ...$isAsked ? $words['request'] : []];
         $price = fn (int $amount): string => Money::shown($amount, $booking->currency, $language);
         $state = self::stateOf($booking, $payment, $hasReturned);
         $isOnItsWay = self::isOnItsWay($state);
-        $choices = ! $isOnItsWay && Payments::canTryAgain($booking) ? self::providers($booking) : [];
+        $choices = ! $isOnItsWay && Payments::canTryAgain($booking) ? Payments::providers($booking) : [];
         $isHeld = $booking->hold_until > now();
         $back = Cancelling::comesBack($booking, now());
 
         return $public->show($request, new Page(['path' => $booking->path(), 'title' => $words['title'], 'language' => $language, 'noindex' => true]), 'modules/booking/site/reservation', [
             'booking' => [
-                'number' => Shown::nameOf($booking, $language),
+                'number' => $isAsked ? $words['title'] : Shown::nameOf($booking, $language),
                 'isTest' => $booking->is_test,
                 'title' => $booking->title,
                 'when' => Shown::when($booking->start(), $booking->unit === 'night', $language),
-                'people' => Words::count('people', $booking->people, $language),
+                'people' => $booking->party()->text($language),
                 'resource' => Shown::resourceOf($booking, $language),
                 'day' => Shown::day($booking->placed_at->copy()->setTimezone($booking->timezone), $language),
                 'name' => $booking->name,
                 'email' => $booking->email,
+                'paidWith' => $paidBy === null ? null : app(Providers::class)->paidWith($paidBy->provider, $language, $paidBy->method),
                 'state' => $state,
+                // Why it was refused, as a person wrote it.
+                'refusal' => $booking->refusal,
                 'stateText' => Words::word('reservation.states.'.match (true) {
                     $isHeld || ! in_array($state, ['pending', 'failed'], true) => $state,
                     default => ['pending' => 'late', 'failed' => 'failed_late'][$state],
@@ -108,17 +116,17 @@ class ReservationController extends Controller
                     'rows' => Shown::money($booking, $language),
                 ],
             ],
-            'rules' => $booking->status !== BookingStatus::Confirmed && $booking->status !== BookingStatus::Pending ? null : [
+            'rules' => ! in_array($booking->status, BookingStatus::OPEN, true) ? null : [
                 'title' => Words::word('cancel.title', $language),
                 'lines' => Shown::cancellation($booking->cancellation, $booking->paid_total ?: $booking->due_now, $booking->timezone, $booking->currency, $language),
             ],
-            'providers' => CheckoutController::choices($choices, $language, isset($choices[Stripe::NAME]) && Payment::klarna($booking)),
+            'providers' => app(Providers::class)->choices($choices, $language, isset($choices[Stripe::NAME]) && Payment::klarna($booking)),
             'pay' => $choices === [] ? null : $booking->path('/pay'),
             'cancel' => ! self::canBeCancelled($booking, $isOnItsWay) ? null : [
                 'action' => $booking->path('/cancel'),
                 'back' => $back,
                 'text' => match (true) {
-                    $booking->status === BookingStatus::Pending => $words['cancel_unpaid'],
+                    $booking->isWaiting() => $words['cancel_unpaid'],
                     $booking->paid_total === 0 => $words['cancel_arrival'],
                     $back === 0 => $words['cancel_nothing'],
                     default => Words::word('reservation.cancel_back', $language, ['amount' => $price($back)]),
@@ -162,14 +170,18 @@ class ReservationController extends Controller
             return app(PageController::class)($request);
         }
 
-        $provider = $request->input('provider');
+        $choice = $request->input('provider');
 
-        if (! is_string($provider) || ! isset(self::providers($booking)[$provider])) {
+        if (! is_string($choice) || ! isset(Payments::providers($booking)[Providers::behind($choice)])) {
             throw self::refusal('cannot_pay', $booking);
         }
 
+        if ($choice === Klarna::NAME && ! Payment::klarna($booking)) {
+            throw ValidationException::withMessages(['form' => HostedProvider::word('no_klarna', $booking->language)])->redirectTo($booking->path());
+        }
+
         try {
-            $payment = Payments::tryAgain($booking, $provider);
+            $payment = Payments::tryAgain($booking, $choice);
         } catch (ProviderUnreachable) {
             throw self::refusal('no_answer', $booking);
         }
@@ -309,7 +321,7 @@ class ReservationController extends Controller
         $path = Bookings::path($language, 'find');
         $email = CheckoutController::check($request, ['email' => CheckoutController::EMAIL], $language, $path)['email'];
         $bookings = Booking::query()->where('email_hash', Booking::emailHash($email))
-            ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhere('status', BookingStatus::Pending)->orWhere('paid_total', '>', 0))->latest('id')->limit(self::MAILED)->get();
+            ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhereIn('status', [BookingStatus::Requested, BookingStatus::Pending])->orWhere('paid_total', '>', 0))->latest('id')->limit(self::MAILED)->get();
 
         // Each to the address that was written when booking, not to the typed one: two spellings can have the same hash.
         foreach ($bookings->groupBy(fn (Booking $booking): string => (string) $booking->email) as $to => $own) {
@@ -332,6 +344,7 @@ class ReservationController extends Controller
     private static function stateOf(Booking $booking, ?Payment $payment, bool $hasReturned): string
     {
         return match (true) {
+            $booking->isUnanswered() => 'unanswered',
             $booking->status === BookingStatus::Pending => match ($payment?->status) {
                 PaymentStatus::Processing => 'processing',
                 PaymentStatus::Review => 'review',
@@ -340,7 +353,8 @@ class ReservationController extends Controller
                 default => 'pending',
             },
             $booking->status === BookingStatus::Expired && $booking->paid_total > 0 => 'no_place',
-            $booking->status === BookingStatus::Expired && $payment?->status === PaymentStatus::Review => 'review',
+            $booking->status === BookingStatus::Expired && $booking->isMoneyUnsure() => 'review',
+            $booking->isTakenBack() => 'taken_back',
             $booking->withdrawn_at !== null && $booking->status !== BookingStatus::Cancelled => 'withdrawn',
             default => $booking->status->value,
         };
@@ -354,22 +368,11 @@ class ReservationController extends Controller
     private static function canBeCancelled(Booking $booking, bool $isOnItsWay): bool
     {
         return match ($booking->status) {
+            BookingStatus::Requested => $booking->hold_until > now(),
             BookingStatus::Pending => ! $isOnItsWay,
             BookingStatus::Confirmed => $booking->starts_at > now() && $booking->withdrawn_at === null,
             default => false,
         };
-    }
-
-    /**
-     * The services with which one can pay it. Also while nobody can book, because a person promised the place: only the kind of the keys must be that of the booking.
-     *
-     * @return array<string, Integration>
-     */
-    private static function providers(Booking $booking): array
-    {
-        $providers = app(Providers::class);
-
-        return array_filter($providers->connected(), fn (Integration $connection, string $name): bool => $providers->of($name)?->isTest($connection) === $booking->is_test, ARRAY_FILTER_USE_BOTH);
     }
 
     private static function booking(Request $request): ?Booking

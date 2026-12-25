@@ -186,8 +186,13 @@ export function ProviderChoice({
     if (providers.length === 1) {
         return (
             <>
-                <input type="hidden" name="provider" value={chosen} />
+                <input
+                    type="hidden"
+                    name="provider"
+                    value={providers[0].name}
+                />
                 <p className="text-base/7">{providers[0].label}</p>
+                <FieldError id="provider-error" message={error} />
             </>
         );
     }
@@ -207,6 +212,8 @@ export function ProviderChoice({
                     <input
                         type="radio"
                         name="provider"
+                        required
+                        data-refused={error ? '' : undefined}
                         value={name}
                         checked={name === chosen}
                         onChange={() => onChoose(name)}

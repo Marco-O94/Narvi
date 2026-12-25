@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $provider the name in Providers
  * @property bool $is_test
  * @property PaymentStatus $status
+ * @property string|null $method with what on the page of the provider, such as "klarna": what was chosen, and then what the provider says. Null when it is not known
  * @property int $amount what was asked, in the smallest unit of the currency
  * @property string $currency
  * @property int|null $received what the provider says that it got

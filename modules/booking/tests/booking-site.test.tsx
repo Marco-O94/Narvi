@@ -86,6 +86,8 @@ test('a free day is a link that says so, and another one is said to be taken', a
                 pictures: [],
                 price: null,
                 length: null,
+                answer: null,
+                children: [],
                 rules: ['Rule'],
             }}
             isByNight={false}
@@ -96,6 +98,8 @@ test('a free day is a link that says so, and another one is said to be taken', a
                 min_units: 1,
                 max_units: 1,
             }}
+            bands={[]}
+            problem={null}
             lengths={null}
             resources={[]}
             free={{
@@ -230,8 +234,10 @@ const reservation = {
         day: 'today',
         name: 'Anna',
         email: 'anna@example.com',
+        paidWith: null,
         state: 'confirmed' as const,
         stateText: 'Confirmed.',
+        refusal: null,
         isWaiting: false,
         amounts: null,
     },

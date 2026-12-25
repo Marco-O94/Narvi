@@ -1,12 +1,16 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Elsewhere } from '@/components/money-parts';
 import { FormDialog } from '@/components/form-dialog';
+import { FieldRow } from '@/components/field-row';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { Violations } from '@/components/violations';
 import { digitsOf, priced, typed, written } from '@/lib/amounts';
+import { languageName } from '@/lib/language';
 import type { Booking } from '@/pages/modules/booking/booking';
 import {
     Choice,
@@ -20,6 +24,8 @@ import type { Tried, TrialOffer } from '@/pages/modules/booking/trial';
 
 type Opened = { open: boolean; onOpenChange: (open: boolean) => void };
 type Own = Opened & { booking: Booking };
+/** The buttons that answer a request go away with the answer. */
+type Answer = Own & Pick<ComponentProps<typeof ConfirmDialog>, 'fallbackFocus'>;
 
 const conflictHint = 'Reload to see it as it is.';
 
@@ -37,6 +43,87 @@ const reasons = {
     agreement: 'Agreed with the guest',
     other: 'Another reason',
 };
+
+/** Two days from now where the place is, and never after it begins. */
+const payDay = ({ timezone, first_date }: Booking) => {
+    const day = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('sv', {
+        timeZone: timezone,
+    });
+
+    return day < first_date ? day : first_date;
+};
+
+export function AcceptDialog({ booking, ...opened }: Answer) {
+    const { currency, due_now: due } = booking;
+    const [until, setUntil] = useState(() => payDay(booking));
+
+    return (
+        <ConfirmDialog
+            {...opened}
+            title="Accept the request?"
+            description={
+                due > 0
+                    ? `The guest gets a mail with the page to pay ${priced(due, currency)}. The place is held until then, and booked once the money is there.`
+                    : 'It is booked at once, and the guest gets a mail that confirms it.'
+            }
+            confirmLabel="Accept"
+            tone="default"
+            data={{
+                revision: booking.revision,
+                ...(due > 0 ? { pay_until: until } : {}),
+            }}
+            disabled={due > 0 && until === ''}
+            conflictHint={conflictHint}
+            form={{ action: `${booking.url}/accept`, method: 'post' }}
+        >
+            {due > 0 && (
+                <Line
+                    id="pay_until"
+                    label="They pay until the end of"
+                    type="date"
+                    required
+                    hint="Without the money by then it ends, and the place is free."
+                    value={until}
+                    onChange={setUntil}
+                />
+            )}
+        </ConfirmDialog>
+    );
+}
+
+export function RefuseDialog({ booking, ...opened }: Answer) {
+    const [reason, setReason] = useState('');
+
+    return (
+        <ConfirmDialog
+            {...opened}
+            title="Refuse the request?"
+            description="The place is free at once, and the guest gets a mail with your reason. This cannot be undone."
+            confirmLabel="Refuse"
+            data={{ revision: booking.revision, reason }}
+            disabled={reason.trim() === ''}
+            conflictHint={conflictHint}
+            form={{ action: `${booking.url}/refuse`, method: 'post' }}
+        >
+            <FieldRow
+                id="reason"
+                label="Why"
+                hint={`The guest reads it as you write it. Their language is ${languageName(booking.language)}.`}
+                required
+            >
+                {(control) => (
+                    <Textarea
+                        {...control}
+                        rows={3}
+                        maxLength={500}
+                        value={reason}
+                        onChange={({ target }) => setReason(target.value)}
+                    />
+                )}
+            </FieldRow>
+        </ConfirmDialog>
+    );
+}
 
 export function CancelDialog({ booking, ...opened }: Own) {
     const { currency, paid_total: paid } = booking;

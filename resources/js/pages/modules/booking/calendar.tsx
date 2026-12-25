@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    CalendarSync,
     ChevronLeft,
     ChevronRight,
     DoorOpen,
@@ -21,6 +22,7 @@ import {
     dayText,
     isDate,
     nameOf,
+    partyOf,
     StateOf,
     useTyped,
     whenOf,
@@ -34,6 +36,29 @@ export type Shown = BookingRow & {
     /** With the time to make them ready. */
     places: { resource: number; units: number; from: number; until: number }[];
 };
+
+/** Busy in the calendar of another place, such as a portal. */
+export type Elsewhere = {
+    id: string;
+    elsewhere: true;
+    /** Of that calendar. */
+    name: string;
+    /** "night" for what is drawn in days. */
+    unit: 'night' | 'slot';
+    first_date: string;
+    /** The first one that is free again. */
+    last_date: string;
+    starts: string;
+    ends: string;
+    from: number;
+    until: number;
+    places: Shown['places'];
+    url: string;
+};
+
+type Item = Shown | Elsewhere;
+
+const isElsewhere = (item: Item): item is Elsewhere => 'elsewhere' in item;
 
 type Resource = {
     id: number;
@@ -54,6 +79,7 @@ export type CalendarProps = {
     dates: string[];
     resources: Resource[];
     bookings: Shown[];
+    elsewhere: Elsewhere[];
     /** The full hours of a day. The last one is the end. */
     hours: { at: number; label: string; date: string }[];
     hasOffers: boolean;
@@ -77,48 +103,80 @@ const views = [
 const striped =
     'bg-[repeating-linear-gradient(135deg,transparent_0_5px,var(--border)_5px_6px)]';
 
-const chip = (booking: Shown) =>
+const chip = (booking: Item) =>
     cn(
         'block overflow-hidden rounded-md border px-1.5 py-1 text-xs/4 text-foreground outline-none hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        booking.problem
-            ? 'border-danger bg-danger-soft'
-            : booking.status === 'pending'
-              ? 'border-dashed border-input bg-card'
-              : 'border-input bg-muted',
+        isElsewhere(booking)
+            ? 'border-border bg-card text-muted-foreground'
+            : booking.problem
+              ? 'border-danger bg-danger-soft'
+              : ['requested', 'pending'].includes(booking.status)
+                ? 'border-dashed border-input bg-card'
+                : 'border-input bg-muted',
     );
 
 /** All of it, for whoever cannot see where it stands. */
-const said = (booking: Shown) =>
-    [
-        booking.name ?? nameOf(booking),
-        whenOf(booking),
-        count(booking.people, 'person', 'people'),
-        booking.title,
-        booking.status === 'pending' && 'waits for the payment',
-        booking.problem && 'with a problem',
-        booking.is_test && 'a test',
-    ]
+const said = (booking: Item) =>
+    (isElsewhere(booking)
+        ? [`Busy in ${booking.name}`, elsewhereWhen(booking)]
+        : [
+              booking.name ?? nameOf(booking),
+              whenOf(booking),
+              partyOf(booking),
+              booking.title,
+              booking.status === 'requested' && 'waits for your answer',
+              booking.status === 'pending' && 'waits for the payment',
+              booking.problem && 'with a problem',
+              booking.is_test && 'a test',
+          ]
+    )
         .filter(Boolean)
         .join(', ');
 
-const Label = ({ booking }: { booking: Shown }) => (
-    <span className="flex items-center gap-1">
-        {booking.problem ? (
-            <OctagonAlert
-                aria-hidden="true"
-                className="size-3 shrink-0 text-danger"
-            />
-        ) : (
-            booking.status === 'pending' && (
-                <Hourglass aria-hidden="true" className="size-3 shrink-0" />
-            )
-        )}
-        <span className="truncate font-medium">
-            {booking.is_test ? 'Test' : (booking.name ?? nameOf(booking))}
+const elsewhereWhen = (item: Elsewhere) =>
+    item.unit === 'night'
+        ? `${dayText(item.first_date)}, ${item.starts}, until free again on ${dayText(item.last_date)}`
+        : `${dayText(item.first_date)}, ${item.starts} to ${item.ends}`;
+
+const hasProblem = (item: Item) => !isElsewhere(item) && !!item.problem;
+
+/** "2 bookings and 1 from another calendar". */
+const counted = (items: Item[]) => {
+    const others = items.filter(isElsewhere).length;
+    const own = items.length - others;
+
+    return [
+        own > 0 && count(own, 'booking'),
+        others > 0 && `${others} from another calendar`,
+    ]
+        .filter(Boolean)
+        .join(' and ');
+};
+
+const Label = ({ booking }: { booking: Item }) =>
+    isElsewhere(booking) ? (
+        <span className="flex items-center gap-1">
+            <CalendarSync aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate font-medium">{booking.name}</span>
         </span>
-        <span className="shrink-0 tabular-nums">{booking.people}</span>
-    </span>
-);
+    ) : (
+        <span className="flex items-center gap-1">
+            {booking.problem ? (
+                <OctagonAlert
+                    aria-hidden="true"
+                    className="size-3 shrink-0 text-danger"
+                />
+            ) : (
+                ['requested', 'pending'].includes(booking.status) && (
+                    <Hourglass aria-hidden="true" className="size-3 shrink-0" />
+                )
+            )}
+            <span className="truncate font-medium">
+                {booking.is_test ? 'Test' : (booking.name ?? nameOf(booking))}
+            </span>
+            <span className="shrink-0 tabular-nums">{booking.people}</span>
+        </span>
+    );
 
 /** It opens when somebody asks for it, and not while a date is typed. */
 function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
@@ -126,7 +184,7 @@ function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
 
     return (
         <form
-            className="flex min-w-0 flex-1 basis-52 gap-2 md:basis-0"
+            className="flex min-w-0 flex-1 basis-52 gap-2"
             onSubmit={(event) => {
                 event.preventDefault();
 
@@ -152,12 +210,13 @@ function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
 }
 
 /** The first day of the period on which it is there. */
-const firstOf = (booking: Shown, dates: string[]) =>
+const firstOf = (booking: Item, dates: string[]) =>
     booking.first_date < dates[0] ? dates[0] : booking.first_date;
 
 export default function Calendar(props: CalendarProps) {
     const { view, date, today, before, after, dates, resources, bookings } =
         props;
+    const { elsewhere } = props;
     const title =
         view === 'day'
             ? dayName(date)
@@ -203,7 +262,7 @@ export default function Calendar(props: CalendarProps) {
                         />
                     }
                     search={
-                        <div className="flex w-full flex-wrap items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 md:w-104">
                             <Button variant="outline" size="icon" asChild>
                                 <Link
                                     href={at(view, before)}
@@ -252,9 +311,9 @@ export default function Calendar(props: CalendarProps) {
                             <h2 className="border-b px-4 py-3 text-base/6 font-semibold">
                                 {title}
                                 <span className="ml-2 text-xs/4 font-normal text-muted-foreground">
-                                    {bookings.length === 0
+                                    {bookings.length + elsewhere.length === 0
                                         ? 'Nothing is booked'
-                                        : count(bookings.length, 'booking')}
+                                        : counted([...bookings, ...elsewhere])}
                                 </span>
                             </h2>
                             <div className="max-md:hidden">
@@ -270,8 +329,14 @@ export default function Calendar(props: CalendarProps) {
                                     aria-hidden="true"
                                     className="inline size-3 align-[-0.125em] text-danger"
                                 />{' '}
-                                has a problem. A dashed edge waits for the
-                                payment. Stripes are closed.
+                                has a problem.{' '}
+                                <CalendarSync
+                                    aria-hidden="true"
+                                    className="inline size-3 align-[-0.125em]"
+                                />{' '}
+                                is busy in another calendar. A dashed edge waits
+                                for the payment or for your answer. Stripes are
+                                closed.
                                 {props.hasOffers &&
                                     ' Click what is free to book it.'}
                             </p>
@@ -329,11 +394,12 @@ function Days({
     dates,
     resources,
     bookings,
+    elsewhere,
     hasOffers,
 }: CalendarProps) {
     const isMonth = view === 'month';
     /** The night of the last day is not theirs. What is not by the night stands on the day on which it begins. */
-    const isOn = (booking: Shown, date: string) =>
+    const isOn = (booking: Item, date: string) =>
         booking.unit === 'night'
             ? booking.first_date <= date && date < booking.last_date
             : firstOf(booking, dates) === date;
@@ -396,10 +462,11 @@ function Days({
                 </thead>
                 <tbody>
                     {resources.map((resource) => {
-                        const own = bookings.filter(({ places }) =>
-                            places.some(
-                                (place) => place.resource === resource.id,
-                            ),
+                        const own = [...bookings, ...elsewhere].filter(
+                            ({ places }) =>
+                                places.some(
+                                    (place) => place.resource === resource.id,
+                                ),
                         );
                         const on = dates.map((date) =>
                             own.filter((booking) => isOn(booking, date)),
@@ -441,7 +508,9 @@ function Days({
                                         >
                                             <Label booking={stay} />
                                             <span className="block truncate text-muted-foreground">
-                                                {stay.title}
+                                                {isElsewhere(stay)
+                                                    ? 'Another calendar'
+                                                    : stay.title}
                                             </span>
                                         </Link>
                                     </td>,
@@ -475,19 +544,15 @@ function Days({
                                     ) : isMonth ? (
                                         <Link
                                             href={at('day', date)}
-                                            aria-label={`${count(here.length, 'booking')}${here.some(({ problem }) => problem) ? ', with a problem' : ''}, ${resource.name}, ${dayText(date)}`}
+                                            aria-label={`${counted(here)}${here.some(hasProblem) ? ', with a problem' : ''}, ${resource.name}, ${dayText(date)}`}
                                             title={here.map(said).join('\n')}
                                             className={cn(
                                                 'flex h-10 items-center justify-center gap-1 rounded-md border border-input bg-muted text-xs font-medium tabular-nums outline-none hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                                                here.some(
-                                                    ({ problem }) => problem,
-                                                ) &&
+                                                here.some(hasProblem) &&
                                                     'border-danger bg-danger-soft',
                                             )}
                                         >
-                                            {here.some(
-                                                ({ problem }) => problem,
-                                            ) && (
+                                            {here.some(hasProblem) && (
                                                 <OctagonAlert
                                                     aria-hidden="true"
                                                     className="size-3 shrink-0 text-danger"
@@ -557,7 +622,14 @@ function Days({
 
 const laneHeight = 44;
 
-function Hours({ date, resources, bookings, hours, hasOffers }: CalendarProps) {
+function Hours({
+    date,
+    resources,
+    bookings,
+    elsewhere,
+    hours,
+    hasOffers,
+}: CalendarProps) {
     const [first, last] = [hours[0].at, hours.at(-1)!.at];
     const left = (at: number) =>
         ((Math.min(Math.max(at, first), last) - first) / (last - first)) * 100;
@@ -583,7 +655,7 @@ function Hours({ date, resources, bookings, hours, hasOffers }: CalendarProps) {
                     const isClosed = resource.closed.includes(date);
                     /** Who has it together with somebody else stands below. */
                     const lanes: number[] = [];
-                    const own = bookings.flatMap((booking) =>
+                    const own = [...bookings, ...elsewhere].flatMap((booking) =>
                         booking.places
                             .filter(
                                 (place) =>
@@ -686,9 +758,12 @@ function Hours({ date, resources, bookings, hours, hasOffers }: CalendarProps) {
                                             >
                                                 <Label booking={booking} />
                                                 <span className="block truncate text-muted-foreground tabular-nums">
-                                                    {booking.unit === 'night'
-                                                        ? `Until ${dayText(booking.last_date)}`
-                                                        : `${booking.starts} to ${booking.ends}`}
+                                                    {isElsewhere(booking)
+                                                        ? 'Another calendar'
+                                                        : booking.unit ===
+                                                            'night'
+                                                          ? `Until ${dayText(booking.last_date)}`
+                                                          : `${booking.starts} to ${booking.ends}`}
                                                 </span>
                                             </Link>
                                         </div>
@@ -704,11 +779,19 @@ function Hours({ date, resources, bookings, hours, hasOffers }: CalendarProps) {
 }
 
 /** A phone has no room for a table: who comes, day after day. */
-function ByDay({ dates, today, bookings }: CalendarProps) {
+function ByDay({
+    dates,
+    today,
+    resources,
+    bookings,
+    elsewhere,
+}: CalendarProps) {
     const days = dates
         .map((date) => ({
             date,
-            own: bookings.filter((booking) => firstOf(booking, dates) === date),
+            own: [...bookings, ...elsewhere].filter(
+                (booking) => firstOf(booking, dates) === date,
+            ),
         }))
         .filter(({ own }) => own.length > 0);
 
@@ -732,26 +815,47 @@ function ByDay({ dates, today, bookings }: CalendarProps) {
                                     href={booking.url}
                                     className="grid gap-1 px-4 py-3 text-sm/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
                                 >
-                                    <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                                        <span className="font-medium">
-                                            {booking.name ?? nameOf(booking)}
-                                        </span>
-                                        <StateOf booking={booking} />
-                                    </span>
-                                    <span className="tabular-nums">
-                                        {whenOf(booking)}
-                                    </span>
-                                    <span className="text-xs/4 text-muted-foreground">
-                                        {[
-                                            count(
-                                                booking.people,
-                                                'person',
-                                                'people',
-                                            ),
-                                            booking.title,
-                                            ...booking.resources,
-                                        ].join(', ')}
-                                    </span>
+                                    {isElsewhere(booking) ? (
+                                        <>
+                                            <Label booking={booking} />
+                                            <span className="tabular-nums">
+                                                {elsewhereWhen(booking)}
+                                            </span>
+                                            <span className="text-xs/4 text-muted-foreground">
+                                                {[
+                                                    'Another calendar',
+                                                    resources.find(
+                                                        ({ id }) =>
+                                                            id ===
+                                                            booking.places[0]
+                                                                .resource,
+                                                    )?.name,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(', ')}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                                                <span className="font-medium">
+                                                    {booking.name ??
+                                                        nameOf(booking)}
+                                                </span>
+                                                <StateOf booking={booking} />
+                                            </span>
+                                            <span className="tabular-nums">
+                                                {whenOf(booking)}
+                                            </span>
+                                            <span className="text-xs/4 text-muted-foreground">
+                                                {[
+                                                    partyOf(booking),
+                                                    booking.title,
+                                                    ...booking.resources,
+                                                ].join(', ')}
+                                            </span>
+                                        </>
+                                    )}
                                 </Link>
                             </li>
                         ))}

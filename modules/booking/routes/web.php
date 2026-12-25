@@ -3,6 +3,8 @@
 use App\Http\Middleware\NotStored;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Narvi\Booking\Calendars\CalendarFile;
+use Narvi\Booking\Calendars\CalendarsController;
 use Narvi\Booking\Offers\OfferController;
 use Narvi\Booking\Offers\ResourceController;
 use Narvi\Booking\Offers\ScheduleController;
@@ -51,6 +53,9 @@ foreach (['', '{language}/'] as $start) {
     });
 }
 
+// Without a session: only other sites ask for it.
+Route::get('booking/calendars/{resource}-{key}.ics', CalendarFile::class)->where(['resource' => '[1-9][0-9]{0,14}', 'key' => '[a-f0-9]{40}'])->middleware('throttle:booking-file')->name('booking.file');
+
 Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/booking')->name('booking.')->group(function () {
     Route::get('calendar', CalendarController::class)->name('calendar');
 
@@ -60,6 +65,8 @@ Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/bookin
 
     Route::whereNumber('booking')->scopeBindings()->group(function () {
         Route::get('bookings/{booking}', [BookingsController::class, 'show'])->name('bookings.show');
+        Route::post('bookings/{booking}/accept', [BookingsController::class, 'accept'])->name('bookings.accept');
+        Route::post('bookings/{booking}/refuse', [BookingsController::class, 'refuse'])->name('bookings.refuse');
         Route::post('bookings/{booking}/move', [BookingsController::class, 'move'])->name('bookings.move');
         Route::post('bookings/{booking}/assign', [BookingsController::class, 'assign'])->name('bookings.assign');
         Route::post('bookings/{booking}/paid', [BookingsController::class, 'paid'])->name('bookings.paid');
@@ -105,6 +112,14 @@ Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/bookin
         Route::get('resources/{resource}', [ResourceController::class, 'edit'])->name('resources.edit');
         Route::put('resources/{resource}', [ResourceController::class, 'update'])->name('resources.update');
         Route::delete('resources/{resource}', [ResourceController::class, 'destroy'])->name('resources.destroy');
+
+        Route::middleware('can:administer')->whereNumber('calendar')->scopeBindings()->group(function () {
+            Route::post('resources/{resource}/address', [CalendarsController::class, 'renew'])->name('resources.address');
+            Route::post('resources/{resource}/calendars', [CalendarsController::class, 'store'])->name('resources.calendars.store');
+            Route::put('resources/{resource}/calendars/{calendar}', [CalendarsController::class, 'update'])->name('resources.calendars.update');
+            Route::post('resources/{resource}/calendars/{calendar}/read', [CalendarsController::class, 'read'])->name('resources.calendars.read');
+            Route::delete('resources/{resource}/calendars/{calendar}', [CalendarsController::class, 'destroy'])->name('resources.calendars.destroy');
+        });
     });
 
     Route::get('closings', [ScheduleController::class, 'index'])->name('closings.index');

@@ -13,6 +13,9 @@ export type Amounts = {
 
 /** The sign beside each state of a booking. */
 export const signOf = {
+    requested: 'waiting',
+    refused: 'over',
+    unanswered: 'over',
     pending: 'unpaid',
     waiting: 'waiting',
     processing: 'waiting',
@@ -23,6 +26,7 @@ export const signOf = {
     expired: 'over',
     no_place: 'look',
     cancelled: 'over',
+    taken_back: 'over',
     withdrawn: 'look',
 } satisfies Record<string, ComponentProps<typeof Status>['sign']>;
 

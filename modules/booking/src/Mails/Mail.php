@@ -22,7 +22,7 @@ use Narvi\Payments\Seller;
 class Mail extends WaitingMail
 {
     /** Those that begin with "own_" are for who takes the bookings, and the others for who booked. */
-    public const array KINDS = ['confirmation', 'pay', 'payment_failed', 'moved', 'cancelled', 'refunded', 'no_place', 'withdrawal', 'bookings', 'own_booking', 'own_cancelled', 'own_withdrawal', 'own_problem'];
+    public const array KINDS = ['confirmation', 'pay', 'payment_failed', 'moved', 'cancelled', 'refunded', 'no_place', 'withdrawal', 'bookings', 'requested', 'refused', 'unanswered', 'unpaid', 'taken_back', 'own_request', 'own_booking', 'own_cancelled', 'own_withdrawal', 'own_problem'];
 
     /**
      * @return BelongsTo<Booking, $this>
@@ -58,11 +58,18 @@ class Mail extends WaitingMail
         [$kind, $key, $says] = match (true) {
             // A person asks for the payment. Whoever booked on the site is on the page where one pays already.
             $what === 'placed' && $isByHand && $booking->due_now > 0 => ['pay', $id, null],
+            $what === 'placed' && $booking->is_request => ['requested', $id, null],
+            // Accepted, and to pay online first.
+            $what === 'pending' => ['pay', $id, null],
+            $what === 'refused' => ['refused', $id, null],
+            // Whoever asked waits for news. Whoever did not finish to pay on the site knows it.
+            $what === 'expired' && $booking->is_request && $booking->paid_total === 0 => [$booking->isUnanswered() ? 'unanswered' : 'unpaid', $id, $booking->isMoneyUnsure() ? ['is_unsure' => true] : null],
             $what === 'confirmed' => ['confirmation', $id, null],
             $what === 'payment_failed' => ['payment_failed', (string) $data['payment'], null],
             $what === 'moved' => ['moved', "$id-$booking->revision", ['from' => $data['from']]],
+            $what === 'cancelled' && $booking->isTakenBack() => ['taken_back', $id, null],
             // Whoever gave it up before paying knows, but not whoever got a mail with the page to pay.
-            $what === 'cancelled' && ($booking->confirmed_at !== null || $isByHand) => ['cancelled', $id, ['back' => $booking->leftToGiveBack()]],
+            $what === 'cancelled' && ($booking->confirmed_at !== null || $isByHand || $booking->is_request) => ['cancelled', $id, ['back' => $booking->leftToGiveBack()]],
             $what === 'refunded' => ['refunded', (string) $data['refund'], ['amount' => $data['amount'], 'currency' => $data['currency']]],
             $problem === 'no_place' => ['no_place', $id, null],
             $problem === 'withdrawal' => ['withdrawal', $id, null],
@@ -74,8 +81,9 @@ class Mail extends WaitingMail
         }
 
         match (true) {
-            // Whoever wrote it down at the desk knows it.
-            $what === 'confirmed' && (! $isByHand || $booking->due_now > 0) => self::tellOwner('own_booking', $id, $booking),
+            $what === 'placed' && $booking->is_request => self::tellOwner('own_request', $id, $booking),
+            // Whoever wrote it down at the desk, or accepted it, knows it.
+            $what === 'confirmed' && ((! $isByHand && ! $booking->is_request) || $booking->due_now > 0) => self::tellOwner('own_booking', $id, $booking),
             $what === 'cancelled' && ($data['by'] ?? null) === 'visitor' => self::tellOwner('own_cancelled', $id, $booking),
             $problem === 'withdrawal' => self::tellOwner('own_withdrawal', $id, $booking),
             $problem !== null => self::tellOwner('own_problem', (string) Str::uuid(), $booking, ['problem' => $problem]),

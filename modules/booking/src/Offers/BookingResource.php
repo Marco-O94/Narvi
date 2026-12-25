@@ -2,12 +2,17 @@
 
 namespace Narvi\Booking\Offers;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Bookings;
+use Narvi\Booking\Calendars\Calendar;
+use Narvi\Booking\Reservations\Occupancy;
 
 /**
  * What a booking occupies, such as a room, a table, a guide or a dining room. Its row is the lock of its places: see Reservations.
@@ -22,15 +27,17 @@ use Narvi\Booking\Bookings;
  * @property bool $is_active one that had bookings is turned off and never deleted
  * @property int $position
  * @property int $revision
+ * @property string $calendar_salt with another one the address of its calendar file is another too: see CalendarFile
  */
 #[Table('booking_resources')]
 #[Unguarded]
+#[Hidden(['calendar_salt'])]
 class BookingResource extends Model
 {
     use Texts;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['texts' => null, 'capacity' => 1, 'shares' => 'any', 'min_people' => 1, 'max_people' => null, 'timezone' => null, 'is_active' => true, 'position' => 0, 'revision' => 1];
+    protected $attributes = ['texts' => null, 'capacity' => 1, 'shares' => 'any', 'min_people' => 1, 'max_people' => null, 'timezone' => null, 'is_active' => true, 'position' => 0, 'revision' => 1, 'calendar_salt' => ''];
 
     /**
      * @return array<string, string>
@@ -64,6 +71,41 @@ class BookingResource extends Model
     public function hours(): HasMany
     {
         return $this->hasMany(ScheduleRow::class, 'resource_id')->where('kind', '!=', 'closed')->orderBy('id');
+    }
+
+    /**
+     * The calendars of other places where it is sold too.
+     *
+     * @return HasMany<Calendar, $this>
+     */
+    public function calendars(): HasMany
+    {
+        return $this->hasMany(Calendar::class, 'resource_id')->orderBy('id');
+    }
+
+    /**
+     * Its places. Only Reservations writes them.
+     *
+     * @return HasMany<Occupancy, $this>
+     */
+    public function occupancies(): HasMany
+    {
+        return $this->hasMany(Occupancy::class, 'resource_id');
+    }
+
+    /**
+     * From when to when a stay takes it, with the buffers: the longest of its offers by the night. Null when it has none.
+     *
+     * @param  string  $first  the local date of arrival
+     * @param  string  $last  that of departure
+     * @return array{CarbonImmutable, CarbonImmutable}|null
+     */
+    public function stay(string $first, string $last): ?array
+    {
+        $nights = (int) CarbonImmutable::parse($first, 'UTC')->diffInDays(CarbonImmutable::parse($last, 'UTC'));
+        $taken = $this->offers->filter(fn (Offer $offer): bool => $offer->isByNight())->map(fn (Offer $offer): array => Start::of($offer, $first, $nights, $this->zone())->taken($offer))->all();
+
+        return $taken === [] ? null : [min(array_column($taken, 0)), max(array_column($taken, 1))];
     }
 
     public function zone(): string

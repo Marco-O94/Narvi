@@ -4,6 +4,7 @@ namespace Narvi\Booking\Reservations;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -12,8 +13,10 @@ use Narvi\Booking\Availability\Availability;
 use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Availability\Quote;
 use Narvi\Booking\Availability\Start;
+use Narvi\Booking\Calendars\Calendar;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Payments\Payments;
 use Narvi\Booking\Refused;
 use Narvi\Payments\ProviderUnreachable;
@@ -48,7 +51,7 @@ final class Reservations
         } catch (Refused $refused) {
             $offer = in_array($refused->reason, ['full', 'closed'], true) ? Offer::query()->find($wanted->offer) : null;
 
-            throw $offer === null ? $refused : new Refused($refused->reason, $refused->left, Availability::near($offer, $wanted->when, $wanted->people, $wanted->units, $wanted->resource === null ? null : BookingResource::query()->find($wanted->resource)));
+            throw $offer === null ? $refused : new Refused($refused->reason, $refused->left, Availability::near($offer, $wanted->when, Party::of($offer, $wanted->people, $wanted->children, true)->people, $wanted->units, $wanted->resource === null ? null : BookingResource::query()->find($wanted->resource)));
         }
 
         $payment = $booking->payments()->first();
@@ -185,7 +188,33 @@ final class Reservations
     public static function resize(BookingResource $resource, int $capacity): void
     {
         $resource->update(['capacity' => $capacity]);
-        Occupancy::query()->where('resource_id', $resource->id)->where('until_at', '>', now())->whereIn('offer_id', Offer::withTrashed()->where('takes', 'all')->select('id'))->update(['units' => $capacity]);
+        Occupancy::query()->where('resource_id', $resource->id)->where('until_at', '>', now())
+            ->where(fn (Builder $query) => $query->whereNotNull('calendar_id')->orWhereIn('offer_id', Offer::withTrashed()->where('takes', 'all')->select('id')))->update(['units' => $capacity]);
+    }
+
+    /**
+     * Take a resource when it is busy in the calendar of another place, all of it, and free it when it is not any more. It is busy there whatever is booked here, so nothing is
+     * refused: see Clashes. Call it in a transaction.
+     *
+     * @param  list<array{CarbonImmutable, CarbonImmutable}>  $busy  all that is busy there
+     */
+    public static function mirror(Calendar $calendar, array $busy): void
+    {
+        $resource = self::lock([$calendar->resource_id])->sole();
+        $keyOf = fn (CarbonImmutable $from, CarbonImmutable $until): string => "{$from->getTimestamp()}|{$until->getTimestamp()}";
+        $new = [];
+
+        foreach ($busy as [$from, $until]) {
+            $new[$keyOf($from, $until)] = ['resource_id' => $resource->id, 'calendar_id' => $calendar->id, 'starts_at' => $from->utc(), 'from_at' => $from->utc(), 'until_at' => $until->utc(), 'units' => $resource->capacity];
+        }
+
+        // What stays keeps its row.
+        [$same, $gone] = Occupancy::query()->where('calendar_id', $calendar->id)->get()->partition(fn (Occupancy $place): bool => isset($new[$keyOf($place->from_at, $place->until_at)]));
+        Occupancy::query()->whereKey($gone->modelKeys())->delete();
+
+        foreach (array_chunk(array_values(array_diff_key($new, array_flip($same->map(fn (Occupancy $place): string => $keyOf($place->from_at, $place->until_at))->all()))), 500) as $rows) {
+            Occupancy::query()->insert($rows);
+        }
     }
 
     /**
@@ -232,7 +261,8 @@ final class Reservations
         }
 
         $chosen = $wanted->resource === null ? null : (BookingResource::query()->find($wanted->resource) ?? throw new Refused('resource'));
-        $among = self::lockAmong($offer, $wanted->people, $chosen, $wanted->isBeyond);
+        $party = Party::of($offer, $wanted->people, $wanted->children, $wanted->isBeyond);
+        $among = self::lockAmong($offer, $party->people, $chosen, $wanted->isBeyond);
         $before = self::sentBefore($wanted);
 
         if ($before !== null) {
@@ -244,7 +274,7 @@ final class Reservations
         if (! $wanted->isByHand && $emailHash !== null) {
             $theirs = Booking::query()->where('email_hash', $emailHash);
 
-            if ($theirs->clone()->where('status', BookingStatus::Pending)->where('hold_until', '>', now())->count() >= self::WAITING
+            if ($theirs->clone()->whereIn('status', [BookingStatus::Requested, BookingStatus::Pending])->where('hold_until', '>', now())->count() >= self::WAITING
                 // Each takes a place for good, and nothing says that the email is theirs.
                 || $theirs->clone()->where('status', BookingStatus::Confirmed)->where('ends_at', '>', now())->where('source', 'site')->where('paid_total', 0)->count() >= self::UNPAID) {
                 throw new Refused('many');
@@ -252,10 +282,10 @@ final class Reservations
         }
 
         // From here on the clock is read, and what is taken: the wait for the lock may have been long.
-        $start = Availability::find($offer, $wanted->when, $wanted->people, $wanted->units, $chosen, isBeyond: $wanted->isBeyond, among: $among);
-        [$resource, $quote] = Availability::choose($offer, $start, $wanted->people);
+        $start = Availability::find($offer, $wanted->when, $party->people, $wanted->units, $chosen, isBeyond: $wanted->isBeyond, among: $among);
+        [$resource, $quote] = Availability::choose($offer, $start, $party);
 
-        if (! $wanted->isByHand && ! hash_equals($quote->seen($offer, $resource, $start, $wanted->people, $wanted->language), (string) $wanted->seen)) {
+        if (! $wanted->isByHand && ! hash_equals($quote->seen($offer, $resource, $start, $party, $wanted->language), (string) $wanted->seen)) {
             throw new Refused('changed');
         }
 
@@ -270,17 +300,24 @@ final class Reservations
             throw new Refused('amount');
         }
 
-        if ($due > 0 && ! $wanted->isByHand && $wanted->provider === null) {
+        // Whoever writes it down in the panel is the person who would answer.
+        $isRequest = $offer->by_request && ! $wanted->isByHand;
+
+        if ($due > 0 && ! $wanted->isByHand && ! $isRequest && $wanted->provider === null) {
             throw new Refused('payment');
         }
 
         $secret = Str::random(48);
-        $until = $due === 0 ? null : ($wanted->payUntil ?? now()->addMinutes(Holds::MINUTES));
+        $until = match (true) {
+            $isRequest => now()->addHours($offer->answer_hours)->min($start->startsAt),
+            $due === 0 => null,
+            default => $wanted->payUntil ?? now()->addMinutes(Holds::MINUTES),
+        };
         $booking = Booking::query()->create([
-            'status' => BookingStatus::Pending, 'is_test' => $wanted->isTest, 'secret_hash' => hash('sha256', $secret), 'secret' => $secret,
+            'status' => $isRequest ? BookingStatus::Requested : BookingStatus::Pending, 'is_request' => $isRequest, 'is_test' => $wanted->isTest, 'secret_hash' => hash('sha256', $secret), 'secret' => $secret,
             'form_key' => $wanted->formKey, 'print' => $wanted->print(), 'source' => $wanted->isByHand ? 'panel' : 'site', 'created_by' => $wanted->userId, 'revision' => 1,
             'offer_id' => $offer->id, 'title' => Str::limit($offer->text('title', $wanted->language) ?? $offer->code, 190), 'resource_names' => [], 'resource_id' => $chosen?->id,
-            'people' => $wanted->people, 'units' => $wanted->units, 'unit' => $offer->unit, ...self::times($start),
+            'people' => $party->people, 'children' => $party->children, 'units' => $wanted->units, 'unit' => $offer->unit, ...self::times($start),
             'name' => $wanted->name, 'email' => $wanted->email, 'phone' => $wanted->phone, 'note' => $wanted->note, 'email_hash' => $emailHash, 'language' => $wanted->language,
             'currency' => $quote->currency, 'lines' => $quote->lines, 'total' => $quote->total, 'vat_rate' => $quote->vatRate, 'vat_total' => $quote->vat,
             'payment' => match (true) {
@@ -294,6 +331,10 @@ final class Reservations
         ])->refresh();
         self::occupy($booking, $offer, [$resource], $start, $until);
         $booking->tell('placed', ['total' => $booking->total, 'due' => $booking->due_now, 'currency' => $booking->currency], $wanted->userId);
+
+        if ($isRequest) {
+            return $booking;
+        }
 
         if ($due === 0) {
             $booking->move(BookingStatus::Confirmed, userId: $wanted->userId);
@@ -364,7 +405,7 @@ final class Reservations
         }
 
         $other = Availability::openAt($offer, $others, $booking->start())
-            ->first(fn (BookingResource $one): bool => Quote::of($offer, $one, $booking->start(), $booking->people)?->total === $booking->total && self::haveRoom($booking, $offer, new Collection([$one])));
+            ->first(fn (BookingResource $one): bool => Quote::of($offer, $one, $booking->start(), $booking->party())?->total === $booking->total && self::haveRoom($booking, $offer, new Collection([$one])));
 
         if ($other === null) {
             return false;

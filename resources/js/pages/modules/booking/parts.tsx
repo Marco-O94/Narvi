@@ -21,10 +21,20 @@ export type BookingRow = {
     id: number;
     /** Null until it is confirmed, and for a test. */
     code: string | null;
-    status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
+    status:
+        | 'requested'
+        | 'pending'
+        | 'confirmed'
+        | 'completed'
+        | 'cancelled'
+        | 'refused'
+        | 'expired';
     is_test: boolean;
     title: string;
+    /** Who takes a place. */
     people: number;
+    /** "2 adults, 1 × Children 3 to 12". Null when the offer counts nobody apart. */
+    party: string | null;
     /** Nights, or slots in a row. */
     units: number;
     unit: 'night' | 'slot';
@@ -43,6 +53,8 @@ export type BookingRow = {
     no_show: boolean;
     name: string | null;
     hold_until: string | null;
+    /** Somebody asked for it, and nobody answered in time. */
+    is_unanswered: boolean;
     revision: number;
     url: string;
 };
@@ -110,11 +122,17 @@ export const whenOf = (booking: BookingRow) =>
         ? `${dayText(booking.first_date)} to ${dateText(booking.last_date)}`
         : `${dateText(booking.first_date)}, ${booking.starts} to ${booking.ends}`;
 
+/** Who comes, with the children by their kind when they are counted apart. */
+export const partyOf = ({ party, people }: BookingRow) =>
+    party ?? count(people, 'person', 'people');
+
 const states = {
+    requested: ['waits', 'Waits for your answer'],
     pending: ['draft', 'Waits for the payment'],
     confirmed: ['done', 'Confirmed'],
     completed: ['off', 'Completed'],
     cancelled: ['off', 'Cancelled'],
+    refused: ['off', 'Refused'],
     expired: ['off', 'Not paid in time'],
 } as const;
 
@@ -138,7 +156,9 @@ export const statesOf = (
         ? [['waits', 'To give back'] as [State, string]]
         : []),
     ...(booking.no_show ? [['off', 'Did not come'] as [State, string]] : []),
-    [...states[booking.status]],
+    booking.is_unanswered
+        ? ['off', 'Not answered in time']
+        : [...states[booking.status]],
 ];
 
 export const StateOf = ({ booking }: { booking: BookingRow }) =>

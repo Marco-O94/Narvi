@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Narvi\Booking\Calendars\Calendar;
+use Narvi\Booking\Calendars\Calendars;
+use Narvi\Booking\Calendars\Clashes;
 use Narvi\Booking\Mails\Mail;
 use Narvi\Booking\Offers\Offer;
 use Narvi\Booking\Panel\BookingsController;
@@ -80,6 +83,10 @@ class BookingServiceProvider extends ServiceProvider
             'total' => BookingsController::in(Booking::query(), 'arrivals')->count(),
             'detail' => 'confirmed',
         ]);
+        $modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
+            'total' => BookingsController::in(Booking::query(), 'requests')->count(),
+            'detail' => 'a person accepts or refuses them',
+        ]);
         $modules->summary('booking', 'Bookings with a problem', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'problem')->count(),
             'detail' => 'a person must look at them',
@@ -89,11 +96,16 @@ class BookingServiceProvider extends ServiceProvider
             'total' => BookingsController::in(Booking::query(), 'back')->whereNull('problem')->count(),
             'detail' => 'cancelled, and paid online',
         ]);
+        $modules->summary('booking', 'Calendars to look at', 'booking.resources.index', fn (): array => [
+            'total' => Calendar::query()->needsLook()->count(),
+            'detail' => 'of other sites, not read for hours or only in part',
+        ]);
         $modules->setupStep('booking', 'Add what can be booked', 'booking.offers.index', fn (): bool => Offer::query()->exists());
 
         $modules->sharedRoutes('booking', 'booking.site.', OnlyWhenOpen::isTaken(...));
         $modules->sharedRoutes('booking', 'booking.buy.', OnlyWhenOpen::isTaken(...));
         Event::listen(BookingChanged::class, Mail::about(...));
+        Event::listen(BookingChanged::class, Clashes::heard(...));
 
         // Stripe and PayPal, which administrators can connect from now on.
         $this->app->make(Providers::class)->serve('booking', Payment::class);
@@ -107,7 +119,7 @@ class BookingServiceProvider extends ServiceProvider
             default => null,
         });
 
-        $modules->turningOff('booking', Tidy::turnOff(...), 'Confirmed bookings stay valid for whoever made them, but their page, the calendar and the mails are gone while the module is off: download the list under Bookings first. Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the test bookings, and the mails that were sent or failed. The offers, the resources, the prices, the hours, the other bookings and their payments stay, and are there again when you turn it back on. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.');
+        $modules->turningOff('booking', Tidy::turnOff(...), 'Confirmed bookings stay valid for whoever made them, but their page, the calendar and the mails are gone while the module is off: download the list under Bookings first. Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the requests that nobody accepted, the test bookings, and the mails that were sent or failed. The offers, the resources, the prices, the hours, the other bookings and their payments stay, and are there again when you turn it back on. The calendars of other sites are not read any more, and the addresses that you gave them answer nothing: a room that is sold there too can be booked twice. What was busy there counts again when you turn it back on, until it is read again. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.');
 
         RateLimiter::for('booking', function (Request $request): Limit|array {
             $name = Str::afterLast((string) $request->route()?->getName(), '.');
@@ -131,6 +143,9 @@ class BookingServiceProvider extends ServiceProvider
             return [$limit->response($refuse), ...$name === 'place' && is_string($email) ? [Limit::perHour(20)->by('booking-place|'.Booking::emailHash($email))->response($refuse)] : []];
         });
 
+        // By the address of who asks, so that nobody tries many secrets.
+        RateLimiter::for('booking-file', fn (Request $request): Limit => Limit::perMinute(60)->by("booking-file|{$request->ip()}"));
+
         RateLimiter::for('booking-mails', function (Request $request): array {
             $email = $request->input('email');
             $refuse = fn () => throw self::tooMany('find.too_many', $request);
@@ -151,6 +166,8 @@ class BookingServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Mail::sendAll(...))->name('booking-mails')->everyMinute()->withoutOverlapping(10));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Reservations::complete(...))->name('booking-complete')->hourly());
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Tidy::run(...))->name('booking-tidy')->daily());
+        // Not when the tasks of each five minutes run, because another site can take its time.
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Calendars::readAll(...))->name('booking-calendars')->cron('7,22,37,52 * * * *')->withoutOverlapping(10));
     }
 
     /**

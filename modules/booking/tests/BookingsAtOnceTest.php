@@ -9,6 +9,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Narvi\Booking\Calendars\Busy;
+use Narvi\Booking\Calendars\Calendar;
+use Narvi\Booking\Calendars\Calendars;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
 use Narvi\Booking\Refused;
@@ -17,6 +20,7 @@ use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Reservations\Holds;
 use Narvi\Booking\Reservations\Occupancy;
+use Narvi\Booking\Reservations\Requests;
 use Narvi\Booking\Reservations\Reservations;
 use Narvi\Core\Modules\Modules;
 use Narvi\Payments\Providers;
@@ -58,6 +62,26 @@ class BookingsAtOnceTest extends BookingTestCase
         ksort($answers);
         $this->assertSame(['full' => 14, 'pending' => 6], $answers);
         $this->assertSame(18, (int) Occupancy::query()->sum('units'));
+    }
+
+    public function test_two_requests_at_once_for_the_last_room_are_one_and_two_answers_too(): void
+    {
+        $rooms = self::rooms(['by_request' => true]);
+        $rooms->resources()->detach(BookingResource::query()->where('name', '!=', 'Room 1')->pluck('id')->all());
+
+        $answers = $this->atOnce('taking', array_fill(0, 4, [$rooms->id, '2027-06-24', 2, 2]));
+        sort($answers);
+        $this->assertSame(['full', 'full', 'full', 'requested'], $answers);
+        $this->assertSame([1, 1, 0], [Booking::query()->count(), Occupancy::query()->count(), DB::table('booking_payments')->count()]);
+
+        // A yes, a no and the visitor who takes it back: one of them counts.
+        $booking = Booking::query()->sole();
+        $answers = $this->atOnce('either', [['accept', $booking->id, 0], ['refuse', $booking->id, 0], ['accept', $booking->id, 0]]);
+        $status = $booking->refresh()->status;
+        $this->assertContains($status, [BookingStatus::Pending, BookingStatus::Refused]);
+        sort($answers);
+        $this->assertSame(['ended', 'ended', $status->value], $answers);
+        $this->assertSame($status === BookingStatus::Pending ? 1 : 0, $booking->occupancies()->count());
     }
 
     public function test_two_offers_that_share_two_resources_in_another_order_neither_overbook_nor_wait_for_each_other(): void
@@ -134,6 +158,21 @@ class BookingsAtOnceTest extends BookingTestCase
         }
     }
 
+    public function test_a_booking_and_the_calendar_of_a_portal_for_the_same_room(): void
+    {
+        $offer = self::offer('one', ['unit_minutes' => 60], [['name' => 'A']], [['amount' => 0, 'per' => 'booking']]);
+        $calendar = $offer->resources[0]->calendars()->create(['name' => 'Portal', 'address' => 'https://portal.example.com/a.ics']);
+
+        foreach (['2027-06-24 10:00' => [0, 0], '2027-06-25 10:00' => [80, 0], '2027-06-26 10:00' => [0, 80], '2027-06-27 10:00' => [5, 0], '2027-06-28 10:00' => [0, 5]] as $when => [$ofBooking, $ofPortal]) {
+            [$booked] = $this->atOnce('either', [['take', $offer->id, $ofBooking, $when], ['portal', $calendar->id, $ofPortal, $when]]);
+            $booking = Booking::query()->firstWhere('starts_at', self::rome($when));
+
+            // Whoever came first has it here. When that was the booking, a person is told of the other.
+            $this->assertContains([$booked, $booking?->problem], [['full', null], ['confirmed', 'clash']], $when);
+            $this->assertSame($booking === null ? 1 : 2, Occupancy::query()->where('starts_at', self::rome($when))->count());
+        }
+    }
+
     /**
      * @return Closure(): string
      */
@@ -155,7 +194,7 @@ class BookingsAtOnceTest extends BookingTestCase
     }
 
     /**
-     * @param  int  $id  of the offer to take, or else of the booking
+     * @param  int  $id  of the offer to take, of the calendar of a portal, or else of the booking
      * @param  int  $wait  milliseconds after the others
      * @return Closure(): string
      */
@@ -164,7 +203,7 @@ class BookingsAtOnceTest extends BookingTestCase
         $take = null;
 
         if ($what === 'take') {
-            $take = self::taking($app, $id, $date, 2, 2);
+            $take = self::taking($app, $id, $date, ...Offer::query()->findOrFail($id)->isByNight() ? [2, 2] : [1, 1]);
         } else {
             self::prepare($app);
             // Only the money is there: who looks at the page before sees it open.
@@ -173,14 +212,23 @@ class BookingsAtOnceTest extends BookingTestCase
 
         PretendProvider::$delay = 0;
 
-        return function () use ($what, $id, $wait, $take): string {
+        return function () use ($what, $id, $wait, $take, $date): string {
             usleep($wait * 1000);
+
+            if ($what === 'portal') {
+                $at = self::rome($date)->getTimestamp();
+                Calendars::apply(Calendar::query()->findOrFail($id), new Busy([], [[$at, $at + 3600]], []));
+
+                return 'read';
+            }
 
             try {
                 match ($what) {
                     'pay' => self::pay(Booking::query()->findOrFail($id)),
                     'cancel' => Cancelling::cancel(Booking::query()->findOrFail($id), isByVisitor: true),
                     'expire' => Holds::run(),
+                    'accept' => Requests::accept(Booking::query()->findOrFail($id), now()->addDay()),
+                    'refuse' => Requests::refuse(Booking::query()->findOrFail($id), 'No.'),
                     default => null,
                 };
             } catch (Refused $refused) {

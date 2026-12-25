@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 final readonly class Wanted
 {
     /**
+     * @param  int  $people  the adults, when the offer counts children apart
      * @param  CarbonImmutable|string  $when  the instant for a slot, the local date of arrival for nights
      * @param  int  $units  nights, or slots in a row
      * @param  int|null  $resource  the one that was chosen, null for any
@@ -23,6 +24,7 @@ final readonly class Wanted
      * @param  bool  $isByHand  a person makes it in the panel. It is confirmed at once and nothing is paid online, but with $payUntil
      * @param  bool  $isBeyond  that person saw that it is outside of the hours or the limits of the offer, and wants it all the same
      * @param  CarbonInterface|null  $payUntil  that person asks for the payment, and keeps the place until then
+     * @param  array<int, int>  $children  how many, by the id of the band of the offer
      */
     public function __construct(
         public int $offer,
@@ -46,6 +48,7 @@ final readonly class Wanted
         public bool $isBeyond = false,
         public ?CarbonInterface $payUntil = null,
         public ?int $userId = null,
+        public array $children = [],
     ) {}
 
     /**
@@ -55,7 +58,7 @@ final readonly class Wanted
     {
         return hash('sha256', (string) json_encode([
             $this->offer, is_string($this->when) ? $this->when : $this->when->getTimestamp(), $this->people, $this->units, $this->language, $this->resource, $this->name, $this->email,
-            $this->phone, $this->note, $this->seen, $this->provider, $this->isTest, $this->isByHand, $this->isBeyond, $this->payUntil?->getTimestamp(),
+            $this->phone, $this->note, $this->seen, $this->provider, $this->isTest, $this->isByHand, $this->isBeyond, $this->payUntil?->getTimestamp(), $this->children,
         ]));
     }
 }

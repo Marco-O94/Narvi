@@ -13,7 +13,7 @@ final readonly class BookingChanged
     use Dispatchable;
 
     /**
-     * @param  string  $what  as in the history of the booking: "placed", a state, "moved", "assigned", "processing", "payment_failed", "refunded" or "problem", and from the panel
+     * @param  string  $what  as in the history of the booking: "placed", a state, "accepted" (a request, before the state that follows), "moved", "assigned", "processing", "payment_failed", "refunded" or "problem", and from the panel
      *                        "paid_outside", "no_show", "came", "problem_ended", "kept" (nothing more goes back) or "secret" (its page has another address)
      * @param  array<string, mixed>  $data  amounts, times and codes, never a name or an address
      */

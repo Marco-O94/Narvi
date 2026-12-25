@@ -131,6 +131,10 @@ public function boot(Modules $modules): void
 
 Routes, rate limits, gates, listeners, commands and the schedule need nothing from Narvi: use what Laravel gives a package.
 
+**To read an address that a person typed, use `App\PublicFetch`**, outside a transaction: `app(PublicFetch::class)->read($address, $maxBytes)` gives the answer as text, or throws `App\FetchRefused` with a sentence for that
+person. It takes only https on its usual port, refuses a name that leads to any address that is not on the public internet, connects only to those that it checked, checks each redirect in the same way, and stops after 15
+seconds or at the size that you give. The answer is of a stranger: never show it as HTML, and do not repeat it in an error. A test binds one whose `$lookUp` gives the addresses, and uses `Http::fake()`.
+
 ### `blocks($module, $directory)`
 
 The directory holds `<module>/<block>/`, with the files of the [block contract](blocks.md). Other namespaces in it are not read.
@@ -883,14 +887,14 @@ $this->app->make(Providers::class)->serve('acme', AcmePayment::class);
 Event::listen(PaymentChanged::class, AcmePayments::heard(...));
 ```
 
-| Method of the payment | What it does                                                                                                                                                                                        |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asked()`             | An `Asked`: the language, what it is for, the email, the paths to come back to, an address of delivery, whether [Klarna](#klarna) may be chosen, and whether what takes days is left out (`atOnce`) |
-| `payable()`           | What is paid for, **locked before any payment**, so that everybody locks in the same order                                                                                                          |
-| `keep()`              | Asked before the money is taken. It is a promise and no question: with true the pieces or the place are held for ten more minutes at least. With false nothing is taken                             |
-| `found()`             | Writes a refund that somebody made on the site of the provider                                                                                                                                      |
-| `siblings()`          | All the payments for the same thing, the newest first: money is taken only for the newest                                                                                                           |
-| `refunds()`           | Those of this payment                                                                                                                                                                               |
+| Method of the payment | What it does                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `asked()`             | An `Asked`: the language, what it is for, the email, the paths to come back to, an address of delivery, whether [Klarna](#klarna) may pay it, and whether what takes days is left out (`atOnce`) |
+| `payable()`           | What is paid for, **locked before any payment**, so that everybody locks in the same order                                                                                                       |
+| `keep()`              | Asked before the money is taken. It is a promise and no question: with true the pieces or the place are held for ten more minutes at least. With false nothing is taken                          |
+| `found()`             | Writes a refund that somebody made on the site of the provider                                                                                                                                   |
+| `siblings()`          | All the payments for the same thing, the newest first: money is taken only for the newest                                                                                                        |
+| `refunds()`           | Those of this payment                                                                                                                                                                            |
 
 | Method of the engine                          | What it does                                                                                                                                                                                                                                          |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -943,7 +947,7 @@ With `atOnce` a payment is refused by a provider that can be slow and cannot lea
 
 ### Klarna
 
-Klarna is no provider of its own: a visitor chooses it **on the page of Stripe**, with the keys, the messages and the refunds of Stripe. Whom Klarna refuses pays there by card. The setting `klarna` of the integration `shop/stripe` says whether it is offered: `yes`, `no`, or none in a connection of 0.2.0, where the Dashboard of Stripe decides until somebody saves the settings.
+Klarna is **a choice of its own beside the card**, and no provider: `Klarna::NAME` in the form of a visitor is a payment of Stripe with the `method` `klarna`, with the keys, the messages and the refunds of Stripe. Its page of Stripe takes Klarna alone, and that of the card everything but Klarna, without [Link](https://docs.stripe.com/payments/link/klarna) too, because Klarna can be chosen inside of it. When Stripe leaves no Klarna on the first one, that payment fails before anybody is sent there. Whom Klarna refuses goes back to what they are buying, and chooses the card there. The setting `klarna` of the integration `shop/stripe` says whether it is offered: `yes`, `no`, or none in a connection of 0.2.0, where the Dashboard of Stripe decides until somebody saves the settings.
 
 `Klarna::offers($stripe, $fits, $currency, $country)` gives the answer for `Asked::$klarna`. **The module says whether what it sells fits**, and never the browser. The rest is checked there:
 
@@ -955,7 +959,10 @@ Klarna is no provider of its own: a visitor chooses it **on the page of Stripe**
 | No company buys, the whole price is paid, and it is sent or done soon                                       | The module   |
 | The amount is one that Klarna takes in that country, and Klarna accepts the buyer                           | Stripe       |
 
-With `false` the page of Stripe leaves Klarna out. With `null` nobody chose, and Stripe decides: a module that must never offer it by accident passes `Klarna::offers(...) === true`. Never ask another price for it.
+Offer the choice only with `true`: `Providers::choices($connected, $language, $klarna)` gives what a visitor can choose between, and with `true` the names that a form may send. Ask again when the form comes, and refuse Klarna with the word `no_klarna` when it no longer fits: never take the card in its stead. `Payments::add()` takes the choice, `Providers::behind()` says which provider takes its money,
+and `Payments::start()` looks once more at what was written, and then asks for no page. With `null` nobody chose: Klarna is no choice, and the page of the card is asked for as in 0.2.0, so the Dashboard decides. A module that must never offer it by accident passes `Klarna::offers(...) === true`. Never ask another price for it, and write its name in words only.
+
+When a payment is paid, Stripe is asked with what, and `method` of the payment is then what it says, such as `card`. That question may fail, and changes nothing about the money. Give `method` to `Providers::paidWith()`: without it only the name of Stripe is said. The table of the payments of a module needs the column `method`, a text that may be null.
 
 ### Who sells
 
@@ -1243,7 +1250,7 @@ Both are under **Integrations**, and a site can use one or both. The visitor pay
 - **Another amount, another currency or a test key never pays an order.** It gets the problem `amount`, and a person decides.
 - PayPal takes the money only when the server asks for it, after the visitor agreed. The server does that only while the pieces are there.
 - In Stripe turn off the means of payment that take days, such as a bank debit: an order waits for them with its pieces. When one fails, the buyer gets a mail and has a day to pay again.
-- **Klarna** is a choice in the settings of Stripe. With `yes` visitors find it on the page of Stripe, but for a company and for what is sent later. A connection made with Narvi 0.2.0 works as before, and shows Klarna when it is on in your Dashboard, until you save its settings and choose. Before you choose `yes`:
+- **Klarna** is a choice in the settings of Stripe. With `yes` visitors find it beside the card, but for a company, for what is sent later and for a country where Klarna does not serve buyers in your currency. It opens a page of Stripe that takes only Klarna. A connection made with Narvi 0.2.0 works as before, and shows Klarna when it is on in your Dashboard, until you save its settings and choose. Before you choose `yes`:
     - Turn Klarna on in your Dashboard, under **Payment methods**, and see whether it is available for your account. **Send a test** says how it stands.
     - Klarna asks for a separate approval for hotels and other accommodation, tours, events, medical services and down payments. Ask Stripe Support in writing whether your business may use it, and say how long before the stay or the service people pay.
     - It is not for sales to companies, nor for vouchers and gift cards. The shop leaves it out when the buyer types a company, but does not know which product is a voucher: choose `no` when you sell those.
@@ -1319,7 +1326,7 @@ Pages, feeds and a cart ask the same methods, so they cannot say two different t
 - A **resource** is what a booking occupies: room 1, table 4, a guide, a dining room. It has a `capacity`, and any resource of an offer can serve it. The same one can serve many offers.
 - An **occupancy** is a resource that is taken from one instant to another, by a number of units.
 
-**It does not read the calendars of other sites**: a room that is also sold on a portal can be booked twice.
+For a room that is also sold on a portal, see [the calendars of other sites](#calendars-of-other-sites).
 
 ### No place twice
 
@@ -1341,19 +1348,51 @@ A slot lies whole in the hours of all three. Buffers may lie outside. An offer w
 
 Times are local to the place, and stored next to the instants in UTC. Only `Narvi\Booking\Availability\Clock` turns one into the other: when the clocks change, a local time can be missing or come twice, and PHP picks one in silence. **Never add minutes to a local time.** A slot of 1440 minutes is a day of the clock, also when it has 23 or 25 hours. A form sends the instant, and never "02:00".
 
+### Calendars of other sites
+
+Classes in `Narvi\Booking\Calendars`, and the part of the screen of a resource below its form. Only administrators see and change an address: whoever has one can read the calendar.
+
+**Out.** `/booking/calendars/<id>-<40 letters>.ics` is an iCalendar file (RFC 5545) of when the resource is taken: confirmed bookings, holds that are not over, and the closing days of the site and of the resource. It has no name, price or title. The address is made from the key of the application (`APP_KEY`) and is stored nowhere: another key, or **Replace address**, makes another one.
+
+- A resource that serves an offer by the night gives whole days: a night is taken when a stay in it, with the time to make ready, would meet a booking. The others give instants in UTC, with that time.
+- One with many places is in it when none is left. One that only one session can share, such as a guide, is in it from the first booking on.
+- Opening hours, and closing days of an offer, are not in it. **Neither is what another site sold**, because two sites would keep a time busy for each other for ever: connect them to each other too.
+
+**In.** Up to 5 calendars for each resource, read at 7, 22, 37 and 52 minutes past the hour and by **Read now**. What is busy there takes all of the resource through `Reservations::mirror()`, so nobody books it, in the panel neither. What is gone there is free again.
+
+- **When it cannot be read, what was read before still counts.** That is so also for a page in its stead, or a file that is cut off.
+- Whole days on a resource by the night go from the arrival to the departure of its offers, so a guest can leave on the day on which another one comes. Else they go from midnight to midnight. A time without a zone is that of the place.
+- Events that repeat are read when they do so each so many days, weeks, months or years, on days of the week or of the month, with their exceptions and changes. **Any other rule, a time zone without a known name and a broken entry are not guessed**: the list says how many there are, and their times are free here until somebody writes them under Closing days.
+- An entry that is cancelled, or that counts as free in the other calendar, takes nothing. Our own entries that a site gives back are left out by their `UID`.
+- Busy times that overlap are taken as one. A calendar has at most 2000 to come, and a file at most 2 MB, 10,000 events and 40,000 lines about when they are: with more it is not read.
+- One that was not read for 3 hours, or only in part, is counted on the dashboard and marked in the list of the resources.
+- Titles and notes are not read. The address is stored encrypted, and the panel shows only its host. With another `APP_KEY` nobody can read it, and an administrator types it again.
+
+**It can still be sold twice.** A site reads our file when it wants to: Airbnb says every 3 hours. When both sold the same place, nothing is cancelled or moved: a confirmed booking gets the problem `clash`, with the mail to who takes the bookings, and is listed on the screen of the resource. It is told once for each part of the booking that is busy there, also when that time then moves or gets shorter, and ends by itself when the booking is moved or the time is free again there. Some sites also repeat what they read from ours, with another `UID`: then a person settles it.
+
 ### Prices
 
 The first row of the price list that matches counts, in the order that a person gave them. Each night looks for its own row. An amount `per` `booking` or `person` is taken once for a stay, from the first night that has it. **When a night has no row, the offer cannot be booked for it**: a missing price is never zero.
+
+### Children
+
+`bands` of an offer are the children that it counts apart, at most 10, which an administrator names under Prices and conditions. Each has an `id` that never changes, its `names` by language, whether it `counts`, and its `price`:
+
+- `percent` is a part of the price of an adult, rounded for each child. Only a row `per` `person` or `person_unit` has such a price: beside one for the whole booking or night it adds nothing, and visitors read that the child is free.
+- `fixed` is an amount for each child, added to any row, once or for each night as that row counts.
+- `free` costs nothing.
+
+`Narvi\Booking\Offers\Party` says who comes. Its `people` are the adults and the children of the bands that count: they alone take places, and count for the fewest and the most people of the offer and of a resource, and for the rows of the price list. An address and a form say the adults as `people` and the rest as `children[<id>]`. At least one adult comes. A booking keeps `children`, a copy of the bands with their names and prices, and one without it counted nobody apart. Everything after the total, such as the deposit, the VAT and Klarna, goes on from the total.
 
 ### In the panel
 
 The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings to the menu, all under `/admin/booking`. A business can work with the panel alone, and write down who calls or comes to the desk.
 
-| Who                                          | What                                                                                                                                                                                                                                                             |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Everybody who is approved                    | The calendar, the bookings with their names, a booking by hand, moving one, giving it another place, what was paid at the desk, who did not come, cancelling a booking for which no money came, the offers but for their prices, the resources, the closing days |
-| Administrators                               | Prices, payment, rules to cancel, VAT, right of withdrawal, settings, the two files, a new address for the page of a booking                                                                                                                                     |
-| Administrators who just typed their password | Every refund, cancelling a booking for which money came or is on its way, and saying that nothing more goes back                                                                                                                                                 |
+| Who                                          | What                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Everybody who is approved                    | The calendar, the bookings with their names, a booking by hand, moving one, giving it another place, what was paid at the desk, who did not come, cancelling a booking for which no money came, answering a request, the offers but for their prices, the resources, the closing days |
+| Administrators                               | The calendars of other sites, prices, children, whether a person answers first, payment, rules to cancel, VAT, right of withdrawal, settings, the two files, a new address for the page of a booking                                                                                  |
+| Administrators who just typed their password | Every refund, cancelling a booking for which money came or is on its way, and saying that nothing more goes back                                                                                                                                                                      |
 
 - **Try a date** (`Narvi\Booking\Panel\Trial`) says what a visitor would be offered on a day, with the row of the price list that gives the price, or why not. It asks `Availability`, as everything else does. A booking by hand and a move choose their time from the same answer.
 - Nothing is published without a resource and a price. For what is free, the price is a row with 0.
@@ -1365,20 +1404,32 @@ The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings
 - "Paid at the desk" takes all that was paid there, not one more payment, and the history keeps each change with its difference.
 - The file for the books has a row for each amount that came in, online or at the desk, and one for each that went back, on its own day in the time of the place. It names nobody. The list of who comes has the names, for the desk and for the time while the module is off.
 
+### Requests that a person answers
+
+With `by_request` an offer is not booked at once: an administrator sets it under Prices and conditions, with the `answer_hours`, 48 at first. `Narvi\Booking\Reservations\Requests` is the only one that answers.
+
+- The booking is `requested`. Its place is taken at once, with the same locks, until `hold_until`: the hours to answer, and never after the start. Nobody pays anything, and there is no payment.
+- Everybody who is approved accepts or refuses it on its screen. The menu counts those that wait, and Requests lists them. It can be neither moved nor given another place before.
+- **Accepted**, it is confirmed when nothing is due online. Else it is `pending` until the end of the day that the person chooses, and the visitor gets the mail with the page to pay, as for a booking by hand.
+- **Refused**, it is `refused`, its place is free, and the visitor reads the reason. No tool gives that reason.
+- **Without an answer** nobody can accept it after `hold_until`, and `Holds` makes it `expired` with a mail. `Booking::isUnanswered()` tells it from one that nobody paid.
+- It counts among the 3 bookings of an email that wait, and a visitor who books something else keeps it.
+- A booking by hand needs no answer.
+
 Each change writes a line of the history and sends `Narvi\Booking\Reservations\BookingChanged`, whose documentation lists the words.
 
 ### What visitors see
 
 Classes in `Narvi\Booking\Site`. Each address also has a form with the language in front, such as `/it/book`. Without a public offer the addresses belong to the pages of the site.
 
-| Address                              | What is there                                                                                                                                                           |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/book`                              | All public offers, or with `?from=&until=&people=` those that are free then, with their price                                                                           |
-| `/book/<slug>`                       | One offer with its month and the free times of a day. It stays while nobody can book, and says so                                                                       |
-| `/booking/checkout`                  | What the link with `?offer=&when=&people=` chose, kept in the session, who books, the rules to cancel, the conditions and how to pay. Nothing is held before the button |
-| `/booking/reservations/<48 letters>` | The booking: pay, cancel, withdraw. Whoever has the address can do it, so nothing measures or keeps this page. It answers as long as there are bookings                 |
-| `/booking/thanks`                    | After booking, in the same browser. It says neither who nor when, because tools can measure it                                                                          |
-| `/booking/find`                      | Sends the addresses of the bookings of an email again. Its answer is the same when there are none                                                                       |
+| Address                              | What is there                                                                                                                                                                                |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/book`                              | All public offers, or with `?from=&until=&people=` those that are free then, with their price                                                                                                |
+| `/book/<slug>`                       | One offer with its month and the free times of a day. It stays while nobody can book, and says so                                                                                            |
+| `/booking/checkout`                  | What the link with `?offer=&when=&people=` chose, with the `children`, kept in the session, who books, the rules to cancel, the conditions and how to pay. Nothing is held before the button |
+| `/booking/reservations/<48 letters>` | The booking: pay, cancel, withdraw. Whoever has the address can do it, so nothing measures or keeps this page. It answers as long as there are bookings                                      |
+| `/booking/thanks`                    | After booking, in the same browser. It says neither who nor when, because tools can measure it                                                                                               |
+| `/booking/find`                      | Sends the addresses of the bookings of an email again. Its answer is the same when there are none                                                                                            |
 
 - **The form is not believed.** It sends which offer, when, for how many, and a fingerprint of what the page showed. The server computes the price again, and asks to look again when anything differs. The same form sent twice makes one booking.
 - **Coming back from the provider confirms nothing.** The server asks the provider, on the return, on each view while a payment is open, and from the schedule.
@@ -1393,14 +1444,14 @@ Classes in `Narvi\Booking\Site`. Each address also has a form with the language 
 
 Two blocks show offers on any page. The page keeps the question, and the answer is asked on each view, but the next free starts at most once a minute:
 
-| Block           | What it shows                                                                                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `booking/list`  | All public offers, or those in `offers`, by their codes and in that order. `narvi:starter` adds a draft of `/bookings` with it                                                                      |
-| `booking/offer` | One, by its `code`: a `card`, or `whole` with the description, the rules to cancel and the next 6 free starts of the next 60 days for the usual party. While visitors cannot book it shows no times |
+| Block           | What it shows                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `booking/list`  | All public offers, or those in `offers`, by their codes and in that order. `narvi:starter` adds a draft of `/bookings` with it                                                                                                                         |
+| `booking/offer` | One, by its `code`: a `card`, or `whole` with the description, what children pay, whether a person answers first, the rules to cancel and the next 6 free starts of the next 60 days for the usual party. While visitors cannot book it shows no times |
 
 **A block books nothing**, and holds no place: it leads to `/book/<slug>`. Price and times are those of `Narvi\Booking\Site\Shown` and `Availability`, so a block never says something else than the page.
 
-For the [tools that measure](#the-measurement-module), and only to those that the visitor agreed to: `product_view` on the page of an offer that costs something, with its code as `sku`, `checkout_start`, and `purchase` once money came in, with `B-1001` and the whole price, also after a deposit. A booking without money online is `form_sent` with `/booking/checkout`. No event says a day, a name or how many come, and no address does either, because some tools read it by themselves: the checkout keeps the choice out of its address, and `/book` and the pages of the offers are not measured when theirs has one.
+For the [tools that measure](#the-measurement-module), and only to those that the visitor agreed to: `product_view` on the page of an offer that costs something, with its code as `sku`, `checkout_start`, and `purchase` once money came in, with `B-1001` and the whole price, also after a deposit. A booking without money online is `form_sent` with `/booking/checkout`, and a request for one too, when it is sent and not again with the answer. No event says a day, a name or how many come, and no address does either, because some tools read it by themselves: the checkout keeps the choice out of its address, and `/book` and the pages of the offers are not measured when theirs has one.
 
 The words are in `modules/booking/lang/<language>/site.php`, in English and Italian. The mails are written by `Narvi\Booking\Mails\Mail::about()`, which hears `BookingChanged`, and sent by the schedule each minute.
 
@@ -1408,15 +1459,15 @@ What a module that sells shares with these pages and mails: `@/lib/site-parts` f
 
 ### What an agent can do with bookings
 
-| Tool                                           | What it does                                                                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `booking_list_offers`, `booking_get_offer`     | Read what can be booked, with its hours, resources, prices and rules                                                                        |
-| `booking_save_offer`                           | Writes the texts and the pictures of an offer, and adds one as a draft. It takes nothing of money, hours or capacity, and publishes nothing |
-| `booking_check_availability`                   | Says what is free on a day for a party and what it costs, from `Narvi\Booking\Panel\Trial`, as "Try a date" does                            |
-| `booking_list_bookings`, `booking_get_booking` | Read the bookings: what, when, how many, the money and the story                                                                            |
-| `booking_get_setup`                            | Reads what is still missing before visitors can book, and whether each payment service has real or test keys                                |
+| Tool                                           | What it does                                                                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `booking_list_offers`, `booking_get_offer`     | Read what can be booked, with its hours, resources, prices and rules                                                                                               |
+| `booking_save_offer`                           | Writes the texts and the pictures of an offer, and adds one as a draft. It takes nothing of money, hours or capacity, and publishes nothing                        |
+| `booking_check_availability`                   | Says what is free on a day for a party and what it costs, from `Narvi\Booking\Panel\Trial`, as "Try a date" does, and what is busy in the calendar of another site |
+| `booking_list_bookings`, `booking_get_booking` | Read the bookings: what, when, how many, the money and the story                                                                                                   |
+| `booking_get_setup`                            | Reads what is still missing before visitors can book, and whether each payment service has real or test keys                                                       |
 
-**No tool gives the name, the email, the telephone, the message or the secret address of who booked.** None books, moves, cancels, refunds, marks as paid, closes a day, or changes a price or a setting: a person does it in the panel. The skill [narvi-run-bookings](../.ai/skills/narvi-run-bookings/SKILL.md) tells an agent so.
+**No tool gives the name, the email, the telephone, the message or the secret address of who booked, nor the address of a calendar.** None books, accepts or refuses a request, moves, cancels, refunds, marks as paid, closes a day, or changes a price or a setting: a person does it in the panel. The skill [narvi-run-bookings](../.ai/skills/narvi-run-bookings/SKILL.md) tells an agent so.
 
 ### Before visitors book
 
@@ -1434,19 +1485,21 @@ Before that, connect a service with test keys and book as an administrator, with
 It is refused while somebody pays, while money is on its way, and while a refund waits for its answer.
 
 - **Confirmed bookings stay valid for whoever made them**, and nobody sees them: their page, the calendar and the mails are gone. Download the list under Bookings first.
-- Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the tests, the mails that were sent or failed, and what was kept for the tools that measure. A booking whose provider was never asked again stays, because money may be there.
+- Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the requests that nobody accepted, the tests, the mails that were sent or failed, and what was kept for the tools that measure. A booking whose provider was never asked again stays, because money may be there.
 - Everything else stays, with the places that are taken, so nothing is given twice when the module is on again. The holds that are over end at the first run of the schedule.
+- The calendars of other sites are not read, and the files for them answer nothing. What was busy there counts again when the module is on, until it is read again.
 - A shop goes on: its payments, its connections and its messages do not need this module.
 
 ### In the code of the bookings
 
-| Where                                           | What                                                                                                           |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `Availability\`                                 | `Clock`, local times and instants. `Hours`, the schedule. `Availability`, what is free. `Quote`, what it costs |
-| `Reservations\`                                 | `Reservations`, the only one that writes places. `Booking` and its states, `Holds`, `Cancelling`, `Tidy`       |
-| `Offers\`                                       | `Offer`, `BookingResource`, `ScheduleRow`, `Price`, with the validation and the locks of who writes them       |
-| `Payments\`                                     | The payments and refunds of a booking on the [shared engine](#taking-money)                                    |
-| `Panel\`, `Site\`, `Mails\`, `Tools\`, `Blocks` | The screens, the public pages, the mails, the tools for an agent, the blocks                                   |
+| Where                                           | What                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `Availability\`                                 | `Clock`, local times and instants. `Hours`, the schedule. `Availability`, what is free. `Quote`, what it costs       |
+| `Reservations\`                                 | `Reservations`, the only one that writes places. `Booking` and its states, `Requests`, `Holds`, `Cancelling`, `Tidy` |
+| `Calendars\`                                    | `CalendarFile`, the file for other sites. `CalendarText`, which reads theirs, `Calendars` and `Clashes`              |
+| `Offers\`                                       | `Offer`, `BookingResource`, `ScheduleRow`, `Price`, `Party`, with the validation and the locks of who writes them    |
+| `Payments\`                                     | The payments and refunds of a booking on the [shared engine](#taking-money)                                          |
+| `Panel\`, `Site\`, `Mails\`, `Tools\`, `Blocks` | The screens, the public pages, the mails, the tools for an agent, the blocks                                         |
 
 A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, a tour and a consultation. For its pages use `SiteTestCase`, for the panel `PanelTestCase`.
 
@@ -1469,5 +1522,5 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 - In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
 - In the shop module, of what buying needs: other payment providers, a mail when a cart is left, one about stock that came back, a text of the mails that you can change, a delivery slip, a reply to a buyer from the panel, a password for customers, a change of the address of an order by its buyer, a guess of the day of delivery, means of payment inside the page of the shop, invoices, an answer to a dispute, which is given on the site of the provider, and a change of an order after it was paid. Delivery outside the European Union, a price of the delivery by weight or by region, a tracking of parcels, sales to a business without VAT, a sum of the sales abroad and a file of them for the One Stop Shop, another rate abroad for two products that have the same one at home, the rates of the Azores, of Madeira and of Jungholz and Mittelberg, a discount on some products only or by itself, and two codes in one order. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
 - The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.
-- In the bookings module: the calendars of portals such as Booking.com or Airbnb, prices for children and other kinds of people, a booking that a person accepts first, several rooms or offers in one booking, extras, discount codes, gift cards, the tourist tax, a shortest stay or days of arrival by season, paying the rest online, another date chosen by the visitor, two resources that the module picks for one booking (a person can assign them), waiting lists, appointments that repeat, reminders, `.ics` files, a block that searches, an account for visitors, invoices, the registration of guests, structured data, and words in languages other than English and Italian.
-- In the panel of the bookings module: the order of offers and resources, bringing back an offer that was deleted, dragging a booking in the calendar, and a calendar that other programs can read.
+- In the bookings module: prices and texts sent to a portal such as Booking.com or Airbnb, and one place of many given to it, a search in the list of offers that knows children, the ages of the children, several rooms or offers in one booking, extras, discount codes, gift cards, the tourist tax, a shortest stay or days of arrival by season, paying the rest online, another date chosen by the visitor, two resources that the module picks for one booking (a person can assign them), waiting lists, appointments that repeat, reminders, a calendar file in the mail to who booked, a block that searches, an account for visitors, invoices, the registration of guests, structured data, and words in languages other than English and Italian.
+- In the panel of the bookings module: the order of offers and resources, bringing back an offer that was deleted, and dragging a booking in the calendar.

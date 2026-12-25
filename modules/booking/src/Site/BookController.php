@@ -20,6 +20,7 @@ use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Refused;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Words;
@@ -39,7 +40,7 @@ class BookController extends Controller
     private const int DAYS = 31;
 
     /** What of an address no tool that measures may learn: who sees whom, when, and with how many. Some of them read the address by themselves. */
-    private const array PRIVATE = ['from', 'until', 'date', 'month', 'people', 'units', 'resource'];
+    private const array PRIVATE = ['from', 'until', 'date', 'month', 'people', 'children', 'units', 'resource'];
 
     public function offers(Request $request, PublicPage $public): Response
     {
@@ -102,12 +103,14 @@ class BookController extends Controller
         }
 
         $currency = Bookings::settings()['currency'];
-        $words = [...Words::words('offer', $language), 'cancel' => Words::word('cancel.title', $language)];
+        $words = [...Words::words('offer', $language), 'cancel' => Words::word('cancel.title', $language), ...$offer->by_request ? ['book' => Words::word('request.ask', $language)] : []];
         $price = Shown::price($offer, $currency, $language);
         $summary = $offer->text('summary', $language);
         $isOpen = Bookings::opensFor($request);
         $question = self::asked($request, $offer);
         $minutes = (int) $offer->unit_minutes;
+        $party = $question['party'];
+        $takesParty = $party->people >= $offer->min_people && $party->people <= $offer->max_people;
 
         return $public->show($request, new Page([
             'path' => $offer->path($language),
@@ -123,11 +126,19 @@ class BookController extends Controller
                 'pictures' => $offer->pictures,
                 'price' => $price['text'] ?? null,
                 'length' => Shown::lengthOf($offer, $language),
+                'answer' => Shown::answer($offer, $language),
+                'children' => Shown::children($offer, $currency, $language),
                 'rules' => [...Shown::rules($offer, $language), Words::word($offer->withdrawal ? 'withdrawal.yes' : 'withdrawal.no', $language)],
             ],
             'isByNight' => $offer->isByNight(),
-            'question' => [...Arr::only($question, ['people', 'units', 'date']), 'resource' => $question['resource']?->id],
-            'limits' => $offer->only(['min_people', 'max_people', 'min_units', 'max_units']),
+            'question' => [...Arr::only($question, ['units', 'date']), 'people' => $party->adults, 'resource' => $question['resource']?->id],
+            // With children counted apart these are the adults. A child who counts can come in the stead of the second one.
+            'limits' => [...$offer->only(['min_people', 'max_people', 'min_units', 'max_units']), ...$offer->bands === [] ? [] : ['min_people' => 1]],
+            'bands' => array_map(fn (array $band): array => ['id' => $band['id'], 'name' => Party::nameOf($band['names'], $language), 'count' => $question['children'][$band['id']] ?? 0], $offer->bands),
+            // Why nothing is free, when that is the party.
+            'problem' => $takesParty ? null : ($offer->min_people === $offer->max_people
+                ? Words::word('children.limits_one', $language, ['people' => Words::count('people', $offer->max_people, $language)])
+                : Words::word('children.limits', $language, ['from' => $offer->min_people, 'until' => $offer->max_people])),
             // Null when there is nothing to choose, or a number says it.
             'lengths' => $offer->isByNight() || $offer->min_units === $offer->max_units ? null : array_map(fn (int $units): array => ['value' => $units, 'text' => Shown::length($minutes * $units, $language)], range($offer->min_units, $offer->max_units)),
             'resources' => $offer->chooses_resource ? $offer->resources->where('is_active', true)->values()->map(fn (BookingResource $resource): array => ['id' => $resource->id, 'name' => $resource->shownAs($language)])->all() : [],
@@ -145,7 +156,7 @@ class BookController extends Controller
     /**
      * What the address asks of an offer, within its limits.
      *
-     * @return array{people: int, units: int, resource: BookingResource|null, date: string|null, month: string}
+     * @return array{party: Party, children: array<int, int>, units: int, resource: BookingResource|null, date: string|null, month: string}
      */
     private static function asked(Request $request, Offer $offer): array
     {
@@ -154,9 +165,11 @@ class BookController extends Controller
         $month = $request->query('month');
         $month = is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month) === 1 ? $month : substr($date ?? $today, 0, 7);
         $resource = self::whole($request->query('resource'), 1, PHP_INT_MAX);
+        $children = array_filter(array_intersect_key(Party::counts($request->query('children')), array_column($offer->bands, null, 'id')), fn (int $count): bool => $count > 0 && $count <= $offer->max_people);
 
         return [
-            'people' => self::whole($request->query('people'), $offer->min_people, $offer->max_people) ?? $offer->usualPeople(),
+            'party' => Party::of($offer, self::whole($request->query('people'), $offer->bands === [] ? $offer->min_people : 1, $offer->max_people) ?? $offer->usualPeople(), $children),
+            'children' => $children,
             'units' => self::whole($request->query('units'), $offer->min_units, $offer->max_units) ?? $offer->min_units,
             'resource' => $offer->chooses_resource ? $offer->resources->where('is_active', true)->firstWhere('id', $resource) : null,
             'date' => $date,
@@ -168,23 +181,23 @@ class BookController extends Controller
     /**
      * The month that is asked for, and the starts of the chosen day.
      *
-     * @param  array{people: int, units: int, resource: BookingResource|null, date: string|null, month: string}  $question
+     * @param  array{party: Party, children: array<int, int>, units: int, resource: BookingResource|null, date: string|null, month: string}  $question
      * @return array<string, mixed>
      */
     private function free(Offer $offer, array $question, string $currency, string $language, ?Booking $former): array
     {
-        ['people' => $people, 'units' => $units, 'resource' => $resource, 'date' => $date, 'month' => $month] = $question;
+        ['party' => $party, 'children' => $children, 'units' => $units, 'resource' => $resource, 'date' => $date, 'month' => $month] = $question;
         $zone = $offer->zone();
         $today = Clock::date(CarbonImmutable::now(), $zone);
         $first = "$month-01";
         $next = substr(Clock::addDays($first, 31), 0, 7);
-        $chosen = ['people' => $people, 'units' => $units, ...$resource === null ? [] : ['resource' => $resource->id]];
+        $chosen = ['people' => $party->adults, ...$children === [] ? [] : ['children' => $children], 'units' => $units, ...$resource === null ? [] : ['resource' => $resource->id]];
         $at = fn (string $month): string => $offer->path($language, [...$chosen, 'month' => $month]).'#days';
         $byDay = [];
 
-        foreach (Availability::starts($offer, Clock::opening($first, '00:00', $zone), Clock::opening("$next-01", '00:00', $zone), $people, $units, $resource, $former) as $start) {
+        foreach (Availability::starts($offer, Clock::opening($first, '00:00', $zone), Clock::opening("$next-01", '00:00', $zone), $party->people, $units, $resource, $former) as $start) {
             // One with a price is enough for a day, but for the one that is shown whole.
-            if ($start->isFree() && (! isset($byDay[$start->firstDate]) || $start->firstDate === $date) && ($quote = self::quote($offer, $start, $people, $currency)) !== null) {
+            if ($start->isFree() && (! isset($byDay[$start->firstDate]) || $start->firstDate === $date) && ($quote = self::quote($offer, $start, $party, $currency)) !== null) {
                 $byDay[$start->firstDate][] = [$start, $quote];
             }
         }
@@ -211,7 +224,7 @@ class BookController extends Controller
     }
 
     /**
-     * @param  array<string, int>  $chosen
+     * @param  array<string, int|array<int, int>>  $chosen
      * @return array{key: string, time: string, until: string, when: list<string>, price: string|null, left: string|null, href: string}
      */
     private static function start(Offer $offer, Start $start, Quote $quote, array $chosen, string $language): array
@@ -259,7 +272,7 @@ class BookController extends Controller
     /**
      * What a start costs, or null when the price list has no row for it, so that nobody can book it.
      */
-    public static function quote(Offer $offer, Start $start, int $people, string $currency): ?Quote
+    public static function quote(Offer $offer, Start $start, int|Party $people, string $currency): ?Quote
     {
         try {
             return Availability::choose($offer, $start, $people, $currency)[1];

@@ -5,6 +5,7 @@ namespace Narvi\Payments;
 use App\Models\Integration;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Str;
 use Narvi\Core\Modules\Modules;
 
 /**
@@ -67,21 +68,49 @@ final class Providers
     /**
      * What a visitor reads who chooses how to pay.
      *
-     * @param  bool  $klarna  whether Klarna is offered for it
+     * @param  string  $choice  a provider, or Klarna
      */
-    public function label(string $name, string $language, bool $klarna = false): string
+    public function label(string $choice, string $language): string
     {
-        $provider = $this->of($name);
-
-        return ($provider instanceof Stripe ? $provider->label($language, $klarna) : $provider?->label($language)) ?? $name;
+        return $choice === Klarna::NAME ? HostedProvider::word('klarna', $language) : $this->of($choice)?->label($language) ?? $choice;
     }
 
     /**
-     * What one reads of a payment that was made. Of Stripe only the name: nobody knows here whether it was by card or in another way.
+     * What a visitor can choose between. Klarna stands beside the card.
+     *
+     * @param  array<string, Integration>  $connected
+     * @param  bool  $klarna  whether Klarna::offers() says yes
+     * @return list<array{name: string, label: string}>
      */
-    public function paidWith(string $name, string $language): string
+    public function choices(array $connected, string $language, bool $klarna): array
     {
-        return $name === Stripe::NAME ? 'Stripe' : $this->label($name, $language);
+        $names = array_merge(...array_map(fn (string $name): array => $klarna && $name === Stripe::NAME ? [$name, Klarna::NAME] : [$name], array_keys($connected)));
+
+        return array_map(fn (string $name): array => ['name' => $name, 'label' => $this->label($name, $language)], $names);
+    }
+
+    /**
+     * The provider that takes the money of a choice.
+     */
+    public static function behind(string $choice): string
+    {
+        return $choice === Klarna::NAME ? Stripe::NAME : $choice;
+    }
+
+    /**
+     * What one reads of a payment that was made.
+     *
+     * @param  string|null  $method  that of the payment. Without it only the name of Stripe is said: nobody knows here whether it was by card or in another way
+     */
+    public function paidWith(string $name, string $language, ?string $method = null): string
+    {
+        return match (true) {
+            $name !== Stripe::NAME => $this->label($name, $language),
+            $method === Klarna::NAME => $this->label($method, $language),
+            $method === 'card' => $this->label($name, $language),
+            $method !== null => 'Stripe ('.Str::headline($method).')',
+            default => 'Stripe',
+        };
     }
 
     /**

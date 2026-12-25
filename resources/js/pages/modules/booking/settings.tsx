@@ -255,11 +255,18 @@ export default function Settings({
                                 </SectionCard>
                                 <SectionCard title="Also sold elsewhere?">
                                     <p className="text-sm/6">
-                                        Narvi does not read the calendars of
-                                        other sites. A room that you also sell
-                                        on a portal can be booked twice: write
-                                        the bookings of the portal here by hand,
-                                        and close there what is booked here.
+                                        Open the room under{' '}
+                                        <Link
+                                            href="/admin/booking/resources"
+                                            className={textLink}
+                                        >
+                                            Resources
+                                        </Link>
+                                        , add the iCal address that the other
+                                        site gives, and give that site the
+                                        address of its calendar here. Both read
+                                        each other with a delay, so a room can
+                                        still be sold twice for some hours.
                                     </p>
                                 </SectionCard>
                                 <NoAdvice />

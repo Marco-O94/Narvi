@@ -12,7 +12,7 @@ final readonly class Asked
      * @param  string  $return  the path to which who paid comes back
      * @param  string  $cancel  the path for who did not
      * @param  array{name: string, line1: string, line2: string|null, postcode: string, city: string, region: string|null, country: string}|null  $address  where something is sent to
-     * @param  bool|null  $klarna  whether who pays may choose Klarna. Null leaves it to what the owner turned on at Stripe
+     * @param  bool|null  $klarna  whether Klarna may pay it, from Klarna::offers(). Null leaves it to what the owner turned on at Stripe
      * @param  bool  $atOnce  leave out what takes days to pay
      */
     public function __construct(

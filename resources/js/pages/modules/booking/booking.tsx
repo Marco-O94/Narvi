@@ -2,15 +2,17 @@ import { Head, Link } from '@inertiajs/react';
 import {
     Ban,
     CalendarClock,
+    Check,
     DoorOpen,
     HandCoins,
+    Hourglass,
     KeyRound,
     Link2,
     OctagonAlert,
     Undo2,
     UserX,
 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DataCell,
@@ -30,11 +32,13 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { day, digitsOf, priced, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
 import {
+    AcceptDialog,
     AssignDialog,
     CancelDialog,
     MoveDialog,
     PaidDialog,
     RefundDialog,
+    RefuseDialog,
 } from '@/pages/modules/booking/booking-dialogs';
 import {
     count,
@@ -60,6 +64,10 @@ export type Booking = BookingRow & {
         units: number;
         dates: string[];
         total: number;
+        /** Beside children who are counted apart. */
+        adults?: true;
+        /** The kind of children that it is for. */
+        band?: string;
     }[];
     vat_rate: number | null;
     vat_total: number;
@@ -83,6 +91,10 @@ export type Booking = BookingRow & {
     withdrawn_at: string | null;
     timezone: string;
     source: 'site' | 'panel';
+    /** Whoever booked asked first. */
+    is_request: boolean;
+    /** Why it was refused. */
+    refusal: string | null;
     placed_at: string;
     made_by: string | null;
     is_anonymised: boolean;
@@ -134,6 +146,14 @@ export type BookingProps = {
         error: string | null;
         at: string;
     }[];
+    /** What other calendars have at the same time, in the time of the place. */
+    clashes: {
+        id: number;
+        calendar: string;
+        resource: string;
+        from: string;
+        until: string;
+    }[];
     history: {
         id: number;
         at: string;
@@ -181,6 +201,10 @@ const problems: Record<string, [title: string, text: string]> = {
         'The guest withdraws from the contract',
         'Cancel the booking, and give back what the law asks.',
     ],
+    clash: [
+        'The place is taken in another calendar too',
+        'Both were booked before one site read the other. Nothing was cancelled: move this booking, or cancel one of the two. If the other site only repeats what it read from here, it is settled.',
+    ],
 };
 
 const paymentStates: Record<string, string> = {
@@ -216,6 +240,12 @@ const mailStates = {
 } as const;
 
 const mailKinds: Record<string, string> = {
+    requested: 'Receipt of the request',
+    refused: 'News that it was refused',
+    unanswered: 'News that nobody answered in time',
+    unpaid: 'News that it was not paid in time',
+    taken_back: 'Receipt of the request taken back',
+    own_request: 'To you: a request to answer',
     confirmation: 'Confirmation',
     pay: 'Where to pay',
     payment_failed: 'News that the payment did not arrive',
@@ -232,10 +262,13 @@ const mailKinds: Record<string, string> = {
 
 const story: Record<string, string> = {
     placed: 'Booked',
+    accepted: 'The request was accepted',
+    pending: 'Waits for the payment',
+    refused: 'The request was refused',
     confirmed: 'Confirmed',
     completed: 'Its time is over',
     cancelled: 'Cancelled',
-    expired: 'Ended without a payment',
+    expired: 'Ended by itself',
     moved: 'Moved to another time',
     assigned: 'Another place',
     processing: 'The payment is on its way',
@@ -265,6 +298,7 @@ export default function BookingPage({
     payments,
     refunds,
     mails,
+    clashes,
     history,
     mayRefund,
     isLocked,
@@ -272,6 +306,8 @@ export default function BookingPage({
     const { url } = booking;
     const price = (amount: number) => priced(amount, booking.currency);
     const isOpen = ['pending', 'confirmed'].includes(booking.status);
+    // Once its time is over nobody can answer, also before it says that it has ended.
+    const isAsked = booking.status === 'requested' && !booking.is_unanswered;
     const isFirm = ['confirmed', 'completed'].includes(booking.status);
     const hasMoney = booking.has_money;
     const canPay = isFirm && booking.left_to_pay + booking.paid_outside > 0;
@@ -292,6 +328,8 @@ export default function BookingPage({
               ? 'paid'
               : null;
     const { show: open, dialog } = useDialogs<
+        | 'accept'
+        | 'refuse'
         | 'move'
         | 'assign'
         | 'paid'
@@ -307,6 +345,7 @@ export default function BookingPage({
         booking,
         seen: refunds.length,
     });
+    const top = useRef<HTMLDivElement>(null);
     const show = (name: Parameters<typeof open>[0]) => {
         setOpened({
             times: opened.times + 1,
@@ -321,112 +360,141 @@ export default function BookingPage({
             <Head title={nameOf(booking)} />
 
             <Page>
-                <PageHeader
-                    title={
-                        booking.name
-                            ? `${booking.name}, ${nameOf(booking)}`
-                            : nameOf(booking)
-                    }
-                    description={`${booking.title}. ${booking.source === 'panel' ? `Made here${booking.made_by ? ` by ${booking.made_by}` : ''}` : 'Booked on the site'} on ${day(booking.placed_at)}${booking.is_test ? ', with test keys: no money moved, and it takes a real place until you cancel it' : ''}.`}
-                    status={<StateOf booking={booking} />}
-                    actions={
-                        <>
-                            <RowMenu
-                                label={`More actions for ${nameOf(booking)}`}
-                                boxed
-                            >
-                                {trial && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('move')}
+                {/* It has the focus once the buttons that answered a request are gone. */}
+                <div ref={top} tabIndex={-1} className="outline-none">
+                    <PageHeader
+                        title={
+                            booking.name
+                                ? `${booking.name}, ${nameOf(booking)}`
+                                : nameOf(booking)
+                        }
+                        description={`${booking.title}. ${booking.source === 'panel' ? `Made here${booking.made_by ? ` by ${booking.made_by}` : ''}` : booking.is_request ? 'Asked for on the site' : 'Booked on the site'} on ${day(booking.placed_at)}${booking.is_test ? ', with test keys: no money moved, and it takes a real place until you cancel it' : ''}.`}
+                        status={<StateOf booking={booking} />}
+                        actions={
+                            isAsked ? (
+                                <>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => show('refuse')}
                                     >
-                                        <CalendarClock aria-hidden="true" />
-                                        Move to another time
-                                    </DropdownMenuItem>
-                                )}
-                                {isOpen && resources.length > 0 && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('assign')}
+                                        Refuse
+                                    </Button>
+                                    <Button onClick={() => show('accept')}>
+                                        <Check aria-hidden="true" />
+                                        Accept
+                                    </Button>
+                                </>
+                            ) : (
+                                <>
+                                    <RowMenu
+                                        label={`More actions for ${nameOf(booking)}`}
+                                        boxed
                                     >
-                                        <DoorOpen aria-hidden="true" />
-                                        Give it another place
-                                    </DropdownMenuItem>
-                                )}
-                                {canPay && due !== 'paid' && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('paid')}
-                                    >
-                                        <HandCoins aria-hidden="true" />
-                                        Paid at the desk
-                                    </DropdownMenuItem>
-                                )}
-                                {mayGiveBack && due !== 'refund' && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('refund')}
-                                    >
-                                        <Undo2 aria-hidden="true" />
-                                        Refund
-                                    </DropdownMenuItem>
-                                )}
-                                {isFirm && booking.has_begun && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('came')}
-                                    >
-                                        <UserX aria-hidden="true" />
-                                        {booking.no_show
-                                            ? 'They came after all'
-                                            : 'They did not come'}
-                                    </DropdownMenuItem>
-                                )}
-                                {mayRenew && (
-                                    <DropdownMenuItem
-                                        onSelect={() => show('secret')}
-                                    >
-                                        <Link2 aria-hidden="true" />
-                                        Change the address of its page
-                                    </DropdownMenuItem>
-                                )}
-                                {mayCancel ? (
-                                    <DropdownMenuItem
-                                        variant="destructive"
-                                        onSelect={() => show('cancel')}
-                                    >
-                                        <Ban aria-hidden="true" />
-                                        Cancel booking
-                                    </DropdownMenuItem>
-                                ) : (
-                                    isOpen && (
-                                        <DropdownMenuItem disabled>
-                                            <Ban aria-hidden="true" />
-                                            {mayRefund
-                                                ? 'Cancel: type your password first'
-                                                : 'Cancel: money came for it, so ask an administrator'}
-                                        </DropdownMenuItem>
-                                    )
-                                )}
-                            </RowMenu>
-                            {mayMoveMoney && isLocked && (
-                                <Button variant="outline" asChild>
-                                    <Link href={`${url}/unlock`}>
-                                        <KeyRound aria-hidden="true" />
-                                        Type your password to refund or cancel
-                                    </Link>
-                                </Button>
-                            )}
-                            {due === 'refund' && (
-                                <Button onClick={() => show('refund')}>
-                                    Refund
-                                </Button>
-                            )}
-                            {due === 'paid' && (
-                                <Button onClick={() => show('paid')}>
-                                    <HandCoins aria-hidden="true" />
-                                    Paid at the desk
-                                </Button>
-                            )}
-                        </>
-                    }
-                />
+                                        {trial && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('move')}
+                                            >
+                                                <CalendarClock aria-hidden="true" />
+                                                Move to another time
+                                            </DropdownMenuItem>
+                                        )}
+                                        {isOpen && resources.length > 0 && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('assign')}
+                                            >
+                                                <DoorOpen aria-hidden="true" />
+                                                Give it another place
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canPay && due !== 'paid' && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('paid')}
+                                            >
+                                                <HandCoins aria-hidden="true" />
+                                                Paid at the desk
+                                            </DropdownMenuItem>
+                                        )}
+                                        {mayGiveBack && due !== 'refund' && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('refund')}
+                                            >
+                                                <Undo2 aria-hidden="true" />
+                                                Refund
+                                            </DropdownMenuItem>
+                                        )}
+                                        {isFirm && booking.has_begun && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('came')}
+                                            >
+                                                <UserX aria-hidden="true" />
+                                                {booking.no_show
+                                                    ? 'They came after all'
+                                                    : 'They did not come'}
+                                            </DropdownMenuItem>
+                                        )}
+                                        {mayRenew && (
+                                            <DropdownMenuItem
+                                                onSelect={() => show('secret')}
+                                            >
+                                                <Link2 aria-hidden="true" />
+                                                Change the address of its page
+                                            </DropdownMenuItem>
+                                        )}
+                                        {mayCancel ? (
+                                            <DropdownMenuItem
+                                                variant="destructive"
+                                                onSelect={() => show('cancel')}
+                                            >
+                                                <Ban aria-hidden="true" />
+                                                Cancel booking
+                                            </DropdownMenuItem>
+                                        ) : (
+                                            isOpen && (
+                                                <DropdownMenuItem disabled>
+                                                    <Ban aria-hidden="true" />
+                                                    {mayRefund
+                                                        ? 'Cancel: type your password first'
+                                                        : 'Cancel: money came for it, so ask an administrator'}
+                                                </DropdownMenuItem>
+                                            )
+                                        )}
+                                    </RowMenu>
+                                    {mayMoveMoney && isLocked && (
+                                        <Button variant="outline" asChild>
+                                            <Link href={`${url}/unlock`}>
+                                                <KeyRound aria-hidden="true" />
+                                                Type your password to refund or
+                                                cancel
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    {due === 'refund' && (
+                                        <Button onClick={() => show('refund')}>
+                                            Refund
+                                        </Button>
+                                    )}
+                                    {due === 'paid' && (
+                                        <Button onClick={() => show('paid')}>
+                                            <HandCoins aria-hidden="true" />
+                                            Paid at the desk
+                                        </Button>
+                                    )}
+                                </>
+                            )
+                        }
+                    />
+                </div>
                 <Fragment key={opened.times}>
+                    <AcceptDialog
+                        {...dialog('accept')}
+                        booking={opened.booking}
+                        fallbackFocus={top}
+                    />
+                    <RefuseDialog
+                        {...dialog('refuse')}
+                        booking={opened.booking}
+                        fallbackFocus={top}
+                    />
                     {trial && (
                         <MoveDialog
                             {...dialog('move')}
@@ -485,6 +553,37 @@ export default function BookingPage({
                     form={{ action: `${url}/keep`, method: 'post' }}
                 />
 
+                {isAsked && booking.hold_until && (
+                    <Alert>
+                        <Hourglass aria-hidden="true" />
+                        <AlertTitle>
+                            The guest waits for your answer until{' '}
+                            {momentAt(booking.hold_until, booking.timezone)}
+                        </AlertTitle>
+                        <AlertDescription>
+                            <p>
+                                {booking.due_now > 0
+                                    ? `Nothing is paid yet. When you accept, they get a mail with the page to pay ${price(booking.due_now)}, and it is booked once the money is there.`
+                                    : 'When you accept, it is booked at once, and nothing is paid online.'}{' '}
+                                Without an answer it ends by itself, and the
+                                place is free.
+                            </p>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {booking.refusal && (
+                    <Alert>
+                        <Ban aria-hidden="true" />
+                        <AlertTitle>Refused. The guest read this</AlertTitle>
+                        <AlertDescription>
+                            <p className="whitespace-pre-line">
+                                {booking.refusal}
+                            </p>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
                 {booking.problem && (
                     <Alert variant="destructive">
                         <OctagonAlert aria-hidden="true" />
@@ -496,6 +595,16 @@ export default function BookingPage({
                                 {problems[booking.problem]?.[1] ??
                                     booking.problem}
                             </p>
+                            {booking.problem === 'clash' && (
+                                <ul className="list-disc pl-5">
+                                    {clashes.map((clash) => (
+                                        <li key={clash.id}>
+                                            {clash.calendar}: {clash.resource},{' '}
+                                            {clash.from} to {clash.until}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                             <ConfirmDialog
                                 trigger={
                                     <Button
@@ -639,14 +748,16 @@ export default function BookingPage({
                             <div>
                                 <dt>People</dt>
                                 <dd className="tabular-nums">
-                                    {booking.people}
+                                    {booking.party ?? booking.people}
                                 </dd>
                             </div>
                             <div>
                                 <dt>Time zone</dt>
                                 <dd>{booking.timezone}</dd>
                             </div>
-                            {booking.status === 'pending' &&
+                            {['requested', 'pending'].includes(
+                                booking.status,
+                            ) &&
                                 booking.hold_until && (
                                     <div>
                                         <dt>Held until</dt>
@@ -682,11 +793,14 @@ export default function BookingPage({
                                 <DataTableRow key={index}>
                                     <NameCell
                                         title={[
-                                            line.per === 'unit'
-                                                ? `Each ${booking.unit === 'night' ? 'night' : 'time'}`
-                                                : per[line.per],
+                                            line.band ??
+                                                (line.per === 'unit'
+                                                    ? `Each ${booking.unit === 'night' ? 'night' : 'time'}`
+                                                    : line.adults
+                                                      ? 'Each adult'
+                                                      : per[line.per]),
                                             line.people > 1 &&
-                                                `${line.people} people`,
+                                                `${line.people} ${line.band ? 'children' : line.adults ? 'adults' : 'people'}`,
                                             line.units > 1 &&
                                                 (booking.unit === 'night'
                                                     ? `${line.units} nights`
@@ -733,8 +847,15 @@ export default function BookingPage({
                                     {price(booking.paid_outside)}
                                 </Amount>
                             )}
-                            {booking.status === 'pending' && (
-                                <Amount label="Asked online now">
+                            {(booking.status === 'pending' ||
+                                (isAsked && booking.due_now > 0)) && (
+                                <Amount
+                                    label={
+                                        isAsked
+                                            ? 'To pay online once you accept'
+                                            : 'Asked online now'
+                                    }
+                                >
                                     {price(booking.due_now)}
                                 </Amount>
                             )}
@@ -935,7 +1056,10 @@ export default function BookingPage({
                                     className="flex flex-wrap justify-between gap-x-6"
                                 >
                                     <span>
-                                        {story[entry.what] ?? entry.what}
+                                        {entry.what === 'placed' &&
+                                        booking.is_request
+                                            ? 'Asked for'
+                                            : (story[entry.what] ?? entry.what)}
                                         {entry.data.amount !== undefined &&
                                             `, ${priced(entry.data.amount, entry.data.currency ?? booking.currency)}`}
                                         {entry.data.problem &&

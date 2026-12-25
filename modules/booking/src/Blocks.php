@@ -44,6 +44,9 @@ final class Blocks
             ...self::card($offer, $currency, $language),
             ...($props->layout ?? 'card') === 'card' ? [] : self::filled([
                 'description' => $offer->text('description', $language),
+                'answer' => Shown::answer($offer, $language),
+                'childrenTitle' => $offer->bands === [] ? null : Words::word('children.title', $language),
+                'children' => Shown::children($offer, $currency, $language),
                 'rulesTitle' => Words::word('cancel.title', $language),
                 'rules' => Shown::rules($offer, $language),
                 'free' => Bookings::opensFor(request()) ? self::free($offer, $currency, $language) : null,

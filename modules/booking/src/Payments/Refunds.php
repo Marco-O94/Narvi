@@ -62,7 +62,7 @@ final class Refunds
     public static function heard(Booking $booking, Refund $refund, PaymentChanged $event): void
     {
         if ($event->news === PaymentNews::Unreachable) {
-            if ($booking->problem === null) {
+            if (in_array($booking->problem, [null, 'clash'], true)) {
                 $booking->flag('refund', ['amount' => $refund->amount]);
             }
 

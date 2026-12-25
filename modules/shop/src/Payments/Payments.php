@@ -34,9 +34,9 @@ final class Payments
     /**
      * Write that somebody is going to pay an order, in the transaction that makes the order or that tries again.
      */
-    public static function add(Order $order, string $provider): Payment
+    public static function add(Order $order, string $choice): Payment
     {
-        return Engine::add($order->payments(), $provider, $order->is_test, $order->total, $order->currency);
+        return Engine::add($order->payments(), $choice, $order->is_test, $order->total, $order->currency);
     }
 
     /**
@@ -70,17 +70,18 @@ final class Payments
     /**
      * Begin another payment for an order that is not paid yet.
      *
+     * @param  string  $choice  of Providers::choices()
      * @return Payment|null null when it is too late for that, or the order was paid after all
      *
      * @throws ProviderUnreachable when the last page may still be open
      */
-    public static function tryAgain(Order $order, string $provider): ?Payment
+    public static function tryAgain(Order $order, string $choice): ?Payment
     {
         if (! self::close($order, mayCapture: false)) {
             return null;
         }
 
-        $payment = self::changing($order->id, function (Order $order) use ($provider): ?Payment {
+        $payment = self::changing($order->id, function (Order $order) use ($choice): ?Payment {
             $until = now()->addMinutes(self::MINUTES);
             $may = self::canTryAgain($order) && Stock::reserve($order, $until);
 
@@ -91,7 +92,7 @@ final class Payments
             $order->update(['pay_until' => $until]);
             self::closeAll($order);
 
-            return self::add($order, $provider);
+            return self::add($order, $choice);
         });
 
         return $payment === null ? null : self::start($payment);

@@ -267,7 +267,7 @@ class EngineTest extends TestCase
         }
 
         $left = array_map(fn (array $data): ?array => $data['excluded_payment_method_types'] ?? null, $asked);
-        $this->assertSame([null, null, ['klarna']], array_slice($left, 0, 3));
+        $this->assertSame([null, ['klarna'], ['klarna']], array_slice($left, 0, 3));
         $this->assertContains('sepa_debit', $left[3]);
         $this->assertNotContains('klarna', $left[3]);
         $this->assertSame(['klarna', ...$left[3]], $left[4]);

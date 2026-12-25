@@ -66,6 +66,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/PublicPage.php` | What every public page has around its content. The pages of the site and those of the modules answer with it |
 | `app/Sitemap.php` | The addresses that search engines should know, those of the modules included: for `/sitemap.xml` and for whoever else tells them |
 | `app/LiveData.php` | Asks the sources of the modules what a block with `data` shows, on each view |
+| `app/PublicFetch.php` | Reads an address that a person typed, such as the calendar of another site, and never one inside the network of the server. A module that needs one uses this |
 | `app/ModuleSwitch.php` | Turns a module on or off, and says which pages lose a block. `AppServiceProvider` registers the providers of those that are on |
 | `app/Integrations.php`, `app/Models/Integration.php` | The services that the modules can connect, for the panel and the MCP server, and what is stored of each: settings, encrypted secrets, state. No tool reads or writes a secret |
 | `app/PageWarnings.php`                                 | What is allowed in a page and likely a mistake, such as a link to an anchor that is not there: the `warnings` of the MCP tools. `read()` gives the links and headings                                                |

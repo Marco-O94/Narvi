@@ -15,7 +15,12 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Booking\Availability\Availability;
+use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Bookings;
+use Narvi\Booking\Calendars\Calendar;
+use Narvi\Booking\Calendars\CalendarFile;
+use Narvi\Booking\Calendars\Calendars;
+use Narvi\Booking\Calendars\Clashes;
 use Narvi\Booking\Panel\BookingsController;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\Reservations;
@@ -25,6 +30,9 @@ use Narvi\Booking\Reservations\Reservations;
  */
 class ResourceController extends Controller
 {
+    /** How many bookings that are busy elsewhere too the screen lists. */
+    private const int CLASHES = 100;
+
     private const array STATES = ['all', 'active', 'off'];
 
     public function index(Request $request): Response
@@ -34,8 +42,8 @@ class ResourceController extends Controller
         $language = Site::current()->language;
 
         return Inertia::render('modules/booking/resources', [
-            'resources' => Listing::page($request, $in($state)->with('offers')->orderBy('position')->orderBy('id'), ['name'], fn (BookingResource $resource): array => [
-                ...$resource->only(['id', 'name', 'capacity', 'min_people', 'max_people', 'timezone', 'is_active']),
+            'resources' => Listing::page($request, $in($state)->with('offers')->withExists(['calendars as needs_look' => fn ($query) => $query->needsLook()])->orderBy('position')->orderBy('id'), ['name'], fn (BookingResource $resource): array => [
+                ...$resource->only(['id', 'name', 'capacity', 'min_people', 'max_people', 'timezone', 'is_active', 'needs_look']),
                 'offers' => $resource->offers->map(fn (Offer $offer): ?string => $offer->text('title', $language))->all(),
             ]),
             'state' => $state,
@@ -43,14 +51,14 @@ class ResourceController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return $this->editor(new BookingResource);
+        return $this->editor($request, new BookingResource);
     }
 
-    public function edit(BookingResource $resource): Response
+    public function edit(Request $request, BookingResource $resource): Response
     {
-        return $this->editor($resource);
+        return $this->editor($request, $resource);
     }
 
     public function store(Request $request): RedirectResponse
@@ -88,6 +96,8 @@ class ResourceController extends Controller
             }
 
             DB::table('booking_offer_resource')->where('resource_id', $resource->id)->delete();
+            // With what they take.
+            $resource->calendars()->delete();
             $resource->delete();
         });
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Resource deleted.')]);
@@ -95,8 +105,11 @@ class ResourceController extends Controller
         return redirect()->route('booking.resources.index');
     }
 
-    private function editor(BookingResource $resource): Response
+    private function editor(Request $request, BookingResource $resource): Response
     {
+        $mayChange = $request->user()?->can('administer') === true;
+        $zone = $resource->zone();
+
         return Inertia::render('modules/booking/resource', [
             'resource' => ! $resource->exists ? null : [
                 ...$resource->only(['id', 'name', 'capacity', 'shares', 'min_people', 'max_people', 'timezone', 'is_active', 'revision']),
@@ -106,9 +119,33 @@ class ResourceController extends Controller
             ],
             // Nobody cancels them by itself: a person moves them.
             'over' => $resource->exists ? Booking::query()->whereKey(Availability::tooMany($resource))->with(['payments'])->orderBy('starts_at')->get()->map(BookingsController::row(...)) : [],
+            'calendars' => ! $resource->exists ? null : [
+                'mayChange' => $mayChange,
+                // Whoever knows it sees when the resource is taken.
+                'address' => $mayChange ? CalendarFile::address($resource) : null,
+                'most' => Calendars::MOST,
+                'read' => $resource->calendars->map(fn (Calendar $calendar): array => $calendar->shown()),
+            ],
+            'clashes' => ! $resource->exists ? [] : self::clashes($resource, $zone),
             'timezone' => Bookings::settings()['timezone'],
             'languages' => Offer::languages(),
         ]);
+    }
+
+    /**
+     * The bookings whose place is busy in another calendar too.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function clashes(BookingResource $resource, string $zone): array
+    {
+        $clashes = Clashes::of($resource, self::CLASHES);
+        $bookings = Booking::query()->whereKey($clashes->pluck('booking_id')->unique()->all())->with('payments')->get()->keyBy('id');
+
+        return array_values($clashes->map(fn (array $clash): array => [
+            'booking' => BookingsController::row($bookings->findOrFail($clash['booking_id'])), 'calendar' => $clash['calendar'], 'place' => $clash['place'],
+            'from' => Clock::moment($clash['from'], $zone), 'until' => Clock::moment($clash['until'], $zone),
+        ])->all());
     }
 
     /**

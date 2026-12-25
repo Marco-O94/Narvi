@@ -26,7 +26,7 @@ final class Tidy
         PaymentMessage::tidy();
         self::deleteUnpaid(now()->subDays(self::UNPAID_DAYS));
 
-        Booking::query()->whereNull('anonymised_at')->where('ends_at', '<=', now()->subYears(Seller::current()['keep_years']))->whereNotIn('status', [BookingStatus::Pending, BookingStatus::Confirmed])
+        Booking::query()->whereNull('anonymised_at')->where('ends_at', '<=', now()->subYears(Seller::current()['keep_years']))->whereNotIn('status', BookingStatus::OPEN)
             ->chunkById(500, fn ($bookings) => $bookings->each(fn (Booking $booking) => $booking->anonymise()));
     }
 
@@ -36,7 +36,7 @@ final class Tidy
     public static function turnOff(): void
     {
         // Nobody can pay these any more. One whose provider was never asked again waits until the module is on: money may be there.
-        $waiting = Booking::query()->where('status', BookingStatus::Pending)
+        $waiting = Booking::query()->whereIn('status', [BookingStatus::Requested, BookingStatus::Pending])
             ->whereDoesntHave('payments', fn (Builder $payments) => $payments->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open, PaymentStatus::Processing, PaymentStatus::Review]));
 
         foreach ($waiting->lockForUpdate()->get() as $booking) {
@@ -55,7 +55,7 @@ final class Tidy
      */
     public static function deleteUnpaid(CarbonInterface $until): void
     {
-        $unpaid = Booking::query()->whereIn('status', [BookingStatus::Expired, BookingStatus::Cancelled])->whereNull('confirmed_at')->whereNull('problem')->where('ended_at', '<=', $until)
+        $unpaid = Booking::query()->whereIn('status', [BookingStatus::Expired, BookingStatus::Cancelled, BookingStatus::Refused])->whereNull('confirmed_at')->whereNull('problem')->where('ended_at', '<=', $until)
             // Money came for it all the same, or may still come.
             ->whereDoesntHave('payments', fn (Builder $payments) => $payments->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Review, PaymentStatus::Processing])->orWhereNotNull('check_at'));
 

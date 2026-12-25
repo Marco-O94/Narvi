@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { typed, written } from '@/pages/modules/shop/amounts';
+import { dateOf, typed, written } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
 
 export type VatProps = {
@@ -25,7 +25,7 @@ export type VatProps = {
     /** Those of the products, in hundredths of a percent as every rate. */
     homeRates: number[];
     rates: { country: string; home_rate: number; rate: number }[];
-    /** The day of the last save. */
+    /** The moment of the last save. */
     confirmedAt: string | null;
     country: string | null;
     /** The shop charges the rates of the country of the buyer. */
@@ -206,7 +206,7 @@ export default function Vat({
                                 description={[
                                     missing > 0 && `${missing} missing.`,
                                     confirmedAt &&
-                                        `Last saved on ${confirmedAt}.`,
+                                        `Last saved on ${dateOf(confirmedAt)}.`,
                                 ]
                                     .filter(Boolean)
                                     .join(' ')}

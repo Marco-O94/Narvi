@@ -23,6 +23,8 @@ export type ResourceItem = {
     max_people: number | null;
     timezone: string | null;
     is_active: boolean;
+    /** A calendar of another site was not read for hours, or only in part. */
+    needs_look: boolean;
     offers: string[];
 };
 
@@ -134,14 +136,18 @@ export default function Resources({
                                         <DataCell>
                                             <StatusBadge
                                                 state={
-                                                    resource.is_active
-                                                        ? 'done'
-                                                        : 'off'
+                                                    !resource.is_active
+                                                        ? 'off'
+                                                        : resource.needs_look
+                                                          ? 'improve'
+                                                          : 'done'
                                                 }
                                             >
-                                                {resource.is_active
-                                                    ? 'In use'
-                                                    : 'Off'}
+                                                {!resource.is_active
+                                                    ? 'Off'
+                                                    : resource.needs_look
+                                                      ? 'Check calendars'
+                                                      : 'In use'}
                                             </StatusBadge>
                                         </DataCell>
                                     </DataTableRow>

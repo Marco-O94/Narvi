@@ -19,7 +19,12 @@ import {
     textLink,
     Tick,
 } from '@/pages/modules/booking/parts';
-import { askedOf, Beyond, Trial } from '@/pages/modules/booking/trial';
+import {
+    askedOf,
+    Beyond,
+    childrenOf,
+    Trial,
+} from '@/pages/modules/booking/trial';
 import type { Tried, TrialOffer } from '@/pages/modules/booking/trial';
 
 export type NewBookingProps = {
@@ -100,6 +105,7 @@ export default function NewBooking({
             offer: offer.id,
             when: start?.key ?? '',
             people: Number(asked.people),
+            children: childrenOf(asked),
             units: Number(asked.units),
             resource: asked.resource ? Number(asked.resource) : null,
             beyond: start?.beyond ?? false,

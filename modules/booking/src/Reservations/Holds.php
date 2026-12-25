@@ -11,7 +11,7 @@ use Narvi\Payments\ProviderUnreachable;
 use Throwable;
 
 /**
- * Ends the bookings that nobody paid. A hold is over at its last instant without any of this, because Reservations does not count it any more: here is only what follows.
+ * Ends the bookings that nobody paid, and the requests that nobody answered. A hold is over at its last instant without any of this, because Reservations does not count it any more: here is only what follows.
  */
 final class Holds
 {
@@ -23,13 +23,13 @@ final class Holds
      */
     public static function run(): void
     {
-        foreach (Booking::query()->where('status', BookingStatus::Pending)->where('hold_until', '<=', now())->lazyById(100) as $booking) {
+        foreach (Booking::query()->whereIn('status', [BookingStatus::Requested, BookingStatus::Pending])->where('hold_until', '<=', now())->lazyById(100) as $booking) {
             rescue(fn () => self::expire($booking));
         }
     }
 
     /**
-     * Cancel a booking that nobody paid, such as when the visitor chooses again. It never takes money. Call it outside a transaction.
+     * Cancel a booking that nobody paid or accepted yet, such as when the visitor chooses again. It never takes money. Call it outside a transaction.
      *
      * @param  int|null  $revision  as for Cancelling::cancel()
      * @return bool false when it cannot be given up any more, because it is paid or its money is on the way
@@ -56,7 +56,7 @@ final class Holds
     private static function expire(Booking $booking): void
     {
         // Those before it may have taken minutes, and whoever booked can be paying again since.
-        if ($booking->refresh()->status !== BookingStatus::Pending || $booking->hold_until > now()) {
+        if (! $booking->refresh()->isWaiting() || $booking->hold_until > now()) {
             return;
         }
 
@@ -93,7 +93,7 @@ final class Holds
             $isOnItsWay = $booking->payments()->where('status', PaymentStatus::Processing)->exists();
 
             // While its page was closed somebody may have paid it, or tried again. Money that is still on its way when the hold is over can come late.
-            if ($booking->status !== BookingStatus::Pending || ($to === BookingStatus::Expired ? $booking->hold_until > now() : $isOnItsWay)) {
+            if (! $booking->isWaiting() || ($to === BookingStatus::Expired ? $booking->hold_until > now() : $isOnItsWay)) {
                 return false;
             }
 

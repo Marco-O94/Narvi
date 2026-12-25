@@ -107,7 +107,7 @@ class Letter extends PlainLetter
         }
 
         $payment = $order->paidBy();
-        $label = $payment === null ? null : app(Providers::class)->paidWith($payment->provider, $language);
+        $label = $payment === null ? null : app(Providers::class)->paidWith($payment->provider, $language, $payment->method);
         $this->say($label === null ? null : $this->word('paid_with', ['provider' => $label]))
             ->heading(Blocks::word('order.how', $language))
             ->say($this->arrival($order))

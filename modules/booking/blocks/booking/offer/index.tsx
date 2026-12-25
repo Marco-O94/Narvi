@@ -11,6 +11,9 @@ type Data = {
     facts?: string;
     see: string;
     description?: string;
+    answer?: string;
+    childrenTitle?: string;
+    children?: string[];
     rulesTitle?: string;
     rules?: string[];
     free?: {
@@ -42,6 +45,9 @@ export default function Offer({ data }: Props) {
         facts,
         see,
         description,
+        answer,
+        childrenTitle,
+        children = [],
         rulesTitle,
         rules = [],
         free,
@@ -93,7 +99,13 @@ export default function Offer({ data }: Props) {
                 </p>
             )}
 
-            {(free || rules.length > 0) && (
+            {answer && (
+                <p className="mt-10 max-w-[62ch] text-base/7 font-medium">
+                    {answer}
+                </p>
+            )}
+
+            {(free || rules.length > 0 || children.length > 0) && (
                 <div className="mt-10 grid items-start gap-x-10 gap-y-8 @2xl:grid-cols-2">
                     {free && (
                         <section className="min-w-0">
@@ -122,15 +134,37 @@ export default function Offer({ data }: Props) {
                             )}
                         </section>
                     )}
-                    {rules.length > 0 && (
-                        <section className="min-w-0">
-                            <Part className={part}>{rulesTitle}</Part>
-                            {rules.map((rule) => (
-                                <p key={rule} className="mt-2 text-base/7">
-                                    {rule}
-                                </p>
-                            ))}
-                        </section>
+                    {(rules.length > 0 || children.length > 0) && (
+                        <div className="min-w-0 space-y-8">
+                            {children.length > 0 && (
+                                <section>
+                                    <Part className={part}>
+                                        {childrenTitle}
+                                    </Part>
+                                    {children.map((child) => (
+                                        <p
+                                            key={child}
+                                            className="mt-2 text-base/7"
+                                        >
+                                            {child}
+                                        </p>
+                                    ))}
+                                </section>
+                            )}
+                            {rules.length > 0 && (
+                                <section>
+                                    <Part className={part}>{rulesTitle}</Part>
+                                    {rules.map((rule) => (
+                                        <p
+                                            key={rule}
+                                            className="mt-2 text-base/7"
+                                        >
+                                            {rule}
+                                        </p>
+                                    ))}
+                                </section>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

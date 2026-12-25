@@ -109,7 +109,7 @@ class BookingModuleTest extends BookingTestCase
     {
         $names = array_map(fn ($event): ?string => $event->description, app(Schedule::class)->events());
 
-        foreach (['booking-payments', 'booking-holds', 'booking-complete', 'booking-tidy'] as $name) {
+        foreach (['booking-payments', 'booking-holds', 'booking-complete', 'booking-tidy', 'booking-calendars'] as $name) {
             $this->assertContains($name, $names);
         }
     }

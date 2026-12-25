@@ -24,6 +24,7 @@ import {
     Line,
     moneys,
     nameOf,
+    partyOf,
     statesOf,
     whenOf,
     isDate,
@@ -36,6 +37,7 @@ const address = '/admin/booking/bookings';
 
 const views = [
     ['next', 'To come'],
+    ['requests', 'Requests'],
     ['today', 'Today'],
     ['problem', 'With a problem'],
     ['back', 'To give back'],
@@ -53,6 +55,8 @@ export type BookingsProps = {
     filters: Filters;
     /** By view. */
     counts: Record<string, number>;
+    /** How many wait for an answer. */
+    requests: number;
     offers: { id: number; title: string }[];
     resources: { id: number; name: string }[];
     mayExport: boolean;
@@ -62,11 +66,13 @@ export default function Bookings({
     bookings,
     state,
     filters,
-    counts,
+    counts: others,
+    requests,
     offers,
     resources,
     mayExport,
 }: BookingsProps) {
+    const counts: Record<string, number> = { ...others, requests };
     const isFiltered = Object.keys(filters).length > 0;
     const go = (query: Record<string, string>) =>
         router.get(address, query, {
@@ -110,7 +116,11 @@ export default function Bookings({
                                 items={views
                                     .filter(
                                         ([id]) =>
-                                            !['problem', 'test'].includes(id) ||
+                                            ![
+                                                'requests',
+                                                'problem',
+                                                'test',
+                                            ].includes(id) ||
                                             counts[id] > 0 ||
                                             state === id,
                                     )
@@ -170,13 +180,21 @@ export default function Bookings({
                                         value={filters.status ?? ''}
                                         options={[
                                             [
+                                                'requested',
+                                                'Waits for your answer',
+                                            ],
+                                            [
                                                 'pending',
                                                 'Waits for the payment',
                                             ],
                                             ['confirmed', 'Confirmed'],
                                             ['completed', 'Completed'],
                                             ['cancelled', 'Cancelled'],
-                                            ['expired', 'Not paid in time'],
+                                            ['refused', 'Refused'],
+                                            [
+                                                'expired',
+                                                'Not paid or answered in time',
+                                            ],
                                         ]}
                                         onChange={(status) =>
                                             filter({ status })
@@ -223,11 +241,7 @@ export default function Bookings({
                                                 meta={[
                                                     booking.name &&
                                                         nameOf(booking),
-                                                    count(
-                                                        booking.people,
-                                                        'person',
-                                                        'people',
-                                                    ),
+                                                    partyOf(booking),
                                                     ...others.map(([, text]) =>
                                                         text.toLowerCase(),
                                                     ),
@@ -294,6 +308,7 @@ export default function Bookings({
                                 title={
                                     {
                                         next: 'Nobody is expected',
+                                        requests: 'Nobody waits for an answer',
                                         today: 'Nobody comes today',
                                         back: 'Nothing to give back',
                                         problem: 'No problems',

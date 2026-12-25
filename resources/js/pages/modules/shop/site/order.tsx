@@ -37,6 +37,7 @@ type Words = Record<
     | 'address'
     | 'email'
     | 'refunded'
+    | 'paid_with'
     | 'withdraw'
     | 'keep',
     string
@@ -57,6 +58,8 @@ export default function Order({
         email: string | null;
         lines: Line[];
         amounts: Amounts;
+        /** Null while it is not paid. */
+        paidWith: string | null;
         /** What went back to the buyer. */
         refunded: string | null;
         /** Null for an order from before the shop had ways. */
@@ -97,22 +100,21 @@ export default function Order({
             {(pay || giveUp) && (
                 <div className="mt-5 flex flex-wrap items-end gap-3">
                     {pay && (
-                        <Form
-                            action={pay}
-                            method="post"
-                            className="w-full max-w-md space-y-4"
-                        >
+                        // Its button stands in the row of the other one.
+                        <Form action={pay} method="post" className="contents">
                             {({ processing }) => (
                                 <>
-                                    <ProviderChoice
-                                        providers={providers}
-                                        label={words.choose}
-                                        chosen={
-                                            provider ||
-                                            (providers[0]?.name ?? '')
-                                        }
-                                        onChoose={setProvider}
-                                    />
+                                    <div className="mb-1 w-full *:max-w-md">
+                                        <ProviderChoice
+                                            providers={providers}
+                                            label={words.choose}
+                                            chosen={
+                                                provider ||
+                                                (providers[0]?.name ?? '')
+                                            }
+                                            onChoose={setProvider}
+                                        />
+                                    </div>
                                     <Button
                                         disabled={processing}
                                         className={main}
@@ -152,6 +154,14 @@ export default function Order({
                         </p>
                     )}
                     <dl className="mt-5 space-y-4 border-t pt-5 text-sm/6 empty:hidden">
+                        {order.paidWith && (
+                            <div>
+                                <dt className="text-current/80">
+                                    {words.paid_with}
+                                </dt>
+                                <dd>{order.paidWith}</dd>
+                            </div>
+                        )}
                         {order.way && (
                             <div>
                                 <dt className="text-current/80">{words.how}</dt>

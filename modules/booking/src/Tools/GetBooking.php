@@ -18,7 +18,7 @@ use Narvi\Booking\Reservations\Entry;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('booking_get_booking')]
-#[Description('Read one booking: what was booked and when, how the total is made up, what was paid online ("paid_total") and at the desk ("paid_outside"), what is still to pay at the place ("left_to_pay"), what went back, what still waits to be given back ("left_to_give_back"), until when a cancellation gives back which part, the refunds and what happened to it. "withdrawal_waits" says that whoever booked withdrew from the contract and that a person must act. Amounts are whole cents of "currency", with VAT, and "vat_rate" is in hundredths of a percent. The name, the email, the telephone, the message and the address of the page of the booking are left out: a person finds them in the panel. No tool books, moves, cancels or gives money back.')]
+#[Description('Read one booking: what was booked and when, how the total is made up, what was paid online ("paid_total") and at the desk ("paid_outside"), what is still to pay at the place ("left_to_pay"), what went back, what still waits to be given back ("left_to_give_back"), until when a cancellation gives back which part, the refunds and what happened to it. "withdrawal_waits" says that whoever booked withdrew from the contract and that a person must act. Amounts are whole cents of "currency", with VAT, and "vat_rate" is in hundredths of a percent. The name, the email, the telephone, the message and the address of the page of the booking are left out: a person finds them in the panel. "is_request" says that the visitor asked first: "requested" waits for a person, "refused" is their no, with the reason left out, and "expired" without "answered_at" means that nobody answered in time. No tool books, accepts, refuses, moves, cancels or gives money back.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -53,6 +53,8 @@ class GetBooking extends NarviTool
             ...$booking->only(['source', 'language', 'lines', 'vat_rate', 'vat_total', 'payment', 'due_now', 'paid_total', 'paid_outside', 'refunded_total', 'cancellation']),
             'left_to_pay' => $booking->leftToPay(),
             'left_to_give_back' => $booking->leftToGiveBack(),
+            'is_request' => $booking->is_request,
+            'answered_at' => $booking->answered_at?->toIso8601String(),
             'withdrawn_at' => $booking->withdrawn_at?->toIso8601String(),
             'withdrawal_waits' => $booking->problem === 'withdrawal',
             'placed_at' => $booking->placed_at->toIso8601String(),

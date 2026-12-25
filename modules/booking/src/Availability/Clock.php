@@ -52,6 +52,14 @@ final class Clock
         return array_last(self::instants($date, $time, $zone)) ?? self::afterSkipped($date, $time, $zone);
     }
 
+    /**
+     * As a calendar file means a local time (RFC 5545, 3.3.5): the first of two instants, and one that is skipped by the clock from before the jump.
+     */
+    public static function written(string $date, string $time, string $zone): CarbonImmutable
+    {
+        return self::instants($date, $time, $zone)[0] ?? CarbonImmutable::parse("$date $time", $zone)->utc();
+    }
+
     public static function date(CarbonImmutable $at, string $zone): string
     {
         return $at->setTimezone($zone)->format('Y-m-d');
@@ -74,6 +82,14 @@ final class Clock
         }
 
         return "$time (UTC".preg_replace('/^([+-])0?(\d+):(?:00|(\d+))$/', '$1$2', $at->setTimezone($zone)->format('P')).')';
+    }
+
+    /**
+     * The date and the time, such as "2027-06-24 15:00".
+     */
+    public static function moment(CarbonImmutable $at, string $zone): string
+    {
+        return self::date($at, $zone).' '.self::label($at, $zone);
     }
 
     /**

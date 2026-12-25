@@ -13,6 +13,7 @@ use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -24,11 +25,14 @@ use LogicException;
 use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Bookings;
+use Narvi\Booking\Calendars\Clashes;
 use Narvi\Booking\Mails\Mail;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
 use Narvi\Booking\Offers\OfferController;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Payments\Payment;
+use Narvi\Booking\Payments\Payments;
 use Narvi\Booking\Payments\Refund;
 use Narvi\Booking\Payments\Refunds;
 use Narvi\Booking\Refused;
@@ -36,6 +40,7 @@ use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Reservations\Entry;
+use Narvi\Booking\Reservations\Requests;
 use Narvi\Booking\Reservations\Reservations;
 use Narvi\Booking\Reservations\Wanted;
 use Narvi\Payments\Money;
@@ -49,12 +54,12 @@ use Symfony\Component\HttpFoundation\Response as Answer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The bookings in the panel. Everybody approved makes, moves and marks them. Only administrators give money back, or cancel one for which money came, and they type the
+ * The bookings in the panel. Everybody approved makes, moves and marks them, and answers who asks for one. Only administrators give money back, or cancel one for which money came, and they type the
  * password first.
  */
 class BookingsController extends Controller
 {
-    public const array STATES = ['next', 'today', 'problem', 'back', 'all', 'test'];
+    public const array STATES = ['next', 'requests', 'today', 'problem', 'back', 'all', 'test'];
 
     public function index(Request $request): Response
     {
@@ -79,7 +84,7 @@ class BookingsController extends Controller
         };
 
         // What comes next stands first, and of the past what was last.
-        $isAhead = $search === '' && in_array($state, ['next', 'today'], true);
+        $isAhead = $search === '' && in_array($state, ['next', 'requests', 'today'], true);
         $list = Listing::page($request, $bookings->orderBy('starts_at', $isAhead ? 'asc' : 'desc')->orderBy('id'), [], self::row(...));
         $back = Booking::query()->whereKey(array_column($list['data'], 'id'))->toGiveBack()->pluck('id')->all();
         $language = Site::current()->language;
@@ -89,7 +94,9 @@ class BookingsController extends Controller
             // A search looks at all of them.
             'state' => $search === '' ? $state : 'all',
             'filters' => (object) ($search === '' ? $filters : []),
-            'counts' => array_map(fn (string $state): int => self::in(Booking::query(), $state)->count(), array_combine(self::STATES, self::STATES)),
+            'counts' => array_map(fn (string $state): int => self::in(Booking::query(), $state)->count(), array_combine($views = array_values(array_diff(self::STATES, ['requests'])), $views)),
+            // Those that wait for an answer.
+            'requests' => self::in(Booking::query(), 'requests')->count(),
             'offers' => Offer::query()->orderBy('position')->orderBy('id')->get()->map(fn (Offer $offer): array => ['id' => $offer->id, 'title' => $offer->text('title', $language)]),
             'resources' => BookingResource::query()->orderBy('position')->orderBy('id')->get(['id', 'name']),
             'mayExport' => $request->user()?->can('administer') === true,
@@ -119,6 +126,8 @@ class BookingsController extends Controller
             'offer' => ['required', 'integer:strict'],
             'when' => ['required', 'string'],
             'people' => ['required', 'integer:strict', 'between:1,1000'],
+            'children' => ['array', 'max:20'],
+            'children.*' => ['integer:strict', 'between:0,1000'],
             'units' => ['required', 'integer:strict', 'between:1,365'],
             'resource' => ['nullable', 'integer:strict'],
             'beyond' => ['required', 'boolean:strict'],
@@ -146,18 +155,13 @@ class BookingsController extends Controller
                 throw ValidationException::withMessages(['pay_until' => Trial::says(new Refused('payment'))]);
             }
 
-            $startsAt = $when instanceof CarbonImmutable ? $when : Clock::opening($when, (string) $offer->check_in, $offer->zone());
-            // All of that day, and never longer than until it begins.
-            $until = Clock::opening(Clock::addDays($values['pay_until'], 1), '00:00', $offer->zone())->min($startsAt);
-
-            if ($until <= now()) {
-                throw ValidationException::withMessages(['pay_until' => __('This day is over, or the booking has begun.')]);
-            }
+            $until = self::endOf($values['pay_until'], $offer->zone(), $when instanceof CarbonImmutable ? $when : Clock::opening($when, (string) $offer->check_in, $offer->zone()));
         }
 
         $booking = $this->attempt(fn (): Booking => Reservations::take(new Wanted(
             $offer->id, $when, $values['people'], $values['units'], $values['language'], resource: $values['resource'] ?? null, name: $values['name'], email: $values['email'] ?? null, phone: $values['phone'] ?? null,
             note: $values['note'] ?? null, formKey: $values['form_key'], isByHand: true, isBeyond: $values['beyond'], payUntil: $until, userId: $request->user()?->id,
+            children: Party::counts($values['children'] ?? []),
         )), $offer);
 
         return $this->done($booking, $booking->status === BookingStatus::Confirmed ? __('Booked.') : __('The place is held until somebody pays.'));
@@ -168,13 +172,16 @@ class BookingsController extends Controller
         $names = User::query()->whereKey($booking->history->pluck('user_id')->push($booking->created_by)->filter()->unique()->all())->pluck('name', 'id');
         $paidBy = $booking->paidBy();
         $left = fn (Payment $payment): int => max(0, (int) $payment->received - (int) $booking->refunds->where('payment_id', $payment->id)->where('status', '!=', RefundStatus::Failed)->sum('amount'));
+        // Before a person answered there is nothing to move: they refuse it, or accept it first.
         $isChangeable = in_array($booking->status, [BookingStatus::Pending, BookingStatus::Confirmed], true);
+        $language = Site::current()->language;
         $zone = Bookings::settings()['timezone'];
 
         return Inertia::render('modules/booking/booking', [
             'booking' => [
                 ...self::row($booking),
-                ...$booking->only(['email', 'phone', 'note', 'language', 'lines', 'vat_rate', 'vat_total', 'payment', 'due_now', 'paid_total', 'paid_outside', 'refunded_total', 'to_give_back', 'cancellation', 'withdrawal', 'timezone', 'source']),
+                ...$booking->only(['email', 'phone', 'note', 'language', 'vat_rate', 'vat_total', 'payment', 'due_now', 'paid_total', 'paid_outside', 'refunded_total', 'to_give_back', 'cancellation', 'withdrawal', 'timezone', 'source', 'is_request', 'refusal']),
+                'lines' => array_map(fn (array $line): array => [...Arr::except($line, ['names']), ...isset($line['names']) ? ['band' => Party::nameOf($line['names'], $language)] : []], $booking->lines),
                 'has_money' => self::hasMoney($booking),
                 'left_to_pay' => $booking->leftToPay(),
                 'left_to_give_back' => $booking->leftToGiveBack(),
@@ -194,7 +201,7 @@ class BookingsController extends Controller
             'takesPeople' => $booking->offer?->takes === 'people',
             'payments' => $booking->payments->map(fn (Payment $payment): array => [
                 ...$payment->only(['id', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge', 'error']),
-                'title' => app(Providers::class)->paidWith($payment->provider, 'en'),
+                'title' => app(Providers::class)->paidWith($payment->provider, 'en', $payment->method),
                 'created_at' => $payment->created_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
                 // Money that is no part of the booking can only go back as a whole.
@@ -209,6 +216,8 @@ class BookingsController extends Controller
             ]),
             'mails' => Mail::query()->where('booking_id', $booking->id)->orderBy('id')->get()->map(fn (Mail $mail): array => [...$mail->only(['id', 'kind', 'status', 'error']), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String()]),
             'history' => $booking->history->map(fn (Entry $entry): array => [...$entry->only(['id', 'what', 'data']), 'at' => $entry->at->toIso8601String(), 'user' => $names[$entry->user_id] ?? null]),
+            // Busy in the calendar of another place at the same time.
+            'clashes' => Clashes::of($booking, 100)->map(fn (array $clash): array => ['id' => $clash['place'], 'calendar' => $clash['calendar'], 'resource' => $clash['resource'], 'from' => Clock::moment($clash['from'], $booking->timezone), 'until' => Clock::moment($clash['until'], $booking->timezone)]),
             'mayRefund' => $request->user()?->can('administer') === true,
             'isLocked' => now()->getTimestamp() - (int) $request->session()->get('auth.password_confirmed_at', 0) >= (int) config('auth.password_timeout', 10800),
         ]);
@@ -220,6 +229,35 @@ class BookingsController extends Controller
     public function unlock(Booking $booking): RedirectResponse
     {
         return redirect()->route('booking.bookings.show', $booking);
+    }
+
+    /**
+     * Say yes to who asked. With something due online it waits for the money until the end of a day.
+     */
+    public function accept(Request $request, Booking $booking): RedirectResponse
+    {
+        $values = $request->validate(['revision' => ['required', 'integer'], 'pay_until' => [Rule::requiredIf($booking->due_now > 0), 'nullable', 'date_format:Y-m-d']], ['pay_until.required' => __('Choose the day until which the place is held.')], ['pay_until' => __('day')]);
+        $until = null;
+
+        if ($booking->due_now > 0) {
+            if (Payments::providers($booking) === []) {
+                throw ValidationException::withMessages(['pay_until' => Trial::says(new Refused('payment'))]);
+            }
+
+            $until = self::endOf($values['pay_until'], $booking->timezone, $booking->starts_at);
+        }
+
+        $this->attempt(fn () => Requests::accept($booking, $until, $request->user()?->id, (int) $values['revision']), field: 'status');
+
+        return $this->done($booking, $until === null ? __('Accepted, and the booking is confirmed.') : __('Accepted. The guest gets a mail with the page to pay.'));
+    }
+
+    public function refuse(Request $request, Booking $booking): RedirectResponse
+    {
+        $values = $request->validate(['revision' => ['required', 'integer'], 'reason' => ['bail', 'required', 'string', 'regex:/^[^\x00]*$/Du', 'max:500']], ['reason.required' => __('Write why. The guest reads it.')]);
+        $this->attempt(fn () => Requests::refuse($booking, $values['reason'], $request->user()?->id, (int) $values['revision']), field: 'status');
+
+        return $this->done($booking, __('Refused. The place is free, and the guest gets a mail.'));
     }
 
     public function move(Request $request, Booking $booking): RedirectResponse
@@ -467,12 +505,12 @@ class BookingsController extends Controller
      */
     public function list(): StreamedResponse
     {
-        return self::csv('who-comes.csv', ['number', 'state', 'offer', 'place', 'first_day', 'from', 'last_day', 'until', 'time_zone', 'people', 'name', 'email', 'telephone', 'note', 'language', 'total', 'left_to_pay', 'currency'], function (Closure $write): void {
+        return self::csv('who-comes.csv', ['number', 'state', 'offer', 'place', 'first_day', 'from', 'last_day', 'until', 'time_zone', 'people', 'name', 'email', 'telephone', 'note', 'language', 'total', 'left_to_pay', 'currency', 'adults_and_children'], function (Closure $write): void {
             // By the time and not by the id, so not in parts: these are the bookings to come.
             foreach (self::in(Booking::query(), 'next')->orderBy('starts_at')->orderBy('id')->lazy(500) as $booking) {
                 $write([
                     $booking->code() ?? '', $booking->status->value, $booking->title, implode(', ', $booking->resource_names), $booking->first_date, $booking->starts_local, $booking->last_date, $booking->ends_local, $booking->timezone,
-                    $booking->people, $booking->name ?? '', $booking->email ?? '', $booking->phone ?? '', $booking->note ?? '', $booking->language, Money::decimal($booking->total, $booking->currency), Money::decimal($booking->leftToPay(), $booking->currency), $booking->currency,
+                    $booking->people, $booking->name ?? '', $booking->email ?? '', $booking->phone ?? '', $booking->note ?? '', $booking->language, Money::decimal($booking->total, $booking->currency), Money::decimal($booking->leftToPay(), $booking->currency), $booking->currency, self::partyOf($booking) ?? '',
                 ]);
             }
         });
@@ -495,7 +533,9 @@ class BookingsController extends Controller
         });
 
         return (match ($state) {
-            'next' => $bookings->whereIn('status', [BookingStatus::Pending, BookingStatus::Confirmed])->where('ends_at', '>', now()),
+            'next' => $bookings->whereIn('status', BookingStatus::OPEN)->where('ends_at', '>', now()),
+            // What nobody answered in time has ended, also before the schedule says so.
+            'requests' => $bookings->where('status', BookingStatus::Requested)->where('hold_until', '>', now()),
             // Also who stays and who leaves.
             'today' => $here(fn (Builder $query, string $today) => $query->where('first_date', '<=', $today)->where('last_date', '>=', $today))->whereIn('status', [BookingStatus::Confirmed, BookingStatus::Completed]),
             'arrivals' => $here(fn (Builder $query, string $today) => $query->where('first_date', $today))->where('status', BookingStatus::Confirmed),
@@ -528,10 +568,28 @@ class BookingsController extends Controller
             'starts' => Clock::label($booking->starts_at, $booking->timezone),
             'ends' => Clock::label($booking->ends_at, $booking->timezone),
             'resources' => array_values($booking->resource_names),
+            // How many adults and how many of each kind of children. Null when they are not counted apart.
+            'party' => self::partyOf($booking),
+            'is_unanswered' => $booking->isUnanswered(),
             'money' => $booking->money(),
             'hold_until' => $booking->hold_until?->toIso8601String(),
             'url' => route('booking.bookings.show', $booking, absolute: false),
         ];
+    }
+
+    private static function partyOf(Booking $booking): ?string
+    {
+        return $booking->children === null ? null : $booking->party()->text('en', Site::current()->language);
+    }
+
+    /**
+     * Until when a place waits for its money: all of a day, and never longer than until it begins.
+     */
+    private static function endOf(string $day, string $zone, CarbonImmutable $startsAt): CarbonImmutable
+    {
+        $until = Clock::opening(Clock::addDays($day, 1), '00:00', $zone)->min($startsAt);
+
+        return $until > now() ? $until : throw ValidationException::withMessages(['pay_until' => __('This day is over, or the booking has begun.')]);
     }
 
     /**

@@ -107,6 +107,7 @@ return [
         'accept' => 'I have read the conditions and the information on the right of withdrawal.',
         'place' => 'Order with obligation to pay',
         'then' => 'You pay on the page of :provider.',
+        'klarna_company' => 'Klarna is not for companies.',
         'changed' => 'Something changed since you looked. Check the articles and the total, and order again.',
         'code_used' => 'This email has used the discount code already. Remove the code in the cart to order.',
         'busy' => 'Your last payment is still being checked. Wait a minute, then try again.',
@@ -124,6 +125,7 @@ return [
     'order' => [
         'at' => 'Order at :site',
         'refunded' => 'Given back',
+        'paid_with' => 'Paid with',
         'title' => 'Your order',
         'number' => 'Order :number',
         'test' => 'This is a test: nothing is sold and no money moves.',

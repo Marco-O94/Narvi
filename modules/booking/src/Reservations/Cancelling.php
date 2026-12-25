@@ -46,7 +46,7 @@ final class Cancelling
      */
     public static function cancel(Booking $booking, bool $isByVisitor, ?int $giveBack = null, ?int $userId = null, ?int $revision = null): Booking
     {
-        if ($booking->refresh()->status === BookingStatus::Pending) {
+        if ($booking->refresh()->isWaiting()) {
             try {
                 return Holds::giveUp($booking, $userId, $revision) ? $booking->refresh() : throw new Refused('ended');
             } catch (ProviderUnreachable) {

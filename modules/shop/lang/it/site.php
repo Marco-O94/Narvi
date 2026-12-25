@@ -106,6 +106,7 @@ return [
         'accept' => 'Ho letto le condizioni e le informazioni sul diritto di recesso.',
         'place' => 'Ordine con obbligo di pagare',
         'then' => 'Paghi sulla pagina di :provider.',
+        'klarna_company' => 'Klarna non è per le aziende.',
         'changed' => 'Qualcosa è cambiato da quando hai guardato. Controlla gli articoli e il totale, poi ordina di nuovo.',
         'code_used' => 'Questa email ha già usato il codice sconto. Togli il codice nel carrello per ordinare.',
         'busy' => 'L’ultimo pagamento è ancora in verifica. Aspetta un minuto, poi riprova.',
@@ -123,6 +124,7 @@ return [
     'order' => [
         'at' => 'Ordine da :site',
         'refunded' => 'Rimborsato',
+        'paid_with' => 'Pagato con',
         'title' => 'Il tuo ordine',
         'number' => 'Ordine :number',
         'test' => 'Questa è una prova: non si vende nulla e non si muove denaro.',

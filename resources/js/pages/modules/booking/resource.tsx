@@ -15,11 +15,14 @@ import { Input } from '@/components/ui/input';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { Calendars } from '@/pages/modules/booking/calendars';
+import type { CalendarsProps } from '@/pages/modules/booking/calendars';
 import {
     Choice,
     grid,
     Line,
     nameOf,
+    partyOf,
     textLink,
     Tick,
     whenOf,
@@ -52,6 +55,16 @@ export type ResourceProps = {
     resource: StoredResource | null;
     /** The bookings to come for which it has no room any more. */
     over: BookingRow[];
+    /** The bookings that are busy in another calendar at the same time. The times are of the place. */
+    clashes: {
+        booking: BookingRow;
+        place: number;
+        calendar: string;
+        from: string;
+        until: string;
+    }[];
+    /** Null for a new one. */
+    calendars: CalendarsProps | null;
     /** That of the settings. */
     timezone: string;
     languages: string[];
@@ -76,6 +89,8 @@ export default function Resource(props: ResourceProps) {
 function Editor({
     resource,
     over,
+    clashes,
+    calendars,
     timezone,
     languages,
     onSaved,
@@ -224,11 +239,45 @@ function Editor({
                                         >
                                             {nameOf(booking)}
                                         </Link>
-                                        , {whenOf(booking)}, {booking.people}{' '}
-                                        people
+                                        , {whenOf(booking)}, {partyOf(booking)}
                                     </li>
                                 ))}
                             </ul>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {clashes.length > 0 && (
+                    <Alert variant="destructive">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle>Taken twice</AlertTitle>
+                        <AlertDescription>
+                            <p>
+                                These bookings are busy in another calendar too.
+                                Nothing was cancelled: move or cancel one of the
+                                two. If the other site only repeats what it read
+                                from here, open the booking and settle it.
+                            </p>
+                            <ul className="list-disc pl-5">
+                                {clashes.map((clash) => (
+                                    <li
+                                        key={`${clash.booking.id} ${clash.place}`}
+                                    >
+                                        <Link
+                                            href={clash.booking.url}
+                                            className={textLink}
+                                        >
+                                            {nameOf(clash.booking)}
+                                        </Link>
+                                        , {whenOf(clash.booking)}, and in{' '}
+                                        {clash.calendar} from {clash.from} to{' '}
+                                        {clash.until}
+                                    </li>
+                                ))}
+                            </ul>
+                            {clashes.length >= 100 && (
+                                <p>Only the first 100 are listed.</p>
+                            )}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -408,6 +457,8 @@ function Editor({
                         />
                     </Columns>
                 </form>
+
+                {calendars && <Calendars url={url} calendars={calendars} />}
             </Page>
         </>
     );

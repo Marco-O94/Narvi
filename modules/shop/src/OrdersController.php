@@ -87,7 +87,7 @@ class OrdersController extends Controller
             ],
             'payments' => $order->payments->map(fn (Payment $payment): array => [
                 ...$payment->only(['id', 'provider', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge', 'error']),
-                'title' => $providers->paidWith($payment->provider, 'en'),
+                'title' => $providers->paidWith($payment->provider, 'en', $payment->method),
                 'created_at' => $payment->created_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
                 // Money that is no part of the order can only go back as a whole.

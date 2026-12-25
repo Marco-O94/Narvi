@@ -11,10 +11,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Panel\Trial;
+use Narvi\Booking\Refused;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Payments\Money;
 
@@ -82,7 +84,8 @@ class OfferController extends Controller
     public function terms(Request $request, Offer $offer): Response
     {
         return Inertia::render('modules/booking/offer-terms', [
-            'offer' => [...self::head($offer, Site::current()->language), ...$offer->only(['unit', 'payment', 'deposit_percent', 'deposit_amount', 'cancellation', 'vat_rate', 'withdrawal'])],
+            'offer' => [...self::head($offer, Site::current()->language), ...$offer->only(['unit', 'payment', 'deposit_percent', 'deposit_amount', 'cancellation', 'vat_rate', 'withdrawal', 'by_request', 'answer_hours', 'bands'])],
+            'languages' => Offer::languages(),
             'prices' => $offer->prices->map(fn (Price $price): array => $price->shown()),
             'resources' => $offer->resources->map(fn (BookingResource $resource): array => $resource->only(['id', 'name'])),
             'currency' => Bookings::settings()['currency'],
@@ -99,8 +102,14 @@ class OfferController extends Controller
             'deposit_amount.integer' => __('Write an amount, such as :example.', $example),
             'prices.*.amount.required' => __('Write an amount, or 0 when it is free.'),
             'prices.*.amount.integer' => __('Write an amount, such as :example.', $example),
+            'bands.*.names.*.required' => __('Write a name, such as Children 3 to 12.'),
+            'bands.*.names.*.distinct' => __('Two have the same name.'),
+            'bands.*.amount.required_if' => __('Write an amount, such as :example.', $example),
+            'bands.*.amount.integer' => __('Write an amount, such as :example.', $example),
+            'bands.*.percent.required_if' => __('Write a percentage from 1 to 100.'),
             'cancellation.*.hours.distinct' => __('Two steps have the same hours.'),
         ], [
+            'answer_hours' => __('hours'), 'bands.*.names.*' => __('name'), 'bands.*.amount' => __('amount'), 'bands.*.percent' => __('percentage'),
             'deposit_percent' => __('percentage'), 'cancellation.*.hours' => __('hours'), 'cancellation.*.percent' => __('percentage'), 'prices.*.until_date' => __('last day'), 'prices.*.from_date' => __('first day'),
             'prices.*.min_people' => __('people'), 'prices.*.max_people' => __('people'), 'prices.*.min_units' => __('length'),
         ]), self::revision($request));
@@ -118,13 +127,22 @@ class OfferController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['nullable', 'date_format:H:i'],
             'people' => ['required', 'integer', 'between:1,1000'],
+            'children' => ['array', 'max:20'],
+            'children.*' => ['nullable', 'integer', 'between:0,1000'],
             'units' => ['required', 'integer', 'between:1,365'],
             'resource' => ['nullable', 'integer', Rule::exists('booking_offer_resource', 'resource_id')->where('offer_id', $offer->id)],
             'without' => ['nullable', 'integer', Rule::exists('booking_bookings', 'id')->where('offer_id', $offer->id)],
         ]);
 
+        try {
+            // Beyond, because a person may take more than visitors can.
+            $party = Party::of($offer, (int) $values['people'], Party::counts($values['children'] ?? []), true);
+        } catch (Refused $refused) {
+            throw ValidationException::withMessages(['people' => Trial::says($refused, $offer)]);
+        }
+
         return response()->json(Trial::of(
-            $offer, $values['date'], $values['time'] ?? null, (int) $values['people'], (int) $values['units'],
+            $offer, $values['date'], $values['time'] ?? null, $party, (int) $values['units'],
             isset($values['resource']) ? BookingResource::query()->firstWhere('id', $values['resource']) : null,
             isset($values['without']) ? Booking::query()->firstWhere('id', $values['without']) : null,
         ));
@@ -179,7 +197,8 @@ class OfferController extends Controller
     {
         return [
             ...$offer->only(['id', 'unit', 'unit_minutes', 'min_units', 'max_units', 'min_people', 'max_people']),
-            'title' => $offer->text('title', $language ?? Site::current()->language),
+            'title' => $offer->text('title', $language ??= Site::current()->language),
+            'bands' => array_map(fn (array $band): array => ['id' => $band['id'], 'name' => Party::nameOf($band['names'], $language), 'counts' => $band['counts']], $offer->bands),
             'timezone' => $offer->resources->first()->timezone ?? $zone ?? $offer->zone(),
             'resources' => $offer->resources->where('is_active', true)->values()->map(fn (BookingResource $resource): array => $resource->only(['id', 'name'])),
         ];

@@ -99,6 +99,24 @@
                     "role": "text",
                     "description": "With \"whole\", as the rest."
                 },
+                "answer": {
+                    "type": "string",
+                    "role": "text",
+                    "description": "That a person answers each visitor first, and in what time. None when one books at once."
+                },
+                "childrenTitle": {
+                    "type": "string",
+                    "role": "text"
+                },
+                "children": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "What each kind of children pays, when the offer counts them apart."
+                },
                 "rulesTitle": {
                     "type": "string",
                     "role": "text"

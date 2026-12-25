@@ -3,9 +3,11 @@
 namespace Narvi\Payments;
 
 use App\Models\Integration;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use LogicException;
 use Narvi\Core\Modules\ChecksSecrets;
 
@@ -52,13 +54,13 @@ final class Stripe extends HostedProvider implements ChecksSecrets
 
     public function visitorData(): string
     {
-        return 'The email, the amount, the language and the address of the page of their order or booking go to Stripe for each visitor who pays there. Stripe asks for the card on its own page. Who chooses Klarna there gives Klarna what it asks for on a page of Klarna.';
+        return 'The email, the amount, the language and the address of the page of their order or booking go to Stripe for each visitor who pays there. Stripe asks for the card on its own page. Who chooses Klarna gives Klarna what it asks for on a page of Klarna.';
     }
 
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'required' => ['klarna'], 'properties' => [
-            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => 'With “yes” visitors can choose Klarna on the page of Stripe. First see in your Dashboard, under Payment methods, if you may. For hotels, tours, events, medical services and down payments Klarna wants an approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), and you may not add that to the price. Refunds: 180 days. No bank account on the invoices. Never buy from yourself with it, even to test.'],
+            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => 'With “yes” Klarna is a choice beside the card. First see in your Dashboard, under Payment methods, if you may. Hotels, tours, events, medical services and down payments need an approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), and you may not add that to the price. Refunds: 180 days. No bank account on the invoices. Never buy from yourself with it, even to test. Both answers hide Link.'],
         ]];
     }
 
@@ -96,12 +98,9 @@ final class Stripe extends HostedProvider implements ChecksSecrets
         return 'In the Dashboard of Stripe add this address as a webhook endpoint, and choose these events: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, refund.created, refund.updated, refund.failed, charge.dispute.created. Then copy its signing secret here.';
     }
 
-    /**
-     * @param  bool  $klarna  whether Klarna is offered for what is being paid
-     */
-    public function label(string $language, bool $klarna = false): string
+    public function label(string $language): string
     {
-        return self::word($klarna ? 'stripe_klarna' : 'stripe', $language);
+        return self::word('stripe', $language);
     }
 
     public function capabilities(): Capabilities
@@ -123,7 +122,15 @@ final class Stripe extends HostedProvider implements ChecksSecrets
     {
         $asked = $payment->asked();
         $language = $asked->language;
-        $without = [...$asked->klarna === false ? ['klarna'] : [], ...$asked->atOnce ? self::SLOW : []];
+        $isKlarna = $payment->method === Klarna::NAME;
+
+        // Whoever offered the choice looked before. This looks at what was written since.
+        if ($isKlarna && $asked->klarna !== true) {
+            throw new ProviderRefused('Klarna cannot pay this.');
+        }
+
+        // Klarna is a choice of its own beside this page. Link goes too, because Klarna can also be paid inside of it: https://docs.stripe.com/payments/link/klarna. Without an answer the Dashboard decides, as it did before there was a setting.
+        $without = [...$asked->klarna === null ? [] : [Klarna::NAME], ...$asked->atOnce ? self::SLOW : []];
         $answer = $this->call($connection, 'post', 'checkout/sessions', [
             'mode' => 'payment',
             // One line for all of it: its sum is then always ours, and Stripe learns no more than it needs.
@@ -139,13 +146,25 @@ final class Stripe extends HostedProvider implements ChecksSecrets
             // Otherwise Stripe may ask for another currency.
             'adaptive_pricing' => ['enabled' => 'false'],
             // What is left is what the owner turned on at Stripe.
-            ...$without === [] ? [] : ['excluded_payment_method_types' => $without],
+            ...$asked->klarna === null || $isKlarna ? [] : ['wallet_options' => ['link' => ['display' => 'never']]],
+            ...match (true) {
+                $isKlarna => ['allowed_payment_method_types' => [Klarna::NAME]],
+                $without === [] => [],
+                default => ['excluded_payment_method_types' => $without],
+            },
         ], $payment->id);
         $reference = self::text($answer->json('id'));
         $url = self::text($answer->json('url'));
 
         if (! $answer->successful() || $reference === null || $url === null || ! str_starts_with($url, 'https://')) {
             throw new ProviderRefused($this->said($answer));
+        }
+
+        // Stripe filters what it finds eligible, so its page can be left with nothing to pay with. Nobody was sent there yet.
+        if ($isKlarna && is_array($left = $answer->json('payment_method_types')) && ! in_array(Klarna::NAME, $left, true)) {
+            rescue(fn () => $this->call($connection, 'post', 'checkout/sessions/'.rawurlencode($reference).'/expire'), report: false);
+
+            throw new ProviderRefused('Klarna cannot pay this.');
         }
 
         return new Handover($reference, $url);
@@ -180,7 +199,29 @@ final class Stripe extends HostedProvider implements ChecksSecrets
             self::text($answer->json('payment_intent.id')),
             $status === SeenStatus::Failed ? 'The payment did not go through.' : null,
             mayStillPay: in_array($status, [SeenStatus::Open, SeenStatus::Expired], true) && $intent !== null && ! in_array($intent, ['canceled', 'requires_payment_method'], true),
+            method: $status === SeenStatus::Paid ? $this->methodOf(self::text($answer->json('payment_intent.latest_charge')), $connection) : null,
         );
+    }
+
+    /**
+     * With what it was paid. A question of its own that may fail: the money is there also when the key may not read this.
+     *
+     * @see https://docs.stripe.com/api/charges/object
+     */
+    private function methodOf(?string $charge, Integration $connection): ?string
+    {
+        if ($charge === null) {
+            return null;
+        }
+
+        try {
+            $method = self::text(Http::connectTimeout(3)->timeout(3)->withoutRedirecting()->acceptJson()->withToken($connection->savedSecrets()['key'] ?? '')
+                ->withHeaders(['Stripe-Version' => self::VERSION])->get('https://api.stripe.com/v1/charges/'.rawurlencode($charge))->json('payment_method_details.type'));
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        return $method !== null && preg_match('/^[a-z0-9_]{1,50}$/D', $method) === 1 ? $method : null;
     }
 
     public function capture(Payment $payment, Integration $connection): Seen

@@ -8,13 +8,16 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Klarna is no provider of its own: who pays chooses it on the page of Stripe. Here is whether they may. Stripe knows the amounts that Klarna takes in each country, and
+ * Klarna is a choice of its own for who pays, and no provider: the page of Stripe then takes nothing else. Here is whether they may. Stripe knows the amounts that Klarna takes in each country, and
  * has the last word.
  *
  * @see https://docs.stripe.com/payments/klarna
  */
 final class Klarna
 {
+    /** The choice in a form, and the means of payment at Stripe. */
+    public const string NAME = 'klarna';
+
     /** The countries of the buyers, by the currency in which Klarna serves them. */
     private const array COUNTRIES = [
         'EUR' => ['AT', 'BE', 'DE', 'ES', 'FI', 'FR', 'GR', 'IE', 'IT', 'NL', 'PT'],

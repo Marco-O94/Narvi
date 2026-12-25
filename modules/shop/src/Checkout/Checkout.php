@@ -68,17 +68,18 @@ final class Checkout
      * Write the order of what the visitor saw, reserve its pieces and prepare its payment. The same form sent twice makes one order.
      *
      * @param  array{email: string, phone: string|null, note: string|null, shipping: array<string, string|null>|null, billing: array<string, string|null>, country: string, way: int, customer: int|null}  $buyer  "shipping" is null for a pickup
+     * @param  string  $choice  of Providers::choices(), so that another one makes another payment
      * @param  string  $seen  from offer(), as the page showed it
      * @param  string  $terms  the conditions that the buyer accepts, as they are now
      * @param  array{tools: list<string>, address: string, ip: string|null, agent: string, cookies: array<string, string>}|null  $visit  from Measurement::visit()
      *
      * @throws ValidationException when something changed since the visitor looked, or cannot be bought
      */
-    public static function place(Cart $cart, array $buyer, string $provider, bool $isTest, string $language, string $seen, string $terms, ?array $visit): Payment
+    public static function place(Cart $cart, array $buyer, string $choice, bool $isTest, string $language, string $seen, string $terms, ?array $visit): Payment
     {
         // Each round gives up one order that this cart made before, which needs the provider and so no transaction.
         for ($round = 0; $round < 3; $round++) {
-            $answer = DB::transaction(fn (): Order|Payment => self::write($cart->id, $buyer, $provider, $isTest, $language, $seen, $terms, $visit));
+            $answer = DB::transaction(fn (): Order|Payment => self::write($cart->id, $buyer, $choice, $isTest, $language, $seen, $terms, $visit));
 
             if ($answer instanceof Payment) {
                 return $answer;
@@ -103,10 +104,10 @@ final class Checkout
      * @param  array{tools: list<string>, address: string, ip: string|null, agent: string, cookies: array<string, string>}|null  $visit
      * @return Order|Payment the payment to start, or an earlier order that must be given up first
      */
-    private static function write(int $cartId, array $buyer, string $provider, bool $isTest, string $language, string $seen, string $terms, ?array $visit): Order|Payment
+    private static function write(int $cartId, array $buyer, string $choice, bool $isTest, string $language, string $seen, string $terms, ?array $visit): Order|Payment
     {
         $cart = Cart::query()->lockForUpdate()->findOrFail($cartId);
-        $print = hash('sha256', (string) json_encode([$seen, $buyer, $provider, $isTest, $language]));
+        $print = hash('sha256', (string) json_encode([$seen, $buyer, $choice, $isTest, $language]));
         $former = $cart->order_id === null ? null : Order::query()->lockForUpdate()->find($cart->order_id);
 
         if ($former?->status === OrderStatus::Pending) {
@@ -178,7 +179,7 @@ final class Checkout
         $cart->update(['order_id' => $order->id, 'country' => $buyer['country'], 'way_id' => $way->id]);
         $order->tell('placed', ['total' => $order->total, 'currency' => $order->currency]);
 
-        return Payments::add($order, $provider);
+        return Payments::add($order, $choice);
     }
 
     private static function refusal(string $word, string $language): ValidationException

@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Narvi\Contact\Message;
+use Narvi\Core\Modules\Modules;
 use Narvi\Measurement\Consent;
 use Narvi\Measurement\ServerEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -197,6 +198,9 @@ class ServerEventsTest extends TestCase
         $this->connect('meta');
         $this->send($this->choice(['meta']));
         $this->assertDatabaseCount('measurement_server_events', 1);
+
+        // The question before it says so, and not that its data stays.
+        $this->assertStringContainsString('Deleted for good: the orders and the forms', (string) app(Modules::class)->turningOff['measurement']['says']);
 
         app(ModuleSwitch::class)->turn('measurement', false);
         $this->assertDatabaseCount('measurement_server_events', 0);

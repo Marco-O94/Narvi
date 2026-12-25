@@ -259,7 +259,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['counters', 'mails', 'refunds', 'payments', 'history', 'occupancies', 'bookings', 'terms', 'prices', 'schedule', 'offer_resource', 'resources', 'offers'] as $table) {
+        // The calendars came later, and hold on to the resources.
+        foreach (['counters', 'mails', 'refunds', 'payments', 'history', 'occupancies', 'calendars', 'bookings', 'terms', 'prices', 'schedule', 'offer_resource', 'resources', 'offers'] as $table) {
             Schema::dropIfExists("booking_$table");
         }
     }

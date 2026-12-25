@@ -31,6 +31,8 @@ use Narvi\Booking\Reservations\BookingStatus;
  * What a visitor books, such as a double room, a dinner, a tour or a consultation. Whoever changes one, or its resources, prices or hours, locks its row first: a booking
  * that is being made reads them all with the row locked for share.
  *
+ * @phpstan-import-type Band from Party
+ *
  * @property int $id
  * @property string $code it never changes
  * @property string $slug
@@ -55,6 +57,9 @@ use Narvi\Booking\Reservations\BookingStatus;
  * @property int|null $deposit_amount
  * @property list<array{hours: int, percent: int}> $cancellation until so many hours before the start this part of what was paid online comes back
  * @property int|null $vat_rate in hundredths of a percent
+ * @property bool $by_request a person answers each visitor who asks, before anything is paid or certain
+ * @property int $answer_hours how long the place waits for that answer
+ * @property list<Band> $bands the children that are counted apart from the adults
  * @property bool $withdrawal whether the law lets who booked withdraw from the contract
  * @property Carbon|null $published_at
  * @property int $revision
@@ -74,6 +79,9 @@ class Offer extends Model
     /** The most resources that can serve one offer: every list of free times reads them all. */
     public const int RESOURCES = 50;
 
+    /** The most kinds of children that are counted apart. */
+    private const int BANDS = 10;
+
     /** What write() stores as it is. */
     private const array FIELDS = ['pictures', 'unit', 'unit_minutes', 'min_units', 'max_units', 'check_in', 'check_out', 'buffer_before', 'buffer_after', 'min_people', 'max_people', 'takes', 'chooses_resource', 'lead_minutes', 'horizon_days'];
 
@@ -81,7 +89,7 @@ class Offer extends Model
     protected $attributes = [
         'former_slugs' => '[]', 'texts' => '{}', 'pictures' => '[]', 'unit' => 'slot', 'unit_minutes' => 60, 'min_units' => 1, 'max_units' => 1, 'check_in' => null, 'check_out' => null, 'buffer_before' => 0,
         'buffer_after' => 0, 'min_people' => 1, 'max_people' => 1, 'takes' => 'one', 'chooses_resource' => false, 'lead_minutes' => 0, 'horizon_days' => 365, 'payment' => 'arrival', 'deposit_percent' => null,
-        'deposit_amount' => null, 'cancellation' => '[]', 'vat_rate' => null, 'withdrawal' => true, 'published_at' => null, 'revision' => 1, 'position' => 0,
+        'deposit_amount' => null, 'cancellation' => '[]', 'vat_rate' => null, 'withdrawal' => true, 'published_at' => null, 'revision' => 1, 'position' => 0, 'by_request' => false, 'answer_hours' => 48, 'bands' => '[]',
     ];
 
     /**
@@ -89,7 +97,7 @@ class Offer extends Model
      */
     protected function casts(): array
     {
-        return ['former_slugs' => 'array', 'texts' => 'array', 'pictures' => 'array', 'chooses_resource' => 'boolean', 'cancellation' => 'array', 'withdrawal' => 'boolean', 'published_at' => 'datetime'];
+        return ['former_slugs' => 'array', 'texts' => 'array', 'pictures' => 'array', 'chooses_resource' => 'boolean', 'cancellation' => 'array', 'withdrawal' => 'boolean', 'by_request' => 'boolean', 'bands' => 'array', 'published_at' => 'datetime'];
     }
 
     /**
@@ -148,7 +156,7 @@ class Offer extends Model
     /**
      * The address of its public page.
      *
-     * @param  array<string, scalar|null>  $question  what the visitor chose there
+     * @param  array<string, scalar|array<int, int>|null>  $question  what the visitor chose there
      */
     public function path(string $language, array $question = []): string
     {
@@ -243,12 +251,28 @@ class Offer extends Model
      */
     public static function termRules(): array
     {
+        $main = Site::current()->language;
+        $name = ['string', 'regex:/^\P{Cc}*$/Du', 'max:60'];
+
         return [
             'payment' => ['required', 'in:full,deposit,arrival'],
             'deposit_percent' => ['nullable', 'integer:strict', 'between:1,100'],
             'deposit_amount' => ['nullable', 'integer:strict', 'between:'.Quote::LEAST.','.Quote::MOST],
             'vat_rate' => ['nullable', 'integer:strict', 'between:0,10000'],
             'withdrawal' => ['required', 'boolean:strict'],
+            // These three stay when they are left out.
+            'by_request' => ['boolean:strict'],
+            'answer_hours' => ['integer:strict', 'between:1,720'],
+            'bands' => ['array', 'list', 'max:'.self::BANDS],
+            'bands.*' => ['array:id,names,counts,price,amount,percent'],
+            'bands.*.id' => ['nullable', 'integer:strict', 'distinct'],
+            'bands.*.names' => ['required', 'array:'.implode(',', self::languages())],
+            "bands.*.names.$main" => ['bail', 'required', ...$name, 'distinct:ignore_case'],
+            'bands.*.names.*' => ['bail', 'nullable', ...$name],
+            'bands.*.counts' => ['required', 'boolean:strict'],
+            'bands.*.price' => ['required', 'in:fixed,percent,free'],
+            'bands.*.amount' => ['nullable', 'required_if:bands.*.price,fixed', 'integer:strict', 'between:1,'.Quote::MOST],
+            'bands.*.percent' => ['nullable', 'required_if:bands.*.price,percent', 'integer:strict', 'between:1,100'],
             'cancellation' => ['present', 'array', 'list', 'max:5'],
             'cancellation.*' => ['array:hours,percent'],
             'cancellation.*.hours' => ['bail', 'required', 'integer:strict', 'between:0,8760', 'distinct'],
@@ -338,7 +362,7 @@ class Offer extends Model
     /**
      * Store what it costs and by which conditions.
      *
-     * @param  array<string, mixed>  $values  all of termRules(), once checked
+     * @param  array<string, mixed>  $values  those of termRules(), once checked
      *
      * @throws ValidationException
      */
@@ -365,7 +389,7 @@ class Offer extends Model
             self::refuse($errors);
             $isDeposit = $values['payment'] === 'deposit';
             $this->fill([
-                ...Arr::only($values, ['payment', 'vat_rate', 'withdrawal']), 'cancellation' => $steps, 'deposit_percent' => $isDeposit ? $values['deposit_percent'] ?? null : null,
+                ...Arr::only($values, ['payment', 'vat_rate', 'withdrawal', 'by_request', 'answer_hours']), 'bands' => isset($values['bands']) ? $this->numbered($values['bands']) : $this->bands, 'cancellation' => $steps, 'deposit_percent' => $isDeposit ? $values['deposit_percent'] ?? null : null,
                 'deposit_amount' => $isDeposit ? $values['deposit_amount'] ?? null : null, 'revision' => $this->revision + 1,
             ])->save();
             $this->prices()->delete();
@@ -432,7 +456,7 @@ class Offer extends Model
             }
         }
 
-        $hasMoved = Booking::query()->whereIn('status', [BookingStatus::Pending, BookingStatus::Confirmed])->where('ends_at', '>', now())
+        $hasMoved = Booking::query()->whereIn('status', BookingStatus::OPEN)->where('ends_at', '>', now())
             ->whereHas('occupancies', fn (Builder $places) => $places->whereRaw('timezone != (select coalesce(resource.timezone, ?) from booking_resources resource where resource.id = resource_id)', [$zone]))->exists();
 
         if ($hasMoved) {
@@ -446,6 +470,32 @@ class Offer extends Model
     public static function languages(): array
     {
         return [Site::current()->language, ...array_map(strval(...), array_keys((array) Site::current()->languages))];
+    }
+
+    /**
+     * The bands as they are stored. Each keeps its number, by which an address and a form say how many come of it.
+     *
+     * @param  list<array<string, mixed>>  $bands
+     * @return list<Band>
+     */
+    private function numbered(array $bands): array
+    {
+        $known = array_column($this->bands, 'id');
+        $last = max([0, ...$known]);
+        $stored = [];
+
+        foreach ($bands as $band) {
+            $stored[] = [
+                'id' => in_array($band['id'] ?? null, $known, true) ? $band['id'] : ++$last,
+                'names' => array_filter($band['names'], filled(...)),
+                'counts' => $band['counts'],
+                'price' => $band['price'],
+                'amount' => $band['price'] === 'fixed' ? $band['amount'] : null,
+                'percent' => $band['price'] === 'percent' ? $band['percent'] : null,
+            ];
+        }
+
+        return $stored;
     }
 
     private function lockAt(int $revision): void

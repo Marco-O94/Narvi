@@ -21,7 +21,7 @@ use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
 
 #[Name('booking_list_offers')]
-#[Description('List what can be booked on the site, such as rooms, tables, tours or appointments, drafts included, in the order of the panel: id, code, title, path, status, "unit" ("night", or "slot" of "unit_minutes"), the people of one booking, "payment" ("full", "deposit" or "arrival"), "from", the lowest amount of its price list, the resources that serve it, and revision. Amounts are whole numbers of the smallest unit of "currency", such as cents, with VAT: 12000 is 120.00 EUR. What an offer costs on a day comes from booking_check_availability, and never from "from". The texts, the hours and the rules are in booking_get_offer. Answers with one page of the list: call again with "next_page" as "page" until it is null.')]
+#[Description('List what can be booked on the site, such as rooms, tables, tours or appointments, drafts included, in the order of the panel: id, code, title, path, status, "unit" ("night", or "slot" of "unit_minutes"), the people of one booking, "payment" ("full", "deposit" or "arrival"), "by_request", whether a person answers each visitor first, "from", the lowest amount of its price list, the resources that serve it, and revision. Amounts are whole numbers of the smallest unit of "currency", such as cents, with VAT: 12000 is 120.00 EUR. What an offer costs on a day comes from booking_check_availability, and never from "from". The texts, the hours and the rules are in booking_get_offer. Answers with one page of the list: call again with "next_page" as "page" until it is null.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
@@ -70,7 +70,7 @@ class ListOffers extends NarviTool
             'title' => $offer->text('title', $language),
             'path' => $offer->path($language),
             'status' => $offer->isPublic() ? 'published' : 'draft',
-            ...$offer->only(['unit', 'unit_minutes', 'min_people', 'max_people', 'payment']),
+            ...$offer->only(['unit', 'unit_minutes', 'min_people', 'max_people', 'payment', 'by_request']),
             'from' => $offer->prices->min('amount'),
             'resources' => $offer->resources->map(fn (BookingResource $resource): string => $resource->name)->all(),
             'revision' => $offer->revision,

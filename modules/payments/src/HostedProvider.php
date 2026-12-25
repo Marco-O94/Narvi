@@ -79,7 +79,7 @@ abstract class HostedProvider implements PaymentProvider, ReceivesMessages, Test
     /**
      * A word of lang/<language>/site.php, in English when there are none in this language.
      */
-    protected static function word(string $name, string $language): string
+    public static function word(string $name, string $language): string
     {
         $short = strtolower(explode('-', $language)[0]);
 

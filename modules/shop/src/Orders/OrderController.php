@@ -4,7 +4,6 @@ namespace Narvi\Shop\Orders;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Site\PageController;
-use App\Models\Integration;
 use App\Models\Page;
 use App\PublicPage;
 use App\Site;
@@ -12,6 +11,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
+use Narvi\Payments\HostedProvider;
+use Narvi\Payments\Klarna;
 use Narvi\Payments\Money;
 use Narvi\Payments\PaymentStatus;
 use Narvi\Payments\Providers;
@@ -80,7 +81,7 @@ class OrderController extends Controller
                 // The page asks again by itself.
                 'isWaiting' => $state === 'waiting',
             ],
-            'providers' => self::providers($choices, $language, isset($choices[Stripe::NAME]) ? Payment::klarna($order) : null),
+            'providers' => app(Providers::class)->choices($choices, $language, isset($choices[Stripe::NAME]) && Payment::klarna($order) === true),
             'pay' => $choices === [] ? null : $order->path('/pay'),
             'withdraw' => $order->canBeWithdrawn() ? $order->path('/withdraw') : null,
             'giveUp' => $order->status === OrderStatus::Pending && ! $isWaiting && $payment?->status !== PaymentStatus::Review ? $order->path('/give-up') : null,
@@ -117,14 +118,19 @@ class OrderController extends Controller
         }
 
         $connected = Shop::providers($request);
-        $provider = $request->input('provider');
+        $choice = $request->input('provider');
+        $provider = is_string($choice) ? Providers::behind($choice) : '';
 
-        if (! is_string($provider) || ! isset($connected[$provider]) || $providers->of($provider)?->isTest($connected[$provider]) !== $order->is_test) {
+        if (! is_string($choice) || ! isset($connected[$provider]) || $providers->of($provider)?->isTest($connected[$provider]) !== $order->is_test) {
             throw self::refusal('cannot_pay', $order);
         }
 
+        if ($choice === Klarna::NAME && Payment::klarna($order) !== true) {
+            throw ValidationException::withMessages(['form' => HostedProvider::word('no_klarna', $order->language)])->redirectTo($order->path());
+        }
+
         try {
-            $payment = Payments::tryAgain($order, $provider);
+            $payment = Payments::tryAgain($order, $choice);
         } catch (ProviderUnreachable) {
             throw self::refusal('no_answer', $order);
         }
@@ -211,16 +217,6 @@ class OrderController extends Controller
         ];
     }
 
-    /**
-     * @param  array<string, Integration>  $connected
-     * @param  bool|null  $klarna  from Klarna::offers()
-     * @return list<array{name: string, label: string}>
-     */
-    public static function providers(array $connected, string $language, ?bool $klarna): array
-    {
-        return array_map(fn (string $name): array => ['name' => $name, 'label' => app(Providers::class)->label($name, $language, $klarna === true)], array_keys($connected));
-    }
-
     public static function nameOf(Order $order, string $language): string
     {
         return $order->number === null ? Blocks::word('order.title', $language) : Blocks::word('order.number', $language, ['number' => $order->number]);
@@ -291,6 +287,7 @@ class OrderController extends Controller
     private function shown(Order $order, string $language): array
     {
         $price = fn (int $amount): string => Money::shown($amount, $order->currency, $language);
+        $payment = $order->paidBy();
 
         return [
             'number' => $order->number,
@@ -308,6 +305,7 @@ class OrderController extends Controller
                 'note' => $line->available_on === null ? null : Blocks::word('cart.later', $language, ['day' => Blocks::day($line->available_on, $language)]),
             ])->all(),
             'amounts' => self::amounts($order->discount_total, $order->shipping === null ? null : $order->shipping_total, $order->total, $order->vat, $order->currency, $language),
+            'paidWith' => $payment === null ? null : app(Providers::class)->paidWith($payment->provider, $language, $payment->method),
             'refunded' => $order->refunded_total === 0 ? null : $price($order->refunded_total),
             'way' => $order->shipping === null ? null : Way::shown($order->shipping, $language),
             'address' => self::address($order, $language),

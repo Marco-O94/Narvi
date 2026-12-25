@@ -10,6 +10,7 @@ use Narvi\Booking\Availability\Quote;
 use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Offers\Price;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingStatus;
@@ -95,13 +96,20 @@ final class Shown
      */
     public static function lines(array $lines, bool $isByNight, string $currency, string $language): array
     {
+        // One price for all the nights needs no list of them, also with children beside it.
+        $hasDates = count(array_unique(array_column($lines, 'price'))) > 1;
+
         return array_values(array_map(fn (array $line): array => [
             'text' => implode(' × ', [
                 // The people first, then how often.
-                ...in_array($line['per'], ['person', 'person_unit'], true) ? [Words::count('people', $line['people'], $language)] : [],
+                ...match (true) {
+                    isset($line['names']) => [(string) $line['people'], Party::nameOf($line['names'], $language)],
+                    in_array($line['per'], ['person', 'person_unit'], true) => [Words::count(isset($line['adults']) ? 'adults' : 'people', $line['people'], $language)],
+                    default => [],
+                },
                 ...! in_array($line['per'], ['unit', 'person_unit'], true) ? [] : ($isByNight ? [Words::count('nights', $line['units'], $language)] : ($line['units'] === 1 ? [] : [(string) $line['units']])),
                 Money::shown($line['amount'], $currency, $language),
-            ]).(count($lines) === 1 || $line['dates'] === [] ? '' : ' ('.self::dates($line['dates'], $language).')'),
+            ]).(! $hasDates || $line['dates'] === [] ? '' : ' ('.self::dates($line['dates'], $language).')'),
             'total' => Money::shown($line['total'], $currency, $language),
         ], array_filter($lines, fn (array $line): bool => $line['total'] > 0)));
     }
@@ -128,15 +136,16 @@ final class Shown
      */
     public static function money(Booking $booking, string $language): array
     {
-        $isPending = $booking->status === BookingStatus::Pending;
-        $now = $isPending ? $booking->due_now : 0;
+        $isOpen = in_array($booking->status, BookingStatus::OPEN, true);
+        $now = $booking->isWaiting() ? $booking->due_now : 0;
         $rows = array_filter([
-            'now' => $now,
+            // Nobody pays before a person answered.
+            $booking->status === BookingStatus::Requested ? 'once_accepted' : 'now' => $now,
             'paid' => $booking->paid_total,
             'paid_outside' => $booking->paid_outside,
             'refunded' => $booking->refunded_total,
             'due' => $booking->leftToGiveBack(),
-            'rest' => $isPending || $booking->status === BookingStatus::Confirmed ? max(0, $booking->leftToPay() - $now) : 0,
+            'rest' => $isOpen ? max(0, $booking->leftToPay() - $now) : 0,
         ]);
 
         return array_map(fn (string $name, int $amount): array => ['name' => Words::word("reservation.$name", $language), 'amount' => Money::shown($amount, $booking->currency, $language)], array_keys($rows), $rows);
@@ -173,11 +182,47 @@ final class Shown
      */
     public static function rules(Offer $offer, string $language): array
     {
-        if ($offer->payment === 'arrival' || $offer->prices->max('amount') === 0) {
+        if ($offer->payment === 'arrival' || ! self::costs($offer)) {
             return [Words::word('cancel.arrival', $language)];
         }
 
         return self::steps($offer->cancellation, $language, fn (array $step, string $kind): string => Words::word("cancel.{$kind}_before", $language, ['time' => self::length($step['hours'] * 60, $language), 'percent' => $step['percent']]));
+    }
+
+    /**
+     * Whether anybody pays anything for it, also only for a child.
+     */
+    private static function costs(Offer $offer): bool
+    {
+        return $offer->prices->max('amount') !== 0 || array_any($offer->bands, fn (array $band): bool => $band['price'] === 'fixed');
+    }
+
+    /**
+     * What each kind of children pays. Nothing when the offer counts nobody apart.
+     *
+     * @return list<string>
+     */
+    public static function children(Offer $offer, string $currency, string $language): array
+    {
+        $isEach = $offer->prices->map(fn (Price $price): bool => in_array($price->per, ['person', 'person_unit'], true))->unique();
+        // As Quote does it: beside a price for all who come, a part of the price of an adult is nothing.
+        $percent = match (true) {
+            ! $isEach->contains(true) => 'free',
+            $isEach->contains(false) => 'percent_some',
+            default => 'percent',
+        };
+
+        return array_map(fn (array $band): string => Words::word('children.'.($band['price'] === 'percent' ? $percent : $band['price']), $language, [
+            'band' => Party::nameOf($band['names'], $language), 'percent' => (string) $band['percent'], 'price' => Money::shown((int) $band['amount'], $currency, $language),
+        ]), $offer->bands);
+    }
+
+    /**
+     * That a person answers first, and in what time. Null when one books at once.
+     */
+    public static function answer(Offer $offer, string $language): ?string
+    {
+        return $offer->by_request ? Words::word('request.offer', $language, ['time' => self::length($offer->answer_hours * 60, $language)]) : null;
     }
 
     /**

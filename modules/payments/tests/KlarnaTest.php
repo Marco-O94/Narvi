@@ -28,6 +28,9 @@ class KlarnaTest extends TestCase
     /** @var int|array<string, mixed>|null what Stripe says of the means of payment: a status, or the values of Klarna. Null when it does not answer */
     private int|array|null $says = ['available' => true, 'display_preference' => ['value' => 'on']];
 
+    /** @var int|string|null what paid it, as Stripe says of the charge: a status when it refuses, null when it does not answer */
+    private int|string|null $charge = 'card';
+
     /** @var array<string, mixed> the page of Stripe */
     private array $session = [];
 
@@ -45,6 +48,11 @@ class KlarnaTest extends TestCase
             $this->asked[] = $request;
 
             return match (true) {
+                str_contains($request->url(), '/charges/') => match (true) {
+                    $this->charge === null => throw new ConnectionException('sk_live_1'),
+                    is_int($this->charge) => Http::response(['error' => ['type' => 'invalid_request_error']], $this->charge),
+                    default => Http::response(['id' => 'ch_1', 'payment_method_details' => ['type' => $this->charge]]),
+                },
                 ! str_contains($request->url(), 'payment_method_configurations') => Http::response($this->session + ['id' => 'cs_1', 'url' => 'https://checkout.stripe.com/x', 'data' => []]),
                 $this->says === null => throw new ConnectionException('sk_live_1'),
                 is_int($this->says) => Http::response(['error' => ['type' => 'invalid_request_error']], $this->says),
@@ -117,17 +125,88 @@ class KlarnaTest extends TestCase
         $this->assertStringNotContainsString('Klarna', (new Stripe)->sendTest($this->connect('no'))['received']);
     }
 
-    public function test_the_page_leaves_it_out_and_never_names_what_it_may_show(): void
+    public function test_the_page_takes_klarna_alone_or_everything_else(): void
     {
         $this->connect('yes');
 
-        foreach ([[null, null], [true, null], [false, ['klarna']]] as [SalePayment::$klarna, $without]) {
-            Sale::paying('stripe');
-            $data = array_last($this->asked)?->data() ?? [];
-            $this->assertSame('payment', $data['mode']);
-            $this->assertSame($without, $data['excluded_payment_method_types'] ?? null);
-            $this->assertArrayNotHasKey('payment_method_types', $data);
-            $this->assertArrayNotHasKey('allowed_payment_method_types', $data);
+        foreach ([
+            // As 0.2.0 asked: nobody chose, and the Dashboard decides.
+            ['stripe', null, null, null],
+            ['stripe', true, null, ['klarna']],
+            ['stripe', false, null, ['klarna']],
+            ['klarna', true, ['klarna'], null],
+        ] as [$choice, SalePayment::$klarna, $only, $without]) {
+            foreach ([false, true] as SalePayment::$atOnce) {
+                $payment = Sale::paying($choice);
+                $this->assertSame([PaymentStatus::Open, 'stripe', $choice === 'klarna' ? 'klarna' : null], [$payment->status, $payment->provider, $payment->method]);
+                $data = array_last($this->asked)?->data() ?? [];
+                $this->assertSame('payment', $data['mode']);
+                $this->assertSame($only, $data['allowed_payment_method_types'] ?? null);
+                $left = $data['excluded_payment_method_types'] ?? null;
+                $this->assertSame($without ?? [], array_values(array_intersect($left ?? [], ['klarna'])));
+                // Klarna can also be chosen inside of Link.
+                $this->assertSame($without === null ? null : ['link' => ['display' => 'never']], $data['wallet_options'] ?? null);
+                // What takes days is left out too, but where Klarna is alone.
+                $this->assertSame(SalePayment::$atOnce && $only === null, in_array('sepa_debit', $left ?? [], true));
+                $this->assertArrayNotHasKey('payment_method_types', $data);
+            }
+        }
+    }
+
+    public function test_klarna_that_may_not_pay_it_asks_for_no_page(): void
+    {
+        $this->connect('yes');
+
+        foreach ([null, false] as SalePayment::$klarna) {
+            $payment = Sale::paying('klarna');
+            $this->assertSame([PaymentStatus::Failed, 'Klarna cannot pay this.', null], [$payment->status, $payment->error, $payment->url]);
+        }
+
+        $this->assertSame([], $this->asked);
+    }
+
+    public function test_a_page_on_which_stripe_left_no_klarna_is_closed_and_nobody_is_sent_there(): void
+    {
+        $this->connect('yes');
+        SalePayment::$klarna = true;
+
+        foreach ([[[], PaymentStatus::Failed], [['card'], PaymentStatus::Failed], [['klarna'], PaymentStatus::Open]] as [$left, $status]) {
+            $this->session = ['payment_method_types' => $left];
+            $this->asked = [];
+            $payment = Sale::paying('klarna');
+            $this->assertSame([$status, $status === PaymentStatus::Open], [$payment->status, $payment->url !== null]);
+            $closed = array_filter($this->asked, fn (Request $request): bool => str_ends_with($request->url(), '/checkout/sessions/cs_1/expire'));
+            $this->assertCount($status === PaymentStatus::Open ? 0 : 1, $closed);
+        }
+
+        // Beside a card it says nothing.
+        $this->session = ['payment_method_types' => ['card']];
+        $this->assertSame(PaymentStatus::Open, Sale::paying('stripe')->status);
+    }
+
+    public function test_what_it_was_paid_with_is_what_stripe_says(): void
+    {
+        $this->connect('yes');
+        SalePayment::$klarna = true;
+        $words = fn (SalePayment $payment): string => app(Providers::class)->paidWith($payment->provider, 'en', $payment->method);
+
+        foreach ([
+            ['klarna', 'klarna', 'klarna', 'Klarna, through Stripe'],
+            ['stripe', 'card', 'card', 'Stripe, by card'],
+            ['stripe', 'sepa_debit', 'sepa_debit', 'Stripe (Sepa Debit)'],
+            // The key may not read it, or no answer comes: the money is there all the same.
+            ['stripe', 403, null, 'Stripe'], ['stripe', null, null, 'Stripe'], ['stripe', '<b>', null, 'Stripe'],
+            ['klarna', 403, 'klarna', 'Klarna, through Stripe'],
+        ] as [$choice, $this->charge, $method, $text]) {
+            $this->session = [];
+            $payment = Sale::paying($choice);
+            $this->session = [
+                'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 10000, 'currency' => 'eur', 'livemode' => true, 'metadata' => ['payment' => $payment->id],
+                'payment_intent' => ['id' => 'pi_1', 'status' => 'succeeded', 'latest_charge' => 'ch_1'],
+            ];
+            Payments::settle($payment);
+            $this->assertSame([PaymentStatus::Paid, $method, $text], [$payment->status, $payment->method, $words($payment)]);
+            $this->assertNull(Integration::query()->sole()->failed_at);
         }
     }
 
@@ -167,8 +246,11 @@ class KlarnaTest extends TestCase
         $this->assertSame('yes', $stripe->refresh()->settings->klarna);
 
         $providers = app(Providers::class);
-        $this->assertSame(['Stripe, by card', 'Stripe, by card or Klarna', 'Stripe, con carta o Klarna'], [$providers->label('stripe', 'en'), $providers->label('stripe', 'en', true), $providers->label('stripe', 'it-CH', true)]);
-        $this->assertSame(['PayPal', 'gone'], [$providers->label('paypal', 'en', true), $providers->label('gone', 'en')]);
+        $this->assertSame(['Stripe, by card', 'Stripe, con carta', 'Klarna, through Stripe', 'Klarna, tramite Stripe'], [$providers->label('stripe', 'en'), $providers->label('stripe', 'it-CH'), $providers->label('klarna', 'en'), $providers->label('klarna', 'it-CH')]);
+        $this->assertSame(['PayPal', 'gone'], [$providers->label('paypal', 'en'), $providers->label('gone', 'en')]);
+        // Beside the card, and only with Stripe.
+        $names = fn (array $connected, bool $klarna): array => array_column($providers->choices(array_fill_keys($connected, $stripe), 'en', $klarna), 'name');
+        $this->assertSame([['paypal', 'stripe', 'klarna'], ['paypal', 'stripe'], ['paypal'], []], [$names(['paypal', 'stripe'], true), $names(['paypal', 'stripe'], false), $names(['paypal'], true), $names([], true)]);
         // Nobody knows which of them it was.
         $this->assertSame(['Stripe', 'PayPal'], [$providers->paidWith('stripe', 'it'), $providers->paidWith('paypal', 'it')]);
     }

@@ -2,6 +2,7 @@
 
 namespace Narvi\Booking\Panel;
 
+use App\Site;
 use Carbon\CarbonImmutable;
 use Narvi\Booking\Availability\Availability;
 use Narvi\Booking\Availability\Clock;
@@ -9,6 +10,7 @@ use Narvi\Booking\Availability\Quote;
 use Narvi\Booking\Availability\Start;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
+use Narvi\Booking\Offers\Party;
 use Narvi\Booking\Refused;
 use Narvi\Booking\Reservations\Booking;
 
@@ -24,23 +26,26 @@ final class Trial
 
     /**
      * @param  string  $date  local, the arrival for nights
+     * @param  int|Party  $people  a number when nobody is counted apart
      * @param  string|null  $time  a local time that need not be offered, null for all the starts of the day
      * @param  Booking|null  $without  one that is being moved. What it costs and its length stay, so no price is looked for
      * @return array{starts: list<Tried>, says: string|null, near: list<array{date: string, time: string}>} "says" is why there is no start at all. In each start "beyond" is whether a person may take it all the same
      */
-    public static function of(Offer $offer, string $date, ?string $time, int $people, int $units, ?BookingResource $resource = null, ?Booking $without = null): array
+    public static function of(Offer $offer, string $date, ?string $time, int|Party $people, int $units, ?BookingResource $resource = null, ?Booking $without = null): array
     {
+        $party = $people instanceof Party ? $people : new Party($people);
+        $people = $party->people;
         $zone = $offer->zone();
 
         if (! $offer->isByNight() && $time === null) {
             $starts = Availability::starts($offer, Clock::opening($date, '00:00', $zone), Clock::opening(Clock::addDays($date, 1), '00:00', $zone), $people, $units, $resource, $without, $without?->start()->unitMinutes());
-            $tried = array_map(fn (Start $start): array => self::shown($offer, $start, $people, $start->isFree() ? null : new Refused('full', $start->left), false, $without !== null), $starts);
+            $tried = array_map(fn (Start $start): array => self::shown($offer, $start, $party, $start->isFree() ? null : new Refused('full', $start->left), false, $without !== null), $starts);
 
             return ['starts' => $tried, 'says' => $tried === [] ? self::whyNone($offer, $date, $people, $units, $resource, $without) : null, 'near' => []];
         }
 
         $whens = $offer->isByNight() ? [$date] : Clock::instants($date, (string) $time, $zone);
-        $tried = array_map(fn (CarbonImmutable|string $when): array => self::one($offer, $when, $people, $units, $resource, $without), $whens);
+        $tried = array_map(fn (CarbonImmutable|string $when): array => self::one($offer, $when, $party, $units, $resource, $without), $whens);
         $near = $whens !== [] && in_array($tried[0]['refusal'], ['full', 'closed'], true) ? Availability::near($offer, $whens[0], $people, $units, $resource) : [];
 
         return [
@@ -53,12 +58,13 @@ final class Trial
     /**
      * @return Tried
      */
-    private static function one(Offer $offer, CarbonImmutable|string $when, int $people, int $units, ?BookingResource $resource, ?Booking $without): array
+    private static function one(Offer $offer, CarbonImmutable|string $when, Party $party, int $units, ?BookingResource $resource, ?Booking $without): array
     {
+        $people = $party->people;
         $minutes = $without?->start()->unitMinutes();
 
         try {
-            return self::shown($offer, Availability::find($offer, $when, $people, $units, $resource, $without, minutes: $minutes), $people, null, false, $without !== null);
+            return self::shown($offer, Availability::find($offer, $when, $people, $units, $resource, $without, minutes: $minutes), $party, null, false, $without !== null);
         } catch (Refused $refused) {
             try {
                 $beyond = in_array($refused->reason, self::OVERRULED, true) ? Availability::find($offer, $when, $people, $units, $resource, $without, isBeyond: true, minutes: $minutes) : null;
@@ -67,20 +73,20 @@ final class Trial
                 [$beyond, $refused] = [null, $second->reason === 'full' ? $second : $refused];
             }
 
-            return self::shown($offer, $beyond ?? Start::of($offer, $when, $units, minutes: $minutes), $people, $refused, $beyond !== null, $without !== null);
+            return self::shown($offer, $beyond ?? Start::of($offer, $when, $units, minutes: $minutes), $party, $refused, $beyond !== null, $without !== null);
         }
     }
 
     /**
      * @return Tried
      */
-    private static function shown(Offer $offer, Start $start, int $people, ?Refused $refused, bool $isBeyond, bool $isMoved): array
+    private static function shown(Offer $offer, Start $start, Party $party, ?Refused $refused, bool $isBeyond, bool $isMoved): array
     {
         $chosen = null;
 
         if ($start->isFree() && ! $isMoved) {
             try {
-                $chosen = Availability::choose($offer, $start, $people);
+                $chosen = Availability::choose($offer, $start, $party);
             } catch (Refused $noPrice) {
                 [$refused, $isBeyond] = [$noPrice, false];
             }
@@ -108,10 +114,11 @@ final class Trial
     private static function price(Offer $offer, Quote $quote): array
     {
         $rows = array_flip($offer->prices->modelKeys());
+        $language = Site::current()->language;
 
         return [
             'currency' => $quote->currency, 'total' => $quote->total, 'due' => $quote->due,
-            'lines' => array_map(fn (array $line): array => [...array_diff_key($line, ['price' => 0]), 'row' => $rows[$line['price']] + 1], $quote->lines),
+            'lines' => array_map(fn (array $line): array => [...array_diff_key($line, ['price' => 0, 'names' => 0]), ...isset($line['names']) ? ['band' => Party::nameOf($line['names'], $language)] : [], 'row' => $rows[$line['price']] + 1], $quote->lines),
         ];
     }
 

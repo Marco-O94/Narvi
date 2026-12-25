@@ -54,6 +54,7 @@ type Words = Record<
     | 'length'
     | 'choose'
     | 'people'
+    | 'adults'
     | 'nights'
     | 'long'
     | 'resource'
@@ -82,6 +83,8 @@ export default function Offer({
     isByNight,
     question,
     limits,
+    bands,
+    problem,
     lengths,
     resources,
     free,
@@ -98,6 +101,10 @@ export default function Offer({
         pictures: { src: string; alt?: string | null }[];
         price: string | null;
         length: string | null;
+        /** That a person answers first, or null. */
+        answer: string | null;
+        /** What each kind of children pays. */
+        children: string[];
         rules: string[];
     };
     isByNight: boolean;
@@ -111,6 +118,10 @@ export default function Offer({
         'min_people' | 'max_people' | 'min_units' | 'max_units',
         number
     >;
+    /** The children that are counted apart from the adults, and how many come. */
+    bands: { id: number; name: string; count: number }[];
+    /** Why nothing is free for so many, or null. */
+    problem: string | null;
     lengths: { value: number; text: string }[] | null;
     resources: { id: number; name: string }[];
     /** Null while nobody can book. */
@@ -131,6 +142,7 @@ export default function Offer({
     }, [event]);
 
     const hasForm =
+        bands.length > 0 ||
         limits.max_people > limits.min_people ||
         (isByNight && limits.max_units > limits.min_units) ||
         lengths !== null ||
@@ -195,6 +207,16 @@ export default function Offer({
                                 {offer.description}
                             </p>
                         )}
+                        {offer.children.length > 0 && (
+                            <ul className="mt-4 space-y-1">
+                                {offer.children.map((line) => (
+                                    <li key={line}>{line}</li>
+                                ))}
+                            </ul>
+                        )}
+                        {offer.answer && (
+                            <p className="mt-4 font-medium">{offer.answer}</p>
+                        )}
                         <Rules title={words.cancel} lines={offer.rules} />
                     </div>
                 </div>
@@ -219,13 +241,29 @@ export default function Offer({
                                                 id="people"
                                                 name="people"
                                                 type="number"
-                                                label={words.people}
+                                                label={
+                                                    bands.length > 0
+                                                        ? words.adults
+                                                        : words.people
+                                                }
                                                 defaultValue={question.people}
                                                 min={limits.min_people}
                                                 max={limits.max_people}
                                                 required
                                             />
                                         )}
+                                        {bands.map(({ id, name, count }) => (
+                                            <Field
+                                                key={id}
+                                                id={`children-${id}`}
+                                                name={`children[${id}]`}
+                                                type="number"
+                                                label={name}
+                                                defaultValue={count}
+                                                min={0}
+                                                max={limits.max_people}
+                                            />
+                                        ))}
                                         {isByNight &&
                                             limits.max_units >
                                                 limits.min_units && (
@@ -295,6 +333,9 @@ export default function Offer({
                                             {words.update}
                                         </Button>
                                     </form>
+                                )}
+                                {problem && (
+                                    <Status sign="look">{problem}</Status>
                                 )}
                                 <Month
                                     free={free}

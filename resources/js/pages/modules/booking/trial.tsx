@@ -25,6 +25,8 @@ export type TrialOffer = {
     min_people: number;
     max_people: number;
     timezone: string;
+    /** The children that are counted apart from the adults. */
+    bands: { id: number; name: string; counts: boolean }[];
     resources: { id: number; name: string }[];
 };
 
@@ -51,6 +53,9 @@ export type Tried = {
             units: number;
             dates: string[];
             total: number;
+            adults?: true;
+            /** The kind of children that it is for. */
+            band?: string;
             /** Of the price list, from 1. */
             row: number;
         }[];
@@ -67,10 +72,21 @@ export type Asked = {
     date: string;
     /** Empty for all the starts of the day. */
     time: string;
+    /** The adults, when children are counted apart. */
     people: string;
+    /** How many, by the id of the band. */
+    children: Record<string, string>;
     units: string;
     resource: string;
 };
+
+/** What a form sends of it. */
+export const childrenOf = ({ children }: Asked) =>
+    Object.fromEntries(
+        Object.entries(children)
+            .filter(([, count]) => Number(count) > 0)
+            .map(([id, count]) => [id, Number(count)]),
+    );
 
 export const askedOf = (
     offer: TrialOffer,
@@ -79,6 +95,7 @@ export const askedOf = (
     date: '',
     time: '',
     people: String(Math.max(offer.min_people, Math.min(2, offer.max_people))),
+    children: {},
     units: String(offer.min_units),
     resource: '',
     ...preset,
@@ -89,12 +106,22 @@ const times = (
         amount,
         people,
         units,
-    }: { amount: number; people: number; units: number },
+        adults,
+        band,
+    }: {
+        amount: number;
+        people: number;
+        units: number;
+        adults?: true;
+        band?: string;
+    },
     currency: string,
 ) =>
     [
         priced(amount, currency),
-        people > 1 && `× ${people} people`,
+        band
+            ? `× ${people}, ${band}`
+            : people > 1 && `× ${people} ${adults ? 'adults' : 'people'}`,
         units > 1 && `× ${units}`,
     ]
         .filter(Boolean)
@@ -134,8 +161,18 @@ export function Trial({
     const url = isComplete
         ? `/admin/booking/offers/${offer.id}/try?${new URLSearchParams(
               Object.entries({
-                  ...asked,
+                  date: asked.date,
+                  time: asked.time,
+                  people: asked.people,
+                  units: asked.units,
+                  resource: asked.resource,
                   without: String(without ?? ''),
+                  ...Object.fromEntries(
+                      Object.entries(childrenOf(asked)).map(([id, count]) => [
+                          `children[${id}]`,
+                          String(count),
+                      ]),
+                  ),
               }).filter(([, value]) => value !== ''),
           )}`
         : '';
@@ -201,7 +238,33 @@ export function Trial({
         <div className="space-y-4">
             <div className={grid.four}>
                 {field('date', isByNight ? 'Arrival' : 'Day', 'date')}
-                {!isFixed && field('people', 'People', 'number')}
+                {!isFixed &&
+                    field(
+                        'people',
+                        offer.bands.length > 0 ? 'Adults' : 'People',
+                        'number',
+                    )}
+                {!isFixed &&
+                    offer.bands.map(({ id, name, counts }) => (
+                        <Line
+                            key={id}
+                            id={`try-children-${id}`}
+                            label={name}
+                            type="number"
+                            min={0}
+                            hint={counts ? undefined : 'They take no place.'}
+                            value={asked.children[id] ?? ''}
+                            onChange={(count) =>
+                                onAsk({
+                                    ...asked,
+                                    children: {
+                                        ...asked.children,
+                                        [id]: count,
+                                    },
+                                })
+                            }
+                        />
+                    ))}
                 {!isFixed &&
                     (isByNight || offer.max_units > 1) &&
                     field(
@@ -368,9 +431,9 @@ function Start({
             )}
             {isAlone && start.price && (
                 <span className="grid text-xs/5 text-muted-foreground tabular-nums">
-                    {start.price.lines.map((line) => (
+                    {start.price.lines.map((line, index) => (
                         <span
-                            key={line.row}
+                            key={index}
                             className="flex flex-wrap justify-between gap-x-4"
                         >
                             <span>

@@ -76,9 +76,40 @@ class CalendarController extends Controller
                 'until' => $booking->ends_at->getTimestamp(),
                 'places' => $booking->occupancies->map(fn (Occupancy $place): array => ['resource' => $place->resource_id, 'units' => $place->units, 'from' => $place->from_at->getTimestamp(), 'until' => $place->until_at->getTimestamp()]),
             ]),
+            // Busy in the calendar of another place.
+            'elsewhere' => Occupancy::elsewhere(Clock::opening($from, '00:00', $zone), $hours === [] ? Clock::opening(Clock::addDays($until, 1), '00:00', $zone) : Clock::at(array_last($hours)['at']))
+                ->map(fn (Occupancy $place): array => self::elsewhere($place))
+                // As with a booking, the day of departure is not theirs.
+                ->filter(fn (array $one): bool => $one['last_date'] > $from)->values(),
             'hours' => $hours,
             'hasOffers' => Offer::query()->public()->exists(),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed> "last_date" is the first one that is free again
+     */
+    private static function elsewhere(Occupancy $place): array
+    {
+        $zone = $place->resource->zone();
+        $first = Clock::date($place->from_at, $zone);
+        // The day of departure is no night.
+        $last = $place->resource->stay($first, Clock::addDays($first, 1)) === null ? Clock::addDays(Clock::date($place->until_at->subSecond(), $zone), 1) : Clock::date($place->until_at, $zone);
+
+        return [
+            'id' => "elsewhere-$place->id",
+            'elsewhere' => true,
+            'unit' => $last > Clock::addDays($first, 1) || $place->from_at->diffInHours($place->until_at) >= 18 ? 'night' : 'slot',
+            'name' => $place->calendar?->name,
+            'first_date' => $first,
+            'last_date' => max($last, Clock::addDays($first, 1)),
+            'starts' => Clock::label($place->from_at, $zone),
+            'ends' => Clock::label($place->until_at, $zone),
+            'from' => $place->from_at->getTimestamp(),
+            'until' => $place->until_at->getTimestamp(),
+            'places' => [['resource' => $place->resource_id, 'units' => $place->units, 'from' => $place->from_at->getTimestamp(), 'until' => $place->until_at->getTimestamp()]],
+            'url' => route('booking.resources.edit', $place->resource_id, absolute: false).'#calendars',
+        ];
     }
 
     /**

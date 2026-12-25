@@ -383,7 +383,8 @@ class BookingPaymentsTest extends BookingTestCase
         Http::preventStrayRequests();
         Http::fake([
             'api.stripe.com/v1/payment_method_configurations*' => Http::response(['data' => [['is_default' => true, 'active' => true, 'application' => null, 'klarna' => ['available' => true, 'display_preference' => ['value' => 'on']]]]]),
-            'api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_1', 'status' => 'open', 'livemode' => true]),
+            'api.stripe.com/v1/checkout/sessions/cs_1*' => Http::response(['id' => 'cs_1', 'status' => 'open', 'livemode' => true]),
+            'api.stripe.com/v1/checkout/sessions' => Http::sequence(array_map(fn (string $id): array => ['id' => $id, 'object' => 'checkout.session', 'url' => "https://checkout.stripe.com/c/pay/$id", 'status' => 'open', 'livemode' => true], ['cs_1', 'cs_2'])),
         ]);
         $stripe = Integration::query()->create(['name' => 'shop/stripe', 'settings' => (object) ['klarna' => 'yes'], 'secrets' => ['key' => 'rk_live_1', 'webhook' => 'whsec_1'], 'connected_at' => now()]);
         $tour = self::tour(['texts' => ['en' => ['title' => 'Tour']]]);
@@ -402,8 +403,13 @@ class BookingPaymentsTest extends BookingTestCase
         Http::assertSent(function (Request $request) use ($booking): bool {
             $sent = json_encode($request->data()).$request->body();
 
-            return str_ends_with($request->url(), '/checkout/sessions') && str_contains(urldecode($sent), 'sepa_debit') && ! str_contains(urldecode($sent), 'klarna') && str_contains(urldecode($sent), "/booking/reservations/$booking->secret/return") && str_contains(urldecode($sent), 'Booking at Rossi');
+            return str_ends_with($request->url(), '/checkout/sessions') && str_contains(urldecode($sent), 'sepa_debit') && ($request->data()['excluded_payment_method_types'][0] ?? null) === 'klarna' && ($request->data()['wallet_options'] ?? null) === ['link' => ['display' => 'never']] && str_contains(urldecode($sent), "/booking/reservations/$booking->secret/return") && str_contains(urldecode($sent), 'Booking at Rossi');
         });
+
+        // Klarna is a choice of its own.
+        $paid = Payments::tryAgain($booking, 'klarna');
+        $this->assertSame([PaymentStatus::Open, 'stripe', 'klarna'], [$paid?->status, $paid?->provider, $paid?->method]);
+        Http::assertSent(fn (Request $request): bool => ($request->data()['allowed_payment_method_types'] ?? null) === ['klarna'] && ! isset($request->data()['excluded_payment_method_types']));
 
         // A connection of 0.2.0 leaves it to the Dashboard, and that is a no for a booking.
         $stripe->update(['settings' => (object) []]);

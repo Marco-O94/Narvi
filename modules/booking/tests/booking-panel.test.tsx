@@ -8,14 +8,19 @@ import BookingPage from '@/pages/modules/booking/booking';
 import type { BookingProps } from '@/pages/modules/booking/booking';
 import Bookings from '@/pages/modules/booking/bookings';
 import Calendar from '@/pages/modules/booking/calendar';
-import type { CalendarProps, Shown } from '@/pages/modules/booking/calendar';
+import type {
+    CalendarProps,
+    Elsewhere,
+    Shown,
+} from '@/pages/modules/booking/calendar';
+import { Calendars } from '@/pages/modules/booking/calendars';
 import NewBooking from '@/pages/modules/booking/new-booking';
 import Terms from '@/pages/modules/booking/offer-terms';
 import { Weekdays } from '@/pages/modules/booking/parts';
 import { Hours, hoursOf } from '@/pages/modules/booking/schedule-rows';
 import type { Answer, Tried } from '@/pages/modules/booking/trial';
 
-const { sent, posted, submit, visit } = vi.hoisted(() => {
+const { sent, posted, submit, visit, post } = vi.hoisted(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal(
         'ResizeObserver',
@@ -31,6 +36,7 @@ const { sent, posted, submit, visit } = vi.hoisted(() => {
         posted: vi.fn(),
         submit: vi.fn(),
         visit: vi.fn(),
+        post: vi.fn(),
     };
 });
 
@@ -73,7 +79,7 @@ vi.mock('@inertiajs/react', async () => {
                 {children}
             </a>
         ),
-        router: { on: () => () => {}, get: visit },
+        router: { on: () => () => {}, get: visit, post },
         useHttp: () => ({ submit }),
         useForm: (initial: object) => {
             const [data, setData] = useState(initial);
@@ -173,6 +179,7 @@ const dinner = {
     min_people: 1,
     max_people: 4,
     timezone: 'Europe/Rome',
+    bands: [],
     resources: [
         { id: 1, name: 'Table 1' },
         { id: 2, name: 'Table 2' },
@@ -186,6 +193,7 @@ const booking: Shown & BookingProps['booking'] = {
     is_test: false,
     title: 'Double room',
     people: 2,
+    party: null,
     units: 3,
     unit: 'night',
     first_date: '2027-06-24',
@@ -200,6 +208,7 @@ const booking: Shown & BookingProps['booking'] = {
     no_show: false,
     name: 'Anna Rossi',
     hold_until: null,
+    is_unanswered: false,
     revision: 4,
     url: '/admin/booking/bookings/7',
     from: 0,
@@ -229,6 +238,8 @@ const booking: Shown & BookingProps['booking'] = {
     withdrawn_at: null,
     timezone: 'Europe/Rome',
     source: 'site',
+    is_request: false,
+    refusal: null,
     placed_at: '2027-03-01T10:00:00Z',
     made_by: null,
     is_anonymised: false,
@@ -244,6 +255,7 @@ const page = (values: Partial<BookingProps> = {}) => (
         payments={[]}
         refunds={[]}
         mails={[]}
+        clashes={[]}
         history={[]}
         mayRefund
         isLocked={false}
@@ -301,6 +313,107 @@ test('a booking by hand takes a start of the answer', async () => {
             pay_until: null,
         }),
     );
+});
+
+test('children are counted apart from the adults, and sent by their kind', async () => {
+    answers({ starts: [start('19:00')] });
+    await show(
+        <NewBooking
+            offers={[
+                {
+                    ...dinner,
+                    bands: [
+                        { id: 1, name: 'Children 3 to 12', counts: true },
+                        { id: 2, name: 'Under 3', counts: false },
+                    ],
+                },
+            ]}
+            preset={{
+                offer: null,
+                resource: null,
+                date: '2027-06-19',
+                time: null,
+            }}
+            languages={['en']}
+            canAskToPay
+            formKey="key"
+        />,
+    );
+    expect(container.textContent).toContain('Adults');
+    answers({ starts: [start('19:00')] });
+    await type('try-children-2', '1');
+    expect(submit).toHaveBeenLastCalledWith({
+        url: '/admin/booking/offers/3/try?date=2027-06-19&people=2&units=1&children%5B2%5D=1',
+        method: 'get',
+    });
+    await act(async () =>
+        document
+            .getElementById('booking')!
+            .dispatchEvent(
+                new Event('submit', { bubbles: true, cancelable: true }),
+            ),
+    );
+    expect(posted).toHaveBeenCalledWith(
+        '/admin/booking/bookings',
+        expect.objectContaining({ people: 2, children: { 2: 1 } }),
+    );
+});
+
+test('a request is accepted or refused, and nothing else', async () => {
+    const asked: BookingProps['booking'] = {
+        ...booking,
+        status: 'requested',
+        code: null,
+        is_request: true,
+        paid_total: 0,
+        has_money: false,
+        due_now: 10200,
+        first_date: '2099-06-24',
+        hold_until: '2099-03-03T10:00:00Z',
+        party: '2 adults, 1 × Under 3',
+    };
+    await show(page({ booking: asked }));
+    expect(container.textContent).toContain('Waits for your answer');
+    expect(container.textContent).toContain('2 adults, 1 × Under 3');
+    expect(button('Paid at the desk')).toBeUndefined();
+
+    button('Accept')!.focus();
+    await click(button('Accept'));
+    const dialog = () => document.querySelector('[role=dialog]')!;
+    expect(dialog().querySelector('[type=date]')).toBeTruthy();
+    await click(button('Accept', dialog()));
+    expect(sent).toHaveBeenCalledWith(
+        '/admin/booking/bookings/7/accept',
+        expect.objectContaining({
+            revision: 4,
+            pay_until: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+        }),
+    );
+
+    // The button is gone with the answer, and the focus stays on the page.
+    await show(page({ booking: { ...asked, status: 'confirmed' } }));
+    await click(button('Cancel', dialog()));
+    // The dialog gives the focus back after it is gone.
+    await act(async () => new Promise((resolve) => setTimeout(resolve)));
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement!.querySelector('h1')).toBeTruthy();
+
+    // Its time is over, and the schedule did not say so yet.
+    await show(page({ booking: { ...asked, is_unanswered: true } }));
+    expect(button('Accept', container)).toBeUndefined();
+    expect(container.textContent).toContain('Not answered in time');
+});
+
+test('a request is refused only with a reason', async () => {
+    await show(
+        page({
+            booking: { ...booking, status: 'requested', paid_total: 0 },
+        }),
+    );
+    await click(button('Refuse'));
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(isOff(button('Refuse', dialog))).toBe(true);
 });
 
 test('what no visitor could book needs a choice, and is said', async () => {
@@ -425,6 +538,7 @@ const month: CalendarProps = {
         },
     ],
     bookings: [booking],
+    elsewhere: [],
     hours: [],
     hasOffers: true,
 };
@@ -448,6 +562,96 @@ test('the calendar draws a stay over its nights, and not over the day of departu
     expect(after.nextElementSibling!.textContent).toBe('Closed');
     // Nobody books yesterday.
     expect(cells[18].querySelector('a')).toBeNull();
+});
+
+const portal: Elsewhere = {
+    id: 'elsewhere-9',
+    elsewhere: true,
+    name: 'Portal',
+    unit: 'night',
+    first_date: '2027-06-10',
+    last_date: '2027-06-12',
+    starts: '15:00',
+    ends: '10:00',
+    from: 0,
+    until: 0,
+    places: [{ resource: 1, units: 1, from: 0, until: 0 }],
+    url: '/admin/booking/resources/1#calendars',
+};
+
+test('the calendar shows what another site sold, and where both did', async () => {
+    await show(<Calendar {...month} elsewhere={[portal]} />);
+    expect(document.querySelector('h2')!.textContent).toContain(
+        '1 booking and 1 from another calendar',
+    );
+    const bar = document.querySelector(`td a[href="${portal.url}"]`)!;
+    expect(bar.getAttribute('aria-label')).toBe(
+        'Busy in Portal, Thu, Jun 10, 15:00, until free again on Sat, Jun 12',
+    );
+    expect(bar.closest('td')!.getAttribute('colspan')).toBe('2');
+
+    await show(
+        <Calendar
+            {...month}
+            bookings={[{ ...booking, problem: 'clash' }]}
+            elsewhere={[
+                {
+                    ...portal,
+                    first_date: '2027-06-25',
+                    last_date: '2027-06-26',
+                },
+            ]}
+        />,
+    );
+    expect(
+        document.querySelector('[aria-label*="with a problem, Room 1"]')!
+            .textContent,
+    ).toBe('2');
+});
+
+test('the calendars of a resource say what is wrong, and hide the address from who is no administrator', async () => {
+    const read = [
+        {
+            id: 4,
+            name: 'Portal',
+            site: 'portal.example.com',
+            busy: 3,
+            read_at: '2027-03-01T10:00:00Z',
+            error: 'It answered with the error 500.',
+            unread: null,
+        },
+    ];
+    await show(
+        <Calendars
+            url="/r/1"
+            calendars={{
+                mayChange: true,
+                address: 'https://example.com/a.ics',
+                most: 5,
+                read,
+            }}
+        />,
+    );
+    expect(document.querySelector('input')!.value).toBe(
+        'https://example.com/a.ics',
+    );
+    expect(document.body.textContent).toContain('What was read before');
+    await click(
+        document.querySelector<HTMLElement>('[aria-label="Read now: Portal"]'),
+    );
+    expect(post).toHaveBeenCalledWith(
+        '/r/1/calendars/4/read',
+        {},
+        expect.anything(),
+    );
+
+    await show(
+        <Calendars
+            url="/r/1"
+            calendars={{ mayChange: false, address: null, most: 5, read }}
+        />,
+    );
+    expect(document.querySelectorAll('input, button')).toHaveLength(0);
 });
 
 test('the calendar puts who shares a resource under each other', async () => {
@@ -523,6 +727,7 @@ test('a date in the filters is typed step by step', async () => {
             state="next"
             filters={{ status: 'confirmed' }}
             counts={{}}
+            requests={0}
             offers={[]}
             resources={[]}
             mayExport={false}
@@ -653,7 +858,11 @@ test('the prices keep the focus on an arrow that works', async () => {
                 cancellation: [{ hours: 24, percent: 100 }],
                 vat_rate: null,
                 withdrawal: false,
+                by_request: false,
+                answer_hours: 48,
+                bands: [],
             }}
+            languages={['en']}
             prices={[1, 2, 3].map((amount) => ({ ...row, amount }))}
             resources={[]}
             currency="EUR"
@@ -676,6 +885,12 @@ test('the prices keep the focus on an arrow that works', async () => {
     expect(focus()).toBe('Add row');
     await press('Remove step 1');
     expect(focus()).toBe('Add step');
+
+    // Both rows are for the whole booking, so there is no price of an adult.
+    await click(button('Add children'));
+    expect(document.querySelector('#band-0-price')!.textContent).toBe(
+        'Nothing',
+    );
 });
 
 test('the chosen days are said in words', async () => {

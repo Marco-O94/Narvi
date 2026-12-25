@@ -43,7 +43,10 @@ type Words = Record<
     | 'then_arrival'
     | 'test',
     string
->;
+> & {
+    /** That a person answers first: then the button books nothing yet. */
+    answer?: string;
+};
 
 export default function Checkout({
     booking,
@@ -103,6 +106,10 @@ export default function Checkout({
     const [provider, setProvider] = useState(
         old.provider ?? providers[0]?.name ?? '',
     );
+    const paysWith =
+        providers.length === 1
+            ? providers[0]
+            : providers.find(({ name }) => name === provider);
     // As text: each answer of the server brings another object with the same booking.
     const sold = event && JSON.stringify(event);
 
@@ -286,7 +293,9 @@ export default function Checkout({
                                                         providers={providers}
                                                         label={words.payment}
                                                         isTitled
-                                                        chosen={provider}
+                                                        chosen={
+                                                            paysWith?.name ?? ''
+                                                        }
                                                         error={errors.provider}
                                                         onChoose={setProvider}
                                                     />
@@ -341,15 +350,15 @@ export default function Checkout({
                                                 ? words.place
                                                 : words.place_free}
                                         </Button>
-                                        {providers.length > 0 && (
+                                        {words.answer && (
+                                            <p className="mt-3 max-w-prose text-base/7">
+                                                {words.answer}
+                                            </p>
+                                        )}
+                                        {paysWith && (
                                             <p className="mt-2 text-sm/6 text-current/80">
                                                 {fill(words.then, {
-                                                    provider:
-                                                        providers.find(
-                                                            ({ name }) =>
-                                                                name ===
-                                                                provider,
-                                                        )?.label ?? '',
+                                                    provider: paysWith.label,
                                                     minutes,
                                                 })}
                                             </p>
