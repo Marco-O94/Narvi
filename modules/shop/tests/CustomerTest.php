@@ -189,7 +189,8 @@ class CustomerTest extends SellingTestCase
         $this->get('/shop/find-order')->assertInertia(fn (Assert $page) => $page->where('isSent', true)->where('words.sent', 'If there are orders for this address, a mail is on its way.'));
         $mail = Mail::query()->where('kind', 'orders')->sole();
         $this->assertSame(['orders' => [$order->id]], $mail->data);
-        $this->assertSame('anna@example.com', $mail->to);
+        // To the address written on the order, not to the spelling that was typed.
+        $this->assertSame($order->email, $mail->to);
 
         $this->post('/shop/find-order', ['email' => 'no'])->assertRedirect('/shop/find-order')->assertSessionHasErrors(['email' => 'Write a valid email address.']);
 

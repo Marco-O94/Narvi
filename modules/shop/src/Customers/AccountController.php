@@ -77,10 +77,11 @@ class AccountController extends Controller
     {
         $language = self::languageOf($request);
         $email = self::email($request, 'find-order', $language);
-        $orders = Customer::shown(Order::query()->where('email_hash', Order::emailHash($email)))->limit(self::MAILED)->pluck('id')->all();
+        $orders = Customer::shown(Order::query()->where('email_hash', Order::emailHash($email)))->limit(self::MAILED)->get();
 
-        if ($orders !== []) {
-            Mail::add('orders', (string) Str::uuid(), $email, $language, data: ['orders' => $orders]);
+        // Each to the address written on the order, not to the typed one: two spellings can have the same hash.
+        foreach ($orders->groupBy(fn (Order $order): string => (string) $order->email) as $to => $own) {
+            Mail::add('orders', (string) Str::uuid(), (string) $to, $language, data: ['orders' => $own->modelKeys()]);
         }
 
         return $this->sent($language, 'find-order');

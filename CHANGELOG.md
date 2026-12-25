@@ -20,6 +20,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- In the shop, the mail with somebody's orders goes to the address written on each order, not to the spelling typed in the form.
 - A connection to Stripe made before this release works as it did, also with Klarna when it is on in the Dashboard of Stripe. The next time you save its settings you choose whether to offer Klarna.
 - In the shop, the mail that confirms an order and the page of an order in the panel say Stripe and no longer Stripe, by card, because a visitor can also pay there in another way.
 - In the shop, of two people who save who sells for the first time at the same moment, the second is told, and nothing is lost.
