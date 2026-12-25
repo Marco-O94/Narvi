@@ -311,9 +311,9 @@ class ReservationController extends Controller
         $bookings = Booking::query()->where('email_hash', Booking::emailHash($email))
             ->where(fn ($query) => $query->whereNotNull('confirmed_at')->orWhere('status', BookingStatus::Pending)->orWhere('paid_total', '>', 0))->latest('id')->limit(self::MAILED)->get();
 
-        if ($bookings->isNotEmpty()) {
-            // To the address that was written when booking, not to the typed one: two spellings can have the same hash.
-            Mail::add('bookings', (string) Str::uuid(), (string) $bookings[0]->email, $language, data: ['bookings' => $bookings->modelKeys()]);
+        // Each to the address that was written when booking, not to the typed one: two spellings can have the same hash.
+        foreach ($bookings->groupBy(fn (Booking $booking): string => (string) $booking->email) as $to => $own) {
+            Mail::add('bookings', (string) Str::uuid(), (string) $to, $language, data: ['bookings' => $own->modelKeys()]);
         }
 
         $request->session()->flash(self::ASKED, true);

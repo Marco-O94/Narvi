@@ -401,6 +401,22 @@ class BookingSiteTest extends SiteTestCase
         $this->from('/booking/find')->post('/booking/find', ['email' => 'anna@example.com'])->assertSessionHasErrors('form');
     }
 
+    public function test_an_address_reaches_only_the_one_written_on_its_booking(): void
+    {
+        $this->book(self::checkout($dinner = self::dinner(), '2027-03-02 20:00'));
+        $first = Booking::query()->sole();
+        $other = self::take($dinner, '2027-03-03 20:00');
+        $other->update(['email' => $spelling = strtoupper((string) $first->email), 'email_hash' => $first->email_hash]);
+        $this->sent();
+
+        $this->post('/booking/find', ['email' => $first->email])->assertSessionHasNoErrors();
+        $texts = collect($this->sent())->mapWithKeys(fn ($mail) => [$mail->getTo()[0]->getAddress() => (string) $mail->getTextBody()]);
+        $this->assertEqualsCanonicalizing([$first->email, $spelling], $texts->keys()->all());
+        $this->assertStringContainsString($first->path(), $texts[$first->email]);
+        $this->assertStringNotContainsString($other->path(), $texts[$first->email]);
+        $this->assertStringNotContainsString($first->path(), $texts[$spelling]);
+    }
+
     public function test_both_hours_that_come_twice_can_be_booked_and_the_one_that_is_skipped_cannot(): void
     {
         $bar = self::offer('bar', ['unit_minutes' => 60, 'max_people' => 4, 'horizon_days' => 400], [['name' => 'Bar']], [['amount' => 0, 'per' => 'booking']]);
