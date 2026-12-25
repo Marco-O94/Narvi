@@ -601,6 +601,9 @@ class CalendarsTest extends PanelTestCase
     {
         $free = BookingResource::query()->create(['name' => 'Spare']);
         $this->calendar($free, '20270624 20270626');
+        $this->signIn(false);
+        $this->delete(self::URL."/resources/$free->id")->assertForbidden();
+        $this->assertSame(1, Calendar::query()->count());
         $this->signIn();
         $this->delete(self::URL."/resources/$free->id")->assertSessionHasNoErrors();
         $this->assertSame([0, 0], [Calendar::query()->count(), Occupancy::query()->count()]);

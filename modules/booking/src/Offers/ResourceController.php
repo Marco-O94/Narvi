@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -93,6 +94,11 @@ class ResourceController extends Controller
 
             if ($resource->offers()->whereNotNull('published_at')->exists()) {
                 throw ValidationException::withMessages(['resource' => __('It serves an offer that is published. Take it out there first.')]);
+            }
+
+            // Only an administrator takes a calendar away, also together with its resource.
+            if ($resource->calendars()->exists()) {
+                Gate::authorize('administer');
             }
 
             DB::table('booking_offer_resource')->where('resource_id', $resource->id)->delete();
