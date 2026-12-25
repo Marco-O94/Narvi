@@ -947,7 +947,7 @@ With `atOnce` a payment is refused by a provider that can be slow and cannot lea
 
 ### Klarna
 
-Klarna is **a choice of its own beside the card**, and no provider: `Klarna::NAME` in the form of a visitor is a payment of Stripe with the `method` `klarna`, with the keys, the messages and the refunds of Stripe. Its page of Stripe takes Klarna alone, and that of the card everything but Klarna, without [Link](https://docs.stripe.com/payments/link/klarna) too, because Klarna can be chosen inside of it. When Stripe leaves no Klarna on the first one, that payment fails before anybody is sent there. Whom Klarna refuses goes back to what they are buying, and chooses the card there. The setting `klarna` of the integration `shop/stripe` says whether it is offered: `yes`, `no`, or none in a connection of 0.2.0, where the Dashboard of Stripe decides until somebody saves the settings.
+Klarna is **a choice of its own beside the card**, and no provider: `Klarna::NAME` in the form of a visitor is a payment of Stripe with the `method` `klarna`, with the keys, the messages and the refunds of Stripe. Its page of Stripe takes Klarna alone, and that of the card everything but Klarna. Klarna can also be chosen inside of [Link](https://docs.stripe.com/payments/link/klarna), but only by buyers in the United States, where it takes only US dollars. So the page of the card hides Link from who pays in US dollars and may not use Klarna, and from nobody else. When Stripe leaves no Klarna on the first one, that payment fails before anybody is sent there. Whom Klarna refuses goes back to what they are buying, and chooses the card there. The setting `klarna` of the integration `shop/stripe` says whether it is offered: `yes`, `no`, or none in a connection of 0.2.0, where the Dashboard of Stripe decides until somebody saves the settings.
 
 `Klarna::offers($stripe, $fits, $currency, $country)` gives the answer for `Asked::$klarna`. **The module says whether what it sells fits**, and never the browser. The rest is checked there:
 
@@ -973,7 +973,7 @@ When a payment is paid, Stripe is asked with what, and `method` of the payment i
 
 ### Mails that wait
 
-`Narvi\Core\Mails\WaitingMail` is a mail that is written in the transaction that makes it necessary, and that the schedule sends: nobody waits for a mail server, and nothing fails because of one. Copy `Narvi\Shop\Mails\Mail`: a table of its own with the columns of `shop_mails`, `letter()` with what to send, and `counters()` with the table that keeps when it last ran. Call `sendAll()` each minute. After five more tries within about 13 hours a mail has failed, and `sendAgain()` starts again. `isRunning()` says whether the schedule ran in the last hour.
+`Narvi\Core\Mails\WaitingMail` is a mail that is written in the transaction that makes it necessary, and that the schedule sends: nobody waits for a mail server, and nothing fails because of one. Copy `Narvi\Shop\Mails\Mail`: a table of its own with the columns of `shop_mails`, `letter()` with what to send, and `counters()` with the table that keeps when it last ran. Call `sendAll()` each minute. After five more tries within about 13 hours a mail has failed, and `sendAgain()` starts again. `isRunning()` says whether the schedule ran in the last hour. **A mail is written when it goes**, not when it is queued: `isCurrent()` says whether that is still true, such as that something waits for a payment. One that is not is deleted and never sent, and what came since has a mail of its own.
 
 ### Pages about one buyer
 
@@ -1187,7 +1187,7 @@ The buyer says who they are and what they give back, and confirms on a second pa
 | To the buyer                                                         | To the shop, at the address for orders under **Selling** or else that of the seller |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | The payment is on its way, for a means of payment that takes days    | An order to send                                                                    |
-| It failed, and the order can be paid again for a day                 | An order with a problem                                                             |
+| It failed, and until when the order can be paid again, if it can     | An order with a problem                                                             |
 | **The confirmation of the contract**, once it is paid                | A withdrawal                                                                        |
 | It was sent, or handed over. It was cancelled. A refund              |                                                                                     |
 | The receipt of a withdrawal, the link to sign in, their orders again |                                                                                     |

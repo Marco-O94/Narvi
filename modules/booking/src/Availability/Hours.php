@@ -248,10 +248,9 @@ final readonly class Hours
 
     /**
      * @param  list<array{int, int}>  $periods
-     * @param  bool  $alsoTouching  also one that begins when the last one ends
      * @return list<array{int, int}>
      */
-    public static function joined(array $periods, bool $alsoTouching = true): array
+    public static function joined(array $periods): array
     {
         sort($periods);
         $joined = [];
@@ -259,7 +258,7 @@ final readonly class Hours
         foreach ($periods as [$from, $until]) {
             $last = array_key_last($joined);
 
-            if ($last !== null && ($from < $joined[$last][1] || ($alsoTouching && $from === $joined[$last][1]))) {
+            if ($last !== null && $from <= $joined[$last][1]) {
                 $joined[$last][1] = max($joined[$last][1], $until);
             } elseif ($from < $until) {
                 $joined[] = [$from, $until];

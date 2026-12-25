@@ -53,11 +53,11 @@ class Sale extends Model
     }
 
     /**
-     * With a page on which one can pay 100.00 EUR.
+     * With a page on which one can pay 100.00.
      */
-    public static function paying(string $provider = 'pretend', bool $keeps = true): SalePayment
+    public static function paying(string $provider = 'pretend', bool $keeps = true, string $currency = 'EUR'): SalePayment
     {
-        return Payments::start(Payments::add(self::query()->create(['keeps' => $keeps])->payments(), $provider, false, 10000, 'EUR'));
+        return Payments::start(Payments::add(self::query()->create(['keeps' => $keeps])->payments(), $provider, false, 10000, $currency));
     }
 }
 

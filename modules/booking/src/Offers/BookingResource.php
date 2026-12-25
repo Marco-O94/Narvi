@@ -94,16 +94,20 @@ class BookingResource extends Model
     }
 
     /**
-     * From when to when a stay takes it, with the buffers: the longest of its offers by the night. Null when it has none.
+     * From when to when a stay takes it, with the buffers or without: the longest of its offers by the night. Null when it has none.
      *
      * @param  string  $first  the local date of arrival
      * @param  string  $last  that of departure
      * @return array{CarbonImmutable, CarbonImmutable}|null
      */
-    public function stay(string $first, string $last): ?array
+    public function stay(string $first, string $last, bool $withBuffers = true): ?array
     {
         $nights = (int) CarbonImmutable::parse($first, 'UTC')->diffInDays(CarbonImmutable::parse($last, 'UTC'));
-        $taken = $this->offers->filter(fn (Offer $offer): bool => $offer->isByNight())->map(fn (Offer $offer): array => Start::of($offer, $first, $nights, $this->zone())->taken($offer))->all();
+        $taken = $this->offers->filter(fn (Offer $offer): bool => $offer->isByNight())->map(function (Offer $offer) use ($first, $nights, $withBuffers): array {
+            $start = Start::of($offer, $first, $nights, $this->zone());
+
+            return $withBuffers ? $start->taken($offer) : [$start->startsAt, $start->endsAt];
+        })->all();
 
         return $taken === [] ? null : [min(array_column($taken, 0)), max(array_column($taken, 1))];
     }

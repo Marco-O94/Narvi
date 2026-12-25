@@ -60,7 +60,7 @@ final class Stripe extends HostedProvider implements ChecksSecrets
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'required' => ['klarna'], 'properties' => [
-            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => 'With “yes” Klarna is a choice beside the card. First see in your Dashboard, under Payment methods, if you may. Hotels, tours, events, medical services and down payments need an approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), and you may not add that to the price. Refunds: 180 days. No bank account on the invoices. Never buy from yourself with it, even to test. Both answers hide Link.'],
+            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => '“Yes” puts Klarna beside the card. First see under Payment methods in your Dashboard if you may. Hotels, tours, events, medical services and down payments need approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), which you may not add to the price. Refunds: 180 days. No bank account on invoices. Never buy from yourself with it, even to test. In US dollars, who may not use it sees no Link.'],
         ]];
     }
 
@@ -129,7 +129,7 @@ final class Stripe extends HostedProvider implements ChecksSecrets
             throw new ProviderRefused('Klarna cannot pay this.');
         }
 
-        // Klarna is a choice of its own beside this page. Link goes too, because Klarna can also be paid inside of it: https://docs.stripe.com/payments/link/klarna. Without an answer the Dashboard decides, as it did before there was a setting.
+        // Klarna is a choice of its own beside this page. Without an answer the Dashboard decides, as it did before there was a setting.
         $without = [...$asked->klarna === null ? [] : [Klarna::NAME], ...$asked->atOnce ? self::SLOW : []];
         $answer = $this->call($connection, 'post', 'checkout/sessions', [
             'mode' => 'payment',
@@ -145,8 +145,10 @@ final class Stripe extends HostedProvider implements ChecksSecrets
             'locale' => array_find([$language, explode('-', $language)[0]], fn (string $one): bool => in_array($one, self::LANGUAGES, true)) ?? 'auto',
             // Otherwise Stripe may ask for another currency.
             'adaptive_pricing' => ['enabled' => 'false'],
+            // Link offers Klarna too, but only to buyers in the United States (https://docs.stripe.com/payments/link/klarna), and there Klarna takes only US dollars
+            // (https://docs.stripe.com/payments/klarna, "Cross-border payments"). So it stays for every other currency, and for who may use Klarna anyway.
+            ...$asked->klarna !== false || $payment->currency !== 'USD' ? [] : ['wallet_options' => ['link' => ['display' => 'never']]],
             // What is left is what the owner turned on at Stripe.
-            ...$asked->klarna === null || $isKlarna ? [] : ['wallet_options' => ['link' => ['display' => 'never']]],
             ...match (true) {
                 $isKlarna => ['allowed_payment_method_types' => [Klarna::NAME]],
                 $without === [] => [],

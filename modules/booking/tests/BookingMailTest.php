@@ -7,8 +7,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Mails\Mail;
+use Narvi\Booking\Payments\Payments;
 use Narvi\Booking\Payments\Refunds;
 use Narvi\Booking\Reservations\Booking;
+use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Reservations\Holds;
 use Narvi\Booking\Reservations\Reservations;
@@ -134,6 +136,23 @@ class BookingMailTest extends SiteTestCase
         return ['English' => ['en', 'See or cancel the booking'], 'Italian' => ['it', 'Vedi o annulla la prenotazione'], 'one without words' => ['fr', 'See or cancel the booking']];
     }
 
+    /**
+     * A booking about which this mail is true.
+     *
+     * @return array<string, mixed>
+     */
+    private static function stateFor(string $kind, ?string $problem): array
+    {
+        $status = match ($kind) {
+            'requested', 'own_request' => BookingStatus::Requested,
+            'pay', 'payment_failed' => BookingStatus::Pending,
+            'unpaid' => BookingStatus::Expired,
+            default => BookingStatus::Confirmed,
+        };
+
+        return ['status' => $status, 'hold_until' => $status === BookingStatus::Confirmed ? null : now()->addDay(), 'paid_total' => $kind === 'unpaid' ? 0 : 6600, 'problem' => $kind === 'own_withdrawal' ? 'withdrawal' : $problem];
+    }
+
     #[DataProvider('languages')]
     public function test_every_mail_is_written_in_the_language_of_the_booking(string $language, string $see): void
     {
@@ -142,13 +161,18 @@ class BookingMailTest extends SiteTestCase
         Mail::query()->delete();
         $data = ['refunded' => ['amount' => 1000, 'currency' => 'EUR'], 'moved' => ['from' => '2027-06-20T13:00:00Z'], 'bookings' => ['bookings' => [$booking->id]]];
 
+        $messages = [];
+        $booking->payments()->delete();
+
         foreach (Mail::KINDS as $kind) {
             foreach ($kind === 'own_problem' ? array_diff(Booking::PROBLEMS, ['withdrawal']) : [null] as $problem) {
+                $booking->update(self::stateFor($kind, $problem));
+                $booking->occupancies()->update(['expires_at' => $booking->hold_until]);
                 Mail::add($kind, "$kind$problem", 'anna@example.com', $language, $booking, $problem === null ? $data[$kind] ?? null : ['problem' => $problem]);
+                array_push($messages, ...$this->sent());
             }
         }
 
-        $messages = $this->sent();
         $this->assertCount(count(Mail::KINDS) - 2 + count(Booking::PROBLEMS), $messages);
         $all = '';
 
@@ -161,6 +185,80 @@ class BookingMailTest extends SiteTestCase
         $this->assertStringNotContainsString('booking::', $all);
         $this->assertSame([], preg_match_all('/(?<=\s):[a-z]+.{0,30}/u', $all, $found) > 0 ? $found[0] : []);
         $this->assertStringContainsString($see, $all);
+    }
+
+    public function test_a_mail_that_was_late_asks_for_nothing_that_is_done_and_names_the_present_deadline(): void
+    {
+        $rooms = self::rooms();
+        $ask = fn (string $day): Booking => self::take($rooms, $day, 2, 2, ['isByHand' => true, 'provider' => null, 'payUntil' => now()->addDays(3)]);
+
+        // Paid before the mail went.
+        $paid = $ask('2027-06-24');
+        Payments::tryAgain($paid, 'pretend');
+        self::pay($paid);
+        $this->assertSame(['pay', 'confirmation', 'own_booking'], self::kinds());
+        $this->assertSame(["Booking {$paid->refresh()->code()} is confirmed", "Booking {$paid->code()}: a new booking"], array_map(fn (Email $mail): ?string => $mail->getSubject(), $this->sent()));
+        $this->assertSame(['confirmation', 'own_booking'], self::kinds());
+
+        // Another moment was promised since, and then it was over.
+        $late = $ask('2027-07-24');
+        DB::transaction(fn () => Reservations::keep(Booking::locked($late->id), now()->addDays(5)));
+        $this->assertStringContainsString('until Saturday, March 6, 2027, 11:00', (string) $this->sent()[0]->getTextBody());
+        $over = $ask('2027-08-24');
+        $this->travel(4)->days();
+        $this->assertSame([], $this->sent());
+        $this->assertFalse(Mail::query()->where('booking_id', $over->id)->exists());
+
+        // Cancelled before anybody read that it is booked.
+        Mail::query()->delete();
+        $cancelled = self::pay(self::take($rooms, '2027-09-24', 2, 2));
+        Reservations::move($cancelled, '2027-09-26');
+        Cancelling::cancel($cancelled->refresh(), isByVisitor: false);
+        $this->assertSame(["Booking {$cancelled->refresh()->code()} was cancelled"], array_map(fn (Email $mail): ?string => $mail->getSubject(), $this->sent()));
+
+        // A problem that a person settled is none.
+        DB::transaction(fn () => Booking::locked($paid->id)->flag('dispute'));
+        $paid->refresh()->update(['problem' => null]);
+        $this->assertSame([], $this->sent());
+    }
+
+    public function test_a_payment_that_did_not_arrive_is_told_also_when_it_is_too_late_to_pay(): void
+    {
+        $booking = self::pay(self::take(self::rooms(), '2027-06-24', 2, 2), SeenStatus::Processing);
+        self::pay($booking, SeenStatus::Failed);
+        $this->assertSame(['payment_failed'], self::kinds());
+        $mail = Mail::query()->sole();
+        $this->assertStringContainsString('Pay now', (string) $this->sent()[0]->getTextBody());
+
+        $this->travel(46)->minutes();
+        $mail->refresh()->sendAgain();
+        $text = (string) $this->sent()[0]->getTextBody();
+        $this->assertStringContainsString('It cannot be paid any more', $text);
+        $this->assertStringNotContainsString('Pay now', $text);
+        Holds::run();
+        $mail->refresh()->sendAgain();
+        $this->assertCount(1, $this->sent());
+
+        // Money that came all the same: nothing of it is true any more, and what went keeps its row.
+        $booking->refresh()->update(['paid_total' => 6600]);
+        $mail->refresh()->sendAgain();
+        $this->assertSame([[], 'sent'], [$this->sent(), $mail->refresh()->status]);
+    }
+
+    public function test_a_payment_that_did_not_arrive_is_told_while_the_place_is_still_held_and_nobody_can_pay(): void
+    {
+        $booking = self::take(self::rooms(), '2027-06-24', 2, 2);
+
+        foreach (range(1, 4) as $try) {
+            $this->travel(1)->minutes();
+            Payments::tryAgain($booking, 'pretend');
+        }
+
+        self::pay($booking, SeenStatus::Processing);
+        $this->assertTrue(self::pay($booking, SeenStatus::Failed)->isHeld());
+        [$mail] = $this->sent();
+        $this->assertStringContainsString('It cannot be paid any more', (string) $mail->getTextBody());
+        $this->assertStringNotContainsString('Pay now', (string) $mail->getTextBody());
     }
 
     public function test_both_languages_have_the_same_words(): void
@@ -185,5 +283,9 @@ class BookingMailTest extends SiteTestCase
         $this->get("/admin/booking/bookings/$booking->id")->assertInertia(fn ($page) => $page->has('mails', 2)->where('mails.0.kind', 'confirmation')->where('mails.0.status', 'sent'));
         $this->post("/admin/booking/bookings/$booking->id/mails/$mail->id/again")->assertSessionHasNoErrors();
         $this->assertCount(1, $this->sent());
+
+        Cancelling::cancel($booking->refresh(), isByVisitor: false);
+        $this->post("/admin/booking/bookings/$booking->id/mails/$mail->id/again")->assertSessionHasErrors('mail');
+        $this->assertSame('sent', $mail->refresh()->status);
     }
 }

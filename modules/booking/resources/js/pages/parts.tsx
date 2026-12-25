@@ -116,6 +116,21 @@ export const count = (number: number, one: string, many = `${one}s`) =>
 export const nameOf = ({ code, is_test }: BookingRow) =>
     is_test ? 'Test booking' : (code ?? 'Not confirmed');
 
+type Times = Pick<BookingRow, 'first_date' | 'last_date' | 'starts' | 'ends'>;
+
+/** From one time to another, in the time of the place. */
+export const spanOf = ({ first_date, last_date, starts, ends }: Times) =>
+    first_date === last_date
+        ? `${dateText(first_date)}, ${starts} to ${ends}`
+        : `${dayText(first_date)}, ${starts} to ${dateText(last_date)}, ${ends}`;
+
+/** What another calendar has at the time of a booking. */
+export type Clash = Times & {
+    place: number;
+    calendar: string;
+    resource: string;
+};
+
 /** When it is, in the time of the place. */
 export const whenOf = (booking: BookingRow) =>
     booking.unit === 'night'

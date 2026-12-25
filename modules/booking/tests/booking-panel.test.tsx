@@ -16,7 +16,8 @@ import type {
 import { Calendars } from '@/pages/modules/booking/calendars';
 import NewBooking from '@/pages/modules/booking/new-booking';
 import Terms from '@/pages/modules/booking/offer-terms';
-import { Weekdays } from '@/pages/modules/booking/parts';
+import { spanOf, Weekdays } from '@/pages/modules/booking/parts';
+import Resource from '@/pages/modules/booking/resource';
 import { Hours, hoursOf } from '@/pages/modules/booking/schedule-rows';
 import type { Answer, Tried } from '@/pages/modules/booking/trial';
 
@@ -652,6 +653,84 @@ test('the calendars of a resource say what is wrong, and hide the address from w
         />,
     );
     expect(document.querySelectorAll('input, button')).toHaveLength(0);
+});
+
+test('what another calendar has is written with the dates of the screen', () => {
+    const night = {
+        first_date: '2027-01-19',
+        last_date: '2027-01-21',
+        starts: '15:00',
+        ends: '10:00',
+    };
+    expect(spanOf(night)).toBe('Tue, Jan 19, 15:00 to Jan 21, 2027, 10:00');
+    expect(spanOf({ ...night, last_date: '2027-01-19', ends: '16:30' })).toBe(
+        'Jan 19, 2027, 15:00 to 16:30',
+    );
+});
+
+test('who is no administrator is not offered to delete a resource with calendars', async () => {
+    const read = [
+        {
+            id: 4,
+            name: 'Portal',
+            site: 'portal.example.com',
+            busy: 3,
+            read_at: '2027-03-01T10:00:00Z',
+            error: null,
+            unread: null,
+        },
+    ];
+    const item = async (mayChange: boolean, calendars: typeof read) => {
+        await show(
+            <Resource
+                key={`${mayChange} ${calendars.length}`}
+                resource={{
+                    id: 1,
+                    name: 'Room 1',
+                    capacity: 1,
+                    shares: 'any',
+                    min_people: 1,
+                    max_people: null,
+                    timezone: null,
+                    is_active: true,
+                    revision: 1,
+                    texts: {},
+                    schedule: [],
+                    offers: [],
+                }}
+                over={[]}
+                clashes={[]}
+                calendars={{
+                    mayChange,
+                    address: null,
+                    most: 5,
+                    read: calendars,
+                }}
+                timezone="Europe/Rome"
+                languages={['en']}
+            />,
+        );
+        await act(async () =>
+            document
+                .querySelector('[aria-label="More actions for Room 1"]')!
+                .dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Enter',
+                        bubbles: true,
+                    }),
+                ),
+        );
+        const found = document.querySelector('[role="menuitem"]')!;
+
+        return [found.textContent, found.getAttribute('aria-disabled')];
+    };
+
+    expect(await item(false, read)).toEqual([
+        'Delete: it has calendars, so ask an administrator',
+        'true',
+    ]);
+    expect(await item(false, [])).toEqual(['Delete resource', null]);
+    expect(await item(true, read)).toEqual(['Delete resource', null]);
 });
 
 test('the calendar puts who shares a resource under each other', async () => {

@@ -217,7 +217,7 @@ class BookingsController extends Controller
             'mails' => Mail::query()->where('booking_id', $booking->id)->orderBy('id')->get()->map(fn (Mail $mail): array => [...$mail->only(['id', 'kind', 'status', 'error']), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String()]),
             'history' => $booking->history->map(fn (Entry $entry): array => [...$entry->only(['id', 'what', 'data']), 'at' => $entry->at->toIso8601String(), 'user' => $names[$entry->user_id] ?? null]),
             // Busy in the calendar of another place at the same time.
-            'clashes' => Clashes::of($booking, 100)->map(fn (array $clash): array => ['id' => $clash['place'], 'calendar' => $clash['calendar'], 'resource' => $clash['resource'], 'from' => Clock::moment($clash['from'], $booking->timezone), 'until' => Clock::moment($clash['until'], $booking->timezone)]),
+            'clashes' => Clashes::of($booking, 100),
             'mayRefund' => $request->user()?->can('administer') === true,
             'isLocked' => now()->getTimestamp() - (int) $request->session()->get('auth.password_confirmed_at', 0) >= (int) config('auth.password_timeout', 10800),
         ]);
@@ -351,6 +351,11 @@ class BookingsController extends Controller
     {
         // Not one that waits, which goes already.
         $found = Mail::query()->where('booking_id', $booking->id)->where('status', '!=', 'waiting')->find($mail) ?? throw ValidationException::withMessages(['mail' => __('This mail is waiting to go already, or is gone.')]);
+
+        if (! $found->isCurrent()) {
+            throw ValidationException::withMessages(['mail' => __('What this mail says is not true any more, so it does not go again.')]);
+        }
+
         $found->sendAgain();
 
         return $this->done($booking, __('The mail goes within a minute or two.'));

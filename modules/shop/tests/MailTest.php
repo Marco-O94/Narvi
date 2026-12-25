@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail as Mailer;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Payments\PaymentStatus;
 use Narvi\Payments\SeenStatus;
 use Narvi\Payments\Tests\PretendProvider;
+use Narvi\Shop\Blocks;
 use Narvi\Shop\Customers\SignInLink;
 use Narvi\Shop\Customers\Withdrawal;
 use Narvi\Shop\Mails\Mail;
@@ -111,13 +113,19 @@ class MailTest extends SellingTestCase
             'orders' => ['orders' => [$order->id]], 'sign_in' => ['path' => '/shop/account/enter/abc'],
         ];
 
+        $messages = [];
+
         foreach (Mail::KINDS as $kind) {
             foreach ($kind === 'shop_problem' ? Order::PROBLEMS : [null] as $problem) {
+                // An order about which this mail is true.
+                $isWaiting = in_array($kind, ['processing', 'payment_failed'], true);
+                $order->update(['status' => $isWaiting ? OrderStatus::Pending : OrderStatus::Paid, 'pay_until' => $isWaiting ? now()->addDay() : null, 'problem' => $problem]);
+                $order->payments()->update(['status' => $kind === 'processing' ? PaymentStatus::Processing : ($isWaiting ? PaymentStatus::Failed : PaymentStatus::Paid)]);
                 Mail::add($kind, "$kind$problem", 'anna@example.com', $language, $order, $problem === null ? $data[$kind] ?? null : ['problem' => $problem]);
+                array_push($messages, ...$this->sent());
             }
         }
 
-        $messages = $this->sent();
         $this->assertSame([], Mail::query()->where('status', '!=', 'sent')->pluck('kind', 'error')->all());
         $this->assertCount(count(Mail::KINDS) - 1 + count(Order::PROBLEMS), $messages);
         $all = '';
@@ -152,6 +160,87 @@ class MailTest extends SellingTestCase
 
         $order->flag('dispute');
         $this->assertSame(['shop@example.com'], array_map(fn (Email $mail): string => $mail->getTo()[0]->getAddress(), $this->sent()));
+    }
+
+    public function test_a_mail_that_was_late_asks_nobody_to_pay_again_what_is_paid(): void
+    {
+        $order = $this->paid();
+        Mail::query()->delete();
+        $order->update(['status' => OrderStatus::Pending, 'pay_until' => now()->addDay()]);
+        $order->payments()->update(['status' => PaymentStatus::Processing]);
+        $order->tell('processing');
+        $order->payments()->update(['status' => PaymentStatus::Failed]);
+        $order->tell('payment_failed', ['payment' => 'x']);
+        $this->travel(5)->hours();
+        // The first one is not true any more, and the second says until when, not for how long.
+        [$mail] = $all = $this->sent();
+        $this->assertCount(1, $all);
+        $this->assertStringContainsString('You can pay again until '.Blocks::day($order->pay_until ?? now(), 'en'), (string) $mail->getTextBody());
+
+        $failed = Mail::query()->sole();
+        $order->tell('payment_failed', ['payment' => 'y']);
+        $order->move(OrderStatus::Paid);
+        $this->assertSame(['confirmation', 'shop_order'], array_values(array_diff(Mail::query()->orderBy('id')->pluck('kind')->all(), ['payment_failed'])));
+        $this->assertCount(2, $this->sent());
+        $this->assertSame([$failed->id], Mail::query()->where('kind', 'payment_failed')->pluck('id')->all());
+        $this->signIn();
+        $this->post("/admin/shop/orders/$order->id/mails/$failed->id/again")->assertSessionHasErrors('mail');
+    }
+
+    public function test_a_payment_that_did_not_arrive_is_told_also_when_the_order_cannot_be_paid_any_more(): void
+    {
+        self::publicCoat(['variants' => [['sku' => 'COAT-M', 'options' => ['M'], 'stock' => 9]]]);
+        $this->add('COAT-M', 2);
+        $order = $this->order();
+        $see = function (SeenStatus $status) use ($order): void {
+            PretendProvider::$status = $status;
+            Payments::settle($order->payments()->firstOrFail());
+        };
+        $isLate = function (): void {
+            [$mail] = $all = $this->sent();
+            $this->assertCount(1, $all);
+            $this->assertStringContainsString('This order cannot be paid any more', (string) $mail->getTextBody());
+            $this->assertStringNotContainsString('pay again', (string) $mail->getTextBody());
+        };
+        $see(SeenStatus::Processing);
+        $this->sent();
+        $see(SeenStatus::Failed);
+
+        // The schedule stood still for two days, and then the order ended before the mail went.
+        $this->travel(2)->days();
+        Payments::checkAll();
+        $this->assertSame(OrderStatus::Expired, $order->refresh()->status);
+        $isLate();
+        $this->signIn();
+        $mail = Mail::query()->where('kind', 'payment_failed')->sole();
+        $this->post("/admin/shop/orders/$order->id/mails/$mail->id/again")->assertSessionHasNoErrors();
+        $isLate();
+
+        // Money that may still come is not said to be lost.
+        $order->payments()->update(['check_at' => now()->addHour()]);
+        $this->post("/admin/shop/orders/$order->id/mails/$mail->id/again")->assertSessionHasErrors('mail');
+    }
+
+    public function test_the_buyer_hears_that_the_last_try_to_pay_failed(): void
+    {
+        self::publicCoat(['variants' => [['sku' => 'COAT-M', 'options' => ['M'], 'stock' => 9]]]);
+        $this->add('COAT-M', 2);
+        $order = $this->order();
+
+        foreach (range(1, 4) as $try) {
+            $this->travel(1)->minutes();
+            $this->assertNotNull(Payments::tryAgain($order, 'pretend'));
+        }
+
+        foreach ([SeenStatus::Processing, SeenStatus::Failed] as $status) {
+            PretendProvider::$status = $status;
+            Payments::settle($order->payments()->firstOrFail());
+        }
+
+        $this->assertSame(OrderStatus::Pending, $order->refresh()->status);
+        [$mail] = $all = $this->sent();
+        $this->assertCount(1, $all);
+        $this->assertStringContainsString('This order cannot be paid any more', (string) $mail->getTextBody());
     }
 
     public function test_a_refund_names_the_articles_that_it_is_for(): void

@@ -403,7 +403,7 @@ class BookingPaymentsTest extends BookingTestCase
         Http::assertSent(function (Request $request) use ($booking): bool {
             $sent = json_encode($request->data()).$request->body();
 
-            return str_ends_with($request->url(), '/checkout/sessions') && str_contains(urldecode($sent), 'sepa_debit') && ($request->data()['excluded_payment_method_types'][0] ?? null) === 'klarna' && ($request->data()['wallet_options'] ?? null) === ['link' => ['display' => 'never']] && str_contains(urldecode($sent), "/booking/reservations/$booking->secret/return") && str_contains(urldecode($sent), 'Booking at Rossi');
+            return str_ends_with($request->url(), '/checkout/sessions') && str_contains(urldecode($sent), 'sepa_debit') && ($request->data()['excluded_payment_method_types'][0] ?? null) === 'klarna' && ! isset($request->data()['wallet_options']) && str_contains(urldecode($sent), "/booking/reservations/$booking->secret/return") && str_contains(urldecode($sent), 'Booking at Rossi');
         });
 
         // Klarna is a choice of its own.

@@ -7,7 +7,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
-- With the module Shop or Bookings, visitors can choose Klarna beside the card, and pay on a page of Stripe that takes only Klarna. Choose it in the settings of Stripe under Integrations, after you read there what Klarna asks of a business. It is off for a new connection, and left out for a company, for what is sent later and for a deposit. For stays, tours and down payments Klarna wants an approval first. Once you saved a choice, Link is no longer on the page of the card, because Klarna can be chosen in it too.
+- With the module Shop or Bookings, visitors can choose Klarna beside the card, and pay on a page of Stripe that takes only Klarna. Choose it in the settings of Stripe under Integrations, after you read there what Klarna asks of a business. It is off for a new connection, and left out for a company, for what is sent later and for a deposit. For stays, tours and down payments Klarna wants an approval first. Once you saved a choice, a buyer who pays in US dollars and may not use Klarna does not see Link either, because Klarna can be chosen in it too.
 - With either module, the test of Stripe under Integrations says whether Klarna is on in the Dashboard of Stripe.
 - A module Bookings, off at first: rooms by the night, tables, tours with places and appointments, with prices, opening hours, closing days, deposits and the time zone of the place. No place is given twice, also while somebody is paying.
 - With that module, a calendar by month, week and day, bookings made by telephone or at the desk, moving and cancelling them, and what was paid at the desk. An administrator gives money back, and downloads a file for the books.
@@ -24,6 +24,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- In the shop, a mail that waited long no longer says what is not true any more, such as to pay again an order that is paid. It is left out, and one about a failed payment names the moment until which the buyer can pay, or says that it is too late.
 - In the shop, the mail with somebody's orders goes to the address written on each order, not to the spelling typed in the form.
 - A connection to Stripe made before this release works as it did, also with Klarna when it is on in the Dashboard of Stripe. The next time you save its settings you choose whether to offer Klarna.
 - In the shop, the mail that confirms an order, the page of the order and the panel say with what it was paid, such as Stripe, by card, or Klarna, once Stripe tells. When it does not, they say only Stripe.

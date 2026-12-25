@@ -3,6 +3,7 @@
 namespace Narvi\Shop\Mails;
 
 use App\Site;
+use Carbon\CarbonInterface;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,8 @@ class Letter extends PlainLetter
         $this->title = $this->word('subject.'.($kind === 'shipped' && $isPickup ? 'collected' : $kind), ['order' => $order === null ? '' : OrderController::nameOf($order, $mail->language)]);
 
         match ($kind) {
-            'processing', 'payment_failed' => $this->say($this->word($kind))->toOrder(),
+            'processing' => $this->say($this->word('processing'))->toOrder(),
+            'payment_failed' => $this->say($mail->canBePaid() ? $this->word('payment_failed', ['until' => $this->moment($this->order()->pay_until ?? throw new LogicException('Nobody can pay it any more.'))]) : $this->word('payment_failed_late'))->toOrder(),
             'confirmation' => $this->confirm(),
             'shipped' => $this->ship($isPickup),
             'cancelled' => $this->say($this->word('cancelled'))->toOrder(),
@@ -172,9 +174,8 @@ class Letter extends PlainLetter
     private function withdraw(): self
     {
         $withdrawal = Withdrawal::query()->with('order.lines')->findOrFail((int) $this->mail->data['withdrawal']);
-        $at = $withdrawal->sent_at->copy()->setTimezone($zone = Shop::settings()['timezone']);
         $this->say($this->word($this->isForShop() ? 'shop_withdrawal' : 'withdrawal'));
-        $moment = [$this->word('moment'), Blocks::day($at, $this->mail->language).", {$at->format('H:i')} ($zone)"];
+        $moment = [$this->word('moment'), $this->moment($withdrawal->sent_at)];
         $number = [Blocks::word('withdraw.number', $this->mail->language), $withdrawal->number];
 
         // Anybody can type any address there: whoever never bought gets none of the words of a stranger from the shop.
@@ -244,6 +245,13 @@ class Letter extends PlainLetter
         $way = $order->shipping === null ? null : Way::shown($order->shipping, $this->mail->language);
 
         return implode("\n", array_filter([$way['name'] ?? null, $way['days'] ?? null, $way['place'] ?? null, ...OrderController::address($order, $this->mail->language)]));
+    }
+
+    private function moment(CarbonInterface $at): string
+    {
+        $at = $at->copy()->setTimezone($zone = Shop::settings()['timezone']);
+
+        return Blocks::day($at, $this->mail->language).", {$at->format('H:i')} ($zone)";
     }
 
     private function toOrder(): self

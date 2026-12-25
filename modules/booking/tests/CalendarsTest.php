@@ -290,7 +290,8 @@ class CalendarsTest extends PanelTestCase
 
         $this->signIn();
         $props = $this->screen("/resources/$room->id");
-        $this->assertSame([['Portal', $booking->code(), '2027-06-25 15:00', '2027-06-26 12:00'], ['Portal', $held->code(), '2027-07-10 15:00', '2027-07-12 12:00']], array_map(fn (array $clash): array => [$clash['calendar'], $clash['booking']['code'], $clash['from'], $clash['until']], $props['clashes']));
+        // Without the two hours after a stay in which it is cleaned here.
+        $this->assertSame([['Portal', $booking->code(), '2027-06-25', '15:00', '2027-06-26', '10:00'], ['Portal', $held->code(), '2027-07-10', '15:00', '2027-07-12', '10:00']], array_map(fn (array $clash): array => [$clash['calendar'], $clash['booking']['code'], $clash['first_date'], $clash['starts'], $clash['last_date'], $clash['ends']], $props['clashes']));
         $this->assertSame([], $props['over']);
         $this->assertSame(['Portal', 'Room 1'], [($seen = $this->screen("/bookings/$booking->id")['clashes'][0])['calendar'], $seen['resource']]);
         $this->assertCount(2, $this->screen('/bookings?state=problem')['bookings']['data']);
@@ -307,6 +308,34 @@ class CalendarsTest extends PanelTestCase
         $this->assertSame('clash', $booking->refresh()->problem);
         $this->reads($calendar);
         $this->assertSame([null, ['problem clash', 'problem_ended']], [$booking->refresh()->problem, array_slice(self::story($booking), -2)]);
+    }
+
+    public function test_a_clash_says_when_the_other_calendar_is_busy_by_the_clock_of_the_resource(): void
+    {
+        $rooms = self::rooms();
+        $room = self::room($rooms, 1);
+        $booking = self::pay(self::take($rooms, '2027-06-24', 2, 3, ['resource' => $room->id]));
+        $shown = fn (): array => Clashes::of($booking)->map(fn (array $clash): string => "{$clash['first_date']} {$clash['starts']} {$clash['last_date']} {$clash['ends']}")->all();
+        // Two that overlap are one, from the first arrival to the last departure.
+        $calendar = $this->calendar($room, '20270624 20270626', '20270625 20270627');
+        $this->assertSame(['2027-06-24 15:00 2027-06-27 10:00'], $shown());
+        $this->assertEquals(self::rome('2027-06-27 12:00'), Occupancy::query()->where('calendar_id', $calendar->id)->sole()->until_at);
+
+        // Stays that follow each other are two, also when our time to make ready is a day: who looks there finds two.
+        $rooms->update(['buffer_after' => 1440]);
+        $this->reads($calendar, '20270624 20270626', '20270626 20270628');
+        $this->assertSame(['2027-06-24 15:00 2027-06-26 10:00', '2027-06-26 15:00 2027-06-28 10:00'], $shown());
+        $this->assertEquals([self::rome('2027-06-27 10:00'), self::rome('2027-06-29 10:00')], Occupancy::query()->where('calendar_id', $calendar->id)->orderBy('from_at')->get()->map(fn (Occupancy $place) => $place->until_at)->all());
+
+        // Real times are not touched.
+        $this->reads($calendar, '20270625T100000Z 20270625T113000Z');
+        $this->assertSame(['2027-06-25 12:00 2027-06-25 13:30'], $shown());
+
+        // One read before an update has no end of its own until it is read again.
+        Occupancy::query()->where('calendar_id', $calendar->id)->update(['ends_at' => null]);
+        $this->assertSame(['2027-06-25 12:00 2027-06-25 13:30'], $shown());
+        $this->reads($calendar, '20270625T100000Z 20270625T113000Z');
+        $this->assertNotNull(Occupancy::query()->where('calendar_id', $calendar->id)->sole()->ends_at);
     }
 
     public function test_a_clash_hides_no_problem_about_money(): void

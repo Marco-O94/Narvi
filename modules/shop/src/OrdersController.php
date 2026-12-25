@@ -160,6 +160,10 @@ class OrdersController extends Controller
             throw ValidationException::withMessages(['mail' => __('This mail is waiting to go already.')]);
         }
 
+        if (! $mail->isCurrent()) {
+            throw ValidationException::withMessages(['mail' => __('What this mail says is not true any more, so it does not go again.')]);
+        }
+
         $mail->sendAgain();
 
         return $this->done($order, __('The mail goes within a minute or two.'));

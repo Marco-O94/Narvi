@@ -4,11 +4,15 @@ namespace Narvi\Shop\Mails;
 
 use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Narvi\Core\Mails\WaitingMail;
+use Narvi\Payments\PaymentStatus;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderChanged;
+use Narvi\Shop\Orders\OrderStatus;
+use Narvi\Shop\Payments\Payments;
 use Narvi\Shop\Selling;
 
 /**
@@ -91,6 +95,32 @@ class Mail extends WaitingMail
         } elseif ($changed->what === 'problem') {
             self::tellShop('shop_problem', (string) Str::uuid(), $order, ['problem' => $changed->data['problem']]);
         }
+    }
+
+    /**
+     * What came since has a mail of its own, or whoever would read this did it.
+     */
+    public function isCurrent(): bool
+    {
+        $order = $this->order;
+
+        return $order === null || match ($this->kind) {
+            'processing' => $order->status === OrderStatus::Pending && $order->payments()->where('status', PaymentStatus::Processing)->exists(),
+            // When nobody can pay it any more, it says so: nobody else tells who thought that the money was on its way. Not while money may still come.
+            'payment_failed' => $this->canBePaid() || (in_array($order->status, [OrderStatus::Pending, OrderStatus::Expired], true)
+                && $order->payments()->where(fn (Builder $query) => $query->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Processing, PaymentStatus::Review])->orWhereNotNull('check_at'))->doesntExist()),
+            'confirmation', 'shop_order' => in_array($order->status, [OrderStatus::Paid, OrderStatus::Shipped], true),
+            'shop_problem' => $order->problem !== null,
+            default => true,
+        };
+    }
+
+    /**
+     * Whether the buyer can still pay the order. It can wait for a day more after the last try.
+     */
+    public function canBePaid(): bool
+    {
+        return $this->order !== null && $this->order->pay_until > now() && Payments::canTryAgain($this->order);
     }
 
     protected function letter(): Letter

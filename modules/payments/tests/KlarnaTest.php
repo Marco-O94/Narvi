@@ -144,12 +144,22 @@ class KlarnaTest extends TestCase
                 $this->assertSame($only, $data['allowed_payment_method_types'] ?? null);
                 $left = $data['excluded_payment_method_types'] ?? null;
                 $this->assertSame($without ?? [], array_values(array_intersect($left ?? [], ['klarna'])));
-                // Klarna can also be chosen inside of Link.
-                $this->assertSame($without === null ? null : ['link' => ['display' => 'never']], $data['wallet_options'] ?? null);
+                // Klarna inside of Link is only for buyers in the United States, who pay in US dollars.
+                $this->assertArrayNotHasKey('wallet_options', $data);
                 // What takes days is left out too, but where Klarna is alone.
                 $this->assertSame(SalePayment::$atOnce && $only === null, in_array('sepa_debit', $left ?? [], true));
                 $this->assertArrayNotHasKey('payment_method_types', $data);
             }
+        }
+    }
+
+    public function test_link_is_hidden_only_from_who_may_not_use_klarna_and_could_find_it_there(): void
+    {
+        $this->connect('yes');
+
+        foreach ([['USD', false, ['link' => ['display' => 'never']]], ['USD', true, null], ['USD', null, null], ['EUR', false, null], ['GBP', false, null]] as [$currency, SalePayment::$klarna, $expected]) {
+            Sale::paying('stripe', currency: $currency);
+            $this->assertSame($expected, (array_last($this->asked)?->data() ?? [])['wallet_options'] ?? null, "$currency ".json_encode(SalePayment::$klarna));
         }
     }
 

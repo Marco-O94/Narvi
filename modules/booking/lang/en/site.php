@@ -267,6 +267,7 @@ return [
         'pay' => 'We hold a place for you until :until. It is yours once you paid. After that moment it is free for others.',
         'pay_link' => 'Pay now',
         'payment_failed' => 'The payment that was on its way did not arrive, and nothing was charged. We hold your place until :until, and you can pay again with this link.',
+        'payment_failed_late' => 'The payment that was on its way did not arrive, and nothing was charged. It cannot be paid any more, so this is not booked and others can have the place.',
         'moved' => 'Your booking has another time.',
         'before' => 'Before',
         'now' => 'Now',

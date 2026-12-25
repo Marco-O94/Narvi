@@ -157,6 +157,18 @@ class RequestsTest extends SiteTestCase
         $this->assertSame(BookingStatus::Requested, $booking->refresh()->status);
     }
 
+    public function test_a_receipt_that_was_late_does_not_go_after_the_answer(): void
+    {
+        $rooms = self::rooms(['by_request' => true]);
+        $booking = self::take($rooms, '2027-06-24', 2, 2);
+        $this->assertSame(['requested', 'own_request'], self::kinds());
+        Requests::accept($booking, now()->addDays(3));
+        [$mail] = $all = $this->sent();
+        $this->assertCount(1, $all);
+        $this->assertStringContainsString('until Thursday, March 4, 2027', (string) $mail->getTextBody());
+        $this->assertSame(['pay'], self::kinds());
+    }
+
     public function test_an_accepted_one_that_nobody_paid_ends_and_says_so(): void
     {
         $booking = self::take(self::rooms(['by_request' => true]), '2027-06-24', 2, 2);

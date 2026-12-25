@@ -6,7 +6,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Availability\Hours;
+use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingChanged;
@@ -19,8 +21,10 @@ use Narvi\Booking\Reservations\Occupancy;
  *
  * A Told is a calendar and the part of the booking that is busy there, from and until.
  *
+ * A Clash is when the other calendar is busy, by the clock of the resource and without our buffers.
+ *
  * @phpstan-type Told array{int, int, int}
- * @phpstan-type Clash array{booking_id: int, place: int, calendar: string, resource: string, from: CarbonImmutable, until: CarbonImmutable}
+ * @phpstan-type Clash array{booking_id: int, place: int, calendar: string, resource: string, first_date: string, last_date: string, starts: string, ends: string}
  */
 final class Clashes
 {
@@ -34,11 +38,19 @@ final class Clashes
     {
         return Occupancy::clashing()->when($of, fn ($query) => $query->where($of instanceof Booking ? 'own.booking_id' : 'own.resource_id', $of?->id))->when($most, fn ($query) => $query->limit((int) $most))
             ->orderBy('other.from_at')->orderBy('other.id')->orderBy('own.booking_id')
-            ->get(['own.booking_id', 'other.id as place', 'calendar.name as calendar', 'resource.name as resource', 'other.from_at as from', 'other.until_at as until'])
+            ->get(['own.booking_id', 'other.id as place', 'calendar.name as calendar', 'resource.name as resource', 'resource.timezone', 'other.starts_at as from', DB::raw('coalesce(other.ends_at, other.until_at) as until')])
             ->map(fn (object $row): array => [
                 'booking_id' => (int) $row->booking_id, 'place' => (int) $row->place, 'calendar' => (string) $row->calendar, 'resource' => (string) $row->resource,
-                'from' => CarbonImmutable::parse($row->from, 'UTC'), 'until' => CarbonImmutable::parse($row->until, 'UTC'),
+                ...self::shown(CarbonImmutable::parse($row->from, 'UTC'), CarbonImmutable::parse($row->until, 'UTC'), $row->timezone ?? Bookings::settings()['timezone']),
             ]);
+    }
+
+    /**
+     * @return array{first_date: string, last_date: string, starts: string, ends: string}
+     */
+    private static function shown(CarbonImmutable $from, CarbonImmutable $until, string $zone): array
+    {
+        return ['first_date' => Clock::date($from, $zone), 'last_date' => Clock::date($until, $zone), 'starts' => Clock::label($from, $zone), 'ends' => Clock::label($until, $zone)];
     }
 
     /**

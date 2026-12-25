@@ -31,7 +31,7 @@ class Letter extends PlainLetter
         match ($kind) {
             'confirmation' => $this->confirm(),
             'pay' => $this->accepted()->hold('pay')->what()->link($this->word('pay_link'), $this->booking()->path())->contact(),
-            'payment_failed' => $this->hold('payment_failed')->link($this->word('pay_link'), $this->booking()->path()),
+            'payment_failed' => $mail->canBePaid() ? $this->hold('payment_failed')->link($this->word('pay_link'), $this->booking()->path()) : $this->say($this->word('payment_failed_late'))->toBooking(),
             'moved' => $this->move(),
             'cancelled' => $this->cancel(),
             'refunded' => $this->say($this->word('refunded', ['amount' => $this->amount((int) $mail->data['amount'], (string) $mail->data['currency'])]))->toBooking(),
@@ -42,7 +42,7 @@ class Letter extends PlainLetter
             'refused' => $this->say($this->word('refused'))->say($this->booking()->refusal)->what()->contact(),
             'unanswered', 'taken_back' => $this->say($this->word($kind))->what()->contact(),
             // Never that nothing was charged while nobody knows it.
-            'unpaid' => $this->say($this->word(($mail->data['is_unsure'] ?? false) ? 'unpaid_unsure' : 'unpaid'))->what()->contact(),
+            'unpaid' => $this->say($this->word(($mail->data['is_unsure'] ?? false) || $this->booking()->isMoneyUnsure() ? 'unpaid_unsure' : 'unpaid'))->what()->contact(),
             'own_request' => $this->hold('own_request')->what()->who()->panel(),
             'own_booking' => $this->what()->who()->panel(),
             'own_cancelled' => $this->say($this->word('own_cancelled'))->what()->panel(),
@@ -130,13 +130,13 @@ class Letter extends PlainLetter
     }
 
     /**
-     * That the place is held until a moment.
+     * That the place is held until a moment: the present one, which can be another than when the mail was queued.
      */
     private function hold(string $word): self
     {
         $booking = $this->booking();
 
-        return $this->say($this->word($word, ['until' => Shown::moment($booking->hold_until ?? $booking->starts_at, $booking->timezone, $this->mail->language)]));
+        return $this->say($this->word($word, ['until' => Shown::moment($booking->hold_until ?? throw new LogicException('Nothing is held any more.'), $booking->timezone, $this->mail->language)]));
     }
 
     private function move(): self

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Narvi\Booking\Bookings;
+use Narvi\Booking\Payments\Payments;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingChanged;
+use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Core\Mails\WaitingMail;
 use Narvi\Payments\Seller;
 
@@ -98,6 +100,42 @@ class Mail extends WaitingMail
     private static function tellOwner(string $kind, string $key, Booking $booking, ?array $data = null): void
     {
         self::add($kind, $key, Bookings::settings()['emails_to'] ?? Seller::current()['seller']['email'], Site::current()->language, $booking, $data);
+    }
+
+    /**
+     * What came since has a mail of its own, or whoever would read this did it.
+     */
+    public function isCurrent(): bool
+    {
+        $booking = $this->booking;
+
+        if ($booking === null) {
+            return true;
+        }
+
+        $isBooked = in_array($booking->status, [BookingStatus::Confirmed, BookingStatus::Completed], true);
+
+        return match ($this->kind) {
+            'requested', 'own_request' => $booking->status === BookingStatus::Requested && $booking->isHeld(),
+            'pay' => $this->canBePaid(),
+            // When nobody can pay it any more, it says so: nobody else tells who thought that the money was on its way. An accepted request gets "unpaid".
+            'payment_failed' => $this->canBePaid()
+                || (! $booking->is_request && in_array($booking->status, [BookingStatus::Pending, BookingStatus::Expired], true) && $booking->paid_total === 0 && ! $booking->isMoneyUnsure()),
+            'unpaid' => $booking->status === BookingStatus::Expired && $booking->paid_total === 0,
+            'confirmation', 'own_booking' => $isBooked,
+            'moved' => in_array($booking->status, BookingStatus::OPEN, true),
+            'own_withdrawal' => $isBooked && $booking->problem !== null,
+            'own_problem' => $booking->problem !== null,
+            default => true,
+        };
+    }
+
+    /**
+     * Whether whoever booked can still pay it. A place can be held for some minutes more after the last try, or after the booking began.
+     */
+    public function canBePaid(): bool
+    {
+        return $this->booking !== null && $this->booking->isHeld() && Payments::canTryAgain($this->booking);
     }
 
     protected function letter(): Letter

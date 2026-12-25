@@ -227,6 +227,14 @@ class Booking extends Model
     }
 
     /**
+     * Whether its place is still held for the answer or the money. Holds may not have ended it yet, or asks again later.
+     */
+    public function isHeld(): bool
+    {
+        return $this->isWaiting() && $this->occupancies()->live()->exists();
+    }
+
+    /**
      * Whether nobody answered what the visitor asked for, in the time that there was.
      */
     public function isUnanswered(): bool

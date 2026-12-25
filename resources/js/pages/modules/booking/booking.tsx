@@ -47,9 +47,10 @@ import {
     moneys,
     nameOf,
     StateOf,
+    spanOf,
     whenOf,
 } from '@/pages/modules/booking/parts';
-import type { BookingRow } from '@/pages/modules/booking/parts';
+import type { BookingRow, Clash } from '@/pages/modules/booking/parts';
 import type { TrialOffer } from '@/pages/modules/booking/trial';
 
 export type Booking = BookingRow & {
@@ -146,14 +147,7 @@ export type BookingProps = {
         error: string | null;
         at: string;
     }[];
-    /** What other calendars have at the same time, in the time of the place. */
-    clashes: {
-        id: number;
-        calendar: string;
-        resource: string;
-        from: string;
-        until: string;
-    }[];
+    clashes: Clash[];
     history: {
         id: number;
         at: string;
@@ -598,9 +592,9 @@ export default function BookingPage({
                             {booking.problem === 'clash' && (
                                 <ul className="list-disc pl-5">
                                     {clashes.map((clash) => (
-                                        <li key={clash.id}>
+                                        <li key={clash.place}>
                                             {clash.calendar}: {clash.resource},{' '}
-                                            {clash.from} to {clash.until}
+                                            {spanOf(clash)}
                                         </li>
                                     ))}
                                 </ul>

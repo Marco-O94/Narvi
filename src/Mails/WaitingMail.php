@@ -46,6 +46,14 @@ abstract class WaitingMail extends Model
     abstract protected function letter(): Mailable;
 
     /**
+     * Whether what it says is still true. It is written when it goes, which can be hours after what made it necessary, and one that is not true any more does not go.
+     */
+    public function isCurrent(): bool
+    {
+        return true;
+    }
+
+    /**
      * The table of the module with a "name", which is unique, and a "value".
      */
     abstract protected static function counters(): string;
@@ -102,6 +110,13 @@ abstract class WaitingMail extends Model
         $this->refresh();
 
         try {
+            if (! $this->isCurrent()) {
+                // One that went before keeps its row: only the second time is left out.
+                $this->sent_at === null ? $this->delete() : $this->update(['status' => 'sent', 'try_at' => null, 'error' => null]);
+
+                return;
+            }
+
             Mailer::to($this->to)->send($this->letter());
             $this->update(['status' => 'sent', 'sent_at' => now(), 'try_at' => null, 'error' => null]);
         } catch (Throwable $exception) {

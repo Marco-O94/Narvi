@@ -16,7 +16,6 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Booking\Availability\Availability;
-use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Calendars\Calendar;
 use Narvi\Booking\Calendars\CalendarFile;
@@ -114,7 +113,6 @@ class ResourceController extends Controller
     private function editor(Request $request, BookingResource $resource): Response
     {
         $mayChange = $request->user()?->can('administer') === true;
-        $zone = $resource->zone();
 
         return Inertia::render('modules/booking/resource', [
             'resource' => ! $resource->exists ? null : [
@@ -132,7 +130,7 @@ class ResourceController extends Controller
                 'most' => Calendars::MOST,
                 'read' => $resource->calendars->map(fn (Calendar $calendar): array => $calendar->shown()),
             ],
-            'clashes' => ! $resource->exists ? [] : self::clashes($resource, $zone),
+            'clashes' => ! $resource->exists ? [] : self::clashes($resource),
             'timezone' => Bookings::settings()['timezone'],
             'languages' => Offer::languages(),
         ]);
@@ -143,14 +141,13 @@ class ResourceController extends Controller
      *
      * @return list<array<string, mixed>>
      */
-    private static function clashes(BookingResource $resource, string $zone): array
+    private static function clashes(BookingResource $resource): array
     {
         $clashes = Clashes::of($resource, self::CLASHES);
         $bookings = Booking::query()->whereKey($clashes->pluck('booking_id')->unique()->all())->with('payments')->get()->keyBy('id');
 
         return array_values($clashes->map(fn (array $clash): array => [
-            'booking' => BookingsController::row($bookings->findOrFail($clash['booking_id'])), 'calendar' => $clash['calendar'], 'place' => $clash['place'],
-            'from' => Clock::moment($clash['from'], $zone), 'until' => Clock::moment($clash['until'], $zone),
+            ...Arr::except($clash, 'booking_id'), 'booking' => BookingsController::row($bookings->findOrFail($clash['booking_id'])),
         ])->all());
     }
 

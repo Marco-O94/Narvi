@@ -24,6 +24,7 @@ use Narvi\Booking\Offers\BookingResource;
  * @property int $resource_id
  * @property int|null $offer_id with "starts_at" the session, for a resource that only one session can share
  * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable|null $ends_at only for what a calendar takes: with "starts_at" when it is busy there, without our buffers
  * @property CarbonImmutable $from_at
  * @property CarbonImmutable $until_at the first instant at which it is free again
  * @property int $units
@@ -78,7 +79,7 @@ class Occupancy extends Model
      */
     protected function casts(): array
     {
-        return array_fill_keys(['starts_at', 'from_at', 'until_at', 'expires_at'], 'immutable_datetime');
+        return array_fill_keys(['starts_at', 'ends_at', 'from_at', 'until_at', 'expires_at'], 'immutable_datetime');
     }
 
     /**

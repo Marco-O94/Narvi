@@ -7,7 +7,6 @@ use App\PublicFetch;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Narvi\Booking\Availability\Clock;
-use Narvi\Booking\Availability\Hours;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Reservations\Reservations;
 use Throwable;
@@ -79,18 +78,44 @@ final class Calendars
             }
 
             $zone = $resource->zone();
+            $midnights = fn (array $days): array => [Clock::opening($days[0], '00:00', $zone), Clock::opening($days[1], '00:00', $zone)];
+            // From when to when each takes the resource, and then the same without our buffers.
             $periods = [
                 // The end of a stay and the arrival of the next one are on the same date.
-                ...array_map(fn (array $days): array => $resource->stay(...$days) ?? [Clock::opening($days[0], '00:00', $zone), Clock::opening($days[1], '00:00', $zone)], $busy->days),
-                ...array_map(fn (array $times): array => [Clock::at($times[0]), Clock::at($times[1])], $busy->times),
+                ...array_map(fn (array $days): array => [...$resource->stay(...$days) ?? $midnights($days), ...$resource->stay($days[0], $days[1], withBuffers: false) ?? $midnights($days)], $busy->days),
+                ...array_map(fn (array $times): array => [$from = Clock::at($times[0]), $until = Clock::at($times[1]), $from, $until], $busy->times),
             ];
-            // Those that overlap are one, because each page that shows what is free looks at every row. Stays that only touch are two.
-            $periods = array_map(fn (array $one): array => [Clock::at($one[0]), Clock::at($one[1])], Hours::joined(array_map(fn (array $one): array => [$one[0]->getTimestamp(), $one[1]->getTimestamp()], $periods), alsoTouching: false));
+            $periods = self::joined($periods);
             Reservations::mirror($present, $periods);
             $present->update(['busy' => count($periods), 'read_at' => now(), 'tried_at' => now(), 'error' => null, 'unread' => self::says($busy->unread)]);
         });
         $calendar->refresh();
         Clashes::look();
+    }
+
+    /**
+     * Those that overlap are one, because each page that shows what is free looks at every row. Stays that only touch are two, also when our buffers overlap: the other
+     * calendar is free in between.
+     *
+     * @param  list<array{CarbonImmutable, CarbonImmutable, CarbonImmutable, CarbonImmutable}>  $periods
+     * @return list<array{CarbonImmutable, CarbonImmutable, CarbonImmutable, CarbonImmutable}>
+     */
+    private static function joined(array $periods): array
+    {
+        usort($periods, fn (array $one, array $other): int => $one[2] <=> $other[2]);
+        $joined = [];
+
+        foreach ($periods as $period) {
+            $last = array_key_last($joined);
+
+            if ($last !== null && $period[2] < $joined[$last][3]) {
+                $joined[$last] = [$joined[$last][0]->min($period[0]), $joined[$last][1]->max($period[1]), $joined[$last][2], $joined[$last][3]->max($period[3])];
+            } elseif ($period[0] < $period[1]) {
+                $joined[] = $period;
+            }
+        }
+
+        return $joined;
     }
 
     /**

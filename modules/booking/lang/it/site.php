@@ -263,6 +263,7 @@ return [
         'pay' => 'Teniamo un posto per te fino a :until. È tuo quando hai pagato. Dopo quel momento torna libero per altri.',
         'pay_link' => 'Paga ora',
         'payment_failed' => 'Il pagamento in arrivo non è andato a buon fine e non è stato addebitato nulla. Teniamo il tuo posto fino a :until e puoi pagare di nuovo con questo link.',
+        'payment_failed_late' => 'Il pagamento in arrivo non è andato a buon fine e non è stato addebitato nulla. Non si può più pagare, quindi non è prenotato e il posto può andare ad altri.',
         'moved' => 'La tua prenotazione ha un altro orario.',
         'before' => 'Prima',
         'now' => 'Ora',

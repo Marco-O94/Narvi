@@ -23,11 +23,12 @@ import {
     Line,
     nameOf,
     partyOf,
+    spanOf,
     textLink,
     Tick,
     whenOf,
 } from '@/pages/modules/booking/parts';
-import type { BookingRow } from '@/pages/modules/booking/parts';
+import type { BookingRow, Clash } from '@/pages/modules/booking/parts';
 import {
     Hours,
     hoursOf,
@@ -55,14 +56,8 @@ export type ResourceProps = {
     resource: StoredResource | null;
     /** The bookings to come for which it has no room any more. */
     over: BookingRow[];
-    /** The bookings that are busy in another calendar at the same time. The times are of the place. */
-    clashes: {
-        booking: BookingRow;
-        place: number;
-        calendar: string;
-        from: string;
-        until: string;
-    }[];
+    /** The bookings that are busy in another calendar at the same time. */
+    clashes: (Clash & { booking: BookingRow })[];
     /** Null for a new one. */
     calendars: CalendarsProps | null;
     /** That of the settings. */
@@ -183,13 +178,23 @@ function Editor({
                                     label={`More actions for ${resource.name}`}
                                     boxed
                                 >
-                                    <DropdownMenuItem
-                                        variant="destructive"
-                                        onSelect={() => setDeleting(true)}
-                                    >
-                                        <Trash2 aria-hidden="true" />
-                                        Delete resource
-                                    </DropdownMenuItem>
+                                    {calendars &&
+                                    !calendars.mayChange &&
+                                    calendars.read.length > 0 ? (
+                                        <DropdownMenuItem disabled>
+                                            <Trash2 aria-hidden="true" />
+                                            Delete: it has calendars, so ask an
+                                            administrator
+                                        </DropdownMenuItem>
+                                    ) : (
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onSelect={() => setDeleting(true)}
+                                        >
+                                            <Trash2 aria-hidden="true" />
+                                            Delete resource
+                                        </DropdownMenuItem>
+                                    )}
                                 </RowMenu>
                             )}
                             <Button form="resource" disabled={form.processing}>
@@ -270,8 +275,7 @@ function Editor({
                                             {nameOf(clash.booking)}
                                         </Link>
                                         , {whenOf(clash.booking)}, and in{' '}
-                                        {clash.calendar} from {clash.from} to{' '}
-                                        {clash.until}
+                                        {clash.calendar} {spanOf(clash)}
                                     </li>
                                 ))}
                             </ul>

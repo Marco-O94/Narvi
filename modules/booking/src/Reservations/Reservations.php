@@ -196,23 +196,24 @@ final class Reservations
      * Take a resource when it is busy in the calendar of another place, all of it, and free it when it is not any more. It is busy there whatever is booked here, so nothing is
      * refused: see Clashes. Call it in a transaction.
      *
-     * @param  list<array{CarbonImmutable, CarbonImmutable}>  $busy  all that is busy there
+     * @param  list<array{CarbonImmutable, CarbonImmutable, CarbonImmutable, CarbonImmutable}>  $busy  all that is busy there: from when to when it takes the resource, and the same without our buffers
      */
     public static function mirror(Calendar $calendar, array $busy): void
     {
         $resource = self::lock([$calendar->resource_id])->sole();
-        $keyOf = fn (CarbonImmutable $from, CarbonImmutable $until): string => "{$from->getTimestamp()}|{$until->getTimestamp()}";
+        $keyOf = fn (?CarbonImmutable ...$times): string => implode('|', array_map(fn (?CarbonImmutable $at): ?int => $at?->getTimestamp(), $times));
+        $keyOfPlace = fn (Occupancy $place): string => $keyOf($place->from_at, $place->until_at, $place->starts_at, $place->ends_at);
         $new = [];
 
-        foreach ($busy as [$from, $until]) {
-            $new[$keyOf($from, $until)] = ['resource_id' => $resource->id, 'calendar_id' => $calendar->id, 'starts_at' => $from->utc(), 'from_at' => $from->utc(), 'until_at' => $until->utc(), 'units' => $resource->capacity];
+        foreach ($busy as [$from, $until, $starts, $ends]) {
+            $new[$keyOf($from, $until, $starts, $ends)] = ['resource_id' => $resource->id, 'calendar_id' => $calendar->id, 'starts_at' => $starts->utc(), 'ends_at' => $ends->utc(), 'from_at' => $from->utc(), 'until_at' => $until->utc(), 'units' => $resource->capacity];
         }
 
         // What stays keeps its row.
-        [$same, $gone] = Occupancy::query()->where('calendar_id', $calendar->id)->get()->partition(fn (Occupancy $place): bool => isset($new[$keyOf($place->from_at, $place->until_at)]));
+        [$same, $gone] = Occupancy::query()->where('calendar_id', $calendar->id)->get()->partition(fn (Occupancy $place): bool => isset($new[$keyOfPlace($place)]));
         Occupancy::query()->whereKey($gone->modelKeys())->delete();
 
-        foreach (array_chunk(array_values(array_diff_key($new, array_flip($same->map(fn (Occupancy $place): string => $keyOf($place->from_at, $place->until_at))->all()))), 500) as $rows) {
+        foreach (array_chunk(array_values(array_diff_key($new, array_flip($same->map($keyOfPlace)->all()))), 500) as $rows) {
             Occupancy::query()->insert($rows);
         }
     }
