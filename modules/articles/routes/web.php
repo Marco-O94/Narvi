@@ -1,18 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Narvi\Articles\AddressController;
 use Narvi\Articles\ArticleController;
 use Narvi\Articles\AuthorController;
 use Narvi\Articles\CategoryController;
-use Narvi\Articles\PublicController;
-
-// With the language in front when it is not that of the site, as the pages do.
-foreach (['', '{language}/'] as $start) {
-    Route::middleware('web')->where(['language' => '[a-z]{2,3}(-[a-z0-9]+)*', 'slug' => '[a-z0-9-]+(\.md)?'])->group(function () use ($start) {
-        Route::get("{$start}articles/category/{slug}", [PublicController::class, 'category'])->name($start === '' ? 'articles.site.category' : 'articles.site.language.category');
-        Route::get("{$start}articles/feed.xml", [PublicController::class, 'feed']);
-    });
-}
 
 Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/articles')->name('articles.')->group(function () {
     Route::get('/', [ArticleController::class, 'index'])->name('index');
@@ -32,4 +24,10 @@ Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/articl
 
     Route::put('pages/{page}', [ArticleController::class, 'update'])->whereNumber('page')->name('update');
     Route::delete('pages/{page}', [ArticleController::class, 'destroy'])->whereNumber('page')->name('destroy');
+
+    // As for the settings of the site: the public addresses change.
+    Route::middleware('can:administer')->group(function () {
+        Route::get('addresses', [AddressController::class, 'edit'])->name('addresses.edit');
+        Route::put('addresses', [AddressController::class, 'update'])->name('addresses.update');
+    });
 });

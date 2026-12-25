@@ -2,9 +2,8 @@
 
 namespace Narvi\Articles;
 
-use App\Http\Controllers\Controller;
-use App\Http\Controllers\Site\PageController;
 use App\Models\Page;
+use App\Models\Redirect;
 use App\PublicPage;
 use App\Site;
 use Generator;
@@ -14,38 +13,51 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use stdClass;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The public addresses of the module: a page for each category and a feed, in each language of the site.
+ * The public addresses of the module: a page for each category and a feed, in each language of the site. Which they are is in Addresses.
  */
-class PublicController extends Controller
+class PublicController
 {
     private const int FEED_ITEMS = 50;
 
-    public function category(Request $request, PublicPage $public): Response
+    /**
+     * What visitors get at an address that no route has. Null leaves it to a page of the site or a redirect.
+     */
+    public static function answer(Request $request): ?Response
     {
-        $language = self::language($request);
-        $slug = (string) $request->route('slug');
-        $isMarkdown = str_ends_with($slug, '.md');
-        $category = $language === null ? null : Category::query()->where('slug', Str::chopEnd($slug, '.md'))->first();
-        $isEmpty = $category === null || Article::publicIn((string) $language)->whereHas('categories', fn (Builder $query) => $query->whereKey($category->id))->doesntExist();
-        $isListed = ! $isEmpty && self::listed((string) $language)->whereHas('categories', fn (Builder $query) => $query->whereKey($category->id))->exists();
+        $path = '/'.trim($request->decodedPath(), '/');
+        $address = self::find($path);
 
-        if ($isEmpty || ($isMarkdown && ! ($isListed && Site::current()->offersMarkdown()))) {
-            // A page of the site may be there, or a redirect.
-            return app(PageController::class)($request);
+        if ($address === null) {
+            return null;
         }
 
+        if ($address['now'] !== $path) {
+            $query = $request->server->getString('QUERY_STRING');
+
+            // The browser asks each time, as for the redirect of a page: the words can go back to what they were.
+            return (new RedirectResponse($address['now'].($query === '' ? '' : "?$query"), 301))->setCache(['private' => true, 'no_cache' => true]);
+        }
+
+        return $address['slug'] === null ? self::feed($request, $address['language']) : self::category($request, $address['slug'], $address['language'], $address['isMarkdown']);
+    }
+
+    private static function category(Request $request, string $slug, string $language, bool $isMarkdown): Response
+    {
+        $public = app(PublicPage::class);
+        $category = Category::query()->where('slug', $slug)->sole();
         $words = 'articles::site.';
-        $short = strtolower(explode('-', (string) $language)[0]);
+        $short = strtolower(explode('-', $language)[0]);
         $word = fn (string $name): string => Lang::get($words.$name, [], Lang::hasForLocale($words.$name, $short) ? $short : 'en');
 
         $page = new Page([
-            'path' => $category->pathIn((string) $language),
+            'path' => Addresses::current()->category($slug, $language),
             'title' => $category->name,
             'language' => $language,
-            'noindex' => ! $isListed,
+            'noindex' => ! self::isListed($slug, $language),
             'blocks' => [self::block('core/section', ['width' => 'narrow', 'padding' => 'lg'], [
                 self::block('core/heading', ['text' => $category->name, 'level' => 1]),
                 self::block('articles/list', [
@@ -61,14 +73,8 @@ class PublicController extends Controller
     /**
      * RSS 2.0, with the newest articles of a language.
      */
-    public function feed(Request $request): Response
+    private static function feed(Request $request, string $language): Response
     {
-        $language = self::language($request);
-
-        if ($language === null) {
-            return app(PageController::class)($request);
-        }
-
         $site = Site::current()->in($language);
         // XML has no place for most control characters, escaped or not.
         $text = fn (?string $text): string => e((string) preg_replace('/[^\t\n\r\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', (string) $text));
@@ -87,7 +93,7 @@ class PublicController extends Controller
         $response = response('<?xml version="1.0" encoding="UTF-8"?>'."\n"
             .'<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>'."\n"
             .'<title>'.$text($site->name).'</title><link>'.$text(Site::url(Site::home($language))).'</link><description>'.$text($site->description ?? $site->name).'</description><language>'.$text($language).'</language>'
-            .'<atom:link href="'.$text(Site::url(Category::start($language).'/articles/feed.xml')).'" rel="self" type="application/rss+xml"/>'."\n"
+            .'<atom:link href="'.$text(Site::url(Addresses::current()->feed($language))).'" rel="self" type="application/rss+xml"/>'."\n"
             .$items->implode("\n")."\n</channel></rss>\n")
             // For the programs that follow it, and not a result of a search.
             ->withHeaders(['Content-Type' => 'application/rss+xml; charset=UTF-8', 'X-Robots-Tag' => 'noindex']);
@@ -104,6 +110,8 @@ class PublicController extends Controller
      */
     public static function addresses(): Generator
     {
+        $addresses = Addresses::current();
+
         foreach (Site::current()->allLanguages() as $language) {
             $rows = self::listed($language)
                 ->join('pages', 'pages.id', '=', 'articles.page_id')
@@ -116,7 +124,7 @@ class PublicController extends Controller
                 ->get();
 
             foreach ($rows as $row) {
-                yield ['path' => (new Category(['slug' => $row->slug]))->pathIn($language), 'changed_at' => Date::parse($row->changed_at)];
+                yield ['path' => $addresses->category($row->slug, $language), 'changed_at' => Date::parse($row->changed_at)];
             }
         }
     }
@@ -132,19 +140,20 @@ class PublicController extends Controller
     }
 
     /**
-     * The language that the address names. Null when it is not one of the others of the site.
+     * Whether some articles of a category are for search engines. Without any there is no Markdown, as for a page.
      */
-    private static function language(Request $request): ?string
+    private static function isListed(string $slug, string $language): bool
     {
-        return self::languageOf($request->route('language'));
+        return self::listed($language)->whereHas('categories', fn (Builder $query) => $query->where('slug', $slug))->exists();
     }
 
     /**
-     * Whether visitors find a category with articles at a path. Without one a page of the site or a redirect can be there.
+     * Whether visitors find the feed or a category with articles at a path, or are sent there. Without one a page of the site or a redirect
+     * can be there.
      */
     public static function answers(string $path): bool
     {
-        return self::questionAt($path) !== null;
+        return self::find($path) !== null;
     }
 
     /**
@@ -152,26 +161,34 @@ class PublicController extends Controller
      */
     public static function questionAt(string $path): ?stdClass
     {
-        if (preg_match('~^(?:/([^/]+))?/articles/category/([a-z0-9-]+)(?:\.md)?$~D', $path, $match) !== 1) {
-            return null;
-        }
+        $address = self::find($path);
 
-        $language = self::languageOf($match[1] === '' ? null : $match[1]);
-        $question = (object) ['category' => $match[2], 'language' => $language, 'paging' => true];
-
-        return $language !== null && Blocks::asked($question, $language, null)->exists() ? $question : null;
+        return ($address['slug'] ?? null) === null ? null : self::question($address['slug'], $address['language']);
     }
 
     /**
-     * @param  string|null  $named  as an address has it, null for none
+     * What visitors find at a path, by App\Site and the words of Addresses.
+     *
+     * @return array{language: string, slug: string|null, isMarkdown: bool, now: string}|null
      */
-    private static function languageOf(?string $named): ?string
+    private static function find(string $path): ?array
     {
-        $site = Site::current();
+        $address = Addresses::at($path);
 
-        return $named === null
-            ? $site->language
-            : array_find(array_slice($site->allLanguages(), 1), fn (string $language): bool => strtolower($language) === $named);
+        return match (true) {
+            $address === null => null,
+            // Visitors find a page or a redirect of the site where the module was before: the address is theirs.
+            $address['now'] !== $path && (Page::query()->where('path', Str::chopEnd($path, '.md'))->whereNotNull('published_at')->exists() || Redirect::at($path) !== null) => null,
+            $address['slug'] === null => $address,
+            Blocks::asked(self::question($address['slug'], $address['language']), $address['language'], null)->doesntExist() => null,
+            $address['isMarkdown'] && ! (Site::current()->offersMarkdown() && self::isListed($address['slug'], $address['language'])) => null,
+            default => $address,
+        };
+    }
+
+    private static function question(string $slug, string $language): stdClass
+    {
+        return (object) ['category' => $slug, 'language' => $language, 'paging' => true];
     }
 
     /**

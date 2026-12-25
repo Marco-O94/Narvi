@@ -60,7 +60,7 @@ type Props = ComponentProps<typeof Articles>;
 const none = { data: [], links: [], from: null, to: null, total: 0 };
 const props = {
     articles: { ...none, search: '' },
-    languages: ['en'],
+    bases: { en: '/articles' },
     authors: [{ id: 1, name: 'Anna' }],
     categories: [
         { id: 7, name: 'Garden' },
@@ -139,6 +139,14 @@ test('the path follows the title until somebody types one', async () => {
     await type('#path', '');
     await type('#title', 'Lilies');
     expect(field('#path').value).toBe('');
+});
+
+test('the path starts with the words of the site', async () => {
+    await show({ bases: { it: '/articoli', en: '/en/blog' } });
+    await press('New article');
+    await type('#title', 'Rose');
+    expect(field('#path').value).toBe('/articoli/rose');
+    expect(field('#language')).not.toBeNull();
 });
 
 test('a refusal is under its field, and beside the button', async () => {

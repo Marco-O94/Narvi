@@ -27,6 +27,7 @@ final class Blocks
         }
 
         [$author, $reviewer] = [$article->author, $article->reviewer];
+        $addresses = Addresses::current();
         $part = $props->part ?? 'all';
         $data = self::filled([
             'picture' => $part !== 'categories' && ($props->showPicture ?? true) ? $author?->picture : null,
@@ -40,7 +41,7 @@ final class Blocks
                     'kind' => 'reviewer', 'label' => $props->reviewedLabel ?? 'Reviewed by',
                 ]),
             ])),
-            'categories' => $part === 'people' ? [] : $article->categories->map(fn (Category $category): array => ['name' => $category->name, 'href' => $category->pathIn($language)])->all(),
+            'categories' => $part === 'people' ? [] : $article->categories->map(fn (Category $category): array => ['name' => $category->name, 'href' => $addresses->category($category->slug, $language)])->all(),
         ]);
 
         return $data === [] ? null : $data + ['facts' => [], 'categories' => []];

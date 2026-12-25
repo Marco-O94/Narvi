@@ -312,6 +312,16 @@ $modules->sharedRoutes('shop', 'shop.site.', fn (string $path): bool => Product:
 
 `$names` is how the names of these routes start, and `$isTaken` says whether visitors find something of the module at a path. The controller gives every other request to `App\Http\Controllers\Site\PageController`, which answers with the page, the redirect or the 404 of the site. The [SEO check](#seo-check) then finds the links to what is not there. Without it a route with a placeholder blocks every page and redirect under its beginning, also those that no visitor ever finds there. Call it once for each part of the module that opens and closes on its own.
 
+### `publicAddresses($module, $answer, $isTaken)`
+
+Routes are registered without the database, so none can hold a word that somebody chooses in the panel. This answers such addresses when the request comes:
+
+```php
+$modules->publicAddresses('shop', PublicController::answer(...), PublicController::answers(...));
+```
+
+`$answer` gets the request and gives the response, or null for what is not of the module. It is asked for each address that no route answers, before the pages and the redirects of the site, so look at the form of the path before any query. `$isTaken` gets a path and says whether visitors find something of the module there: then no page and no redirect can get it, and the [SEO check](#seo-check) knows that a link to it leads somewhere. One for each module.
+
 ### `measurement($module, $adapter, $script)`
 
 Connects a tool that measures the visits. The events are [those of Narvi](blocks.md#measuring), and the adapter translates them, so no page or block names a tool.
@@ -717,12 +727,12 @@ Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-an
 | `sources`                    | Titles and addresses, up to 50, in the order in which visitors read them                                                                                                                                                   |
 | categories                   | Up to 20                                                                                                                                                                                                                   |
 
-**Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, until somebody types one. It makes an empty draft page and its article in one transaction, with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
+**Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, with the [words of the site](#the-addresses), until somebody types one. It makes an empty draft page and its article in one transaction, with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
 
 A day that has not come is refused, and so is an update before the publication. The days are in UTC when Narvi fills them in.
 
 **Authors** (`/admin/articles/authors`) have a name, a role, a text on what they know, qualifications, subjects, a picture of the library, public profiles and the page of the site about them, stored by its id. One is a real person, or an organization for texts that nobody signs. **An author is not a user of the panel**, and
-nothing makes one from an account. One that an article names cannot be deleted. **Article categories** (`/admin/articles/categories`) have a name and a `slug`, which stays when the name changes. Every approved user changes all of this, as the pages.
+nothing makes one from an account. One that an article names cannot be deleted. **Article categories** (`/admin/articles/categories`) have a name and a `slug`, which stays when the name changes. Every approved user changes all of this, as the pages. Only administrators change the [addresses](#the-addresses).
 
 In the builder the fields are in the **Page** tab, under **Article**, and are saved apart from the page: at once, also on a public page. **Not an article** deletes the fields and leaves the page.
 
@@ -745,9 +755,19 @@ In the builder the fields are in the **Page** tab, under **Article**, and are sa
 - The words of the blocks, such as "Published", are props with an English default. The days are written in the language of the page.
 - **Search engines are told only what a block of the page shows**, from the same row: the author and the days with an `articles/byline` that shows the `people`, `articleSection` with one that shows the `categories`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
   about one author is then a `ProfilePage`. An article without these blocks is still an `Article`, with its title. Its `og:type` is `article`.
-- **Each category has a page** at `/articles/category/<slug>`, and at `/en/articles/category/<slug>` for another language of the site, while a public article in that language is in it. It is in the sitemap, and as Markdown with `.md` at the end. It hides a page of the site at the same address. It has `noindex` when all its articles have it.
-- **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
-- Nothing is at `/articles` until you make a page there: `narvi:starter` adds a draft with a list and a link to the feed.
+- **Each category has a page** at `/articles/category/<slug>`, and at `/en/articles/category/<slug>` for another language of the site, or with the [words that you choose](#the-addresses), while a public article in that language is in it. It is in the sitemap, and as Markdown with `.md` at the end. It hides a page of the site at the same address. It has `noindex` when all its articles have it.
+- **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language, or under the word that you choose: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
+- Nothing is at `/articles` until you make a page there: `narvi:starter` adds a draft with a list and a link to the feed. It is always at `/articles` and links to `/articles/feed.xml`, whatever words the site has: change its path in the builder, and the link leads on.
+
+### The addresses
+
+**Addresses** (`/admin/articles/addresses`, for administrators) has two words for each language of the site: the one for the articles, `articles` at first, and the one for the categories, `category` at first. With `articoli` and `categoria` a category is at `/articoli/categoria/<slug>`, the feed at `/articoli/feed.xml`, and a new article gets a path under `/articoli/`. The language stays in front, as for the pages, so two languages can have the same words.
+
+- **No word moves a page.** The articles and the page that lists them keep their path until somebody changes it in the builder.
+- The old addresses of the categories and of the feed answer with a 301 to the present ones, in one step also after several changes: the setting keeps every pair of words that a language had, and the address is made from the present pair. A public page or a redirect that was already at an old address wins, and a draft there does not. A new one is refused while the old address still leads somewhere: that of the feed always, that of a category while it has public articles. A category without public articles is sent nowhere.
+- A word has the letters of a segment of a [path](pages.md), up to 40. The word for the articles cannot be the code of a language of the site, nor the first word of a route or of a file in `public/`: what Narvi and the modules that are on answer. A module that is turned on later is not looked for, and its own routes answer first.
+- Words are refused when the page of a category, also of one without articles, would hide a page of the site or a draft. A page anywhere else under the word is no problem, and neither is a redirect: the category or the feed then takes its place. Words that do not change are not checked again.
+- It is stored in the settings under `articles.addresses`, and `Addresses` is the only class that makes or reads an address of the module. An agent reads them with `list_article_categories` and cannot change them.
 
 ## The measurement module
 

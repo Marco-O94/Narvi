@@ -21,6 +21,7 @@ class ArticleController extends Controller
     public function index(Request $request): Response
     {
         $site = Site::current();
+        $addresses = Addresses::current();
 
         return Inertia::render('modules/articles/articles', [
             'articles' => Listing::page(
@@ -49,7 +50,8 @@ class ArticleController extends Controller
                     'categories' => $article->categories->pluck('name')->all(),
                 ],
             ),
-            'languages' => $site->allLanguages(),
+            // Where a new article goes, by language, that of the site first.
+            'bases' => array_combine($site->allLanguages(), array_map($addresses->base(...), $site->allLanguages())),
             ...self::choices(),
         ]);
     }

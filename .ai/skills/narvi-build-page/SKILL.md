@@ -387,13 +387,13 @@ What they do not answer stays empty: an empty field shows nothing. **Never fill 
 Then, all as drafts:
 
 1. **A page about each author**, such as `/team/anna-rossi`: a `core/section` with `articles/author`, `level` 1. Add the author with `save_article_author`, with the path of that page as `page`. Write nothing in the page that the list of authors already says.
-2. **The categories**, with `save_article_category`. Each has a page of its own, `/articles/category/<slug>`, as soon as an article in it is public. Do not build one.
+2. **The categories**, with `save_article_category`. Each has a page of its own, such as `/articles/category/<slug>`, as soon as an article in it is public. Do not build one. The site can have other words: `list_article_categories` gives under `addresses` where the articles, the categories and the feed of each language are. Use those in place of the ones written here.
 3. **The page with the list**, best at `/articles`: a level 1 heading, a sentence on what is there, `articles/list` with `paging: true` and `level: 2`, and a `core/styled-text` with the `href` `/articles/feed.xml` for the feed. `narvi:starter` makes this draft when the module is on.
 4. **Each article**, as below. A new one appears in the list by itself when it is public: never write a list of articles by hand.
 5. On the home page, if the user wants it: `articles/list` with `count: 3` and `layout: "grid"`, below a level 2 heading.
 6. Ask whether to add `/articles` to the navigation of the header.
 
-On a site in another language write the props that hold words, such as `publishedLabel` and `nextLabel`: their defaults are in English. In a second language of the site the feed is at `/en/articles/feed.xml` and the categories at `/en/articles/category/<slug>`.
+On a site in another language write the props that hold words, such as `publishedLabel` and `nextLabel`: their defaults are in English. In a second language of the site the language is in front, such as `/en/articles/feed.xml`: `addresses` has these too. Only an administrator changes the words, under Articles, Addresses. When they fit another language than that of the site, say so to the owner.
 
 ## Write an article
 

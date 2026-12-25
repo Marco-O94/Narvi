@@ -56,7 +56,7 @@ class ArticlesPanelTest extends TestCase
         $this->assertSame([$rows[0]], $this->listed('/it/'));
         $this->assertSame([], $this->listed('lilies'));
         $this->get('/admin/articles')->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('languages', ['en', 'it'])
+            ->where('bases', ['en' => '/articles', 'it' => '/it/articles'])
             ->where('moduleNavigation', fn (Collection $entries): bool => $entries->where('group', 'Articles')->pluck('title')->all() === ['Articles', 'Authors', 'Categories']));
     }
 

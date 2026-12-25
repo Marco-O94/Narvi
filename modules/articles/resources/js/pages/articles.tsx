@@ -54,8 +54,8 @@ type Article = {
 };
 
 type Choices = {
-    /** Those of the site, its own first. */
-    languages: string[];
+    /** By language of the site, its own first, where the address of a new article starts. */
+    bases: Record<string, string>;
     authors: Named[];
     categories: Named[];
 };
@@ -67,7 +67,7 @@ export default function Articles({
     ...choices
 }: { articles: Paginated<Article> } & Choices) {
     const [adding, setAdding] = useState(false);
-    const hasLanguages = choices.languages.length > 1;
+    const hasLanguages = Object.keys(choices.bases).length > 1;
 
     return (
         <>
@@ -256,7 +256,7 @@ const letters: Record<string, string> = {
 };
 
 /** A path like those that a person writes. Nothing for a title without Latin letters or digits. */
-const pathOf = (title: string, start: string) => {
+const pathOf = (title: string, base: string) => {
     const name = title
         .normalize('NFD')
         .replace(/\p{M}/gu, '')
@@ -266,10 +266,11 @@ const pathOf = (title: string, start: string) => {
         .slice(0, 200)
         .replace(/^-|-$/g, '');
 
-    return name && `${start}/articles/${name}`;
+    return name && `${base}/${name}`;
 };
 
-function NewArticleForm({ languages, authors, categories }: Choices) {
+function NewArticleForm({ bases, authors, categories }: Choices) {
+    const languages = Object.keys(bases);
     const form = useForm({
         title: '',
         /** Null until somebody types one: it follows the title. */
@@ -280,15 +281,7 @@ function NewArticleForm({ languages, authors, categories }: Choices) {
     });
     const { data, setData, processing } = form;
     const errors = form.errors as Record<string, string>;
-    const path =
-        data.path ??
-        pathOf(
-            data.title,
-            // As the translation of a page gets it.
-            data.language === languages[0]
-                ? ''
-                : `/${data.language.toLowerCase()}`,
-        );
+    const path = data.path ?? pathOf(data.title, bases[data.language]);
 
     return (
         <form

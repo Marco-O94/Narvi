@@ -8,6 +8,7 @@ on one line and without markup, because a site shows them as plain text. The top
 ### Added
 
 - With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
+- With that module, Addresses lets an administrator choose the words in the addresses of the articles, the categories and the feed, for each language of the site, such as articoli and categoria. The old addresses of the categories and of the feed lead to the new ones. The articles that you have stay where they are.
 
 ## [0.3.0] - 2026-12-25
 

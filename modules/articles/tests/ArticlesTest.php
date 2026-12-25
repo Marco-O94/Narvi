@@ -269,7 +269,7 @@ class ArticlesTest extends TestCase
         $this->tool(SaveCategory::class, ['name' => 'Garden'])->assertOk();
         $category = Category::query()->sole();
         $this->tool(SaveCategory::class, ['id' => $category->id, 'revision' => 1, 'name' => 'Gardens'])->assertOk();
-        $this->tool(ListCategories::class)->assertStructuredContent(['categories' => [['id' => $category->id, 'name' => 'Gardens', 'slug' => 'garden', 'revision' => 2, 'articles' => 0]], 'total' => 1, 'page' => 1, 'next_page' => null]);
+        $this->tool(ListCategories::class)->assertStructuredContent(['categories' => [['id' => $category->id, 'name' => 'Gardens', 'slug' => 'garden', 'revision' => 2, 'articles' => 0]], 'total' => 1, 'page' => 1, 'next_page' => null, 'addresses' => ['en' => ['articles' => '/articles', 'category' => '/articles/category/<slug>', 'feed' => '/articles/feed.xml']]]);
 
         // Without an author, as the proposal asks.
         $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => 0, 'dry_run' => true])->assertOk();
