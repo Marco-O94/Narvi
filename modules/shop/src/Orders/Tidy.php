@@ -5,13 +5,13 @@ namespace Narvi\Shop\Orders;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Narvi\Payments\PaymentMessage;
+use Narvi\Payments\PaymentStatus;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\Reservation;
 use Narvi\Shop\Customers\SignInLink;
 use Narvi\Shop\Customers\Withdrawal;
 use Narvi\Shop\Mails\Mail;
-use Narvi\Shop\Payments\PaymentMessage;
-use Narvi\Shop\Payments\PaymentStatus;
 use Narvi\Shop\Selling;
 
 /**
@@ -21,8 +21,6 @@ final class Tidy
 {
     /** The days that an order stays which nobody paid, or which was only a test. None once the module is off. */
     private const int UNPAID_DAYS = 30;
-
-    private const int MESSAGE_DAYS = 90;
 
     /** The days that a mail stays after it was sent or given up. */
     private const int MAIL_DAYS = 30;
@@ -38,7 +36,7 @@ final class Tidy
 
         Cart::query()->where('touched_at', '<=', now()->subDays(Cart::DAYS))->delete();
         Reservation::query()->where('expires_at', '<=', now())->delete();
-        PaymentMessage::query()->where('received_at', '<=', now()->subDays(self::MESSAGE_DAYS))->delete();
+        PaymentMessage::tidy();
         self::deleteUnsold(now()->subDays(self::UNPAID_DAYS));
 
         Order::query()->whereNull('anonymised_at')->where('placed_at', '<=', now()->subYears(Selling::current()['keep_years']))->chunkById(500, fn ($orders) => $orders->each(fn (Order $order) => $order->anonymise()));
@@ -50,8 +48,8 @@ final class Tidy
     private static function deleteUnsold(CarbonInterface $until): void
     {
         Order::query()->whereIn('status', [OrderStatus::Expired, OrderStatus::Cancelled])->whereNull('paid_at')->whereNull('problem')
-            // Money came for it all the same, and the books want to know.
-            ->whereDoesntHave('payments', fn (Builder $payments) => $payments->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Review]))
+            // Money came for it all the same, or may still come, and the books want to know.
+            ->whereDoesntHave('payments', fn (Builder $payments) => $payments->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Review])->orWhere(fn (Builder $payments) => $payments->where('status', PaymentStatus::Expired)->where('check_at', '>', now()->subDay())))
             ->where('ended_at', '<=', $until)->delete();
         Order::query()->where('is_test', true)->where('placed_at', '<=', $until)->delete();
     }

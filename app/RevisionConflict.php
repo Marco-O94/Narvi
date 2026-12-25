@@ -37,4 +37,29 @@ final class RevisionConflict extends ValidationException
 
         throw $conflict;
     }
+
+    /**
+     * What is stored without a revision, in few characters, for a form that saves all of it at once.
+     *
+     * @param  array<int|string, mixed>  $stored
+     */
+    public static function seen(array $stored): string
+    {
+        return hash('xxh128', (string) json_encode($stored));
+    }
+
+    /**
+     * Refuse a form that was opened before somebody else saved the same. Call it where nobody can write in the meantime.
+     *
+     * @param  string  $seen  from seen(), as the form got it
+     * @param  array<int|string, mixed>  $stored
+     *
+     * @throws ValidationException
+     */
+    public static function refuseUnlessSeen(string $seen, array $stored): void
+    {
+        if (! hash_equals(self::seen($stored), $seen)) {
+            throw ValidationException::withMessages(['revision' => __('Somebody changed this after you opened it. Nothing was saved, so that the other change is not lost.')]);
+        }
+    }
 }

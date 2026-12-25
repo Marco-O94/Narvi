@@ -5,6 +5,7 @@ namespace Narvi\Shop;
 use App\Models\Media;
 use App\Site;
 use Closure;
+use Narvi\Payments\Money;
 use Narvi\Shop\Checkout\Delivery;
 use Narvi\Shop\Checkout\Vat;
 use Narvi\Shop\Checkout\Way;

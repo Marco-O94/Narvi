@@ -3,11 +3,14 @@
 namespace Narvi\Shop\Payments;
 
 use App\Measurement;
-use App\Models\Integration;
-use App\Site;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Support\Facades\DB;
+use Narvi\Payments\PaymentChanged;
+use Narvi\Payments\PaymentNews;
+use Narvi\Payments\Payments as Engine;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\ProviderUnreachable;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\Discount;
 use Narvi\Shop\Checkout\Stock;
@@ -18,25 +21,13 @@ use Narvi\Shop\Orders\OrderStatus;
 use Throwable;
 
 /**
- * The only way to pay an order. An order is paid in settle() and nowhere else, after this server asked the provider: what a browser or a message says
- * only makes it ask. The provider is never asked inside a transaction.
+ * The only way to pay an order. The engine that all modules share asks the provider and writes the payment, and an order is paid in heard() and nowhere else, which hears
+ * from it what became of the money.
  */
 final class Payments
 {
-    /** How long the pieces wait for somebody who is paying. */
+    /** How long the pieces wait for somebody who is paying: longer than the page of the provider is open. */
     public const int MINUTES = 45;
-
-    /** How long the page of the provider is open: at least 30 for Stripe, and less than the pieces wait. */
-    private const int PAGE_MINUTES = 31;
-
-    /** How long a payment can be on its way, such as a direct debit. */
-    private const int PROCESSING_DAYS = 14;
-
-    /** When the schedule asks about an open payment, in minutes after it began. A message mostly comes before. */
-    private const array CHECKS = [5, 15, 35];
-
-    /** How long after its page closed a payment that nobody can look up stops nobody any more, in minutes. */
-    private const int GRACE_MINUTES = 15;
 
     private const int TRIES = 5;
 
@@ -45,10 +36,7 @@ final class Payments
      */
     public static function add(Order $order, string $provider): Payment
     {
-        return $order->payments()->create([
-            'provider' => $provider, 'is_test' => $order->is_test, 'status' => PaymentStatus::Created, 'amount' => $order->total, 'currency' => $order->currency,
-            'closes_at' => now()->addMinutes(self::PAGE_MINUTES), 'check_at' => now()->addMinutes(self::CHECKS[0]),
-        ]);
+        return Engine::add($order->payments(), $provider, $order->is_test, $order->total, $order->currency);
     }
 
     /**
@@ -56,30 +44,7 @@ final class Payments
      */
     public static function start(Payment $payment): Payment
     {
-        if ($payment->status !== PaymentStatus::Created) {
-            return $payment;
-        }
-
-        $order = $payment->order;
-
-        try {
-            [$provider, $connection] = self::service($payment);
-            $page = $provider->start($payment, Site::url($order->path('/return')), Site::url($order->path()), $connection);
-            $values = ['status' => PaymentStatus::Open, 'reference' => $page->reference, 'url' => $page->url, 'error' => null];
-        } catch (Throwable $exception) {
-            $values = ['status' => PaymentStatus::Failed, 'check_at' => null, 'error' => self::reason($exception)];
-        }
-
-        DB::transaction(function () use ($payment, $values): void {
-            $stored = Payment::query()->lockForUpdate()->findOrFail($payment->id);
-
-            // A double click starts the same payment twice: the one that got the page counts.
-            if ($stored->status === PaymentStatus::Created || ($stored->reference === null && $stored->status === PaymentStatus::Failed)) {
-                $stored->update($values);
-            }
-        });
-
-        return $payment->refresh();
+        return Engine::start($payment);
     }
 
     /**
@@ -87,12 +52,7 @@ final class Payments
      */
     public static function ask(Payment $payment): void
     {
-        // One statement, so that of many pages at once only one asks.
-        $isFirst = Payment::query()->whereKey($payment->id)->where(fn ($query) => $query->whereNull('asked_at')->orWhere('asked_at', '<=', now()->subSeconds(5)))->update(['asked_at' => now()]) === 1;
-
-        if ($isFirst) {
-            rescue(fn () => self::settle($payment), report: fn (Throwable $exception): bool => ! $exception instanceof ProviderUnreachable);
-        }
+        Engine::ask($payment);
     }
 
     /**
@@ -104,24 +64,7 @@ final class Payments
      */
     public static function settle(Payment $payment, bool $mayCapture = true): void
     {
-        $payment->refresh();
-
-        // Without a reference nobody ever saw a page on which to pay.
-        if ($payment->reference === null || $payment->status->isFinal()) {
-            return;
-        }
-
-        [$provider, $connection] = self::service($payment);
-        $payment->update(['asked_at' => now()]);
-        $seen = $provider->look($payment, $connection);
-
-        if ($seen->status === SeenStatus::Approved && $mayCapture) {
-            $seen = self::mayCapture($payment, $seen) ? $provider->capture($payment, $connection) : new Seen(SeenStatus::Expired, error: 'The order could no longer be paid, so nothing was charged.');
-        }
-
-        self::changing($payment->order_id, fn (Order $order) => self::write($order, Payment::query()->lockForUpdate()->findOrFail($payment->id), $seen));
-        $payment->refresh();
-        self::confirm($payment->order()->firstOrFail());
+        Engine::settle($payment, $mayCapture);
     }
 
     /**
@@ -177,7 +120,7 @@ final class Payments
             return self::close($order, mayCapture: false) && self::changing($order->id, fn (Order $order): bool => self::end($order, OrderStatus::Cancelled));
         } catch (ProviderUnreachable $unreachable) {
             // Nobody can pay on a page that closed, so the visitor does not wait until the provider answers again.
-            return $order->payments()->first()?->closes_at <= now()->subMinutes(self::GRACE_MINUTES) ? self::abandon($order, OrderStatus::Cancelled) : throw $unreachable;
+            return Engine::isOver($order->payments()->firstOrFail()) ? self::abandon($order, OrderStatus::Cancelled) : throw $unreachable;
         }
     }
 
@@ -198,45 +141,21 @@ final class Payments
     }
 
     /**
-     * For the schedule: ask about the payments that nobody told us of, and end the orders that nobody paid. So a message that never comes loses nothing.
+     * For the schedule: ask about the payments that nobody told us of, and end the orders that nobody paid. So a message that never comes loses nothing. An order that goes
+     * wrong stops no other.
      */
     public static function checkAll(): void
     {
-        foreach (Payment::query()->where('check_at', '<=', now())->lazyById(100) as $payment) {
-            self::check($payment);
-        }
+        Engine::checkAll(Payment::class);
 
         foreach (Order::query()->where('status', OrderStatus::Pending)->where('pay_until', '<=', now())->lazyById(100) as $order) {
-            self::expire($order);
+            rescue(fn () => self::expire($order));
         }
 
         // The process may have ended between the commit and this.
-        Order::query()->whereIn('status', [OrderStatus::Paid, OrderStatus::Shipped])->whereNotNull('visit')->lazyById(100)->each(self::confirm(...));
-    }
-
-    private static function check(Payment $payment): void
-    {
-        $isLost = false;
-
-        try {
-            self::settle($payment);
-        } catch (Throwable $exception) {
-            $isLost = true;
-            self::unreachable($payment, $exception);
+        foreach (Order::query()->whereIn('status', [OrderStatus::Paid, OrderStatus::Shipped])->whereNotNull('visit')->lazyById(100) as $order) {
+            rescue(fn () => self::confirm($order));
         }
-
-        $payment->refresh();
-        $checks = $payment->checks + 1;
-        $next = match (true) {
-            $payment->status === PaymentStatus::Processing => now()->addDay(),
-            // Also when its order ended without an answer.
-            $isLost && $payment->created_at > now()->subDays(self::PROCESSING_DAYS) => now()->addHour(),
-            ! $payment->status->isUnderWay() => null,
-            isset(self::CHECKS[$checks]) => $payment->created_at?->addMinutes(self::CHECKS[$checks]),
-            // The end of the order asks once more.
-            default => null,
-        };
-        $payment->update(['checks' => $checks, 'check_at' => $next]);
     }
 
     private static function expire(Order $order): void
@@ -249,8 +168,7 @@ final class Payments
                 return;
             }
         } catch (Throwable $exception) {
-            $payment = $order->payments()->firstOrFail();
-            self::unreachable($payment, $exception);
+            Engine::unreachable($order->payments()->firstOrFail(), $exception);
 
             // After a day nobody waits any more. Money may still arrive, and then the order is paid late.
             $order->placed_at > now()->subDay() ? $order->update(['pay_until' => now()->addHour()]) : self::abandon($order, OrderStatus::Expired);
@@ -271,17 +189,8 @@ final class Payments
     {
         $payment = $order->payments()->first();
 
-        if ($payment !== null && $payment->status === PaymentStatus::Open) {
-            // First what is true, because it may be paid.
-            self::settle($payment, $mayCapture);
-
-            if ($payment->status === PaymentStatus::Open) {
-                [$provider, $connection] = self::service($payment);
-
-                if (! $provider->close($payment, $connection)) {
-                    self::settle($payment, $mayCapture);
-                }
-            }
+        if ($payment !== null) {
+            Engine::close($payment, $mayCapture);
         }
 
         $order->refresh();
@@ -312,87 +221,51 @@ final class Payments
     }
 
     /**
-     * Whether the money of a buyer who agreed may be taken: the order still waits for exactly this payment, and its pieces are there.
+     * What follows for the order from what became of its money. In the transaction that writes the payment, with the order and the payment locked.
      */
-    private static function mayCapture(Payment $payment, Seen $seen): bool
+    public static function heard(PaymentChanged $event): void
     {
-        return self::changing($payment->order_id, function (Order $order) use ($payment, $seen): bool {
-            $until = now()->addMinutes(10);
-            $may = $order->status === OrderStatus::Pending && self::isWhatWeAsked($payment, $seen) && $order->payments()->value('id') === $payment->id && Stock::reserve($order, $order->pay_until?->max($until) ?? $until);
+        [$order, $payment] = [$event->payable, $event->payment];
 
-            if ($may) {
-                $order->update(['pay_until' => $order->pay_until?->max($until) ?? $until]);
-            }
+        if (! $payment instanceof Payment || ! $order instanceof Order) {
+            return;
+        }
 
-            return $may;
-        });
+        if ($event->refund instanceof Refund) {
+            Refunds::heard($order, $event->refund, $event);
+
+            return;
+        }
+
+        match ($event->news) {
+            PaymentNews::Processing => self::onItsWay($order),
+            PaymentNews::Paid => self::paid($order, $payment),
+            PaymentNews::Failed, PaymentNews::Cancelled => self::notPaid($order, $payment, $event->was),
+            PaymentNews::Review => self::review($order, $payment),
+            PaymentNews::Disputed => $order->flag('dispute', ['provider' => $payment->provider]),
+            // Once: whoever looked at it is not told again each hour.
+            PaymentNews::Unreachable => $order->problem === null && $order->history()->where('data->problem', 'unreachable')->doesntExist() && $order->flag('unreachable', ['provider' => $payment->provider]),
+            PaymentNews::Refunded, PaymentNews::RefundFailed => null,
+        };
     }
 
-    private static function isWhatWeAsked(Payment $payment, Seen $seen): bool
+    private static function onItsWay(Order $order): void
     {
-        return $seen->amount === $payment->amount && $seen->currency === $payment->currency && $seen->isTest === $payment->is_test && $seen->ours === $payment->id;
+        if ($order->status === OrderStatus::Pending) {
+            self::wait($order, now()->addDays(Engine::PROCESSING_DAYS));
+            Cart::ordered($order);
+            $order->tell('processing');
+        }
     }
 
-    /**
-     * What the provider says, with the order and the payment locked.
-     */
-    private static function write(Order $order, Payment $payment, Seen $seen): void
+    private static function paid(Order $order, Payment $payment): void
     {
-        if ($payment->status->isFinal() || in_array($seen->status, [SeenStatus::Open, SeenStatus::Approved], true)) {
-            return;
-        }
-
-        $payment->fill(['error' => $seen->error, 'charge' => $seen->charge ?? $payment->charge]);
-
-        if (in_array($seen->status, [SeenStatus::Failed, SeenStatus::Expired], true)) {
-            $wasProcessing = $payment->status === PaymentStatus::Processing;
-            $payment->fill(['status' => $seen->status === SeenStatus::Failed ? PaymentStatus::Failed : PaymentStatus::Expired, 'check_at' => null])->save();
-
-            if ($wasProcessing && $order->status === OrderStatus::Pending) {
-                // The pieces waited for days: from now on they wait as for anybody who can try again. The order waits for a day, because the buyer has to
-                // read the mail first.
-                Stock::reserve($order, now()->addMinutes(self::MINUTES));
-                $order->update(['pay_until' => now()->addDay()]);
-                $order->tell('payment_failed', ['payment' => $payment->id]);
-            }
-
-            return;
-        }
-
-        $payment->fill(['received' => $seen->amount, 'received_currency' => $seen->currency]);
-
-        if (! self::isWhatWeAsked($payment, $seen)) {
-            $payment->fill(['status' => PaymentStatus::Review, 'check_at' => null])->save();
-            $order->flag('amount', ['asked' => $payment->amount, 'currency' => $payment->currency, 'received' => $seen->amount, 'received_currency' => $seen->currency]);
-
-            if ($order->status === OrderStatus::Pending) {
-                // Time for a person to look at it before others get the pieces.
-                self::wait($order, now()->addDay());
-            }
-
-            return;
-        }
-
-        if ($seen->status === SeenStatus::Processing) {
-            $isNew = $payment->status !== PaymentStatus::Processing;
-            $payment->fill(['status' => PaymentStatus::Processing, 'check_at' => now()->addDay()])->save();
-
-            if ($isNew && $order->status === OrderStatus::Pending) {
-                self::wait($order, now()->addDays(self::PROCESSING_DAYS));
-                Cart::ordered($order);
-                $order->tell('processing');
-            }
-
-            return;
-        }
-
-        $payment->fill(['status' => PaymentStatus::Paid, 'paid_at' => now(), 'check_at' => null])->save();
-
         match ($order->status) {
             OrderStatus::Pending, OrderStatus::Expired => self::pay($order, $payment),
             OrderStatus::Paid, OrderStatus::Shipped => $order->flag('twice', ['provider' => $payment->provider, 'amount' => $payment->amount]),
             OrderStatus::Cancelled => $order->flag('after_end', ['provider' => $payment->provider, 'amount' => $payment->amount]),
         };
+        DB::afterCommit(fn () => self::confirm($order));
     }
 
     private static function pay(Order $order, Payment $payment): void
@@ -404,6 +277,27 @@ final class Payments
 
         if (! $isAllThere) {
             $order->flag('stock', ['missing' => $order->lines->filter(fn (OrderLine $line): bool => $line->taken < $line->quantity && $line->available_on === null)->mapWithKeys(fn (OrderLine $line): array => [$line->sku => $line->quantity - $line->taken])->all()]);
+        }
+    }
+
+    private static function notPaid(Order $order, Payment $payment, ?PaymentStatus $was): void
+    {
+        if ($was === PaymentStatus::Processing && $order->status === OrderStatus::Pending) {
+            // The pieces waited for days: from now on they wait as for anybody who can try again. The order waits for a day, because the buyer has to
+            // read the mail first.
+            Stock::reserve($order, now()->addMinutes(self::MINUTES));
+            $order->update(['pay_until' => now()->addDay()]);
+            $order->tell('payment_failed', ['payment' => $payment->id]);
+        }
+    }
+
+    private static function review(Order $order, Payment $payment): void
+    {
+        $order->flag('amount', ['asked' => $payment->amount, 'currency' => $payment->currency, 'received' => $payment->received, 'received_currency' => $payment->received_currency]);
+
+        if ($order->status === OrderStatus::Pending) {
+            // Time for a person to look at it before others get the pieces.
+            self::wait($order, now()->addDay());
         }
     }
 
@@ -443,46 +337,6 @@ final class Payments
             'value' => $order->total,
             'currency' => $order->currency,
         ];
-    }
-
-    private static function unreachable(Payment $payment, Throwable $exception): void
-    {
-        if (! $exception instanceof ProviderUnreachable) {
-            report($exception);
-        }
-
-        $payment->update(['error' => self::reason($exception)]);
-
-        if ($payment->created_at <= now()->subDay()) {
-            // Once: whoever looked at it is not told again each hour.
-            self::changing($payment->order_id, fn (Order $order) => $order->problem === null && $order->history()->where('data->problem', 'unreachable')->doesntExist() && $order->flag('unreachable', ['provider' => $payment->provider]));
-        }
-    }
-
-    /**
-     * What a person reads. The message of any other exception can hold what must not be stored.
-     */
-    public static function reason(Throwable $exception): string
-    {
-        return $exception instanceof ProviderRefused || $exception instanceof ProviderUnreachable ? mb_substr($exception->getMessage(), 0, 500) : 'The provider could not be asked. The log of the application says why.';
-    }
-
-    /**
-     * @return array{PaymentProvider, Integration}
-     *
-     * @throws ProviderUnreachable also when the keys are now of the other kind: a test key knows nothing of a real payment
-     */
-    public static function service(Payment $payment): array
-    {
-        $providers = app(Providers::class);
-        $provider = $providers->of($payment->provider);
-        $connection = $providers->connected()[$payment->provider] ?? null;
-
-        if ($provider === null || $connection === null || $provider->isTest($connection) !== $payment->is_test) {
-            throw new ProviderUnreachable('It is no longer connected with the keys of this payment.');
-        }
-
-        return [$provider, $connection];
     }
 
     /**

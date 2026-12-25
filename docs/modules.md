@@ -39,15 +39,15 @@ A module is code. It enters like the rest of the code, with Composer and a revie
 `contact` is the name of the module: lowercase letters, digits and hyphens, neither `core` nor `site`. It is also the
 namespace of its blocks, and no other source can install a block there. The rest is what the [Marketplace](#on-and-off) says about it:
 
-| Field         | What it is                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `provider`    | The service provider. **Never list it in `providers`**: Laravel would register it also while the module is off                                                                       |
-| `title`       | The name for people                                                                                                                                                                  |
-| `icon`        | Its icon in the menu: `chart-column`, `inbox`, `newspaper`, `shopping-bag` or `text-search`, those of `resources/js/components/module-icon.tsx`. Any other shows a piece of a puzzle |
-| `position`    | A number that sorts it among the modules of the menu. One without it comes after the others, by name                                                                                 |
-| `description` | One sentence: what a site gets from it                                                                                                                                               |
-| `adds`        | What appears on the site and in the panel, one short text each                                                                                                                       |
-| `on`          | Whether it is on for a site that never chose. `false` when it is left out                                                                                                            |
+| Field         | What it is                                                                                                                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`    | The service provider. **Never list it in `providers`**: Laravel would register it also while the module is off                                                                                        |
+| `title`       | The name for people                                                                                                                                                                                   |
+| `icon`        | Its icon in the menu: `calendar-days`, `chart-column`, `inbox`, `newspaper`, `shopping-bag` or `text-search`, those of `resources/js/components/module-icon.tsx`. Any other shows a piece of a puzzle |
+| `position`    | A number that sorts it among the modules of the menu. One without it comes after the others, by name                                                                                                  |
+| `description` | One sentence: what a site gets from it                                                                                                                                                                |
+| `adds`        | What appears on the site and in the panel, one short text each                                                                                                                                        |
+| `on`          | Whether it is on for a site that never chose. `false` when it is left out                                                                                                                             |
 
 It is under `laravel` because that is the part of a `composer.json` that Laravel keeps in `bootstrap/cache`, and each request reads it. **Raise the `version` of the module when you change
 it**: Composer installs a package again only when its version changes. In this repository, run `composer update narvi/<name>` after that.
@@ -90,6 +90,9 @@ the routes and the configuration that `php artisan optimize` cached, so `mergeCo
 **An agent cannot turn a module on or off**: it reads them with [`list_modules`](mcp.md#tools). A module can open the registration, publish addresses and give agents new tools, and the panel asks for a password that an agent does not have.
 
 A module that a site adds itself can do the same. One whose provider is in `extra.laravel.providers`, with its name in `extra.narvi.module`, is always on, and loads its own migrations.
+
+A package that adds nothing by itself, and is there for other modules, has its provider in `extra.laravel.providers` and **no** `extra.narvi`: it is no module, so neither the Marketplace nor `narvi:modules` lists it. A module that needs it
+names it in the `require` of its `composer.json`. `modules/payments` is [the only one](#taking-money). It can add an [integration](#integrationmodule-name-adapter) under the name of a module that is off: the module stays off, and its namespace reserved.
 
 ### In a test
 
@@ -868,6 +871,107 @@ An order is paid later, and a payment service says so without the visitor. A sho
 - An adapter whose service takes events from the server implements `Narvi\Core\Modules\ServerMeasurementAdapter` in place of `MeasurementAdapter`: `hearsServer()` says whether it can now, such as once its key is there. For the others `visit()` keeps nothing.
 - An event carries the time at which `confirm()` was called. What is older than 7 days is given up, because Meta and OpenAI refuse it.
 
+## Taking money
+
+`modules/payments` (`Narvi\Payments`) is what the modules that take money share: Stripe and PayPal, their messages, and one engine for the payments and the refunds. It is no module and has no switch, and **it adds nothing until a module that is on says that it takes money**. The shop and the bookings do. It knows no order and no
+other thing that is sold.
+
+A module that takes money has two tables of its own, with the columns of `shop_payments` and `shop_refunds` and a real foreign key to what it sells, and two models that extend `Narvi\Payments\Payment` and `Narvi\Payments\Refund`. Copy `Narvi\Shop\Payments\Payment`. In `boot()`:
+
+```php
+$this->app->make(Providers::class)->serve('acme', AcmePayment::class);
+Event::listen(PaymentChanged::class, AcmePayments::heard(...));
+```
+
+| Method of the payment | What it does                                                                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asked()`             | An `Asked`: the language, what it is for, the email, the paths to come back to, an address of delivery, whether [Klarna](#klarna) may be chosen, and whether what takes days is left out (`atOnce`) |
+| `payable()`           | What is paid for, **locked before any payment**, so that everybody locks in the same order                                                                                                          |
+| `keep()`              | Asked before the money is taken. It is a promise and no question: with true the pieces or the place are held for ten more minutes at least. With false nothing is taken                             |
+| `found()`             | Writes a refund that somebody made on the site of the provider                                                                                                                                      |
+| `siblings()`          | All the payments for the same thing, the newest first: money is taken only for the newest                                                                                                           |
+| `refunds()`           | Those of this payment                                                                                                                                                                               |
+
+| Method of the engine                          | What it does                                                                                                                                                                                                                                          |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Payments::add()`, then `start()`             | Writes a payment, in the transaction that writes what is sold, and after the commit asks for the page on which one pays. The page is open for 31 minutes: hold what you sell for longer                                                               |
+| `Payments::settle()`                          | **The only way to a paid payment.** It asks the provider, and never believes a browser or a message, so call it as often as you like. `ask()` is the same for a page that a visitor loads again                                                       |
+| `Payments::close()`, `isOver()`               | Makes sure that nobody can pay any more, and says whether the page is closed for 15 minutes when the provider does not answer                                                                                                                         |
+| `Payments::checkAll()`, `Refunds::checkAll()` | For the schedule of the module, every five minutes, each in `rescue()`. A row that goes wrong stops no other                                                                                                                                          |
+| `Refunds::refuseUnlessPossible()`, `send()`   | Write the refund yourself, with what it stands for, after the first, and call the second after the commit. Without an answer the same refund is asked for again, and never a second one. `done()` is for money that a person gave back in another way |
+| `PaymentMessage::tidy()`                      | For the daily schedule: deletes the messages of 90 days ago                                                                                                                                                                                           |
+
+The engine says what happened with **one event, `PaymentChanged`, inside the transaction that writes it**, with `payable` and `payment` locked. A listener looks first whether `payment` is of its own model, writes what follows, and asks no service: when it throws, all of it is undone and tried again. `DB::afterCommit()` is for
+the rest.
+
+| `news`                     | When                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Processing`               | The money is on its way, for the first time                                                         |
+| `Paid`                     | What was asked for arrived, also late: `was` says what the payment was before                       |
+| `Failed`, `Cancelled`      | The provider refused it, or its page ended without money                                            |
+| `Review`                   | Another amount or currency arrived, or money of a test. **It never pays**, and a person looks at it |
+| `Refunded`, `RefundFailed` | With `refund`. One that was done can fail later. `isFirst` is false when it had been done before    |
+| `Disputed`                 | The buyer asked their bank or the provider for the money                                            |
+| `Unreachable`              | Nobody could be asked for a day, about the payment or about `refund`. Said at each try              |
+
+A message that comes twice, late or never changes nothing: it only makes the server ask, and what was said once is not said again.
+
+- **The names say "shop"**, from when only the shop took money: the integrations `shop/stripe` and `shop/paypal`, the address `/shop/payments/<provider>/messages`, which owners typed at Stripe and PayPal, and the table `shop_payment_messages`. They work the same while the shop is off, and do not change.
+- **A message about a payment of a module that is off** is taken as one of another site with the same account, when another module that takes money is on: it is answered with 200, and taken only when somebody sends it again from the site of the provider once the module is on. When the module is turned on again, its schedule asks about each payment and refund that was open. Only a dispute, or a refund that somebody made at the provider in
+  the meantime, is not known here. When no such module is on the address does not exist, and the provider tries again for some days.
+
+### A payment provider
+
+A class that implements `Narvi\Payments\PaymentProvider`, added with `app(Providers::class)->add('acme', AcmeProvider::class)`. Its keys are those of the integration `shop/acme`. `HostedProvider` has what Stripe and PayPal share. `hear()` checks the signature of a message and says which payment or refund it is about. `look()` says with `mayStillPay` that somebody can be on a page behind its own, such as that of Klarna: the schedule then asks about the payment each hour until 4 hours after the page closed, also when what was sold has ended.
+`modules/payments/tests/PretendProvider.php` is the one for the tests, and never runs on a site.
+
+`capabilities()` says what it can do, and nothing else is taken for granted:
+
+| `Capabilities`                               | Stripe                   | PayPal                                                            |
+| -------------------------------------------- | ------------------------ | ----------------------------------------------------------------- |
+| `hostedPage`: a page of its own              | Yes                      | Yes                                                               |
+| `takesByItself`: `capture()` is never called | Yes                      | No: the visitor agrees, `keep()` answers, and the server takes it |
+| `holdsForLater`: takes the money days later  | Not built                | Not built                                                         |
+| `closesPage`                                 | Yes                      | No, but nothing moves without `capture()`                         |
+| `refunds`, `refundsInPart`                   | Yes                      | Yes                                                               |
+| `canBeSlow`: means of payment that take days | Yes                      | No, Narvi asks for those that pay at once                         |
+| `canRefuseSlow`                              | Yes, by the name of each | Not needed                                                        |
+
+With `atOnce` a payment is refused by a provider that can be slow and cannot leave that out, and `Refunds` refuses what a provider cannot give back.
+
+`Providers::label()` is what a visitor reads who chooses how to pay, and `Providers::paidWith()` what one reads of a payment that was made. `Providers::CURRENCIES` are those that both services take with two decimals.
+
+### Klarna
+
+Klarna is no provider of its own: a visitor chooses it **on the page of Stripe**, with the keys, the messages and the refunds of Stripe. Whom Klarna refuses pays there by card. The setting `klarna` of the integration `shop/stripe` says whether it is offered: `yes`, `no`, or none in a connection of 0.2.0, where the Dashboard of Stripe decides until somebody saves the settings.
+
+`Klarna::offers($stripe, $fits, $currency, $country)` gives the answer for `Asked::$klarna`. **The module says whether what it sells fits**, and never the browser. The rest is checked there:
+
+| What must be true for a yes                                                                                 | Who knows it |
+| ----------------------------------------------------------------------------------------------------------- | ------------ |
+| The setting is `yes`                                                                                        | `Klarna`     |
+| The Dashboard of Stripe does not say that Klarna is off. It is asked once an hour, and not known is not off | `Klarna`     |
+| The currency is one of Klarna, and the country of the buyer, when it is known, uses it with Klarna          | `Klarna`     |
+| No company buys, the whole price is paid, and it is sent or done soon                                       | The module   |
+| The amount is one that Klarna takes in that country, and Klarna accepts the buyer                           | Stripe       |
+
+With `false` the page of Stripe leaves Klarna out. With `null` nobody chose, and Stripe decides: a module that must never offer it by accident passes `Klarna::offers(...) === true`. Never ask another price for it.
+
+### Who sells
+
+`Narvi\Payments\Seller` knows who sells, for every module that sells something: the name and the address, the country, the legal pages, a sentence on the VAT and for how many years names are kept. It is stored in the setting `shop.selling`, where the shop has more of its own: `Seller::change()` leaves that as it is.
+
+- `current()`, `knows()`, `pages($language)`, `hasPages([...])` and `terms($language, [...])`, the text that a buyer accepts.
+- A form sends back `RevisionConflict::seen(Seller::current())`, and `change()` refuses it when somebody saved in the meantime, also in another module.
+
+### Mails that wait
+
+`Narvi\Core\Mails\WaitingMail` is a mail that is written in the transaction that makes it necessary, and that the schedule sends: nobody waits for a mail server, and nothing fails because of one. Copy `Narvi\Shop\Mails\Mail`: a table of its own with the columns of `shop_mails`, `letter()` with what to send, and `counters()` with the table that keeps when it last ran. Call `sendAll()` each minute. After five more tries within about 13 hours a mail has failed, and `sendAgain()` starts again. `isRunning()` says whether the schedule ran in the last hour.
+
+### Pages about one buyer
+
+The middleware `App\Http\Middleware\NotStored` is for a checkout, or a page whose address has a secret: no cache, history or search engine keeps it, and with a route parameter `secret` or `token` the address is told to nobody.
+
 ## The shop module
 
 `modules/shop` starts off. It is a **catalogue**: visitors see the products with their price and stock. The [cart, the checkout and the orders](#selling) are there, with [Stripe and PayPal](#stripe-and-paypal) for the payments, and stay closed to visitors until a person has set [all that selling needs](#before-you-sell).
@@ -1129,16 +1233,23 @@ Both are under **Integrations**, and a site can use one or both. The visitor pay
 | Where        | [dashboard.stripe.com](https://dashboard.stripe.com), a restricted key that writes Checkout Sessions and Refunds and reads PaymentIntents | An app at [developer.paypal.com](https://developer.paypal.com)                                              |
 | What to type | The key and the signing secret of the webhook                                                                                             | The environment, the client ID, the ID of the webhook and the client secret                                 |
 | To try it    | A key that begins with `sk_test_` or `rk_test_`                                                                                           | The environment `sandbox`                                                                                   |
-| What it gets | The email, the amount, the language and the address of the page of the order                                                              | The name and the address of the delivery, the amount, the language and the address of the page of the order |
+| What it gets | The email, the amount, the language and the address of the page of the order. Klarna asks on a page of its own for what it needs          | The name and the address of the delivery, the amount, the language and the address of the page of the order |
 
 1. Copy the address under **Address for its messages** into the webhook of the provider, with the events that the panel lists. It needs HTTPS and the right `APP_URL`.
 2. Type the keys, save, and press **Send a test**. It charges nothing. It says whether the keys work and may read what the shop needs, whether they are test keys, and whether a signed message has come since the keys were typed. That a restricted key may also write shows only with the first payment and the first refund.
 3. Buy something with test keys while you are signed in as an administrator. Then connect the real ones: they have their own webhook and secret, and Stripe refuses a real key without a new one.
 
-- **An order is paid only by the answer of the provider to the server.** A message with a wrong or old signature is refused, and a right one only makes the server ask. So one that comes twice, late or never changes nothing: the scheduler asks too.
+- **An order is paid only by the [answer of the provider to the server](#taking-money).** A message with a wrong or old signature is refused, and a right one only makes the server ask. So one that comes twice, late or never changes nothing: the scheduler asks too.
 - **Another amount, another currency or a test key never pays an order.** It gets the problem `amount`, and a person decides.
 - PayPal takes the money only when the server asks for it, after the visitor agreed. The server does that only while the pieces are there.
 - In Stripe turn off the means of payment that take days, such as a bank debit: an order waits for them with its pieces. When one fails, the buyer gets a mail and has a day to pay again.
+- **Klarna** is a choice in the settings of Stripe. With `yes` visitors find it on the page of Stripe, but for a company and for what is sent later. A connection made with Narvi 0.2.0 works as before, and shows Klarna when it is on in your Dashboard, until you save its settings and choose. Before you choose `yes`:
+    - Turn Klarna on in your Dashboard, under **Payment methods**, and see whether it is available for your account. **Send a test** says how it stands.
+    - Klarna asks for a separate approval for hotels and other accommodation, tours, events, medical services and down payments. Ask Stripe Support in writing whether your business may use it, and say how long before the stay or the service people pay.
+    - It is not for sales to companies, nor for vouchers and gift cards. The shop leaves it out when the buyer types a company, but does not know which product is a voucher: choose `no` when you sell those.
+    - It [costs more than a card](https://stripe.com/en-it/pricing/local-payment-methods), and you may not add that to the price.
+    - Refunds are possible for 180 days. Your invoices for these orders must not show your bank account.
+    - Do not buy from your own business with it, not even as a test. Use a test key.
 - When the keys cannot be read any more, as after a change of `APP_KEY`, the provider counts as not connected.
 - The keys are encrypted, and no page, tool or log shows them. Leave the webhook in place when you change a key, and disconnect a provider only when no payment and no refund is open.
 - The module cannot be turned off while somebody is paying, or while a refund waits for its answer.
@@ -1167,42 +1278,177 @@ No card data passes through the site. None of this is in a log, an event or a to
 
 More is for the owner: the conditions of sale, the information on the withdrawal and the notice on the legal guarantee, which Narvi does not write, how many years orders are kept, which VAT is charged, and how invoices and receipts are made. No tool of an AI agent sets a rate of VAT, a price of the delivery or a discount code: a person does it in the panel.
 
-#### A payment provider
-
-A class that implements `Narvi\Shop\Payments\PaymentProvider`, added with `app(Providers::class)->add('acme', AcmeProvider::class)`. Its keys are those of the integration `shop/acme`. `HostedProvider` has what Stripe and PayPal share. Only `Payments::settle()` makes an order paid: call it when a message comes, in any order and as often as it comes. It asks the provider, and never believes the message. The route for the messages, `POST /shop/payments/acme/messages`, is there: `hear()` checks the signature and says which payment or refund a message is about. `modules/shop/tests/PretendProvider.php` is the one for the tests, and never runs on a site.
-
 ### In the code of the shop
 
 Pages, feeds and a cart ask the same methods, so they cannot say two different things:
 
-| Method                                               | What it gives                                                                                                                                                                                                                                            |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Product::public()`, `Product::publicIn($language)`  | The query of those that visitors can open                                                                                                                                                                                                                |
-| `Product::at($language, $slug)`                      | The public product at a path, also at an old one: when `pathIn($language)` differs, answer 301                                                                                                                                                           |
-| `$product->textsIn($language)`, `word()`, `pathIn()` | Its texts, an option or a detail in a language, and its path. `null` when it is not there in that language                                                                                                                                               |
-| `$product->sold()`                                   | The variants that visitors and channels get: those with a price                                                                                                                                                                                          |
-| `$variant->offer()`                                  | `currency`, `amount`, `earlier` (what a reduction is announced from, or `null`) and `until`. `null` without a price                                                                                                                                      |
-| `$variant->availability()`                           | `in_stock`, `out_of_stock`, `preorder` or `backorder`, by the stock and the day                                                                                                                                                                          |
-| `$variant->titleIn()`, `pathIn()`, `detailsIn()`     | Of the variant in a language: the path has `?sku=` when the product has more than one                                                                                                                                                                    |
-| `$variant->perUnit($amount)`                         | The price per kilogram, litre or other unit                                                                                                                                                                                                              |
-| `Money::decimal()`, `text()`, `shown()`              | An amount as `129.00`, as `129.00 EUR`, and as a visitor of a language reads it                                                                                                                                                                          |
-| `$product->pictureProblems()`                        | Why a channel may refuse a picture: `src`, `rule` (`format`, `dimensions` or `bytes`) and `message`                                                                                                                                                      |
-| `Media::shareUrl()`                                  | The whole address of the copy of a picture for a channel                                                                                                                                                                                                 |
-| `Shop::sells()`                                      | Whether a visitor can buy on the site. **It is false until all that [selling](#selling) needs is there**, and the feeds, the structured data and the notes of the channels read it: nothing may tell a channel anything else. `Shop::missing()` says why |
-| `Checkout::offer()`                                  | What a cart costs in a country, with a way and its code: the articles, the totals, the ways, and why something cannot go there. The page and the order both use it                                                                                       |
-| `Totals::of()`, `Totals::share()`                    | The amounts of an order from its articles, discount, way and rates, and an amount shared without losing a cent                                                                                                                                           |
-| `Refunded::of()`                                     | What a refund gives back of an order, by pieces, delivery or a free amount, with the VAT in it. It refuses more than what is left                                                                                                                        |
-| `Selling::current()`                                 | Who sells, the country, the VAT, the pages, the days of withdrawal and the years. `Selling::pages($language)` has those pages that are public                                                                                                            |
-| `Payments::settle()`                                 | The only way to a paid order: it asks the provider                                                                                                                                                                                                       |
-| `Refunds::make()`, `cancel()`, `giveBack()`          | The only ways to give money back                                                                                                                                                                                                                         |
-| `Order::send()`                                      | Marks a paid order as sent. The buyer gets a mail                                                                                                                                                                                                        |
-| `Customer::of($request)`                             | Who is signed in to the shop, which is nobody of the panel                                                                                                                                                                                               |
-| `Mail::add()`, `tellShop()`                          | Write a mail that the schedule sends. A new kind is a line in `Mail::KINDS`, its content in `Letter` and its words in `lang/`                                                                                                                            |
-| `OrderChanged`                                       | The event of an order that was paid, sent, refunded or ended, inside the transaction. Listen to it to write, and do the slow work after the commit                                                                                                       |
+| Method                                                 | What it gives                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Product::public()`, `Product::publicIn($language)`    | The query of those that visitors can open                                                                                                                                                                                                                |
+| `Product::at($language, $slug)`                        | The public product at a path, also at an old one: when `pathIn($language)` differs, answer 301                                                                                                                                                           |
+| `$product->textsIn($language)`, `word()`, `pathIn()`   | Its texts, an option or a detail in a language, and its path. `null` when it is not there in that language                                                                                                                                               |
+| `$product->sold()`                                     | The variants that visitors and channels get: those with a price                                                                                                                                                                                          |
+| `$variant->offer()`                                    | `currency`, `amount`, `earlier` (what a reduction is announced from, or `null`) and `until`. `null` without a price                                                                                                                                      |
+| `$variant->availability()`                             | `in_stock`, `out_of_stock`, `preorder` or `backorder`, by the stock and the day                                                                                                                                                                          |
+| `$variant->titleIn()`, `pathIn()`, `detailsIn()`       | Of the variant in a language: the path has `?sku=` when the product has more than one                                                                                                                                                                    |
+| `$variant->perUnit($amount)`                           | The price per kilogram, litre or other unit                                                                                                                                                                                                              |
+| `Narvi\Payments\Money::decimal()`, `text()`, `shown()` | An amount as `129.00`, as `129.00 EUR`, and as a visitor of a language reads it                                                                                                                                                                          |
+| `$product->pictureProblems()`                          | Why a channel may refuse a picture: `src`, `rule` (`format`, `dimensions` or `bytes`) and `message`                                                                                                                                                      |
+| `Media::shareUrl()`                                    | The whole address of the copy of a picture for a channel                                                                                                                                                                                                 |
+| `Shop::sells()`                                        | Whether a visitor can buy on the site. **It is false until all that [selling](#selling) needs is there**, and the feeds, the structured data and the notes of the channels read it: nothing may tell a channel anything else. `Shop::missing()` says why |
+| `Checkout::offer()`                                    | What a cart costs in a country, with a way and its code: the articles, the totals, the ways, and why something cannot go there. The page and the order both use it                                                                                       |
+| `Totals::of()`, `Totals::share()`                      | The amounts of an order from its articles, discount, way and rates, and an amount shared without losing a cent                                                                                                                                           |
+| `Refunded::of()`                                       | What a refund gives back of an order, by pieces, delivery or a free amount, with the VAT in it. It refuses more than what is left                                                                                                                        |
+| `Selling::current()`                                   | Who sells, the country, the VAT, the pages, the days of withdrawal and the years. `Selling::pages($language)` has those pages that are public                                                                                                            |
+| `Payments::settle()`                                   | The only way to a paid order: [it asks the provider](#taking-money)                                                                                                                                                                                      |
+| `Refunds::make()`, `cancel()`, `giveBack()`            | The only ways to give money back                                                                                                                                                                                                                         |
+| `Order::send()`                                        | Marks a paid order as sent. The buyer gets a mail                                                                                                                                                                                                        |
+| `Customer::of($request)`                               | Who is signed in to the shop, which is nobody of the panel                                                                                                                                                                                               |
+| `Mail::add()`, `tellShop()`                            | Write a mail that the schedule sends. A new kind is a line in `Mail::KINDS`, its content in `Letter` and its words in `lang/`                                                                                                                            |
+| `OrderChanged`                                         | The event of an order that was paid, sent, refunded or ended, inside the transaction. Listen to it to write, and do the slow work after the commit                                                                                                       |
 
 `Product::write()`, `removeAt()`, `restoreAt()`, `Category::saveAt()` and `Price::change()` are the only ways to write: they check the revision and keep the history of the prices. `ChannelChoice::decide()` and `accept()` are those for the channels.
 
 `Feed` makes and checks the file of a channel. A channel is a class that extends `Channel`, with its columns in `row()`, and a line in `Channel::ALL`: the integration, the page and the tools follow.
+
+## The bookings module
+
+`modules/booking` starts off. A room, a table, a tour and an appointment are the same thing with other settings:
+
+- An **offer** is what one books: "Double room", "Dinner", "Walking tour". It goes by the `night`, or by a `slot` of so many minutes.
+- A **resource** is what a booking occupies: room 1, table 4, a guide, a dining room. It has a `capacity`, and any resource of an offer can serve it. The same one can serve many offers.
+- An **occupancy** is a resource that is taken from one instant to another, by a number of units.
+
+**It does not read the calendars of other sites**: a room that is also sold on a portal can be booked twice.
+
+### No place twice
+
+`Narvi\Booking\Reservations\Reservations` is the only class that writes occupancies. It locks the rows of the resources, in the order of their id, and then counts what is taken in a second statement. What counts is the most that is taken at any moment, and not the sum. A person in the panel can go beyond the opening hours, and never beyond the capacity.
+
+- While somebody pays, the place is held for 45 minutes. **A hold ends by itself** at its last instant, because nobody counts it any more: the schedule only tidies up behind it.
+- Money that comes later confirms the booking when the place is still free. When neither the visitor nor a person chose the resource, it can be another one at the same price. Otherwise the booking expires with the problem `no_place`, the money stays written as paid, and an administrator gives it back.
+- All locks are taken in this order: booking, payment, refund, offer, resources by their id. **Whoever saves an offer, its prices, its hours or its resources locks the row of the offer first**, and whoever changes a resource or its hours the row of the resource.
+
+### Hours
+
+A row of `booking_schedule` is of an offer, of a resource, or of the whole site. For each of the three:
+
+1. A `closed` row closes a date, or only its hours when it has some. It always wins, also over the hours after midnight of the evening before.
+2. Else the exceptions that match the date count, when there are any, and else the regular rows.
+3. Without any regular row every date is open that no exception matches.
+
+A slot lies whole in the hours of all three. Buffers may lie outside. An offer without hours of its own begins when its resource opens, and then each `unit_minutes`.
+
+Times are local to the place, and stored next to the instants in UTC. Only `Narvi\Booking\Availability\Clock` turns one into the other: when the clocks change, a local time can be missing or come twice, and PHP picks one in silence. **Never add minutes to a local time.** A slot of 1440 minutes is a day of the clock, also when it has 23 or 25 hours. A form sends the instant, and never "02:00".
+
+### Prices
+
+The first row of the price list that matches counts, in the order that a person gave them. Each night looks for its own row. An amount `per` `booking` or `person` is taken once for a stay, from the first night that has it. **When a night has no row, the offer cannot be booked for it**: a missing price is never zero.
+
+### In the panel
+
+The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings to the menu, all under `/admin/booking`. A business can work with the panel alone, and write down who calls or comes to the desk.
+
+| Who                                          | What                                                                                                                                                                                                                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Everybody who is approved                    | The calendar, the bookings with their names, a booking by hand, moving one, giving it another place, what was paid at the desk, who did not come, cancelling a booking for which no money came, the offers but for their prices, the resources, the closing days |
+| Administrators                               | Prices, payment, rules to cancel, VAT, right of withdrawal, settings, the two files, a new address for the page of a booking                                                                                                                                     |
+| Administrators who just typed their password | Every refund, cancelling a booking for which money came or is on its way, and saying that nothing more goes back                                                                                                                                                 |
+
+- **Try a date** (`Narvi\Booking\Panel\Trial`) says what a visitor would be offered on a day, with the row of the price list that gives the price, or why not. It asks `Availability`, as everything else does. A booking by hand and a move choose their time from the same answer.
+- Nothing is published without a resource and a price. For what is free, the price is a row with 0.
+- The time zone of a place stays while somebody booked a time there that is still to come, and nobody books by hand before an administrator saved the settings once.
+- A booking that is moved keeps its length and its price, also when the offer has others by now.
+- Whether an offer goes by the night, and what one booking takes, stay as they are once somebody booked it. Its address can change, and the old one leads to the new one. Its code never does.
+- **Fewer places, a closing day or an offer that is deleted cancel no booking.** The screen of a resource lists the bookings to come for which there is no room any more, and Closing days counts those on the days. With more places, a booking that has all of a resource keeps all of it.
+- Nothing goes back by itself. A cancelled booking waits under "To give back" until an administrator gives the money back, or says that nothing more goes back.
+- "Paid at the desk" takes all that was paid there, not one more payment, and the history keeps each change with its difference.
+- The file for the books has a row for each amount that came in, online or at the desk, and one for each that went back, on its own day in the time of the place. It names nobody. The list of who comes has the names, for the desk and for the time while the module is off.
+
+Each change writes a line of the history and sends `Narvi\Booking\Reservations\BookingChanged`, whose documentation lists the words.
+
+### What visitors see
+
+Classes in `Narvi\Booking\Site`. Each address also has a form with the language in front, such as `/it/book`. Without a public offer the addresses belong to the pages of the site.
+
+| Address                              | What is there                                                                                                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/book`                              | All public offers, or with `?from=&until=&people=` those that are free then, with their price                                                                           |
+| `/book/<slug>`                       | One offer with its month and the free times of a day. It stays while nobody can book, and says so                                                                       |
+| `/booking/checkout`                  | What the link with `?offer=&when=&people=` chose, kept in the session, who books, the rules to cancel, the conditions and how to pay. Nothing is held before the button |
+| `/booking/reservations/<48 letters>` | The booking: pay, cancel, withdraw. Whoever has the address can do it, so nothing measures or keeps this page. It answers as long as there are bookings                 |
+| `/booking/thanks`                    | After booking, in the same browser. It says neither who nor when, because tools can measure it                                                                          |
+| `/booking/find`                      | Sends the addresses of the bookings of an email again. Its answer is the same when there are none                                                                       |
+
+- **The form is not believed.** It sends which offer, when, for how many, and a fingerprint of what the page showed. The server computes the price again, and asks to look again when anything differs. The same form sent twice makes one booking.
+- **Coming back from the provider confirms nothing.** The server asks the provider, on the return, on each view while a payment is open, and from the schedule.
+- A browser holds one place at a time. Whoever chooses again gives up the booking that they did not pay, and it does not stand in their way.
+- Whoever cancels gets what the conditions of the booking say, and sees the amount first. A person sends the money. To withdraw from the contract is something else: it takes two steps, cancels nothing by itself and marks the booking for a person.
+- With a right of withdrawal and a start within 14 days, the visitor asks for the service to begin earlier. That sentence is stored with the conditions that they accepted.
+- An email can have 3 bookings that wait for a payment, and 5 to come for which nothing was paid online. An IP address looks for what is free 30 times a minute under `/book`, and opens the page of an offer 60 times.
+- Everything up to the checkout works without JavaScript, when the pages are rendered on the server.
+- Before visitors can book, an administrator can try all of it with test keys. Such a booking is a test, takes a real place, and has no number.
+
+`/book` and the pages of the public offers are in the sitemap, in each language of the site. They have no Markdown, so they are not in `/llms.txt`.
+
+Two blocks show offers on any page. The page keeps the question, and the answer is asked on each view, but the next free starts at most once a minute:
+
+| Block           | What it shows                                                                                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking/list`  | All public offers, or those in `offers`, by their codes and in that order. `narvi:starter` adds a draft of `/bookings` with it                                                                      |
+| `booking/offer` | One, by its `code`: a `card`, or `whole` with the description, the rules to cancel and the next 6 free starts of the next 60 days for the usual party. While visitors cannot book it shows no times |
+
+**A block books nothing**, and holds no place: it leads to `/book/<slug>`. Price and times are those of `Narvi\Booking\Site\Shown` and `Availability`, so a block never says something else than the page.
+
+For the [tools that measure](#the-measurement-module), and only to those that the visitor agreed to: `product_view` on the page of an offer that costs something, with its code as `sku`, `checkout_start`, and `purchase` once money came in, with `B-1001` and the whole price, also after a deposit. A booking without money online is `form_sent` with `/booking/checkout`. No event says a day, a name or how many come, and no address does either, because some tools read it by themselves: the checkout keeps the choice out of its address, and `/book` and the pages of the offers are not measured when theirs has one.
+
+The words are in `modules/booking/lang/<language>/site.php`, in English and Italian. The mails are written by `Narvi\Booking\Mails\Mail::about()`, which hears `BookingChanged`, and sent by the schedule each minute.
+
+What a module that sells shares with these pages and mails: `@/lib/site-parts` for the form of the public pages, `@/lib/measure-once` for the events, `@/components/money-parts` for the payments and refunds in the panel, and `Narvi\Core\Mails\WaitingMail` with `Narvi\Core\Mails\PlainLetter` for mails that wait, in HTML and as text.
+
+### What an agent can do with bookings
+
+| Tool                                           | What it does                                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking_list_offers`, `booking_get_offer`     | Read what can be booked, with its hours, resources, prices and rules                                                                        |
+| `booking_save_offer`                           | Writes the texts and the pictures of an offer, and adds one as a draft. It takes nothing of money, hours or capacity, and publishes nothing |
+| `booking_check_availability`                   | Says what is free on a day for a party and what it costs, from `Narvi\Booking\Panel\Trial`, as "Try a date" does                            |
+| `booking_list_bookings`, `booking_get_booking` | Read the bookings: what, when, how many, the money and the story                                                                            |
+| `booking_get_setup`                            | Reads what is still missing before visitors can book, and whether each payment service has real or test keys                                |
+
+**No tool gives the name, the email, the telephone, the message or the secret address of who booked.** None books, moves, cancels, refunds, marks as paid, closes a day, or changes a price or a setting: a person does it in the panel. The skill [narvi-run-bookings](../.ai/skills/narvi-run-bookings/SKILL.md) tells an agent so.
+
+### Before visitors book
+
+`Narvi\Booking\Bookings::missing()` says what is left, on the screen Settings and in `booking_get_setup`. Visitors can book when it is empty:
+
+1. Under Settings: who sells, the pages with the conditions, the privacy and, when an offer has it, the right of withdrawal, and the **time zone of the place**. Who sells and the pages are [the same as those of the shop](#who-sells).
+2. An offer that is published, with a resource and a price. Look at some days with "Try a date", also in high season and on a closing day.
+3. When an offer asks for money online: Stripe or PayPal with real keys, and the address of its messages, `/shop/payments/<provider>/messages`, also on a site without a shop. See [Stripe and PayPal](#stripe-and-paypal).
+4. A mail server, and cron. When the scheduler has not run for an hour, visitors cannot book.
+
+Before that, connect a service with test keys and book as an administrator, with a deposit and with a cancellation. Such a booking takes a real place until you cancel it. **Have a lawyer read the conditions, the rules to cancel and whether an offer has a right of withdrawal, and ask who keeps the books for the VAT of deposits**: this module decides none of that.
+
+### Turning it off
+
+It is refused while somebody pays, while money is on its way, and while a refund waits for its answer.
+
+- **Confirmed bookings stay valid for whoever made them**, and nobody sees them: their page, the calendar and the mails are gone. Download the list under Bookings first.
+- Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the tests, the mails that were sent or failed, and what was kept for the tools that measure. A booking whose provider was never asked again stays, because money may be there.
+- Everything else stays, with the places that are taken, so nothing is given twice when the module is on again. The holds that are over end at the first run of the schedule.
+- A shop goes on: its payments, its connections and its messages do not need this module.
+
+### In the code of the bookings
+
+| Where                                           | What                                                                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `Availability\`                                 | `Clock`, local times and instants. `Hours`, the schedule. `Availability`, what is free. `Quote`, what it costs |
+| `Reservations\`                                 | `Reservations`, the only one that writes places. `Booking` and its states, `Holds`, `Cancelling`, `Tidy`       |
+| `Offers\`                                       | `Offer`, `BookingResource`, `ScheduleRow`, `Price`, with the validation and the locks of who writes them       |
+| `Payments\`                                     | The payments and refunds of a booking on the [shared engine](#taking-money)                                    |
+| `Panel\`, `Site\`, `Mails\`, `Tools\`, `Blocks` | The screens, the public pages, the mails, the tools for an agent, the blocks                                   |
+
+A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, a tour and a consultation. For its pages use `SiteTestCase`, for the panel `PanelTestCase`.
 
 ## Not built
 
@@ -1223,3 +1469,5 @@ Pages, feeds and a cart ask the same methods, so they cannot say two different t
 - In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
 - In the shop module, of what buying needs: other payment providers, a mail when a cart is left, one about stock that came back, a text of the mails that you can change, a delivery slip, a reply to a buyer from the panel, a password for customers, a change of the address of an order by its buyer, a guess of the day of delivery, means of payment inside the page of the shop, invoices, an answer to a dispute, which is given on the site of the provider, and a change of an order after it was paid. Delivery outside the European Union, a price of the delivery by weight or by region, a tracking of parcels, sales to a business without VAT, a sum of the sales abroad and a file of them for the One Stop Shop, another rate abroad for two products that have the same one at home, the rates of the Azores, of Madeira and of Jungholz and Mittelberg, a discount on some products only or by itself, and two codes in one order. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
 - The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.
+- In the bookings module: the calendars of portals such as Booking.com or Airbnb, prices for children and other kinds of people, a booking that a person accepts first, several rooms or offers in one booking, extras, discount codes, gift cards, the tourist tax, a shortest stay or days of arrival by season, paying the rest online, another date chosen by the visitor, two resources that the module picks for one booking (a person can assign them), waiting lists, appointments that repeat, reminders, `.ics` files, a block that searches, an account for visitors, invoices, the registration of guests, structured data, and words in languages other than English and Italian.
+- In the panel of the bookings module: the order of offers and resources, bringing back an offer that was deleted, dragging a booking in the calendar, and a calendar that other programs can read.

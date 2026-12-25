@@ -16,7 +16,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/pages/modules/shop/amounts';
-import { NoAdvice } from '@/pages/modules/shop/selling-parts';
+import { NoAdvice } from '@/components/no-advice';
 
 type SellerName =
     | 'name'

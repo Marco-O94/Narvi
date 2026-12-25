@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "69802607a62d0443295df9140d2b5f44",
+    "content-hash": "93f4835794d099a0595013ae4b66e5f1",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3029,6 +3029,54 @@
             }
         },
         {
+            "name": "narvi/booking",
+            "version": "0.1.3",
+            "dist": {
+                "type": "path",
+                "url": "modules/booking"
+            },
+            "require": {
+                "narvi/payments": "^0.1",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "narvi": {
+                        "booking": {
+                            "provider": "Narvi\\Booking\\BookingServiceProvider",
+                            "title": "Bookings",
+                            "icon": "calendar-days",
+                            "position": 3,
+                            "description": "Rooms, tables, tours and appointments that visitors book. A room that you also sell on another site can be booked twice: Narvi does not read the calendars of other sites.",
+                            "adds": [
+                                "What can be booked, by the night or by the hour, with prices, opening hours, closing days and the time zone of the place",
+                                "No place is given twice, also while somebody is still paying",
+                                "Payment in full, a deposit, or payment on arrival, with Stripe and PayPal",
+                                "Pages on which visitors see what is free, book, pay, cancel and withdraw from the contract, and the mails about it, in English and Italian",
+                                "Two blocks with what can be booked, its price and the next free times, for any page",
+                                "A calendar in the panel, where you also write down the bookings made by telephone or at the desk",
+                                "Tools with which an agent writes the texts of an offer, says what is free, and reads the bookings without the names"
+                            ],
+                            "on": false
+                        }
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Narvi\\Booking\\": "src/"
+                }
+            },
+            "license": [
+                "FSL-1.1-MIT"
+            ],
+            "description": "Bookings for Narvi: rooms by the night, tables, tours with places, and appointments, with their prices and hours, and payments with Stripe and PayPal.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "narvi/contact",
             "version": "0.1.3",
             "dist": {
@@ -3121,6 +3169,37 @@
             }
         },
         {
+            "name": "narvi/payments",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/payments"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Narvi\\Payments\\PaymentsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Narvi\\Payments\\": "src/"
+                }
+            },
+            "license": [
+                "FSL-1.1-MIT"
+            ],
+            "description": "What the modules of Narvi that take money share: Stripe and PayPal, their messages, the payments and the refunds. It adds nothing by itself.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "narvi/seo",
             "version": "0.1.2",
             "dist": {
@@ -3170,12 +3249,13 @@
         },
         {
             "name": "narvi/shop",
-            "version": "0.1.4",
+            "version": "0.1.5",
             "dist": {
                 "type": "path",
                 "url": "modules/shop"
             },
             "require": {
+                "narvi/payments": "^0.1",
                 "php": "^8.5"
             },
             "type": "library",

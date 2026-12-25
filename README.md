@@ -41,7 +41,7 @@ The agent writes configuration, never code, and every write is validated.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, installed at runtime without a build |
 | **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                  |
-| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, and what helps a site to be found                |
+| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, what helps a site to be found, a shop, bookings  |
 | **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                          |
 | **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                      |
 | **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                            |
@@ -82,11 +82,12 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 
 ## Working with AI agents
 
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Five skills cover the work:
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Six skills cover the work:
 
 - [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
 - [narvi-fill-catalogue](.ai/skills/narvi-fill-catalogue/SKILL.md): describe the products of the shop module and get them ready for the sales channels.
 - [narvi-run-shop](.ai/skills/narvi-run-shop/SKILL.md): read the orders of the shop module, mark them as sent, and say what is missing before visitors can buy.
+- [narvi-run-bookings](.ai/skills/narvi-run-bookings/SKILL.md): read the bookings of the bookings module, say what is free, and write the texts of what can be booked.
 - [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
 - [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
@@ -104,7 +105,8 @@ a [history](docs/pages.md#revisions-and-history) of both with restore, and write
 [composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, [turned on and off](docs/modules.md#on-and-off) in the panel, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
-A [shop](docs/modules.md#the-shop-module) with a catalogue, sales channels, a cart, payments with Stripe and PayPal, orders, refunds and mails, which opens to visitors once a person has set [what selling needs](docs/modules.md#before-you-sell).
+A [shop](docs/modules.md#the-shop-module) with a catalogue, sales channels, a cart, payments with Stripe, PayPal and Klarna, orders, refunds and mails, which opens to visitors once a person has set [what selling needs](docs/modules.md#before-you-sell).
+[Bookings](docs/modules.md#the-bookings-module) for rooms, tables, tours and appointments, with prices, hours, deposits and a calendar in the panel, which open once [what they need](docs/modules.md#before-visitors-book) is set.
 Not built yet: OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.

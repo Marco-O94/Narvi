@@ -474,10 +474,11 @@ final class Modules
      */
     public function composites(): array
     {
-        return array_map(
+        // What is off wins: another package can add an integration under the name of a module that is off.
+        return array_fill_keys($this->off, null) + array_map(
             fn (array $directories): array => array_values(array_filter($directories, fn (string $directory): bool => ! self::isPrimitive($directory))),
             $this->blockDirectories(),
-        ) + array_fill_keys($this->off, null);
+        );
     }
 
     /**

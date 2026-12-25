@@ -70,7 +70,6 @@ return [
         'code_minimum' => 'This code counts from :amount of articles.',
     ],
     'checkout' => [
-        'stripe' => 'Stripe, by card',
         'title' => 'Checkout',
         'where' => 'Where it goes',
         'offer' => 'You can pay with: :providers.',

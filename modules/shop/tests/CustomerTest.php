@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Modules\Modules;
+use Narvi\Payments\SeenStatus;
+use Narvi\Payments\Tests\PretendProvider;
 use Narvi\Shop\Blocks;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\OnlyWhenOpen;
@@ -22,7 +24,6 @@ use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Orders\Tidy;
 use Narvi\Shop\Payments\Payments;
 use Narvi\Shop\Payments\Refunds;
-use Narvi\Shop\Payments\SeenStatus;
 use Narvi\Shop\Product;
 
 require_once __DIR__.'/SellingTestCase.php';
@@ -326,7 +327,7 @@ class CustomerTest extends SellingTestCase
         Mail::query()->where('order_id', $order->id)->update(['status' => 'sent']);
         // What the panel promises before, and then what happens: change one with the other.
         ['says' => $says, 'delete' => $turnOff] = app(Modules::class)->turningOff['shop'];
-        $this->assertSame('Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on.', $says);
+        $this->assertSame('Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.', $says);
         $this->assertDatabaseCount('shop_carts', 1);
         $turnOff();
         $this->assertDatabaseCount('shop_carts', 0);

@@ -8,18 +8,19 @@ use App\Site;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Narvi\Payments\Providers;
+use Narvi\Payments\Tests\PretendProvider;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\Way;
 use Narvi\Shop\Checkout\Zone;
 use Narvi\Shop\Mails\Mail;
 use Narvi\Shop\Orders\Order;
-use Narvi\Shop\Payments\Providers;
 use Narvi\Shop\Product;
 use Narvi\Shop\Selling;
 use Symfony\Component\HttpFoundation\Response;
 
 require_once __DIR__.'/ShopTestCase.php';
-require_once __DIR__.'/PretendProvider.php';
+require_once __DIR__.'/../../payments/tests/PretendProvider.php';
 
 /**
  * A shop in which visitors can buy, with a provider that is only pretended.

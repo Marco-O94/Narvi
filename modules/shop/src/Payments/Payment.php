@@ -2,52 +2,109 @@
 
 namespace Narvi\Shop\Payments;
 
-use Illuminate\Database\Eloquent\Attributes\Hidden;
+use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Table;
-use Illuminate\Database\Eloquent\Attributes\Unguarded;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
+use Narvi\Payments\Asked;
+use Narvi\Payments\Klarna;
+use Narvi\Payments\Payment as SharedPayment;
+use Narvi\Payments\Providers;
+use Narvi\Payments\SeenRefund;
+use Narvi\Payments\Stripe;
+use Narvi\Shop\Blocks;
+use Narvi\Shop\Checkout\Stock;
 use Narvi\Shop\Orders\Order;
+use Narvi\Shop\Orders\OrderLine;
+use Narvi\Shop\Orders\OrderStatus;
 
 /**
- * One try to pay an order. Only Payments changes it.
+ * One try to pay an order.
  *
- * @property string $id what the provider gets as our reference
  * @property int $order_id
- * @property string $provider the name in Providers
- * @property bool $is_test
- * @property PaymentStatus $status
- * @property int $amount what was asked, in the smallest unit of the currency
- * @property string $currency
- * @property int|null $received what the provider says that it got
- * @property string|null $received_currency
- * @property string|null $reference what the provider calls it, once its page exists
- * @property string|null $charge what a refund names
- * @property string|null $url the page of the provider
- * @property Carbon $closes_at when that page ends
- * @property Carbon|null $check_at when the schedule asks the provider next
- * @property int $checks
- * @property Carbon|null $asked_at when anybody asked last
- * @property string|null $error in plain words, for the panel
- * @property Carbon|null $paid_at
- * @property Carbon|null $created_at
  * @property-read Order $order
  */
 #[Table('shop_payments')]
-#[Unguarded]
-#[Hidden(['url'])]
-class Payment extends Model
+class Payment extends SharedPayment
 {
-    use HasUuids;
+    public function asked(): Asked
+    {
+        $order = $this->order;
+
+        return new Asked(
+            $order->language,
+            Blocks::word('order.at', $order->language, ['site' => Site::current()->name]),
+            $order->email,
+            $order->path('/return'),
+            $order->path(),
+            $order->addresses->firstWhere('kind', 'shipping')?->data,
+            $this->provider === Stripe::NAME ? self::klarna($order) : null,
+        );
+    }
 
     /**
-     * @return array<string, string>
+     * Whether this order may be paid with Klarna: goods that are sent now, to a person. Null leaves it to Stripe.
      */
-    protected function casts(): array
+    public static function klarna(Order $order): ?bool
     {
-        return ['is_test' => 'boolean', 'status' => PaymentStatus::class, 'url' => 'encrypted', 'closes_at' => 'datetime', 'check_at' => 'datetime', 'asked_at' => 'datetime', 'paid_at' => 'datetime'];
+        $addresses = $order->addresses->pluck('data', 'kind');
+
+        return Klarna::offers(
+            app(Providers::class)->connected()[Stripe::NAME] ?? null,
+            blank($addresses['billing']['company'] ?? null) && $order->lines->every(fn (OrderLine $line): bool => $line->available_on === null),
+            $order->currency,
+            $addresses['shipping']['country'] ?? null,
+        );
+    }
+
+    /**
+     * With its cart, which comes first.
+     */
+    public function payable(): Order
+    {
+        return Order::locked($this->order_id);
+    }
+
+    public function keep(Model $payable): bool
+    {
+        if (! $payable instanceof Order || $payable->status !== OrderStatus::Pending) {
+            return false;
+        }
+
+        $until = now()->addMinutes(10);
+        $until = $payable->pay_until?->max($until) ?? $until;
+
+        if (! Stock::reserve($payable, $until)) {
+            return false;
+        }
+
+        $payable->update(['pay_until' => $until]);
+
+        return true;
+    }
+
+    public function found(Model $payable, SeenRefund $seen, bool $mayBeTwice): Refund
+    {
+        return $payable instanceof Order ? Refunds::found($payable, $this, $seen, $mayBeTwice) : throw new LogicException('A payment of the shop pays an order.');
+    }
+
+    /**
+     * @return Builder<self>
+     */
+    public function siblings(): Builder
+    {
+        return $this->order->payments()->getQuery();
+    }
+
+    /**
+     * @return HasMany<Refund, $this>
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
     }
 
     /**

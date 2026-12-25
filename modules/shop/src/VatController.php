@@ -3,6 +3,7 @@
 namespace Narvi\Shop;
 
 use App\Http\Controllers\Controller;
+use App\RevisionConflict;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ class VatController extends Controller
             'country' => $selling['country'],
             'isUsed' => $selling['vat_mode'] === 'destination',
             'standard' => Vat::STANDARD,
-            'seen' => Shop::seen(self::stored()),
+            'seen' => RevisionConflict::seen(self::stored()),
         ]);
     }
 
@@ -47,7 +48,7 @@ class VatController extends Controller
         DB::transaction(function () use ($rows, $seen, $request): void {
             // One at a time, also while there is no rate yet.
             DB::statement('lock table shop_vat_rates in share row exclusive mode');
-            Shop::refuseUnlessSeen($seen, self::stored());
+            RevisionConflict::refuseUnlessSeen($seen, self::stored());
 
             foreach ($rows as ['country' => $country, 'home_rate' => $home, 'rate' => $rate]) {
                 $key = ['country' => $country, 'home_rate' => $home];

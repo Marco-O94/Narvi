@@ -4,6 +4,7 @@ namespace Narvi\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use App\RevisionConflict;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class SellingController extends Controller
             'settings' => [...$settings, ...array_map(fn (?int $id): ?string => $paths[$id ?? 0] ?? null, Arr::only($settings, Selling::PAGES))],
             'missing' => Shop::missing(),
             'advice' => Shop::advice(),
-            'seen' => Shop::seen($settings),
+            'seen' => RevisionConflict::seen($settings),
         ]);
     }
 

@@ -13,14 +13,16 @@ use Illuminate\Support\Facades\Validator as Validate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Narvi\Payments\Klarna;
+use Narvi\Payments\Money;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
+use Narvi\Payments\Stripe;
 use Narvi\Shop\Blocks;
 use Narvi\Shop\Customers\Customer;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\OrderController;
 use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\Providers;
 use Narvi\Shop\PublicController;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
@@ -33,7 +35,7 @@ class CheckoutController extends Controller
 
     private const array ADDRESS = ['name', 'company', 'line1', 'line2', 'postcode', 'city', 'region'];
 
-    public function show(Request $request, PublicPage $public, Providers $providers): Response
+    public function show(Request $request, PublicPage $public): Response
     {
         $language = (string) PublicController::languageOf($request->route('language'));
         $cart = Cart::of($request);
@@ -64,6 +66,16 @@ class CheckoutController extends Controller
         $currency = CartController::currency($items);
         $customer = Customer::of($request);
         $known = $customer === null ? [] : ['email' => $customer->email, ...$customer->address === null ? [] : ['shipping' => $customer->address, 'billing' => $customer->address]];
+        // What a visitor without JavaScript typed before the server refused it, or else what the account knows.
+        $typed = (array) $request->old() ?: $known;
+        $connected = Shop::providers($request);
+        // A company that is typed only now is known when the order is placed: Stripe then does not show Klarna.
+        $klarna = Klarna::offers(
+            $connected[Stripe::NAME] ?? null,
+            blank(data_get($typed, 'billing.company') ?? data_get($typed, 'shipping.company')) && ! array_any($items, fn (Item $item): bool => $item->availableOn !== null),
+            $currency,
+            $offer->way?->isPickup() ? null : $country,
+        );
         $words = [...Arr::except(Blocks::words('checkout', $language), ['errors', 'pages']), ...Arr::only(Blocks::words('order', $language), OrderController::AMOUNTS)];
 
         return $public->show($request, new Page(['path' => Shop::path($language, 'checkout'), 'title' => $words['title'], 'language' => $language, 'noindex' => true]), 'modules/shop/site/checkout', [
@@ -88,7 +100,7 @@ class CheckoutController extends Controller
             'codeProblem' => $offer->problem,
             'billingCountries' => self::listed(Vat::countries($language, self::billing())),
             'pages' => array_map(fn (string $name, Page $page): array => ['name' => Blocks::word("checkout.pages.$name", $language), 'href' => $page->path], array_keys($pages), $pages),
-            'providers' => OrderController::providers($providers->for($request), $language),
+            'providers' => OrderController::providers($connected, $language, $klarna),
             'seen' => $offer->seen,
             'address' => Shop::path($language, 'checkout'),
             'cart' => Shop::path($language, 'cart'),
@@ -100,8 +112,7 @@ class CheckoutController extends Controller
                 'items' => array_map(fn (Item $item): array => ['sku' => $item->sku, 'quantity' => $item->quantity, 'value' => $item->unit], $items),
                 'value' => $totals->items - $totals->discount, 'currency' => $currency,
             ],
-            // What a visitor without JavaScript typed before the server refused it, or else what the account knows.
-            'old' => array_filter(Arr::dot(Arr::only((array) $request->old() ?: $known, ['email', 'phone', 'note', 'other_billing', 'provider', 'shipping', 'billing'])), is_string(...)),
+            'old' => array_filter(Arr::dot(Arr::only($typed, ['email', 'phone', 'note', 'other_billing', 'provider', 'shipping', 'billing'])), is_string(...)),
         ]);
     }
 
@@ -114,7 +125,7 @@ class CheckoutController extends Controller
             return redirect(Shop::path($language, 'cart'), 303);
         }
 
-        $connected = $providers->for($request);
+        $connected = Shop::providers($request);
         $isPickup = in_array(self::whole($request->input('way')), array_column(Delivery::pickups(), 'id'), true);
 
         try {

@@ -62,7 +62,7 @@ export function ConfirmDialog({
     form: Omit<ComponentProps<typeof Form>, 'children' | 'transform'>;
     tone?: 'danger' | 'default';
     /** Sent with the form, such as the revision. */
-    data?: Record<string, string | number | boolean>;
+    data?: Record<string, string | number | boolean | null | number[]>;
     /** Added to the error about the revision: what to do when something else changed it. */
     conflictHint?: string;
     /** While something in the children is still to be agreed to. */

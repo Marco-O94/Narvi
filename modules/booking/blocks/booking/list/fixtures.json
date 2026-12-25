@@ -1,0 +1,129 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "offers": [
+                {
+                    "title": "Double room",
+                    "href": "/book/double-room",
+                    "image": "/images/example.svg",
+                    "summary": "A quiet room on the garden, with breakfast.",
+                    "price": "From €100.00 a night",
+                    "facts": "1 to 3 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Walking tour",
+                    "href": "/book/walking-tour",
+                    "image": "/images/example.svg?n=2",
+                    "summary": "Three hours through the old town.",
+                    "price": "From €22.00 a person",
+                    "facts": "3 hours, 1 to 6 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Dinner",
+                    "href": "/book/dinner",
+                    "facts": "2 hours, 1 to 4 people",
+                    "see": "See the free dates"
+                }
+            ],
+            "empty": "There is nothing to book yet."
+        }
+    },
+    {
+        "name": "two-chosen",
+        "props": {
+            "offers": [
+                "dinner",
+                "double-room"
+            ],
+            "columns": 2,
+            "level": 2
+        },
+        "data": {
+            "offers": [
+                {
+                    "title": "Dinner",
+                    "href": "/book/dinner",
+                    "facts": "2 hours, 1 to 4 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Double room",
+                    "href": "/book/double-room",
+                    "image": "/images/example.svg",
+                    "summary": "A quiet room on the garden, with breakfast.",
+                    "price": "From €100.00 a night",
+                    "facts": "1 to 3 people",
+                    "see": "See the free dates"
+                }
+            ],
+            "empty": "There is nothing to book yet."
+        }
+    },
+    {
+        "name": "empty",
+        "props": {},
+        "data": {
+            "offers": [],
+            "empty": "There is nothing to book yet."
+        }
+    },
+    {
+        "name": "empty-with-own-words",
+        "props": {
+            "empty": "The season begins in May."
+        },
+        "data": {
+            "offers": [],
+            "empty": "There is nothing to book yet."
+        }
+    },
+    {
+        "name": "four-with-long-words",
+        "props": {
+            "columns": 4,
+            "level": 4
+        },
+        "data": {
+            "offers": [
+                {
+                    "title": "Appartamentosupercalifragilisticosupercalifragilisticosupercalifragilisticosupercalifragilistico",
+                    "href": "/book/double-room",
+                    "image": "/images/example.svg",
+                    "summary": "A quiet room on the garden, with breakfast.",
+                    "price": "From €100.00 a night",
+                    "facts": "1 to 3 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Walking tour",
+                    "href": "/book/walking-tour",
+                    "image": "/images/example.svg?n=2",
+                    "summary": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+                    "price": "From €22.00 a person",
+                    "facts": "3 hours, 1 to 6 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Dinner",
+                    "href": "/book/dinner",
+                    "facts": "2 hours, 1 to 4 people",
+                    "see": "See the free dates"
+                },
+                {
+                    "title": "Walking tour",
+                    "href": "/book/other",
+                    "image": "/images/example.svg?n=2",
+                    "summary": "Three hours through the old town.",
+                    "price": "From €22.00 a person",
+                    "facts": "3 hours, 1 to 6 people",
+                    "see": "See the free dates"
+                }
+            ],
+            "empty": "There is nothing to book yet."
+        }
+    }
+]

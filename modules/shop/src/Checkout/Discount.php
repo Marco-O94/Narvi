@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Narvi\Payments\Money;
 use Narvi\Shop\Blocks;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Shop;
 

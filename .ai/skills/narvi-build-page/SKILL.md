@@ -416,6 +416,12 @@ With the tools `shop_*` the site keeps a catalogue. To add or change a product, 
 
 **Never build a page for a product.** Each public one has its own at the `path` that `shop_list_products` gives, `?sku=` opens one variant, and each category has `/products/category/<slug>`. To show products on a page use `shop/list` with a question (`category`, `order`, `count`), or `shop/product` with the `code` of one. Never write a price, a stock or a reduction in a text: it would stay there when the product changes.
 
+## Show what can be booked
+
+With the tools `booking_*` the site takes bookings. To write an offer, to say what is free or to read the bookings, use the skill `narvi-run-bookings`. `can_book` of `booking_get_setup` says whether visitors can book: while it is false, never say that they can.
+
+**Never build a page for an offer, or a form to book.** Each public one has its own page at the `path` that `booking_list_offers` gives, and `/book` shows all of them with a search by day. To show offers on a page use `booking/list`, for all or for some codes, or `booking/offer` with the `code` of one. Both lead to where one books. Never write a price, a free day or a rule to cancel in a text: it would stay there when it changes. A footer may have a link to `/booking/find`, where a guest finds their booking again.
+
 ## Change a page
 
 1. Read it with `get_page`, and keep its `revision`.

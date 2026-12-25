@@ -3,40 +3,28 @@
 namespace Narvi\Shop\Mails;
 
 use App\Site;
-use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Attachment;
-use Illuminate\Mail\Mailables\Content;
-use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\View;
 use LogicException;
+use Narvi\Core\Mails\PlainLetter;
+use Narvi\Payments\Money;
+use Narvi\Payments\Providers;
 use Narvi\Shop\Blocks;
 use Narvi\Shop\Checkout\Way;
 use Narvi\Shop\Customers\Withdrawal;
-use Narvi\Shop\Money;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderController;
 use Narvi\Shop\Orders\OrderLine;
-use Narvi\Shop\Payments\Providers;
 use Narvi\Shop\Payments\Refund;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
-use Symfony\Component\Mime\Email;
 
 /**
- * What a mail says, as HTML and as text. Both are written from the same list of parts, and nothing in them is read as Markdown or as HTML: a name or a message
- * that a visitor typed stays what it is.
- *
- * A part is "heading", "text", a "link" with its "href", or "rows", each with what stands at its left and at its right.
+ * What each mail of the shop says.
  */
-class Letter extends Mailable
+class Letter extends PlainLetter
 {
-    /** @var list<array{heading?: string, text?: string, link?: string, href?: string, rows?: list<array{string, string}>}> */
-    private array $parts = [];
-
-    private readonly string $title;
-
     public function __construct(private readonly Mail $mail)
     {
         $order = $mail->order;
@@ -60,38 +48,30 @@ class Letter extends Mailable
         };
     }
 
-    public function envelope(): Envelope
+    protected function language(): string
     {
-        $seller = Selling::current()['seller'];
-        $isTest = $this->mail->order?->is_test === true;
-
-        return new Envelope(
-            from: new Address((string) config('mail.from.address'), Site::current()->name),
-            replyTo: $this->isForShop() || $seller['email'] === null ? [] : [new Address($seller['email'], (string) $seller['name'])],
-            subject: ($isTest ? "[{$this->word('test')}] " : '').$this->title,
-            using: [fn (Email $message): Email => $message->text($this->written('mail-text'))],
-        );
+        return $this->mail->language;
     }
 
-    public function content(): Content
-    {
-        return new Content(htmlString: $this->written('mail'));
-    }
-
-    private function written(string $view): string
+    protected function heads(): array
     {
         $seller = Selling::current()['seller'];
 
-        return View::file(__DIR__."/../../resources/views/$view.blade.php", [
-            'language' => $this->mail->language,
-            'title' => $this->title,
-            'parts' => $this->parts,
-            'seller' => $this->isForShop() ? [] : array_values(array_filter([
-                $seller['name'], $seller['address'], $seller['email'], $seller['phone'],
-                $seller['tax_number'] === null ? null : $this->word('tax_number', ['number' => $seller['tax_number']]),
-                $seller['register'],
-            ])),
-        ])->render();
+        return [
+            'replyTo' => $this->isForShop() || $seller['email'] === null ? null : new Address($seller['email'], (string) $seller['name']),
+            'before' => $this->mail->order?->is_test === true ? "[{$this->word('test')}] " : '',
+        ];
+    }
+
+    protected function signature(): array
+    {
+        $seller = Selling::current()['seller'];
+
+        return $this->isForShop() ? [] : array_values(array_filter([
+            $seller['name'], $seller['address'], $seller['email'], $seller['phone'],
+            $seller['tax_number'] === null ? null : $this->word('tax_number', ['number' => $seller['tax_number']]),
+            $seller['register'],
+        ]));
     }
 
     /**
@@ -127,7 +107,7 @@ class Letter extends Mailable
         }
 
         $payment = $order->paidBy();
-        $label = $payment === null ? null : app(Providers::class)->of($payment->provider)?->label($language);
+        $label = $payment === null ? null : app(Providers::class)->paidWith($payment->provider, $language);
         $this->say($label === null ? null : $this->word('paid_with', ['provider' => $label]))
             ->heading(Blocks::word('order.how', $language))
             ->say($this->arrival($order))
@@ -166,7 +146,7 @@ class Letter extends Mailable
                 : $this->say($order->tracking === null ? null : $this->word('tracking', ['code' => $order->tracking]));
         }
 
-        $this->parts[] = ['rows' => array_values($order->lines->map(fn (OrderLine $line): array => [self::article($line), ''])->all())];
+        $this->rows(array_values($order->lines->map(fn (OrderLine $line): array => [self::article($line), ''])->all()));
 
         return $this->toOrder();
     }
@@ -183,7 +163,7 @@ class Letter extends Mailable
 
         if ($pieces !== []) {
             $lines = $this->order()->lines->keyBy('id');
-            $this->parts[] = ['rows' => array_values(array_map(fn (array $piece): array => [self::article($lines[$piece['line']], $piece['quantity']), ''], $pieces))];
+            $this->rows(array_values(array_map(fn (array $piece): array => [self::article($lines[$piece['line']], $piece['quantity']), ''], $pieces)));
         }
 
         return $this->toOrder();
@@ -199,18 +179,18 @@ class Letter extends Mailable
 
         // Anybody can type any address there: whoever never bought gets none of the words of a stranger from the shop.
         if (! $this->isForShop() && $withdrawal->order_id === null && Order::query()->where('email_hash', Order::emailHash($withdrawal->email))->whereNotNull('paid_at')->doesntExist()) {
-            $this->parts[] = ['rows' => [$moment, ...preg_match('/^[\d# ]{1,20}$/D', $withdrawal->number) === 1 ? [$number] : []]];
+            $this->rows([$moment, ...preg_match('/^[\d# ]{1,20}$/D', $withdrawal->number) === 1 ? [$number] : []]);
 
             return $this->say($this->word('withdrawal_rest'));
         }
 
-        $this->parts[] = ['rows' => [
+        $this->rows([
             $moment,
             $number,
             [Blocks::word('withdraw.name', $this->mail->language), $withdrawal->name],
             [Blocks::word('withdraw.email', $this->mail->language), $withdrawal->email],
             ...array_map(fn (string $what): array => [Blocks::word('order.articles', $this->mail->language), $what], $withdrawal->what()),
-        ]];
+        ]);
 
         return $this->isForShop() && $withdrawal->order_id === null ? $this->say($this->word('no_order')) : $this;
     }
@@ -242,7 +222,7 @@ class Letter extends Mailable
         $language = $this->mail->language;
         $price = fn (int $amount): string => Money::shown($amount, $order->currency, $language);
         $amounts = OrderController::amounts($order->discount_total, $order->shipping_total, $order->total, $order->vat, $order->currency, $language);
-        $this->parts[] = ['rows' => [
+        $this->rows([
             ...$order->lines->map(fn (OrderLine $line): array => [
                 self::article($line).($line->available_on === null ? '' : '. '.Blocks::word('cart.later', $language, ['day' => Blocks::day($line->available_on, $language)])),
                 $price($line->total),
@@ -251,7 +231,7 @@ class Letter extends Mailable
             [Blocks::word('order.shipping', $language), (string) $amounts['shipping']],
             [Blocks::word('order.total', $language), $amounts['total']],
             ...array_map(fn (string $vat): array => [$vat, ''], $amounts['vat']),
-        ]];
+        ]);
 
         return $this;
     }
@@ -264,32 +244,6 @@ class Letter extends Mailable
         $way = $order->shipping === null ? null : Way::shown($order->shipping, $this->mail->language);
 
         return implode("\n", array_filter([$way['name'] ?? null, $way['days'] ?? null, $way['place'] ?? null, ...OrderController::address($order, $this->mail->language)]));
-    }
-
-    private function heading(string $heading): self
-    {
-        $this->parts[] = ['heading' => $heading];
-
-        return $this;
-    }
-
-    private function say(?string $text): self
-    {
-        if ($text !== null && $text !== '') {
-            $this->parts[] = ['text' => $text];
-        }
-
-        return $this;
-    }
-
-    /**
-     * @param  string  $address  of this site when it begins with a "/"
-     */
-    private function link(string $link, string $address): self
-    {
-        $this->parts[] = ['link' => $link, 'href' => str_starts_with($address, '/') ? Site::url($address) : $address];
-
-        return $this;
     }
 
     private function toOrder(): self

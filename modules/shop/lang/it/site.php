@@ -69,7 +69,6 @@ return [
         'code_minimum' => 'Questo codice vale da :amount di articoli.',
     ],
     'checkout' => [
-        'stripe' => 'Stripe, con carta',
         'title' => 'Cassa',
         'where' => 'Dove va',
         'offer' => 'Puoi pagare con: :providers.',

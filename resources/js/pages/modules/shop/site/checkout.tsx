@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { safeUrl } from '@/lib/safe-url';
-import { measureCheckout } from './measure-once';
-import type { Sold } from './measure-once';
+import { measureCheckout } from '@/lib/measure-once';
+import type { Sold } from '@/lib/measure-once';
 import {
     AmountList,
     Aside,

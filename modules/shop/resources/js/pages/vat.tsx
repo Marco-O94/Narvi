@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed, written } from '@/pages/modules/shop/amounts';
-import { NoAdvice } from '@/pages/modules/shop/selling-parts';
+import { NoAdvice } from '@/components/no-advice';
 
 export type VatProps = {
     /** Those of the zones, without that of the shop. */

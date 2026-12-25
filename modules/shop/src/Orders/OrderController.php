@@ -12,15 +12,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
+use Narvi\Payments\Money;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
+use Narvi\Payments\ProviderUnreachable;
+use Narvi\Payments\Stripe;
 use Narvi\Shop\Blocks;
 use Narvi\Shop\Checkout\CheckoutController;
 use Narvi\Shop\Checkout\Vat;
 use Narvi\Shop\Checkout\Way;
-use Narvi\Shop\Money;
+use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\Providers;
-use Narvi\Shop\Payments\ProviderUnreachable;
 use Narvi\Shop\PublicController;
 use Narvi\Shop\Shop;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,7 +41,7 @@ class OrderController extends Controller
     /** In the session: the paid order to thank for. */
     private const string PAID = 'shop.paid';
 
-    public function show(Request $request, PublicPage $public, Providers $providers): Response
+    public function show(Request $request, PublicPage $public): Response
     {
         $order = Order::withSecret((string) $request->route('secret'));
 
@@ -66,7 +68,7 @@ class OrderController extends Controller
             $order->status === OrderStatus::Pending && in_array($payment?->status, [PaymentStatus::Failed, PaymentStatus::Expired, PaymentStatus::Review], true) => $payment->status === PaymentStatus::Review ? 'review' : 'failed',
             default => $order->status->value,
         };
-        $choices = ! $isWaiting && Payments::canTryAgain($order) ? $providers->for($request) : [];
+        $choices = ! $isWaiting && Payments::canTryAgain($order) ? Shop::providers($request) : [];
         $language = $order->language;
         $words = Blocks::words('order', $language);
 
@@ -78,7 +80,7 @@ class OrderController extends Controller
                 // The page asks again by itself.
                 'isWaiting' => $state === 'waiting',
             ],
-            'providers' => self::providers($choices, $language),
+            'providers' => self::providers($choices, $language, isset($choices[Stripe::NAME]) ? Payment::klarna($order) : null),
             'pay' => $choices === [] ? null : $order->path('/pay'),
             'withdraw' => $order->canBeWithdrawn() ? $order->path('/withdraw') : null,
             'giveUp' => $order->status === OrderStatus::Pending && ! $isWaiting && $payment?->status !== PaymentStatus::Review ? $order->path('/give-up') : null,
@@ -114,7 +116,7 @@ class OrderController extends Controller
             return app(PageController::class)($request);
         }
 
-        $connected = $providers->for($request);
+        $connected = Shop::providers($request);
         $provider = $request->input('provider');
 
         if (! is_string($provider) || ! isset($connected[$provider]) || $providers->of($provider)?->isTest($connected[$provider]) !== $order->is_test) {
@@ -211,11 +213,12 @@ class OrderController extends Controller
 
     /**
      * @param  array<string, Integration>  $connected
+     * @param  bool|null  $klarna  from Klarna::offers()
      * @return list<array{name: string, label: string}>
      */
-    public static function providers(array $connected, string $language): array
+    public static function providers(array $connected, string $language, ?bool $klarna): array
     {
-        return array_map(fn (string $name): array => ['name' => $name, 'label' => app(Providers::class)->of($name)?->label($language) ?? $name], array_keys($connected));
+        return array_map(fn (string $name): array => ['name' => $name, 'label' => app(Providers::class)->label($name, $language, $klarna === true)], array_keys($connected));
     }
 
     public static function nameOf(Order $order, string $language): string

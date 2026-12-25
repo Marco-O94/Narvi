@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
+use Narvi\Payments\Money;
 use Narvi\Shop\Checkout\Cart;
 use stdClass;
 

@@ -16,6 +16,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Payments\Money;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\Providers;
+use Narvi\Payments\ProviderUnreachable;
+use Narvi\Payments\RefundStatus;
 use Narvi\Shop\Checkout\Vat;
 use Narvi\Shop\Mails\Mail;
 use Narvi\Shop\Orders\Order;
@@ -24,12 +29,8 @@ use Narvi\Shop\Orders\OrderLine;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Payments\Payment;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\PaymentStatus;
-use Narvi\Shop\Payments\Providers;
-use Narvi\Shop\Payments\ProviderUnreachable;
 use Narvi\Shop\Payments\Refund;
 use Narvi\Shop\Payments\Refunds;
-use Narvi\Shop\Payments\RefundStatus;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -86,7 +87,7 @@ class OrdersController extends Controller
             ],
             'payments' => $order->payments->map(fn (Payment $payment): array => [
                 ...$payment->only(['id', 'provider', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge', 'error']),
-                'title' => $providers->of($payment->provider)?->label('en') ?? $payment->provider,
+                'title' => $providers->paidWith($payment->provider, 'en'),
                 'created_at' => $payment->created_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
                 // Money that is no part of the order can only go back as a whole.

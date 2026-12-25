@@ -1,0 +1,21 @@
+{
+    "name": "narvi/payments",
+    "description": "What the modules of Narvi that take money share: Stripe and PayPal, their messages, the payments and the refunds. It adds nothing by itself.",
+    "version": "0.1.0",
+    "license": "FSL-1.1-MIT",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Narvi\\Payments\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Narvi\\Payments\\PaymentsServiceProvider"
+            ]
+        }
+    }
+}

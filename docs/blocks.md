@@ -697,11 +697,12 @@ import { measure } from '@/lib/measure';
 | `form_sent`      | `form`, the `action`                    | `BlockForm`                                                                                                 |
 | `product_view`   | `sku`, `value`, `currency`              | A block                                                                                                     |
 | `cart_add`       | `sku`, `quantity`, `value`, `currency`  | `BlockForm`, when the route says so                                                                         |
-| `checkout_start` | `items`, `value`, `currency`            | The checkout of the shop                                                                                    |
+| `checkout_start` | `items`, `value`, `currency`            | The checkout of the shop, and that of the bookings                                                          |
 | `purchase`       | `order`, `items`, `value`, `currency`   | The server, or a block                                                                                      |
 
 - `schemas/events.json` is the list, for TypeScript and for PHP: each event with its fields as a JSON Schema and an example. `value` is a whole number in the smallest unit of the currency, such as cents. Each of the `items` has `sku`, `quantity` and `value`.
 - `shop/product` of the [shop module](modules.md#the-shop-module) sends `product_view` when it shows a whole product, once for each variant that a visitor opens, and `cart_add` when the server put the product in the cart. Its checkout sends `checkout_start`. The server sends `purchase` once an order is paid, and the page of the thanks says it with the same number.
+- The [bookings module](modules.md#the-bookings-module) sends `product_view`, `checkout_start` and `purchase` from its own pages. Its blocks send nothing: they lead there.
 - The list is closed. A field that is not in it is dropped, and an event with a wrong value or another name is not sent: in development the console says which one, never the value. A file whose name has a space, a plus or an at sign counts as a wrong value. A click with the middle button is not counted. **Never pass a name, an email address, a telephone number or the text of a message**, also not inside a code or a path.
 - For a form and an order the server can [say it too](modules.md#an-event-that-the-server-confirms), and a tool counts both as one.
 - It does nothing until a module [connects a tool](modules.md#measurementmodule-adapter-script) and the visitor [agrees](modules.md#the-measurement-module), and in the panel.

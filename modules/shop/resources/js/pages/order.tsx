@@ -1,7 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Ban, KeyRound, Link2, OctagonAlert, Undo2 } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DataCell,
@@ -10,6 +8,7 @@ import {
     NameCell,
 } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
+import { Amount, AskAgain, GiveBack, Row } from '@/components/money-parts';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
@@ -20,9 +19,9 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Violations } from '@/components/violations';
 import { day, digitsOf, priced, written } from '@/pages/modules/shop/amounts';
-import { Elsewhere, nameOf, State } from '@/pages/modules/shop/order-parts';
+import { nameOf, State } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
-import { useDialogs } from '@/pages/modules/shop/form-dialog';
+import { useDialogs } from '@/components/form-dialog';
 import { Handled, WithdrawalText } from '@/pages/modules/shop/withdrawal-parts';
 import type { WithdrawalRow } from '@/pages/modules/shop/withdrawal-parts';
 import { RefundDialog } from '@/pages/modules/shop/refund-dialog';
@@ -637,6 +636,7 @@ export default function OrderPage({
                                             !isLocked &&
                                             payment.extra > 0 && (
                                                 <GiveBack
+                                                    of="order"
                                                     url={`${url}/payments/${payment.id}/refund`}
                                                     amount={priced(
                                                         payment.extra,
@@ -780,37 +780,6 @@ export default function OrderPage({
 
 const rate = (value: number) => String(Number(written(value, digitsOf('EUR'))));
 
-/** One of a list in a card: what, its state, and under it the rest. */
-const Row = ({
-    badge,
-    children,
-}: {
-    badge: ReactNode;
-    children: ReactNode;
-}) => (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p className="tabular-nums">{children}</p>
-        {badge}
-    </div>
-);
-
-const Amount = ({
-    label,
-    isStrong,
-    children,
-}: {
-    label: string;
-    isStrong?: boolean;
-    children: ReactNode;
-}) => (
-    <div
-        className={`flex justify-between gap-6 ${isStrong ? 'font-semibold' : ''}`}
-    >
-        <dt>{label}</dt>
-        <dd>{children}</dd>
-    </div>
-);
-
 const AddressText = ({ address }: { address?: Address }) =>
     address ? (
         <address className="wrap-anywhere not-italic">
@@ -830,56 +799,6 @@ const AddressText = ({ address }: { address?: Address }) =>
                 ))}
         </address>
     ) : null;
-
-function AskAgain({
-    action,
-    label = 'Ask the provider again',
-}: {
-    action: string;
-    label?: string;
-}) {
-    return (
-        <Form action={action} method="post" options={{ preserveScroll: true }}>
-            {({ processing, errors }) => (
-                <>
-                    <Button size="sm" variant="outline" disabled={processing}>
-                        {label}
-                    </Button>
-                    <Violations errors={errors} />
-                </>
-            )}
-        </Form>
-    );
-}
-
-function GiveBack({
-    url,
-    amount,
-    seen,
-}: {
-    url: string;
-    amount: string;
-    seen: number;
-}) {
-    const [elsewhere, setElsewhere] = useState(false);
-
-    return (
-        <ConfirmDialog
-            trigger={
-                <Button size="sm" variant="outline">
-                    Give {amount} back
-                </Button>
-            }
-            title={`Give ${amount} back?`}
-            description="This payment is no part of the order, so all of it goes back. The order does not change."
-            confirmLabel="Give it back"
-            data={{ seen, elsewhere }}
-            form={{ action: url, method: 'post' }}
-        >
-            <Elsewhere checked={elsewhere} onChange={setElsewhere} />
-        </ConfirmDialog>
-    );
-}
 
 function ShipForm({ url, isPickup }: { url: string; isPickup: boolean }) {
     return (

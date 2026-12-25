@@ -12,14 +12,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use Narvi\Payments\PaymentStatus;
+use Narvi\Payments\RefundStatus;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\Stock;
 use Narvi\Shop\Customers\Withdrawal;
 use Narvi\Shop\Mails\Mail;
 use Narvi\Shop\Payments\Payment;
-use Narvi\Shop\Payments\PaymentStatus;
 use Narvi\Shop\Payments\Refund;
-use Narvi\Shop\Payments\RefundStatus;
 use Narvi\Shop\Selling;
 use Narvi\Shop\Shop;
 

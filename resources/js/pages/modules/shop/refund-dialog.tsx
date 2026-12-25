@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Violations } from '@/components/violations';
 import { digitsOf, priced, typed, written } from '@/pages/modules/shop/amounts';
-import { Elsewhere } from '@/pages/modules/shop/order-parts';
+import { Elsewhere } from '@/components/money-parts';
 import type { Order, Refund } from '@/pages/modules/shop/order';
 
 const reasons = {

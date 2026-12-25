@@ -5,12 +5,13 @@ namespace Narvi\Shop\Tests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Payments\SeenStatus;
+use Narvi\Payments\Tests\PretendProvider;
 use Narvi\Shop\Checkout\Cart;
 use Narvi\Shop\Checkout\Discount;
 use Narvi\Shop\Orders\Order;
 use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Payments\Payments;
-use Narvi\Shop\Payments\SeenStatus;
 use Symfony\Component\HttpFoundation\Response;
 
 require_once __DIR__.'/SellingTestCase.php';

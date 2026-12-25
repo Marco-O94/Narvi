@@ -1,0 +1,41 @@
+[
+    {
+        "id": "bookings",
+        "type": "core/section",
+        "version": 1,
+        "props": {
+            "width": "wide",
+            "padding": "sm"
+        },
+        "children": [
+            {
+                "id": "bookings-title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Book",
+                    "level": 1
+                },
+                "children": []
+            },
+            {
+                "id": "bookings-list",
+                "type": "booking/list",
+                "version": 1,
+                "props": {
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "bookings-end",
+                "type": "core/spacer",
+                "version": 1,
+                "props": {
+                    "size": "xs"
+                },
+                "children": []
+            }
+        ]
+    }
+]

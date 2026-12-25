@@ -7,6 +7,26 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- With the module Shop, visitors can pay with Klarna on the page of Stripe. Choose it in the settings of Stripe under Integrations, after you read there what Klarna asks of a business. It is off for a new connection, and left out for a company and for what is sent later.
+- With that module, the test of Stripe under Integrations says whether Klarna is on in the Dashboard of Stripe.
+- A module Bookings, off at first: rooms by the night, tables, tours with places and appointments, with prices, opening hours, closing days, deposits and the time zone of the place. No place is given twice, also while somebody is paying. It does not read the calendars of other sites, so a room that is also sold there can be booked twice.
+- With that module, a calendar by month, week and day, bookings made by telephone or at the desk, moving and cancelling them, and what was paid at the desk. An administrator gives money back, and downloads a file for the books.
+- With that module, trying a date on an offer shows what a visitor would be offered, and which row of the price list gives the price.
+- With that module, visitors see what is free under /book, book in English or Italian, and pay in full, a deposit or on arrival. An address under /book or /booking that a page of your site has is taken over once an offer is public.
+- With that module, who booked has a page of their own to pay, cancel or withdraw from the contract, and gets a mail about each change. You get one for each new booking, and when something needs you.
+- With that module, two blocks show what can be booked on any page, all of it or one offer with its next free times, and lead to where visitors book. The pages of the offers are in the sitemap.
+- With that module, an agent says what is free and what it costs, writes the texts of an offer, and reads the bookings without the names. It books, cancels and gives back nothing.
+- Turning that module off deletes the bookings that nobody paid and the tests. Everything else stays. Download the list of who comes first: the confirmed bookings stay valid, and the panel does not show them while it is off.
+
+### Changed
+
+- A connection to Stripe made before this release works as it did, also with Klarna when it is on in the Dashboard of Stripe. The next time you save its settings you choose whether to offer Klarna.
+- In the shop, the mail that confirms an order and the page of an order in the panel say Stripe and no longer Stripe, by card, because a visitor can also pay there in another way.
+- In the shop, of two people who save who sells for the first time at the same moment, the second is told, and nothing is lost.
+- In the shop, an order, a payment or a refund that goes wrong in the scheduler no longer holds up the others.
+- In the shop, a buyer who finishes on the page of Klarna after the page of Stripe ended is not lost: Narvi asks again for some hours.
+- The question before you turn the shop off says that a dispute or a refund made at Stripe or PayPal is not noted meanwhile. Look there when you turn it back on.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

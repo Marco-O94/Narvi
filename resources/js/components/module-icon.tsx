@@ -1,4 +1,5 @@
 import {
+    CalendarDays,
     ChartColumn,
     Inbox,
     Newspaper,
@@ -11,6 +12,7 @@ import { own } from '@/lib/own';
 
 /** The names that "icon" can have in the composer.json of a module. Add one here and in docs/modules.md. */
 const icons: Record<string, LucideIcon> = {
+    'calendar-days': CalendarDays,
     'chart-column': ChartColumn,
     inbox: Inbox,
     newspaper: Newspaper,

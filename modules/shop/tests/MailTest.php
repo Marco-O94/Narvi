@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail as Mailer;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Payments\SeenStatus;
+use Narvi\Payments\Tests\PretendProvider;
 use Narvi\Shop\Customers\SignInLink;
 use Narvi\Shop\Customers\Withdrawal;
 use Narvi\Shop\Mails\Mail;
@@ -17,7 +19,6 @@ use Narvi\Shop\Orders\OrderStatus;
 use Narvi\Shop\Orders\Tidy;
 use Narvi\Shop\Payments\Payments;
 use Narvi\Shop\Payments\Refunds;
-use Narvi\Shop\Payments\SeenStatus;
 use Narvi\Shop\Shop;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -223,7 +224,8 @@ class MailTest extends SellingTestCase
         $token = SignInLink::add('anna@example.com', 'en');
         Mail::add('sign_in', 'x', 'anna@example.com', 'en', data: ['path' => "/shop/account/enter/$token"]);
         $stored = strtolower((string) json_encode([DB::table('shop_mails')->get(), DB::table('shop_sign_in_links')->get()]));
-        $this->assertStringNotContainsString('anna', $stored);
+        // Not only "anna": four letters can turn up by chance in the encrypted text.
+        $this->assertStringNotContainsString('anna@example', $stored);
         $this->assertStringNotContainsString(strtolower($token), $stored);
     }
 

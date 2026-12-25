@@ -8,11 +8,10 @@ use App\Site;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use Narvi\Payments\PaymentMessage;
+use Narvi\Payments\Providers;
 use Narvi\Shop\Checkout\Delivery;
 use Narvi\Shop\Mails\Mail;
-use Narvi\Shop\Payments\PaymentMessage;
-use Narvi\Shop\Payments\Providers;
 use Throwable;
 
 /**
@@ -84,6 +83,20 @@ final class Shop
     }
 
     /**
+     * Those with which this visitor can pay now. The ones with test keys are only for an administrator, while the shop is closed to the others.
+     *
+     * @return array<string, Integration> by the name of the provider
+     */
+    public static function providers(Request $request): array
+    {
+        return match (true) {
+            self::sells() => app(Providers::class)->live(),
+            self::opensFor($request) => app(Providers::class)->connected(),
+            default => [],
+        };
+    }
+
+    /**
      * An address of the shop below /shop, with the language in front when it is not that of the site.
      */
     public static function path(string $language, string $below): string
@@ -107,30 +120,6 @@ final class Shop
     public static function save(array $settings): void
     {
         Setting::write(self::SETTING, $settings);
-    }
-
-    /**
-     * What is stored, in few characters, for a form that saves all of it at once.
-     *
-     * @param  array<int|string, mixed>  $stored
-     */
-    public static function seen(array $stored): string
-    {
-        return hash('xxh128', (string) json_encode($stored));
-    }
-
-    /**
-     * Refuse a form that was opened before somebody else saved the same. Call it where nobody can write in the meantime.
-     *
-     * @param  array<int|string, mixed>  $stored
-     *
-     * @throws ValidationException
-     */
-    public static function refuseUnlessSeen(string $seen, array $stored): void
-    {
-        if (! hash_equals(self::seen($stored), $seen)) {
-            throw ValidationException::withMessages(['revision' => __('Somebody changed this after you opened it. Nothing was saved, so that the other change is not lost.')]);
-        }
     }
 
     /**

@@ -12,6 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Payments\Money;
 use Narvi\Shop\Checkout\Vat;
 use Narvi\Shop\Checkout\Way;
 use Narvi\Shop\Checkout\Zone;

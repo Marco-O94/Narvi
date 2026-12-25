@@ -1,9 +1,10 @@
 {
     "name": "narvi/shop",
     "description": "A product catalogue for Narvi: a page for each product, with its variants, their stock, prices with a history, a file of them for each sales channel, and a cart, a checkout, payments with Stripe and PayPal, and orders.",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "license": "FSL-1.1-MIT",
     "require": {
+        "narvi/payments": "^0.1",
         "php": "^8.5"
     },
     "autoload": {
