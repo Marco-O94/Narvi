@@ -27,7 +27,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - In the shop, a buyer who finishes on the page of Klarna after the page of Stripe ended is not lost: Narvi asks again for some hours.
 - The question before you turn the shop off says that a dispute or a refund made at Stripe or PayPal is not noted meanwhile. Look there when you turn it back on.
 
-## [0.2.0] - 2026-12-24
+## [0.2.1] - 2026-12-24
 
 ### Added
 

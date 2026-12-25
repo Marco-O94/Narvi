@@ -6,6 +6,7 @@ use App\Mcp\Tools\NarviTool;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Modules\Publisher;
@@ -54,7 +55,14 @@ class ListModules extends Command
 
             foreach (['measurement' => array_column($modules->measurement[$name] ?? [], 'adapter'), 'integration' => $modules->integrations[$name] ?? []] as $kind => $adapters) {
                 foreach ($adapters as $adapter) {
-                    foreach ((new SchemaValidator)->check(json_decode((string) json_encode(app($adapter)->schema())), SchemaValidator::SCHEMA_PREFIX.'props.json', $adapter) as $violation) {
+                    try {
+                        $schema = app($adapter)->schema();
+                    } catch (QueryException) {
+                        // The build of a release has no database, and a schema may read the site: the tests check it.
+                        continue;
+                    }
+
+                    foreach ((new SchemaValidator)->check(json_decode((string) json_encode($schema)), SchemaValidator::SCHEMA_PREFIX.'props.json', $adapter) as $violation) {
                         $problems[] = "The schema of the $kind $adapter of \"$name\" is not valid. At \"$violation->path\": $violation->message";
                     }
                 }
