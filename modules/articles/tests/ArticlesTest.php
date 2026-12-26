@@ -3,6 +3,7 @@
 namespace Narvi\Articles\Tests;
 
 use App\Mcp\Servers\NarviServer;
+use App\Mcp\Tools\TranslatePage;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
@@ -139,6 +140,24 @@ class ArticlesTest extends TestCase
         // A page on its own, and the translation of one that is not an article.
         Page::factory()->create(['path' => '/plain'])->translation('it')->save();
         $this->assertDatabaseCount('articles', 2);
+    }
+
+    public function test_a_translation_continues_the_version_it_starts_from_and_not_another_of_the_group(): void
+    {
+        Site::current()->save(['languages' => (object) ['it' => (object) [], 'de' => (object) [], 'fr' => (object) []]]);
+        $english = Page::factory()->create(['path' => '/roses']);
+        $italian = Page::factory()->create(['path' => '/it/rose', 'language' => 'it', 'translation_group' => $english->group()]);
+        [$anna, $berta] = [self::author('Anna'), self::author('Berta')];
+        Article::write($english, ['author_id' => $anna->id], 0);
+        Article::write($italian, ['author_id' => $berta->id], 0);
+
+        $this->tool(TranslatePage::class, ['id' => $italian->id, 'language' => 'de'])->assertOk();
+        $this->assertSame($berta->id, Article::query()->findOrFail(Page::query()->where('language', 'de')->sole()->id)->author_id);
+
+        // One that is no longer an article starts none, although the other version is.
+        Article::query()->findOrFail($italian->id)->delete();
+        $this->tool(TranslatePage::class, ['id' => $italian->id, 'language' => 'fr'])->assertOk();
+        $this->assertDatabaseMissing('articles', ['page_id' => Page::query()->where('language', 'fr')->sole()->id]);
     }
 
     public function test_the_article_goes_with_its_page(): void

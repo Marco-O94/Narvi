@@ -101,6 +101,15 @@ class TranslatePageTest extends TestCase
         $this->assertDatabaseHas('pages', ['language' => 'en']);
     }
 
+    public function test_a_translation_too_long_for_its_block_is_saved_and_named(): void
+    {
+        $this->page->update(['blocks' => [self::block('section', 'core/section', [], [self::block('text', 'core/styled-text', ['text' => 'Chi siamo'])])]]);
+
+        $this->translate(['texts' => (object) ['Chi siamo' => str_repeat('a', 301)]])->assertOk()
+            ->assertStructuredContentPaths(['ok' => true, 'publishable' => false, 'violations.0.path' => '/0/children/0/props/text']);
+        $this->assertDatabaseHas('pages', ['language' => 'en', 'published_at' => null]);
+    }
+
     public function test_what_cannot_be_translated_is_refused_and_creates_nothing(): void
     {
         $refused = fn (array $arguments, string $path, string $message) => $this->translate($arguments)->assertHasErrors([$message])

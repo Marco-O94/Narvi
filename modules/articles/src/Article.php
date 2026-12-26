@@ -243,15 +243,20 @@ class Article extends Model
 
     /**
      * The translation of an article is an article too, by the same author. Its days are its own, and nobody has reviewed it.
+     * A page that is only tied to a group, as save_page does it, names no original: the first article of the group is.
      */
     public static function continueIn(Page $page): void
     {
-        $original = $page->translation_group === null ? null : self::query()
-            ->whereHas('page', fn (Builder $other) => $other->whereKeyNot($page->id)->where(fn (Builder $group) => $group
-                ->where('translation_group', $page->translation_group)
-                ->orWhereRaw('id::text = ?', [$page->translation_group])))
-            ->orderBy('page_id')
-            ->first();
+        $original = match (true) {
+            $page->translatedFrom !== null => self::query()->find($page->translatedFrom->id),
+            $page->translation_group === null => null,
+            default => self::query()
+                ->whereHas('page', fn (Builder $other) => $other->whereKeyNot($page->id)->where(fn (Builder $group) => $group
+                    ->where('translation_group', $page->translation_group)
+                    ->orWhereRaw('id::text = ?', [$page->translation_group])))
+                ->orderBy('page_id')
+                ->first(),
+        };
 
         if ($original !== null) {
             self::write($page, [...$original->only(['author_id', 'sources']), 'categories' => $original->categories()->pluck('article_categories.id')->all()], 0);

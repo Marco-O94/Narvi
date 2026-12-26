@@ -25,7 +25,7 @@ use Narvi\Core\Pages\PageValidator;
 use stdClass;
 
 #[Name('translate_page')]
-#[Description('Start the version of a page in another language of the site, by sending only its texts: the blocks, the images, the layout and the design are copied. You write the translation, Narvi translates nothing. First call it with "dry_run": true and no texts: "untranslated" lists the texts of the blocks, "original" has the title, the seo_title and the description, and "page" has the path that the new page takes. Then call it with "texts", "title", "description" and, when the original has one, "seo_title". The new page is a draft, tied to the original, which does not change: publish_page makes it public. "untranslated" then lists the texts that were copied as they are. Links lead by themselves to the public version of their page in the new language, and a composite block whose own tree holds a text or a link that changes is replaced by the blocks it is made of. What a module keeps about the page, such as the author of an article, is copied too. A page that has a version in that language already is refused: change that version with save_page and its id.')]
+#[Description('Start the version of a page in another language of the site, by sending only its texts: the blocks, the images, the layout and the design are copied. You write the translation, Narvi translates nothing. First call it with "dry_run": true and no texts: "untranslated" lists the texts of the blocks, "original" has the title, the seo_title and the description, and "page" has the path that the new page takes. Then call it with "texts", "title", "description" and, when the original has one, "seo_title". The new page is a draft, tied to the original, which does not change: publish_page makes it public. "untranslated" then lists the texts that were copied as they are. The draft is saved also when a translation does not fit its block, such as one that is too long: then "publishable" is false and "violations" says what to fix in the blocks of the new page. Read it with get_page and correct it with save_page and its id, not with a second call. "warnings" names what is likely a mistake. Links lead by themselves to the public version of their page in the new language, and a composite block whose own tree holds a text or a link that changes is replaced by the blocks it is made of. What a module keeps about the page, such as the author of an article, is copied too. A page that has a version in that language already is refused: change that version with save_page and its id.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent(false)]
@@ -69,9 +69,8 @@ class TranslatePage extends NarviTool
                     $fail('The texts must be an object with the translation of each text by that text, such as {"Chi siamo": "About us"}.');
                 }
             }],
-            'title' => ['sometimes', 'required', 'string', 'max:255', self::NO_NUL],
-            'seo_title' => ['nullable', 'string', 'max:255', self::NO_NUL],
-            'description' => ['nullable', 'string', self::NO_NUL],
+            ...self::PAGE_TEXTS,
+            'title' => ['sometimes', ...self::PAGE_TEXTS['title']],
             'path' => ['sometimes', 'required', new PagePath],
             'dry_run' => ['boolean:strict'],
         ]);
@@ -89,13 +88,19 @@ class TranslatePage extends NarviTool
         $language = $request->get('language');
         // A blank translation is none.
         $sent = array_filter((array) $request->get('texts'), fn (string $text): bool => trim($text) !== '');
-        $copy = $page->translation($language)->fill([
-            ...$request->all(['path', 'title', 'seo_title', 'description']),
-            'blocks' => $blockTexts->start($page->blocks, (object) $sent, $language),
-        ]);
+        $copy = $page->translation($language);
+        // The language first: the links are looked for in it, and one that is there already has the usual path too.
+        $violations = $copy->languageViolations();
 
-        // The language first: one that is there already has the usual path too.
-        if (($violations = $copy->languageViolations() ?: $copy->stateViolations($validator)) !== []) {
+        if ($violations === []) {
+            $copy->fill([
+                ...$request->all(['path', 'title', 'seo_title', 'description']),
+                'blocks' => $blockTexts->start($page->blocks, (object) $sent, $language),
+            ]);
+            $violations = $copy->stateViolations($validator);
+        }
+
+        if ($violations !== []) {
             return $this->refuse(array_map(fn (Violation $violation): Violation => self::ofArgument($violation, $page, $language), $violations));
         }
 

@@ -106,7 +106,7 @@ implements `App\Mcp\Administration` needs `admin`. Add that interface to a new t
 administrators.
 
 One argument needs more than its tool: `composites`, in `save_page`, `validate_page` and `create_article`, installs blocks. A call that sends any needs an administrator and the scope `admin`, as `install_block`
-does, also with `dry_run`. Without it, or with an empty list, `save_page` needs only `write` and `validate_page` only `read`.
+does, also with `dry_run`. Without it, or with an empty list, `save_page` and `create_article` need only `write` and `validate_page` only `read`.
 
 ### A person publishes
 
@@ -214,7 +214,7 @@ An unknown argument is refused too, so a misspelt `dry_run` never becomes a real
 
 ### Warnings
 
-`validate_page`, `save_page`, `save_site` and `save_theme` also return `warnings`, a list like `violations`. The call goes on: they name what is allowed and likely a mistake. An agent should correct each one, or tell the user why not.
+`validate_page`, `save_page`, `translate_page`, `create_article`, `save_site` and `save_theme` also return `warnings`, a list like `violations`. The call goes on: they name what is allowed and likely a mistake. An agent should correct each one, or tell the user why not.
 
 | Rule         | Meaning                                                                                                                                                                                                                                                                                                                     |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -226,7 +226,7 @@ An unknown argument is refused too, so a misspelt `dry_run` never becomes a real
 | `columns`    | A `core/box` takes more columns than its `core/grid` has                                                                                                                                                                                                                                                                    |
 | `empty`      | A section, a grid, a stack or a box holds nothing, so visitors see only the space it takes. A box with an `anchor` can be there for the links to it                                                                                                                                                                         |
 | `image`      | An address under `/storage/media/` is of no image of the [library](media.md), so visitors see an empty frame                                                                                                                                                                                                                |
-| `path`       | `save_page` gives a page a path or a language, and the page is in another language than the site but not under its tag, such as `/en/about`. The message has the usual path. Here `file` is `arguments` and `path` is `/path`. See [Languages](pages.md#languages)                                                          |
+| `path`       | `save_page`, `translate_page` or `create_article` gives a page a path or a language, and the page is in another language than the site but not under its tag, such as `/en/about`. The message has the usual path. Here `file` is `arguments` and `path` is `/path`. See [Languages](pages.md#languages)                    |
 | `visibility` | In a theme: buttons in the main colour hardly show on the page, or are inverted in a band of about the same colour. See [site.md](site.md#contrast)                                                                                                                                                                         |
 
 ## Revisions and conflicts
@@ -389,6 +389,7 @@ A site with other [languages](site.md#languages) has a page for each version. An
 ```
 
 The new page is a draft in the group of the first one, which does not change. Its blocks, layout and share image are copies, so the blocks are never sent again. `untranslated` now lists the texts that stayed as they were, and `warnings` names each one sent that no block holds.
+The draft is saved also when a translation does not fit its block, such as one that is too long: then `publishable` is false and `violations` says what to fix. Read the new page with `get_page` and correct it with `save_page` and its id, because a second `translate_page` is refused.
 A link leads to the version of its page in the new language, when that is public. A composite whose own tree holds a text or a link that changes gives its place to the blocks that it is made of. What a module keeps about the page comes along as with **Translate** in the panel: the translation of an article [is an article](modules.md#the-articles-module). A language that the group already has is refused, with the id of that version: change it with `save_page`.
 
 When the new page needs other blocks, `save_page` still makes it, with all the blocks, `"language": "en"` and `"translation_of": "/chi-siamo"`, the path of any version of the group. In an update it ties two pages that are there already.
@@ -664,7 +665,7 @@ The checks run in this order, and stop at the first step that finds something:
 
 ## What a block may leave out
 
-A new block needs only its `type` and its `props`. `save_page`, `validate_page`, `save_site` and `install_block` give it what it misses before they check anything: an `id`, which is a
+A new block needs only its `type` and its `props`. `save_page`, `create_article`, `validate_page`, `save_site` and `install_block` give it what it misses before they check anything: an `id`, which is a
 uuid, `version` 1 and `children` `[]`. The blocks in the tree of a composite, which have no id, get the other two, and so does the composite itself. What is stored is complete, and passes the
 [same checks](pages.md#validation) as ever.
 

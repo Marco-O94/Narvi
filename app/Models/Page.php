@@ -66,6 +66,9 @@ class Page extends Model
     /** What names the group of a page: its own id until it is tied to another one, so that a translation does not change the first page. */
     private const string GROUP = 'coalesce(translation_group, id::text)';
 
+    /** The page that this one was copied from by translation(), for what a module copies when it is created. Not stored. */
+    public ?self $translatedFrom = null;
+
     /** @var array<string, mixed> */
     protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template', 'blocks' => '[]'];
 
@@ -284,6 +287,7 @@ class Page extends Model
         $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
         $copy->tie($this);
         $copy->path = $copy->usualPath();
+        $copy->translatedFrom = $this;
 
         return $copy;
     }
