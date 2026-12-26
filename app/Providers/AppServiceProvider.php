@@ -107,6 +107,9 @@ class AppServiceProvider extends ServiceProvider
         foreach ($modules->included as $name => $manifest) {
             if ($chosen[$name] ?? $manifest['on']) {
                 $modules->load($this->app, $name);
+            } else {
+                // Its provider would add them. The panel names a module that is off too, in the Marketplace and in the history.
+                $this->loadJsonTranslationsFrom(dirname((string) (new ReflectionClass($manifest['provider']))->getFileName(), 2).'/lang');
             }
         }
     }
