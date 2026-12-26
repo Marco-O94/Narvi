@@ -40,7 +40,7 @@ const scopes = [
     {
         value: 'write',
         title: 'Write',
-        text: 'Also change, publish and delete pages.',
+        text: 'Also change, publish and delete pages, and describe images.',
     },
     {
         value: 'admin',

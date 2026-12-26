@@ -29,7 +29,7 @@ use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_page')]
-#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once, unless you send "propose": then it waits for a person. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
+#[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once, unless you send "propose": then it waits for a person. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A block sent without an id, a version or children gets them, and "filled" lists each by its "path" in the arguments, with what was "added". A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -90,6 +90,7 @@ class SavePage extends NarviTool
         }
 
         $this->trim($request, ['title', 'seo_title', 'description']);
+        $filled = [...self::complete($request->get('blocks'), '/blocks'), ...$this->completeComposites($request)];
 
         $violations = $this->check($request, [
             'id' => ['nullable', 'integer:strict'],
@@ -206,14 +207,15 @@ class SavePage extends NarviTool
             'ok' => true,
             'dry_run' => $dryRun,
             'action' => $action,
-            'page' => $this->summary($page),
+            ...$this->written($page),
             // Where a person compares the two versions.
             ...$propose ? ['review_url' => Site::url(route('admin.pages.proposal.show', $page, false))] : [],
             'redirect' => $redirect,
             'composites' => $composites,
+            'filled' => $filled,
             'wrapped' => $wrapped,
             'publishable' => $unfinished === [],
-            'violations' => $unfinished,
+            'violations' => self::brief($unfinished),
             'warnings' => $warnings,
         ]);
     }

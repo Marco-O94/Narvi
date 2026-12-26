@@ -11,6 +11,10 @@ import { Violations } from '@/components/violations';
 import { useFreshErrors, useForm } from '@/hooks/use-form';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<object>()),
+    usePage: () => ({ flash: {} }),
+}));
 
 let root: Root;
 let screen: HTMLElement;

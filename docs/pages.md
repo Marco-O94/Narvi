@@ -78,7 +78,7 @@ In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `la
 ]
 ```
 
-- Every field is required, also when empty: `"props": {}`, `"children": []`.
+- Every field is required, also when empty: `"props": {}`, `"children": []`. The tools of the [MCP server](mcp.md#what-a-block-may-leave-out) fill in `id`, `version` and `children` when they are missing.
 - `id` is 1 to 64 letters, digits, `-` or `_`, and unique in the whole page, at any depth. Keep the id of
   a block when you edit it or move it.
 - Which blocks exist, the props they take and the children they accept: `/admin/blocks`, the MCP tool
@@ -248,7 +248,7 @@ $page->update($values);
 first one writes. They also keep the history. Never write to the table with a query: that skips both.
 
 **History.** Each change stores the state before it, with who made the change (the user and, over HTTP MCP, the name of the access
-token), when, and a summary such as `blocks changed` or `published`. A command and the local MCP server have no user: the panel calls them
+token), when, and a summary such as `blocks changed` or `published`. The summary is stored with the names of the fields, such as `noindex changed`, and `Revision::inWords()` says them for people, in the panel and in the tools: `hiding from search engines changed`. A command and the local MCP server have no user: the panel calls them
 "Local agent", and `is_local` tells them from a person whose account was deleted. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 

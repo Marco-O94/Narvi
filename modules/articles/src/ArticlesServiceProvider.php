@@ -3,6 +3,7 @@
 namespace Narvi\Articles;
 
 use App\Models\Page;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Narvi\Core\Modules\Modules;
@@ -30,6 +31,11 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->head('articles', StructuredData::head(...));
         $modules->sitemap('articles', PublicController::addresses(...));
         $modules->publicAddresses('articles', PublicController::answer(...), PublicController::answers(...));
+        $modules->images('articles', fn (): Collection => Author::query()->whereNotNull('picture')->orderBy('name')->get(['id', 'name', 'picture'])->map(fn (Author $author): array => [
+            'name' => "author \"$author->name\"",
+            'href' => route('articles.authors.edit', $author, absolute: false),
+            'holds' => $author->picture,
+        ]));
         $modules->starterPage('articles', '/articles', 'Articles', __DIR__.'/../resources/starter/articles.json');
         $modules->pages('articles', __DIR__.'/../resources/js/pages');
         $modules->navigation('articles', 'Articles', 'articles.index');

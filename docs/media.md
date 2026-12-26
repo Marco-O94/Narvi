@@ -10,7 +10,7 @@ The images that pages can use. Any signed-in, verified and approved user uploads
 are not shown, and the Media page and the picker say so.
 
 - PHP must accept the files: raise `upload_max_filesize` (2 MB by default) and `post_max_size` (8 MB by default) to
-  more than 10 MB. The Media page shows the limit in force.
+  more than 10 MB. The Media page shows the limit in force, and [`narvi:doctor`](install.md#narvidoctor) warns about that of the command line, which can have a `php.ini` of its own.
 - The web server must accept them too: nginx refuses more than 1 MB until `client_max_body_size` says otherwise, and the Media page cannot know it.
 - Include `storage/app/public/` in the backups, and share it between the servers of the site.
 - The web server must send the right `Content-Type` for each extension, `image/avif` included. Send
@@ -80,10 +80,20 @@ The Media page and the picker of the builder show 50 images at a time, newest fi
 and the alternative text. Describe an image to find it later. The Media page also shows only the images without an alternative
 text, or only those made with AI, all of it or a part, with how many there are. Both mark these images, and the picker also uploads one and chooses it.
 
+The Media page also sorts them, by age, name or size, and shows only those that are **not used anywhere**, which it counts only there, because it reads every page to know it.
+
+## Where an image is used
+
+The details of an image say it under **Used in**, with a link to what a person can open: each page, also a draft or one in the [trash](pages.md#the-trash), a [proposed version](pages.md#a-proposed-version), the header and the footer of each
+language, the share image and the icon of the site, the tree or an example of a block, and what a module [says](modules.md#imagesmodule-uses), such as a product. `App\MediaUses` looks for the name of the file, so an absolute address and a smaller copy count too.
+
+- A module that is off says nothing. The details and the view "Not used anywhere" name the modules that are off: look before you delete an image that one of them may need.
+- An old state in the history of a page does not count. When it is restored, an image that was deleted is missing, and the checks of the page say so.
+
 ## Alternative text
 
 `alt` is the default alternative text of an image, 1000 characters at most. The picker of the builder copies it to
-the block when the block has none. Changing it later does not change the pages.
+the block when the block has none. Changing it later does not change the pages. An agent can write it: see [Agents](#agents).
 
 ## Credit
 
@@ -109,13 +119,25 @@ The [image for shared links](#image-for-shared-links) carries the word in its XM
 
 ## Deleting
 
-An image is not deleted while a stored page, drafts and the [trash](pages.md#the-trash) included, the header, footer, share image or icon of the site, or the tree or an example of a block uses its file. The answer
-names each of them. Deleting is final, and
+An image is not deleted while [something uses it](#where-an-image-is-used). The answer names each use, with a link. On the Media page several are deleted at once: those that nothing uses go, and the others are named. Deleting is final, and
 removes the smaller copies, the one for shared links and those of the [icon](site.md#site-icon) too.
+
+### Files without an image
+
+A database that was emptied, or restored from an older backup, leaves files in `storage/app/public/media/` that no row has. Nobody sees them in the panel, and they stay public at their address. `narvi:doctor` says how many there are.
+
+```sh
+php artisan narvi:media:orphans           # lists them, and deletes nothing
+php artisan narvi:media:orphans --delete  # deletes for good those that nothing uses
+```
+
+A file that a page or anything else still shows is listed with what uses it, and always kept. The command asks every module, also one that is off. A file with the name of an image of the library, or of a copy of one, is never in the list. Neither is one of the last hour, because an upload may be going on.
+With `--json` it prints `{ "ok", "files" }`, with the `path`, the `bytes`, `used_by` and `deleted` of each. It exits with 1 when a file could not be deleted. After you restored a database, look at the list first: a newer backup may still have the images.
 
 ## Agents
 
-The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), and searches them. An agent cannot upload, describe or credit one.
+The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), searches them, and has the views and the orders of the Media page. `describe_media` writes the [alternative text](#alternative-text) of one, and nothing else:
+it needs a token with the scope `write`, and the audit log says who called it. An agent cannot upload, credit or delete an image.
 
 ## Not built yet
 

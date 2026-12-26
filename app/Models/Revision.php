@@ -41,6 +41,22 @@ class Revision extends Model
     /** Who made a change, as one text for the filter of the panel: "local", or the id of the person and the name of the token. */
     private const string AUTHOR = "case when user_id is null and token_name is null and is_local is distinct from false then 'local' else concat(user_id, ':', token_name) end";
 
+    /**
+     * The names in a stored summary that say little to a person. The summaries stay as they are stored, also those from before this
+     * list: Narvi\Measurement\Changes finds a change by them.
+     */
+    private const array WORDS = [
+        'seo title' => 'title for search engines',
+        'noindex' => 'hiding from search engines',
+        'discourage search' => 'hiding from search engines',
+        'translation group' => 'versions in other languages',
+        'google verification' => 'Google Search Console code',
+        'bing verification' => 'Bing Webmaster Tools code',
+        'allow ai search' => 'permission for AI search',
+        'allow ai training' => 'permission to train AI models',
+        'person publishes' => 'who may publish',
+    ];
+
     public const UPDATED_AT = null;
 
     /**
@@ -193,6 +209,19 @@ class Revision extends Model
     }
 
     /**
+     * A stored summary, such as "person publishes, name changed", for people. One that lists no names is for people already, and may
+     * quote anything, such as the name of a token.
+     */
+    public static function inWords(string $summary): string
+    {
+        return (string) preg_replace_callback(
+            '/^[a-z ]+(, [a-z ]+)*(?= changed)/',
+            fn (array $names): string => implode(', ', array_map(fn (string $name): string => self::WORDS[$name] ?? $name, explode(', ', $names[0]))),
+            $summary,
+        );
+    }
+
+    /**
      * An entry of the history as the panel shows it. The MCP server adds "replaced_by", see NarviTool::revisionEntry().
      *
      * @return array<string, mixed>
@@ -206,7 +235,7 @@ class Revision extends Model
                 'title' => $revision->getAttribute('title'),
                 'status' => $revision->getAttribute('published_at') === null ? 'draft' : 'published',
             ]),
-            'summary' => $revision->summary,
+            'summary' => self::inWords($revision->summary),
             'user' => $revision->user?->only(['id', 'name']),
             'token' => $revision->token_name,
             // Of those before it was kept, nearly all: few accounts are deleted.

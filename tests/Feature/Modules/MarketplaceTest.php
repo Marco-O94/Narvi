@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockLoader;
@@ -93,14 +94,14 @@ class MarketplaceTest extends TestCase
         $this->assertSame([
             'route' => false, 'command' => false, 'schedule' => false, 'listener' => 0, 'block' => false, 'tool' => false,
             'menu' => ['Messages'], 'summary' => ['Messages'], 'setup' => [], 'source' => [], 'structured data' => false, 'head' => false, 'starter page' => [],
-            'page tab' => [], 'sitemap' => false, 'measurement' => false, 'integrations' => false, 'policy' => false,
+            'page tab' => [], 'sitemap' => false, 'measurement' => false, 'integrations' => false, 'policy' => false, 'images' => false,
         ], $before);
 
         $this->turn('demo', true);
         $this->assertSame([
             'route' => true, 'command' => true, 'schedule' => true, 'listener' => 1, 'block' => true, 'tool' => true,
             'menu' => ['Messages', 'Products'], 'summary' => ['Messages', 'Products'], 'setup' => ['Add a product'], 'source' => ['demo/products'],
-            'structured data' => true, 'head' => true, 'starter page' => ['demo'], 'page tab' => [['name' => 'demo/product', 'props' => ['path' => '/'], 'last' => false]], 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true,
+            'structured data' => true, 'head' => true, 'starter page' => ['demo'], 'page tab' => [['name' => 'demo/product', 'props' => ['path' => '/'], 'last' => false]], 'sitemap' => true, 'measurement' => true, 'integrations' => true, 'policy' => true, 'images' => true,
         ], $this->found($admin));
 
         $this->turn('demo', false);
@@ -144,6 +145,7 @@ class MarketplaceTest extends TestCase
             'measurement' => str_contains($home, 'demo/counter') || str_contains($home, 'demo\/counter'),
             'integrations' => $page['hasIntegrations'],
             'policy' => app(AccountPolicy::class) instanceof DemoCustomers,
+            'images' => isset($modules->images['demo']),
         ];
     }
 
@@ -339,6 +341,23 @@ class MarketplaceTest extends TestCase
         $this->assertStringContainsString('composites/demo/offer', implode(' ', $report['blocks']));
         $this->assertContains('demo', app(Modules::class)->names());
         $this->assertArrayHasKey('resources/js/measurement/demo/counter.ts', array_flip($this->toPublish()));
+    }
+
+    public function test_the_command_that_deletes_files_keeps_those_of_a_module_that_is_off(): void
+    {
+        $disk = Storage::fake('public');
+        DB::table('demo_products')->insert(['name' => 'chair']);
+
+        foreach (['media/chair.png', 'media/chair-480.webp', 'media/lamp.png'] as $path) {
+            $disk->put($path, 'x');
+            touch($disk->path($path), now()->subHours(2)->getTimestamp());
+        }
+
+        // As "php artisan optimize" leaves them: without the routes of a module that is off.
+        app('router')->setCompiledRoutes(app('router')->getRoutes()->compile());
+
+        $this->artisan('narvi:media:orphans', ['--delete' => true])->expectsOutputToContain('kept media/chair.png, 1 KB, used by the product "chair"')->assertSuccessful();
+        $this->assertSame(['media/chair-480.webp', 'media/chair.png'], $disk->allFiles());
     }
 
     /**

@@ -59,6 +59,7 @@ php artisan narvi:make:block <type> [--kind=primitive|composite] [--title=] [--d
 - `<type>` is `namespace/name`, each part matching `[a-z][a-z0-9-]*`. Use `core` for a block shipped with
   Narvi itself, in this repository, and `site` for a block that belongs to one site. The name of a module is for its
   blocks: create one with `--directory=modules/<module>/blocks`, then run `php artisan narvi:modules:publish`.
+- Keep the directory of a primitive inside the repository: elsewhere it does not pass `narvi:verify`, whose types and render need the npm packages of the repository.
 
 Replace the generated content in the steps below. Add no other file: the directory may not hold any.
 

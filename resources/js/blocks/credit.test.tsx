@@ -44,6 +44,7 @@ test('an image shows who made it, for people and for search engines, only when t
         expect(item('creator')?.textContent).toBe('Anna Rossi');
         expect(item('creditText')?.textContent).toBe('Studio Oak');
         expect(item('license')?.getAttribute('href')).toBe(credit.license);
+        expect(item('license')?.getAttribute('rel')).toBe('license noopener');
         expect(item('dateCreated')?.getAttribute('datetime')).toBe(credit.date);
     }
 

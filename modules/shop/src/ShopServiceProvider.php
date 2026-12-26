@@ -2,12 +2,12 @@
 
 namespace Narvi\Shop;
 
-use App\Models\Media;
 use App\Site;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -44,25 +44,18 @@ class ShopServiceProvider extends ServiceProvider
         Event::listen(OrderChanged::class, Mail::about(...));
         Event::listen(PaymentChanged::class, Payments::heard(...));
 
-        // A product without its picture would leave every channel. Media looks for its use in the pages, and not in a module. A deleted product counts,
-        // because it can come back.
-        Media::deleting(function (Media $media): void {
-            $uses = Product::withTrashed()->where(fn (Builder $query) => $query->whereRaw('pictures::text like ?', ['%'.addcslashes(basename($media->path), '\\%_').'%'])
-                ->orWhereHas('variants', fn (Builder $variants) => $variants->where('picture', $media->src())))->orderBy('title')->get(['title', 'deleted_at']);
-
-            if ($uses->isNotEmpty()) {
-                throw ValidationException::withMessages($uses->mapWithKeys(fn (Product $product, int $index): array => [
-                    "shop/$index" => __($product->trashed() ? 'The deleted product ":title" uses this image.' : 'The product ":title" uses this image.', ['title' => $product->title]),
-                ])->all());
-            }
-        });
-
         $modules->blocks('shop', __DIR__.'/../blocks');
         $modules->source('shop', 'product', Blocks::product(...));
         $modules->source('shop', 'list', Blocks::list(...));
         $modules->sitemap('shop', PublicController::addresses(...));
         $modules->sharedRoutes('shop', 'shop.site.', PublicController::answers(...));
         $modules->sharedRoutes('shop', 'shop.buy.', OnlyWhenOpen::isTaken(...));
+        // A product without its picture would leave every channel. A deleted product counts, because it can come back.
+        $modules->images('shop', fn (): Collection => Product::withTrashed()->with(['variants' => fn (Relation $variants) => $variants->select(['id', 'product_id', 'picture'])])->orderBy('title')->get(['id', 'title', 'pictures', 'deleted_at'])->map(fn (Product $product): array => [
+            'name' => ($product->trashed() ? 'deleted product' : 'product')." \"$product->title\"",
+            'href' => $product->trashed() ? null : route('shop.products.edit', $product, absolute: false),
+            'holds' => [$product->pictures, $product->variants->pluck('picture')],
+        ]));
         $modules->starterPage('shop', '/products', 'Products', __DIR__.'/../resources/starter/products.json');
 
         $modules->pages('shop', __DIR__.'/../resources/js/pages');

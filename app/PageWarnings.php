@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\Media;
 use App\Models\Page;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\InlineText;
@@ -34,6 +35,9 @@ final class PageWarnings
     /** @var list<array{int, string}> the level of each heading and where it is */
     private array $headings = [];
 
+    /** @var list<array{string, string}> the address of each image and where it is */
+    private array $images = [];
+
     /** @var list<string> where an alternative text is empty */
     private array $emptyAlts = [];
 
@@ -57,6 +61,14 @@ final class PageWarnings
 
         foreach ($found->links as [$link, $path]) {
             $found->follow($link, $path, $page);
+        }
+
+        $missing = Media::missing(array_column($found->images, 0));
+
+        foreach ($found->images as [$src, $path]) {
+            if (in_array($src, $missing, true)) {
+                $found->warn($path, 'image', 'The media library has no image with this address, so visitors see an empty frame. Choose one of the library, or upload it there again.', $src);
+            }
         }
 
         return $found->warnings;
@@ -166,7 +178,7 @@ final class PageWarnings
     }
 
     /**
-     * Collect the links of the props, those inside a text included, and look for HTML where Markdown is meant.
+     * Collect the links of the props, those inside a text included, and the images, and look for HTML where Markdown is meant.
      */
     private function readTexts(mixed $value, ?stdClass $schema, string $path, bool $isInside): void
     {
@@ -178,6 +190,10 @@ final class PageWarnings
             if (preg_match('~</?[a-z][a-z0-9]*(\s[^<>]*)?/?>~i', $value, $tag) === 1) {
                 $this->warn($path, 'html', 'HTML is shown as it is typed. For bold write **text**, for italic *text*, and for a link [text](/path).', $tag[0]);
             }
+        }
+
+        if (is_string($value) && ($schema->format ?? null) === 'image') {
+            $this->images[] = [$value, $path];
         }
 
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {

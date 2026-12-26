@@ -29,6 +29,7 @@ administrator. Without a terminal it cannot ask, so it fails there: finish with
 | `php artisan narvi:doctor`            | The same checks, read-only. Add `--json` for a report with a fix per failure                           |
 | `php artisan narvi:update --check` | Looks for a new release. Without the option it installs it, only on a site from an archive: never on a checkout |
 | `php artisan narvi:media:variants`    | Makes the smaller copies of the uploaded images that miss them. Add `--json` for the result            |
+| `php artisan narvi:media:orphans`     | Lists the files of the media library that belong to no image. `--delete` deletes those that nothing uses. Add `--json` for the result |
 | `php artisan narvi:redirects:import <file>` | Adds the redirects of an old site from a CSV file, all or none. `--dry-run` only checks. Add `--json` for the result |
 | `composer test`                       | Pint, PHPStan, then the PHP tests. Needs PostgreSQL running                                            |
 | `npm run check`                       | Formatting and lint of the frontend. `npm run check:fix` applies the fixes                             |
@@ -74,6 +75,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/RevisionConflict.php`, `app/Models/Revision.php`  | The check that refuses a write based on an old revision, and the history of pages and of the site                                                                             |
 | `app/Listing.php`                                      | Search and pages of every list of the panel. The tools of the MCP server use `paginate()` of `NarviTool`                                                                      |
 | `app/MediaVariants.php`                                | Makes the copies of an uploaded image: smaller ones, one for shared links and the icons. `Media::images()` gives the smaller ones to a page, and `BlockImage` shows them                                                            |
+| `app/MediaUses.php`                                    | Where each image of the library is used, in the core and in the modules, for its details, for a refusal to delete it and for the list of those that nothing uses                                                                                       |
 | `app/Models/Proposal.php`                              | The version of a public page that an agent proposes, until a person accepts or refuses it                                                                                     |
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |

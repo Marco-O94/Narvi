@@ -10,6 +10,7 @@ use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -243,13 +244,94 @@ class MediaTest extends TestCase
             'usages/2' => 'The page "Encoded" (/d) uses this image.',
             'usages/3' => 'The header of the site uses this image.',
             'usages/4' => 'The footer of the site uses this image.',
-        ])->assertInertiaFlash('usedAt', array_map(
-            fn (string $path): string => route('admin.pages.edit', Page::query()->where('path', $path)->sole(), absolute: false),
-            ['usages/0' => '/a', 'usages/1' => '/b', 'usages/2' => '/d'],
-        ));
+        ])->assertInertiaFlash('usedAt', [
+            ...array_map(
+                fn (string $path): string => route('admin.pages.edit', Page::query()->where('path', $path)->sole(), absolute: false),
+                ['usages/0' => '/a', 'usages/1' => '/b', 'usages/2' => '/d'],
+            ),
+            'usages/3' => '/admin/site/header',
+            'usages/4' => '/admin/site/footer',
+        ]);
 
         $this->assertModelExists($media);
         Storage::disk('public')->assertExists($media->path);
+    }
+
+    public function test_the_details_of_an_image_say_where_it_is_used(): void
+    {
+        $media = $this->media();
+        $this->actingAs(User::factory()->admin()->create());
+        $this->getJson(route('admin.media.uses', $media))->assertOk()->assertJsonPath('uses', [])
+            // What these use is not known.
+            ->assertJsonPath('modulesOff', fn (array $titles): bool => in_array('Shop', $titles, true));
+
+        // A smaller copy is the same image.
+        $image = (object) ['id' => 'i', 'type' => 'core/image', 'version' => 1, 'props' => (object) ['src' => '/storage/media/chair1234-480.webp', 'alt' => ''], 'children' => []];
+        $page = Page::factory()->create(['title' => 'Team', 'path' => '/team', 'blocks' => [$image, (object) [...(array) $image, 'id' => 'j']]]);
+        $deleted = Page::factory()->create(['title' => 'Old', 'path' => '/old', 'share_image' => $media->src()]);
+        $deleted->delete();
+        Page::factory()->create(['path' => '/other', 'blocks' => [(object) [...(array) $image, 'props' => (object) ['src' => '/storage/media/chair12345.png', 'alt' => 'chair1234']]]]);
+        Site::current()->save(['icon' => $media->src(), 'languages' => (object) ['it' => (object) ['header' => [$image]]]]);
+        $uses = [
+            ['name' => 'page "Old" (/old), in the trash', 'href' => null],
+            ['name' => 'page "Team" (/team)', 'href' => "/admin/pages/$page->id/edit"],
+            ['name' => 'header of the site in Italian', 'href' => '/admin/site/header?language=it'],
+            ['name' => 'site, as its icon', 'href' => '/admin/site#identity'],
+        ];
+        $this->getJson(route('admin.media.uses', $media))->assertJsonPath('uses', $uses);
+
+        // Only an administrator can open the screens of the site.
+        $this->actingAs(User::factory()->create())->getJson(route('admin.media.uses', $media))
+            ->assertJsonPath('uses', [...array_slice($uses, 0, 2), ['name' => $uses[2]['name'], 'href' => null], ['name' => $uses[3]['name'], 'href' => null]]);
+    }
+
+    public function test_several_images_are_deleted_at_once_and_those_in_use_are_named(): void
+    {
+        $chair = $this->media();
+        [$vase, $table, $lamp] = array_map($this->another(...), ['vase.png', 'table.png', 'lamp.png']);
+        $page = Page::factory()->create(['title' => 'Team', 'path' => '/team', 'share_image' => $table->src()]);
+        $this->actingAs(User::factory()->create());
+
+        $this->delete(route('admin.media.destroy-many'), ['ids' => [$chair->id, $vase->id, $table->id, 999_999]])
+            ->assertSessionHasErrors(['usages/0' => 'table.png: The page "Team" (/team) uses this image.'])
+            ->assertInertiaFlash('usedAt', ['usages/0' => "/admin/pages/$page->id/edit"])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '2 images deleted.']);
+        $this->assertSame([$table->id, $lamp->id], Media::query()->orderBy('id')->pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$table->path, $lamp->path], Storage::disk('public')->allFiles());
+
+        $this->delete(route('admin.media.destroy-many'), ['ids' => [$lamp->id]])->assertSessionHasNoErrors()->assertRedirect(route('admin.media.index'));
+        $this->assertModelMissing($lamp);
+
+        foreach ([[], ['ids' => []], ['ids' => 'all'], ['ids' => range(1, 51)]] as $sent) {
+            $this->delete(route('admin.media.destroy-many'), $sent)->assertSessionHasErrors('ids');
+        }
+
+        $this->delete(route('admin.media.destroy-many'), ['ids' => ['x']])->assertSessionHasErrors('ids.0');
+        $this->assertModelExists($table);
+    }
+
+    public function test_the_library_is_sorted_and_shows_the_images_that_nothing_uses(): void
+    {
+        $chair = $this->media();
+        [$vase, $table] = array_map($this->another(...), ['Vase.png', 'table.png']);
+        $vase->update(['size' => 500]);
+        Page::factory()->draft()->create(['share_image' => $vase->src()]);
+        $this->withoutVite()->actingAs(User::factory()->create());
+
+        foreach ([
+            '' => [$table, $vase, $chair], 'sort=oldest' => [$chair, $vase, $table], 'sort=name' => [$chair, $table, $vase], 'sort=size' => [$vase, $table, $chair],
+            'sort=nonsense' => [$table, $vase, $chair], 'sort[]=name' => [$table, $vase, $chair], 'view=unused' => [$table, $chair], 'view=unused&sort=oldest' => [$chair, $table],
+        ] as $query => $shown) {
+            $this->get(route('admin.media.index')."?$query")->assertInertia(fn (Assert $page) => $page
+                ->where('sort', preg_match('/sort=(oldest|name|size)/', $query, $sort) === 1 ? $sort[1] : 'newest')
+                ->where('media.data', fn (Collection $media): bool => $media->pluck('id')->all() === array_column($shown, 'id')));
+        }
+
+        $this->get(route('admin.media.index', ['view' => 'unused']))->assertInertia(fn (Assert $page) => $page
+            ->where('counts', ['all' => 3, 'without-alt' => 0, 'ai' => 0, 'unused' => 2])
+            // What a module that is off uses is not known.
+            ->where('modulesOff', fn (Collection $titles): bool => $titles->contains('Shop')));
+        $this->get(route('admin.media.index'))->assertInertia(fn (Assert $page) => $page->where('modulesOff', []));
     }
 
     public function test_a_credit_written_in_the_library_changes_on_every_page(): void
@@ -340,6 +422,65 @@ class MediaTest extends TestCase
         $this->assertModelExists($media);
     }
 
+    public function test_the_files_of_no_image_are_listed_and_deleted_only_when_asked(): void
+    {
+        $disk = Storage::disk('public');
+        $media = $this->media();
+        $media->forceFill(['variants' => [['width' => 480, 'path' => 'media/chair1234-480.webp', 'bytes' => 1]]])->save();
+        // Of the image: a recorded copy, one that is not recorded, and an icon. Not of it: a name that only starts the same.
+        $own = ['media/chair1234-480.webp', 'media/chair1234-share.jpg', 'media/chair1234-icon-48.png'];
+        $orphans = ['media/chair12345.png', 'media/gone-480.webp', 'media/gone.png', 'media/shown-480.webp', 'media/shown.png'];
+        Page::factory()->create(['title' => 'Team', 'path' => '/team', 'share_image' => '/storage/media/shown.png']);
+
+        foreach ([...$own, ...$orphans, 'media/.gitignore', 'media/new.png', 'other.png'] as $path) {
+            $disk->put($path, 'x');
+            touch($disk->path($path), now()->subHours($path === 'media/new.png' ? 0 : 2)->getTimestamp());
+        }
+
+        touch($disk->path($media->path), now()->subHours(2)->getTimestamp());
+        $before = $disk->allFiles();
+        $row = fn (string $path, bool $deleted): array => ['path' => $path, 'bytes' => 1, 'used_by' => str_contains($path, 'shown') ? ['page "Team" (/team)'] : [], 'deleted' => $deleted && ! str_contains($path, 'shown')];
+
+        $this->assertSame([0, ['ok' => true, 'files' => array_map(fn (string $path): array => $row($path, false), $orphans)]], $this->orphans());
+        $this->artisan('narvi:media:orphans')->expectsOutputToContain('media/shown.png, 1 KB, used by the page "Team" (/team)')->expectsOutputToContain('Run it again with --delete')->assertSuccessful();
+        config(['filesystems.disks.public.root' => $disk->path('')]);
+        $this->artisan('narvi:doctor')->expectsOutputToContain('5 files of storage/app/public/media belong to no image');
+        $this->assertSame($before, $disk->allFiles());
+
+        $this->assertSame([0, ['ok' => true, 'files' => array_map(fn (string $path): array => $row($path, true), $orphans)]], $this->orphans(['--delete' => true]));
+        $this->assertEqualsCanonicalizing([$media->path, ...$own, 'media/shown-480.webp', 'media/shown.png', 'media/.gitignore', 'media/new.png', 'other.png'], $disk->allFiles());
+        $this->assertModelExists($media);
+    }
+
+    public function test_a_file_that_cannot_be_deleted_is_named_and_fails_the_command(): void
+    {
+        $disk = Storage::disk('public');
+
+        foreach (['media/gone.png', 'media/stuck.png'] as $path) {
+            $disk->put($path, 'x');
+            touch($disk->path($path), now()->subHours(2)->getTimestamp());
+        }
+
+        $readOnly = Mockery::mock($disk)->makePartial();
+        $readOnly->shouldReceive('delete')->with('media/stuck.png')->andReturn(false);
+        $readOnly->shouldReceive('delete')->with('media/gone.png')->andReturnUsing($disk->delete(...));
+        Storage::set('public', $readOnly);
+
+        $row = fn (string $path, bool $deleted): array => ['path' => $path, 'bytes' => 1, 'used_by' => [], 'deleted' => $deleted];
+        $this->assertSame([1, ['ok' => false, 'files' => [$row('media/gone.png', true), $row('media/stuck.png', false)]]], $this->orphans(['--delete' => true]));
+        $this->artisan('narvi:media:orphans', ['--delete' => true])->expectsOutputToContain('failed media/stuck.png, 1 KB')->expectsOutputToContain('Deleted: 0.')->assertFailed();
+        $this->assertSame(['media/stuck.png'], $disk->allFiles());
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array{int, mixed} the exit code and the report
+     */
+    private function orphans(array $options = []): array
+    {
+        return [Artisan::call('narvi:media:orphans', ['--json' => true, ...$options]), json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)];
+    }
+
     public function test_an_upload_that_does_not_fit_on_the_disk_leaves_no_file(): void
     {
         $this->actingAs(User::factory()->create());
@@ -382,9 +523,11 @@ class MediaTest extends TestCase
     {
         $this->get(route('admin.media.index'))->assertRedirect($redirect);
         $this->get(route('admin.media.library'))->assertRedirect($redirect);
+        $this->get(route('admin.media.uses', $media))->assertRedirect($redirect);
         $this->upload(self::image('png'))->assertRedirect($redirect);
         $this->put(route('admin.media.update', $media), ['alt' => 'Changed'])->assertRedirect($redirect);
         $this->delete(route('admin.media.destroy', $media))->assertRedirect($redirect);
+        $this->delete(route('admin.media.destroy-many'), ['ids' => [$media->id]])->assertRedirect($redirect);
 
         $this->assertSame('A chair', Media::sole()->alt);
         $this->assertCount(1, Storage::disk('public')->allFiles());
@@ -404,6 +547,13 @@ class MediaTest extends TestCase
     private static function image(string $extension): string
     {
         return (string) file_get_contents(dirname(__DIR__, 2)."/fixtures/images/small.$extension");
+    }
+
+    private function another(string $name): Media
+    {
+        Storage::disk('public')->put("media/$name", self::image('png'));
+
+        return Media::query()->create(['path' => "media/$name", 'name' => $name, 'mime_type' => 'image/png', 'size' => 89, 'width' => 3, 'height' => 2, 'alt' => 'Another']);
     }
 
     private function media(): Media

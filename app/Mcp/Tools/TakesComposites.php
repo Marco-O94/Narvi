@@ -39,6 +39,23 @@ trait TakesComposites
     }
 
     /**
+     * What complete() does for blocks, for the definitions in "composites".
+     *
+     * @return list<array{path: string, added: array<string, mixed>}>
+     */
+    protected function completeComposites(Request $request): array
+    {
+        $sent = $request->get('composites');
+        $filled = [];
+
+        foreach (is_array($sent) ? $sent : [] as $index => $composite) {
+            array_push($filled, ...self::completeComposite($composite->block ?? null, "/composites/$index"));
+        }
+
+        return $filled;
+    }
+
+    /**
      * The composites of a call: the files of those to install, by type, what happens to each, and what is wrong.
      *
      * @return array{array<string, array<string, string>>, list<array{type: string, action: 'install'|'replace'|'unchanged'}>, list<Violation>}

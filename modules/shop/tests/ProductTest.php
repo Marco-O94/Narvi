@@ -245,7 +245,7 @@ class ProductTest extends ShopTestCase
     {
         $coat = self::coat();
         $flags = fn (): array => [$coat->refresh()->title_by_ai, $coat->description_by_ai];
-        $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => 1, 'title' => 'Wool coat', 'description' => 'Very warm.'])->assertOk();
+        $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => 1, 'title' => 'Wool coat', 'description' => 'Very warm.'])->assertOk()->assertStructuredContentPaths(['revision' => 2, 'product.revision' => 2]);
         $this->assertSame([false, true], $flags());
         $this->tool(SaveProduct::class, ['id' => $coat->id, 'revision' => 2, 'title' => 'The coat', 'written_by' => 'person'])->assertOk();
         $this->assertSame([false, true], $flags());
@@ -343,13 +343,14 @@ class ProductTest extends ShopTestCase
         $coat = self::coat(['variants' => [['sku' => 'COAT-M', 'options' => ['M'], 'picture' => self::picture('coat-medium')]]]);
 
         foreach (['picture1', 'coat-medium'] as $name) {
-            $this->delete('/admin/media/'.Media::query()->firstWhere('path', "media/$name.jpg")->id)->assertSessionHasErrors('shop/0');
+            $this->delete('/admin/media/'.Media::query()->firstWhere('path', "media/$name.jpg")->id)->assertSessionHasErrors('usages/0');
         }
 
         // A deleted product can come back.
         $deleted = self::coat(['title' => 'Hat', 'options' => [], 'variants' => [['sku' => 'HAT']]]);
         $deleted->removeAt(1);
-        $this->delete('/admin/media/'.Media::query()->firstWhere('path', 'media/picture1.jpg')->id)->assertSessionHasErrors(['shop/0' => 'The deleted product "Hat" uses this image.', 'shop/1' => 'The product "Wool coat" uses this image.']);
+        $this->delete('/admin/media/'.Media::query()->firstWhere('path', 'media/picture1.jpg')->id)->assertSessionHasErrors(['usages/0' => 'The deleted product "Hat" uses this image.', 'usages/1' => 'The product "Wool coat" uses this image.'])
+            ->assertInertiaFlash('usedAt', ['usages/1' => "/admin/shop/products/$coat->id"]);
         $deleted->variants()->withTrashed()->forceDelete();
         $deleted->forceDelete();
 

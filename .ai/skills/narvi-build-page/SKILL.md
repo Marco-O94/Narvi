@@ -76,12 +76,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
 ## Build a page
 
 1. **See what exists.** When the site or the design is new, start from [the look](#set-the-look). Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
-   `list_pages` and `list_media` give 50 entries at a time: while `next_page` is not null there is more. Use `search` to find one.
+   `list_pages` and `list_media` give 50 entries at a time: while `next_page` is not null there is more. Use `search` to find one. `view` of `list_media` keeps the images `without-alt`, those made with `ai` or the `unused` ones, and `sort` orders them.
    Drafts that tell you what to write come from `narvi:starter`: change them instead of adding pages.
 2. **Read the blocks you need** with `get_block`, all in one call with `types`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
    A block with `data` shows what the site knows each time the page is opened: its props only ask for it. Never send `data`, and do not copy what it shows into other blocks.
-3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
+3. **Draft the blocks**, from top to bottom. Each one has these five fields. In a new block you can leave out `id`, `version` and `children`: it gets them, and `filled` in the answer says which:
 
     ```json
     {
@@ -101,14 +101,16 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     }
     ```
 
-    - `id` is unique in the whole page, at any depth: letters, digits, `-` and `_`.
+    - `id` is unique in the whole page, at any depth: letters, digits, `-` and `_`. A block that is in the page already keeps its own: always send it.
     - Limits: 200 blocks in one list, 64 levels, and 5000 blocks and 1 MB of props in the page once its composites are expanded.
     - `version` is the one `list_blocks` gives.
     - Use a child only where the parent accepts its type: see `children` in `list_blocks`.
     - The `title` of a page is not printed on it. Add one `core/heading` with level 1, unless a
       hero opens the page: it has one.
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
-      `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
+      `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. When the library has none (`"alt": null`), look at the picture at its `url` and write
+      what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. Do not
+      replace a text that a person wrote unless they ask. You cannot upload an
       image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
@@ -502,7 +504,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
   A `conflict` has the file `page` or `site` and an empty `path`.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
   block.
-- `found` is the value there, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
+- `found` is the value there, only its start when it is long, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
 | Rule                  | What to do                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

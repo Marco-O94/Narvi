@@ -4,6 +4,7 @@ namespace Tests\Feature\Mcp;
 
 use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\DeletePage;
+use App\Mcp\Tools\DescribeMedia;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\ListBlocks;
@@ -11,22 +12,26 @@ use App\Mcp\Tools\ListMedia;
 use App\Mcp\Tools\ListPageRevisions;
 use App\Mcp\Tools\ListPages;
 use App\Mcp\Tools\PublishPage;
+use App\Mcp\Tools\RestoreDeletedPage;
 use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\ValidatePage;
 use App\Models\Media;
 use App\Models\Page;
+use App\Site;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 use Laravel\Mcp\Server\Transport\StdioTransport;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Modules\Modules;
+use Narvi\Core\Pages\PageValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use stdClass;
@@ -55,6 +60,7 @@ class NarviServerTest extends TestCase
             'install_block' => $write,
             'remove_block' => $write,
             'list_media' => $readOnly,
+            'describe_media' => $write,
             'validate_page' => $readOnly,
             'list_pages' => $readOnly,
             'get_page' => $readOnly,
@@ -99,7 +105,7 @@ class NarviServerTest extends TestCase
             {"id": "a", "type": "core/section", "version": 1, "props": '.$props.', "children": []}
         ]}}')['structuredContent'];
 
-        $this->assertSame(['ok' => true, 'violations' => [], 'wrapped' => []], Arr::except($call('{}'), 'warnings'));
+        $this->assertSame(['ok' => true, 'violations' => [], 'filled' => [], 'wrapped' => []], Arr::except($call('{}'), 'warnings'));
         $this->assertSame('/0/props', $call('[]')['violations'][0]['path']);
     }
 
@@ -200,12 +206,50 @@ class NarviServerTest extends TestCase
     {
         $file = ['name' => 'a.jpg', 'mime_type' => 'image/jpeg', 'size' => 9, 'width' => 40, 'height' => 30];
         $old = Media::query()->create(['path' => 'media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', ...$file]);
+        $old->forceFill(['share' => ['path' => 'media/old-share.jpg', 'width' => 40, 'height' => 30, 'bytes' => 9]])->save();
         $new = Media::query()->create(['path' => 'media/new.jpg', ...$file]);
 
         NarviServer::tool(ListMedia::class)->assertOk()->assertStructuredContent(['media' => [
-            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'alt' => null, 'creator' => null, 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
-            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $new->id, 'src' => '/storage/media/new.jpg', 'url' => Site::url('/storage/media/new.jpg'), 'alt' => null, 'creator' => null, 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
+            ['id' => $old->id, 'src' => '/storage/media/old.jpg', 'url' => Site::url('/storage/media/old-share.jpg'), 'alt' => 'A chair', 'creator' => 'Anna Rossi', 'credit' => null, 'digital_source_type' => null, 'width' => 40, 'height' => 30, 'mime_type' => 'image/jpeg'],
         ], 'total' => 2, 'page' => 1, 'next_page' => null]);
+    }
+
+    public function test_list_media_takes_the_views_and_the_orders_of_the_panel(): void
+    {
+        $file = ['mime_type' => 'image/jpeg', 'width' => 40, 'height' => 30];
+        $small = Media::query()->create(['path' => 'media/small.jpg', 'name' => 'b.jpg', 'size' => 1, 'alt' => 'A chair', ...$file]);
+        $large = Media::query()->create(['path' => 'media/large.jpg', 'name' => 'a.jpg', 'size' => 9, ...$file]);
+        Page::factory()->draft()->create(['share_image' => $small->src()]);
+        $ids = fn (array $arguments): array => array_column($this->send('tools/call', (string) json_encode(['name' => 'list_media', 'arguments' => $arguments]))['structuredContent']['media'], 'id');
+
+        foreach ([[['sort' => 'oldest'], [$small, $large]], [['sort' => 'name'], [$large, $small]], [['sort' => 'size'], [$large, $small]], [['view' => 'unused'], [$large]], [['view' => 'without-alt', 'search' => 'a.jpg'], [$large]], [['view' => 'ai'], []]] as [$arguments, $expected]) {
+            $this->assertSame(array_column($expected, 'id'), $ids($arguments), (string) json_encode($arguments));
+        }
+
+        NarviServer::tool(ListMedia::class, ['view' => 'mine'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/view');
+        NarviServer::tool(ListMedia::class, ['sort' => 'width'])->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/sort', 'violations.0.message' => 'The sort must be one of: newest, oldest, name, size.']);
+    }
+
+    public function test_describe_media_writes_the_alternative_text_and_nothing_else(): void
+    {
+        $media = Media::query()->create(['path' => 'media/chair.jpg', 'name' => 'chair.jpg', 'alt' => 'Old', 'creator' => 'Anna Rossi', 'mime_type' => 'image/jpeg', 'size' => 9, 'width' => 40, 'height' => 30]);
+        $before = $media->refresh()->getAttributes();
+        $answer = ['ok' => true, 'dry_run' => true, 'media' => ['id' => $media->id, 'src' => '/storage/media/chair.jpg', 'alt' => 'An oak chair'], 'previous_alt' => 'Old'];
+        $this->travel(1)->hours();
+
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair', 'dry_run' => true])->assertOk()->assertStructuredContent($answer);
+        $this->assertSame($before, $media->refresh()->getAttributes());
+
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => ' An oak chair '])->assertOk()->assertStructuredContent([...$answer, 'dry_run' => false]);
+        $after = $media->refresh()->getAttributes();
+        $this->assertSame(['alt' => 'An oak chair', 'updated_at' => now()->toDateTimeString()], array_diff_assoc($after, $before));
+
+        foreach ([[['alt' => 'x'], '/id'], [['id' => $media->id], '/alt'], [['id' => $media->id, 'alt' => ' '], '/alt'], [['id' => $media->id, 'alt' => str_repeat('é', 1001)], '/alt'], [['id' => $media->id, 'alt' => "a\0b"], '/alt'], [['id' => $media->id, 'alt' => 'x', 'creator' => 'Me'], '/creator'], [['id' => $media->id + 1, 'alt' => 'x'], '/id']] as [$arguments, $path]) {
+            NarviServer::tool(DescribeMedia::class, $arguments)->assertHasErrors()->assertStructuredContentPath('violations.0.path', $path);
+        }
+
+        $this->assertSame($after, $media->refresh()->getAttributes());
     }
 
     public function test_list_pages_includes_drafts(): void
@@ -283,6 +327,53 @@ class NarviServerTest extends TestCase
         $this->assertSame('/about', $page->path);
         $this->assertNull($page->published_at);
         $this->assertEquals([(object) ['id' => 'section-title', 'type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => [self::heading()]]], $page->blocks);
+    }
+
+    public function test_a_block_gets_the_id_the_version_and_the_children_it_misses_and_the_answer_says_so(): void
+    {
+        $blocks = fn (): array => [(object) ['id' => 'top', 'type' => 'core/section', 'props' => (object) [], 'children' => [
+            self::heading(),
+            (object) ['type' => 'core/heading', 'props' => (object) ['text' => 'Two', 'level' => 2]],
+        ]]];
+        $filled = [];
+        $isFilled = function ($answer) use (&$filled): bool {
+            $filled = json_decode((string) json_encode($answer), true);
+
+            return true;
+        };
+
+        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks()])->assertOk()->assertStructuredContentPaths(['ok' => true, 'violations' => [], 'filled.0' => ['path' => '/blocks/0', 'added' => ['version' => 1]]]);
+        NarviServer::tool(SavePage::class, ['path' => '/about', 'title' => 'About', 'blocks' => $blocks()])->assertOk()->assertStructuredContentPath('filled', $isFilled);
+
+        $page = Page::sole();
+        [$first, $second] = $page->blocks[0]->children;
+        $this->assertSame([], app(PageValidator::class)->check($page->blocks));
+        $this->assertEquals(self::heading(), $first);
+        $this->assertTrue(Str::isUuid($second->id));
+        $this->assertSame([
+            ['path' => '/blocks/0', 'added' => ['version' => 1]],
+            ['path' => '/blocks/0/children/1', 'added' => ['id' => $second->id, 'version' => 1, 'children' => []]],
+        ], $filled);
+
+        // Only what is missing: a wrong one is for the caller to fix.
+        NarviServer::tool(ValidatePage::class, ['blocks' => [(object) ['id' => null, 'type' => 'core/section', 'props' => (object) []]]])
+            ->assertStructuredContentPaths(['ok' => false, 'violations.0.path' => '/0/id']);
+    }
+
+    public function test_a_tool_that_writes_a_page_gives_its_revision_at_the_top_too(): void
+    {
+        $page = Page::factory()->draft()->create(['path' => '/about']);
+        $calls = [
+            [SavePage::class, ['path' => '/about', 'title' => 'New', 'blocks' => []]],
+            [PublishPage::class, ['published' => true]],
+            [RestorePageRevision::class, ['restore' => 1]],
+            [DeletePage::class, []],
+            [RestoreDeletedPage::class, []],
+        ];
+
+        foreach ($calls as $index => [$tool, $arguments]) {
+            NarviServer::tool($tool, ['id' => $page->id, 'revision' => $index + 1, ...$arguments])->assertOk()->assertStructuredContentPaths(['revision' => $index + 2, 'page.revision' => $index + 2]);
+        }
     }
 
     public function test_the_layout_is_kept_when_it_is_left_out(): void

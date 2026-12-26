@@ -1,7 +1,7 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, useHttp } from '@inertiajs/react';
 import { CircleCheck, ImageUp, SearchX, TriangleAlert } from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { DragEvent, RefObject } from 'react';
 import MediaController from '@/actions/App/Http/Controllers/Admin/MediaController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
@@ -18,6 +18,7 @@ import { Refusal } from '@/components/refusal';
 import { SectionNav } from '@/components/section-nav';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -27,7 +28,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { UsedAt, UsedIn } from '@/components/used-at';
+import type { Use } from '@/components/used-at';
 import { useLastResult } from '@/hooks/use-last-result';
+import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
 
@@ -38,20 +42,49 @@ const views = [
     ['all', 'All'],
     ['without-alt', 'Without alternative text'],
     ['ai', 'Made with AI'],
+    ['unused', 'Not used anywhere'],
 ] as const;
 
 type View = (typeof views)[number][0];
+
+const sorts = [
+    ['newest', 'Newest first'],
+    ['oldest', 'Oldest first'],
+    ['name', 'By name'],
+    ['size', 'Largest first'],
+] as const;
+
+type Sort = (typeof sorts)[number][0];
+
+/** What the address says beside the search: only what is not the usual. */
+const inAddress = (view: string, sort: string): Record<string, string> => ({
+    ...(view !== 'all' && { view }),
+    ...(sort !== 'newest' && { sort }),
+});
+
+/** When a view has no image. */
+const emptyViews: Partial<Record<View, string>> = {
+    'without-alt': 'Every image has an alternative text',
+    ai: 'No image is made with AI',
+    unused: 'Every image is used somewhere',
+};
 
 export default function MediaLibrary({
     media,
     linked,
     maxBytes,
     view,
+    sort,
     counts,
+    modulesOff,
 }: {
     media: Paginated<MediaItem>;
     view: View;
-    counts: Record<View, number>;
+    sort: Sort;
+    /** Of the images that nothing uses only in their own view. */
+    counts: { all: number } & Partial<Record<View, number>>;
+    /** Only in the view of the images that nothing uses: what they hold is not known. */
+    modulesOff: string[];
     linked: boolean;
     maxBytes: number;
 }) {
@@ -60,12 +93,17 @@ export default function MediaLibrary({
     const { status, uploading, errors, upload } = useUpload(maxBytes);
 
     const formats = `JPEG, PNG, WebP, GIF or AVIF, ${fileSize(maxBytes)} at most each.`;
-    const go = (view: string) =>
+    const [ticked, setTicked] = useState<number[]>([]);
+    // One that was deleted, or that another view or search does not show, counts no more.
+    const selected = media.data
+        .map(({ id }) => id)
+        .filter((id) => ticked.includes(id));
+    const go = (view: string, sort: string) =>
         router.get(
             index(),
             {
                 ...(media.search && { search: media.search }),
-                ...(view !== 'all' && { view }),
+                ...inAddress(view, sort),
             },
             { preserveScroll: true, preserveState: true },
         );
@@ -174,26 +212,84 @@ export default function MediaLibrary({
                                         title,
                                         count: counts[id],
                                     }))}
-                                    onSelect={go}
+                                    onSelect={(view) => go(view, sort)}
                                 />
                             }
                             wideSearch
                             search={
-                                <ListSearch
-                                    list={media}
-                                    label="Search by file name or alternative text"
-                                    filters={view === 'all' ? {} : { view }}
-                                />
+                                <div className="flex grow gap-2 max-sm:flex-col sm:min-w-108">
+                                    <ListSearch
+                                        list={media}
+                                        label="Search by file name or alternative text"
+                                        filters={inAddress(view, sort)}
+                                    />
+                                    <Select
+                                        value={sort}
+                                        onValueChange={(sort) => go(view, sort)}
+                                    >
+                                        <SelectTrigger
+                                            aria-label="Order"
+                                            className="shrink-0"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {sorts.map(([value, title]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {title}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             }
                         >
+                            <ModulesOff
+                                titles={modulesOff}
+                                need="an image of this list"
+                                className="border-b px-4 py-3"
+                            />
+                            {media.data.length > 0 && (
+                                <Selection
+                                    selected={selected}
+                                    all={media.data.map(({ id }) => id)}
+                                    onChange={setTicked}
+                                />
+                            )}
                             {media.data.length > 0 ? (
                                 <AnimatedList className="grid grid-cols-[repeat(auto-fill,minmax(min(11rem,45%),1fr))] gap-x-4 gap-y-5 p-4">
                                     {media.data.map((item) => (
                                         <AnimatedItem
                                             key={item.id}
-                                            className="min-w-0"
+                                            className="@container relative min-w-0"
                                         >
                                             <MediaTile item={item} />
+                                            {/* In the lower corner of the picture, which is a square: the marks are in the upper ones. */}
+                                            <label className="absolute top-[calc(100cqw-2.25rem)] right-2 flex rounded-md bg-card p-1.5 ring-1 ring-border">
+                                                <Checkbox
+                                                    aria-label={`Select ${item.name}`}
+                                                    checked={selected.includes(
+                                                        item.id,
+                                                    )}
+                                                    onCheckedChange={(on) =>
+                                                        setTicked(
+                                                            on === true
+                                                                ? [
+                                                                      ...selected,
+                                                                      item.id,
+                                                                  ]
+                                                                : selected.filter(
+                                                                      (id) =>
+                                                                          id !==
+                                                                          item.id,
+                                                                  ),
+                                                        )
+                                                    }
+                                                />
+                                            </label>
                                         </AnimatedItem>
                                     ))}
                                 </AnimatedList>
@@ -205,11 +301,7 @@ export default function MediaLibrary({
                                         <Button variant="outline" asChild>
                                             <Link
                                                 href={index()}
-                                                data={
-                                                    view === 'all'
-                                                        ? {}
-                                                        : { view }
-                                                }
+                                                data={inAddress(view, sort)}
                                             >
                                                 Clear search
                                             </Link>
@@ -222,11 +314,7 @@ export default function MediaLibrary({
                             ) : (
                                 <EmptyState
                                     icon={CircleCheck}
-                                    title={
-                                        view === 'ai'
-                                            ? 'No image is made with AI'
-                                            : 'Every image has an alternative text'
-                                    }
+                                    title={emptyViews[view] ?? 'No image'}
                                     action={
                                         <Button variant="outline" asChild>
                                             <Link href={index()}>
@@ -263,6 +351,115 @@ export default function MediaLibrary({
                     </p>
                 </Appear>
             )}
+        </div>
+    );
+}
+
+/** What can be done with several images at once. It is there before any is selected, so that nothing moves under the pointer. */
+function Selection({
+    selected,
+    all,
+    onChange,
+}: {
+    selected: number[];
+    /** Those of this page of the list. */
+    all: number[];
+    onChange: (selected: number[]) => void;
+}) {
+    const [asking, setAsking] = useState(false);
+    const [refused, setRefused] = useLastResult<Record<string, string>>();
+    const reasons = useRef<HTMLDivElement>(null);
+    const selectAll = useRef<HTMLButtonElement>(null);
+    const images =
+        selected.length === 1 ? '1 image' : `${selected.length} images`;
+
+    return (
+        <>
+            <div className="flex min-h-12 flex-wrap items-center gap-x-4 border-b px-4 py-1.5 text-sm/5">
+                <label className="flex items-center gap-2.5 py-1.5">
+                    <Checkbox
+                        ref={selectAll}
+                        checked={selected.length === all.length}
+                        onCheckedChange={(on) =>
+                            onChange(on === true ? all : [])
+                        }
+                    />
+                    Select all on this page
+                </label>
+                <p role="status" className="text-muted-foreground tabular-nums">
+                    {selected.length > 0 && `${images} selected`}
+                </p>
+                {selected.length > 0 && (
+                    <ConfirmDialog
+                        open={asking}
+                        onOpenChange={setAsking}
+                        trigger={
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className="ml-auto text-danger hover:bg-danger-soft hover:text-danger"
+                            >
+                                Delete {images}
+                            </Button>
+                        }
+                        title={`Delete ${images}?`}
+                        description="The files are deleted for good. An image that is in use is not deleted, and you see where it is used."
+                        confirmLabel={`Delete ${images}`}
+                        data={{ ids: selected }}
+                        fallbackFocus={selectAll}
+                        focusAfter={reasons}
+                        form={{
+                            ...MediaController.destroyMany.form(),
+                            onError: (errors) => {
+                                setAsking(false);
+                                setRefused(errors);
+                            },
+                        }}
+                    />
+                )}
+            </div>
+            {refused && (
+                <div className="border-b p-4">
+                    <InUse
+                        title="Not deleted: in use"
+                        reasons={refused}
+                        place={reasons}
+                    />
+                </div>
+            )}
+        </>
+    );
+}
+
+/** Why images were not deleted, each reason with a link to what uses it. */
+function InUse({
+    title,
+    reasons,
+    place,
+}: {
+    title: string;
+    reasons: Record<string, string>;
+    /** Gets the focus when the dialog that asked is gone. */
+    place: RefObject<HTMLDivElement | null>;
+}) {
+    return (
+        <div
+            ref={place}
+            tabIndex={-1}
+            className="scroll-m-5 rounded-lg outline-none"
+        >
+            <Refusal
+                title={title}
+                errors={Object.fromEntries(
+                    Object.entries(reasons).map(([key, message]) => [
+                        key,
+                        <>
+                            {message}
+                            <UsedAt reason={key} />
+                        </>,
+                    ]),
+                )}
+            />
         </div>
     );
 }
@@ -403,13 +600,11 @@ const sourceTypes = (own: string | null) =>
         : [...madeBy, [own, own] as [string, string]];
 
 function MediaTile({ item }: { item: MediaItem }) {
-    const { flash } = usePage();
     const [open, setOpen] = useState(false);
     const [asking, setAsking] = useState(false);
     const [saving, setSaving] = useState(false);
     const [refused, setRefused] = useLastResult<Record<string, string>>();
     const reasons = useRef<HTMLDivElement>(null);
-    const usedAt = flash.usedAt as Record<string, string> | undefined;
     const form = `image-${item.id}`;
 
     return (
@@ -462,31 +657,11 @@ function MediaTile({ item }: { item: MediaItem }) {
             }
         >
             {refused && (
-                <div
-                    ref={reasons}
-                    tabIndex={-1}
-                    className="scroll-m-5 rounded-lg outline-none"
-                >
-                    <Refusal
-                        title="Not deleted: the image is in use"
-                        errors={Object.fromEntries(
-                            Object.entries(refused).map(([key, message]) => [
-                                key,
-                                <>
-                                    {message}{' '}
-                                    {usedAt?.[key] && (
-                                        <Link
-                                            href={usedAt[key]}
-                                            className="underline underline-offset-4"
-                                        >
-                                            Open the page
-                                        </Link>
-                                    )}
-                                </>,
-                            ]),
-                        )}
-                    />
-                </div>
+                <InUse
+                    title="Not deleted: the image is in use"
+                    reasons={refused}
+                    place={reasons}
+                />
             )}
             <img
                 src={item.src}
@@ -499,10 +674,87 @@ function MediaTile({ item }: { item: MediaItem }) {
                 onSaving={setSaving}
                 onSaved={() => setOpen(false)}
             />
+            <WhereUsed id={item.id} />
             <div className="border-t pt-4">
                 <CopyField compact label="Path" value={item.src} />
             </div>
         </DetailSheet>
+    );
+}
+
+/** What nobody can say, before a person deletes. */
+function ModulesOff({
+    titles,
+    need,
+    className,
+}: {
+    titles: string[];
+    need: string;
+    className?: string;
+}) {
+    return (
+        titles.length > 0 && (
+            <p className={cn('flex gap-2 text-sm/5 text-warning', className)}>
+                <TriangleAlert
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                />
+                <span className="max-w-[72ch]">
+                    These modules are off, and nobody knows which images they
+                    use: {titles.join(', ')}. One of them may need {need}.
+                </span>
+            </p>
+        )
+    );
+}
+
+type Uses = { uses: Use[]; modulesOff: string[] };
+
+/** Asked when the details open: the server reads every page to know it. */
+function WhereUsed({ id }: { id: number }) {
+    const { submit } = useHttp<Record<string, never>, Uses>({});
+    const [found, setFound] = useState<Uses | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        submit({ url: MediaController.uses.url(id), method: 'get' })
+            .then(setFound)
+            .catch(() => setFailed(true));
+        // The functions of useHttp change on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id]);
+
+    let answer = <p className="text-muted-foreground">Looking…</p>;
+
+    if (failed) {
+        answer = (
+            <p>This could not be loaded. Close the image and open it again.</p>
+        );
+    } else if (found) {
+        answer = (
+            <>
+                {found.uses.length > 0 ? (
+                    <UsedIn uses={found.uses} />
+                ) : (
+                    <p>Not used anywhere.</p>
+                )}
+                <ModulesOff
+                    titles={found.modulesOff}
+                    need="this image"
+                    className="mt-2"
+                />
+            </>
+        );
+    }
+
+    return (
+        <section
+            aria-label="Used in"
+            className="space-y-1 border-t pt-4 text-sm/5"
+        >
+            <h3 className="font-semibold">Used in</h3>
+            <div aria-live="polite">{answer}</div>
+        </section>
     );
 }
 

@@ -8,7 +8,6 @@ use App\Models\User;
 use App\RevisionConflict;
 use App\Site;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Narvi\Booking\Availability\Availability;
 use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\BookingResource;
@@ -323,10 +322,10 @@ class OffersPanelTest extends PanelTestCase
     public function test_a_picture_of_an_offer_stays_in_the_library(): void
     {
         $media = Media::query()->create(['path' => 'media/tour.jpg', 'name' => 'tour.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 800, 'height' => 800]);
-        self::tour(['pictures' => [['src' => $media->src(), 'alt' => '']]]);
-        $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('The offer "Walking-tour" uses this image.');
-        $media->delete();
+        $tour = self::tour(['pictures' => [['src' => $media->src(), 'alt' => '']]]);
+        $this->signIn(false);
+        $this->delete("/admin/media/$media->id")->assertSessionHasErrors(['usages/0' => 'The offer "Walking-tour" uses this image.'])->assertInertiaFlash('usedAt', ['usages/0' => "/admin/booking/offers/$tour->id"]);
+        $this->assertModelExists($media);
     }
 
     public function test_the_texts_are_in_the_languages_of_the_site(): void

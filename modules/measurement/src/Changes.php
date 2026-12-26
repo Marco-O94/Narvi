@@ -67,7 +67,7 @@ final class Changes
             'page_id' => $row->page_id,
             'path' => $pages->get($row->page_id)?->path,
             'title' => $pages->get($row->page_id)?->title,
-            'summaries' => array_map(strval(...), array_values((array) json_decode((string) $row->getAttribute('summaries'), true))),
+            'summaries' => array_map(fn (mixed $summary): string => Revision::inWords((string) $summary), array_values((array) json_decode((string) $row->getAttribute('summaries'), true))),
             'numbers' => array_map(fn (array $source): array => [
                 'tool' => $source['tool'],
                 'title' => $source['title'],

@@ -79,6 +79,7 @@ A module has nothing to check. It does everything in its provider, and nothing i
   not call `loadMigrationsFrom()`. The migrations follow [the rules of the releases](updates.md#making-a-release) like those of the core.
 - **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete-says).
 - **Its files are in every build**: `narvi:modules:publish`, `narvi:modules` and `narvi:verify` look at every included module, because nothing is built on a server.
+- **Its images are safe from `narvi:media:orphans`**, the one other command that registers every provider, for as long as it runs: it asks each module which [images](#imagesmodule-uses) it uses before it deletes a file.
 - **A page that uses one of its blocks** keeps it, and visitors see the rest: a block that holds nothing else, such as a section around the form, goes with it. The builder shows a notice in its place. Until
   the block is taken out or the module is on again, a public page cannot be saved, and a draft can. The same holds for a block of the site that shows [data of the module](#sourcemodule-name-answer). The panel and the command say which pages, drafts, proposed versions, blocks and parts of the site these are before they turn a module off.
 - **Its namespace stays reserved**: no block can be installed there.
@@ -434,6 +435,22 @@ $answer->successful() ? $connection->worked() : $connection->failed('Acme refuse
 - **Disconnect** deletes the secrets and the state, and keeps the settings. A module that is turned off keeps its connections.
 - One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
 - The secrets are encrypted with `APP_KEY`. When that changes they are asked again.
+
+### `images($module, $uses)`
+
+Says which images of the [media library](media.md#where-an-image-is-used) the module uses outside the pages, such as the pictures of a product. The details of an image then name it under "Used in", the image is not deleted, and it is not in the list of those that nothing uses.
+
+```php
+$modules->images('shop', fn (): Collection => Product::query()->get()->map(fn (Product $product): array => [
+    'name' => "product \"$product->title\"",
+    'href' => route('shop.products.edit', $product, absolute: false),
+    'holds' => $product->pictures,
+]));
+```
+
+- Give one entry for each thing of the module. `name` reads well after "The", as in "The product "Chair" uses this image", and `href` is the screen of the panel that changes it, or `null`.
+- `holds` is anything that `json_encode()` can write, with the addresses of the images somewhere in it. Count what was deleted and can come back.
+- It is called each time a person opens the details of an image or deletes one: select only the columns that you need.
 
 ### `turningOff($module, $delete, $says)`
 
@@ -1548,6 +1565,6 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 - A redirect to an address of a module: a redirect leads only to a page.
 - In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
 - In the shop module, of what buying needs: other payment providers, a mail when a cart is left, one about stock that came back, a text of the mails that you can change, a delivery slip, a reply to a buyer from the panel, a password for customers, a change of the address of an order by its buyer, a guess of the day of delivery, means of payment inside the page of the shop, invoices, an answer to a dispute, which is given on the site of the provider, and a change of an order after it was paid. Delivery outside the European Union, a price of the delivery by weight or by region, a tracking of parcels, sales to a business without VAT, a sum of the sales abroad and a file of them for the One Stop Shop, another rate abroad for two products that have the same one at home, the rates of the Azores, of Madeira and of Jungholz and Mittelberg, a discount on some products only or by itself, and two codes in one order. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
-- The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.
+- The Media page and `list_media` do not know which images a module that is off uses.
 - In the bookings module: prices and texts sent to a portal such as Booking.com or Airbnb, and one place of many given to it, a search in the list of offers that knows children, the ages of the children, several rooms or offers in one booking, extras, discount codes, gift cards, the tourist tax, a shortest stay or days of arrival by season, paying the rest online, another date chosen by the visitor, two resources that the module picks for one booking (a person can assign them), waiting lists, appointments that repeat, reminders, a calendar file in the mail to who booked, a block that searches, an account for visitors, invoices, the registration of guests, structured data, and words in languages other than English and Italian.
 - In the panel of the bookings module: the order of offers and resources, bringing back an offer that was deleted, and dragging a booking in the calendar.

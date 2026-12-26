@@ -295,6 +295,18 @@ class RevisionsTest extends TestCase
         $this->actingAs($ada)->get(route('admin.site.edit'))->assertInertia(fn (Assert $inertia) => $inertia->where('site.revision', 2)->where('history.data', $history));
     }
 
+    public function test_the_history_names_the_settings_for_people(): void
+    {
+        Site::current()->save(['person_publishes' => true, 'discourage_search' => true, 'allow_ai_training' => false, 'name' => 'Oak']);
+        $page = Page::factory()->draft()->create();
+        $page->update(['seo_title' => 'Oak', 'noindex' => true, 'published_at' => now()]);
+        $page->fill(['title' => 'New'])->save(['summary' => 'accepted a proposed version of "a, noindex changed"']);
+
+        $this->assertSame('who may publish, hiding from search engines, permission to train AI models, name changed', self::history(null)[0]['summary']);
+        $this->assertSame(['accepted a proposed version of "a, noindex changed"', 'title for search engines, hiding from search engines changed, published'], array_column(self::history($page->id), 'summary'));
+        NarviServer::tool(ListPageRevisions::class, ['id' => $page->id])->assertStructuredContentPath('revisions.1.replaced_by.change', 'title for search engines, hiding from search engines changed, published');
+    }
+
     public function test_the_same_blocks_with_their_keys_in_another_order_are_no_change(): void
     {
         $blocks = [(object) ['id' => 'a', 'type' => 'core/section', 'version' => 1, 'props' => (object) ['width' => 'wide', 'padding' => 'sm'], 'children' => [self::node('core/section')]]];

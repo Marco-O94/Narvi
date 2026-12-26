@@ -7,6 +7,7 @@ use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\AddRedirects;
 use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
+use App\Mcp\Tools\DescribeMedia;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\InstallBlock;
@@ -49,6 +50,7 @@ class PersonPublishesTest extends TestCase
         $trashed = Page::factory()->create();
         $trashed->delete();
         Redirect::add('/old', '/about');
+        $image = Media::query()->create(['path' => 'media/chair.jpg', 'name' => 'chair.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 10, 'height' => 10]);
 
         $content = ['path' => '/about', 'title' => 'New', 'blocks' => []];
         $refused = [
@@ -93,6 +95,8 @@ class PersonPublishesTest extends TestCase
             [PurgeDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/other')],
             [RemoveBlock::class, ['type' => 'site/other']],
+            // The text that a block gets when a person adds the image later.
+            [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],
         ];
 
         foreach ($allowed as [$tool, $arguments]) {

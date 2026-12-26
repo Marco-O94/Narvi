@@ -2,11 +2,11 @@
 
 namespace Narvi\Booking;
 
-use App\Models\Media;
 use App\Site;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -53,19 +53,15 @@ class BookingServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'booking');
 
-        // Media looks for its use in the pages, and not in a module.
-        Media::deleting(function (Media $media): void {
-            $uses = Offer::query()->whereRaw('pictures::text like ?', ['%'.addcslashes(basename($media->path), '\\%_').'%'])->orderBy('id')->get();
-
-            if ($uses->isNotEmpty()) {
-                throw ValidationException::withMessages($uses->mapWithKeys(fn (Offer $offer, int $index): array => ["booking/$index" => __('The offer ":title" uses this image.', ['title' => $offer->text('title', Site::current()->language)])])->all());
-            }
-        });
-
         $modules->blocks('booking', __DIR__.'/../blocks');
         $modules->source('booking', 'offer', Blocks::offer(...));
         $modules->source('booking', 'list', Blocks::list(...));
         $modules->sitemap('booking', BookController::addresses(...));
+        $modules->images('booking', fn (): Collection => Offer::query()->orderBy('id')->get(['id', 'texts', 'pictures'])->map(fn (Offer $offer): array => [
+            'name' => "offer \"{$offer->text('title', Site::current()->language)}\"",
+            'href' => route('booking.offers.edit', $offer, absolute: false),
+            'holds' => $offer->pictures,
+        ]));
         $modules->starterPage('booking', '/bookings', 'Book', __DIR__.'/../resources/starter/bookings.json');
 
         foreach ([ListOffers::class, GetOffer::class, SaveOffer::class, CheckAvailability::class, ListBookings::class, GetBooking::class, GetSetup::class] as $tool) {

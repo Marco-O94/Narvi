@@ -57,7 +57,7 @@ class BlockToolsTest extends TestCase
         }}}');
 
         $this->assertSame(
-            ['ok' => true, 'dry_run' => false, 'action' => 'install', 'type' => 'site/gap'],
+            ['ok' => true, 'dry_run' => false, 'action' => 'install', 'type' => 'site/gap', 'filled' => []],
             json_decode($transport->sent, true)['result']['structuredContent'],
         );
     }
@@ -75,6 +75,34 @@ class BlockToolsTest extends TestCase
             ]);
 
         $this->assertSame([], $this->installedFiles());
+    }
+
+    public function test_a_primitive_is_refused_as_code_and_a_refusal_does_not_repeat_the_block(): void
+    {
+        NarviServer::tool(InstallBlock::class, self::arguments(['kind' => 'primitive']))
+            ->assertHasErrors()
+            ->assertStructuredContentCount(1, 'violations')
+            ->assertStructuredContentPaths(['violations.0.path' => '/kind', 'violations.0.message' => 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', 'violations.0.found' => 'primitive']);
+
+        NarviServer::tool(InstallBlock::class, self::arguments(['author' => 'Ada']))
+            ->assertHasErrors()
+            ->assertStructuredContentPaths(['violations.0.path' => '', 'violations.0.rule' => 'additionalProperties'])
+            ->assertStructuredContentPath('violations.0.found', fn (string $found): bool => str_starts_with($found, '{"contract":1,"type":"site/title"') && strlen($found) < 210);
+    }
+
+    public function test_a_tree_gets_the_version_and_the_children_it_misses(): void
+    {
+        $arguments = self::arguments(['tree' => ['type' => 'core/section', 'props' => (object) [], 'children' => [
+            ['type' => 'core/heading', 'props' => ['text' => ['$bind' => 'text'], 'level' => 1]],
+        ]]]);
+        unset($arguments['block']->version, $arguments['block']->children);
+
+        NarviServer::tool(InstallBlock::class, $arguments)->assertOk()->assertStructuredContentPath('filled', [
+            ['path' => '/block', 'added' => ['version' => 1, 'children' => []]],
+            ['path' => '/block/tree', 'added' => ['version' => 1]],
+            ['path' => '/block/tree/children/0', 'added' => ['version' => 1, 'children' => []]],
+        ]);
+        $this->assertSame([], json_decode($this->installedFiles()['site/title/block.json'])->tree->children[0]->children);
     }
 
     /**

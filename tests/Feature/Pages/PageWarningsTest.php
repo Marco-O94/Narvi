@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Models\Media;
 use App\Models\Page;
 use App\PageWarnings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,26 @@ class PageWarningsTest extends TestCase
             fn ($warning): string => strstr($warning->message, ',', true) ?: '',
             PageWarnings::for($blocks, $this->app->make(BlockRegistry::class)),
         ));
+    }
+
+    public function test_an_image_that_the_library_does_not_have_is_said(): void
+    {
+        Media::query()->create([
+            'path' => 'media/oak.png', 'name' => 'oak.png', 'mime_type' => 'image/png', 'size' => 1, 'width' => 900, 'height' => 900,
+        ])->forceFill(['variants' => [['width' => 480, 'path' => 'media/oak-480.webp', 'bytes' => 1]], 'share' => ['path' => 'media/oak-share.jpg', 'width' => 900, 'height' => 900, 'bytes' => 1]])->save();
+        $image = fn (string $src): stdClass => self::block('core/image', ['src' => $src, 'alt' => 'x']);
+        $blocks = [
+            ...array_map($image, ['/storage/media/oak.png', '/storage/media/oak-480.webp', '/storage/media/oak-share.jpg', '/storage/media/%6Fak%2Epng', '/images/oak.png', 'https://example.com/storage/media/none.png']),
+            ...array_map($image, ['/storage/media/none.png', '/storage/media/oak-960.webp', '/storage/media/%00%FF.png']),
+            self::block('core/section', [], [self::block('core/gallery', ['images' => [['src' => '/storage/media/oak.png', 'alt' => 'x'], ['src' => '/storage/media/none.png', 'alt' => 'x']]])]),
+        ];
+        $registry = $this->app->make(BlockRegistry::class);
+        $this->assertSame([], (new PageValidator($registry))->check($blocks));
+
+        $warnings = PageWarnings::for($blocks, $registry);
+
+        $this->assertSame(['/6/props/src', '/7/props/src', '/8/props/src', '/9/children/0/props/images/1/src'], array_column($warnings, 'path'));
+        $this->assertSame([['image'], '/storage/media/none.png'], [array_values(array_unique(array_column($warnings, 'rule'))), $warnings[0]->found]);
     }
 
     public function test_the_links_and_headings_are_read_as_visitors_see_them(): void

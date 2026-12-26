@@ -68,6 +68,6 @@ class RestoreDeletedPage extends NarviTool
             $page->restore();
         }
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', 'page' => $this->summary($page)]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', ...$this->written($page)]);
     }
 }

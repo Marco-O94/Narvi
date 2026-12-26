@@ -426,7 +426,7 @@ php artisan narvi:make:block site/timeline --json  # the same result, for an age
 It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
 wrapper around the first valid primitive in the directory, one of `core` when there is one, with every prop bound, so create a primitive
 first. `--directory` works on a directory other than `blocks/`, such as `modules/contact/blocks`. In `blocks/` the namespace
-of an installed module is refused.
+of an installed module is refused. Outside the repository only a composite passes `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
 
 An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
 where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
@@ -732,7 +732,8 @@ There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
-  its examples, its settings and where it is used. Only an administrator installs and removes, after confirming their password;
+  its examples, its settings, the tree of a composite to read, and where it is used. Only an administrator installs and removes, after confirming their password, which
+  is asked for before the window opens. A block that something uses cannot be removed;
 - the `install_block` and `remove_block` tools of the [MCP server](mcp.md);
 - `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 

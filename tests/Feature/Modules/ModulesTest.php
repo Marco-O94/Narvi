@@ -111,6 +111,7 @@ class ModulesTest extends TestCase
             'shared routes' => [fn (Modules $modules, string $name) => $modules->sharedRoutes($name, "$name.site.", fn (): bool => false)],
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],
+            'images' => [fn (Modules $modules, string $name) => $modules->images($name, fn (): array => [])],
             'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, DemoAccounts::class)],
             'consent policy' => [fn (Modules $modules, string $name) => $modules->consentPolicy($name, DemoConsent::class)],
         ];

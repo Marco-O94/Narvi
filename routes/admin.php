@@ -50,9 +50,11 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::get('media', [MediaController::class, 'index'])->name('media.index');
     Route::get('media/library', [MediaController::class, 'library'])->middleware(LeaveSessionUnchanged::class)->name('media.library');
     Route::post('media', [MediaController::class, 'store'])->name('media.store');
+    Route::delete('media', [MediaController::class, 'destroyMany'])->name('media.destroy-many');
 
     // Up to 18 digits: a longer id does not fit the column.
     Route::where(['media' => '[0-9]{1,18}'])->group(function () {
+        Route::get('media/{media}/uses', [MediaController::class, 'uses'])->middleware(LeaveSessionUnchanged::class)->name('media.uses');
         Route::put('media/{media}', [MediaController::class, 'update'])->name('media.update');
         Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
     });
@@ -95,6 +97,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     // A block is shown to every visitor, on every page that uses it.
     Route::middleware(['can:administer', RequirePassword::class])->group(function () {
+        // Not under blocks/, where it would be the address of a block.
+        Route::get('blocks-unlock/{namespace?}/{name?}', [BlockController::class, 'unlock'])->name('blocks.unlock');
         Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
         Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
     });

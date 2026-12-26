@@ -37,7 +37,7 @@ class PageCompositesTest extends TestCase
         $arguments = self::page(['blocks' => $blocks, 'composites' => $composites]);
         $expected = array_map(fn (string $type): array => ['type' => $type, 'action' => 'install'], ['site/split-hero', 'site/pricing', 'site/logo-row']);
 
-        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContent(['ok' => true, 'violations' => [], 'wrapped' => [], 'warnings' => []]);
+        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContent(['ok' => true, 'violations' => [], 'filled' => [], 'wrapped' => [], 'warnings' => []]);
         NarviServer::tool(SavePage::class, [...$arguments, 'dry_run' => true])->assertOk()->assertStructuredContentPaths(['dry_run' => true, 'page.id' => null, 'composites' => $expected]);
         $this->assertNothingSaved();
 
@@ -53,6 +53,15 @@ class PageCompositesTest extends TestCase
         NarviServer::tool(SavePage::class, [...$arguments, 'id' => Page::query()->sole()->id, 'revision' => 2])
             ->assertOk()
             ->assertStructuredContentPaths(['action' => 'update', 'page.revision' => 2, 'composites.0.action' => 'unchanged', 'composites.2.action' => 'unchanged']);
+    }
+
+    public function test_the_tree_of_a_composite_gets_what_it_misses_too(): void
+    {
+        $title = self::sent('site/title');
+        unset($title->block->tree->version, $title->block->tree->children);
+
+        NarviServer::tool(SavePage::class, self::page(['composites' => [$title]]))->assertOk()
+            ->assertStructuredContentPath('filled', [['path' => '/composites/0/block/tree', 'added' => ['version' => 1, 'children' => []]]]);
     }
 
     public function test_a_page_without_composites_says_so(): void

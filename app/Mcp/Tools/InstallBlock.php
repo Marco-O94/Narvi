@@ -18,7 +18,7 @@ use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('install_block')]
-#[Description('Add a block made of other blocks, or replace one that was added. It is a composite block: a JSON tree of blocks that are already installed, usable in pages at once, without a build. Only kind "composite" is accepted, outside the "core" namespace and those of the modules, and only a block with source "installed" can be replaced, never one with source "shipped". Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
+#[Description('Add a block made of other blocks, or replace one that was added. It is a composite block: a JSON tree of blocks that are already installed, usable in pages at once, without a build. Only kind "composite" is accepted, outside the "core" namespace and those of the modules, and only a block with source "installed" can be replaced, never one with source "shipped". Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. Blocks of the tree sent without a version or children get them, and "filled" lists each. For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -63,6 +63,7 @@ class InstallBlock extends NarviTool implements Administration
             return $this->refuse([new Violation('arguments', '/block', 'argument', 'The block must be an object with a text "type", such as "site/intro".')]);
         }
 
+        $filled = self::completeComposite($block, '');
         $files = $this->blockFiles($block, $request->get('fixtures'));
 
         if ($files instanceof Violation) {
@@ -80,6 +81,7 @@ class InstallBlock extends NarviTool implements Administration
             'dry_run' => $dryRun,
             'action' => isset($registry->blocks[$type]) ? 'replace' : 'install',
             'type' => $type,
+            'filled' => $filled,
         ]);
     }
 }

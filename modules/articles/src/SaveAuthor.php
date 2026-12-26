@@ -84,7 +84,7 @@ class SaveAuthor extends NarviTool
         $dryRun = $request->get('dry_run', false);
         $author->write(Arr::only($request->all(), array_keys($rules)))->saveAt($request->get('revision'), $dryRun);
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => $id === null ? 'create' : 'update', 'author' => $author->shown()]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => $id === null ? 'create' : 'update', 'revision' => $author->revision, 'author' => $author->shown()]);
     }
 
     private function texts(JsonSchema $schema, string $description): ArrayType

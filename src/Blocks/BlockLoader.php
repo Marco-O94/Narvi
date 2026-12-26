@@ -50,6 +50,12 @@ final class BlockLoader
     public function load(string $directory, ?string $namespace = null, bool $installed = false): BlockDefinition
     {
         [$manifest, $violations] = $this->read($directory, self::MANIFEST, 'block.json');
+
+        // What is installed at runtime is configuration: code enters only through the repository. Alone, because to fix whatever else is wrong with it would lead nowhere.
+        if ($installed && ($manifest->kind ?? null) === 'primitive') {
+            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind)]);
+        }
+
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
 
         $violations = [...$violations, ...$fixtureViolations];
@@ -143,27 +149,19 @@ final class BlockLoader
     }
 
     /**
-     * A block installed at runtime is configuration: code enters only through the repository.
+     * A block installed at runtime takes no namespace of those that come with the code.
      *
      * @return list<Violation>
      */
     private function checkInstallable(stdClass $manifest): array
     {
-        $violations = [];
-
-        if ($manifest->kind !== 'composite') {
-            $violations[] = new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind);
-        }
-
         $namespace = strstr($manifest->type, '/', before_needle: true);
 
-        if ($namespace === 'core') {
-            $violations[] = new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type);
-        } elseif (in_array($namespace, $this->reserved, true)) {
-            $violations[] = new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type);
-        }
-
-        return $violations;
+        return match (true) {
+            $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type)],
+            in_array($namespace, $this->reserved, true) => [new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type)],
+            default => [],
+        };
     }
 
     /**

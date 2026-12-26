@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\PublicPage;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -60,6 +61,9 @@ class DemoServiceProvider extends ServiceProvider
         $modules->measurement('demo', DemoCounter::class, __DIR__.'/../measurement/counter.ts');
         $modules->integration('demo', 'statistics', DemoStatistics::class);
         $modules->accountPolicy('demo', DemoCustomers::class);
+        $modules->images('demo', fn (): Collection => DB::table('demo_products')->pluck('name')->map(fn (string $name): array => [
+            'name' => "product \"$name\"", 'href' => route('demo.product', $name, absolute: false), 'holds' => "/storage/media/$name.png",
+        ]));
     }
 }
 

@@ -1,0 +1,111 @@
+<?php
+
+namespace App;
+
+use App\Models\Media;
+use App\Models\Page;
+use Illuminate\Support\Facades\Gate;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Modules\Modules;
+
+/**
+ * Where the images of the library are used: in the pages, also those in the trash, which can come back, in the versions that wait for a person, in the header,
+ * the footer and the settings of the site, in the trees and the examples of the blocks, and in what the modules say with images().
+ *
+ * shortcut: each question reads all of it, some milliseconds for each hundred pages. Store the images of each page when a site makes that slow
+ *
+ * @phpstan-type Used array{name: string, href: string|null, says: string}
+ */
+final readonly class MediaUses
+{
+    public function __construct(private BlockRegistry $registry, private Modules $modules) {}
+
+    /**
+     * @return array<string, list<Used>> by the name of the file without its extension
+     */
+    public function all(): array
+    {
+        $uses = [];
+
+        foreach ($this->things() as $thing) {
+            foreach (self::files($thing['holds']) as $file) {
+                $uses[$file][] = ['name' => $thing['name'], 'href' => $thing['href'], 'says' => $thing['says'] ?? "The {$thing['name']} uses this image."];
+            }
+        }
+
+        return $uses;
+    }
+
+    /**
+     * @return list<Used>
+     */
+    public function of(Media $media): array
+    {
+        return $this->all()[pathinfo($media->path, PATHINFO_FILENAME)] ?? [];
+    }
+
+    /**
+     * @return array<int> the ids of the images that nothing uses
+     */
+    public function unused(): array
+    {
+        $uses = $this->all();
+
+        return Media::query()->get(['id', 'path'])->reject(fn (Media $media): bool => isset($uses[pathinfo($media->path, PATHINFO_FILENAME)]))->pluck('id')->all();
+    }
+
+    /**
+     * The names of the files whose address is somewhere in this. The random name is what counts, so an absolute address and a smaller copy count too, and any
+     * character may be percent-encoded: the browser asks for the same file.
+     *
+     * @return list<string>
+     */
+    private static function files(mixed $content): array
+    {
+        preg_match_all('~/([\w-]+)\.\w~', rawurldecode(is_string($content) ? $content : (string) json_encode($content)), $found);
+
+        return array_values(array_unique([...$found[1], ...array_map(MediaVariants::original(...), $found[1])]));
+    }
+
+    /**
+     * Everything that can hold an image, with the address of the screen that changes it.
+     *
+     * @return iterable<array{name: string, href: string|null, holds: mixed, says?: string}>
+     */
+    private function things(): iterable
+    {
+        $named = function (Page $page, string $what, string $route): array {
+            $name = "$what \"$page->title\" ($page->path)";
+
+            return $page->trashed()
+                ? ['name' => "$name, in the trash", 'href' => null, 'says' => "The $name, in the trash, uses this image."]
+                : ['name' => $name, 'href' => route($route, $page, absolute: false)];
+        };
+
+        foreach (Page::withTrashed()->orderBy('path')->select(['id', 'title', 'path', 'share_image', 'deleted_at'])->selectRaw('blocks::text as holds')->cursor() as $page) {
+            yield [...$named($page, 'page', 'admin.pages.edit'), 'holds' => "$page->share_image {$page->getAttribute('holds')}"];
+        }
+
+        foreach (Page::withTrashed()->has('proposal')->with('proposal')->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
+            yield [...$named($page, 'proposed version of', 'admin.pages.proposal.show'), 'holds' => $page->proposal?->content];
+        }
+
+        $site = Site::current();
+
+        foreach ($site->lists() as $list => $blocks) {
+            yield [...Site::place($list), 'holds' => $blocks];
+        }
+
+        $settings = fn (string $section): ?string => Gate::allows('administer') ? route('admin.site.edit', absolute: false)."#$section" : null;
+        yield ['name' => 'site, for links to its pages', 'href' => $settings('search'), 'holds' => $site->share_image, 'says' => 'The site uses this image for links to its pages.'];
+        yield ['name' => 'site, as its icon', 'href' => $settings('identity'), 'holds' => $site->icon, 'says' => 'The site uses this image as its icon.'];
+
+        foreach ($this->registry->blocks as $block) {
+            yield ['name' => "block \"$block->type\"", 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->tree, $block->fixtures]];
+        }
+
+        foreach ($this->modules->images as $uses) {
+            yield from $uses();
+        }
+    }
+}

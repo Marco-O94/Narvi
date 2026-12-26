@@ -72,7 +72,7 @@ class PublishPage extends NarviTool
             'ok' => true,
             'dry_run' => $dryRun,
             'action' => $published ? 'publish' : 'unpublish',
-            'page' => $this->summary($page),
+            ...$this->written($page),
         ]);
     }
 }

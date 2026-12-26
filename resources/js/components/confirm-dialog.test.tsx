@@ -36,6 +36,7 @@ vi.mock('@inertiajs/react', () => ({
             })}
         </form>
     ),
+    usePage: () => ({ flash: {} }),
 }));
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve)));

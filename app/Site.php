@@ -11,6 +11,7 @@ use App\Rules\LibraryImage;
 use App\Rules\VerificationCode;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Narvi\Core\Blocks\SchemaValidator;
@@ -194,6 +195,21 @@ final readonly class Site
         }
 
         return $lists;
+    }
+
+    /**
+     * What lists() calls a list, for a person, and the address of the builder that changes it, for who can open that.
+     *
+     * @return array{name: string, href: string|null}
+     */
+    public static function place(string $list): array
+    {
+        [$part, $language] = [...explode(' in ', $list), null];
+
+        return [
+            'name' => "$part of the site".($language === null ? '' : ' in '.Languages::name($language)),
+            'href' => Gate::allows('administer') ? route('admin.site.part.edit', ['part' => $part, ...$language === null ? [] : ['language' => $language]], absolute: false) : null,
+        ];
     }
 
     /**

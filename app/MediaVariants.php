@@ -161,6 +161,30 @@ final class MediaVariants
         }
     }
 
+    /**
+     * The name, without the extension, of the file that a copy with this path was made from. The name of any other file as it is.
+     */
+    public static function original(string $path): string
+    {
+        return (string) preg_replace('/-(?:\d+|share|icon-\d+)$/D', '', pathinfo($path, PATHINFO_FILENAME));
+    }
+
+    /**
+     * The files of the library that belong to no image, neither as the upload nor as a copy, such as those left by a database that was emptied or
+     * restored. Not those of the last hour: the row of an upload comes after its file.
+     *
+     * @return list<string>
+     */
+    public static function orphans(): array
+    {
+        $disk = Storage::disk('public');
+        $names = Media::query()->pluck('path')->flip()->mapWithKeys(fn (int $_, string $path): array => [pathinfo($path, PATHINFO_FILENAME) => true])->all();
+
+        return array_values(array_filter($disk->files('media'), fn (string $file): bool => ! str_starts_with(basename($file), '.')
+            && ! isset($names[pathinfo($file, PATHINFO_FILENAME)]) && ! isset($names[self::original($file)])
+            && $disk->lastModified($file) < now()->subHour()->getTimestamp()));
+    }
+
     public static function iconPath(Media $media, int $side): string
     {
         return (string) preg_replace('/\.\w+$/', "-icon-$side.png", $media->path);

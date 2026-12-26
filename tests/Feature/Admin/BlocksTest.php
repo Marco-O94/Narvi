@@ -3,7 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\User;
+use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -57,6 +59,35 @@ class BlocksTest extends TestCase
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertRedirect(route('password.confirm'));
 
         $this->assertCount(2, $this->installedFiles());
+
+        // Back on the screen it is said once, because what was sent is lost.
+        $this->get(route('password.confirm'))->assertInertia(fn (Assert $page) => $page->missingFlash('toast'));
+        $this->get(route('admin.blocks.index'))->assertInertia(fn (Assert $page) => $page->hasFlash('toast.type', 'warning'));
+        $this->get(route('admin.blocks.index'))->assertInertia(fn (Assert $page) => $page->missingFlash('toast'));
+    }
+
+    public function test_the_password_comes_before_the_dialog_that_needs_it(): void
+    {
+        $this->install('site/title');
+        // Its name is also the end of the address of a download.
+        $this->install('site/package');
+        $user = User::factory()->admin()->create();
+        $screens = [[], ['site', 'title'], ['site', 'package']];
+
+        foreach ($screens as $block) {
+            $screen = route($block === [] ? 'admin.blocks.index' : 'admin.blocks.show', $block);
+            $unlock = route('admin.blocks.unlock', $block);
+            $this->flushSession();
+            $this->actingAs($user);
+
+            $this->get($screen)->assertInertia(fn (Assert $page) => $page->where('isLocked', true));
+            $this->get($unlock)->assertRedirect(route('password.confirm'));
+            $this->post(route('password.confirm.store'), ['password' => 'password'])->assertRedirect($unlock);
+            $this->get($unlock)->assertRedirect($screen);
+            $this->get($screen)->assertInertia(fn (Assert $page) => $page->where('isLocked', false)->hasFlash('unlocked', true)->missingFlash('toast'));
+        }
+
+        $this->actingAs(User::factory()->create())->get(route('admin.blocks.unlock'))->assertForbidden();
     }
 
     public function test_the_catalogue_shows_every_block_with_its_first_example_expanded(): void
@@ -88,7 +119,7 @@ class BlocksTest extends TestCase
         $this->install('site/title');
         $this->assertSame([], $this->app->make(Installer::class)->install(['site/hero' => self::composite('site/hero', ['tree' => self::tree('site/title')])]));
         // Twice on the page, and listed once.
-        Page::factory()->create(['path' => '/team', 'blocks' => [self::pageBlock('site/title'), self::pageBlock('site/title')]]);
+        $team = Page::factory()->create(['title' => 'Our team', 'path' => '/team', 'blocks' => [self::pageBlock('site/title'), self::pageBlock('site/title')]]);
         $this->actingAs(User::factory()->create());
 
         $this->get(route('admin.blocks.show', ['site', 'title']))->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -99,7 +130,12 @@ class BlocksTest extends TestCase
             ->where('block.children', [])
             ->has('block.props.properties.text')
             ->where('block.fixtures.0.tree.type', 'core/heading')
-            ->where('usages', ['site/hero/block.json', 'page /team']));
+            ->where('block.tree.type', 'core/heading')
+            ->where('parts', ['core/heading' => 'Heading'])
+            ->where('usages', [
+                ['name' => 'block "site/hero"', 'href' => '/admin/blocks/site/hero'],
+                ['name' => 'page "Our team" (/team)', 'href' => "/admin/pages/$team->id/edit"],
+            ]));
 
         $heading = $this->app->make(BlockRegistry::class)->blocks['core/heading'];
         $this->get(route('admin.blocks.show', ['core', 'heading']))->assertInertia(fn (Assert $page) => $page
@@ -151,13 +187,54 @@ class BlocksTest extends TestCase
 
         $this->from(route('admin.blocks.index'))->delete(route('admin.blocks.destroy', ['site', 'title']))
             ->assertRedirect(route('admin.blocks.index'))
-            ->assertSessionHasErrors(['violations/0' => 'page /team /0/children/0/type: The page /team uses this block.']);
+            ->assertSessionHasErrors(['violations/0' => 'The page "Team" (/team) uses this block.'])
+            ->assertInertiaFlash('usedAt', ['violations/0' => "/admin/pages/$stored->id/edit"]);
 
         $stored->refresh()->delete();
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertSessionHasNoErrors();
         $this->assertNotContains('site/title', $types());
         $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertNotFound();
         $this->delete(route('admin.blocks.destroy', ['core', 'heading']))->assertNotFound();
+    }
+
+    public function test_a_refusal_names_each_place_that_uses_the_block_once(): void
+    {
+        $this->admin();
+        $this->install('site/title');
+        $this->assertSame([], $this->app->make(Installer::class)->install(['site/hero' => self::composite('site/hero', ['tree' => self::tree('site/title')])]));
+        $twice = [self::pageBlock('site/title'), (object) [...(array) self::pageBlock('site/title'), 'id' => 'b']];
+        $page = Page::factory()->create(['title' => 'Team', 'path' => '/team', 'blocks' => $twice]);
+        $page->fill(['title' => 'New team']);
+        Proposal::leave($page, false);
+        Site::current()->save(['header' => $twice, 'languages' => (object) ['it' => (object) ['footer' => $twice]]]);
+
+        $this->delete(route('admin.blocks.destroy', ['site', 'title']))->assertSessionHasErrors([
+            'violations/0' => 'The block "site/hero" uses this block.',
+            'violations/1' => 'The header of the site uses this block.',
+            'violations/2' => 'The footer of the site in Italian uses this block.',
+            'violations/3' => 'The page "Team" (/team) uses this block.',
+            'violations/4' => 'The proposed version of "Team" (/team) uses this block.',
+        ])->assertInertiaFlash('usedAt', [
+            'violations/0' => '/admin/blocks/site/hero',
+            'violations/1' => '/admin/site/header',
+            'violations/2' => '/admin/site/footer?language=it',
+            'violations/3' => "/admin/pages/$page->id/edit",
+            'violations/4' => "/admin/pages/$page->id/proposal",
+        ]);
+    }
+
+    public function test_a_package_that_would_break_a_page_names_the_page(): void
+    {
+        $this->admin();
+        $this->install('site/title');
+        $page = Page::factory()->create(['title' => 'Team', 'path' => '/team', 'blocks' => [self::pageBlock('site/title')]]);
+
+        $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/title' => self::composite('site/title', ['props' => [
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['text'],
+            'properties' => ['text' => ['type' => 'string', 'maxLength' => 2, 'description' => 'The title.']],
+        ]], [['name' => 'default', 'props' => ['text' => 'Hi']]])])])
+            ->assertSessionHasErrors(['violations/0' => 'The page "Team" (/team) would no longer be valid: Maximum string length is 2, found 4. See /0/props/text.'])
+            ->assertInertiaFlash('usedAt', ['violations/0' => "/admin/pages/$page->id/edit"]);
     }
 
     public function test_a_refused_package_lists_every_violation(): void
@@ -168,10 +245,13 @@ class BlocksTest extends TestCase
         $this->post(route('admin.blocks.store'), ['package' => $this->package([
             'site/a' => self::composite('site/a', ['tree' => self::tree('site/missing')]),
             'site/b' => self::composite('site/b', ['tree' => $level]),
-        ])])->assertSessionHasErrors(['violations/0', 'violations/1']);
+        ])])->assertSessionHasErrors([
+            'violations/0' => 'In the block "site/a": No block of this type is installed, or its module is off (with fixture "default"). See /tree/type in block.json.',
+            'violations/1',
+        ]);
 
         $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/a' => self::composite('site/a') + ['index.tsx' => 'alert(1)']])])
-            ->assertSessionHasErrors(['violations/0']);
+            ->assertSessionHasErrors(['violations/0' => 'Unexpected entry "site/a/index.tsx". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, without entries for directories.']);
         $this->post(route('admin.blocks.store'), ['package' => UploadedFile::fake()->createWithContent('blocks.zip', 'not a zip')])
             ->assertSessionHasErrors(['violations/0']);
         $this->post(route('admin.blocks.store'), ['package' => UploadedFile::fake()->create('blocks.zip', 2049)])->assertSessionHasErrors(['package']);

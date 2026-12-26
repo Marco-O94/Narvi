@@ -1,4 +1,4 @@
-import { Head, Link, useRemember } from '@inertiajs/react';
+import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import { Download, PackagePlus, SearchX, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/select';
 import { Violations } from '@/components/violations';
 import { cn } from '@/lib/utils';
-import { downloadAll, index, show } from '@/routes/admin/blocks';
+import { downloadAll, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
 
 type Block = {
@@ -61,9 +61,12 @@ const sourceName = (namespace: string) =>
 export default function BlockCatalogue({
     blocks,
     canManage,
+    isLocked,
 }: {
     blocks: Block[];
     canManage: boolean;
+    /** Whether the password was not typed for a while. */
+    isLocked: boolean;
 }) {
     // Kept in the history: Back from the page of a block finds the same blocks.
     const [filters, setFilters] = useRemember(everything);
@@ -99,7 +102,7 @@ export default function BlockCatalogue({
                                 </a>
                             </Button>
                         )}
-                        {canManage && <InstallDialog />}
+                        {canManage && <InstallDialog isLocked={isLocked} />}
                     </>
                 }
             />
@@ -270,8 +273,19 @@ function BlockTile({ block }: { block: Block }) {
     );
 }
 
-function InstallDialog() {
-    const [open, setOpen] = useState(false);
+function InstallDialog({ isLocked }: { isLocked: boolean }) {
+    const [open, setOpen] = useState(usePage().flash.unlocked === true);
+
+    if (isLocked) {
+        return (
+            <Button variant="outline" asChild>
+                <Link href={unlock()}>
+                    <PackagePlus />
+                    Install blocks
+                </Link>
+            </Button>
+        );
+    }
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -304,10 +318,6 @@ function InstallDialog() {
                                     at once.
                                 </AlertDescription>
                             </Alert>
-                            <p className="text-xs/5 text-muted-foreground">
-                                If you are asked for your password first, choose
-                                the file again afterwards.
-                            </p>
                             <Violations
                                 id="package-errors"
                                 title="Nothing was installed."

@@ -8,6 +8,7 @@ use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\AddRedirects;
 use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
+use App\Mcp\Tools\DescribeMedia;
 use App\Mcp\Tools\GetBlock;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
@@ -72,7 +73,7 @@ use Throwable;
     To build a page:
     1. list_blocks: see which blocks are installed.
     2. get_block: read the props schema and the examples of each block you will use, several in one call with "types". Do not guess props.
-    3. Draft the blocks. A ready-made block that fits comes first. Each one is {"id", "type", "version", "props", "children"}, all required, with an id unique in the whole page. In a prop with "format": "inline" write **bold**, *italic* and [text](/path).
+    3. Draft the blocks. A ready-made block that fits comes first. Each one is {"id", "type", "version", "props", "children"}, with an id unique in the whole page. A new block may leave out its id, version and children: it gets them, and "filled" in the answer says which. In a prop with "format": "inline" write **bold**, *italic* and [text](/path).
     4. validate_page: fix every violation and repeat until ok is true. Correct the "warnings" too: they are allowed, and usually a mistake.
     5. save_page: a new page is saved as a draft, which visitors cannot see. A draft is saved even when it is unfinished: "publishable" says whether it can be published, and "violations" what is left to fix.
     6. publish_page: only when the user wants the page public.
@@ -97,7 +98,7 @@ use Throwable;
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
-    For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media.
+    For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block.
 
     Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
 
@@ -107,7 +108,7 @@ use Throwable;
 
     People and other agents work on the same site. get_page, list_pages, get_site and get_theme give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
 
-    A list that grows with the site comes one page at a time: list_pages, list_media and the lists of revisions give "next_page", and while it is not null there is more. Use "search" in list_pages and list_media instead of reading everything.
+    A list that grows with the site comes one page at a time: list_pages, list_media and the lists of revisions give "next_page", and while it is not null there is more. Use "search" in list_pages and list_media, and "view" in list_media, instead of reading everything.
 
     To undo a change, find it with list_page_revisions or list_site_revisions, and pass the revision of that entry to restore_page_revision or restore_site_revision.
 
@@ -136,6 +137,7 @@ class NarviServer extends Server
         InstallBlock::class,
         RemoveBlock::class,
         ListMedia::class,
+        DescribeMedia::class,
         ValidatePage::class,
         ListPages::class,
         GetPage::class,

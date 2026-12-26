@@ -74,7 +74,6 @@ class OrdersController extends Controller
     {
         $names = User::query()->whereKey($order->history->pluck('user_id')->filter()->unique()->all())->pluck('name', 'id');
         $paidBy = $order->paidBy();
-        $isLocked = now()->getTimestamp() - (int) $request->session()->get('auth.password_confirmed_at', 0) >= (int) config('auth.password_timeout', 10800);
 
         return Inertia::render('modules/shop/order', [
             'order' => [
@@ -110,7 +109,7 @@ class OrdersController extends Controller
             ]),
             'isPaid' => $paidBy !== null,
             'mayRefund' => $request->user()?->can('administer') === true,
-            'isLocked' => $isLocked,
+            'isLocked' => self::isLocked($request),
         ]);
     }
 

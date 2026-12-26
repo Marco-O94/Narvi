@@ -6,6 +6,7 @@ export default function InputError({
     message,
     ask,
     className = '',
+    children,
     ...props
 }: HTMLAttributes<HTMLParagraphElement> & {
     message?: string;
@@ -20,6 +21,7 @@ export default function InputError({
             className={cn('text-sm text-danger', className)}
         >
             {inWords(message, ask)}
+            {children}
         </p>
     ) : null;
 }

@@ -7,6 +7,13 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- In Media, several images can be selected and deleted at once. Those in use stay, and each is named with a link to what uses it. The images can be sorted by age, name or size, and a new view shows those that are not used anywhere.
+- The details of an image say where it is used, with links to the pages, the header, the footer, the blocks, the products, the offers and the authors.
+- An agent can write the alternative text of an image of the library, and nothing else of it. It can also list the images without one, and those that nothing uses.
+- The checks of a page warn about an image that is no longer in the media library.
+- The command narvi:media:orphans lists the files of the media library that belong to no image, and deletes them only with --delete and only when nothing uses them, not even a module that is off. narvi:doctor says how many there are.
+- narvi:doctor warns when PHP accepts smaller images than Narvi does.
+- The page of a block that is built from others shows what it is made of: each block in it, with the values it has and the settings it takes.
 - With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
 - With that module, Addresses lets an administrator choose the words in the addresses of the articles, the categories and the feed, for each language of the site, such as articoli and categoria. The old addresses of the categories and of the feed lead to the new ones. The articles that you have stay where they are.
 - The builder and the settings of the site say soon when somebody else or an agent has changed what you have open, with who it was and a button to reload, and no longer only when you save.
@@ -20,6 +27,11 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- The link to the license under an image tells search engines what it is.
+- A block that something uses can no longer be chosen for removal, and its page says so. What uses it is named with its title, such as the page Our team, and leads there. So do the reasons why blocks were not installed, which are sentences now and name the entry of the package that does not belong there.
+- The history says each change in words, such as who may publish, hiding from search engines or permission to train AI models, in place of the names of the fields. So it does for the AI agents.
+- An AI agent can leave out the id, the version and the children of a new block: the block gets them, and the answer lists what was added. The answer to a change of a page, an article, a product or an offer also gives the new revision at its top.
+- When an AI agent sends a block that is code, the refusal says only that, and no refusal repeats a whole block any more.
 - You choose a language from a list that you search by name or by tag, and no longer type its tag: the language of the site, the others that you add, and that of a page. The AI agents choose from the same list. A language that a site has already keeps working, also when it is not there.
 - After you restore an old state of the site, the panel opens where the change was that you undid, such as the theme or the builder of the header. The window that asks says that the languages added since stay, and when there is nothing else to bring back the panel says that nothing changed.
 - Without Let the content train AI models, /robots.txt also asks Google-Extended, CCBot, Applebot-Extended, Bytespider and meta-externalagent to stay out, beside GPTBot and ClaudeBot. A site that has it off already asks them too from this release. The panel names them all.
@@ -48,6 +60,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
 - An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
 - When you add a redirect, Enter sends the form also from the box Gone for good.
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.

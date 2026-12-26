@@ -2,6 +2,7 @@
 
 namespace Narvi\Core\Blocks;
 
+use Illuminate\Support\Str;
 use RuntimeException;
 use ZipArchive;
 
@@ -107,7 +108,8 @@ final class BlockPackage
 
             // The name is never used as a path, and one that is not exactly this is refused: "../", "/etc", "a\b", "site/".
             if ($stat === false || preg_match(self::ENTRY, $name, $match) !== 1) {
-                $violations[] = new Violation('package', '', 'entry', 'Unexpected entry. A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, without entries for directories.', mb_scrub($name, 'UTF-8'));
+                $name = mb_scrub($name, 'UTF-8');
+                $violations[] = new Violation('package', '', 'entry', 'Unexpected entry "'.Str::limit($name, 100).'". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, without entries for directories.', $name);
 
                 continue;
             }

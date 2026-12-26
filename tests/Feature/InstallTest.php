@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Installation\Checks;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Updates\Health;
 use App\Updates\Installation;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -80,9 +82,11 @@ class InstallTest extends TestCase
 
             $report = $this->report('narvi:install', [...self::ADMINISTRATOR, '--site-name' => 'My site', '--close-registration' => true, '--starter' => true]);
 
+            // What this PHP accepts is not of the site.
+            $uploads = Checks::uploads(UploadedFile::getMaxFilesize())->status;
             $this->assertSame([
                 'php' => 'ok', 'app_key' => 'ok', 'storage' => 'ok', 'database' => 'ok', 'migrations' => 'ok', 'storage_link' => 'ok',
-                'assets' => 'ok', 'images' => 'ok', 'rendering' => 'warning', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
+                'assets' => 'ok', 'images' => 'ok', 'uploads' => $uploads, 'media_files' => 'ok', 'rendering' => 'warning', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
             ], $report);
             $this->assertMatchesRegularExpression('/^APP_KEY=base64:.{44}$/m', $environment = File::get("$this->site/.env"));
             $this->assertSame(realpath("$this->site/storage/app/public"), realpath("$this->site/public/storage"));
@@ -259,6 +263,16 @@ class InstallTest extends TestCase
         $this->assertStringContainsString('/nonexistent/logs', $storage['message']);
         $this->assertNotEmpty($storage['fix']);
         $this->artisan('narvi:doctor')->expectsOutputToContain('Fix: Run "npm ci"')->assertExitCode(1);
+    }
+
+    public function test_a_php_that_refuses_what_narvi_accepts_is_a_warning(): void
+    {
+        $this->assertSame('ok', Checks::uploads(10 * 1024 ** 2)->status);
+
+        $small = Checks::uploads(2 * 1024 ** 2);
+        $this->assertSame('warning', $small->status);
+        $this->assertStringContainsString('refuses images over 2 MB', $small->message);
+        $this->assertStringContainsString('Set upload_max_filesize to 10M and post_max_size to 12M', (string) $small->fix);
     }
 
     public function test_rendering_that_is_off_is_a_warning_and_one_that_does_not_answer_a_failure(): void

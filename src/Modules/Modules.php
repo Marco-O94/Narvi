@@ -90,6 +90,9 @@ final class Modules
     /** @var array<string, array{answer: Closure(Request): (Response|null), isTaken: Closure(string): bool}> by module */
     public private(set) array $publicAddresses = [];
 
+    /** @var array<string, Closure(): iterable<array{name: string, href: string|null, holds: mixed}>> by module */
+    public private(set) array $images = [];
+
     /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
     public private(set) array $turningOff = [];
 
@@ -127,7 +130,8 @@ final class Modules
     }
 
     /**
-     * For what looks at the code and not at the site: a release holds the blocks and the pages of every module, on or off.
+     * For a command that looks at every module, on or off: a release holds the blocks and the pages of all of them, and one that is off
+     * still needs its images. Never while a visitor or a person of the panel waits: the module would be on for them.
      */
     public function loadAll(Application $app): void
     {
@@ -414,6 +418,18 @@ final class Modules
     }
 
     /**
+     * Say which images of the media library the module uses outside the pages, so that the Media page tells where each one is and nobody deletes it.
+     *
+     * @param  Closure(): iterable<array{name: string, href: string|null, holds: mixed}>  $uses  each thing of the module that can have images: what it is, such as 'product "Chair"', the address of the
+     *                                                                                           screen that changes it, and the addresses of its images, inside anything that json_encode() can write
+     */
+    public function images(string $module, Closure $uses): void
+    {
+        $this->refuseUnless(! isset($this->images[$this->name($module)]), $module, 'the images it uses');
+        $this->images[$module] = $uses;
+    }
+
+    /**
      * Delete what must not stay while the module is off, when nothing of it runs: personal data that its schedule deletes after some days. What
      * else it stored stays.
      *
@@ -464,7 +480,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

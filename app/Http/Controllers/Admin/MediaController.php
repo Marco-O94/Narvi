@@ -6,16 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MediaUploadRequest;
 use App\Installation\Checks;
 use App\Listing;
+use App\MediaUses;
 use App\MediaVariants;
 use App\Models\Media;
-use App\Models\Page;
-use App\Site;
-use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -23,25 +22,27 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Modules\Modules;
 use RuntimeException;
 use Throwable;
 
 class MediaController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, Modules $modules): Response
     {
-        $views = [
-            'without-alt' => fn (Builder $images): Builder => $images->whereRaw("coalesce(alt, '') = ''"),
-            'ai' => fn (Builder $images): Builder => $images->whereIn('digital_source_type', Media::OF_AI),
-        ];
-        $view = $request->query('view');
-        $view = is_string($view) && isset($views[$view]) ? $view : 'all';
+        [$view, $sort] = [self::chosen($request, 'view', Media::VIEWS), self::chosen($request, 'sort', Media::SORTS)];
+        $images = Media::listed($view, $sort);
 
         return Inertia::render('admin/media/index', [
-            ...$this->media($request, $view === 'all' ? Media::query() : $views[$view](Media::query())),
+            ...$this->media($request, $images->clone()),
             'view' => $view,
-            'counts' => ['all' => Media::query()->count(), ...array_map(fn (Closure $only): int => $only(Media::query())->count(), $views)],
+            'sort' => $sort,
+            'counts' => [
+                ...collect(['all', 'without-alt', 'ai'])->mapWithKeys(fn (string $view): array => [$view => Media::listed($view)->count()]),
+                // To know it is to read every page: only who opens the view waits for that.
+                ...$view === 'unused' ? ['unused' => $images->count()] : [],
+            ],
+            'modulesOff' => $view === 'unused' ? self::modulesOff($modules) : [],
             // PHP may accept less than Narvi does.
             'maxBytes' => (int) min(MediaUploadRequest::MAX_KILOBYTES * 1024, UploadedFile::getMaxFilesize()),
         ]);
@@ -52,7 +53,28 @@ class MediaController extends Controller
      */
     public function library(Request $request): JsonResponse
     {
-        return response()->json($this->media($request, Media::query()));
+        return response()->json($this->media($request, Media::listed()));
+    }
+
+    /**
+     * Where one image is used, as JSON for its details: to know it is to read every page, so the list does not say it.
+     */
+    public function uses(Media $media, MediaUses $uses, Modules $modules): JsonResponse
+    {
+        return response()->json([
+            'uses' => array_map(fn (array $use): array => Arr::only($use, ['name', 'href']), $uses->of($media)),
+            'modulesOff' => self::modulesOff($modules),
+        ]);
+    }
+
+    /**
+     * Nobody can ask these what they use.
+     *
+     * @return list<string> their titles
+     */
+    private static function modulesOff(Modules $modules): array
+    {
+        return array_column(array_filter($modules->all(), fn (array $module): bool => ! $module['on']), 'title');
     }
 
     /**
@@ -105,7 +127,7 @@ class MediaController extends Controller
         $noNul = 'not_regex:/\x00/';
 
         $media->update($request->validate([
-            'alt' => ['present', 'nullable', 'string', 'max:1000', $noNul],
+            'alt' => ['present', 'nullable', 'string', 'max:'.Media::MAX_ALT, $noNul],
             'creator' => ['nullable', 'string', 'max:255', $noNul],
             'credit' => ['nullable', 'string', 'max:255', $noNul],
             'taken_on' => ['nullable', 'date_format:Y-m-d', 'after:1800-01-01', 'before_or_equal:tomorrow'],
@@ -122,20 +144,70 @@ class MediaController extends Controller
         return back(fallback: route('admin.media.index'));
     }
 
-    public function destroy(Media $media, BlockRegistry $registry): RedirectResponse
+    public function destroy(Media $media, MediaUses $uses): RedirectResponse
     {
-        if (($usages = $this->usages($media, $registry)) !== []) {
-            // One key per usage: Inertia sends the browser only the first message of a key.
-            $keys = array_map(fn (int $index): string => "usages/$index", array_keys($usages));
-            // Where to change it, by the same keys. An error holds only text.
-            Inertia::flash('usedAt', array_filter(array_combine($keys, array_column($usages, 'href'))));
+        return $this->deleteUnused([$media], $uses);
+    }
 
-            throw ValidationException::withMessages(array_combine($keys, array_column($usages, 'says')));
+    public function destroyMany(Request $request, MediaUses $uses): RedirectResponse
+    {
+        ['ids' => $ids] = $request->validate(['ids' => ['required', 'array', 'max:'.Listing::PER_PAGE], 'ids.*' => ['integer']]);
+
+        return $this->deleteUnused(Media::query()->findMany($ids), $uses, areMany: true);
+    }
+
+    /**
+     * Delete the images that nothing uses, and say of each of the others what does.
+     *
+     * shortcut: a page saved at this very moment is not seen, lock the pages when many people edit at once
+     *
+     * @param  iterable<Media>  $images
+     * @param  bool  $areMany  the person chose them from the list, so the answer names them
+     */
+    private function deleteUnused(iterable $images, MediaUses $uses, bool $areMany = false): RedirectResponse
+    {
+        $uses = $uses->all();
+        $deleted = 0;
+        $refused = [];
+
+        foreach ($images as $media) {
+            foreach ($own = $uses[pathinfo($media->path, PATHINFO_FILENAME)] ?? [] as $use) {
+                $refused[] = ['says' => ($areMany ? "$media->name: " : '').$use['says'], 'href' => $use['href']];
+            }
+
+            if ($own === []) {
+                $this->delete($media);
+                $deleted++;
+            }
         }
 
+        if ($deleted > 0) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => $deleted === 1 ? __('Image deleted.') : __(':count images deleted.', ['count' => $deleted])]);
+        }
+
+        if ($refused !== []) {
+            // One key per use: Inertia sends the browser only the first message of a key.
+            $keys = array_map(fn (int $index): string => "usages/$index", array_keys($refused));
+            // Where to change it, by the same keys. An error holds only text.
+            Inertia::flash('usedAt', array_filter(array_combine($keys, array_column($refused, 'href'))));
+
+            throw ValidationException::withMessages(array_combine($keys, array_column($refused, 'says')));
+        }
+
+        return back(fallback: route('admin.media.index'));
+    }
+
+    private function delete(Media $media): void
+    {
         DB::transaction(function () use ($media): void {
             // Read again, because narvi:media:variants may be adding files at this moment.
-            $media = Media::query()->lockForUpdate()->findOrFail($media->id);
+            $media = Media::query()->lockForUpdate()->find($media->id);
+
+            // Somebody else deleted it a moment ago.
+            if ($media === null) {
+                return;
+            }
+
             $media->delete();
 
             // The original last: when a file cannot be deleted the image is still there.
@@ -147,10 +219,18 @@ class MediaController extends Controller
                 throw new RuntimeException("Could not delete [$media->path].");
             }
         });
+    }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Image deleted.')]);
+    /**
+     * What the address asks for, or the first of what there is: somebody may have typed it.
+     *
+     * @param  non-empty-list<string>  $values
+     */
+    private static function chosen(Request $request, string $name, array $values): string
+    {
+        $value = $request->query($name);
 
-        return back(fallback: route('admin.media.index'));
+        return is_string($value) && in_array($value, $values, true) ? $value : $values[0];
     }
 
     /**
@@ -161,7 +241,7 @@ class MediaController extends Controller
     {
         return [
             'linked' => Checks::storageIsLinked(),
-            'media' => Listing::page($request, $images->latest('id'), ['name', 'alt'], self::row(...)),
+            'media' => Listing::page($request, $images, ['name', 'alt'], self::row(...)),
         ];
     }
 
@@ -187,62 +267,5 @@ class MediaController extends Controller
             'width' => $media->width,
             'height' => $media->height,
         ];
-    }
-
-    /**
-     * Where the image is used: in a stored page, also one in the trash, which can come back, in the header, the footer or the settings of the site, or in the tree or the examples of a block.
-     *
-     * The random name of the file is searched, so an absolute URL and a smaller copy count too, and any of its characters may be
-     * percent-encoded: the browser asks for the same file.
-     *
-     * shortcut: a page saved at this very moment is not seen, lock the pages when many people edit at once
-     *
-     * @return list<array{says: string, href: string|null}> the address is of the screen that changes a page
-     */
-    private function usages(Media $media, BlockRegistry $registry): array
-    {
-        $file = implode('', array_map(
-            fn (string $character): string => sprintf('(%s|%%%s|%%%s)', preg_quote($character), bin2hex($character), strtoupper(bin2hex($character))),
-            str_split(pathinfo($media->path, PATHINFO_FILENAME)),
-        ));
-        $isUsed = fn (mixed $content): bool => preg_match("/$file/", (string) json_encode($content)) === 1;
-        $site = Site::current();
-        $usages = [];
-
-        foreach (Page::withTrashed()->whereRaw('blocks::text ~ ?', [$file])->orWhere('share_image', $media->src())->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
-            $usages[] = [
-                'says' => "The page \"$page->title\" ($page->path)".($page->trashed() ? ', in the trash,' : '').' uses this image.',
-                'href' => $page->trashed() ? null : route('admin.pages.edit', $page, absolute: false),
-            ];
-        }
-
-        foreach (Page::withTrashed()->whereHas('proposal', fn (Builder $proposal) => $proposal->whereRaw('content::text ~ ?', [$file]))->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
-            $usages[] = [
-                'says' => "The proposed version of \"$page->title\" ($page->path) uses this image.",
-                'href' => $page->trashed() ? null : route('admin.pages.proposal.show', $page, absolute: false),
-            ];
-        }
-
-        foreach ($site->lists() as $list => $blocks) {
-            if ($isUsed($blocks)) {
-                $usages[] = ['says' => "The $list of the site uses this image.", 'href' => null];
-            }
-        }
-
-        if ($site->share_image === $media->src()) {
-            $usages[] = ['says' => 'The site uses this image for links to its pages.', 'href' => null];
-        }
-
-        if ($site->icon === $media->src()) {
-            $usages[] = ['says' => 'The site uses this image as its icon.', 'href' => null];
-        }
-
-        foreach ($registry->blocks as $block) {
-            if ($isUsed([$block->tree, $block->fixtures])) {
-                $usages[] = ['says' => "The block \"$block->type\" uses this image.", 'href' => null];
-            }
-        }
-
-        return $usages;
     }
 }

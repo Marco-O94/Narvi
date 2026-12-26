@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Models\User;
 use App\Site;
 use App\Theme;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
@@ -23,6 +24,21 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /** The name in the session of a change that was not made, because the password came first. */
+    private const string INTERRUPTED = 'password.interrupted';
+
+    public function handle(Request $request, Closure $next)
+    {
+        $response = parent::handle($request, $next);
+
+        // What was sent is lost, whichever route of the core or of a module asked: share() says so on the next screen. The updates have a notice of their own.
+        if (! $request->isMethod('GET') && ! $request->routeIs('admin.updates.*') && $response->isRedirect(route('password.confirm'))) {
+            $request->session()->put(self::INTERRUPTED, true);
+        }
+
+        return $response;
+    }
 
     /**
      * Determines the current asset version.
@@ -48,6 +64,11 @@ class HandleInertiaRequests extends Middleware
         $site = $user === null ? null : Site::current();
         $isApproved = $user?->isApproved() === true;
         $isPanel = $request->is('admin', 'admin/*', 'settings/*');
+
+        // Not in the answer to a script of the panel, which shows no message.
+        if ($isPanel && $request->isMethod('GET') && ! $request->expectsJson() && $request->session()->pull(self::INTERRUPTED)) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('Nothing was changed: your password was needed first. Make your choice again.')]);
+        }
 
         // Signing out forgets the key, so the Back button shows nothing of the panel. Without HTTPS the browser cannot
         // encrypt, and Inertia would stop updating the address.

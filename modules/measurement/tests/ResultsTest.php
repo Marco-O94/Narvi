@@ -301,7 +301,7 @@ class ResultsTest extends TestCase
         NarviServer::tool(ListChanges::class)->assertOk()->assertStructuredContentPath('total', 0);
 
         Site::current()->save(['person_publishes' => true, 'name' => 'Oak']);
-        NarviServer::tool(ListChanges::class)->assertStructuredContentPath('changes.0.summaries', ['person publishes, name changed']);
+        NarviServer::tool(ListChanges::class)->assertStructuredContentPath('changes.0.summaries', ['who may publish, name changed']);
     }
 
     public function test_a_key_that_never_worked_says_so(): void
