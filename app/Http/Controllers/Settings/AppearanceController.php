@@ -28,7 +28,7 @@ class AppearanceController extends Controller
         $request->validate(['language' => ['present', 'nullable', Rule::in(PanelLanguage::ALL)]]);
         $request->user()->forceFill(['language' => $request->input('language')])->save();
 
-        // Not a visit of Inertia: what is on screen was drawn in the old language.
-        return Inertia::location(route('appearance.edit'));
+        // Not a visit of Inertia: what is on screen was drawn in the old language. Back to where it was chosen, which the menu of the account lets be any screen.
+        return Inertia::location(url()->previous(route('appearance.edit')));
     }
 }
