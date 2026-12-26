@@ -76,8 +76,8 @@ export default function Closings({
     timezone,
 }: ClosingsProps) {
     const { show, dialog } = useDialogs<'add'>();
-    const add = (variant: 'default' | 'outline') => (
-        <Button variant={variant} onClick={() => show('add')}>
+    const add = (
+        <Button onClick={() => show('add')}>
             <Plus aria-hidden="true" />
             Add closing days
         </Button>
@@ -88,7 +88,7 @@ export default function Closings({
             <Head title="Closing days" />
 
             <Page>
-                <PageHeader title="Closing days" actions={add('default')} />
+                <PageHeader title="Closing days" actions={add} />
                 <FormDialog
                     {...dialog('add')}
                     title="Add closing days"
@@ -159,7 +159,6 @@ export default function Closings({
                                         ? 'No closing days in the past'
                                         : 'No closing days'
                                 }
-                                action={state === 'next' && add('outline')}
                             >
                                 {state === 'next' &&
                                     'Add holidays and other days on which nobody can book.'}

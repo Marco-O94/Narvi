@@ -57,7 +57,7 @@ export function FieldRow({
             {hint && (
                 <p
                     id={`${id}-hint`}
-                    className="max-w-[72ch] text-xs/5 text-pretty text-muted-foreground"
+                    className="text-xs/5 text-pretty text-muted-foreground"
                 >
                     {hint}
                 </p>

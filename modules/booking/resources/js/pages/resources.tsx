@@ -172,11 +172,6 @@ export default function Resources({
                             <EmptyState
                                 icon={DoorOpen}
                                 title="No resources yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        {add}
-                                    </Button>
-                                }
                             >
                                 Add each room, table or person that can be
                                 booked.

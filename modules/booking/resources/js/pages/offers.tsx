@@ -204,11 +204,6 @@ export default function Offers({
                             <EmptyState
                                 icon={CalendarDays}
                                 title="No offers yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        {add}
-                                    </Button>
-                                }
                             >
                                 First add the rooms, tables or people under{' '}
                                 <Link

@@ -101,17 +101,7 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
                                 }
                             />
                         ) : (
-                            <EmptyState
-                                icon={PenLine}
-                                title="No authors yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        <Link href={`${address}/create`}>
-                                            Add author
-                                        </Link>
-                                    </Button>
-                                }
-                            >
+                            <EmptyState icon={PenLine} title="No authors yet">
                                 Add the people who write, or your organization
                                 for texts that nobody signs. Then choose one in
                                 the Page tab of an article.

@@ -336,13 +336,6 @@ export default function Bookings({
                                         test: 'No tests',
                                     }[state]
                                 }
-                                action={
-                                    ['next', 'all'].includes(state) && (
-                                        <Button variant="outline" asChild>
-                                            {add}
-                                        </Button>
-                                    )
-                                }
                             >
                                 {state === 'back' &&
                                     'When a paid booking is cancelled, it waits here until an administrator gives the money back.'}
