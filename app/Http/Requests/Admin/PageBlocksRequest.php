@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\StoredText;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -37,7 +38,7 @@ abstract class PageBlocksRequest extends FormRequest
         return [function (Validator $validator) use ($pages): void {
             foreach ($this->lists() as $list) {
                 foreach ($this->violations($list, $pages) as $violation) {
-                    $validator->errors()->add($list.$violation->path, $violation->message);
+                    $validator->errors()->add($list.$violation->path, StoredText::ofViolation($violation->message));
                 }
             }
         }];

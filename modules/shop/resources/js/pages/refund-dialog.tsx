@@ -25,12 +25,13 @@ import { Violations } from '@/components/violations';
 import { digitsOf, priced, typed, written } from '@/pages/modules/shop/amounts';
 import { Elsewhere } from '@/components/money-parts';
 import type { Order, Refund } from '@/pages/modules/shop/order';
+import { msg, t, tn } from '@/lib/t';
 
 const reasons = {
-    withdrawal: 'The buyer withdraws',
-    defect: 'A defect',
-    agreement: 'Agreed with the buyer',
-    other: 'Another reason',
+    withdrawal: msg('The buyer withdraws'),
+    defect: msg('A defect'),
+    agreement: msg('Agreed with the buyer'),
+    other: msg('Another reason'),
 };
 
 /** What some pieces of a line cost, as the server divides it: all of them together are exactly the line. */
@@ -57,13 +58,15 @@ export function RefundDialog({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button size={given ? 'sm' : 'default'} variant="outline">
-                    {given ? 'Refund these' : 'Refund'}
+                    {given ? t('Refund these') : t('Refund', {}, 'verb')}
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                <DialogTitle>Give money back</DialogTitle>
+                <DialogTitle>{t('Give money back')}</DialogTitle>
                 <DialogDescription>
-                    It goes back the way it was paid. This cannot be undone.
+                    {t(
+                        'It goes back the way it was paid. This cannot be undone.',
+                    )}
                 </DialogDescription>
                 <RefundForm
                     order={order}
@@ -195,7 +198,11 @@ function RefundForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <FieldRow id="reason" label="Why" error={errors.reason}>
+                    <FieldRow
+                        id="reason"
+                        label={t('Why')}
+                        error={errors.reason}
+                    >
                         {(control) => (
                             <Select value={reason} onValueChange={setReason}>
                                 <SelectTrigger {...control} className="w-full">
@@ -205,7 +212,7 @@ function RefundForm({
                                     {Object.entries(reasons).map(
                                         ([name, text]) => (
                                             <SelectItem key={name} value={name}>
-                                                {text}
+                                                {t(text)}
                                             </SelectItem>
                                         ),
                                     )}
@@ -225,15 +232,23 @@ function RefundForm({
                                 setFree(all.free);
                             }}
                         >
-                            Choose all that is left
+                            {t('Choose all that is left')}
                         </Button>
                     )}
                     {lines.map((line) => (
                         <div key={line.id} className="space-y-2">
                             <FieldRow
                                 id={`pieces-${line.id}`}
-                                label={`Pieces of ${line.title}, ${line.sku}`}
-                                hint={`${line.quantity - line.had} left${line.withdrawal ? '' : '. No right of withdrawal'}`}
+                                label={t('Pieces of :title, :sku', {
+                                    title: line.title,
+                                    sku: line.sku,
+                                })}
+                                hint={tn(
+                                    line.withdrawal
+                                        ? ':count left|:count left'
+                                        : ':count left. No right of withdrawal|:count left. No right of withdrawal',
+                                    line.quantity - line.had,
+                                )}
                             >
                                 {(control) => (
                                     <Input
@@ -270,7 +285,7 @@ function RefundForm({
                                             }
                                         />
                                         <Label htmlFor={`restock-${line.id}`}>
-                                            Put them back into the stock
+                                            {t('Put them back into the stock')}
                                         </Label>
                                     </div>
                                 )}
@@ -279,8 +294,16 @@ function RefundForm({
                     {delivery > 0 && (
                         <FieldRow
                             id="shipping"
-                            label={`Of the delivery, in ${order.currency}`}
-                            hint={`${price(delivery)} left. The cheapest delivery that was offered cost ${price(order.standard_shipping)}: when somebody withdraws from the whole order, that much goes back too.`}
+                            label={t('Of the delivery, in :currency', {
+                                currency: order.currency,
+                            })}
+                            hint={t(
+                                ':left left. The cheapest delivery that was offered cost :price: when somebody withdraws from the whole order, that much goes back too.',
+                                {
+                                    left: price(delivery),
+                                    price: price(order.standard_shipping),
+                                },
+                            )}
                             error={errors.shipping}
                         >
                             {(control) => (
@@ -297,8 +320,12 @@ function RefundForm({
                     )}
                     <FieldRow
                         id="free"
-                        label={`Another amount, in ${order.currency}`}
-                        hint="Such as a reduction after a complaint. It belongs to no product."
+                        label={t('Another amount, in :currency', {
+                            currency: order.currency,
+                        })}
+                        hint={t(
+                            'Such as a reduction after a complaint. It belongs to no product.',
+                        )}
                         error={errors.free}
                     >
                         {(control) => (
@@ -329,22 +356,29 @@ function RefundForm({
                                 : 'text-sm/6 text-muted-foreground'
                         }
                     >
-                        {total > left
-                            ? `This is more than what is left of the order: ${price(left)}.`
-                            : `Left of the order: ${price(left)}.`}
+                        {t(
+                            total > left
+                                ? 'This is more than what is left of the order: :price.'
+                                : 'Left of the order: :price.',
+                            { price: price(left) },
+                        )}
                     </p>
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                         </DialogClose>
                         <Button
                             variant="destructive"
                             disabled={processing || total < 1 || total > left}
                         >
-                            {elsewhere ? 'Write down' : 'Give back'}{' '}
-                            {price(total)}
+                            {t(
+                                elsewhere
+                                    ? 'Write down :price'
+                                    : 'Give back :price',
+                                { price: price(total) },
+                            )}
                         </Button>
                     </DialogFooter>
                 </>

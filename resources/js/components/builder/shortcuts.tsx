@@ -9,24 +9,25 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { msg, t } from '@/lib/t';
 
 const shortcuts: [what: string, ...keys: string[]][] = [
-    ['Select the block before or after', '↑', '↓'],
-    ['Select the parent, or the first block inside', '←', '→'],
-    ['Write in the block, or go to its settings', 'Enter'],
-    ['Finish writing, then select the parent', 'Escape'],
-    ['Move up or down', 'Alt+↑', 'Alt+↓'],
-    ['Move out of the parent, or into the block above', 'Alt+←', 'Alt+→'],
-    ['Duplicate', 'Mod+D'],
-    ['Copy, cut, paste', 'Mod+C', 'Mod+X', 'Mod+V'],
-    ['Delete', 'Delete'],
-    ['Undo, redo', 'Mod+Z', 'Shift+Mod+Z'],
-    ['Bold, italic, link, while you write', 'Mod+B', 'Mod+I', 'Mod+K'],
-    ['Save', 'Mod+S'],
-    ['Search the blocks, while Add is open', 'Mod+K'],
-    ['Open the menu of the block', 'Shift+F10'],
-    ['Cancel a drag, or leave the preview', 'Escape'],
-    ['Show these keys', '?'],
+    [msg('Select the block before or after'), '↑', '↓'],
+    [msg('Select the parent, or the first block inside'), '←', '→'],
+    [msg('Write in the block, or go to its settings'), 'Enter'],
+    [msg('Finish writing, then select the parent'), 'Escape'],
+    [msg('Move up or down'), 'Alt+↑', 'Alt+↓'],
+    [msg('Move out of the parent, or into the block above'), 'Alt+←', 'Alt+→'],
+    [msg('Duplicate'), 'Mod+D'],
+    [msg('Copy, cut, paste'), 'Mod+C', 'Mod+X', 'Mod+V'],
+    [msg('Delete'), 'Delete'],
+    [msg('Undo, redo'), 'Mod+Z', 'Shift+Mod+Z'],
+    [msg('Bold, italic, link, while you write'), 'Mod+B', 'Mod+I', 'Mod+K'],
+    [msg('Save'), 'Mod+S'],
+    [msg('Search the blocks, while Add is open'), 'Mod+K'],
+    [msg('Open the menu of the block'), 'Shift+F10'],
+    [msg('Cancel a drag, or leave the preview'), 'Escape'],
+    [msg('Show these keys'), '?'],
 ];
 
 /** Opened by its own button, or without one by "open". */
@@ -45,9 +46,11 @@ export const Shortcuts = ({
         {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <DialogHeader>
-                <DialogTitle>Keyboard shortcuts</DialogTitle>
+                <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
                 <DialogDescription>
-                    They work {onRoot(useRoot())} and in the navigator.
+                    {t('They work :where and in the navigator.', {
+                        where: onRoot(useRoot()),
+                    })}
                 </DialogDescription>
             </DialogHeader>
             <dl className="divide-y text-sm/6">
@@ -56,7 +59,7 @@ export const Shortcuts = ({
                         key={what}
                         className="flex items-center justify-between gap-4 py-1.5"
                     >
-                        <dt>{what}</dt>
+                        <dt>{t(what)}</dt>
                         <dd className="flex shrink-0 gap-1">
                             {keys.map((key) => (
                                 <Keys key={key}>{keysOf(key)}</Keys>

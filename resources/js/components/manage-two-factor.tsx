@@ -8,6 +8,7 @@ import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
+import { t } from '@/lib/t';
 import { disable, enable } from '@/routes/two-factor';
 
 export type Props = {
@@ -54,10 +55,16 @@ export default function ManageTwoFactor(props: Props) {
     return (
         <SectionCard
             icon={ShieldCheck}
-            title="Two-factor authentication"
-            description="Logging in also asks for a code from an app on your phone."
+            title={t('Two-factor authentication')}
+            description={t(
+                'Logging in also asks for a code from an app on your phone.',
+            )}
             action={
-                twoFactorEnabled && <StatusBadge state="done">On</StatusBadge>
+                twoFactorEnabled && (
+                    <StatusBadge state="done">
+                        {t('On', {}, 'two-factor')}
+                    </StatusBadge>
+                )
             }
         >
             <div ref={actions}>
@@ -74,12 +81,14 @@ export default function ManageTwoFactor(props: Props) {
                                     variant="ghost"
                                     className="text-danger hover:bg-danger-soft hover:text-danger"
                                 >
-                                    Turn off
+                                    {t('Turn off')}
                                 </Button>
                             }
-                            title="Turn off two-factor authentication?"
-                            description="Your password alone is then enough to log in. The recovery codes stop working."
-                            confirmLabel="Turn off"
+                            title={t('Turn off two-factor authentication?')}
+                            description={t(
+                                'Your password alone is then enough to log in. The recovery codes stop working.',
+                            )}
+                            confirmLabel={t('Turn off')}
                             form={disable.form()}
                         />
                     </div>
@@ -88,7 +97,7 @@ export default function ManageTwoFactor(props: Props) {
                         variant="outline"
                         onClick={() => setShowSetupModal(true)}
                     >
-                        Continue setup
+                        {t('Continue setup')}
                     </Button>
                 ) : (
                     <Form
@@ -98,7 +107,7 @@ export default function ManageTwoFactor(props: Props) {
                     >
                         {({ processing }) => (
                             <Button variant="outline" disabled={processing}>
-                                Turn on
+                                {t('Turn on')}
                             </Button>
                         )}
                     </Form>

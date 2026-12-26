@@ -35,7 +35,7 @@ class MediaUploadRequest extends FormRequest
             // no photo needs this.
             function (string $attribute, UploadedFile $value, Closure $fail): void {
                 if (preg_match('~<(?:!doctype|html|head|body|script|svg|iframe)\b|<\?php~i', $value->getContent()) !== 0) {
-                    $fail('The image contains HTML or code.');
+                    $fail(__('The image contains HTML or code.'));
                 }
             },
         ]];
@@ -47,10 +47,10 @@ class MediaUploadRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.uploaded' => 'The upload failed. The file may be larger than PHP accepts: see upload_max_filesize.',
-            'file.max' => 'The image must be 10 MB at most.',
-            'file.mimetypes' => 'The file must be a JPEG, PNG, WebP, GIF or AVIF image.',
-            'file.dimensions' => 'The image must be readable, and '.self::MAX_SIDE.' pixels at most on each side.',
+            'file.uploaded' => __('The upload failed. The file may be larger than PHP accepts: see upload_max_filesize.'),
+            'file.max' => __('The image must be 10 MB at most.'),
+            'file.mimetypes' => __('The file must be a JPEG, PNG, WebP, GIF or AVIF image.'),
+            'file.dimensions' => __('The image must be readable, and :side pixels at most on each side.', ['side' => self::MAX_SIDE]),
         ];
     }
 }

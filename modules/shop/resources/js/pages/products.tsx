@@ -25,11 +25,12 @@ import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { digitsOf, priced, written } from '@/pages/modules/shop/amounts';
+import { bare, priced } from '@/pages/modules/shop/amounts';
 import { AskedPrices } from '@/pages/modules/shop/asked-prices';
 import type { AskedPrice } from '@/pages/modules/shop/asked-prices';
 import { Picture, textLink } from '@/pages/modules/shop/product-parts';
 import type { Paginated } from '@/types';
+import { msg, t, tn, tx } from '@/lib/t';
 
 export type ProductItem = {
     id: number;
@@ -73,19 +74,19 @@ export type ProductsProps = {
 const address = '/admin/shop/products';
 
 const views: [id: string, title: string][] = [
-    ['all', 'All'],
-    ['state.published', 'Published'],
-    ['state.draft', 'Drafts'],
-    ['price.sale', 'On sale'],
-    ['stock.none', 'No stock'],
+    ['all', msg('All', 'product')],
+    ['state.published', msg('Published', 'product')],
+    ['state.draft', msg('Drafts')],
+    ['price.sale', msg('On sale')],
+    ['stock.none', msg('No stock')],
 ];
 
 /** Only there when they hold something. */
 const exceptions: [id: string, title: string][] = [
-    ['price.waiting', 'Price to confirm'],
-    ['stock.sold_out', 'Something sold out'],
-    ['price.none', 'Without a price'],
-    ['state.deleted', 'Deleted'],
+    ['price.waiting', msg('Price to confirm')],
+    ['stock.sold_out', msg('Something sold out')],
+    ['price.none', msg('Without a price')],
+    ['state.deleted', msg('Deleted', 'product')],
 ];
 
 export default function Products({
@@ -109,14 +110,16 @@ export default function Products({
 
     return (
         <>
-            <Head title="Products" />
+            <Head title={t('Products')} />
 
             <Page>
                 <PageHeader
-                    title="Products"
+                    title={t('Products')}
                     actions={
                         <Button asChild>
-                            <Link href={`${address}/create`}>Add product</Link>
+                            <Link href={`${address}/create`}>
+                                {t('Add product')}
+                            </Link>
                         </Button>
                     }
                 />
@@ -133,15 +136,14 @@ export default function Products({
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Products"
+                        label={t('Products')}
                         views={
                             <SectionNav
-                                label="Views of the products"
+                                label={t('Views of the products')}
                                 value={view}
                                 items={known.map(([id, title]) => ({
                                     id,
-                                    title,
-                                    // They are of all the categories.
+                                    title: t(title, {}, 'product'), // They are of all the categories.
                                     count: category ? undefined : counts[id],
                                 }))}
                                 onSelect={(id) => {
@@ -166,7 +168,7 @@ export default function Products({
                         search={
                             <ListSearch
                                 list={products}
-                                label="Search by title, brand or code"
+                                label={t('Search by title, brand or code')}
                                 filters={filters}
                             />
                         }
@@ -174,14 +176,18 @@ export default function Products({
                         {category && (
                             <p className="flex flex-wrap items-center gap-x-3 border-b px-4 py-2.5 text-sm/5">
                                 <span>
-                                    Only in{' '}
-                                    <strong className="font-semibold">
-                                        {
-                                            categories.find(
-                                                ({ slug }) => slug === category,
-                                            )?.name
-                                        }
-                                    </strong>
+                                    {tx('Only in :category', {
+                                        category: (
+                                            <strong className="font-semibold">
+                                                {
+                                                    categories.find(
+                                                        ({ slug }) =>
+                                                            slug === category,
+                                                    )?.name
+                                                }
+                                            </strong>
+                                        ),
+                                    })}
                                 </span>
                                 <Link
                                     href={address}
@@ -194,28 +200,30 @@ export default function Products({
                                     preserveScroll
                                     className={textLink}
                                 >
-                                    Show all categories
+                                    {t('Show all categories')}
                                 </Link>
                             </p>
                         )}
                         {products.data.length > 0 ? (
                             <DataTable
                                 columns={[
-                                    { title: 'Product', width: '38%' },
-                                    { title: 'Category', width: '18%' },
+                                    { title: t('Product'), width: '38%' },
+                                    { title: t('Category'), width: '18%' },
                                     {
-                                        title: `Price, ${currency}`,
+                                        title: t('Price, :currency', {
+                                            currency,
+                                        }),
                                         width: '15%',
                                         numeric: true,
                                     },
                                     {
-                                        title: 'In stock',
+                                        title: t('In stock'),
                                         width: '10%',
                                         numeric: true,
                                     },
-                                    { title: 'State', width: '14%' },
+                                    { title: t('State'), width: '14%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('Actions'),
                                         width: '5%',
                                         hidden: true,
                                     },
@@ -234,24 +242,32 @@ export default function Products({
                                 icon={SearchX}
                                 title={
                                     products.search === ''
-                                        ? 'No product here'
-                                        : `No product matches “${products.search}”`
+                                        ? t('No product here')
+                                        : t('No product matches “:search”', {
+                                              search: products.search,
+                                          })
                                 }
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Show all</Link>
+                                        <Link href={address}>
+                                            {t('Show all')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
-                            <EmptyState icon={Package} title="No products yet">
-                                Describe one, with its pictures, stock and
-                                price. It stays a draft until you publish it.
+                            <EmptyState
+                                icon={Package}
+                                title={t('No products yet')}
+                            >
+                                {t(
+                                    'Describe one, with its pictures, stock and price. It stays a draft until you publish it.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={products} label="Products" />
+                    <Pagination list={products} label={t('Products')} />
                 </div>
             </Page>
         </>
@@ -265,44 +281,54 @@ function State({ product }: { product: ProductItem }) {
     const count = errors || product.problems.length;
 
     if (product.deleted) {
-        return <StatusBadge state="error">Deleted</StatusBadge>;
-    }
-
-    if (product.waiting > 0) {
-        return <StatusBadge state="waits">Price to confirm</StatusBadge>;
-    }
-
-    if (!product.published) {
-        return <StatusBadge state="draft">Draft</StatusBadge>;
-    }
-
-    if (count > 0) {
-        const word = errors > 0 ? 'problem' : 'warning';
-
         return (
-            <StatusBadge state={errors > 0 ? 'error' : 'improve'}>
-                {count} {count === 1 ? word : `${word}s`}
+            <StatusBadge state="error">
+                {t('Deleted', {}, 'product')}
             </StatusBadge>
         );
     }
 
-    return <StatusBadge state="done">Published</StatusBadge>;
+    if (product.waiting > 0) {
+        return <StatusBadge state="waits">{t('Price to confirm')}</StatusBadge>;
+    }
+
+    if (!product.published) {
+        return <StatusBadge state="draft">{t('Draft')}</StatusBadge>;
+    }
+
+    if (count > 0) {
+        return (
+            <StatusBadge state={errors > 0 ? 'error' : 'improve'}>
+                {tn(
+                    errors > 0
+                        ? ':count problem|:count problems'
+                        : ':count warning|:count warnings',
+                    count,
+                )}
+            </StatusBadge>
+        );
+    }
+
+    return (
+        <StatusBadge state="done">{t('Published', {}, 'product')}</StatusBadge>
+    );
 }
 
 /** The one thing that helps to know the product, or that stops it. */
 function about(product: ProductItem): string {
     if (!product.published && !product.has_vat_rate) {
-        return 'No VAT rate yet';
+        return t('No VAT rate yet');
     }
 
     if (product.problems.some(({ field }) => field === 'title')) {
-        return 'Sales channels want another title';
+        return t('Sales channels want another title');
     }
 
     const facts = [
-        product.variants > 1 && `${product.variants} variants`,
-        product.on_sale && 'on sale',
-        product.in_advance && 'can be ordered in advance',
+        product.variants > 1 &&
+            tn(':count variant|:count variants', product.variants),
+        product.on_sale && t('on sale'),
+        product.in_advance && t('can be ordered in advance'),
     ]
         .filter(Boolean)
         .join(', ');
@@ -320,7 +346,11 @@ function ProductRow({
     const [restoring, setRestoring] = useState(false);
     const edit = `${address}/${product.id}`;
     const { price, category } = product;
-    const digits = price && digitsOf(price.currency);
+    /** The unit is in the head of the column. */
+    const last = (price: NonNullable<ProductItem['price']>) =>
+        price.currency === currency
+            ? bare(price.to, currency)
+            : priced(price.to, price.currency);
 
     return (
         <DataTableRow>
@@ -349,15 +379,13 @@ function ProductRow({
             </DataCell>
             <DataCell numeric alert={price === null}>
                 {price === null
-                    ? 'None'
-                    : [
-                          price.from !== price.to &&
-                              `${written(price.from, digits!)} to `,
-                          // The unit is in the head of the column.
-                          price.currency === currency
-                              ? written(price.to, digits!)
-                              : priced(price.to, price.currency),
-                      ]}
+                    ? t('None', {}, 'price')
+                    : price.from === price.to
+                      ? last(price)
+                      : t(':from to :to', {
+                            from: bare(price.from, price.currency),
+                            to: last(price),
+                        })}
             </DataCell>
             <DataCell numeric alert={product.stock === 0}>
                 {product.stock}
@@ -366,11 +394,13 @@ function ProductRow({
                 <State product={product} />
             </DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${product.title}`}>
+                <RowMenu
+                    label={t('Actions for :title', { title: product.title })}
+                >
                     {product.deleted ? (
                         <DropdownMenuItem onSelect={() => setRestoring(true)}>
                             <Undo2 aria-hidden="true" />
-                            Restore
+                            {t('Restore')}
                         </DropdownMenuItem>
                     ) : (
                         <>
@@ -382,20 +412,20 @@ function ProductRow({
                                         rel="noreferrer"
                                     >
                                         <ExternalLink aria-hidden="true" />
-                                        View
+                                        {t('View')}
                                     </a>
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem asChild>
                                 <Link href={edit}>
                                     <Pencil aria-hidden="true" />
-                                    Edit
+                                    {t('Edit')}
                                 </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                                 <Link href={`${edit}/prices`}>
                                     <Tag aria-hidden="true" />
-                                    Prices
+                                    {t('Prices')}
                                 </Link>
                             </DropdownMenuItem>
                         </>
@@ -404,9 +434,11 @@ function ProductRow({
                 <ConfirmDialog
                     open={restoring}
                     onOpenChange={setRestoring}
-                    title={`Restore ${product.title}?`}
-                    description="It comes back as a draft, with its variants, its codes and its prices."
-                    confirmLabel="Restore product"
+                    title={t('Restore :title?', { title: product.title })}
+                    description={t(
+                        'It comes back as a draft, with its variants, its codes and its prices.',
+                    )}
+                    confirmLabel={t('Restore product')}
                     tone="default"
                     data={{ revision: product.revision }}
                     form={{ action: `${edit}/restore`, method: 'post' }}
@@ -416,6 +448,6 @@ function ProductRow({
     );
 }
 
-Products.layout = {
-    breadcrumbs: [{ title: 'Products', href: address }],
-};
+Products.layout = () => ({
+    breadcrumbs: [{ title: t('Products'), href: address }],
+});

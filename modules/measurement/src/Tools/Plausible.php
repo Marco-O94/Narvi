@@ -27,20 +27,20 @@ class Plausible extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'Visits and pages in a simple form, on your own server or in the cloud of Plausible.';
+        return __('Visits and pages in a simple form, on your own server or in the cloud of Plausible.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, the site they came from, what they press, how long they stay and their IP address go to the Plausible server at this address.';
+        return __('The address of each page that a visitor opens, the site they came from, what they press, how long they stay and their IP address go to the Plausible server at this address.');
     }
 
     protected function properties(): array
     {
         return [
-            'address' => ['type' => 'string', 'title' => 'Address of Plausible', 'pattern' => self::ADDRESS, 'maxLength' => 200, 'default' => 'https://plausible.io', 'description' => '"https://plausible.io", or that of your own server. The browser of each visitor runs the script that this address gives.'],
-            'script' => ['type' => 'string', 'title' => 'Name of the script', 'pattern' => '^pa-[A-Za-z0-9_-]{5,60}$', 'description' => 'From the installation of the site in Plausible: what is between "/js/" and ".js", such as "pa-AbC123".'],
-            'site' => ['type' => 'string', 'title' => 'Domain in Plausible', 'pattern' => '^[a-z0-9][a-z0-9./_-]{1,200}$', 'description' => 'Only to read the numbers: how Plausible calls the site, such as "example.com".'],
+            'address' => ['type' => 'string', 'title' => __('Address of Plausible'), 'pattern' => self::ADDRESS, 'maxLength' => 200, 'default' => 'https://plausible.io', 'description' => __('"https://plausible.io", or that of your own server. The browser of each visitor runs the script that this address gives.')],
+            'script' => ['type' => 'string', 'title' => __('Name of the script'), 'pattern' => '^pa-[A-Za-z0-9_-]{5,60}$', 'description' => __('From the installation of the site in Plausible: what is between "/js/" and ".js", such as "pa-AbC123".')],
+            'site' => ['type' => 'string', 'title' => __('Domain in Plausible'), 'pattern' => '^[a-z0-9][a-z0-9./_-]{1,200}$', 'description' => __('Only to read the numbers: how Plausible calls the site, such as "example.com".')],
         ];
     }
 
@@ -76,7 +76,7 @@ class Plausible extends Tool implements GivesResults
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key to read the numbers', 'required' => false, 'for' => 'address', 'hint' => 'A key of the Stats API, from the API keys in the settings of Plausible. In the cloud it needs the Business plan. Without it the panel and your AI agent have no numbers of this tool.']];
+        return ['key' => ['label' => __('Key to read the numbers'), 'required' => false, 'for' => 'address', 'hint' => __('A key of the Stats API, from the API keys in the settings of Plausible. In the cloud it needs the Business plan. Without it the panel and your AI agent have no numbers of this tool.')]];
     }
 
     public function counted(stdClass $settings): string
@@ -86,7 +86,7 @@ class Plausible extends Tool implements GivesResults
 
     public function gaps(): ?string
     {
-        return 'Plausible gives an event other than a page view only once a goal of the site there has the same name, such as "Form: Submission".';
+        return __('Plausible gives an event other than a page view only once a goal of the site there has the same name, such as "Form: Submission".');
     }
 
     /**

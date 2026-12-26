@@ -5,9 +5,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { priced } from '@/lib/amounts';
+import { t, tn } from '@/lib/t';
 import {
     Choice,
-    count,
     dayText,
     grid,
     Line,
@@ -121,7 +121,8 @@ const times = (
         priced(amount, currency),
         band
             ? `× ${people}, ${band}`
-            : people > 1 && `× ${people} ${adults ? 'adults' : 'people'}`,
+            : people > 1 &&
+              `× ${adults ? tn(':count adult|:count adults', people) : tn(':count person|:count people', people)}`,
         units > 1 && `× ${units}`,
     ]
         .filter(Boolean)
@@ -237,11 +238,11 @@ export function Trial({
     return (
         <div className="space-y-4">
             <div className={grid.four}>
-                {field('date', isByNight ? 'Arrival' : 'Day', 'date')}
+                {field('date', isByNight ? t('Arrival') : t('Day'), 'date')}
                 {!isFixed &&
                     field(
                         'people',
-                        offer.bands.length > 0 ? 'Adults' : 'People',
+                        offer.bands.length > 0 ? t('Adults') : t('People'),
                         'number',
                     )}
                 {!isFixed &&
@@ -252,7 +253,7 @@ export function Trial({
                             label={name}
                             type="number"
                             min={0}
-                            hint={counts ? undefined : 'They take no place.'}
+                            hint={counts ? undefined : t('They take no place.')}
                             value={asked.children[id] ?? ''}
                             onChange={(count) =>
                                 onAsk({
@@ -269,17 +270,19 @@ export function Trial({
                     (isByNight || offer.max_units > 1) &&
                     field(
                         'units',
-                        isByNight ? 'Nights' : 'Length',
+                        isByNight ? t('Nights') : t('Length'),
                         'number',
                         isByNight
                             ? undefined
-                            : `Times ${offer.unit_minutes} minutes.`,
+                            : t('Times :count minutes.', {
+                                  count: offer.unit_minutes ?? '',
+                              }),
                     )}
                 {offer.resources.length > 1 && (
                     <Choice
                         id="try-resource"
-                        label="Resource"
-                        none={isFixed ? 'As now, or any' : 'Any'}
+                        label={t('Resource')}
+                        none={isFixed ? t('As now, or any') : t('Any')}
                         value={asked.resource}
                         options={offer.resources.map(({ id, name }) => [
                             String(id),
@@ -289,20 +292,25 @@ export function Trial({
                     />
                 )}
                 {!isByNight &&
-                    field('time', 'Time', 'time', 'Empty shows the whole day.')}
+                    field(
+                        'time',
+                        t('Time'),
+                        'time',
+                        t('Empty shows the whole day.'),
+                    )}
             </div>
 
             <div aria-live="polite" aria-busy={state === 'loading'}>
                 {state === 'loading' && answer === null && (
                     <p className="flex items-center gap-2 text-sm/6 text-muted-foreground">
                         <Spinner />
-                        Looking
+                        {t('Looking')}
                     </p>
                 )}
                 {state === 'failed' && (
                     <Alert variant="destructive">
                         <AlertDescription>
-                            <p>The site did not answer.</p>
+                            <p>{t('The site did not answer.')}</p>
                             <Button
                                 type="button"
                                 size="sm"
@@ -310,7 +318,7 @@ export function Trial({
                                 className="text-foreground"
                                 onClick={load}
                             >
-                                Try again
+                                {t('Try again')}
                             </Button>
                         </AlertDescription>
                     </Alert>
@@ -344,7 +352,7 @@ export function Trial({
                         )}
                         {answer.near.length > 0 && (
                             <p className="text-sm/6">
-                                Free near it:{' '}
+                                {t('Free near it:')}{' '}
                                 {answer.near.map(({ date, time }, index) => (
                                     <span key={`${date} ${time}`}>
                                         {index > 0 && ', '}
@@ -367,7 +375,7 @@ export function Trial({
                             </p>
                         )}
                         <p className="text-xs/5 text-muted-foreground">
-                            Times in {offer.timezone}.
+                            {t('Times in :zone.', { zone: offer.timezone })}
                         </p>
                     </div>
                 )}
@@ -395,28 +403,39 @@ function Start({
             <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="font-medium tabular-nums">
                     {isByNight
-                        ? `Arrival from ${start.time}, departure until ${start.ends}`
-                        : `${start.time} to ${start.ends}`}
+                        ? t('Arrival from :from, departure until :until', {
+                              from: start.time,
+                              until: start.ends,
+                          })
+                        : t(':from to :until', {
+                              from: start.time,
+                              until: start.ends,
+                          })}
                 </span>
                 {isOpen ? (
                     <span className="tabular-nums">
                         {start.price
                             ? priced(start.price.total, start.price.currency)
-                            : 'Free'}
+                            : t('Free', {}, 'price')}
                     </span>
                 ) : (
                     <StatusBadge state="off">
-                        {start.refusal === 'full' ? 'Full' : 'Not offered'}
+                        {start.refusal === 'full'
+                            ? t('Full', {}, 'place')
+                            : t('Not offered')}
                     </StatusBadge>
                 )}
             </span>
             {start.says && <span className="text-xs/5">{start.says}</span>}
             {start.resource && (
                 <span className="text-xs/5 text-muted-foreground">
-                    {start.resource}
-                    {isOpen &&
-                        start.left > 1 &&
-                        `, ${count(start.left, 'place')} left`}
+                    {isOpen && start.left > 1
+                        ? tn(
+                              ':name, :count place left|:name, :count places left',
+                              start.left,
+                              { name: start.resource },
+                          )
+                        : start.resource}
                 </span>
             )}
             {isAlone &&
@@ -435,9 +454,18 @@ function Start({
                             >
                                 <span>
                                     {/* The desk looks for the price, and not for the row. */}
-                                    {!onChoose &&
-                                        `Row ${line.row} of the price list: `}
-                                    {times(line, start.price!.currency)}
+                                    {onChoose
+                                        ? times(line, start.price!.currency)
+                                        : t(
+                                              'Row :row of the price list: :sum',
+                                              {
+                                                  row: line.row,
+                                                  sum: times(
+                                                      line,
+                                                      start.price!.currency,
+                                                  ),
+                                              },
+                                          )}
                                 </span>
                                 <span>
                                     {priced(line.total, start.price!.currency)}
@@ -446,7 +474,7 @@ function Start({
                         ))}
                         {!onChoose && start.price.total > 0 && (
                             <span className="flex justify-between gap-x-4">
-                                <span>Paid online when booking</span>
+                                <span>{t('Paid online when booking')}</span>
                                 <span>
                                     {priced(
                                         start.price.due,
@@ -490,8 +518,10 @@ export const Beyond = ({ start }: { start: Tried | null | undefined }) =>
         <Alert variant="warning">
             <AlertDescription>
                 <p>
-                    No visitor could book this: {start.says} You can do it all
-                    the same, because there is room.
+                    {t(
+                        'No visitor could book this: :why You can do it all the same, because there is room.',
+                        { why: start.says ?? '' },
+                    )}
                 </p>
             </AlertDescription>
         </Alert>

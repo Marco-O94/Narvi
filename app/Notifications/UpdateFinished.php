@@ -35,7 +35,10 @@ class UpdateFinished extends Notification
         private readonly array $lines = [],
         private readonly array $releases = [],
         private readonly bool $isRepeated = false,
-    ) {}
+    ) {
+        // Its text is in English for everybody, so what Laravel writes around it is too.
+        $this->locale('en');
+    }
 
     /**
      * @param  Result  $result

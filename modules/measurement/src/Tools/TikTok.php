@@ -28,17 +28,17 @@ class TikTok extends Tool implements TakesServerEvents
 
     public function description(): string
     {
-        return 'Which of your ads on TikTok lead to a message, a call or an order.';
+        return __('Which of your ads on TikTok lead to a message, a call or an order.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The whole address of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to TikTok, which can use them for its own advertising. Keep "Automatic advanced matching" off in TikTok, or it also reads what visitors type. With a key for the events from the server, the server also says each form and order, with the same data.';
+        return __('The whole address of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to TikTok, which can use them for its own advertising. Keep "Automatic advanced matching" off in TikTok, or it also reads what visitors type. With a key for the events from the server, the server also says each form and order, with the same data.');
     }
 
     protected function properties(): array
     {
-        return ['pixelId' => ['type' => 'string', 'title' => 'Pixel ID', 'pattern' => '^[A-Z0-9]{10,30}$', 'description' => 'The code of the pixel in the Events Manager of TikTok, such as "C4ABCDEFGH1234567890".']];
+        return ['pixelId' => ['type' => 'string', 'title' => __('Pixel ID'), 'pattern' => '^[A-Z0-9]{10,30}$', 'description' => __('The code of the pixel in the Events Manager of TikTok, such as "C4ABCDEFGH1234567890".')]];
     }
 
     protected function script(stdClass $settings): string
@@ -58,7 +58,7 @@ class TikTok extends Tool implements TakesServerEvents
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key for the events from the server', 'required' => false, 'hint' => 'The access token of the Events API, from the settings of the pixel in the Events Manager. Without it only the browser says what happened, and some browsers block that. Also with it nothing is sent for who did not agree.']];
+        return ['key' => ['label' => __('Key for the events from the server'), 'required' => false, 'hint' => __('The access token of the Events API, from the settings of the pixel in the Events Manager. Without it only the browser says what happened, and some browsers block that. Also with it nothing is sent for who did not agree.')]];
     }
 
     /**

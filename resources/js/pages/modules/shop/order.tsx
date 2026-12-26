@@ -40,19 +40,14 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Violations } from '@/components/violations';
 import { languageName } from '@/lib/language';
-import {
-    dateOf,
-    day,
-    digitsOf,
-    priced,
-    written,
-} from '@/pages/modules/shop/amounts';
+import { dateOf, day, priced, rateOf } from '@/pages/modules/shop/amounts';
 import { nameOf, State } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
 import { useDialogs } from '@/components/form-dialog';
 import { Handled, WithdrawalText } from '@/pages/modules/shop/withdrawal-parts';
 import type { WithdrawalRow } from '@/pages/modules/shop/withdrawal-parts';
 import { RefundDialog } from '@/pages/modules/shop/refund-dialog';
+import { msg, t } from '@/lib/t';
 
 type Address = {
     name: string;
@@ -168,86 +163,99 @@ export type OrderProps = {
 const list = '/admin/shop/orders';
 
 const problems: Record<string, string> = {
-    amount: 'Another amount or currency arrived than was asked, so the order is not paid. Compare the payment with the provider, then give the money back or write to the buyer.',
-    stock: 'It was paid late, and in the meantime some pieces were sold. Send what is there, or find the rest, or give the money back.',
-    twice: 'Two payments arrived for this order. Give one back.',
-    after_end:
+    amount: msg(
+        'Another amount or currency arrived than was asked, so the order is not paid. Compare the payment with the provider, then give the money back or write to the buyer.',
+    ),
+    stock: msg(
+        'It was paid late, and in the meantime some pieces were sold. Send what is there, or find the rest, or give the money back.',
+    ),
+    twice: msg('Two payments arrived for this order. Give one back.'),
+    after_end: msg(
         'Money arrived after the order was cancelled. Give it back, or agree with the buyer.',
-    refund: 'Money could not go back, or it is not known whether it did, or one that you wrote down is here twice. Look at the refunds below.',
-    dispute:
+    ),
+    refund: msg(
+        'Money could not go back, or it is not known whether it did, or one that you wrote down is here twice. Look at the refunds below.',
+    ),
+    dispute: msg(
         'The buyer, or their bank, wants the money back. Answer on the site of the provider: it does not wait long.',
-    unreachable:
+    ),
+    unreachable: msg(
         'The provider did not answer for a day while somebody was paying. Look at the connection under Integrations.',
+    ),
 };
 
 /** The same, for the history. */
 const problemNames: Record<string, string> = {
-    amount: 'another amount arrived',
-    stock: 'some pieces were sold meanwhile',
-    twice: 'paid twice',
-    after_end: 'paid after the end',
-    refund: 'a refund failed',
-    dispute: 'the buyer disputes it',
-    unreachable: 'the provider did not answer',
+    amount: msg('another amount arrived'),
+    stock: msg('some pieces were sold meanwhile'),
+    twice: msg('paid twice'),
+    after_end: msg('paid after the end'),
+    refund: msg('a refund failed'),
+    dispute: msg('the buyer disputes it'),
+    unreachable: msg('the provider did not answer'),
 };
 
 const paymentStates: Record<string, string> = {
-    created: 'Not started',
-    open: 'Page open',
-    processing: 'On its way',
-    paid: 'Paid',
-    failed: 'Failed',
-    expired: 'Not paid in time',
-    review: 'Another amount',
+    created: msg('Not started', 'payment'),
+    open: msg('Page open', 'payment'),
+    processing: msg('On its way', 'payment'),
+    paid: msg('Paid', 'payment'),
+    failed: msg('Failed', 'payment'),
+    expired: msg('Not paid in time', 'payment'),
+    review: msg('Another amount', 'payment'),
 };
 
 const refundStates = {
-    created: ['waits', 'No answer yet'],
-    pending: ['waits', 'On its way'],
-    done: ['done', 'Done'],
-    failed: ['error', 'Failed'],
+    created: ['waits', msg('No answer yet', 'refund')],
+    pending: ['waits', msg('On its way', 'refund')],
+    done: ['done', msg('Done', 'refund')],
+    failed: ['error', msg('Failed', 'refund')],
 } as const;
 
 const reasons: Record<string, string> = {
-    withdrawal: 'Withdrawal',
-    defect: 'Defect',
-    agreement: 'Agreement',
-    cancelled: 'Cancelled order',
-    outside: 'Made on the site of the provider',
-    other: 'Other reason',
+    withdrawal: msg('Withdrawal'),
+    defect: msg('Defect'),
+    agreement: msg('Agreement'),
+    cancelled: msg('Cancelled order'),
+    outside: msg('Made on the site of the provider'),
+    other: msg('Other reason'),
 };
 
 const mailKinds: Record<string, string> = {
-    processing: 'The payment is on its way',
-    payment_failed: 'News that the payment did not arrive',
-    confirmation: 'Confirmation',
-    shipped: 'News that it was sent',
-    cancelled: 'News that it was cancelled',
-    refunded: 'Refund',
-    withdrawal: 'Receipt of the withdrawal',
-    shop_order: 'To the shop: a new order',
-    shop_problem: 'To the shop: a problem',
-    shop_withdrawal: 'To the shop: a withdrawal',
+    processing: msg('The payment is on its way'),
+    payment_failed: msg('News that the payment did not arrive'),
+    confirmation: msg('Confirmation'),
+    shipped: msg('News that it was sent'),
+    cancelled: msg('News that it was cancelled', 'order'),
+    refunded: msg('Refund'),
+    withdrawal: msg('Receipt of the withdrawal'),
+    shop_order: msg('To the shop: a new order'),
+    shop_problem: msg('To the shop: a problem'),
+    shop_withdrawal: msg('To the shop: a withdrawal'),
 };
 
 const mailStates = {
-    waiting: ['waits', 'Waiting'],
-    failed: ['error', 'Failed'],
+    waiting: ['waits', msg('Waiting', 'mail')],
+    failed: ['error', msg('Failed', 'mail')],
 } as const;
 
 const story: Record<string, string> = {
-    placed: 'Ordered',
-    processing: 'The payment is on its way',
-    payment_failed: 'The payment did not arrive',
-    paid: 'Paid',
-    shipped: 'Marked as sent',
-    cancelled: 'Cancelled',
-    expired: 'Ended without a payment',
-    refunded: 'Money given back',
-    problem: 'A problem',
-    problem_ended: 'The problem was settled',
-    secret: 'The page of the order got another address',
+    placed: msg('Ordered'),
+    processing: msg('The payment is on its way'),
+    payment_failed: msg('The payment did not arrive'),
+    paid: msg('Paid', 'order'),
+    shipped: msg('Marked as sent'),
+    cancelled: msg('Cancelled', 'order'),
+    expired: msg('Ended without a payment'),
+    refunded: msg('Money given back'),
+    problem: msg('A problem'),
+    problem_ended: msg('The problem was settled'),
+    secret: msg('The page of the order got another address'),
 };
+
+/** The English of a code of the server, or the code itself when there is none. */
+const wordFor = (texts: Record<string, string>, code: string) =>
+    texts[code] ?? code;
 
 export default function OrderPage({
     order,
@@ -269,7 +277,7 @@ export default function OrderPage({
     );
     const price = (amount: number) => priced(amount, order.currency);
     const isPickup = order.shipping?.kind === 'pickup';
-    const unship = isPickup ? 'Mark as not handed over' : 'Mark as not sent';
+    const unship = t(isPickup ? 'Mark as not handed over' : 'Mark as not sent');
     const isLeft =
         refunds
             .filter(
@@ -294,7 +302,12 @@ export default function OrderPage({
             <Page>
                 <PageHeader
                     title={nameOf(order)}
-                    description={`Ordered on ${day(order.placed_at)}${order.is_test ? ', with test keys: nothing was sold and no money moved' : ''}.`}
+                    description={t(
+                        order.is_test
+                            ? 'Ordered on :date, with test keys: nothing was sold and no money moved.'
+                            : 'Ordered on :date.',
+                        { date: day(order.placed_at) },
+                    )}
                     status={<State order={order} />}
                     actions={
                         <>
@@ -302,7 +315,9 @@ export default function OrderPage({
                                 mayRenew ||
                                 (mayMoveMoney && mayCancel && !isLocked)) && (
                                 <RowMenu
-                                    label={`More actions for ${nameOf(order)}`}
+                                    label={t('More actions for :name', {
+                                        name: nameOf(order),
+                                    })}
                                     boxed
                                 >
                                     {mayUnship && (
@@ -318,7 +333,9 @@ export default function OrderPage({
                                             onSelect={() => show('secret')}
                                         >
                                             <Link2 aria-hidden="true" />
-                                            Change the address of its page
+                                            {t(
+                                                'Change the address of its page',
+                                            )}
                                         </DropdownMenuItem>
                                     )}
                                     {mayRefund && mayCancel && !isLocked && (
@@ -327,7 +344,7 @@ export default function OrderPage({
                                             onSelect={() => show('cancel')}
                                         >
                                             <Ban aria-hidden="true" />
-                                            Cancel order
+                                            {t('Cancel order')}
                                         </DropdownMenuItem>
                                     )}
                                 </RowMenu>
@@ -336,7 +353,9 @@ export default function OrderPage({
                                 <Button variant="outline" asChild>
                                     <Link href={`${url}/unlock`}>
                                         <KeyRound aria-hidden="true" />
-                                        Type your password to refund or cancel
+                                        {t(
+                                            'Type your password to refund or cancel',
+                                        )}
                                     </Link>
                                 </Button>
                             )}
@@ -352,26 +371,34 @@ export default function OrderPage({
                 />
                 <ConfirmDialog
                     {...dialog('cancel')}
-                    title="Cancel the order?"
-                    description={
+                    title={t('Cancel the order?')}
+                    description={t(
                         isPaid
                             ? 'All that was paid and not given back yet goes back to the buyer, and the pieces go back into the stock. This cannot be undone.'
-                            : 'Nobody can pay it any more. This cannot be undone.'
-                    }
-                    confirmLabel="Cancel order"
+                            : 'Nobody can pay it any more. This cannot be undone.',
+                    )}
+                    confirmLabel={t('Cancel order')}
                     form={{ action: `${url}/cancel`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('secret')}
-                    title="Give the page of the order another address?"
-                    description="Whoever has the old one, the buyer too, sees the order no more. Do it when somebody else got it."
-                    confirmLabel="Change address"
+                    title={t('Give the page of the order another address?')}
+                    description={t(
+                        'Whoever has the old one, the buyer too, sees the order no more. Do it when somebody else got it.',
+                    )}
+                    confirmLabel={t('Change address')}
                     form={{ action: `${url}/secret`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('unship')}
-                    title={`${unship}?`}
-                    description="The order is again among those to send. The buyer is not told."
+                    title={t(
+                        isPickup
+                            ? 'Mark as not handed over?'
+                            : 'Mark as not sent?',
+                    )}
+                    description={t(
+                        'The order is again among those to send. The buyer is not told.',
+                    )}
                     confirmLabel={unship}
                     tone="default"
                     form={{ action: `${url}/unship`, method: 'post' }}
@@ -380,9 +407,13 @@ export default function OrderPage({
                 {order.problem && (
                     <Alert variant="destructive">
                         <OctagonAlert aria-hidden="true" />
-                        <AlertTitle>A person must look at it</AlertTitle>
+                        <AlertTitle>{t('A person must look at it')}</AlertTitle>
                         <AlertDescription>
-                            <p>{problems[order.problem] ?? order.problem}</p>
+                            <p>
+                                {problems[order.problem]
+                                    ? t(problems[order.problem])
+                                    : order.problem}
+                            </p>
                             <ConfirmDialog
                                 trigger={
                                     <Button
@@ -390,12 +421,14 @@ export default function OrderPage({
                                         variant="outline"
                                         className="mt-1 text-foreground"
                                     >
-                                        Mark as settled
+                                        {t('Mark as settled')}
                                     </Button>
                                 }
-                                title="Is the problem settled?"
-                                description="The order leaves the list of those with a problem. Nothing else changes, and no money moves."
-                                confirmLabel="Mark as settled"
+                                title={t('Is the problem settled?')}
+                                description={t(
+                                    'The order leaves the list of those with a problem. Nothing else changes, and no money moves.',
+                                )}
+                                confirmLabel={t('Mark as settled')}
                                 tone="default"
                                 data={{ problem: order.problem }}
                                 form={{
@@ -411,14 +444,16 @@ export default function OrderPage({
                     <SectionCard
                         key={withdrawal.id}
                         icon={Undo2}
-                        title={
+                        title={t(
                             withdrawal.is_handled
                                 ? 'Withdrawal'
-                                : 'Withdrawal to settle'
-                        }
+                                : 'Withdrawal to settle',
+                        )}
                         description={
                             !withdrawal.is_handled &&
-                            'The money is due within 14 days, and you may wait until the products are back or the buyer shows that they were sent. Nothing goes back by itself.'
+                            t(
+                                'The money is due within 14 days, and you may wait until the products are back or the buyer shows that they were sent. Nothing goes back by itself.',
+                            )
                         }
                         action={
                             !withdrawal.is_handled && (
@@ -448,7 +483,7 @@ export default function OrderPage({
                         <>
                             <SectionCard
                                 icon={isPickup ? Store : Truck}
-                                title={isPickup ? 'Pickup' : 'Delivery'}
+                                title={t(isPickup ? 'Pickup' : 'Delivery')}
                             >
                                 <div className="space-y-4 text-sm/6">
                                     {isPickup ? (
@@ -469,10 +504,16 @@ export default function OrderPage({
                                     {order.shipped_at && (
                                         <div>
                                             <p>
-                                                {isPickup
-                                                    ? 'Handed over'
-                                                    : 'Sent'}{' '}
-                                                on {day(order.shipped_at)}
+                                                {t(
+                                                    isPickup
+                                                        ? 'Handed over on :date'
+                                                        : 'Sent on :date',
+                                                    {
+                                                        date: day(
+                                                            order.shipped_at,
+                                                        ),
+                                                    },
+                                                )}
                                                 {order.carrier &&
                                                     `, ${order.carrier}`}
                                             </p>
@@ -501,12 +542,12 @@ export default function OrderPage({
                                 </div>
                             </SectionCard>
 
-                            <SectionCard icon={UserRound} title="Buyer">
+                            <SectionCard icon={UserRound} title={t('Buyer')}>
                                 {order.is_anonymised ? (
                                     <p className="text-sm/6">
-                                        The name, the addresses and the email
-                                        are gone, because the years under
-                                        Selling are over.
+                                        {t(
+                                            'The name, the addresses and the email are gone, because the years under Selling are over.',
+                                        )}
                                     </p>
                                 ) : (
                                     <div className="space-y-4 text-sm/6 wrap-anywhere">
@@ -521,8 +562,11 @@ export default function OrderPage({
                                                 </span>
                                             )}
                                             <span className="block text-muted-foreground">
-                                                Language:{' '}
-                                                {languageName(order.language)}
+                                                {t('Language: :language', {
+                                                    language: languageName(
+                                                        order.language,
+                                                    ),
+                                                })}
                                             </span>
                                         </p>
                                         {order.note && (
@@ -536,14 +580,14 @@ export default function OrderPage({
                         </>
                     }
                 >
-                    <SectionCard icon={Package} title="Products" flush>
+                    <SectionCard icon={Package} title={t('Products')} flush>
                         <DataTable
                             className="min-w-130"
                             columns={[
-                                { title: 'Product', width: '55%' },
-                                { title: 'Quantity', numeric: true },
-                                { title: 'Price', numeric: true },
-                                { title: 'Total', numeric: true },
+                                { title: t('Product'), width: '55%' },
+                                { title: t('Quantity'), numeric: true },
+                                { title: t('Price'), numeric: true },
+                                { title: t('Total'), numeric: true },
                             ]}
                         >
                             {order.lines.map((line) => (
@@ -560,21 +604,31 @@ export default function OrderPage({
                                                     ),
                                                     // With one rate the totals say it.
                                                     order.vat.length > 1 &&
-                                                        `VAT ${rate(line.vat_rate)}%`,
+                                                        t('VAT :rate%', {
+                                                            rate: rateOf(
+                                                                line.vat_rate,
+                                                            ),
+                                                        }),
                                                     !line.withdrawal &&
-                                                        'no right of withdrawal',
+                                                        t(
+                                                            'no right of withdrawal',
+                                                        ),
                                                 ]
                                                     .filter(Boolean)
                                                     .join(', ')}
                                                 {line.available_on && (
                                                     <span className="block">
-                                                        Announced for{' '}
-                                                        {dateOf(
-                                                            `${line.available_on}T00:00`,
+                                                        {t(
+                                                            'Announced for :date, :taken of :quantity in stock when ordered',
+                                                            {
+                                                                date: dateOf(
+                                                                    `${line.available_on}T00:00`,
+                                                                ),
+                                                                taken: line.taken,
+                                                                quantity:
+                                                                    line.quantity,
+                                                            },
                                                         )}
-                                                        , {line.taken} of{' '}
-                                                        {line.quantity} in stock
-                                                        when ordered
                                                     </span>
                                                 )}
                                             </>
@@ -593,27 +647,37 @@ export default function OrderPage({
                         <dl className="border-t px-5 py-3 text-sm/6 tabular-nums md:px-6 [&>div]:ml-auto [&>div]:max-w-sm">
                             {order.discount_total > 0 && (
                                 <Amount
-                                    label={`Discount${order.discount_code ? ` ${order.discount_code}` : ''}`}
+                                    label={
+                                        order.discount_code
+                                            ? t('Discount :code', {
+                                                  code: order.discount_code,
+                                              })
+                                            : t('Discount')
+                                    }
                                 >
                                     -{price(order.discount_total)}
                                 </Amount>
                             )}
-                            <Amount label={order.shipping?.name ?? 'Delivery'}>
+                            <Amount
+                                label={order.shipping?.name ?? t('Delivery')}
+                            >
                                 {price(order.shipping_total)}
                             </Amount>
-                            <Amount label="Total" isStrong>
+                            <Amount label={t('Total')} isStrong>
                                 {price(order.total)}
                             </Amount>
                             {order.vat.map((row) => (
                                 <Amount
                                     key={row.rate}
-                                    label={`of which VAT ${rate(row.rate)}%`}
+                                    label={t('of which VAT :rate%', {
+                                        rate: rateOf(row.rate),
+                                    })}
                                 >
                                     {price(row.vat)}
                                 </Amount>
                             ))}
                             {order.refunded_total > 0 && (
-                                <Amount label="Given back" isStrong>
+                                <Amount label={t('Given back')} isStrong>
                                     -{price(order.refunded_total)}
                                 </Amount>
                             )}
@@ -622,7 +686,7 @@ export default function OrderPage({
 
                     <SectionCard
                         icon={CreditCard}
-                        title="Payments and refunds"
+                        title={t('Payments and refunds')}
                         flush
                     >
                         <ul className="divide-y text-sm/6">
@@ -640,9 +704,14 @@ export default function OrderPage({
                                                           : 'off'
                                                 }
                                             >
-                                                {paymentStates[
-                                                    payment.status
-                                                ] ?? payment.status}
+                                                {t(
+                                                    wordFor(
+                                                        paymentStates,
+                                                        payment.status,
+                                                    ),
+                                                    {},
+                                                    'payment',
+                                                )}
                                             </StatusBadge>
                                         }
                                     >
@@ -660,17 +729,20 @@ export default function OrderPage({
                                     {payment.status === 'review' &&
                                         payment.received !== null && (
                                             <p>
-                                                Arrived:{' '}
-                                                {priced(
-                                                    payment.received,
-                                                    payment.received_currency ??
-                                                        payment.currency,
-                                                )}
+                                                {t('Arrived: :price', {
+                                                    price: priced(
+                                                        payment.received,
+                                                        payment.received_currency ??
+                                                            payment.currency,
+                                                    ),
+                                                })}
                                             </p>
                                         )}
                                     {payment.charge && (
                                         <p className="wrap-anywhere text-muted-foreground">
-                                            At the provider: {payment.charge}
+                                            {t('At the provider: :charge', {
+                                                charge: payment.charge,
+                                            })}
                                         </p>
                                     )}
                                     {payment.error && (
@@ -715,37 +787,50 @@ export default function OrderPage({
                                         <Row
                                             badge={
                                                 <StatusBadge state={state}>
-                                                    {text}
+                                                    {' '}
+                                                    {t(text, {}, 'refund')}
                                                 </StatusBadge>
                                             }
                                         >
-                                            Refund of{' '}
-                                            {priced(
-                                                refund.amount,
-                                                refund.currency,
-                                            )}
-                                            ,{' '}
-                                            {day(
-                                                refund.done_at ??
-                                                    refund.created_at,
-                                            )}
+                                            {t('Refund of :price, :date', {
+                                                price: priced(
+                                                    refund.amount,
+                                                    refund.currency,
+                                                ),
+                                                date: day(
+                                                    refund.done_at ??
+                                                        refund.created_at,
+                                                ),
+                                            })}
                                         </Row>
                                         <p className="text-muted-foreground">
                                             {[
-                                                reasons[refund.reason] ??
-                                                    refund.reason,
+                                                t(
+                                                    wordFor(
+                                                        reasons,
+                                                        refund.reason,
+                                                    ),
+                                                ),
                                                 ...refund.lines.map(
                                                     ({ line, quantity }) =>
                                                         `${quantity} × ${order.lines.find(({ id }) => id === line)?.sku ?? line}`,
                                                 ),
                                                 refund.shipping > 0 &&
-                                                    `delivery ${price(refund.shipping)}`,
+                                                    t('delivery :price', {
+                                                        price: price(
+                                                            refund.shipping,
+                                                        ),
+                                                    }),
                                                 refund.is_outside &&
                                                     refund.reason !==
                                                         'outside' &&
-                                                    'given back in another way',
+                                                    t(
+                                                        'given back in another way',
+                                                    ),
                                                 !refund.is_of_order &&
-                                                    'of a payment that is no part of the order',
+                                                    t(
+                                                        'of a payment that is no part of the order',
+                                                    ),
                                             ]
                                                 .filter(Boolean)
                                                 .join(', ')}
@@ -772,7 +857,7 @@ export default function OrderPage({
                     {mails.length > 0 && (
                         <SectionCard
                             icon={Mail}
-                            title="Mails"
+                            title={t('Mails')}
                             action={moreMails}
                             flush
                         >
@@ -790,29 +875,38 @@ export default function OrderPage({
                                                                 ][0]
                                                             }
                                                         >
-                                                            {
+                                                            {t(
                                                                 mailStates[
                                                                     mail.status
-                                                                ][1]
-                                                            }
+                                                                ][1],
+                                                                {},
+                                                                'mail',
+                                                            )}
                                                         </StatusBadge>
                                                     )}
                                                     {mail.status !==
                                                         'waiting' && (
                                                         <SendAgain
                                                             action={`${url}/mails/${mail.id}/again`}
-                                                            title={
-                                                                mailKinds[
-                                                                    mail.kind
-                                                                ] ?? mail.kind
-                                                            }
+                                                            title={t(
+                                                                wordFor(
+                                                                    mailKinds,
+                                                                    mail.kind,
+                                                                ),
+                                                                {},
+                                                                'order',
+                                                            )}
                                                         />
                                                     )}
                                                 </div>
                                             }
                                         >
-                                            {mailKinds[mail.kind] ?? mail.kind},{' '}
-                                            {day(mail.at)}
+                                            {t(
+                                                wordFor(mailKinds, mail.kind),
+                                                {},
+                                                'order',
+                                            )}
+                                            , {day(mail.at)}
                                         </Row>
                                         {mail.error && (
                                             <p className="text-danger">
@@ -827,7 +921,7 @@ export default function OrderPage({
 
                     <SectionCard
                         icon={HistoryIcon}
-                        title="What happened"
+                        title={t('What happened')}
                         action={moreEvents}
                     >
                         <ol className="space-y-2 text-sm/6">
@@ -838,10 +932,14 @@ export default function OrderPage({
                                 >
                                     <span>
                                         {entry.data.undone === true
-                                            ? 'Marked as not sent'
-                                            : (story[entry.what] ?? entry.what)}
+                                            ? t('Marked as not sent')
+                                            : t(
+                                                  wordFor(story, entry.what),
+                                                  {},
+                                                  'order',
+                                              )}
                                         {entry.what === 'problem' &&
-                                            `: ${problemNames[String(entry.data.problem)] ?? String(entry.data.problem)}`}
+                                            `: ${t(wordFor(problemNames, String(entry.data.problem)))}`}
                                         {entry.user && `, ${entry.user}`}
                                     </span>
                                     <span className="text-muted-foreground">
@@ -856,8 +954,6 @@ export default function OrderPage({
         </>
     );
 }
-
-const rate = (value: number) => String(Number(written(value, digitsOf('EUR'))));
 
 const AddressText = ({ address }: { address?: Address }) =>
     address ? (
@@ -894,11 +990,11 @@ function ShipForm({ url, isPickup }: { url: string; isPickup: boolean }) {
                             <FieldRow
                                 key={name}
                                 id={name}
-                                label={
+                                label={t(
                                     name === 'carrier'
                                         ? 'Carrier'
-                                        : 'Tracking code or address'
-                                }
+                                        : 'Tracking code or address',
+                                )}
                                 error={errors[name]}
                             >
                                 {(control) => (
@@ -916,10 +1012,10 @@ function ShipForm({ url, isPickup }: { url: string; isPickup: boolean }) {
                         errors={errors.status ? { status: errors.status } : {}}
                     />
                     <p className="text-muted-foreground">
-                        The buyer gets a mail about it.
+                        {t('The buyer gets a mail about it.')}
                     </p>
                     <Button disabled={processing}>
-                        {isPickup ? 'Mark as handed over' : 'Mark as sent'}
+                        {t(isPickup ? 'Mark as handed over' : 'Mark as sent')}
                     </Button>
                 </>
             )}
@@ -929,7 +1025,7 @@ function ShipForm({ url, isPickup }: { url: string; isPickup: boolean }) {
 
 OrderPage.layout = ({ order }: OrderProps) => ({
     breadcrumbs: [
-        { title: 'Orders', href: list },
+        { title: t('Orders'), href: list },
         { title: nameOf(order), href: `${list}/${order.id}` },
     ],
 });

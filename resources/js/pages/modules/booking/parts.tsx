@@ -12,6 +12,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { language, t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 export { Picture } from '@/components/picture';
@@ -48,7 +49,7 @@ export type BookingRow = {
     currency: string;
     /** Whole cents, as every amount here. */
     total: number;
-    money: keyof typeof moneys;
+    money: keyof ReturnType<typeof moneys>;
     problem: string | null;
     no_show: boolean;
     name: string | null;
@@ -66,7 +67,7 @@ export const grid = {
 
 /** A local date is no moment: another time zone must not move it. */
 const inUtc = (date: string, format: Intl.DateTimeFormatOptions) =>
-    new Date(`${date}T00:00:00Z`).toLocaleDateString('en', {
+    new Date(`${date}T00:00:00Z`).toLocaleDateString(language(), {
         ...format,
         timeZone: 'UTC',
     });
@@ -81,7 +82,7 @@ export const dayName = (date: string) => inUtc(date, { dateStyle: 'full' });
 
 /** In the time of the place, as all that stands beside it. */
 export const momentAt = (moment: string, timeZone: string) =>
-    new Date(moment).toLocaleString('en', {
+    new Date(moment).toLocaleString(language(), {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone,
@@ -110,19 +111,25 @@ export function useTyped(value: string) {
 /** While a year is typed it is 0002, then 0020. */
 export const isDate = (typed: string) => /^20\d\d-\d\d-\d\d$/.test(typed);
 
-export const count = (number: number, one: string, many = `${one}s`) =>
-    `${number} ${number === 1 ? one : many}`;
-
 export const nameOf = ({ code, is_test }: BookingRow) =>
-    is_test ? 'Test booking' : (code ?? 'Not confirmed');
+    is_test ? t('Test booking') : (code ?? t('Not confirmed'));
 
 type Times = Pick<BookingRow, 'first_date' | 'last_date' | 'starts' | 'ends'>;
 
 /** From one time to another, in the time of the place. */
 export const spanOf = ({ first_date, last_date, starts, ends }: Times) =>
     first_date === last_date
-        ? `${dateText(first_date)}, ${starts} to ${ends}`
-        : `${dayText(first_date)}, ${starts} to ${dateText(last_date)}, ${ends}`;
+        ? t(':day, :from to :until', {
+              day: dateText(first_date),
+              from: starts,
+              until: ends,
+          })
+        : t(':day, :from to :last, :until', {
+              day: dayText(first_date),
+              from: starts,
+              last: dateText(last_date),
+              until: ends,
+          });
 
 /** What another calendar has at the time of a booking. */
 export type Clash = Times & {
@@ -134,46 +141,54 @@ export type Clash = Times & {
 /** When it is, in the time of the place. */
 export const whenOf = (booking: BookingRow) =>
     booking.unit === 'night'
-        ? `${dayText(booking.first_date)} to ${dateText(booking.last_date)}`
-        : `${dateText(booking.first_date)}, ${booking.starts} to ${booking.ends}`;
+        ? t(':from to :until', {
+              from: dayText(booking.first_date),
+              until: dateText(booking.last_date),
+          })
+        : t(':day, :from to :until', {
+              day: dateText(booking.first_date),
+              from: booking.starts,
+              until: booking.ends,
+          });
 
 /** Who comes, with the children by their kind when they are counted apart. */
 export const partyOf = ({ party, people }: BookingRow) =>
-    party ?? count(people, 'person', 'people');
+    party ?? tn(':count person|:count people', people);
 
-const states = {
-    requested: ['waits', 'Waits for your answer'],
-    pending: ['draft', 'Waits for the payment'],
-    confirmed: ['done', 'Confirmed'],
-    completed: ['off', 'Completed'],
-    cancelled: ['off', 'Cancelled'],
-    refused: ['off', 'Refused'],
-    expired: ['off', 'Not paid in time'],
-} as const;
+const states = () =>
+    ({
+        requested: ['waits', t('Waits for your answer')],
+        pending: ['draft', t('Waits for the payment')],
+        confirmed: ['done', t('Confirmed', {}, 'booking')],
+        completed: ['off', t('Completed', {}, 'booking')],
+        cancelled: ['off', t('Cancelled', {}, 'booking')],
+        refused: ['off', t('Refused', {}, 'booking')],
+        expired: ['off', t('Not paid in time')],
+    }) as const;
 
-export const moneys = {
-    none: 'Nothing to pay',
-    on_arrival: 'Pays on arrival',
-    waiting: 'Not paid yet',
-    on_its_way: 'Money on its way',
-    part: 'Partly paid',
-    paid: 'Paid',
-    part_refunded: 'Partly refunded',
-    refunded: 'Refunded',
-};
+export const moneys = () => ({
+    none: t('Nothing to pay'),
+    on_arrival: t('Pays on arrival'),
+    waiting: t('Not paid yet'),
+    on_its_way: t('Money on its way'),
+    part: t('Partly paid'),
+    paid: t('Paid'),
+    part_refunded: t('Partly refunded'),
+    refunded: t('Refunded'),
+});
 
 /** What is wrong, then what waits for a person, then how it stands. */
 export const statesOf = (
     booking: BookingRow & { gives_back?: boolean },
 ): [State, string][] => [
-    ...(booking.problem ? [['error', 'Problem'] as [State, string]] : []),
+    ...(booking.problem ? [['error', t('Problem')] as [State, string]] : []),
     ...(booking.gives_back
-        ? [['waits', 'To give back'] as [State, string]]
+        ? [['waits', t('To give back')] as [State, string]]
         : []),
-    ...(booking.no_show ? [['off', 'Did not come'] as [State, string]] : []),
+    ...(booking.no_show ? [['off', t('Did not come')] as [State, string]] : []),
     booking.is_unanswered
-        ? ['off', 'Not answered in time']
-        : [...states[booking.status]],
+        ? ['off', t('Not answered in time')]
+        : [...states()[booking.status]],
 ];
 
 export const StateOf = ({ booking }: { booking: BookingRow }) =>
@@ -269,14 +284,14 @@ export function Choice({
     );
 }
 
-const weekdays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
+const weekdays = () => [
+    t('Monday'),
+    t('Tuesday'),
+    t('Wednesday'),
+    t('Thursday'),
+    t('Friday'),
+    t('Saturday'),
+    t('Sunday'),
 ];
 
 /** On which days of the week a row counts. None pressed is all of them. */
@@ -289,10 +304,10 @@ export const Weekdays = ({
 }) => (
     <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm leading-none font-medium">
-            Days of the week
+            {t('Days of the week')}
         </legend>
         <div className="flex flex-wrap gap-1">
-            {weekdays.map((name, index) => {
+            {weekdays().map((name, index) => {
                 const day = index + 1;
                 const isOn = value.includes(day);
 
@@ -317,7 +332,7 @@ export const Weekdays = ({
             })}
             {value.length === 0 && (
                 <p className="ml-2 self-center text-xs/5 text-muted-foreground">
-                    None chosen: every day.
+                    {t('None chosen: every day.')}
                 </p>
             )}
         </div>

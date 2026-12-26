@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { SearchField } from '@/components/search-field';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 import type { Paginated } from '@/types';
 
 type List = Paginated<unknown>;
@@ -59,17 +60,29 @@ export function Pagination({
 
     return (
         <nav
-            aria-label={`${label}, pages`}
+            aria-label={t(':label, pages', { label })}
             className="flex flex-wrap items-center justify-between gap-3"
         >
             <p className="text-sm text-muted-foreground tabular-nums max-sm:hidden">
-                {list.from} to {list.to} of {list.total}
+                {t(':from to :to of :total', {
+                    from: list.from ?? 0,
+                    to: list.to ?? 0,
+                    total: list.total,
+                })}
             </p>
             <ul className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
-                <li>{item(list.links[0].url, 'Previous page', 'Previous')}</li>
+                <li>
+                    {item(
+                        list.links[0].url,
+                        t('Previous page'),
+                        t('Previous', {}, 'page'),
+                    )}
+                </li>
                 <li className="text-sm text-muted-foreground tabular-nums sm:hidden">
-                    {numbers.find(({ active }) => active)?.label} of{' '}
-                    {numbers.at(-1)!.label}
+                    {t(':page of :pages', {
+                        page: numbers.find(({ active }) => active)?.label ?? '',
+                        pages: numbers.at(-1)!.label,
+                    })}
                 </li>
                 {numbers.map((link, index) => (
                     <li
@@ -83,14 +96,20 @@ export function Pagination({
                         ) : (
                             item(
                                 link.url,
-                                `Page ${link.label}`,
+                                t('Page :number', { number: link.label }),
                                 link.label,
                                 link.active,
                             )
                         )}
                     </li>
                 ))}
-                <li>{item(list.links.at(-1)!.url, 'Next page', 'Next')}</li>
+                <li>
+                    {item(
+                        list.links.at(-1)!.url,
+                        t('Next page'),
+                        t('Next', {}, 'page'),
+                    )}
+                </li>
             </ul>
         </nav>
     );

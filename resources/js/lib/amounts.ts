@@ -1,4 +1,5 @@
 import currencies from '@/../../schemas/currencies.json';
+import { language } from '@/lib/t';
 
 /** The digits after the point of a currency, as Narvi\Payments\Money has them. */
 export const digitsOf = (currency: string): number =>
@@ -31,14 +32,17 @@ export function typed(text: string, digits: number): number | string | null {
         : Number(whole + part.padEnd(digits, '0'));
 }
 
+/** For a person to read. What a field holds is written(), with a point in every language. */
 export const priced = (amount: number, currency: string): string =>
-    `${written(amount, digitsOf(currency))} ${currency}`;
+    `${written(amount, digitsOf(currency)).replace('.', point())} ${currency}`;
+
+const point = () => new Intl.NumberFormat(language()).format(0.5).charAt(1);
 
 export const day = (moment: string) =>
-    new Date(moment).toLocaleString('en', {
+    new Date(moment).toLocaleString(language(), {
         dateStyle: 'medium',
         timeStyle: 'short',
     });
 
 export const dateOf = (moment: string) =>
-    new Date(moment).toLocaleDateString('en', { dateStyle: 'medium' });
+    new Date(moment).toLocaleDateString(language(), { dateStyle: 'medium' });

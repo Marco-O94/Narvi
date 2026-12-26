@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { msg, t } from '@/lib/t';
 import { AuthorPreview, Face } from './author-preview';
 import { DeleteAuthor } from './delete-author';
 
@@ -44,19 +45,19 @@ const lists = ['qualifications', 'subjects', 'profiles'] as const;
 
 /** Their labels, for the notice of a refused save. */
 const labels = {
-    name: 'Name',
-    role: 'Role',
-    'choose-picture': 'Picture',
-    about: 'What they know',
-    qualifications: 'Qualifications',
-    subjects: 'Subjects',
-    page: 'Page about them',
-    profiles: 'Public profiles',
+    name: msg('Name'),
+    role: msg('Role'),
+    'choose-picture': msg('Picture'),
+    about: msg('What they know'),
+    qualifications: msg('Qualifications'),
+    subjects: msg('Subjects'),
+    page: msg('Page about them'),
+    profiles: msg('Public profiles'),
 };
 
 const kinds = [
-    ['person', 'A person', UserRound],
-    ['organization', 'An organization', Building2],
+    ['person', msg('A person'), UserRound],
+    ['organization', msg('An organization'), Building2],
 ] as const;
 
 const address = '/admin/articles/authors';
@@ -92,7 +93,7 @@ export default function Author({
     const errors = form.errors as Record<string, string>;
     const [deleting, setDeleting] = useState(false);
     const [choosing, setChoosing] = useState(false);
-    const title = author.id === null ? 'New author' : (author.name ?? '');
+    const title = author.id === null ? t('New author') : (author.name ?? '');
 
     const save = () => {
         form.transform((data) => ({
@@ -119,7 +120,7 @@ export default function Author({
     ) => (
         <FieldRow
             id={name}
-            label={labels[name]}
+            label={t(labels[name])}
             hint={hint}
             required={name === 'name'}
             error={errors[name]}
@@ -143,7 +144,7 @@ export default function Author({
     ) => (
         <FieldRow
             id={name}
-            label={labels[name]}
+            label={t(labels[name])}
             hint={hint}
             // Of the list, or of one of its lines.
             error={
@@ -175,13 +176,17 @@ export default function Author({
                 <PageHeader
                     sticky
                     title={title}
-                    description="Visitors and search engines can read all of this."
+                    description={t(
+                        'Visitors and search engines can read all of this.',
+                    )}
                     actions={
                         <>
                             {author.id !== null && (
                                 <RowMenu
                                     ofScreen
-                                    label={`actions for ${title}`}
+                                    label={t('actions for :name', {
+                                        name: title,
+                                    })}
                                 >
                                     {/^\/(?!\/)/.test(form.data.page) && (
                                         <DropdownMenuItem asChild>
@@ -191,7 +196,7 @@ export default function Author({
                                                 rel="noopener noreferrer"
                                             >
                                                 <ExternalLink aria-hidden="true" />
-                                                Open their page
+                                                {t('Open their page')}
                                             </a>
                                         </DropdownMenuItem>
                                     )}
@@ -200,12 +205,12 @@ export default function Author({
                                         onSelect={() => setDeleting(true)}
                                     >
                                         <Trash2 aria-hidden="true" />
-                                        Delete author
+                                        {t('Delete author')}
                                     </DropdownMenuItem>
                                 </RowMenu>
                             )}
                             <Button form="author" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         </>
                     }
@@ -228,7 +233,12 @@ export default function Author({
                             'choose-picture': errors.picture,
                         }),
                     }}
-                    fields={labels}
+                    fields={Object.fromEntries(
+                        Object.entries(labels).map(([id, label]) => [
+                            id,
+                            t(label),
+                        ]),
+                    )}
                 />
 
                 <Columns
@@ -256,17 +266,17 @@ export default function Author({
                             save();
                         }}
                     >
-                        <SectionCard icon={UserRound} title="Who they are">
+                        <SectionCard icon={UserRound} title={t('Who they are')}>
                             <div className="space-y-5">
                                 <div className="space-y-2">
                                     <p
                                         aria-hidden="true"
                                         className="text-sm/4 font-medium"
                                     >
-                                        Kind
+                                        {t('Kind')}
                                     </p>
                                     <div className="max-w-90">
-                                        <Segments label="Kind">
+                                        <Segments label={t('Kind')}>
                                             {kinds.map(([kind, text, Icon]) => (
                                                 <SegmentButton
                                                     key={kind}
@@ -281,20 +291,21 @@ export default function Author({
                                                     }
                                                 >
                                                     <Icon aria-hidden="true" />
-                                                    {text}
+                                                    {t(text)}
                                                 </SegmentButton>
                                             ))}
                                         </Segments>
                                     </div>
                                     <p className="text-xs/5 text-pretty text-muted-foreground">
-                                        When nobody signs, use your
-                                        organization.
+                                        {t(
+                                            'When nobody signs, use your organization.',
+                                        )}
                                     </p>
                                     <InputError message={errors.kind} />
                                 </div>
                                 <div className={pair}>
                                     {field('name')}
-                                    {field('role', 'Such as Head gardener.')}
+                                    {field('role', t('Such as Head gardener.'))}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-4">
                                     <Face
@@ -304,14 +315,14 @@ export default function Author({
                                     />
                                     <div
                                         role="group"
-                                        aria-label="Picture"
+                                        aria-label={t('Picture')}
                                         className="min-w-0 flex-1 basis-60 space-y-2"
                                     >
                                         <p
                                             aria-hidden="true"
                                             className="text-sm/4 font-medium"
                                         >
-                                            Picture
+                                            {t('Picture')}
                                         </p>
                                         <div className="flex flex-wrap gap-2">
                                             <ImageDialog
@@ -331,9 +342,11 @@ export default function Author({
                                                             'picture-error'
                                                         }
                                                     >
-                                                        {form.data.picture
-                                                            ? 'Choose another'
-                                                            : 'Choose a picture'}
+                                                        {t(
+                                                            form.data.picture
+                                                                ? 'Choose another'
+                                                                : 'Choose a picture',
+                                                        )}
                                                     </Button>
                                                 }
                                             />
@@ -355,7 +368,7 @@ export default function Author({
                                                             ?.focus();
                                                     }}
                                                 >
-                                                    Remove
+                                                    {t('Remove')}
                                                 </Button>
                                             )}
                                         </div>
@@ -370,23 +383,23 @@ export default function Author({
 
                         <SectionCard
                             icon={BadgeCheck}
-                            title="Why to trust them"
+                            title={t('Why to trust them')}
                         >
                             <div className="space-y-5">
                                 {area('about', undefined, { maxLength: 2000 })}
                                 <div className={pair}>
                                     {area(
                                         'qualifications',
-                                        'One on each line.',
+                                        t('One on each line.'),
                                     )}
-                                    {area('subjects', 'One on each line.')}
+                                    {area('subjects', t('One on each line.'))}
                                 </div>
                             </div>
                         </SectionCard>
 
                         <SectionCard
                             icon={ExternalLink}
-                            title="Where to read more"
+                            title={t('Where to read more')}
                         >
                             <div className={pair}>
                                 {field('page', undefined, {
@@ -396,7 +409,9 @@ export default function Author({
                                 })}
                                 {area(
                                     'profiles',
-                                    'One address on each line, starting with https://.',
+                                    t(
+                                        'One address on each line, starting with https://.',
+                                    ),
                                     {
                                         autoCapitalize: 'none',
                                         spellCheck: false,
@@ -413,7 +428,7 @@ export default function Author({
 
 Author.layout = ({ author }: { author: StoredAuthor }) => ({
     breadcrumbs: [
-        { title: 'Authors', href: address },
-        { title: author.name ?? 'New author', href: address },
+        { title: t('Authors'), href: address },
+        { title: author.name ?? t('New author'), href: address },
     ],
 });

@@ -10,12 +10,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { language, t } from '@/lib/t';
 
 export type Named = { id: number; name: string };
 
 /** A day has no time zone: the one of the browser could show the day before. */
 export const written = (day: string) =>
-    new Date(day).toLocaleDateString('en', {
+    new Date(day).toLocaleDateString(language(), {
         dateStyle: 'medium',
         timeZone: 'UTC',
     });
@@ -83,7 +84,7 @@ export function CategoriesField({
 }) {
     return (
         <fieldset id="categories" tabIndex={-1} className="space-y-2">
-            <legend className="text-sm/5 font-medium">Categories</legend>
+            <legend className="text-sm/5 font-medium">{t('Categories')}</legend>
             {categories.map(({ id, name }) => (
                 <Label
                     key={id}

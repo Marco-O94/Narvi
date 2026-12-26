@@ -21,9 +21,9 @@ class BusinessController extends Controller
     {
         $revision = $request->validate(['revision' => ['required', 'integer']])['revision'];
         $facts = $request->validate(Business::rules(), Business::messages(), [
-            'hours.*.days' => 'days', 'hours.*.opens' => '“Opens”', 'hours.*.closes' => '“Closes”',
-            'exceptions.*.from' => '“From”', 'exceptions.*.to' => '“To, included”', 'exceptions.*.opens' => '“Opens”', 'exceptions.*.closes' => '“Closes”',
-            'profiles.*' => 'address',
+            'hours.*.days' => __('days'), 'hours.*.opens' => __('“Opens”'), 'hours.*.closes' => __('“Closes”'),
+            'exceptions.*.from' => __('“From”'), 'exceptions.*.to' => __('“To, included”'), 'exceptions.*.opens' => __('“Opens”'), 'exceptions.*.closes' => __('“Closes”'),
+            'profiles.*' => __('address'),
         ]);
 
         // The form stays open: what it sends next is based on this change, and not on one that came after it.

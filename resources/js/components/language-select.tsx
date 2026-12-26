@@ -5,6 +5,7 @@ import { placeAt } from '@/components/builder/point-menu';
 import type { FieldControl } from '@/components/field-row';
 import { Input } from '@/components/ui/input';
 import { languageName } from '@/lib/language';
+import { language, t } from '@/lib/t';
 
 type Language = { tag: string; name: string };
 
@@ -52,7 +53,7 @@ export function LanguageSelect({
     const [active, setActive] = useState(0);
     const languages = tags
         .map((tag) => ({ tag, name: languageName(tag) }))
-        .sort((one, other) => one.name.localeCompare(other.name, 'en'));
+        .sort((one, other) => one.name.localeCompare(other.name, language()));
     const found = matching(languages, typed ?? '');
     const name = languageName(value);
 
@@ -162,7 +163,7 @@ export function LanguageSelect({
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Choose a language"
+                placeholder={t('Choose a language')}
                 className="pr-9 text-ellipsis"
                 value={
                     typed ??
@@ -194,7 +195,7 @@ export function LanguageSelect({
                     <ul
                         id={`${id}-list`}
                         role="listbox"
-                        aria-label="Languages"
+                        aria-label={t('Languages')}
                         className="max-h-72 overflow-y-auto p-1 empty:hidden"
                     >
                         {found.map(({ tag, name }, index) => (
@@ -219,7 +220,7 @@ export function LanguageSelect({
                                             className="ml-auto size-4 shrink-0"
                                         />
                                         <span className="sr-only">
-                                            chosen now
+                                            {t('chosen now')}
                                         </span>
                                     </>
                                 )}
@@ -228,13 +229,15 @@ export function LanguageSelect({
                     </ul>
                     {found.length === 0 && (
                         <p className="px-3 py-2.5 text-muted-foreground">
-                            No language has this name or tag.
+                            {t('No language has this name or tag.')}
                         </p>
                     )}
                 </div>
             )}
             <p role="status" className="sr-only">
-                {isOpen && typed !== null && `${found.length} found`}
+                {isOpen &&
+                    typed !== null &&
+                    t(':count found', { count: found.length })}
             </p>
         </div>
     );

@@ -13,6 +13,7 @@ import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { RelativeTime } from '@/components/relative-time';
 import { Button } from '@/components/ui/button';
+import { t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -39,21 +40,24 @@ export default function Missing({
 }) {
     return (
         <>
-            <Head title="Missing addresses" />
+            <Head title={t('Missing addresses')} />
 
             <Page>
                 <PageHeader
-                    title="Missing addresses"
-                    description={`What visitors asked for and did not find. An address leaves the list after ${keepDays} days without a visit. Nothing is kept about who asked.`}
+                    title={t('Missing addresses')}
+                    description={t(
+                        'What visitors asked for and did not find. An address leaves the list after :days days without a visit. Nothing is kept about who asked.',
+                        { days: keepDays },
+                    )}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Missing addresses"
+                        label={t('Missing addresses')}
                         search={
                             <ListSearch
                                 list={addresses}
-                                label="Search by path"
+                                label={t('Search by path')}
                             />
                         }
                     >
@@ -65,16 +69,19 @@ export default function Missing({
                                     'max-lg:min-w-0',
                                 )}
                                 columns={[
-                                    { title: 'Address', width: '38%' },
+                                    { title: t('Address'), width: '38%' },
                                     {
-                                        title: 'Times',
+                                        title: t('Times'),
                                         width: '8%',
                                         numeric: true,
                                     },
-                                    { title: 'Last time', width: '14%' },
-                                    { title: 'From a link in', width: '22%' },
+                                    { title: t('Last time'), width: '14%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('From a link in'),
+                                        width: '22%',
+                                    },
+                                    {
+                                        title: t('Actions'),
                                         width: '18%',
                                         hidden: true,
                                     },
@@ -90,25 +97,33 @@ export default function Missing({
                         ) : addresses.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No address matches “${addresses.search}”`}
+                                title={t('No address matches “:search”', {
+                                    search: addresses.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={Signpost}
-                                title="No missing addresses"
+                                title={t('No missing addresses')}
                             >
-                                They appear here when a visitor asks for a page
-                                that is not there.
+                                {t(
+                                    'They appear here when a visitor asks for a page that is not there.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={addresses} label="Missing addresses" />
+                    <Pagination
+                        list={addresses}
+                        label={t('Missing addresses')}
+                    />
                 </div>
             </Page>
         </>
@@ -127,17 +142,21 @@ function MissingRow({
                 meta={
                     draft && (
                         <span className="wrap-anywhere">
-                            {draft === path ? 'The page' : `The page ${draft}`}{' '}
-                            is a draft: publish it, and this address works
+                            {draft === path
+                                ? t(
+                                      'The page is a draft: publish it, and this address works',
+                                  )
+                                : t(
+                                      'The page :path is a draft: publish it, and this address works',
+                                      { path: draft },
+                                  )}
                         </span>
                     )
                 }
             />
             <DataCell numeric>
                 {hits}
-                <span className="lg:hidden">
-                    {hits === 1 ? ' time' : ' times'}
-                </span>
+                <span className="lg:hidden"> {tn('time|times', hits)}</span>
             </DataCell>
             <DataCell quiet className="whitespace-nowrap">
                 <RelativeTime date={lastSeenAt} />
@@ -145,7 +164,9 @@ function MissingRow({
             <DataCell quiet className="wrap-anywhere max-lg:empty:hidden">
                 {referrer && (
                     <>
-                        <span className="lg:hidden">from a link in </span>
+                        <span className="lg:hidden">
+                            {t('from a link in')}{' '}
+                        </span>
                         {referrer}
                     </>
                 )}
@@ -155,9 +176,11 @@ function MissingRow({
                     <Button size="sm" variant="outline" asChild>
                         <Link
                             href={redirectUrl}
-                            aria-label={`Create redirect from ${path}`}
+                            aria-label={t('Create redirect from :path', {
+                                path,
+                            })}
                         >
-                            Create redirect
+                            {t('Create redirect')}
                         </Link>
                     </Button>
                 )}
@@ -166,6 +189,6 @@ function MissingRow({
     );
 }
 
-Missing.layout = {
-    breadcrumbs: [{ title: 'Missing addresses', href: address }],
-};
+Missing.layout = () => ({
+    breadcrumbs: [{ title: t('Missing addresses'), href: address }],
+});

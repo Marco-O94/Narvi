@@ -22,14 +22,17 @@ vi.mock('@inertiajs/react', () => ({
 
 beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     document.body.innerHTML = '<div id="app"></div>';
     keepDataFresh();
 });
 
 const finish = (method: string) =>
     listeners.finish({ detail: { visit: { method } } });
-const navigate = (component: string, type: string) =>
-    listeners.navigate({ detail: { page: { component }, type } });
+const navigate = (component: string, type: string, panelLanguage?: string) =>
+    listeners.navigate({
+        detail: { page: { component, props: { panelLanguage } }, type },
+    });
 
 test('after a save no screen opens as it was fetched before', () => {
     finish('get');
@@ -64,4 +67,38 @@ test('a screen that was just fetched, or that edits nothing, is left alone', () 
     navigate('admin/site', 'initial');
     navigate('admin/pages/index', 'history');
     expect(visit).not.toHaveBeenCalled();
+});
+
+test('a screen from before a change of language is loaded again, however it comes back', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { href: 'http://localhost/', reload });
+    const showAgain = (persisted: boolean) =>
+        window.dispatchEvent(
+            Object.assign(new Event('pageshow'), { persisted }),
+        );
+
+    navigate('dashboard', 'initial', 'en');
+    navigate('admin/pages/index', 'history', 'en');
+    showAgain(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    // Another document of the same tab, after the choice was saved.
+    sessionStorage.setItem('panel-language', 'it');
+    showAgain(false);
+    expect(reload).not.toHaveBeenCalled();
+    showAgain(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    navigate('admin/site', 'history', 'en');
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(visit).not.toHaveBeenCalled();
+
+    // The answer of the server is always right, and the public site has a language of its own.
+    navigate('dashboard', 'initial', 'it');
+    navigate('admin/pages/index', 'history', 'it');
+    navigate('site/page', 'history');
+    showAgain(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    vi.unstubAllGlobals();
 });

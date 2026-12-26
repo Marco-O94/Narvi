@@ -20,6 +20,7 @@ class ContactServiceProvider extends ServiceProvider
     public function boot(Modules $modules): void
     {
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         // A form can show the error of a field, and not a page with the status 429.
         RateLimiter::for('contact', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip())->response(
@@ -41,11 +42,11 @@ class ContactServiceProvider extends ServiceProvider
         $modules->navigation('contact', 'Messages', 'contact.messages.index');
         $modules->summary('contact', 'Messages', 'contact.messages.index', fn (): array => [
             'total' => Message::query()->where('is_spam', false)->whereNull('read_at')->count(),
-            'detail' => 'unread',
+            'detail' => __('unread'),
         ]);
         $modules->dashboardList('contact', 'messages', 'Latest messages', 'The last five messages of visitors, but for suspected spam, and which of them nobody has read.', 'contact.messages.index', fn (): Collection => Message::query()->where('is_spam', false)->latest('id')->limit(5)->get()->map(fn (Message $message): array => [
             'title' => $message->name,
-            'detail' => ($message->read_at === null ? 'Unread: ' : '').Str::limit(Str::squish($message->message), 100),
+            'detail' => $message->read_at === null ? __('Unread: :message', ['message' => Str::limit(Str::squish($message->message), 100)]) : Str::limit(Str::squish($message->message), 100),
             'at' => $message->created_at,
         ]));
     }

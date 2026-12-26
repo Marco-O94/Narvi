@@ -1,5 +1,6 @@
 import type { Appearance } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
+import { msg, t } from '@/lib/t';
 
 // The colours of app.css, written out: each theme is drawn whatever the current one is.
 const light = { ground: '#faf8f5', side: '#e4dccf', line: '#a49d91' };
@@ -10,9 +11,9 @@ const choices: {
     label: string;
     halves: (typeof light)[];
 }[] = [
-    { value: 'light', label: 'Light', halves: [light] },
-    { value: 'dark', label: 'Dark', halves: [dark] },
-    { value: 'system', label: 'System', halves: [light, dark] },
+    { value: 'light', label: msg('Light'), halves: [light] },
+    { value: 'dark', label: msg('Dark'), halves: [dark] },
+    { value: 'system', label: msg('System'), halves: [light, dark] },
 ];
 
 export default function AppearanceTabs() {
@@ -20,7 +21,7 @@ export default function AppearanceTabs() {
 
     return (
         <fieldset className="grid gap-4 sm:grid-cols-3">
-            <legend className="sr-only">Theme</legend>
+            <legend className="sr-only">{t('Theme')}</legend>
             {choices.map(({ value, label, halves }) => (
                 <label
                     key={value}
@@ -36,7 +37,7 @@ export default function AppearanceTabs() {
                             onChange={() => updateAppearance(value)}
                             className="size-4 accent-foreground outline-none"
                         />
-                        {label}
+                        {t(label)}
                     </span>
                 </label>
             ))}

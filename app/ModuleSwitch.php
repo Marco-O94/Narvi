@@ -49,7 +49,7 @@ final readonly class ModuleSwitch
             // "php artisan optimize" wrote the routes and the configuration of the modules that were on then.
             foreach (array_filter([app()->getCachedRoutesPath(), app()->getCachedConfigPath()], file_exists(...)) as $file) {
                 if (! File::delete($file)) {
-                    throw ValidationException::withMessages(['module' => "The cache in $file cannot be deleted, so nothing was changed. Do it in the terminal, as the user that owns that file: php artisan narvi:modules:turn $module ".($on ? 'on' : 'off')]);
+                    throw ValidationException::withMessages(['module' => __('The cache in :file cannot be deleted, so nothing was changed. Do it in the terminal, as the user that owns that file: :command', ['file' => $file, 'command' => "php artisan narvi:modules:turn $module ".($on ? 'on' : 'off')])]);
                 }
             }
         });

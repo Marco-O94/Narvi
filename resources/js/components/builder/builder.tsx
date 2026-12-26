@@ -18,12 +18,7 @@ import { AnchorsContext } from '@/components/blocks/link-input';
 import { usePreviewWidth } from '@/components/blocks/preview';
 import type { Order } from '@/components/blocks/field';
 import type { Props } from '@/components/blocks/schema';
-import {
-    humanise,
-    schemaAt,
-    valueAt,
-    withValue,
-} from '@/components/blocks/schema';
+import { schemaAt, valueAt, withValue } from '@/components/blocks/schema';
 import {
     accepts,
     errorsByBlock,
@@ -65,6 +60,7 @@ import { createElements } from '@/components/builder/elements';
 import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
 import { IconButton } from '@/components/icon-button';
+import { inPanelWords } from '@/components/builder/in-words';
 import { keepPlace } from '@/components/builder/keep-place';
 import { anywhere, commandOf } from '@/components/builder/keys';
 import type { Command } from '@/components/builder/keys';
@@ -109,6 +105,7 @@ import { SaveErrors } from '@/components/save-errors';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { inWords } from '@/lib/error-words';
+import { t, tx } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { edit as editPart } from '@/routes/admin/site/part';
 
@@ -173,11 +170,12 @@ export function Builder({
     part: sitePart,
     moduleParts = [],
     history,
-    catalogue,
+    catalogue: installed,
     frame,
     site,
     canEditSite,
 }: BuilderProps) {
+    const catalogue = useMemo(() => inPanelWords(installed), [installed]);
     const root = sitePart?.name ?? 'page';
     const stored: PageDocument = {
         title: page?.title ?? '',
@@ -459,7 +457,11 @@ export function Builder({
         glide(scene(), () => flushSync(() => jump(by)));
 
         if (label) {
-            say(`${by < 0 ? 'Undone' : 'Redone'}: ${label}`);
+            say(
+                t(by < 0 ? 'Undone: :change' : 'Redone: :change', {
+                    change: label,
+                }),
+            );
         }
     };
 
@@ -510,7 +512,7 @@ export function Builder({
     }, [doc]);
 
     const sayLost = () =>
-        undoable('Tab removed, with what it showed', () =>
+        undoable(t('Tab removed, with what it showed'), () =>
             keys.current.step(-1),
         );
     const onLost = useRef(sayLost);
@@ -524,7 +526,7 @@ export function Builder({
         const edit = (blocks: BlockInstance[]) =>
             arrange(blocks, block.id, list, props, catalogue);
         const after = locate(edit(blocks), block.id)!.block;
-        change(`Change ${titleOf(block)}`, (doc) => ({
+        change(t('Change :title', { title: titleOf(block) }), (doc) => ({
             ...doc,
             blocks: edit(doc.blocks),
         }));
@@ -606,7 +608,7 @@ export function Builder({
                     }
 
                     change(
-                        `Add ${type!.title}`,
+                        t('Add :title', { title: type!.title }),
                         (doc) => ({
                             ...doc,
                             blocks: place(
@@ -630,12 +632,16 @@ export function Builder({
                 const { blocks } = latest.current;
                 const moved = moveTo(blocks, id, spot, catalogue, root);
                 change(
-                    `Move ${type?.title ?? source.type}`,
+                    t('Move :title', { title: type?.title ?? source.type }),
                     (doc) => ({ ...doc, blocks: moved }),
                     { select: id },
                 );
                 setTab('edit');
-                say(`Moved: ${positionOf(moved, id, catalogue, root)}`);
+                say(
+                    t('Moved: :place', {
+                        place: positionOf(moved, id, catalogue, root),
+                    }),
+                );
 
                 if (losesSection(blocks, moved)) {
                     // Once the page has changed, as for a tab that is lost.
@@ -715,7 +721,7 @@ export function Builder({
             actions.moved(moved, label);
             unfoldTo(selected!, moved);
         } else {
-            say('It cannot go there');
+            say(t('It cannot go there'));
         }
     };
 
@@ -757,10 +763,10 @@ export function Builder({
                         isNavigatorOpen && folded.has(block.id)
                             ? fold(block.id)
                             : block.children[0] && go(block.children[0].id),
-                    up: () => moveBy('up', 'Move up'),
-                    down: () => moveBy('down', 'Move down'),
-                    into: () => moveBy('into', 'Move into the block above'),
-                    out: () => moveBy('out', 'Move out of its parent'),
+                    up: () => moveBy('up', t('Move up')),
+                    down: () => moveBy('down', t('Move down')),
+                    into: () => moveBy('into', t('Move into the block above')),
+                    out: () => moveBy('out', t('Move out of its parent')),
                     write: enter,
                     duplicate: actions.duplicate,
                     copy: actions.copy,
@@ -936,14 +942,14 @@ export function Builder({
         paste: actions.paste,
         copyStyle: actions.copyStyle,
         pasteStyle: actions.pasteStyle,
-        up: actions.moves?.up && (() => moveBy('up', 'Move up')),
-        down: actions.moves?.down && (() => moveBy('down', 'Move down')),
+        up: actions.moves?.up && (() => moveBy('up', t('Move up'))),
+        down: actions.moves?.down && (() => moveBy('down', t('Move down'))),
         into:
             actions.moves?.into &&
-            (() => moveBy('into', 'Move into the block above')),
+            (() => moveBy('into', t('Move into the block above'))),
         out:
             actions.moves?.out &&
-            (() => moveBy('out', 'Move out of its parent')),
+            (() => moveBy('out', t('Move out of its parent'))),
         moveTo: () => setOpen({ what: 'moveTo' }),
         separate: actions.separate,
         shortcuts: () => setOpen({ what: 'shortcuts' }),
@@ -1030,7 +1036,7 @@ export function Builder({
         insert(
             startBlock(type, catalogue),
             spotOf(type.type),
-            `Add ${type.title}`,
+            t('Add :title', { title: type.title }),
         );
 
     // The anchors of a header or a footer have the address of whichever page is open.
@@ -1133,7 +1139,7 @@ export function Builder({
                             <div className="relative flex min-h-0 flex-1">
                                 <section
                                     ref={panel}
-                                    aria-label="Panel"
+                                    aria-label={t('Panel')}
                                     data-side="left"
                                     hidden={!isPanelOpen || isPreview}
                                     className={cn(
@@ -1146,7 +1152,7 @@ export function Builder({
                                 >
                                     <div className="flex items-center gap-1 border-b px-4 py-3">
                                         <div className="flex-1">
-                                            <Segments label="Panel">
+                                            <Segments label={t('Panel')}>
                                                 <SegmentButton
                                                     active={tab === 'add'}
                                                     onClick={() =>
@@ -1154,7 +1160,7 @@ export function Builder({
                                                     }
                                                 >
                                                     <Plus aria-hidden="true" />{' '}
-                                                    Add
+                                                    {t('Add')}
                                                 </SegmentButton>
                                                 <SegmentButton
                                                     active={tab === 'edit'}
@@ -1163,7 +1169,7 @@ export function Builder({
                                                     }
                                                 >
                                                     <Settings2 aria-hidden="true" />{' '}
-                                                    Edit
+                                                    {t('Edit')}
                                                 </SegmentButton>
                                                 {!sitePart && (
                                                     <SegmentButton
@@ -1173,7 +1179,7 @@ export function Builder({
                                                         }
                                                     >
                                                         <FileText aria-hidden="true" />{' '}
-                                                        Page
+                                                        {t('Page')}
                                                     </SegmentButton>
                                                 )}
                                             </Segments>
@@ -1181,7 +1187,7 @@ export function Builder({
                                         <IconButton
                                             size="sm"
                                             className="px-2 lg:hidden"
-                                            label="Close the panel"
+                                            label={t('Close the panel')}
                                             onClick={() =>
                                                 showSides(
                                                     false,
@@ -1196,30 +1202,43 @@ export function Builder({
                                         {tab === 'add' && (
                                             <AddTab
                                                 catalogue={catalogue}
-                                                place={
-                                                    chosen ? (
-                                                        `where you chose ${onRoot(root)}`
-                                                    ) : block ? (
-                                                        <>
-                                                            {hasColumns(block)
-                                                                ? 'in a column of '
-                                                                : isContainer
-                                                                  ? 'at the end of '
-                                                                  : 'after '}
-                                                            <b>
-                                                                {isContainer
-                                                                    ? titleOf(
-                                                                          block,
-                                                                      )
-                                                                    : nameOf(
-                                                                          block,
-                                                                          catalogue,
-                                                                      )}
-                                                            </b>
-                                                        </>
-                                                    ) : (
-                                                        'at the end'
-                                                    )
+                                                hint={
+                                                    chosen
+                                                        ? t(
+                                                              'Drag, or click to add where you chose :where.',
+                                                              {
+                                                                  where: onRoot(
+                                                                      root,
+                                                                  ),
+                                                              },
+                                                          )
+                                                        : block
+                                                          ? tx(
+                                                                hasColumns(
+                                                                    block,
+                                                                )
+                                                                    ? 'Drag, or click to add in a column of :block.'
+                                                                    : isContainer
+                                                                      ? 'Drag, or click to add at the end of :block.'
+                                                                      : 'Drag, or click to add after :block.',
+                                                                {
+                                                                    block: (
+                                                                        <b>
+                                                                            {isContainer
+                                                                                ? titleOf(
+                                                                                      block,
+                                                                                  )
+                                                                                : nameOf(
+                                                                                      block,
+                                                                                      catalogue,
+                                                                                  )}
+                                                                        </b>
+                                                                    ),
+                                                                },
+                                                            )
+                                                          : t(
+                                                                'Drag, or click to add at the end.',
+                                                            )
                                                 }
                                                 onAdd={add}
                                                 onGrab={(event, type) =>
@@ -1276,7 +1295,11 @@ export function Builder({
                                                                 props,
                                                             );
                                                         change(
-                                                            `Change ${titleOf(block)}`,
+                                                            t('Change :title', {
+                                                                title: titleOf(
+                                                                    block,
+                                                                ),
+                                                            }),
                                                             (doc) => ({
                                                                 ...doc,
                                                                 blocks: setProps(
@@ -1295,10 +1318,13 @@ export function Builder({
                                                 />
                                             ) : (
                                                 <p className="p-4 text-sm/6 text-pretty text-muted-foreground">
-                                                    {humanise(onRoot(root))},
-                                                    click a block to change it,
-                                                    click again to write in it,
-                                                    and drag it to move it.
+                                                    {t(
+                                                        root === 'page'
+                                                            ? 'On the page, click a block to change it, click again to write in it, and drag it to move it.'
+                                                            : root === 'header'
+                                                              ? 'In the header, click a block to change it, click again to write in it, and drag it to move it.'
+                                                              : 'In the footer, click a block to change it, click again to write in it, and drag it to move it.',
+                                                    )}
                                                 </p>
                                             ))}
                                         {/* Not taken away with the tab: what is not saved in the parts of the modules would be lost. */}
@@ -1320,7 +1346,9 @@ export function Builder({
                                                     }
                                                     onChange={(values) =>
                                                         setDoc(
-                                                            'Change the page',
+                                                            t(
+                                                                'Change the page',
+                                                            ),
                                                             values,
                                                         )
                                                     }
@@ -1345,12 +1373,12 @@ export function Builder({
                                         <SaveErrors errors={notSaved} />
                                         {notPublished.revision ? (
                                             <SaveErrors
-                                                title="Not published"
+                                                title={t('Not published')}
                                                 errors={notPublished}
                                             />
                                         ) : (
                                             <Refusal
-                                                title="Not published"
+                                                title={t('Not published')}
                                                 errors={notPublished}
                                             />
                                         )}
@@ -1432,7 +1460,7 @@ export function Builder({
                                             glide(scene(), () =>
                                                 flushSync(() =>
                                                     change(
-                                                        'Change the columns',
+                                                        t('Change the columns'),
                                                         (doc) => ({
                                                             ...doc,
                                                             blocks: setProps(
@@ -1481,14 +1509,25 @@ export function Builder({
                                         onLocked={(part) => {
                                             select(null);
                                             toast(
-                                                `The ${part} is shared by every page`,
+                                                t(
+                                                    part === 'header'
+                                                        ? 'The header is shared by every page'
+                                                        : 'The footer is shared by every page',
+                                                ),
                                                 {
                                                     description: canEditSite
                                                         ? undefined
-                                                        : 'An administrator can change it.',
+                                                        : t(
+                                                              'An administrator can change it.',
+                                                          ),
                                                     action: canEditSite
                                                         ? {
-                                                              label: `Edit the ${part}`,
+                                                              label: t(
+                                                                  part ===
+                                                                      'header'
+                                                                      ? 'Edit the header'
+                                                                      : 'Edit the footer',
+                                                              ),
                                                               onClick: () =>
                                                                   router.visit(
                                                                       editPart(
@@ -1508,7 +1547,10 @@ export function Builder({
                                         }}
                                         onLink={(address) =>
                                             toast.info(
-                                                `For visitors this leads to ${address}`,
+                                                t(
+                                                    'For visitors this leads to :address',
+                                                    { address },
+                                                ),
                                             )
                                         }
                                         end={
@@ -1529,7 +1571,9 @@ export function Builder({
                                                                     undefined,
                                                                 index: blocks.length,
                                                             },
-                                                            `Add ${title}`,
+                                                            t('Add :title', {
+                                                                title,
+                                                            }),
                                                         )
                                                     }
                                                 />
@@ -1629,7 +1673,7 @@ export function Builder({
                                             parentId: undefined,
                                             index: open.index,
                                         },
-                                        `Add ${title}`,
+                                        t('Add :title', { title }),
                                     )
                                 }
                                 onAll={() => {
@@ -1685,7 +1729,7 @@ export function Builder({
                                         /[^/]+$/,
                                         'alt',
                                     );
-                                    change('Choose an image', (doc) => ({
+                                    change(t('Choose an image'), (doc) => ({
                                         ...doc,
                                         blocks: setProps(
                                             doc.blocks,

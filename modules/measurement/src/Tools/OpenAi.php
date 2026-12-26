@@ -28,17 +28,17 @@ class OpenAi extends Tool implements TakesServerEvents
 
     public function description(): string
     {
-        return 'Which of your ads in ChatGPT lead to a message, a call or an order.';
+        return __('Which of your ads in ChatGPT lead to a message, a call or an order.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The path of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to OpenAI. Keep "Automatic advanced matching" off in Ads Manager, or it also reads what visitors type. With a key for the events from the server, the server also says each form and order, with the same data.';
+        return __('The path of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to OpenAI. Keep "Automatic advanced matching" off in Ads Manager, or it also reads what visitors type. With a key for the events from the server, the server also says each form and order, with the same data.');
     }
 
     protected function properties(): array
     {
-        return ['pixelId' => ['type' => 'string', 'title' => 'Pixel ID', 'pattern' => '^[A-Za-z0-9_-]{6,100}$', 'description' => 'The code of the pixel, from the conversions of Ads Manager.']];
+        return ['pixelId' => ['type' => 'string', 'title' => __('Pixel ID'), 'pattern' => '^[A-Za-z0-9_-]{6,100}$', 'description' => __('The code of the pixel, from the conversions of Ads Manager.')]];
     }
 
     protected function script(stdClass $settings): string
@@ -58,7 +58,7 @@ class OpenAi extends Tool implements TakesServerEvents
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key for the events from the server', 'required' => false, 'hint' => 'The API key for conversions, from Ads Manager. Without it only the browser says what happened, and some browsers block that. Also with it nothing is sent for who did not agree.']];
+        return ['key' => ['label' => __('Key for the events from the server'), 'required' => false, 'hint' => __('The API key for conversions, from Ads Manager. Without it only the browser says what happened, and some browsers block that. Also with it nothing is sent for who did not agree.')]];
     }
 
     /**

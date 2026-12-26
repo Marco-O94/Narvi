@@ -72,13 +72,15 @@ return [
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |
-    | The application locale determines the default locale that will be used
-    | by Laravel's translation / localization methods. This option can be
-    | set to any locale for which you plan to have translation strings.
+    | What Narvi writes is in English, unless a text has a language of its own
+    | or App\PanelLanguage says that of a person. APP_LOCALE is the language
+    | of the content of a site that has not chosen one in the panel.
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => 'en',
+
+    'site_locale' => env('APP_LOCALE', 'en'),
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 

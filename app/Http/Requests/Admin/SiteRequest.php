@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Site;
+use App\StoredText;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Narvi\Core\Pages\PageValidator;
@@ -37,7 +38,7 @@ class SiteRequest extends PageBlocksRequest
             ];
 
             foreach (Site::violations($values, $pages) as $violation) {
-                $validator->errors()->add($violation->file.$violation->path, $violation->message);
+                $validator->errors()->add($violation->file.$violation->path, StoredText::ofViolation($violation->message));
             }
         }];
     }

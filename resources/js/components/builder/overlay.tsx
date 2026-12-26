@@ -11,6 +11,7 @@ import type { Line } from '@/components/builder/drag/aim';
 import type { Box } from '@/components/builder/elements';
 import { fadeOut, isGliding } from '@/components/builder/glide';
 import { play, time } from '@/components/builder/motion';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** A part that is given its place by put(): it glides there when it was in sight, and only fades when it comes or goes. */
@@ -257,17 +258,19 @@ export const Gaps = ({
     onAdd: (index: number, button: HTMLElement) => void;
 }) =>
     [
-        ...names.map((name) => `before ${name}`),
-        ...(hasLast ? [`after ${names.at(-1)}`] : []),
-    ].map((where, index) => (
+        ...names.map((name) => t('Add a section before :name', { name })),
+        ...(hasLast
+            ? [t('Add a section after :name', { name: names.at(-1)! })]
+            : []),
+    ].map((label, index) => (
         <button
             // Each is a position.
             // eslint-disable-next-line react/no-array-index-key
             key={index}
             type="button"
             data-gap={index}
-            aria-label={`Add a section ${where}`}
-            title="Add a section here"
+            aria-label={label}
+            title={t('Add a section here')}
             aria-haspopup="menu"
             // With the keyboard it is in the menu of a block.
             tabIndex={-1}
@@ -481,7 +484,7 @@ export function BlockBar({
         <div
             data-part="bar"
             role="toolbar"
-            aria-label={`${title}, selected`}
+            aria-label={t(':title, selected', { title })}
             className={cn(
                 placed,
                 'flex h-8 items-center rounded-md bg-popover px-0.5 text-popover-foreground shadow-floating outline outline-border data-shown:pointer-events-auto pointer-coarse:h-11',
@@ -490,7 +493,7 @@ export function BlockBar({
             {/* Not a button: the keyboard moves a block with the arrows beside it. */}
             <div
                 onPointerDown={onGrab}
-                title="Drag to move"
+                title={t('Drag to move')}
                 className="mr-0.5 flex h-7 max-w-48 cursor-grab touch-none items-center gap-1 rounded-sm bg-primary pr-2 pl-1 text-xs/5 font-medium text-primary-foreground transition-colors duration-140 ease-[ease] select-none hover:bg-primary-hover pointer-coarse:h-10"
             >
                 <GripVertical aria-hidden="true" className="size-4 shrink-0" />
@@ -499,13 +502,13 @@ export function BlockBar({
             {[
                 // The panel is over the page there, and stays closed until it is asked for.
                 {
-                    label: 'Edit',
+                    label: t('Edit'),
                     icon: Pencil,
                     act: onEdit,
                     className: 'lg:hidden',
                 },
-                { label: 'Move up', icon: ArrowUp, act: onUp },
-                { label: 'Move down', icon: ArrowDown, act: onDown },
+                { label: t('Move up'), icon: ArrowUp, act: onUp },
+                { label: t('Move down'), icon: ArrowDown, act: onDown },
             ].map(({ label, icon: Icon, act, className }) => (
                 <button
                     key={label}
@@ -521,8 +524,8 @@ export function BlockBar({
             ))}
             <button
                 type="button"
-                aria-label="More"
-                title="More"
+                aria-label={t('More')}
+                title={t('More')}
                 aria-haspopup="menu"
                 onClick={(event) => onMore(event.currentTarget)}
                 className={barButton}

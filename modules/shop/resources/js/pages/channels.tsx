@@ -41,6 +41,7 @@ import {
 import type { Chosen, Problem } from '@/pages/modules/shop/channel-parts';
 import { Picture } from '@/pages/modules/shop/product-parts';
 import type { Paginated } from '@/types';
+import { msg, t, tn } from '@/lib/t';
 
 export type ChannelsProps = {
     channels: {
@@ -101,8 +102,7 @@ export type ChannelsProps = {
     mayChange: boolean;
 };
 
-const counted = (count: number, one: string) =>
-    count === 1 ? `1 ${one}` : `${count} ${one}s`;
+const variants = (count: number) => tn(':count variant|:count variants', count);
 
 export default function Channels({
     channels,
@@ -115,11 +115,13 @@ export default function Channels({
 }: ChannelsProps) {
     return (
         <>
-            <Head title={`Sales channels: ${channel.title}`} />
+            <Head
+                title={t('Sales channels: :title', { title: channel.title })}
+            />
 
             <Page>
-                <PageHeader title="Sales channels" />
-                <nav aria-label="Channels">
+                <PageHeader title={t('Sales channels')} />
+                <nav aria-label={t('Channels')}>
                     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         {channels.map(({ name, title, connected, waiting }) => (
                             <li key={name}>
@@ -137,12 +139,14 @@ export default function Channels({
                                     <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-normal empty:hidden">
                                         {!connected && (
                                             <StatusBadge state="off" quiet>
-                                                Not connected
+                                                {t('Not connected')}
                                             </StatusBadge>
                                         )}
                                         {waiting > 0 && (
                                             <StatusBadge state="waits">
-                                                {waiting} to decide
+                                                {t(':waiting to decide', {
+                                                    waiting,
+                                                })}
                                             </StatusBadge>
                                         )}
                                     </span>
@@ -176,13 +180,17 @@ export default function Channels({
                     {!channel.connected && (
                         <SectionCard
                             icon={Plug}
-                            title={`${channel.title} is not connected`}
-                            description="There is no file until an administrator connects it."
+                            title={t(':title is not connected', {
+                                title: channel.title,
+                            })}
+                            description={t(
+                                'There is no file until an administrator connects it.',
+                            )}
                             action={
                                 mayChange && (
                                     <Button variant="outline" asChild>
                                         <Link href="/admin/integrations">
-                                            Open Integrations
+                                            {t('Open Integrations')}
                                         </Link>
                                     </Button>
                                 )
@@ -214,30 +222,55 @@ function Report({
     return (
         <SectionCard
             icon={ListChecks}
-            title={connected ? 'Products in the file' : 'Check of the products'}
+            title={t(
+                connected ? 'Products in the file' : 'Check of the products',
+            )}
             flush
         >
             {report.in === 0 ? (
                 <EmptyState
                     icon={PackageOpen}
-                    title="No public product goes here yet"
+                    title={t('No public product goes here yet')}
                 >
-                    Put a category in, or one product alone from its own page.
+                    {t(
+                        'Put a category in, or one product alone from its own page.',
+                    )}
                 </EmptyState>
             ) : (
                 <p className="px-5 pt-4 pb-2 text-sm/6 md:px-6">
                     {[
+                        // How many, what the first one says, and what the others say.
                         [
                             report.sent,
-                            connected ? 'in the file' : 'ready for the file',
+                            msg(
+                                connected
+                                    ? ':count product in the file|:count products in the file'
+                                    : ':count product ready for the file|:count products ready for the file',
+                            ),
+                            msg(
+                                connected
+                                    ? ':count in the file|:count in the file'
+                                    : ':count ready for the file|:count ready for the file',
+                            ),
                         ] as const,
-                        [report.left_out, 'left out'] as const,
-                        [report.with_warnings, 'to improve'] as const,
+                        [
+                            report.left_out,
+                            msg(
+                                ':count product left out|:count products left out',
+                            ),
+                            msg(':count left out|:count left out'),
+                        ] as const,
+                        [
+                            report.with_warnings,
+                            msg(
+                                ':count product to improve|:count products to improve',
+                            ),
+                            msg(':count to improve|:count to improve'),
+                        ] as const,
                     ]
                         .filter(([count]) => count > 0)
-                        .map(
-                            ([count, what], index) =>
-                                `${index === 0 ? counted(count, 'product') : count} ${what}`,
+                        .map(([count, ...texts], index) =>
+                            tn(texts[index === 0 ? 0 : 1], count),
                         )
                         .join(', ')}
                 </p>
@@ -286,8 +319,10 @@ function Report({
             )}
             {wrong > listed && (
                 <p className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
-                    These are {listed} of {wrong}. The others show when these
-                    are right.
+                    {t(
+                        'These are :listed of :wrong. The others show when these are right.',
+                        { listed, wrong },
+                    )}
                 </p>
             )}
         </SectionCard>
@@ -308,8 +343,8 @@ function Choices({
             className="min-w-160"
             columns={[
                 { title: first, width: '30%' },
-                { title: 'In or out', width: isCategories ? '22%' : '35%' },
-                { title: 'Why' },
+                { title: t('In or out'), width: isCategories ? '22%' : '35%' },
+                { title: t('Why') },
             ]}
         >
             {rows}
@@ -319,10 +354,10 @@ function Choices({
     return (
         <div className="space-y-4">
             <ListCard
-                label="What goes in"
+                label={t('What goes in')}
                 views={
                     <SectionNav
-                        label="What goes in"
+                        label={t('What goes in')}
                         value={isCategories ? 'categories' : 'products'}
                         onSelect={(view) =>
                             router.get(
@@ -334,7 +369,7 @@ function Choices({
                         items={[
                             {
                                 id: 'categories',
-                                title: 'Categories',
+                                title: t('Categories'),
                                 count:
                                     categories.search === ''
                                         ? categories.total
@@ -342,7 +377,7 @@ function Choices({
                             },
                             {
                                 id: 'products',
-                                title: 'Products with their own choice',
+                                title: t('Products with their own choice'),
                                 count: products.total,
                             },
                         ]}
@@ -350,7 +385,10 @@ function Choices({
                 }
                 search={
                     isCategories && (
-                        <ListSearch list={categories} label="Search by name" />
+                        <ListSearch
+                            list={categories}
+                            label={t('Search by name')}
+                        />
                     )
                 }
             >
@@ -358,14 +396,14 @@ function Choices({
                     categories.data.length > 0 ? (
                         <>
                             {table(
-                                'Category',
+                                t('Category'),
                                 categories.data.map((category) => (
                                     <DataTableRow key={category.slug}>
                                         <NameCell
                                             title={category.name}
-                                            meta={counted(
+                                            meta={tn(
+                                                ':count public product|:count public products',
                                                 category.products,
-                                                'public product',
                                             )}
                                         />
                                         <DataCell>
@@ -380,42 +418,45 @@ function Choices({
                                         <DataCell>
                                             <Why
                                                 chosen={category}
-                                                unchosen="Not chosen"
+                                                unchosen={t('Not chosen')}
                                             />
                                         </DataCell>
                                     </DataTableRow>
                                 )),
                             )}
                             <p className="border-t px-4 py-3 text-xs/4 text-muted-foreground">
-                                A category is out until an administrator puts it
-                                in. Its products follow it, also those that you
-                                add later.
+                                {t(
+                                    'A category is out until an administrator puts it in. Its products follow it, also those that you add later.',
+                                )}
                             </p>
                         </>
                     ) : categories.search ? (
                         <EmptyState
                             icon={SearchX}
-                            title={`No category matches “${categories.search}”`}
+                            title={t('No category matches “:search”', {
+                                search: categories.search,
+                            })}
                         />
                     ) : (
                         <EmptyState
                             icon={Tags}
-                            title="No categories yet"
+                            title={t('No categories yet')}
                             action={
                                 <Button variant="outline" asChild>
                                     <Link href="/admin/shop/categories">
-                                        Open Categories
+                                        {t('Open Categories')}
                                     </Link>
                                 </Button>
                             }
                         >
-                            One product can also be put in alone, from its own
-                            page.
+                            {t(
+                                'One product can also be put in alone, from its own page.',
+                            )}
                         </EmptyState>
                     )
                 ) : products.data.length > 0 ? (
                     table(
-                        'Product',
+                        t('Product'),
                         products.data.map((product) => (
                             <DataTableRow key={product.id}>
                                 <NameCell
@@ -440,7 +481,7 @@ function Choices({
                                 <DataCell>
                                     <Why
                                         chosen={product}
-                                        unchosen="It follows its category"
+                                        unchosen={t('It follows its category')}
                                     />
                                 </DataCell>
                             </DataTableRow>
@@ -449,16 +490,18 @@ function Choices({
                 ) : (
                     <EmptyState
                         icon={Tags}
-                        title="Every product follows its category here"
+                        title={t('Every product follows its category here')}
                     >
-                        Choose for one alone from its own page, under Channels.
+                        {t(
+                            'Choose for one alone from its own page, under Channels.',
+                        )}
                     </EmptyState>
                 )}
             </ListCard>
             {isCategories ? (
-                <Pagination list={categories} label="Categories" />
+                <Pagination list={categories} label={t('Categories')} />
             ) : (
-                <Pagination list={products} label="Products" />
+                <Pagination list={products} label={t('Products')} />
             )}
         </div>
     );
@@ -472,14 +515,17 @@ function Smaller({
     return (
         <Alert>
             <AlertTitle>
-                The new file is much smaller: {held} in place of{' '}
-                {counted(rows ?? 0, 'variant')}
+                {t(
+                    'The new file is much smaller: :held in place of :variants',
+                    { held, variants: variants(rows ?? 0) },
+                )}
             </AlertTitle>
             <AlertDescription>
                 <p>
-                    {title} may delete what is no longer in the file, so it
-                    still gets the old one, with its old prices and stock. Look
-                    at the products below, then decide.
+                    {t(
+                        ':title may delete what is no longer in the file, so it still gets the old one, with its old prices and stock. Look at the products below, then decide.',
+                        { title },
+                    )}
                 </p>
                 {mayChange && (
                     <ConfirmDialog
@@ -489,12 +535,15 @@ function Smaller({
                                 variant="outline"
                                 className="mt-1 text-foreground"
                             >
-                                Use the smaller file
+                                {t('Use the smaller file')}
                             </Button>
                         }
-                        title="Use the smaller file?"
-                        description={`${title} gets ${counted(held, 'variant')}, and may delete the others.`}
-                        confirmLabel="Use the smaller file"
+                        title={t('Use the smaller file?')}
+                        description={t(
+                            ':title gets :variants, and may delete the others.',
+                            { title, variants: variants(held) },
+                        )}
+                        confirmLabel={t('Use the smaller file')}
                         data={{ accepted: held }}
                         form={{
                             action: `${channelsAddress}/${name}/file`,
@@ -524,7 +573,7 @@ function File({
     if (!channel.connected) {
         return (
             known && (
-                <SectionCard icon={Info} title="Good to know">
+                <SectionCard icon={Info} title={t('Good to know')}>
                     {known}
                 </SectionCard>
             )
@@ -532,38 +581,44 @@ function File({
     }
 
     return (
-        <SectionCard icon={FileText} title="The file">
+        <SectionCard icon={FileText} title={t('The file')}>
             <div className="space-y-4 text-sm/5">
                 {channel.held_rows === null &&
                     (error !== null || channel.is_late) && (
                         <Alert variant="destructive">
                             <OctagonAlert aria-hidden="true" />
                             <AlertTitle>
-                                {error === null
-                                    ? 'The file is old'
-                                    : 'The file could not be made'}
+                                {t(
+                                    error === null
+                                        ? 'The file is old'
+                                        : 'The file could not be made',
+                                )}
                             </AlertTitle>
                             <AlertDescription>
                                 {error ??
-                                    `The schedule makes one every hour, and did not for a while. ${title} reads old prices and stock until it does. Ask who runs the server whether the schedule runs.`}
+                                    t(
+                                        'The schedule makes one every hour, and did not for a while. :title reads old prices and stock until it does. Ask who runs the server whether the schedule runs.',
+                                        { title },
+                                    )}
                             </AlertDescription>
                         </Alert>
                     )}
                 {made_at === null ? (
                     <p className="text-muted-foreground">
-                        There is no file yet: no product can go into it, or the
-                        next hour did not come.
+                        {t(
+                            'There is no file yet: no product can go into it, or the next hour did not come.',
+                        )}
                     </p>
                 ) : (
                     <dl className="space-y-3">
                         {(
                             [
-                                ['Variants', rows ?? 0],
-                                ['Made', <RelativeTime date={made_at} />],
+                                [t('Variants'), rows ?? 0],
+                                [t('Made'), <RelativeTime date={made_at} />],
                                 [
-                                    'Last read',
+                                    t('Last read'),
                                     read_at === null ? (
-                                        'Not yet'
+                                        t('Not yet')
                                     ) : (
                                         <RelativeTime date={read_at} />
                                     ),
@@ -585,12 +640,15 @@ function File({
                 {url !== null && (
                     <div className="space-y-2">
                         <CopyField
-                            label={`Address for ${title.split(' ')[0]}`}
+                            label={t('Address for :title', {
+                                title: title.split(' ')[0],
+                            })}
                             value={url}
                         />
                         <p className="text-xs/4 text-muted-foreground">
-                            Give it only to the channel: who has it reads every
-                            price at once.
+                            {t(
+                                'Give it only to the channel: who has it reads every price at once.',
+                            )}
                         </p>
                     </div>
                 )}
@@ -608,7 +666,7 @@ function File({
                                     disabled={processing}
                                 >
                                     <RefreshCw aria-hidden="true" />
-                                    {processing ? 'Making…' : 'Make it now'}
+                                    {t(processing ? 'Making…' : 'Make it now')}
                                 </Button>
                             )}
                         </Form>
@@ -619,12 +677,15 @@ function File({
                                     size="sm"
                                     className="px-2"
                                 >
-                                    Change the address
+                                    {t('Change the address')}
                                 </Button>
                             }
-                            title="Give the file a new address?"
-                            description={`The old address stops working at once, and ${title} reads nothing until you give it the new one. Do it when somebody else has the address.`}
-                            confirmLabel="Change the address"
+                            title={t('Give the file a new address?')}
+                            description={t(
+                                'The old address stops working at once, and :title reads nothing until you give it the new one. Do it when somebody else has the address.',
+                                { title },
+                            )}
+                            confirmLabel={t('Change the address')}
                             form={{
                                 action: `${address}/secret`,
                                 method: 'post',
@@ -634,7 +695,7 @@ function File({
                 )}
                 {known && (
                     <div className="-mx-5 space-y-2 border-t px-5 pt-5 md:-mx-6 md:px-6">
-                        <h3 className="font-semibold">Good to know</h3>
+                        <h3 className="font-semibold">{t('Good to know')}</h3>
                         {known}
                     </div>
                 )}
@@ -643,6 +704,6 @@ function File({
     );
 }
 
-Channels.layout = {
-    breadcrumbs: [{ title: 'Sales channels', href: channelsAddress }],
-};
+Channels.layout = () => ({
+    breadcrumbs: [{ title: t('Sales channels'), href: channelsAddress }],
+});

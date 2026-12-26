@@ -23,6 +23,7 @@ import {
     textLink,
 } from '@/pages/modules/shop/product-parts';
 import type { ProductHead } from '@/pages/modules/shop/product-parts';
+import { t, tx } from '@/lib/t';
 
 type ProductChannel = Chosen & {
     name: string;
@@ -53,7 +54,7 @@ export default function ProductChannels({
 
     return (
         <>
-            <Head title={`Channels of ${product.title}`} />
+            <Head title={t('Channels of :title', { title: product.title })} />
 
             <Page>
                 <ProductHeader head={product} part="channels" />
@@ -76,32 +77,37 @@ export default function ProductChannels({
 
                 <SectionCard
                     icon={Share2}
-                    title="Where it goes"
+                    title={t('Where it goes')}
                     description={
-                        product.category === null ? (
-                            'It has no category, so it is out unless you choose here.'
-                        ) : isInNone ? (
-                            <>
-                                {product.category} is in no channel yet. Choose
-                                under{' '}
-                                <Link
-                                    href={channelsAddress}
-                                    className={textLink}
-                                >
-                                    Sales channels
-                                </Link>
-                                .
-                            </>
-                        ) : undefined
+                        product.category === null
+                            ? t(
+                                  'It has no category, so it is out unless you choose here.',
+                              )
+                            : isInNone
+                              ? tx(
+                                    ':category is in no channel yet. Choose under <channels>Sales channels</channels>.',
+                                    {
+                                        category: product.category,
+                                        channels: (words) => (
+                                            <Link
+                                                href={channelsAddress}
+                                                className={textLink}
+                                            >
+                                                {words}
+                                            </Link>
+                                        ),
+                                    },
+                                )
+                              : undefined
                     }
                     flush
                 >
                     <DataTable
                         columns={[
-                            { title: 'Channel', width: '24%' },
-                            { title: 'In or out', width: '32%' },
-                            { title: 'State', width: '17%' },
-                            { title: 'Why', width: '27%' },
+                            { title: t('Channel'), width: '24%' },
+                            { title: t('In or out'), width: '32%' },
+                            { title: t('State'), width: '17%' },
+                            { title: t('Why'), width: '27%' },
                         ]}
                     >
                         {channels.map((channel) => (
@@ -111,7 +117,7 @@ export default function ProductChannels({
                                     meta={
                                         channel.connected
                                             ? undefined
-                                            : 'Not connected'
+                                            : t('Not connected')
                                     }
                                 />
                                 <DataCell>
@@ -134,8 +140,23 @@ export default function ProductChannels({
                                             product.category === null
                                                 ? ''
                                                 : channel.category === null
-                                                  ? `${product.category} is not chosen here`
-                                                  : `${product.category} is ${channel.category} here`
+                                                  ? t(
+                                                        ':category is not chosen here',
+                                                        {
+                                                            category:
+                                                                product.category,
+                                                        },
+                                                    )
+                                                  : t(
+                                                        channel.category ===
+                                                            'in'
+                                                            ? ':category is in here'
+                                                            : ':category is out here',
+                                                        {
+                                                            category:
+                                                                product.category,
+                                                        },
+                                                    )
                                         }
                                     />
                                 </DataCell>
@@ -146,26 +167,26 @@ export default function ProductChannels({
 
                 <SectionCard
                     icon={Wrench}
-                    title="What to repair"
+                    title={t('What to repair')}
                     description={
                         rows.length > 0 &&
-                        'An error leaves the product out of the file.'
+                        t('An error leaves the product out of the file.')
                     }
                     flush={rows.length > 0}
                 >
                     {rows.length === 0 ? (
                         <p className="text-sm/6">
-                            The check found nothing to change.
+                            {t('The check found nothing to change.')}
                         </p>
                     ) : (
                         <DataTable
                             columns={[
-                                { title: 'Problem', width: '37%' },
+                                { title: t('Problem'), width: '37%' },
                                 ...channels.map(({ title }) => ({
                                     title: title.split(' ')[0],
                                     width: '11%',
                                 })),
-                                { title: 'Repair', hidden: true },
+                                { title: t('Repair'), hidden: true },
                             ]}
                         >
                             {rows.map((row) => (
@@ -186,13 +207,16 @@ export default function ProductChannels({
                                         >
                                             {row.found[name] === undefined ? (
                                                 <span className="sr-only">
-                                                    Fine
+                                                    {t('Fine')}
                                                 </span>
                                             ) : (
                                                 <span>
-                                                    {row.found[name] === 'error'
-                                                        ? 'Error'
-                                                        : 'Warning'}
+                                                    {t(
+                                                        row.found[name] ===
+                                                            'error'
+                                                            ? 'Error'
+                                                            : 'Warning',
+                                                    )}
                                                 </span>
                                             )}
                                         </DataCell>
@@ -228,18 +252,18 @@ function State({ channel }: { channel: ProductChannel }) {
     if (channel.problems.some(({ severity }) => severity === 'error')) {
         return (
             <StatusBadge state="error" quiet>
-                Left out
+                {t('Left out')}
             </StatusBadge>
         );
     }
 
     return channel.connected ? (
         <StatusBadge state="done" quiet>
-            In the file
+            {t('In the file')}
         </StatusBadge>
     ) : (
         <StatusBadge state="off" quiet>
-            No file yet
+            {t('No file yet')}
         </StatusBadge>
     );
 }
@@ -275,9 +299,11 @@ function repairs(channels: ProductChannel[], product: number): Repair[] {
                     row.said.push(shared);
                     row.detail = `${row.detail} ${problem.message}`;
                 } else if (row.said.length === 1) {
-                    row.detail = problem.message
-                        .replaceAll(title, 'the channel')
-                        .replace(/^the channel/, 'The channel');
+                    row.detail = problem.message.replaceAll(
+                        title,
+                        (_, at: number) =>
+                            t(at === 0 ? 'The channel' : 'the channel'),
+                    );
                 }
             } else {
                 rows.set(key, {
@@ -312,61 +338,66 @@ function wordsOf(
     switch (part) {
         case 'brand':
             return {
-                title: 'The brand is missing',
-                detail: 'For what you make yourself it is the name of your shop.',
-                repair: at('brand', 'Write the brand'),
+                title: t('The brand is missing'),
+                detail: t(
+                    'For what you make yourself it is the name of your shop.',
+                ),
+                repair: at('brand', t('Write the brand')),
             };
         case 'title':
             return {
                 ...(rule === 'capitals'
                     ? {
-                          title: 'The title is in capital letters',
-                          detail: 'Channels take them for shouting.',
+                          title: t('The title is in capital letters'),
+                          detail: t('Channels take them for shouting.'),
                       }
                     : {
-                          title: 'The title speaks of free shipping',
-                          detail: 'A title only says what the product is.',
+                          title: t('The title speaks of free shipping'),
+                          detail: t('A title only says what the product is.'),
                       }),
-                repair: at('title', 'Change the title'),
+                repair: at('title', t('Change the title')),
             };
         case 'status':
             return {
-                title: 'It is a draft',
-                detail: 'Visitors cannot open its page.',
-                repair: { label: 'Open the product', href: editor },
+                title: t('It is a draft'),
+                detail: t('Visitors cannot open its page.'),
+                repair: { label: t('Open the product'), href: editor },
             };
         case 'link':
             return rule === 'address'
-                ? { title: 'The site has no public address', repair: null }
+                ? { title: t('The site has no public address'), repair: null }
                 : {
-                      title: 'The site does not have the language of the file',
+                      title: t(
+                          'The site does not have the language of the file',
+                      ),
                       repair: {
-                          label: 'Open Integrations',
+                          label: t('Open Integrations'),
                           href: '/admin/integrations',
                       },
                   };
         case 'translations':
             return {
-                title:
+                title: t(
                     own === 'description'
                         ? 'A description is missing'
                         : 'It has no texts in the language of the file',
-                repair: at(`${index}-title`, 'Write the texts'),
+                ),
+                repair: at(`${index}-title`, t('Write the texts')),
             };
         case 'description':
             return {
-                title: 'The description is missing',
-                repair: at('description', 'Write the description'),
+                title: t('The description is missing'),
+                repair: at('description', t('Write the description')),
             };
         case 'vat_rate':
             return {
-                title: 'The VAT rate is missing',
-                repair: at('vat_rate', 'Write the rate'),
+                title: t('The VAT rate is missing'),
+                repair: at('vat_rate', t('Write the rate')),
             };
         case 'options':
             return {
-                title: 'An option has no kind',
-                repair: at('variants', 'Choose the kind'),
+                title: t('An option has no kind'),
+                repair: at('variants', t('Choose the kind')),
             };
         case 'variants':
             return variantWords(own, index, sku, editor, at);
@@ -376,12 +407,12 @@ function wordsOf(
                     {
                         missing:
                             index === undefined
-                                ? 'It has no picture'
-                                : 'A picture is gone',
-                        dimensions: 'The picture is too small',
-                        bytes: 'The picture is too heavy',
-                    }[rule] ?? 'The picture cannot be read',
-                repair: at('pictures', 'Change the picture'),
+                                ? t('It has no picture')
+                                : t('A picture is gone'),
+                        dimensions: t('The picture is too small'),
+                        bytes: t('The picture is too heavy'),
+                    }[rule] ?? t('The picture cannot be read'),
+                repair: at('pictures', t('Change the picture')),
             };
     }
 }
@@ -396,23 +427,26 @@ function variantWords(
     switch (field) {
         case 'price':
             return {
-                title: `${sku ?? 'A variant'} has no price`,
-                repair: { label: 'Set the price', href: `${editor}/prices` },
+                title:
+                    sku === null
+                        ? t('A variant has no price')
+                        : t(':sku has no price', { sku }),
+                repair: { label: t('Set the price'), href: `${editor}/prices` },
             };
         case 'gtin':
             return {
-                title: `The GTIN of ${sku} is wrong`,
-                repair: at(`gtin-${index}`, 'Correct the GTIN'),
+                title: t('The GTIN of :sku is wrong', { sku: String(sku) }),
+                repair: at(`gtin-${index}`, t('Correct the GTIN')),
             };
         case 'options':
             return {
-                title: `The title of ${sku} is too long`,
-                repair: at('title', 'Change the title'),
+                title: t('The title of :sku is too long', { sku: String(sku) }),
+                repair: at('title', t('Change the title')),
             };
         default:
             return {
-                title: `${sku} is sold in advance`,
-                repair: at('variants', 'Change the variant'),
+                title: t(':sku is sold in advance', { sku: String(sku) }),
+                repair: at('variants', t('Change the variant')),
             };
     }
 }

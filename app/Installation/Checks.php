@@ -20,6 +20,8 @@ use Throwable;
 
 /**
  * What a site needs in order to work. narvi:doctor only looks, narvi:install also repairs.
+ *
+ * What can go wrong in the checks that the panel shows goes through __(): the rendering, and those that App\Updates\Preflight asks for. Only the terminal shows the rest.
  */
 final readonly class Checks
 {
@@ -77,13 +79,13 @@ final readonly class Checks
     public static function rendering(): Check
     {
         if (! config('inertia.ssr.enabled')) {
-            return new Check('rendering', 'warning', 'Server-side rendering is off, so who does not run JavaScript, such as the crawlers of some AI services, gets pages without their text.', 'For a public site turn it on: see "Server-side rendering" in docs/install.md. It needs Node on the server and a site deployed with git.');
+            return new Check('rendering', 'warning', __('Server-side rendering is off, so who does not run JavaScript, such as the crawlers of some AI services, gets pages without their text.'), __('For a public site turn it on: see "Server-side rendering" in docs/install.md. It needs Node on the server and a site deployed with git.'));
         }
 
         // Without the bundle no page is sent to the process, also when it answers.
         return app(BundleDetector::class)->detect() !== null && app(HttpGateway::class)->isHealthy()
             ? new Check('rendering', 'ok', 'The renderer answers, so pages have their text without JavaScript.')
-            : new Check('rendering', 'failed', 'Server-side rendering is on and does not work, so who does not run JavaScript gets pages without their text.', 'Run "npm run build:ssr", then keep "php artisan inertia:start-ssr" running. To do without it, set INERTIA_SSR_ENABLED=false.');
+            : new Check('rendering', 'failed', __('Server-side rendering is on and does not work, so who does not run JavaScript gets pages without their text.'), __('Run "npm run build:ssr", then keep "php artisan inertia:start-ssr" running. To do without it, set INERTIA_SSR_ENABLED=false.'));
     }
 
     /**
@@ -121,7 +123,7 @@ final readonly class Checks
                 // Its own message holds the values of the query, such as the hash of a password.
                 $exception instanceof QueryException => (string) $exception->getPrevious()?->getMessage(),
                 default => $exception->getMessage(),
-            }, $result->fix ?? 'Fix the error, then run the command again.');
+            }, $result->fix ?? __('Fix the error, then run the command again.'));
         }
     }
 
@@ -183,13 +185,13 @@ final readonly class Checks
     private function appKey(): Check
     {
         if (blank(config('app.key'))) {
-            return new Check('app_key', 'failed', 'APP_KEY is not set.', 'Copy .env.example to .env if there is no .env, run "php artisan config:clear", then "php artisan key:generate".');
+            return new Check('app_key', 'failed', __('APP_KEY is not set.'), __('Copy .env.example to .env if there is no .env, run "php artisan config:clear", then "php artisan key:generate".'));
         }
 
         try {
             app('encrypter');
         } catch (Throwable $exception) {
-            return new Check('app_key', 'failed', $exception->getMessage(), 'Restore the APP_KEY of this site. A new one makes what was encrypted with the old one unreadable.');
+            return new Check('app_key', 'failed', $exception->getMessage(), __('Restore the APP_KEY of this site. A new one makes what was encrypted with the old one unreadable.'));
         }
 
         return new Check('app_key', 'ok', 'APP_KEY is set.');
@@ -222,12 +224,12 @@ final readonly class Checks
         $full = array_filter([storage_path('app'), storage_path('framework'), storage_path('logs')], self::diskIsFull(...));
 
         if ($refused === [] && $full !== []) {
-            return new Check('storage', 'failed', 'The disk is full: '.implode(', ', $full).'.', 'Free some space on the disk that holds them.');
+            return new Check('storage', 'failed', __('The disk is full: :paths.', ['paths' => implode(', ', $full)]), __('Free some space on the disk that holds them.'));
         }
 
         return $refused === []
             ? new Check('storage', 'ok', 'The storage directories and the logs are writable by this user.')
-            : new Check('storage', 'failed', 'Missing or not writable: '.implode(', ', $refused).'.', 'Create them and give them to the user that runs PHP for the web server, then run this command as that user.');
+            : new Check('storage', 'failed', __('Missing or not writable: :paths.', ['paths' => implode(', ', $refused)]), __('Create them and give them to the user that runs PHP for the web server, then run this command as that user.'));
     }
 
     /**
@@ -245,13 +247,13 @@ final readonly class Checks
         $driver = DB::connection()->getDriverName();
 
         if ($driver !== 'pgsql') {
-            return new Check('database', 'failed', "The database driver is \"$driver\".", 'Narvi needs PostgreSQL: set DB_CONNECTION=pgsql, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.');
+            return new Check('database', 'failed', __('The database driver is ":driver".', ['driver' => $driver]), __('Narvi needs PostgreSQL: set DB_CONNECTION=pgsql, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.'));
         }
 
         try {
             DB::connection()->getPdo();
         } catch (Throwable $exception) {
-            return new Check('database', 'failed', 'PostgreSQL cannot be reached: '.$exception->getMessage(), 'Check that PostgreSQL runs, that the database exists, and DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.');
+            return new Check('database', 'failed', __('PostgreSQL cannot be reached: :reason', ['reason' => $exception->getMessage()]), __('Check that PostgreSQL runs, that the database exists, and DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD.'));
         }
 
         return new Check('database', 'ok', 'PostgreSQL answers.');

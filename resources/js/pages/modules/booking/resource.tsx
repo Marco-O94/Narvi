@@ -23,6 +23,7 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { t, tx } from '@/lib/t';
 import { Calendars } from '@/pages/modules/booking/calendars';
 import type { CalendarsProps } from '@/pages/modules/booking/calendars';
 import {
@@ -163,24 +164,28 @@ function Editor({
 
     return (
         <>
-            <Head title={resource?.name ?? 'New resource'} />
+            <Head title={resource?.name ?? t('New resource')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title={resource?.name ?? 'New resource'}
+                    title={resource?.name ?? t('New resource')}
                     status={
                         resource &&
                         !resource.is_active && (
-                            <StatusBadge state="off">Off</StatusBadge>
+                            <StatusBadge state="off">
+                                {t('Off', {}, 'resource')}
+                            </StatusBadge>
                         )
                     }
                     actions={
                         <>
                             {resource && (
                                 <RowMenu
-                                    label={`More actions for ${resource.name}`}
+                                    label={t('More actions for :name', {
+                                        name: resource.name,
+                                    })}
                                     boxed
                                 >
                                     {calendars &&
@@ -188,8 +193,9 @@ function Editor({
                                     calendars.read.length > 0 ? (
                                         <DropdownMenuItem disabled>
                                             <Trash2 aria-hidden="true" />
-                                            Delete: it has calendars, so ask an
-                                            administrator
+                                            {t(
+                                                'Delete: it has calendars, so ask an administrator',
+                                            )}
                                         </DropdownMenuItem>
                                     ) : (
                                         <DropdownMenuItem
@@ -197,13 +203,13 @@ function Editor({
                                             onSelect={() => setDeleting(true)}
                                         >
                                             <Trash2 aria-hidden="true" />
-                                            Delete resource
+                                            {t('Delete resource')}
                                         </DropdownMenuItem>
                                     )}
                                 </RowMenu>
                             )}
                             <Button form="resource" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         </>
                     }
@@ -212,20 +218,22 @@ function Editor({
                     <ConfirmDialog
                         open={deleting}
                         onOpenChange={setDeleting}
-                        title={`Delete ${resource.name}?`}
-                        description="Only one that no booking ever had can be deleted. Turn off any other: nobody can book it then, and its bookings stay."
-                        confirmLabel="Delete resource"
+                        title={t('Delete :name?', { name: resource.name })}
+                        description={t(
+                            'Only one that no booking ever had can be deleted. Turn off any other: nobody can book it then, and its bookings stay.',
+                        )}
+                        confirmLabel={t('Delete resource')}
                         form={{ action: url, method: 'delete' }}
                     />
                 )}
                 <SaveErrors
                     errors={errors}
                     fields={{
-                        name: 'the name',
-                        capacity: 'the places',
-                        min_people: 'the fewest people',
-                        max_people: 'the most people',
-                        timezone: 'the time zone',
+                        name: t('the name'),
+                        capacity: t('the places'),
+                        min_people: t('the fewest people'),
+                        max_people: t('the most people'),
+                        timezone: t('the time zone'),
                     }}
                 />
 
@@ -233,12 +241,13 @@ function Editor({
                     <Alert variant="warning">
                         <TriangleAlert aria-hidden="true" />
                         <AlertTitle>
-                            There is no room for all of these bookings
+                            {t('There is no room for all of these bookings')}
                         </AlertTitle>
                         <AlertDescription>
                             <p>
-                                None was cancelled. Move some of them, or give
-                                it more places.
+                                {t(
+                                    'None was cancelled. Move some of them, or give it more places.',
+                                )}
                             </p>
                             <ul className="list-disc pl-5">
                                 {over.map((booking) => (
@@ -260,13 +269,12 @@ function Editor({
                 {clashes.length > 0 && (
                     <Alert variant="destructive">
                         <TriangleAlert aria-hidden="true" />
-                        <AlertTitle>Taken twice</AlertTitle>
+                        <AlertTitle>{t('Taken twice')}</AlertTitle>
                         <AlertDescription>
                             <p>
-                                These bookings are busy in another calendar too.
-                                Nothing was cancelled: move or cancel one of the
-                                two. If the other site only repeats what it read
-                                from here, open the booking and settle it.
+                                {t(
+                                    'These bookings are busy in another calendar too. Nothing was cancelled: move or cancel one of the two. If the other site only repeats what it read from here, open the booking and settle it.',
+                                )}
                             </p>
                             <ul className="list-disc pl-5">
                                 {clashes.map((clash) => (
@@ -279,13 +287,17 @@ function Editor({
                                         >
                                             {nameOf(clash.booking)}
                                         </Link>
-                                        , {whenOf(clash.booking)}, and in{' '}
-                                        {clash.calendar} {spanOf(clash)}
+                                        ,{' '}
+                                        {t(':when, and in :calendar :span', {
+                                            when: whenOf(clash.booking),
+                                            calendar: clash.calendar,
+                                            span: spanOf(clash),
+                                        })}
                                     </li>
                                 ))}
                             </ul>
                             {clashes.length >= 100 && (
-                                <p>Only the first 100 are listed.</p>
+                                <p>{t('Only the first 100 are listed.')}</p>
                             )}
                         </AlertDescription>
                     </Alert>
@@ -302,23 +314,23 @@ function Editor({
                     <Columns
                         aside={
                             <>
-                                <SectionCard icon={Power} title="In use">
+                                <SectionCard icon={Power} title={t('In use')}>
                                     <Tick
                                         checked={data.is_active}
                                         onChange={(is_active) =>
                                             form.setData({ ...data, is_active })
                                         }
                                     >
-                                        Can be booked
+                                        {t('Can be booked')}
                                         <span className="block text-xs/5 text-muted-foreground">
-                                            When off, its bookings stay.
+                                            {t('When off, its bookings stay.')}
                                         </span>
                                     </Tick>
                                 </SectionCard>
                                 {resource && (
                                     <SectionCard
                                         icon={ConciergeBell}
-                                        title="Offers"
+                                        title={t('Offers')}
                                     >
                                         {resource.offers.length > 0 ? (
                                             <ul className="space-y-1 text-sm/6">
@@ -339,15 +351,22 @@ function Editor({
                                             </ul>
                                         ) : (
                                             <p className="text-sm/6 text-muted-foreground">
-                                                In no offer yet. Choose it in
-                                                one of the{' '}
-                                                <Link
-                                                    href="/admin/booking/offers"
-                                                    className={textLink}
-                                                >
-                                                    offers
-                                                </Link>
-                                                .
+                                                {tx(
+                                                    'In no offer yet. Choose it in one of the <a>offers</a>.',
+                                                    {
+                                                        a: (words) => (
+                                                            <Link
+                                                                href="/admin/booking/offers"
+                                                                className={
+                                                                    textLink
+                                                                }
+                                                            >
+                                                                {' '}
+                                                                {words}{' '}
+                                                            </Link>
+                                                        ),
+                                                    },
+                                                )}
                                             </p>
                                         )}
                                     </SectionCard>
@@ -355,19 +374,26 @@ function Editor({
                             </>
                         }
                     >
-                        <SectionCard icon={FileText} title="What it is">
+                        <SectionCard icon={FileText} title={t('What it is')}>
                             <div className="space-y-5">
                                 {line(
                                     'name',
-                                    'Name',
-                                    'For you, such as Room 1, Table 4 or Anna.',
+                                    t('Name'),
+                                    t(
+                                        'For you, such as Room 1, Table 4 or Anna.',
+                                    ),
                                 )}
                                 <div className={grid.two}>
                                     {languages.map((tag) => (
                                         <FieldRow
                                             key={tag}
                                             id={`name-${tag}`}
-                                            label={`Name for visitors${languages.length > 1 ? `, ${languageName(tag)}` : ''}`}
+                                            label={t(
+                                                languages.length > 1
+                                                    ? 'Name for visitors, :language'
+                                                    : 'Name for visitors',
+                                                { language: languageName(tag) },
+                                            )}
                                             error={errors[`texts.${tag}.name`]}
                                         >
                                             {(control) => (
@@ -401,13 +427,17 @@ function Editor({
                                     id="names-hint"
                                     className="-mt-3 text-xs/5 text-muted-foreground"
                                 >
-                                    Empty, visitors read the name above.
+                                    {t('Empty, visitors read the name above.')}
                                 </p>
                                 <Choice
                                     id="timezone"
-                                    label="Time zone"
-                                    none={`As in the settings, ${timezone}`}
-                                    hint="All resources of one offer must be in one time zone."
+                                    label={t('Time zone')}
+                                    none={t('As in the settings, :zone', {
+                                        zone: timezone,
+                                    })}
+                                    hint={t(
+                                        'All resources of one offer must be in one time zone.',
+                                    )}
                                     error={errors.timezone}
                                     value={data.timezone}
                                     options={zones(data.timezone)}
@@ -418,34 +448,43 @@ function Editor({
                             </div>
                         </SectionCard>
 
-                        <SectionCard icon={BedDouble} title="Places and people">
+                        <SectionCard
+                            icon={BedDouble}
+                            title={t('Places and people')}
+                        >
                             <div className="space-y-5">
                                 <div className={grid.four}>
                                     {line(
                                         'capacity',
-                                        'Places at the same time',
-                                        '1 for a room or a table, 40 for a dining room with 40 seats.',
+                                        t('Places at the same time'),
+                                        t(
+                                            '1 for a room or a table, 40 for a dining room with 40 seats.',
+                                        ),
                                     )}
-                                    {line('min_people', 'Fewest people')}
+                                    {line('min_people', t('Fewest people'))}
                                     {line(
                                         'max_people',
-                                        'Most people',
-                                        'Empty for no limit but the places.',
+                                        t('Most people'),
+                                        t('Empty for no limit but the places.'),
                                     )}
                                 </div>
                                 {Number(data.capacity) > 1 && (
                                     <Choice
                                         id="shares"
-                                        label="Who shares it"
+                                        label={t('Who shares it')}
                                         value={data.shares}
                                         options={[
                                             [
                                                 'any',
-                                                'Whoever comes, while there are places',
+                                                t(
+                                                    'Whoever comes, while there are places',
+                                                ),
                                             ],
                                             [
                                                 'same',
-                                                'Only who booked the same offer at the same time, as with a guide',
+                                                t(
+                                                    'Only who booked the same offer at the same time, as with a guide',
+                                                ),
                                             ],
                                         ]}
                                         onChange={(shares) =>
@@ -491,9 +530,9 @@ export const zones = (present: string): [string, string][] =>
 
 Resource.layout = ({ resource }: ResourceProps) => ({
     breadcrumbs: [
-        { title: 'Resources', href: address },
+        { title: t('Resources'), href: address },
         {
-            title: resource?.name ?? 'New resource',
+            title: resource?.name ?? t('New resource'),
             href: resource ? `${address}/${resource.id}` : address,
         },
     ],

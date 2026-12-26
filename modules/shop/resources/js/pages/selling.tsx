@@ -26,6 +26,7 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
+import { msg, t } from '@/lib/t';
 
 type SellerName =
     | 'name'
@@ -66,47 +67,57 @@ const address = '/admin/shop/selling';
 
 const steps: Record<string, { text: string; href?: string; link?: string }> = {
     seller: {
-        text: 'Fill in the name, the address and the email of the seller, and the country of the shop.',
+        text: msg(
+            'Fill in the name, the address and the email of the seller, and the country of the shop.',
+        ),
     },
     pages: {
-        text: 'Name the pages with the conditions of sale, the privacy and the right of withdrawal, and publish them.',
+        text: msg(
+            'Name the pages with the conditions of sale, the privacy and the right of withdrawal, and publish them.',
+        ),
     },
     delivery: {
-        text: 'Add a delivery method or a pickup.',
+        text: msg('Add a delivery method or a pickup.'),
         href: '/admin/shop/delivery',
-        link: 'Delivery',
+        link: msg('Delivery'),
     },
     vat: {
-        text: 'Enter the VAT rates of a country to which you deliver.',
+        text: msg('Enter the VAT rates of a country to which you deliver.'),
         href: '/admin/shop/vat',
-        link: 'VAT abroad',
+        link: msg('VAT abroad'),
     },
     currency: {
-        text: 'The payment services do not take the currency of the shop.',
+        text: msg('The payment services do not take the currency of the shop.'),
         href: '/admin/shop/settings',
-        link: 'Shop settings',
+        link: msg('Shop settings'),
     },
     payment: {
-        text: 'Connect a payment service with real keys.',
+        text: msg('Connect a payment service with real keys.'),
         href: '/admin/integrations',
-        link: 'Integrations',
+        link: msg('Integrations'),
     },
     mail: {
-        text: 'The mails of this site go to its log and to nobody else. Set a mail server with MAIL_MAILER in the file .env: an order must be confirmed by mail.',
+        text: msg(
+            'The mails of this site go to its log and to nobody else. Set a mail server with MAIL_MAILER in the file .env: an order must be confirmed by mail.',
+        ),
     },
     scheduler: {
-        text: 'The schedule did not run in the last hour, and it sends the mails. Add the line of cron from docs/install.md, then wait a minute.',
+        text: msg(
+            'The schedule did not run in the last hour, and it sends the mails. Add the line of cron from docs/install.md, then wait a minute.',
+        ),
     },
 };
 
 /** What a shop can sell without. */
 const advised: Record<string, string> = {
-    guarantee: 'Name a page about the legal guarantee.',
-    phone: 'Give a phone number of the seller.',
-    withdraw:
+    guarantee: msg('Name a page about the legal guarantee.'),
+    phone: msg('Give a phone number of the seller.'),
+    withdraw: msg(
         'Put a link to /shop/withdraw in the footer: there everybody can withdraw, also without the address of their order.',
-    message:
+    ),
+    message: msg(
         'No signed message of a payment service has come with the real keys yet. Look at its page under Integrations.',
+    ),
 };
 
 const link = 'font-medium text-foreground underline underline-offset-4';
@@ -200,7 +211,7 @@ export default function Selling({
                     onValueChange={(value) => form.setData(name, value)}
                 >
                     <SelectTrigger {...control} className="w-full">
-                        <SelectValue placeholder="Not chosen" />
+                        <SelectValue placeholder={t('Not chosen')} />
                     </SelectTrigger>
                     <SelectContent>
                         {Object.entries(choices).map(([value, text]) => (
@@ -216,16 +227,16 @@ export default function Selling({
 
     return (
         <>
-            <Head title="Selling" />
+            <Head title={t('Selling')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
-                    title="Selling"
+                    title={t('Selling')}
                     sticky
                     actions={
                         <Button form="selling" disabled={form.processing}>
-                            Save
+                            {t('Save')}
                         </Button>
                     }
                 />
@@ -234,8 +245,10 @@ export default function Selling({
                 {missing.length > 0 && (
                     <SectionCard
                         icon={ListChecks}
-                        title="Visitors cannot buy yet"
-                        description="No product has a button to buy until this is done."
+                        title={t('Visitors cannot buy yet')}
+                        description={t(
+                            'No product has a button to buy until this is done.',
+                        )}
                     >
                         <ul className="list-disc space-y-1 pl-5 text-sm/6">
                             {missing.map((name) => {
@@ -243,13 +256,13 @@ export default function Selling({
 
                                 return (
                                     <li key={name}>
-                                        {step?.text ?? name}{' '}
-                                        {step?.href && (
+                                        {step ? t(step.text) : name}{' '}
+                                        {step?.href && step.link && (
                                             <Link
                                                 href={step.href}
                                                 className={link}
                                             >
-                                                {step.link}
+                                                {t(step.link)}
                                             </Link>
                                         )}
                                     </li>
@@ -273,12 +286,14 @@ export default function Selling({
                                 {advice.length > 0 && (
                                     <SectionCard
                                         icon={ClipboardList}
-                                        title="Do this too"
+                                        title={t('Do this too')}
                                     >
                                         <ul className="list-disc space-y-1 pl-5 text-sm/6">
                                             {advice.map((name) => (
                                                 <li key={name}>
-                                                    {advised[name] ?? name}
+                                                    {advised[name]
+                                                        ? t(advised[name])
+                                                        : name}
                                                 </li>
                                             ))}
                                         </ul>
@@ -290,107 +305,138 @@ export default function Selling({
                     >
                         <SectionCard
                             icon={Store}
-                            title="Seller"
-                            description="Buyers must be told all of it."
+                            title={t('Seller')}
+                            description={t('Buyers must be told all of it.')}
                         >
                             <div className="space-y-5">
                                 {seller(
                                     'name',
-                                    'Name',
-                                    'As in the company register.',
+                                    t('Name'),
+                                    t('As in the company register.'),
                                 )}
-                                {seller('address', 'Address', undefined, true)}
+                                {seller(
+                                    'address',
+                                    t('Address', {}, 'postal'),
+                                    undefined,
+                                    true,
+                                )}
                                 {choice(
                                     'country',
-                                    'Country',
+                                    t('Country'),
                                     Object.fromEntries(
                                         countries.map(({ code, name }) => [
                                             code,
                                             name,
                                         ]),
                                     ),
-                                    'A shop in the European Union can send to all of it, any other only to its own country.',
+                                    t(
+                                        'A shop in the European Union can send to all of it, any other only to its own country.',
+                                    ),
                                 )}
-                                {seller('email', 'Email')}
+                                {seller('email', t('Email'))}
                                 {seller(
                                     'phone',
-                                    'Telephone',
-                                    'The law asks for one where buyers can reach you.',
+                                    t('Telephone'),
+                                    t(
+                                        'The law asks for one where buyers can reach you.',
+                                    ),
                                 )}
-                                {seller('tax_number', 'VAT number')}
+                                {seller('tax_number', t('VAT number'))}
                                 {seller(
                                     'register',
-                                    'Company register',
-                                    'Its place and the number, when there is one.',
+                                    t('Company register'),
+                                    t(
+                                        'Its place and the number, when there is one.',
+                                    ),
                                 )}
                                 {text(
                                     'orders_email',
-                                    'Email for the orders',
-                                    'Where you hear of a new order. Empty for that of the seller.',
+                                    t('Email for the orders'),
+                                    t(
+                                        'Where you hear of a new order. Empty for that of the seller.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
 
-                        <SectionCard icon={Percent} title="VAT">
+                        <SectionCard icon={Percent} title={t('VAT')}>
                             <div className="space-y-5">
                                 {choice(
                                     'vat_mode',
-                                    'For buyers in other countries of the European Union',
+                                    t(
+                                        'For buyers in other countries of the European Union',
+                                    ),
                                     {
-                                        destination:
+                                        destination: t(
                                             'The VAT of the country where it goes',
-                                        home: 'The VAT of the shop, everywhere',
+                                        ),
+                                        home: t(
+                                            'The VAT of the shop, everywhere',
+                                        ),
                                     },
-                                    'The second one is for a shop below 10,000 EUR a year of such sales, all countries together, that did not choose the One Stop Shop.',
+                                    t(
+                                        'The second one is for a shop below 10,000 EUR a year of such sales, all countries together, that did not choose the One Stop Shop.',
+                                    ),
                                 )}
                                 {text(
                                     'vat_note',
-                                    'Sentence about the VAT',
-                                    'For the mails, such as the one that a small business without VAT must write.',
+                                    t('Sentence about the VAT'),
+                                    t(
+                                        'For the mails, such as the one that a small business without VAT must write.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
 
                         <SectionCard
                             icon={FileText}
-                            title="Pages"
-                            description="The path of each page, such as /conditions. Narvi does not write these texts. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
+                            title={t('Pages')}
+                            description={t(
+                                'The path of each page, such as /conditions. Narvi does not write these texts. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were.',
+                            )}
                         >
                             <div className="space-y-5">
-                                {text('terms_page', 'Conditions of sale')}
-                                {text('privacy_page', 'Privacy')}
+                                {text('terms_page', t('Conditions of sale'))}
+                                {text('privacy_page', t('Privacy'))}
                                 {text(
                                     'withdrawal_page',
-                                    'Right of withdrawal',
-                                    'With the form for it.',
+                                    t('Right of withdrawal'),
+                                    t('With the form for it.'),
                                 )}
                                 {text(
                                     'guarantee_page',
-                                    'Legal guarantee',
-                                    'You can sell without it here. Since 27 September 2026 the law asks for a notice on it.',
+                                    t('Legal guarantee'),
+                                    t(
+                                        'You can sell without it here. Since 27 September 2026 the law asks for a notice on it.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
 
                         <SectionCard
                             icon={Scale}
-                            title="Withdrawal and records"
+                            title={t('Withdrawal and records')}
                         >
                             <div className="space-y-5">
                                 {text(
                                     'withdrawal_days',
-                                    'Days to withdraw',
-                                    'At least 14 in the European Union.',
+                                    t('Days to withdraw'),
+                                    t('At least 14 in the European Union.'),
                                 )}
                                 {choice(
                                     'return_cost',
-                                    'Who pays to send a product back',
-                                    { customer: 'The buyer', shop: 'The shop' },
+                                    t('Who pays to send a product back'),
+                                    {
+                                        customer: t('The buyer'),
+                                        shop: t('The shop'),
+                                    },
                                 )}
                                 {text(
                                     'keep_years',
-                                    'Years with the data of the buyer',
-                                    'Then an order forgets the name, the addresses and the email, and the amounts stay. Ask whoever keeps your books.',
+                                    t('Years with the data of the buyer'),
+                                    t(
+                                        'Then an order forgets the name, the addresses and the email, and the amounts stay. Ask whoever keeps your books.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
@@ -401,6 +447,6 @@ export default function Selling({
     );
 }
 
-Selling.layout = {
-    breadcrumbs: [{ title: 'Selling', href: address }],
-};
+Selling.layout = () => ({
+    breadcrumbs: [{ title: t('Selling'), href: address }],
+});

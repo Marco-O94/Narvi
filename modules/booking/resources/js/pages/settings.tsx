@@ -7,6 +7,7 @@ import {
     MapPin,
     Store,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { FieldRow } from '@/components/field-row';
 import { NoAdvice } from '@/components/no-advice';
 import { Columns, Page, PageHeader } from '@/components/page';
@@ -18,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
+import { language, t, tx } from '@/lib/t';
 import { Choice, grid, Line, textLink } from '@/pages/modules/booking/parts';
 import { zones } from '@/pages/modules/booking/resource';
 
@@ -57,57 +59,73 @@ export type SettingsProps = {
 
 const address = '/admin/booking/settings';
 
-const steps: Record<string, { text: string; href?: string; link?: string }> = {
-    timezone: { text: 'Choose the time zone of the place, and save.' },
+const steps = (): Record<
+    string,
+    { text: string; href?: string; link?: string }
+> => ({
+    timezone: { text: t('Choose the time zone of the place, and save.') },
     seller: {
-        text: 'Fill in the name, the address, the email and the country of the seller.',
+        text: t(
+            'Fill in the name, the address, the email and the country of the seller.',
+        ),
     },
     pages: {
-        text: 'Name the pages with the conditions and the privacy, and that on the withdrawal when an offer has it. Publish them.',
+        text: t(
+            'Name the pages with the conditions and the privacy, and that on the withdrawal when an offer has it. Publish them.',
+        ),
     },
     offer: {
-        text: 'Publish an offer, with a resource and a price.',
+        text: t('Publish an offer, with a resource and a price.'),
         href: '/admin/booking/offers',
-        link: 'Offers',
+        link: t('Offers'),
     },
     payment: {
-        text: 'An offer is paid online: connect Stripe or PayPal with live keys.',
+        text: t(
+            'An offer is paid online: connect Stripe or PayPal with live keys.',
+        ),
         href: '/admin/integrations',
-        link: 'Integrations',
+        link: t('Integrations'),
     },
     mail: {
-        text: 'Let the site send mails: until then nobody gets a confirmation. The guide of the installation says how.',
+        text: t(
+            'Let the site send mails: until then nobody gets a confirmation. The guide of the installation says how.',
+        ),
     },
     scheduler: {
-        text: 'Let the schedule of the site run each minute: it sends the mails and frees the places that nobody paid. The guide of the installation says how.',
+        text: t(
+            'Let the schedule of the site run each minute: it sends the mails and frees the places that nobody paid. The guide of the installation says how.',
+        ),
     },
-};
+});
 
-const integrations = (
-    <Link href="/admin/integrations" className={textLink}>
-        Integrations
-    </Link>
-);
-
-const noKlarnaTexts = {
-    not_connected: <>Connect Stripe under {integrations} first.</>,
-    not_chosen: (
-        <>
-            Say yes to Klarna in the settings of Stripe, under {integrations},
-            first.
-        </>
+const integrations = {
+    a: (words: ReactNode) => (
+        <Link href="/admin/integrations" className={textLink}>
+            {words}
+        </Link>
     ),
-    off: 'Klarna is off in your account of Stripe. Turn it on there first.',
 };
 
-const sellerNames: Record<SellerName, string> = {
-    name: 'Name of the business',
-    address: 'Address',
-    email: 'Email',
-    phone: 'Telephone',
-    tax_number: 'VAT or tax number',
-    register: 'Entry in the register',
-};
+const noKlarnaTexts = () => ({
+    not_connected: tx(
+        'Connect Stripe under <a>Integrations</a> first.',
+        integrations,
+    ),
+    not_chosen: tx(
+        'Say yes to Klarna in the settings of Stripe, under <a>Integrations</a>, first.',
+        integrations,
+    ),
+    off: t('Klarna is off in your account of Stripe. Turn it on there first.'),
+});
+
+const sellerNames = (): Record<SellerName, string> => ({
+    name: t('Name of the business'),
+    address: t('Address'),
+    email: t('Email'),
+    phone: t('Telephone'),
+    tax_number: t('VAT or tax number'),
+    register: t('Entry in the register'),
+});
 
 export default function Settings({
     settings,
@@ -123,7 +141,7 @@ export default function Settings({
         emails_to: settings.emails_to ?? '',
         klarna: settings.klarna,
         seller: Object.fromEntries(
-            Object.keys(sellerNames).map((name) => [
+            Object.keys(sellerNames()).map((name) => [
                 name,
                 settings.seller[name as SellerName] ?? '',
             ]),
@@ -140,9 +158,12 @@ export default function Settings({
     const { data } = form;
     const errors = form.errors as Record<string, string>;
     const leaveDialog = useUnsavedChanges(form.isDirty);
-    const currencyNames = new Intl.DisplayNames('en', { type: 'currency' });
+    const currencyNames = new Intl.DisplayNames(language(), {
+        type: 'currency',
+    });
     // One that is on can always be turned off.
     const isKlarnaStuck = noKlarna !== null && !data.klarna;
+    const stepsToDo = steps();
 
     const save = () => {
         form.transform((data) => ({
@@ -186,7 +207,7 @@ export default function Settings({
         return name === 'address' ? (
             <FieldRow
                 id="seller-address"
-                label={sellerNames.address}
+                label={sellerNames().address}
                 hint={hint}
                 error={errors['seller.address']}
             >
@@ -202,7 +223,7 @@ export default function Settings({
         ) : (
             <Line
                 id={`seller-${name}`}
-                label={sellerNames[name]}
+                label={sellerNames()[name]}
                 hint={hint}
                 error={errors[`seller.${name}`]}
                 value={data.seller[name]}
@@ -213,16 +234,16 @@ export default function Settings({
 
     return (
         <>
-            <Head title="Booking settings" />
+            <Head title={t('Booking settings')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title="Booking settings"
+                    title={t('Booking settings')}
                     actions={
                         <Button form="booking" disabled={form.processing}>
-                            Save
+                            {t('Save')}
                         </Button>
                     }
                 />
@@ -243,27 +264,34 @@ export default function Settings({
                                     icon={ListChecks}
                                     title={
                                         missing.length === 0
-                                            ? 'Visitors can book'
-                                            : 'Before visitors can book'
+                                            ? t('Visitors can book')
+                                            : t('Before visitors can book')
                                     }
                                     description={
                                         missing.length > 0 &&
-                                        'You can write bookings by hand already.'
+                                        t(
+                                            'You can write bookings by hand already.',
+                                        )
                                     }
                                 >
                                     {missing.length > 0 && (
                                         <ol className="list-decimal space-y-3 pl-5 text-sm/6">
                                             {missing.map((step) => (
                                                 <li key={step}>
-                                                    {steps[step]?.text ?? step}{' '}
-                                                    {steps[step]?.href && (
+                                                    {stepsToDo[step]?.text ??
+                                                        step}{' '}
+                                                    {stepsToDo[step]?.href && (
                                                         <Link
                                                             href={
-                                                                steps[step].href
+                                                                stepsToDo[step]
+                                                                    .href
                                                             }
                                                             className={textLink}
                                                         >
-                                                            {steps[step].link}
+                                                            {
+                                                                stepsToDo[step]
+                                                                    .link
+                                                            }
                                                         </Link>
                                                     )}
                                                 </li>
@@ -275,12 +303,14 @@ export default function Settings({
                             </>
                         }
                     >
-                        <SectionCard icon={MapPin} title="The place">
+                        <SectionCard icon={MapPin} title={t('The place')}>
                             <div className={grid.two}>
                                 <Choice
                                     id="timezone"
-                                    label="Time zone"
-                                    hint="All hours and days are in it, wherever the visitor is. A resource can have its own."
+                                    label={t('Time zone')}
+                                    hint={t(
+                                        'All hours and days are in it, wherever the visitor is. A resource can have its own.',
+                                    )}
                                     error={errors.timezone}
                                     value={data.timezone}
                                     options={zones(data.timezone)}
@@ -290,11 +320,15 @@ export default function Settings({
                                 />
                                 <Choice
                                     id="currency"
-                                    label="Currency"
+                                    label={t('Currency')}
                                     hint={
                                         hasPrices
-                                            ? 'There are prices in it already, so it stays.'
-                                            : 'It stays once there is a price.'
+                                            ? t(
+                                                  'There are prices in it already, so it stays.',
+                                              )
+                                            : t(
+                                                  'It stays once there is a price.',
+                                              )
                                     }
                                     error={errors.currency}
                                     disabled={hasPrices}
@@ -309,16 +343,20 @@ export default function Settings({
                                 />
                                 {line(
                                     'emails_to',
-                                    'Mails about bookings go to',
-                                    'New ones, cancelled ones and problems. Empty, to the email of the seller.',
+                                    t('Mails about bookings go to'),
+                                    t(
+                                        'New ones, cancelled ones and problems. Empty, to the email of the seller.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
 
                         <SectionCard
                             icon={Store}
-                            title="Seller"
-                            description="Visitors read it before they book and in their mails. The shop uses the same."
+                            title={t('Seller')}
+                            description={t(
+                                'Visitors read it before they book and in their mails. The shop uses the same.',
+                            )}
                         >
                             <div className="space-y-5">
                                 {ofSeller('name')}
@@ -330,13 +368,17 @@ export default function Settings({
                                     {ofSeller('register')}
                                     {line(
                                         'country',
-                                        'Country',
-                                        'Its code with two letters, such as IT.',
+                                        t('Country'),
+                                        t(
+                                            'Its code with two letters, such as IT.',
+                                        ),
                                     )}
                                     {line(
                                         'vat_note',
-                                        'Sentence about the VAT',
-                                        'For the mails, such as the one that a small business without VAT must write.',
+                                        t('Sentence about the VAT'),
+                                        t(
+                                            'For the mails, such as the one that a small business without VAT must write.',
+                                        ),
                                     )}
                                 </div>
                             </div>
@@ -344,29 +386,35 @@ export default function Settings({
 
                         <SectionCard
                             icon={FileText}
-                            title="Pages"
-                            description="The path of a page that you wrote, such as /conditions. The shop uses the same."
+                            title={t('Pages')}
+                            description={t(
+                                'The path of a page that you wrote, such as /conditions. The shop uses the same.',
+                            )}
                         >
                             <div className="space-y-5">
-                                {line('terms_page', 'Conditions')}
-                                {line('privacy_page', 'Privacy')}
+                                {line('terms_page', t('Conditions'))}
+                                {line('privacy_page', t('Privacy'))}
                                 {line(
                                     'withdrawal_page',
-                                    'Right of withdrawal',
-                                    'With the form for it. Needed when an offer has this right.',
+                                    t('Right of withdrawal'),
+                                    t(
+                                        'With the form for it. Needed when an offer has this right.',
+                                    ),
                                 )}
                             </div>
                         </SectionCard>
 
-                        <SectionCard icon={Archive} title="Records">
+                        <SectionCard icon={Archive} title={t('Records')}>
                             {line(
                                 'keep_years',
-                                'Years with the data of the guest',
-                                'Then a booking forgets the name, the contacts and the note, and the amounts stay. Ask whoever keeps your books.',
+                                t('Years with the data of the guest'),
+                                t(
+                                    'Then a booking forgets the name, the contacts and the note, and the amounts stay. Ask whoever keeps your books.',
+                                ),
                             )}
                         </SectionCard>
 
-                        <SectionCard icon={CreditCard} title="Klarna">
+                        <SectionCard icon={CreditCard} title={t('Klarna')}>
                             <div className="space-y-4">
                                 <div className="flex items-start gap-3">
                                     <Switch
@@ -388,15 +436,17 @@ export default function Settings({
                                             htmlFor="klarna"
                                             className="text-sm font-medium"
                                         >
-                                            Offer Klarna for bookings
+                                            {t('Offer Klarna for bookings')}
                                         </label>
                                         <p
                                             id="klarna-hint"
                                             className="text-xs/5 text-muted-foreground"
                                         >
                                             {noKlarna === null
-                                                ? 'The shop has its own switch.'
-                                                : noKlarnaTexts[noKlarna]}
+                                                ? t(
+                                                      'The shop has its own switch.',
+                                                  )
+                                                : noKlarnaTexts()[noKlarna]}
                                         </p>
                                         {errors.klarna && (
                                             <p
@@ -410,13 +460,9 @@ export default function Settings({
                                 </div>
                                 {!isKlarnaStuck && (
                                     <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
-                                        First ask Stripe in writing whether your
-                                        business may. Klarna approves
-                                        accommodation, tours, events, medical
-                                        services and down payments separately,
-                                        and wants a service charged when it is
-                                        done. Here it is charged when it is
-                                        booked.
+                                        {t(
+                                            'First ask Stripe in writing whether your business may. Klarna approves accommodation, tours, events, medical services and down payments separately, and wants a service charged when it is done. Here it is charged when it is booked.',
+                                        )}
                                     </p>
                                 )}
                             </div>
@@ -428,6 +474,6 @@ export default function Settings({
     );
 }
 
-Settings.layout = {
-    breadcrumbs: [{ title: 'Booking settings', href: address }],
-};
+Settings.layout = () => ({
+    breadcrumbs: [{ title: t('Booking settings'), href: address }],
+});

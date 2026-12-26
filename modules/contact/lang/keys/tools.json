@@ -1,0 +1,6 @@
+{
+    "about": "The first sentence of the tools of this module, which the AI screen shows.",
+    "keys": [
+        "List the messages that visitors sent with the contact form, newest first"
+    ]
+}

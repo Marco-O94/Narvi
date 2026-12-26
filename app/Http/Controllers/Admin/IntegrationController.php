@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Integrations;
 use App\Models\Integration;
+use App\StoredText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Traits\Localizable;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,6 +19,8 @@ use Throwable;
 
 class IntegrationController extends Controller
 {
+    use Localizable;
+
     /**
      * Show the services that the modules can talk to, and how each one is doing.
      */
@@ -26,6 +30,7 @@ class IntegrationController extends Controller
             'integrations' => array_map(fn (array $integration): array => [
                 ...$integration,
                 'group' => $integration['group']->title(),
+                'error' => StoredText::inPanel($integration['error']),
             ], $integrations->all()),
         ]);
     }
@@ -59,7 +64,7 @@ class IntegrationController extends Controller
         $typed = array_filter(array_intersect_key($request->array('secrets'), $adapter->secrets()), filled(...));
 
         foreach ($violations as $violation) {
-            $errors[ltrim($violation->path, '/')][] = $violation->message;
+            $errors[ltrim($violation->path, '/')][] = StoredText::ofViolation($violation->message);
         }
 
         if ($errors === [] && $adapter instanceof ChecksSecrets) {
@@ -124,19 +129,20 @@ class IntegrationController extends Controller
         abort_unless($adapter instanceof TestableIntegration && $connection !== null, 404);
 
         try {
-            $result = $adapter->sendTest($connection);
+            // In English, because what went wrong is stored.
+            $result = $this->withLocale('en', fn (): array => $adapter->sendTest($connection));
         } catch (Throwable $exception) {
             // Its message can hold an address with a secret in it, so only the log gets it.
             report($exception);
-            $result = ['ok' => false, 'sent' => __('A test'), 'received' => __('The service did not answer, or not in the way that was expected. The log of the application says more.')];
+            $result = ['ok' => false, 'sent' => 'A test', 'received' => 'The service did not answer, or not in the way that was expected. The log of the application says more.'];
         }
 
         $result['ok'] ? $connection->worked() : $connection->failed($result['received']);
         Inertia::flash('tested', [
             'name' => $connection->name,
             'ok' => $result['ok'],
-            'sent' => $connection->plain($result['sent']),
-            'received' => $connection->plain($result['received']),
+            'sent' => StoredText::inPanel($connection->plain($result['sent'])),
+            'received' => StoredText::inPanel($connection->plain($result['received'])),
         ]);
 
         return redirect()->route('admin.integrations.index');

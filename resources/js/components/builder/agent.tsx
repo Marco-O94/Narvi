@@ -9,6 +9,7 @@ import { FieldRow } from '@/components/field-row';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ai } from '@/routes/admin';
+import { t, tx } from '@/lib/t';
 
 /** How to have an agent change this page, or this header or footer. Nothing runs here: the agent is one of the user, over MCP. */
 export function AskAgent({
@@ -23,8 +24,22 @@ export function AskAgent({
     // It stays while this is closed, to look at the page and go on.
     const [wish, setWish] = useState('');
     const start = page
-        ? `On my Narvi site, change the page at ${page.path} (id ${page.id}):`
-        : `On my Narvi site, change the ${root} that every page${language ? ` in ${language}` : ''} shows:`;
+        ? t('On my Narvi site, change the page at :path (id :id):', {
+              path: page.path,
+              id: page.id,
+          })
+        : language
+          ? t(
+                root === 'header'
+                    ? 'On my Narvi site, change the header that every page in :language shows:'
+                    : 'On my Narvi site, change the footer that every page in :language shows:',
+                { language },
+            )
+          : t(
+                root === 'header'
+                    ? 'On my Narvi site, change the header that every page shows:'
+                    : 'On my Narvi site, change the footer that every page shows:',
+            );
 
     return (
         <Popover
@@ -33,30 +48,35 @@ export function AskAgent({
                 <Button
                     variant="ghost"
                     size="sm"
-                    title="Ask an agent"
+                    title={t('Ask an agent')}
                     className="aria-expanded:bg-accent max-[90rem]:has-[>svg]:px-2 max-md:hidden"
                 >
                     <Bot aria-hidden="true" />
-                    <span className="max-[90rem]:sr-only">Ask an agent</span>
+                    <span className="max-[90rem]:sr-only">
+                        {t('Ask an agent')}
+                    </span>
                 </Button>
             }
         >
-            <PopoverTitle>Ask an agent</PopoverTitle>
+            <PopoverTitle>{t('Ask an agent')}</PopoverTitle>
             {isNew ? (
                 <p>
-                    Save the page first: an agent cannot find one that was never
-                    saved.
+                    {t(
+                        'Save the page first: an agent cannot find one that was never saved.',
+                    )}
                 </p>
             ) : (
                 <>
                     <FieldRow
                         id="agent-wish"
-                        label="What do you want to change?"
+                        label={t('What do you want to change?')}
                     >
                         {(control) => (
                             <Textarea
                                 {...control}
-                                placeholder="Make the title shorter and add our opening hours under it"
+                                placeholder={t(
+                                    'Make the title shorter and add our opening hours under it',
+                                )}
                                 value={wish}
                                 onChange={(event) =>
                                     setWish(event.target.value)
@@ -66,23 +86,26 @@ export function AskAgent({
                     </FieldRow>
                     <CopyField
                         kind="text"
-                        label="Paste this to your agent"
+                        label={t('Paste this to your agent')}
                         value={`${start} ${wish.trim()}`.trim()}
                     />
                     {!page && (
                         <p>
-                            The token of the agent needs the <code>admin</code>{' '}
-                            scope.
+                            {tx(
+                                'The token of the agent needs the :scope scope.',
+                                { scope: <code>admin</code> },
+                            )}
                         </p>
                     )}
                     <p className="text-muted-foreground">
-                        Save your changes first: the agent sees only what is
-                        saved. If it saves before you, your save is refused.
+                        {t(
+                            'Save your changes first: the agent sees only what is saved. If it saves before you, your save is refused.',
+                        )}
                     </p>
                 </>
             )}
             <Button variant="outline" size="sm" asChild>
-                <Link href={ai()}>How to connect an agent</Link>
+                <Link href={ai()}>{t('How to connect an agent')}</Link>
             </Button>
         </Popover>
     );

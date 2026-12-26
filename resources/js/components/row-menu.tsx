@@ -6,6 +6,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { t } from '@/lib/t';
 
 /** The actions of a row, or of a screen, that need no button of their own. Its children are DropdownMenuItem. */
 export function RowMenu({
@@ -27,8 +28,11 @@ export function RowMenu({
             <DropdownMenuTrigger asChild>
                 {ofScreen ? (
                     // The name starts with what is written on it, for who uses the voice.
-                    <Button variant="outline" aria-label={`More: ${label}`}>
-                        More
+                    <Button
+                        variant="outline"
+                        aria-label={t('More: :label', { label })}
+                    >
+                        {t('More')}
                         <ChevronDown aria-hidden="true" />
                     </Button>
                 ) : (

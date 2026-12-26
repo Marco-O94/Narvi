@@ -1,0 +1,11 @@
+{
+    "about": "The first sentence of the tools of this module, which the AI screen shows.",
+    "keys": [
+        "List the pages that are articles, drafts included, the last published first",
+        "List the authors that can sign an article",
+        "List the categories of the articles",
+        "Make a page an article, or change what it says about itself",
+        "Add somebody who signs articles, or change one",
+        "Add a category of articles, or change one"
+    ]
+}

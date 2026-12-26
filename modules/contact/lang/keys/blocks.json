@@ -1,0 +1,10 @@
+{
+    "about": "What the builder says of the settings of the blocks of this module that have no title: their names and choices.",
+    "keys": [
+        "Name label",
+        "Email label",
+        "Message label",
+        "Submit label",
+        "Success message"
+    ]
+}

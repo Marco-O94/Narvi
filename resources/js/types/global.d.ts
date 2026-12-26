@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            /** Of the panel, on its screens only. */
+            panelLanguage?: string;
             auth: Auth;
             /** The menu entries of the modules that the user may see, in the order of the menu. */
             moduleNavigation: ModuleEntry[];

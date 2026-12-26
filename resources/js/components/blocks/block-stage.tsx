@@ -5,6 +5,7 @@ import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
 import { useSiteTheme } from '@/components/blocks/site-theme';
 import { ButtonIconContext } from '@/components/ui/button';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** Blocks as the public site shows them on a page of this width, made smaller to fit in the space there is. */
@@ -140,7 +141,7 @@ class StageBoundary extends Component<
     }
 
     static getDerivedStateFromError(error: unknown) {
-        return { error: error instanceof Error ? error.message : 'Unknown' };
+        return { error: error instanceof Error ? error.message : t('Unknown') };
     }
 
     render() {
@@ -148,7 +149,7 @@ class StageBoundary extends Component<
             this.props.children
         ) : (
             <p className="p-6 text-sm text-danger">
-                The preview failed: {this.state.error}
+                {t('The preview failed: :error', { error: this.state.error })}
             </p>
         );
     }

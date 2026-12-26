@@ -25,9 +25,9 @@ class LibraryImage implements ValidationRule
         $media = is_string($value) ? Media::findBySrc($value) : null;
 
         if ($media === null) {
-            $fail('The :attribute must be the address of an image of the media library, such as "/storage/media/photo.jpg".');
+            $fail(__('rules.library_image'));
         } elseif ($this->square !== null && ($media->width !== $media->height || $media->width < $this->square)) {
-            $fail("The :attribute must be a square image of at least $this->square x $this->square pixels: this one has $media->width x $media->height.");
+            $fail(__('rules.square_image', ['side' => $this->square, 'width' => $media->width, 'height' => $media->height]));
         }
     }
 }

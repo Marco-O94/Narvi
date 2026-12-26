@@ -30,7 +30,7 @@ final class ChatGptChannel extends Channel
             'type' => 'string',
             'pattern' => '^[A-Z]{2}(,[A-Z]{2})*$',
             'maxLength' => 200,
-            'description' => 'The countries where the products are offered, in two capital letters and separated by commas, such as "US" or "US,CA". The specification of OpenAI names US, CA and MX: ask OpenAI before you write another one.',
+            'description' => __('The countries where the products are offered, in two capital letters and separated by commas, such as "US" or "US,CA". The specification of OpenAI names US, CA and MX: ask OpenAI before you write another one.'),
         ];
 
         return $schema;

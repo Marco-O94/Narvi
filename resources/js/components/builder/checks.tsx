@@ -1,14 +1,14 @@
 import { CircleAlert, ListChecks, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
-import { humanise } from '@/components/blocks/schema';
 import type { BlockType } from '@/components/blocks/tree';
 import { typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
 import { targetOf } from '@/components/builder/findings';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
-import { useRoot } from '@/components/builder/root';
+import { nameOfRoot, useRoot } from '@/components/builder/root';
 import type { useChecks } from '@/components/builder/use-checks';
 import { Button } from '@/components/ui/button';
+import { msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 const heading = 'text-[15px]/5.5 font-semibold';
@@ -60,11 +60,11 @@ export function Checks({
                 <Button
                     variant="ghost"
                     size="sm"
-                    title="Checks"
+                    title={t('Checks')}
                     className="aria-expanded:bg-accent max-xl:px-2"
                 >
                     <ListChecks aria-hidden="true" />
-                    <span className="max-xl:sr-only">Checks</span>
+                    <span className="max-xl:sr-only">{t('Checks')}</span>
                     <span
                         className={cn(
                             // As wide for one digit as for two.
@@ -81,37 +81,42 @@ export function Checks({
                     </span>
                     <span className="sr-only">
                         {count > 0
-                            ? ' to look at'
-                            : !failed && ' nothing to fix'}
+                            ? ` ${t('to look at')}`
+                            : !failed && ` ${t('nothing to fix')}`}
                     </span>
                 </Button>
             }
         >
-            <PopoverTitle className="sr-only">Checks</PopoverTitle>
+            <PopoverTitle className="sr-only">{t('Checks')}</PopoverTitle>
             {failed && (
                 <p role="alert" className="text-danger">
-                    The {root} could not be checked. Check your connection and
-                    that you are still logged in.
+                    {t(
+                        root === 'page'
+                            ? 'The page could not be checked. Check your connection and that you are still logged in.'
+                            : root === 'header'
+                              ? 'The header could not be checked. Check your connection and that you are still logged in.'
+                              : 'The footer could not be checked. Check your connection and that you are still logged in.',
+                    )}
                 </p>
             )}
             {!failed && count === 0 && (
-                <h3 className={heading}>Nothing to fix</h3>
+                <h3 className={heading}>{t('Nothing to fix')}</h3>
             )}
             {[
                 {
-                    title: 'To fix before saving',
+                    title: msg('To fix before saving'),
                     found: isDraft ? ofPage : [...ofPage, ...violations],
                     icon: CircleAlert,
                     tone: 'text-danger',
                 },
                 {
-                    title: 'To fix before publishing',
+                    title: msg('To fix before publishing'),
                     found: isDraft ? violations : [],
                     icon: CircleAlert,
                     tone: 'text-danger',
                 },
                 {
-                    title: 'Worth a look',
+                    title: msg('Worth a look'),
                     found: warnings,
                     icon: TriangleAlert,
                     tone: 'text-warning',
@@ -120,7 +125,7 @@ export function Checks({
                 .filter(({ found }) => found.length > 0)
                 .map(({ title, found, icon: Icon, tone }) => (
                     <section key={title}>
-                        <h3 className={heading}>{title}</h3>
+                        <h3 className={heading}>{t(title)}</h3>
                         <ul>
                             {found.map(({ path, message }) => {
                                 const { block, prop } = targetOf(blocks, path);
@@ -162,7 +167,7 @@ export function Checks({
                                                           ]
                                                               .filter(Boolean)
                                                               .join(', ')
-                                                        : humanise(root)}
+                                                        : nameOfRoot(root)}
                                                 </span>
                                                 {message}
                                             </span>
@@ -175,7 +180,7 @@ export function Checks({
                 ))}
             {isPage && isPublic && toFix > 0 && (
                 <p className="pt-1 text-xs/4.5 text-muted-foreground">
-                    To save this page unfinished, unpublish it first.
+                    {t('To save this page unfinished, unpublish it first.')}
                 </p>
             )}
         </Popover>

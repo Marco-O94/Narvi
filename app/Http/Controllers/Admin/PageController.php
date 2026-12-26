@@ -12,6 +12,7 @@ use App\RevisionConflict;
 use App\Rules\PagePath;
 use App\Site;
 use App\SiteFrame;
+use App\StoredText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -289,7 +290,7 @@ class PageController extends Controller
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = $violation->message;
+                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = StoredText::ofViolation($violation->message);
 
                 return $errors;
             }, []));

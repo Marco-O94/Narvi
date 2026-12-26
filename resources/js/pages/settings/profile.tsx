@@ -10,6 +10,7 @@ import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { t } from '@/lib/t';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
@@ -30,17 +31,23 @@ export default function Profile({
 
     return (
         <>
-            <Head title="Profile" />
+            <Head title={t('Profile')} />
 
             {mustVerifyEmail && auth.user.email_verified_at === null && (
                 <Alert variant="warning">
                     <MailWarning aria-hidden="true" />
-                    <AlertTitle>Your email address is not confirmed</AlertTitle>
+                    <AlertTitle>
+                        {t('Your email address is not confirmed')}
+                    </AlertTitle>
                     <AlertDescription>
                         <p role="status">
                             {status === 'verification-link-sent'
-                                ? 'A new link was sent to your email address.'
-                                : 'Open the link in the message we sent you.'}
+                                ? t(
+                                      'A new link was sent to your email address.',
+                                  )
+                                : t(
+                                      'Open the link in the message we sent you.',
+                                  )}
                         </p>
                         <Button
                             size="sm"
@@ -49,7 +56,7 @@ export default function Profile({
                             asChild
                         >
                             <Link href={send()} as="button">
-                                Send the link again
+                                {t('Send the link again')}
                             </Link>
                         </Button>
                     </AlertDescription>
@@ -65,20 +72,20 @@ export default function Profile({
                 {({ processing, errors }) => (
                     <SectionCard
                         icon={UserRound}
-                        title="Your details"
+                        title={t('Your details')}
                         footer={
                             <Button
                                 disabled={processing}
                                 data-test="update-profile-button"
                             >
-                                Save
+                                {t('Save')}
                             </Button>
                         }
                     >
                         <div className="space-y-5">
                             <FieldRow
                                 id="name"
-                                label="Name"
+                                label={t('Name')}
                                 required
                                 error={errors.name}
                             >
@@ -94,7 +101,7 @@ export default function Profile({
 
                             <FieldRow
                                 id="email"
-                                label="Email address"
+                                label={t('Email address')}
                                 required
                                 error={errors.email}
                             >
@@ -116,9 +123,11 @@ export default function Profile({
                                 errors.current_password) && (
                                 <FieldRow
                                     id="current_password"
-                                    label="Current password"
+                                    label={t('Current password')}
                                     required
-                                    hint="Needed to change your email address."
+                                    hint={t(
+                                        'Needed to change your email address.',
+                                    )}
                                     error={errors.current_password}
                                 >
                                     {(control) => (
@@ -140,11 +149,11 @@ export default function Profile({
     );
 }
 
-Profile.layout = {
+Profile.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Your account',
+            title: t('Your account'),
             href: edit(),
         },
     ],
-};
+});

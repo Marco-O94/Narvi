@@ -1,4 +1,5 @@
 /** A label inside a sentence: in lower case, but not an acronym such as that of "VAT number". */
+import { language, t } from '@/lib/t';
 export const inside = (words: string) =>
     /^\p{Lu}(?!\p{Lu})/u.test(words)
         ? words[0].toLowerCase() + words.slice(1)
@@ -13,8 +14,12 @@ const written =
 const chosen =
     /^(\p{L}+ )?(author|category|country|currency|date|day|file|icon|image|kind|language|package|page|photo|picture|zone)$/iu;
 
-/** What to do in an empty field with this label: "Write a title." */
+/** What to do in an empty field with this label: "Write a title." Another language would need the gender of each label, so there it is the same for all. */
 export function askFor(label: string) {
+    if (language() !== 'en') {
+        return t('This cannot be empty.');
+    }
+
     const verb = written.test(label)
         ? 'Write'
         : chosen.test(label)
@@ -41,7 +46,10 @@ const fieldOf = (message: string) =>
         .split('.')
         .findLast((name) => !/^\d+$/.test(name)) ?? '';
 
-/** The messages of the rules, those of Laravel and those of the JSON Schema of the blocks, and what a person does about each. */
+/**
+ * The messages of the rules, those of Laravel and those of the JSON Schema of the blocks, and what a person does about each. In another language
+ * those of Laravel come translated, from lang/<language>/validation.php, and only what the JSON Schema says goes through t().
+ */
 const rules: [RegExp, (found: string[], ask: string) => string][] = [
     [
         / field (is required|must have a value|must be a string)\b|^The string must not be empty$|^This field is required\.$|^The data \(null\) must match/,
@@ -49,26 +57,32 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
     ],
     [
         / must be a valid URL\.$|^The data must match the 'uri' format$/,
-        () => 'Start with https://, without spaces.',
+        () => t('Start with https://, without spaces.'),
     ],
     [
         /^The text does not have the expected form\. It must be a path of this site.*?( For an email.*)?$/,
         ([, isMail]) =>
             isMail
-                ? 'For a link to an email address or a phone number, use the block Styled text.'
-                : 'Start with / for a page of this site, or with https://, without spaces.',
+                ? t(
+                      'For a link to an email address or a phone number, use the block Styled text.',
+                  )
+                : t(
+                      'Start with / for a page of this site, or with https://, without spaces.',
+                  ),
     ],
     [
         / must be a valid email address\.$|^The data must match the 'email' format$/,
-        () => 'Write a whole address, such as name@example.com.',
+        () => t('Write a whole address, such as name@example.com.'),
     ],
     [
         /^Maximum string length is (\d+)| must not be greater than (\d+) characters\.$/,
-        ([, max, most]) => `Shorten it to ${max ?? most} characters.`,
+        ([, max, most]) =>
+            t('Shorten it to :max characters.', { max: max ?? most }),
     ],
     [
         /^Minimum string length is (\d+)| must be at least (\d+) characters\.$/,
-        ([, min, least]) => `Write at least ${min ?? least} characters.`,
+        ([, min, least]) =>
+            t('Write at least :min characters.', { min: min ?? least }),
     ],
     [
         / must be between (\S+) and (\S+) characters\.$/,
@@ -76,23 +90,23 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
     ],
     [
         /^Array should have at least (\d+) items| must have at least (\d+) items\.$/,
-        ([, min, least]) => `Add at least ${min ?? least}.`,
+        ([, min, least]) => t('Add at least :min.', { min: min ?? least }),
     ],
     [
         /^Array should have at most (\d+) items| must not have more than (\d+) items\.$/,
-        ([, max, most]) => `Keep ${max ?? most} at most.`,
+        ([, max, most]) => t('Keep :max at most.', { max: max ?? most }),
     ],
     [
         /^Array must have unique items| has a duplicate value\.$/,
-        () => 'It is there twice: keep one.',
+        () => t('It is there twice: keep one.'),
     ],
     [
         /^Number must be greater than or equal to (\S+)$| must be at least ([\d.]+)\.$/,
-        ([, min, least]) => `Write ${min ?? least} or more.`,
+        ([, min, least]) => t('Write :min or more.', { min: min ?? least }),
     ],
     [
         /^Number must be lower than or equal to (\S+)$| must not be greater than ([\d.]+)\.$/,
-        ([, max, most]) => `Write ${max ?? most} or less.`,
+        ([, max, most]) => t('Write :max or less.', { max: max ?? most }),
     ],
     [
         / must not be greater than (\d+) kilobytes\.$/,
@@ -105,20 +119,23 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
     ],
     [
         / must be an integer\.$|must match the type: integer$/,
-        () => 'Write a whole number.',
+        () => t('Write a whole number.'),
     ],
     [
         / must be a number\.$|must match the type: number$/,
-        () => 'Write a number.',
+        () => t('Write a number.'),
     ],
     [
         /^The selected .+ is invalid\.$|^The \S+ must be one of /,
-        () => 'Choose one from the list.',
+        () => t('Choose one from the list.'),
     ],
-    [/ must be a valid timezone\.$/, () => 'Choose a time zone from the list.'],
+    [
+        / must be a valid timezone\.$/,
+        () => t('Choose a time zone from the list.'),
+    ],
     [
         / must be a valid date\.$| must match the format Y-m-d\.$|^The data must match the 'date' format$/,
-        () => 'Choose a whole date.',
+        () => t('Choose a whole date.'),
     ],
     [
         / must be a date (after|before)( or equal to)? (today|tomorrow|[\d-]+)\.$/,
@@ -130,30 +147,31 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
     [
         // The message names the field of the first day.
         / must be a date after or equal to /,
-        () => 'Choose the same day as the first or a later one.',
+        () => t('Choose the same day as the first or a later one.'),
     ],
-    [/ must be a date before /, () => 'Choose an earlier day.'],
-    [/ must match the format H:i\.$/, () => 'Write the time as 09:30.'],
+    [/ must be a date before /, () => t('Choose an earlier day.')],
+    [/ must match the format H:i\.$/, () => t('Write the time as 09:30.')],
     [
         / has already been taken\.$/,
-        () => 'It is already in use: write another.',
+        () => t('It is already in use: write another.'),
     ],
-    [/ confirmation does not match\.$/, () => 'The two are not the same.'],
+    [/ confirmation does not match\.$/, () => t('The two are not the same.')],
     [
         / must contain at least one (.+)\.$/,
         ([, what]) => `Use at least one ${what}.`,
     ],
     [
         / should match pattern: \^#\[0-9a-fA-F\]/,
-        () => 'Write a colour such as #1d4ed8.',
+        () => t('Write a colour such as #1d4ed8.'),
     ],
     [
         /^The page is public, so visitors would see this at once\./,
-        () => 'The page is public: to save it unfinished, unpublish it first.',
+        () =>
+            t('The page is public: to save it unfinished, unpublish it first.'),
     ],
     [
         / field format is invalid\.$|^The text does not have the expected form\. The string should match pattern/,
-        () => 'This does not have the expected form.',
+        () => t('This does not have the expected form.'),
     ],
 ];
 

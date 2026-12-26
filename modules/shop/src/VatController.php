@@ -21,7 +21,7 @@ class VatController extends Controller
     public function edit(): Response
     {
         $selling = Selling::current();
-        $countries = Vat::countries('en', self::countries());
+        $countries = Vat::countries(app()->getLocale(), self::countries());
 
         return Inertia::render('modules/shop/vat', [
             'countries' => array_map(fn (string $code, string $name): array => ['code' => $code, 'name' => $name], array_keys($countries), $countries),

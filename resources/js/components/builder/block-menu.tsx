@@ -26,6 +26,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu';
+import { msg, t } from '@/lib/t';
 
 /** What can be done with the selected block. Undefined for what is not possible now. */
 export type BlockActions = Record<
@@ -58,29 +59,29 @@ type Entry = [
 
 const groups: Entry[][] = [
     [
-        ['edit', 'Edit', Pencil],
-        ['parent', 'Select the parent', CornerLeftUp, 'Esc'],
-        ['addSection', 'Add a section after it…', Plus],
+        ['edit', msg('Edit'), Pencil],
+        ['parent', msg('Select the parent'), CornerLeftUp, 'Esc'],
+        ['addSection', msg('Add a section after it…'), Plus],
     ],
     [
-        ['duplicate', 'Duplicate', CopyPlus, 'Mod+D'],
-        ['copy', 'Copy', Copy, 'Mod+C'],
-        ['cut', 'Cut', Scissors, 'Mod+X'],
-        ['paste', 'Paste', ClipboardPaste, 'Mod+V'],
-        ['copyStyle', 'Copy the style', Paintbrush],
-        ['pasteStyle', 'Paste the style', Palette],
+        ['duplicate', msg('Duplicate'), CopyPlus, 'Mod+D'],
+        ['copy', msg('Copy'), Copy, 'Mod+C'],
+        ['cut', msg('Cut'), Scissors, 'Mod+X'],
+        ['paste', msg('Paste'), ClipboardPaste, 'Mod+V'],
+        ['copyStyle', msg('Copy the style'), Paintbrush],
+        ['pasteStyle', msg('Paste the style'), Palette],
     ],
     [
-        ['up', 'Move up', ArrowUp, 'Alt+↑'],
-        ['down', 'Move down', ArrowDown, 'Alt+↓'],
-        ['into', 'Move into the block above', IndentIncrease, 'Alt+→'],
-        ['out', 'Move out of its parent', IndentDecrease, 'Alt+←'],
-        ['moveTo', 'Move to…', Move],
+        ['up', msg('Move up'), ArrowUp, 'Alt+↑'],
+        ['down', msg('Move down'), ArrowDown, 'Alt+↓'],
+        ['into', msg('Move into the block above'), IndentIncrease, 'Alt+→'],
+        ['out', msg('Move out of its parent'), IndentDecrease, 'Alt+←'],
+        ['moveTo', msg('Move to…'), Move],
     ],
     [
-        ['separate', 'Turn into separate blocks', Ungroup],
-        ['shortcuts', 'Keyboard shortcuts', Keyboard, '?'],
-        ['remove', 'Delete', Trash2, 'Delete'],
+        ['separate', msg('Turn into separate blocks'), Ungroup],
+        ['shortcuts', msg('Keyboard shortcuts'), Keyboard, '?'],
+        ['remove', msg('Delete'), Trash2, 'Delete'],
     ],
 ];
 
@@ -104,7 +105,7 @@ export const BlockMenu = ({
 }) => (
     <PointMenu
         at={at}
-        label={`${title} actions`}
+        label={t(':title actions', { title })}
         className="w-68"
         onClose={onClose}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -126,10 +127,12 @@ export const BlockMenu = ({
                         >
                             <Icon aria-hidden="true" />
                             {name === 'paste'
-                                ? pastesInside
-                                    ? 'Paste inside'
-                                    : 'Paste after'
-                                : label}
+                                ? t(
+                                      pastesInside
+                                          ? 'Paste inside'
+                                          : 'Paste after',
+                                  )
+                                : t(label)}
                             {keys && (
                                 <DropdownMenuShortcut className="tracking-normal">
                                     {keysOf(keys)}

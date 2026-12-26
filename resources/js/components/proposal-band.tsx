@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { t } from '@/lib/t';
 
 /** After one of several answers, whose buttons are gone: the keyboard goes on from what still waits. */
 export const keepFocus = (band: RefObject<HTMLElement | null>) => {
@@ -17,7 +18,7 @@ export function Change({ from, to }: { from: ReactNode; to: ReactNode }) {
     return (
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm/6 tabular-nums">
             <span className="text-muted-foreground">
-                <span className="sr-only">Now: </span>
+                <span className="sr-only">{t('Now:')} </span>
                 {from}
             </span>
             <ArrowRight
@@ -25,7 +26,7 @@ export function Change({ from, to }: { from: ReactNode; to: ReactNode }) {
                 className="size-4 shrink-0 self-center text-muted-foreground"
             />
             <strong className="text-lg/6 font-semibold wrap-anywhere">
-                <span className="sr-only">It would be: </span>
+                <span className="sr-only">{t('It would be:')} </span>
                 {to}
             </strong>
         </p>

@@ -1,5 +1,4 @@
 import { ChevronDown } from 'lucide-react';
-import { humanise } from '@/components/blocks/schema';
 import { IconButton } from '@/components/icon-button';
 import { menuLook } from '@/components/builder/point-menu';
 import { useRoot } from '@/components/builder/root';
@@ -12,6 +11,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** What was done since the page was opened, the last change first, to go back to any of it. */
@@ -25,7 +25,14 @@ export const Steps = ({
     future: Step[];
     onStep: (by: number) => void;
 }) => {
-    const opened = `${humanise(useRoot())} opened`;
+    const root = useRoot();
+    const opened = t(
+        root === 'page'
+            ? 'Page opened'
+            : root === 'header'
+              ? 'Header opened'
+              : 'Footer opened',
+    );
 
     return (
         <DropdownMenu>
@@ -33,7 +40,7 @@ export const Steps = ({
                 <IconButton
                     size="sm"
                     className="-ml-1 w-5 has-[>svg]:px-0 aria-expanded:bg-accent max-md:hidden"
-                    label="Changes to undo"
+                    label={t('Changes to undo')}
                 >
                     <ChevronDown aria-hidden="true" />
                 </IconButton>
@@ -47,7 +54,7 @@ export const Steps = ({
                 )}
             >
                 <DropdownMenuLabel className="p-0 pb-2 text-[15px]/5.5 font-semibold">
-                    Changes to undo
+                    {t('Changes to undo')}
                 </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
                     value={String(past.length)}

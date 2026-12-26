@@ -23,20 +23,21 @@ import {
 import type { Spot } from '@/components/builder/writing';
 import { InlineText } from '@/lib/block-text';
 import type { BlockTextProps } from '@/lib/block-text';
+import { msg, t } from '@/lib/t';
 
 /** What an empty text asks for, where the name of its field does not say it. */
 const hints: Record<string, string> = {
-    'core/heading text': 'Write a title',
-    'core/text text': 'Write a text',
-    'core/styled-text text': 'Write a few words',
-    'core/badge text': 'Label',
-    'core/list items': 'Write a point',
-    'core/quote text': 'The words of the person',
-    'core/faq items/question': 'Write a question',
-    'core/faq items/answer': 'Write the answer',
-    'core/card title': 'Card title',
-    'core/button label': 'Button text',
-    'core/nav links/label': 'Link',
+    'core/heading text': msg('Write a title'),
+    'core/text text': msg('Write a text'),
+    'core/styled-text text': msg('Write a few words'),
+    'core/badge text': msg('Label'),
+    'core/list items': msg('Write a point'),
+    'core/quote text': msg('The words of the person'),
+    'core/faq items/question': msg('Write a question'),
+    'core/faq items/answer': msg('Write the answer'),
+    'core/card title': msg('Card title'),
+    'core/button label': msg('Button text'),
+    'core/nav links/label': msg('Link'),
 };
 
 /** What BlockText draws in the builder: the same text, which can be written in where it is. */
@@ -57,8 +58,8 @@ export function EditableText({ at, ...text }: BlockTextProps) {
         return <InlineText at={at} {...text} />;
     }
 
-    const hint =
-        hints[`${type} ${at.replace(/\/\d+/g, '')}`] ?? `${labelOf(path)}…`;
+    const asked = hints[`${type} ${at.replace(/\/\d+/g, '')}`];
+    const hint = asked ? t(asked) : `${labelOf(path)}…`;
 
     if (open) {
         return <Writer key={open.session} spot={open} hint={hint} {...text} />;

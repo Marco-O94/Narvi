@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\PanelErrorPage;
 use App\Models\Page;
 use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -58,6 +61,19 @@ class ErrorPagesTest extends TestCase
         // A visitor of the site is not sent to the dashboard.
         $this->get('/fail-in-public')->assertInternalServerError()->assertDontSee(['data-page', 'secret'], false);
         $this->getJson('/admin/fail/500')->assertInternalServerError()->assertExactJson(['message' => 'Server Error']);
+    }
+
+    public function test_the_error_page_of_the_panel_needs_no_user(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        // As when the database is down, and the session is somewhere else.
+        $request = Request::create('/admin/unknown', server: ['HTTP_ACCEPT_LANGUAGE' => 'it']);
+        $request->setUserResolver(fn () => throw new RuntimeException('no database'));
+
+        $page = PanelErrorPage::render(new Response('plain', 500), $request);
+
+        $this->assertSame(500, $page->getStatusCode());
+        $this->assertStringContainsString('<html lang="it"', (string) $page->getContent());
     }
 
     public function test_a_refused_call_of_an_agent_is_answered_in_json_whatever_it_accepts(): void

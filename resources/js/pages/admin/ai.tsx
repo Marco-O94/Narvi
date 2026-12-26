@@ -17,6 +17,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { msg, t, tn, tx } from '@/lib/t';
 import { ai } from '@/routes/admin';
 import { index as tokens } from '@/routes/tokens';
 
@@ -45,43 +46,51 @@ const repository = 'https://github.com/Marco-O94/Narvi/blob/main';
 
 const reading = [
     {
-        title: 'MCP server guide',
+        title: msg('MCP server guide'),
         path: 'docs/mcp.md',
-        text: 'The server in full: tokens, scopes, limits and every tool.',
+        text: msg('The server in full: tokens, scopes, limits and every tool.'),
     },
     {
-        title: 'Skill: build a page',
+        title: msg('Skill: build a page'),
         path: '.ai/skills/narvi-build-page/SKILL.md',
-        text: 'For an agent that builds or changes a page.',
+        text: msg('For an agent that builds or changes a page.'),
     },
     {
-        title: 'Skill: create a block',
+        title: msg('Skill: create a block'),
         path: '.ai/skills/narvi-create-block/SKILL.md',
-        text: 'For an agent that creates a block.',
+        text: msg('For an agent that creates a block.'),
     },
     {
-        title: 'Skill: check a block',
+        title: msg('Skill: check a block'),
         path: '.ai/skills/narvi-verify-block/SKILL.md',
-        text: 'For an agent that checks a block and fixes it.',
+        text: msg('For an agent that checks a block and fixes it.'),
     },
 ];
 
 const requests = [
     {
-        label: 'A new page (write)',
-        text: 'Build a pricing page with three plans and save it as a draft. Do not publish it.',
+        label: msg('A new page (write)'),
+        text: msg(
+            'Build a pricing page with three plans and save it as a draft. Do not publish it.',
+        ),
     },
     {
-        label: 'A change to a page (write)',
-        text: 'Read the home page and rewrite its first section to be shorter. Show me the new text before you save.',
+        label: msg('A change to a page (write)'),
+        text: msg(
+            'Read the home page and rewrite its first section to be shorter. Show me the new text before you save.',
+        ),
     },
     {
-        label: 'The look of the site (admin)',
-        text: 'Suggest a calmer theme for this site. Try it with a dry run and tell me what would change.',
+        label: msg('The look of the site (admin)'),
+        text: msg(
+            'Suggest a calmer theme for this site. Try it with a dry run and tell me what would change.',
+        ),
     },
     {
-        label: 'A check (read)',
-        text: 'Read every published page and list those without a description. Change nothing.',
+        label: msg('A check (read)'),
+        text: msg(
+            'Read every published page and list those without a description. Change nothing.',
+        ),
     },
 ];
 
@@ -92,111 +101,141 @@ export default function Ai({
     connect,
 }: Props) {
     const guardrails = [
-        ['Drafts', 'A new page stays a draft until it is published.'],
-        ['Checked', 'Every change is validated. One that fails saves nothing.'],
+        [t('Drafts'), t('A new page stays a draft until it is published.')],
         [
-            'Recorded',
-            'Every change made with a token is written to a log file on the server (storage/logs), with the name of the token.',
+            t('Checked'),
+            t('Every change is validated. One that fails saves nothing.'),
         ],
         [
-            'Reversible',
-            `Pages and site settings keep their last ${revisionsKept} versions. Only an administrator can restore those of the site.`,
+            t('Recorded'),
+            t(
+                'Every change made with a token is written to a log file on the server (storage/logs), with the name of the token.',
+            ),
         ],
         [
-            'Limited',
-            'You choose what a token can do: read, write or administer. An agent on the same computer as the site needs no token, and has no limit.',
+            t('Reversible'),
+            t(
+                'Pages and site settings keep their last :count versions. Only an administrator can restore those of the site.',
+                { count: revisionsKept },
+            ),
         ],
         [
-            'No code',
-            'The tools take data. None of them writes or runs code on the server.',
+            t('Limited'),
+            t(
+                'You choose what a token can do: read, write or administer. An agent on the same computer as the site needs no token, and has no limit.',
+            ),
+        ],
+        [
+            t('No code'),
+            t(
+                'The tools take data. None of them writes or runs code on the server.',
+            ),
         ],
     ];
 
     return (
         <>
-            <Head title="AI" />
+            <Head title={t('AI')} />
 
             <Page>
                 <PageHeader
-                    title="AI"
-                    description="Connect an AI agent to build and change this site."
+                    title={t('AI')}
+                    description={t(
+                        'Connect an AI agent to build and change this site.',
+                    )}
                 />
 
                 <SectionCard
                     icon={Plug}
-                    title="Connect"
-                    description="An agent is an AI app such as Claude Code. It connects to Narvi through MCP, a standard way to give an AI app tools. Choose one way: both give the same tools."
+                    title={t('Connect')}
+                    description={t(
+                        'An agent is an AI app such as Claude Code. It connects to Narvi through MCP, a standard way to give an AI app tools. Choose one way: both give the same tools.',
+                    )}
                 >
                     <div className="grid gap-x-10 gap-y-8 border-t pt-5 md:pt-6 xl:grid-cols-[2fr_3fr]">
                         <div className="min-w-0 space-y-5">
-                            <Way title="The agent runs on the same computer as the site">
-                                It needs no token, so nothing limits it: it can
-                                use every tool, and its calls are not in the
-                                log.
+                            <Way
+                                title={t(
+                                    'The agent runs on the same computer as the site',
+                                )}
+                            >
+                                {t(
+                                    'It needs no token, so nothing limits it: it can use every tool, and its calls are not in the log.',
+                                )}
                             </Way>
                             <CopyField
                                 kind="code"
-                                label="For Claude Code: run this in a terminal, in the folder of the site"
+                                label={t(
+                                    'For Claude Code: run this in a terminal, in the folder of the site',
+                                )}
                                 value={connect.local.claude}
                             />
                             <CopyField
                                 kind="code"
-                                label="Command for any other client"
+                                label={t('Command for any other client')}
                                 value={connect.local.server}
                             />
                             <CopyField
                                 kind="code"
-                                label="The same command as JSON"
+                                label={t('The same command as JSON')}
                                 value={json(connect.local.config)}
                             />
                             <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
-                                The client must start it in the folder of the
-                                site. If it cannot, write the full path of
-                                artisan.
+                                {t(
+                                    'The client must start it in the folder of the site. If it cannot, write the full path of artisan.',
+                                )}
                             </p>
                         </div>
                         <div className="min-w-0 space-y-5">
-                            <Way title="The agent runs somewhere else (HTTP)">
-                                It signs in with a token, which works like a
-                                password for one agent. Create one in{' '}
-                                <TextLink href={tokens()}>
-                                    Access tokens
-                                </TextLink>
-                                : choose Write to build pages, Read to only
-                                look, or Admin to also change the theme, the
-                                header and the blocks. Then put it in place of{' '}
-                                {placeholder}. Only an administrator can create
-                                an admin token.
+                            <Way
+                                title={t(
+                                    'The agent runs somewhere else (HTTP)',
+                                )}
+                            >
+                                {tx(
+                                    'It signs in with a token, which works like a password for one agent. Create one in <a>Access tokens</a>: choose Write to build pages, Read to only look, or Admin to also change the theme, the header and the blocks. Then put it in place of :placeholder. Only an administrator can create an admin token.',
+                                    {
+                                        a: (words) => (
+                                            <TextLink href={tokens()}>
+                                                {words}
+                                            </TextLink>
+                                        ),
+                                        placeholder,
+                                    },
+                                )}
                             </Way>
                             <CopyField
                                 kind="code"
-                                label="Address"
+                                label={t('Address')}
                                 value={connect.http.endpoint}
                             />
                             <CopyField
                                 kind="code"
-                                label="For Claude Code: run this in a terminal"
+                                label={t(
+                                    'For Claude Code: run this in a terminal',
+                                )}
                                 value={connect.http.claude}
                             />
                             <CopyField
                                 kind="code"
-                                label="Configuration for any other client"
+                                label={t('Configuration for any other client')}
                                 value={json(connect.http.config)}
                             />
                             <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
-                                Use HTTPS: over plain HTTP others can read the
-                                token on the way. Keep it out of files that you
-                                share. Any token can also read the data of
-                                modules, such as messages from visitors.
+                                {t(
+                                    'Use HTTPS: over plain HTTP others can read the token on the way. Keep it out of files that you share. Any token can also read the data of modules, such as messages from visitors.',
+                                )}
                             </p>
                         </div>
                     </div>
                     <p className="mt-5 text-sm/6 text-muted-foreground">
-                        Some clients use other names for the fields of the JSON.
+                        {t(
+                            'Some clients use other names for the fields of the JSON.',
+                        )}
                     </p>
                 </SectionCard>
 
-                <SectionCard icon={ShieldCheck} title="Safeguards">
+                <SectionCard icon={ShieldCheck} title={t('Safeguards')}>
                     <dl className="divide-y border-t text-sm/6">
                         {guardrails.map(([name, text]) => (
                             <div
@@ -214,8 +253,10 @@ export default function Ai({
 
                 <SectionCard
                     icon={ListChecks}
-                    title="What an agent can do"
-                    description="The word at the end of a row is the scope that a token needs. Write includes read, and admin includes both. A tool that changes something can first do a dry run: it says what would change and saves nothing."
+                    title={t('What an agent can do')}
+                    description={t(
+                        'The word at the end of a row is the scope that a token needs. Write includes read, and admin includes both. A tool that changes something can first do a dry run: it says what would change and saves nothing.',
+                    )}
                     flush
                 >
                     <div className="@container divide-y">
@@ -227,12 +268,12 @@ export default function Ai({
                                             aria-hidden="true"
                                             className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
                                         />
-                                        {title}
+                                        {t(title)}
                                         <span className="ml-auto font-normal text-muted-foreground tabular-nums">
-                                            {tools.length}{' '}
-                                            {tools.length === 1
-                                                ? 'tool'
-                                                : 'tools'}
+                                            {tn(
+                                                ':count tool|:count tools',
+                                                tools.length,
+                                            )}
                                         </span>
                                     </CollapsibleTrigger>
                                 </h3>
@@ -253,16 +294,18 @@ export default function Ai({
 
                 <SectionCard
                     icon={MessageSquareText}
-                    title="Try it"
-                    description="Paste one of these to a connected agent. The word in brackets is the scope that its token needs."
+                    title={t('Try it')}
+                    description={t(
+                        'Paste one of these to a connected agent. The word in brackets is the scope that its token needs.',
+                    )}
                 >
                     <div className="grid gap-x-10 gap-y-5 xl:grid-cols-2">
                         {requests.map(({ label, text }) => (
                             <CopyField
                                 key={label}
                                 kind="text"
-                                label={label}
-                                value={text}
+                                label={t(label)}
+                                value={t(text)}
                             />
                         ))}
                     </div>
@@ -270,8 +313,10 @@ export default function Ai({
 
                 <SectionCard
                     icon={BookOpen}
-                    title="Read more"
-                    description="These open on GitHub. A skill is a guide written for an agent."
+                    title={t('Read more')}
+                    description={t(
+                        'These open on GitHub. A skill is a guide written for an agent.',
+                    )}
                 >
                     <ul className="divide-y border-t text-sm/6">
                         {reading.map(({ title, path, text }) => (
@@ -285,11 +330,14 @@ export default function Ai({
                                     rel="noopener noreferrer"
                                     className="justify-self-start underline decoration-muted-foreground/60 underline-offset-4 transition-colors hover:decoration-current"
                                 >
-                                    {title}
-                                    <span className="sr-only"> (new tab)</span>
+                                    {t(title)}
+                                    <span className="sr-only">
+                                        {' '}
+                                        {t('(new tab)')}
+                                    </span>
                                 </a>
                                 <span className="max-w-[72ch] text-muted-foreground">
-                                    {text}
+                                    {t(text)}
                                 </span>
                             </li>
                         ))}
@@ -316,16 +364,20 @@ function ToolRow({ tool }: { tool: McpTool }) {
                 {tool.name}
             </code>
             <span className="text-muted-foreground @2xl:order-last">
-                <span className="sr-only">Scope: </span>
-                {tool.scope}
+                {tx('<sr>Scope: </sr>:scope', {
+                    sr: (words) => <span className="sr-only">{words}</span>,
+                    scope: t(tool.scope, {}, 'scope'),
+                })}
             </span>
             <p className="max-w-[72ch] text-muted-foreground @max-2xl:col-span-2">
-                {tool.description}.
+                {t(tool.description)}.
                 {tool.installs &&
-                    ' Needs admin if the page comes with new blocks.'}
+                    ` ${t('Needs admin if the page comes with new blocks.')}`}
                 {/* Only what the scope and the text above the list do not say. */}
-                {!tool.writes && tool.scope !== 'read' && ' Only reads.'}
-                {tool.writes && !tool.dryRun && ' Has no dry run.'}
+                {!tool.writes &&
+                    tool.scope !== 'read' &&
+                    ` ${t('Only reads.')}`}
+                {tool.writes && !tool.dryRun && ` ${t('Has no dry run.')}`}
             </p>
         </li>
     );
@@ -335,6 +387,6 @@ function json(config: object): string {
     return JSON.stringify(config, null, 2);
 }
 
-Ai.layout = {
-    breadcrumbs: [{ title: 'AI', href: ai() }],
-};
+Ai.layout = () => ({
+    breadcrumbs: [{ title: t('AI'), href: ai() }],
+});

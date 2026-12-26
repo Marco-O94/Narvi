@@ -100,7 +100,7 @@ class Redirect extends Model
             'path' => ['bail', 'required', new RedirectPath, function (string $attribute, string $value, Closure $fail): void {
                 // Nobody sees the redirect of a page in the trash, so it does not hold the path.
                 if (Page::query()->where('path', self::form($value))->exists() || self::shown()->where('path', self::form($value))->exists()) {
-                    $fail('A page or another redirect uses this path.');
+                    $fail(__('A page or another redirect uses this path.'));
                 }
             }],
             'target' => ['bail', 'nullable', 'required_unless:gone,true', 'prohibited_if:gone,true', new PagePath, Rule::exists('pages', 'path')->withoutTrashed()],
@@ -114,9 +114,9 @@ class Redirect extends Model
     public static function messages(): array
     {
         return [
-            'target.required_unless' => 'The target field is required, unless the old address is gone for good.',
-            'target.prohibited_if' => 'An address that is gone for good has no target.',
-            'target.exists' => 'No page has this path.',
+            'target.required_unless' => __('The target field is required, unless the old address is gone for good.'),
+            'target.prohibited_if' => __('An address that is gone for good has no target.'),
+            'target.exists' => __('No page has this path.'),
         ];
     }
 

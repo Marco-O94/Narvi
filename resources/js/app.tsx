@@ -12,6 +12,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { keepDataFresh } from '@/lib/fresh-data';
 import { showHttpErrors } from '@/lib/http-errors';
 import { measurePage } from '@/lib/measure';
+import { language, speak } from '@/lib/t';
 import { watchTravel } from '@/lib/travel';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Narvi';
@@ -28,7 +29,11 @@ watchTravel();
 
 void createInertiaApp({
     resolve: async (name, page) => {
-        const { default: Page } = await pages[`./pages/${name}.tsx`]();
+        const [{ default: Page }] = await Promise.all([
+            pages[`./pages/${name}.tsx`](),
+            // English for the public site: the renderer of the server draws both, one after the other.
+            speak(isPublic(name) ? undefined : page?.props.panelLanguage),
+        ]);
 
         if (page && typeof window !== 'undefined') {
             const isHere =
@@ -63,6 +68,11 @@ void createInertiaApp({
         }
 
         if (!isPublic(name)) {
+            // Signing in can change it without a full load.
+            if (typeof document !== 'undefined') {
+                document.documentElement.lang = language();
+            }
+
             ({ actionIcon: pickIcon } =
                 await import('@/components/action-icon'));
         }

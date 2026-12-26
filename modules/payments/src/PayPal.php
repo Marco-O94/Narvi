@@ -47,20 +47,20 @@ final class PayPal extends HostedProvider
 
     public function description(): string
     {
-        return 'Visitors pay with their PayPal account, or with what PayPal offers them, on a page of PayPal. The sandbox lets only administrators try it.';
+        return __('Visitors pay with their PayPal account, or with what PayPal offers them, on a page of PayPal. The sandbox lets only administrators try it.');
     }
 
     public function visitorData(): string
     {
-        return 'The name and the address of the delivery, the amount, the language and the address of the page of their order or booking go to PayPal for each visitor who pays there.';
+        return __('The name and the address of the delivery, the amount, the language and the address of the page of their order or booking go to PayPal for each visitor who pays there.');
     }
 
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'required' => ['environment', 'clientId', 'webhookId'], 'properties' => [
-            'environment' => ['type' => 'string', 'enum' => ['sandbox', 'live'], 'default' => 'sandbox', 'description' => '“sandbox” to try it without money, “live” to sell. Each has its own client ID, secret and webhook.'],
-            'clientId' => ['type' => 'string', 'title' => 'Client ID', 'pattern' => '^[A-Za-z0-9_-]{10,200}$', 'description' => 'Of the app that you made at developer.paypal.com. It is not a secret.'],
-            'webhookId' => ['type' => 'string', 'title' => 'Webhook ID', 'pattern' => '^[A-Za-z0-9]{1,50}$', 'description' => 'PayPal shows it next to the webhook, after you added the address above.'],
+            'environment' => ['type' => 'string', 'enum' => ['sandbox', 'live'], 'default' => 'sandbox', 'description' => __('“sandbox” to try it without money, “live” to sell. Each has its own client ID, secret and webhook.')],
+            'clientId' => ['type' => 'string', 'title' => 'Client ID', 'pattern' => '^[A-Za-z0-9_-]{10,200}$', 'description' => __('Of the app that you made at developer.paypal.com. It is not a secret.')],
+            'webhookId' => ['type' => 'string', 'title' => 'Webhook ID', 'pattern' => '^[A-Za-z0-9]{1,50}$', 'description' => __('PayPal shows it next to the webhook, after you added the address above.')],
         ]];
     }
 
@@ -71,7 +71,7 @@ final class PayPal extends HostedProvider
 
     public function messagesHint(): string
     {
-        return 'In your app at developer.paypal.com add this address as a webhook, and choose these events: '.implode(', ', self::MESSAGES).'. The invented messages of the simulator of PayPal are refused here, because PayPal does not sign them.';
+        return __('In your app at developer.paypal.com add this address as a webhook, and choose these events: :events. The invented messages of the simulator of PayPal are refused here, because PayPal does not sign them.', ['events' => implode(', ', self::MESSAGES)]);
     }
 
     public function label(string $language): string
