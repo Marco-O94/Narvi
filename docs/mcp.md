@@ -216,16 +216,17 @@ An unknown argument is refused too, so a misspelt `dry_run` never becomes a real
 
 `validate_page`, `save_page` and `save_theme` also return `warnings`, a list like `violations`. The call goes on: they name what is allowed and likely a mistake. An agent should correct each one, or tell the user why not.
 
-| Rule         | Meaning                                                                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `heading`    | A second title of level 1 in the page                                                                                                                      |
-| `anchor`     | Two boxes of the page have the same `anchor`, or a link such as `/services#prices` leads to one that the page does not have. Links inside a text count too |
-| `tabs`       | A `core/tabs` has more or fewer child blocks than `labels`. A label without a block opens nothing, and the last label shows the blocks left over           |
-| `html`       | A text that takes `**bold**`, `*italic*` and links holds an HTML tag, which visitors see as it is typed                                                    |
-| `columns`    | A `core/box` takes more columns than its `core/grid` has                                                                                                   |
-| `empty`      | A section, a grid, a stack or a box holds nothing, so visitors see only the space it takes. A box with an `anchor` can be there for the links to it        |
-| `image`      | An address under `/storage/media/` is of no image of the [library](media.md), so visitors see an empty frame                                               |
-| `visibility` | In a theme: buttons in the main colour hardly show on the page, or are inverted in a band of about the same colour. See [site.md](site.md#contrast)        |
+| Rule         | Meaning                                                                                                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `heading`    | A second title of level 1 in the page                                                                                                                                                                                                                              |
+| `anchor`     | Two boxes of the page have the same `anchor`, or a link such as `/services#prices` leads to one that the page does not have. Links inside a text count too                                                                                                         |
+| `tabs`       | A `core/tabs` has more or fewer child blocks than `labels`. A label without a block opens nothing, and the last label shows the blocks left over                                                                                                                   |
+| `html`       | A text that takes `**bold**`, `*italic*` and links holds an HTML tag, which visitors see as it is typed                                                                                                                                                            |
+| `columns`    | A `core/box` takes more columns than its `core/grid` has                                                                                                                                                                                                           |
+| `empty`      | A section, a grid, a stack or a box holds nothing, so visitors see only the space it takes. A box with an `anchor` can be there for the links to it                                                                                                                |
+| `image`      | An address under `/storage/media/` is of no image of the [library](media.md), so visitors see an empty frame                                                                                                                                                       |
+| `path`       | `save_page` gives a page a path or a language, and the page is in another language than the site but not under its tag, such as `/en/about`. The message has the usual path. Here `file` is `arguments` and `path` is `/path`. See [Languages](pages.md#languages) |
+| `visibility` | In a theme: buttons in the main colour hardly show on the page, or are inverted in a band of about the same colour. See [site.md](site.md#contrast)                                                                                                                |
 
 ## Revisions and conflicts
 
@@ -372,7 +373,7 @@ A site with other [languages](site.md#languages) has a page for each version. An
 
 1. `get_site` gives `language` and `languages`. A language that is missing is added with `save_site`, such as `{"languages": {"en": {}}}`.
 2. `get_page` gives the page to translate, and `versions` those there are.
-3. `save_page` creates the new one, with its own `path`, the texts in the other language, `"language": "en"` and `"translation_of": "/chi-siamo"`, the path of any version of the group.
+3. `save_page` creates the new one, with its own `path`, usually [under the tag](pages.md#languages) such as `/en/about`, the texts in the other language, `"language": "en"` and `"translation_of": "/chi-siamo"`, the path of any version of the group.
 
 `languages` of `save_site` changes only what it names. `{"en": {"header": [...]}}` replaces the English header, `{"en": {"header": null}}` goes back to that of the site, and `{"en": null}` removes the language, which is refused while a page is in it. In an update of a page, `"translation_of": null` takes it out of its group.
 The rule `language` says that a language is not one of the site, or that the group already has a page in it.

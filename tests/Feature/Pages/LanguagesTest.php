@@ -256,6 +256,43 @@ class LanguagesTest extends TestCase
         $this->assertNotSame($page->refresh()->group(), $copy->group());
     }
 
+    public function test_an_agent_reads_the_usual_path_of_a_language_and_the_page_stays_where_it_asked(): void
+    {
+        $page = $this->page('/chi-siamo');
+        $new = fn (string $path, array $values = []) => NarviServer::tool(SavePage::class, ['path' => $path, 'title' => 'About', 'blocks' => $page->blocks, 'language' => 'en', ...$values]);
+        $says = fn (string $path) => fn (string $message): bool => str_contains($message, "\"$path\" for this page");
+
+        foreach ([true, false] as $dryRun) {
+            $new('/about', ['translation_of' => '/chi-siamo', 'dry_run' => $dryRun])->assertOk()->assertStructuredContentPaths([
+                'page.path' => '/about', 'warnings.0.file' => 'arguments', 'warnings.0.path' => '/path', 'warnings.0.rule' => 'path', 'warnings.0.found' => '/about',
+                'warnings.0.message' => $says('/en/about'),
+            ]);
+        }
+
+        $about = Page::query()->where('path', '/about')->sole();
+        $change = fn (array $values) => $new('/about', ['id' => $about->id, 'revision' => $about->refresh()->revision, ...$values]);
+        // What was there already is left alone, and a tie counts as a new translation.
+        $change(['title' => 'About us'])->assertOk()->assertStructuredContentPath('warnings', []);
+        $change(['translation_of' => null])->assertOk();
+        $change(['translation_of' => '/chi-siamo'])->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
+        $change(['path' => '/en/about'])->assertOk()->assertStructuredContentPath('warnings', []);
+        // The page itself does not take the place it leaves, and another one does.
+        $change(['dry_run' => true])->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
+        $new('/it/about')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about/2'));
+
+        $new('/')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en'));
+        $new('/en')->assertOk()->assertStructuredContentPath('warnings', []);
+        $new('/english')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/english'));
+        $new('/altro', ['language' => 'it'])->assertOk()->assertStructuredContentPath('warnings', []);
+        // Also with blocks that are not finished, which have no warnings of their own yet.
+        $new('/draft', ['blocks' => [self::block('x', 'core/image')]])->assertOk()->assertStructuredContentPaths(['publishable' => false, 'warnings.0.message' => $says('/en/draft')]);
+
+        // Outside its tag a page speaks its language all the same, and so do the addresses under it.
+        Page::query()->where('path', '/english')->sole()->update(['published_at' => now()]);
+        $this->get('/english')->assertOk()->assertSee('<html lang="en"', false)->assertInertia(fn (Assert $inertia) => $inertia->where('header.0.props.text', 'en-top'));
+        $this->assertSame(['en', 'it'], [Site::current()->languageOf('/english/x'), Site::current()->languageOf('/en/x')]);
+    }
+
     public function test_a_person_publishes_also_what_is_in_another_language(): void
     {
         $page = $this->page('/chi-siamo');

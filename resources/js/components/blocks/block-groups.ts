@@ -10,6 +10,7 @@ import {
     Heading,
     Image,
     Images,
+    Languages,
     LayoutGrid,
     LayoutTemplate,
     List,
@@ -97,6 +98,7 @@ const looks: Record<
     'core/map': ['Media', MapPin, 640, true],
     'core/button': ['Links and forms', MousePointerClick, 400, true],
     'core/nav': ['Links and forms', Menu, 640, true],
+    'core/language-switch': ['Links and forms', Languages, 400, true],
 };
 
 export function blockLook(type: string): BlockLook {

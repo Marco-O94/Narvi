@@ -341,6 +341,64 @@ test('a site with one language says nothing of it, and one with more shows the v
     expect(save()).toMatchObject({ language: 'it', translation_of: '' });
 });
 
+/** Opens the languages of the page and chooses one. */
+function speak(page: ReturnType<typeof open>, name: string) {
+    const field = () => page.container.querySelector<HTMLElement>('#language');
+
+    if (page.group('Languages').ariaExpanded !== 'true') {
+        act(() => page.group('Languages').click());
+    }
+
+    if (!field()) {
+        act(() =>
+            page.button('Change the language, or tie another page').click(),
+        );
+    }
+
+    act(() => field()!.click());
+    act(() =>
+        [...page.container.querySelectorAll<HTMLElement>('[role=option]')]
+            .find(({ textContent }) => textContent?.startsWith(name))!
+            .click(),
+    );
+}
+
+test('a page in another language gets the path under its tag, and one that somebody wrote stays until they ask', () => {
+    const languages = ['it', 'en', 'pt-BR'];
+    const fresh = open(false, true, languages);
+    speak(fresh, 'English');
+    expect(fresh.save()).toMatchObject({ language: 'en', path: '/en' });
+    expect(fresh.container.textContent).toContain('Path: /en.');
+    speak(fresh, 'Brazilian Portuguese');
+    expect(fresh.save()).toMatchObject({ language: 'pt-BR', path: '/pt-br' });
+    speak(fresh, 'Italian');
+    expect(fresh.save()).toMatchObject({ language: 'it', path: '/' });
+
+    fresh.write('path', '/chi-siamo');
+    speak(fresh, 'English');
+    expect(fresh.save()).toMatchObject({ language: 'en', path: '/chi-siamo' });
+    expect(fresh.container.textContent).toContain('usually at /en/chi-siamo.');
+    document.body.append(fresh.container);
+    act(() => fresh.button('Use this path').click());
+    // The button goes away.
+    expect(document.activeElement?.id).toBe('language');
+    fresh.container.remove();
+    expect(fresh.save().path).toBe('/en/chi-siamo');
+    expect(fresh.button('Use this path')).toBeUndefined();
+
+    // Visitors know the path of a public page, so it is asked whether it leads to the new one.
+    const stored = open(true, false, languages);
+    expect(stored.offer()).toBe(false);
+    speak(stored, 'Brazilian Portuguese');
+    expect(stored.offer()).toBe(true);
+    expect(stored.save()).toMatchObject({
+        path: '/pt-br/about',
+        keep_redirect: true,
+    });
+    speak(stored, 'Italian');
+    expect(stored.save().path).toBe('/about');
+});
+
 test('every part of the Page tab has a title with its icon, and only the first one starts open', () => {
     const { container, group } = open(false);
     const titles = [...container.querySelectorAll('h3 > button')];

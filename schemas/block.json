@@ -93,13 +93,13 @@
             "maxItems": 100
         },
         "data": {
-            "description": "For a primitive that shows what a module knows now, such as the newest products. The page stores the props, which are the question. On each view the server asks the source, and the component receives the answer as the prop \"data\".",
+            "description": "For a primitive that shows what a module knows now, such as the newest products, or what the site does, such as this page in its other languages. The page stores the props, which are the question. On each view the server asks the source, and the component receives the answer as the prop \"data\".",
             "type": "object",
             "required": ["source", "schema"],
             "additionalProperties": false,
             "properties": {
                 "source": {
-                    "description": "The function that answers, as <module>/<name>. It is code of a module: a name that no module registers has no answer.",
+                    "description": "The function that answers, as <module>/<name>, or core/languages, the only one of the core. It is code of a module or of the core: a name that nobody registers has no answer.",
                     "$ref": "node.json#/$defs/type"
                 },
                 "schema": {

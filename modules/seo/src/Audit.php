@@ -42,7 +42,10 @@ final class Audit
             $this->read($part, $blocks);
         }
 
-        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'blocks'])->cursor() as $page) {
+        // Only there it is around every page, and not in the blocks of one.
+        $changesLanguage = isset($this->found->types['core/language-switch']);
+
+        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'translation_group', 'blocks'])->cursor() as $page) {
             $this->headings($page, $this->read("page $page->path", $page->blocks, $page));
             // A site of a thousand pages: only the texts stay.
             $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
@@ -61,6 +64,13 @@ final class Audit
         }
 
         $this->contacts($business);
+
+        // Where visitors can change language, who finds one version of a page finds the others.
+        if ($changesLanguage) {
+            $reached = array_filter($pages, fn (Page $page): bool => $page->path === '/' || isset($this->found->linked[$page->path]));
+            $groups = array_map(fn (Page $page): string => $page->group(), $reached);
+            $listed = array_filter($listed, fn (Page $page): bool => ! in_array($page->group(), $groups, true));
+        }
 
         foreach ($listed as $path => $page) {
             if ($path !== '/' && ! isset($this->found->linked[$path])) {

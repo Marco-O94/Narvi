@@ -7,6 +7,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- The addresses of a site with more than one language are proposed in order: the language of the site at the root, and the others under their tag, such as /it/chi-siamo, and /it for the home page. The builder fills in the path when you choose the language of a page, as Translate does already, and you can change it. An AI agent that saves a page elsewhere is told the usual path. No page is moved by itself.
+- The new block Change of language, for the header, leads visitors to the same page in each other language of the site, or to its home page when that version is not public. It finds the addresses by itself, also of the products, the categories and what can be booked, and shows the languages by name, by code or in a menu. It uses no cookie. The first header that narvi:starter makes has it on a site with more than one language.
 - Customise, on the dashboard, lets an administrator choose what it shows and where, for everybody who uses the panel: sections of one, two or three columns, with components that you drag or move with the keyboard. Reset to the default brings back the layout that every site starts with.
 - The modules offer lists for the dashboard while they are on: the latest messages and articles, the orders to send, the next bookings, the addresses that visitors did not find and the most viewed pages. They appear when an administrator places them.
 - An AI agent with the scope admin can read the layout of the dashboard and change it, from the same closed list of components.

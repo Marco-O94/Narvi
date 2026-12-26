@@ -163,6 +163,29 @@ class Page extends Model
     }
 
     /**
+     * Where visitors find each version of this page, itself included when it is public.
+     *
+     * @return array<string, string> the paths, by language
+     */
+    public function publicPaths(Site $site): array
+    {
+        $own = ['path' => $this->path, 'language' => $this->language ?? $site->language, 'published' => $this->published_at !== null];
+
+        return array_column(array_filter([$own, ...$this->versions($site)], fn (array $version): bool => $version['published']), 'path', 'language');
+    }
+
+    /**
+     * Where visitors find the home page of each language: the public versions of the page at "/".
+     *
+     * @return array<string, string> the paths, by language
+     */
+    public static function homePaths(Site $site): array
+    {
+        // Without the blocks: every page with the change of language asks this.
+        return self::query()->select(['id', 'path', 'language', 'published_at', 'translation_group'])->firstWhere('path', '/')?->publicPaths($site) ?? [];
+    }
+
+    /**
      * Where search engines find each version of this page, itself included, by language. Empty when it is the only one they may list.
      *
      * @return array<string, string> the paths, with "x-default" for a visitor of another language
@@ -234,27 +257,35 @@ class Page extends Model
 
     /**
      * A draft that starts as a copy of this page, tied to it, for a person to translate. Not stored yet.
-     *
-     * Its path gets the language in front, such as /en/about, which is only a convention: any other path works too.
      */
     public function translation(string $language): self
     {
-        $site = Site::current();
-        $copy = new self(['language' => $language, ...$this->only(['title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
+        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
         $copy->tie($this);
+        $copy->path = $copy->usualPath();
 
-        $own = '/'.strtolower($this->language ?? $site->language);
-        $path = str_starts_with("$this->path/", "$own/") ? substr($this->path, strlen($own)) : $this->path;
-        $path = rtrim(($copy->language === null ? '' : '/'.strtolower($language)).substr($path, 0, 200), '/');
+        return $copy;
+    }
+
+    /**
+     * The path to propose for this page by its language: at the root in that of the site, and under the tag of any other, such as /en/about.
+     * Only a convention: any other path works too. usualPath() of resources/js/lib/language.ts proposes the same in the builder, but does not know
+     * which paths are taken.
+     *
+     * @return string one that no other page has, with a number at its end when the usual one is taken
+     */
+    public function usualPath(): string
+    {
+        $first = explode('/', $this->path)[1];
+        $path = in_array($first, array_map(strtolower(...), Site::current()->allLanguages()), true) ? substr($this->path, strlen("/$first")) : $this->path;
+        $path = rtrim(($this->language === null ? '' : '/'.strtolower($this->language)).substr($path, 0, 200), '/');
         $free = $path === '' ? '/' : $path;
 
-        for ($number = 2; self::query()->where('path', $free)->exists() || ($free !== '/' && PagePath::isTaken($free)); $number++) {
+        for ($number = 2; self::query()->where('path', $free)->whereKeyNot($this->id ?? 0)->exists() || ($free !== '/' && PagePath::isTaken($free)); $number++) {
             $free = "$path/$number";
         }
 
-        $copy->path = $free;
-
-        return $copy;
+        return $free;
     }
 
     /**

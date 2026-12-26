@@ -109,6 +109,7 @@ class ModulesTest extends TestCase
             'page tab' => [fn (Modules $modules, string $name) => $modules->pageTab($name, 'product', fn (): array => [])],
             'sitemap' => [fn (Modules $modules, string $name) => $modules->sitemap($name, fn (): array => [])],
             'public addresses' => [fn (Modules $modules, string $name) => $modules->publicAddresses($name, fn (): null => null, fn (): bool => false)],
+            'translations' => [fn (Modules $modules, string $name) => $modules->translations($name, fn (): null => null)],
             'shared routes' => [fn (Modules $modules, string $name) => $modules->sharedRoutes($name, "$name.site.", fn (): bool => false)],
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],

@@ -51,8 +51,10 @@ There is no draft: a change is public at once, on every page.
 
 - **A closed list.** A language is one of `schemas/languages.json`: the tags of ISO 639-1, and the common ones with a region or a script, such as `pt-BR`, `en-GB` and `zh-Hant`, each with its name. The panel gives them to choose from, searched by name or by tag. `App\Rules\LanguageTag` refuses any other, in the panel and in `save_site`, and the message lists those that exist. A tag that a site has from before the list keeps working and is shown as it is, also when an old state brings it back.
 - **A header and a footer for each.** A page shows those of its language. A language without a `header` or a `footer` shows that of the site, and an empty list shows none.
+- **Addresses in order.** The pages in the language of the site are at the root, and those in another one usually under its tag: `/chi-siamo` and `/en/about`, with `/en` for its home page. The panel and the MCP server propose it, and nothing forces it: see [pages.md](pages.md#languages).
 - **What Narvi says itself** follows the language of the page: `<html lang>`, the words of `lang/<language>/site.php`, `inLanguage` in the structured data, `Content-Language` of its Markdown, and the errors of the contact form. `/llms.txt` lists the pages of each language under a title of its own, such as "Pages in English". `og:locale` is there on a site with more than one language, for a tag that names a country, such as `pt-BR`.
 - **The description of the site is in its language**, so a page in another one has a description only when it has its own.
+- **Changing it.** The block [`core/language-switch`](blocks.md#the-change-of-language) in the header leads to the same page in each other language, or else to its home page. Put it in the header of the site and in that of each language that has its own. Nothing in it is written by hand, so the same block is right in all of them.
 - **hreflang.** The published versions of a page that search engines may list name all of them, in the head and in `/sitemap.xml`. `x-default`, for a visitor of any other language, is the version in the language of the site, or the oldest one without it.
 - **An address without a page** answers in the language of the public pages that share the longest start of its path: `/en/nothing` in English when a page in English is at `/en` or under it. Otherwise in that of the site. The button of that page leads to the home page of the language, when it is tied to the one at `/` and public.
 - **A language that a page uses cannot be removed**, nor become that of the site: change or delete those pages first. Restoring an old state of the settings keeps the languages that came after it. A page in the trash is not counted: when its language became that of the site, it comes back as one in the language of the site.
@@ -207,6 +209,7 @@ as [the blocks of a page](pages.md#validation). An `id` is unique in its own lis
 - Set them once, and do not repeat them in the blocks of a page. Only a page with the [layout](pages.md#layout) `blank` does not show them.
 - Put a `core/nav` in them for the links, inside a `core/section` that gives the margins. Give each `core/nav` a different
   `label`. For several groups of links side by side use a `core/columns`.
+- On a site with more than one [language](#languages) add a `core/language-switch`, such as beside the links in a `core/stack` with the direction `row`.
 - Do not use a level 1 heading: that is the title of the page.
 - A block that is no longer valid is logged and left out, as in a page, and one of a [module](modules.md#on-and-off) that is off is left out. A block or an image used in the header or the
   footer cannot be removed from the site, as when a page uses it.
@@ -310,7 +313,7 @@ What `/admin` shows, and where, is a setting too, `site.dashboard`: **one layout
 - A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
 - `hreflang` for the pages of a module, or towards another site, and for the second and later parts of a list.
 - Sending visitors to a language by that of their browser: they get the page at the address they open.
-- Words of the "Page not found" page and of the link to the content in languages other than English and Italian. A file in `lang/` adds one.
+- Words of the "Page not found" page, of the link to the content and of the change of language in languages other than English and Italian. A file in `lang/` adds one.
 - An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
 - Verification codes of other services than Google and Bing.
 - In the Markdown of a page: the address of a video, the order of a numbered list, a mention of a form, and the pages of the modules.

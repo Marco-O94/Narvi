@@ -40,19 +40,22 @@ A site has one language, and an administrator can [add others](site.md#languages
 
 - **Each version is a whole page**: its own path, title, blocks, history, redirects, trash and proposed version. Nothing is copied from one to the other later, and one can be public while another is a draft.
 - **A group has one page for each language.** A second one is refused, also from the history and from the trash. The database refuses it too.
-- **The path is free.** `/en/about` for the English version of `/chi-siamo` is what the panel suggests, and only a convention.
+- **The addresses are in order by language.** The usual path of a page in the language of the site starts at the root, and in any other language under its tag: `/chi-siamo` and `/en/about`, with `/en` for the home page. A tag such as `pt-BR` is written `/pt-br`.
+- **That is only proposed.** The panel fills it in, an agent reads it in a [warning](mcp.md#warnings), and any other free path is saved and works the same: the language of a page is the one it has, and never that of its path. No page is moved by itself.
 - **The first page does not change** when it is translated. Its `translation_group` stays null, and that of the others is its `id`: ask `$page->group()`, and never compare the column.
 - Everything around the blocks follows the language of the page: see [site.md](site.md#languages). The published versions that search engines may list name each other in the head and in `/sitemap.xml`, each with all the others and itself. With one version there is nothing to name.
 
 In the panel, on a site with more than one language:
 
 - The Page tab has the **language**, **The same page in another language**, which takes the path of any version of an existing group, and the other languages with a link to each version. **Translate** makes the missing one: a draft with a copy of the saved page, ready to be written in the other language. Its links still lead to
-  the pages of the first one.
+  the pages of the first one. It is at the usual path of its language, or at that path with a number when another page is there.
+- When you choose the language of a page, also of a new one, its path becomes the usual one of that language, and you can change it before you save. A public page then offers to [redirect the old path](#changing-the-path). A path that you wrote since you opened the page stays: **Use this path** takes the usual one.
+  Unlike Translate, the builder does not look whether another page is there: saving is then refused, and you write another path.
 - The list of pages shows each page once, with its version in each language beside it.
 
 Over MCP they are `language` and `translation_of` of `save_page`. Narvi translates nothing by itself: a person or an agent writes the text.
 
-In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `languageViolations()` and `save()`. `versions($site)` gives the others, drafts included, and `alternates($site)` what search engines get.
+In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `languageViolations()` and `save()`. `versions($site)` gives the others, drafts included, `alternates($site)` what search engines get, and `usualPath()` the path to propose.
 
 ## Blocks
 

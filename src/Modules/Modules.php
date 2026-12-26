@@ -93,6 +93,9 @@ final class Modules
     /** @var array<string, array{answer: Closure(Request): (Response|null), isTaken: Closure(string): bool}> by module */
     public private(set) array $publicAddresses = [];
 
+    /** @var array<string, Closure(Page, string): (string|null)> by module */
+    public private(set) array $translations = [];
+
     /** @var array<string, Closure(): iterable<array{name: string, href: string|null, holds: mixed}>> by module */
     public private(set) array $images = [];
 
@@ -401,6 +404,19 @@ final class Modules
     }
 
     /**
+     * Say where a public page of the module is in another language, for the visitors who change it. The core knows the versions of the pages of the
+     * site, and leads to the home page of a language when nobody says where.
+     *
+     * @param  Closure(Page, string): (string|null)  $pathIn  gets the page that a module gave to App\PublicPage and one of the other languages of the site. Null when the page is not of this module, or
+     *                                                        visitors do not find it in that language
+     */
+    public function translations(string $module, Closure $pathIn): void
+    {
+        $this->refuseUnless(! isset($this->translations[$this->name($module)]), $module, 'where its pages are in another language');
+        $this->translations[$module] = $pathIn;
+    }
+
+    /**
      * Add a tool that measures the visits. A page names its script only while the adapter gives settings, and loads it once the visitor agrees: see
      * consentPolicy().
      *
@@ -500,7 +516,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->translations, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

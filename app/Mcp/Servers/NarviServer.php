@@ -92,7 +92,7 @@ use Throwable;
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
 
-    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. Each language can have its own header and footer.
+    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. Each language can have its own header and footer. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 

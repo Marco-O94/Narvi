@@ -75,6 +75,22 @@ final class PageWarnings
     }
 
     /**
+     * What to propose when a page gets a path or a language, and is in another language than the site but not under its tag. One that stays
+     * where it was is left alone: nobody has to move a page.
+     *
+     * @param  Page  $page  with the change, and not stored yet
+     * @return list<Violation> with "arguments" as the file
+     */
+    public static function ofPath(Page $page): array
+    {
+        if ($page->language === null || str_starts_with("$page->path/", '/'.strtolower($page->language).'/') || ! $page->isDirty(['path', 'language', 'translation_group'])) {
+            return [];
+        }
+
+        return [new Violation('arguments', '/path', 'path', "The page is in \"$page->language\", and the addresses in that language usually start with its tag: \"{$page->usualPath()}\" for this page. This one works too. Take the usual one for a new page, unless the user chose this one. Before you move a page that was there already ask the user, and send \"keep_redirect\" when it is public.", $page->path)];
+    }
+
+    /**
      * What the same walk finds in the blocks, for a check of the whole site. Each entry says where it is, as the path of a warning
      * does. A heading of a primitive block that is not of the core is known by its prop "level", also when it has nothing to show.
      *

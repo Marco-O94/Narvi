@@ -157,6 +157,17 @@ class PublicController
     }
 
     /**
+     * Where the page of a category is in another language, while an article in that language is in it.
+     */
+    public static function pathIn(Page $page, string $language): ?string
+    {
+        $slug = Addresses::at($page->path)['slug'] ?? null;
+        $path = $slug === null ? null : Addresses::current()->category($slug, $language);
+
+        return $path !== null && self::answers($path) ? $path : null;
+    }
+
+    /**
      * What the category page at a path lists, as the props of articles/list. Null when nobody finds an article there.
      */
     public static function questionAt(string $path): ?stdClass

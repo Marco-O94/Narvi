@@ -16,6 +16,9 @@ use UnexpectedValueException;
  */
 final readonly class LiveData
 {
+    /** The sources of the core. A module cannot take one of these names: "core" is not one that a module can have. */
+    public const array SOURCES = ['core/languages' => LanguageLinks::class];
+
     public function __construct(private BlockRegistry $registry, private Modules $modules, private SchemaValidator $schemas = new SchemaValidator) {}
 
     /**
@@ -56,7 +59,7 @@ final readonly class LiveData
         }
 
         try {
-            $answer = $this->modules->sources[$module][$name] ?? throw new UnexpectedValueException("No module answers the source \"$source\" of the block \"$block->type\".");
+            $answer = isset(self::SOURCES[$source]) ? app(self::SOURCES[$source]) : $this->modules->sources[$module][$name] ?? throw new UnexpectedValueException("No module answers the source \"$source\" of the block \"$block->type\".");
             // As the browser gets it, whatever objects the module gives.
             $data = json_decode(json_encode($answer($props, $language, $page), JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
 

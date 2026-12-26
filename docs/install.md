@@ -134,6 +134,7 @@ in a known leak.
 `php artisan narvi:starter` gives a new site something to edit: a header and a footer with links, and three draft pages, `/`,
 `/about` and `/contact`. The text is in English and says what to write in its place. The contact page has a form when the
 [contact module](modules.md#the-contact-module) is on. A module that is on can [add a draft of its own](modules.md#starterpagemodule-path-title-file), such as `/articles` of the [articles module](modules.md#the-articles-module).
+On a site with more than one [language](site.md#languages) the header ends with the [change of language](blocks.md#the-change-of-language).
 Everything is saved with the tools that an agent uses, so it passes
 the same checks.
 

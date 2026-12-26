@@ -336,7 +336,8 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
 1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
    `description` and `language`: ask the user when you do not know them.
 2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
-   different `label`, and use no level 1 heading. Link only to published pages.
+   different `label`, and use no level 1 heading. Link only to published pages. On a site with more than one language
+   add a `core/language-switch`: see [Translate a page](#translate-a-page).
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
 
@@ -367,8 +368,8 @@ Each language of a site has pages of its own, and the versions of a page are tie
 3. Write every text in the other language, also those that are easy to miss: the `alt` of the images, the labels of buttons, of tabs and of forms, the `title`, the `seo_title` and the `description`. Take the props with an English default, such as `buttonLabel`, and write them too.
    Keep the blocks, their order and their ids. Say what the page says: no new fact, and names, numbers, prices and dates as they are. **Never translate a quotation or a review as if the person had said it**: keep the original words, or ask the user.
 4. Make the links lead to the versions in the same language: `versions` of each page that a link names gives its path. Where there is none, keep the link and tell the user.
-5. Call `save_page` without an `id`, with a `path` in that language, such as `/en/about`, `language` and `translation_of`, the path of the page you translated. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
-6. The header and the footer are for each language too. Send them in `languages` of `save_site`, such as `{"languages": {"en": {"header": [...], "footer": [...]}}}`, with links to the pages in that language and one to the home page of each other language, so that visitors can change it.
+5. Call `save_page` without an `id`, with a `path` under the tag of that language, such as `/en/about`, or `/en` for the home page, `language` and `translation_of`, the path of the page you translated. Another path is saved as you ask, and a warning with the rule `path` gives the usual one: take it, unless the user chose the other. Do not move a page that was there already without asking the user, and send `keep_redirect: true` when it is public. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
+6. The header and the footer are for each language too. Send them in `languages` of `save_site`, such as `{"languages": {"en": {"header": [...], "footer": [...]}}}`, with links to the pages in that language. Put a `core/language-switch` in each header, that of the site included, so that visitors can change language: it finds the same page in the others by itself, so write no such links. `look` is `names` for two or three languages, `codes` where there is little room and `menu` for four or more. It leads only to public pages, and a language without the page nor a public home page tied to the one at `/` is left out: translate the home page first.
 7. The new page is a draft. Ask the user to have it read by someone who knows the language before it is public.
 
 A change to a page is not made in its translations: after one, ask the user whether to change those in `versions` too.

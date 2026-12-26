@@ -356,6 +356,19 @@ $modules->publicAddresses('shop', PublicController::answer(...), PublicControlle
 
 `$answer` gets the request and gives the response, or null for what is not of the module. It is asked for each address that no route answers, before the pages and the redirects of the site, so look at the form of the path before any query. `$isTaken` gets a path and says whether visitors find something of the module there: then no page and no redirect can get it, and the [SEO check](#seo-check) knows that a link to it leads somewhere. One for each module.
 
+### `translations($module, $pathIn)`
+
+Says where a [public page of the module](#a-public-page-of-the-module) is in another language, so that [`core/language-switch`](blocks.md#the-change-of-language) leads a visitor to the same product and not to the home page:
+
+```php
+$modules->translations('shop', fn (Page $page, string $language): ?string => Product::at($page->path)?->pathIn($language));
+```
+
+- `$page` is the page that a module gave to `App\PublicPage`, and `$language` one of the other languages of the site. A page of the site has its [versions](pages.md#languages), and is never asked about.
+- Every module is asked, and the first path counts. Answer `null` for a page of another module, for what visitors do not find in that language and for a page that belongs to one visitor, such as that of an order.
+- It runs on the views of a page that has the block, once for each language. When it throws, the page is there without the block and the log says so.
+- It does not write `hreflang`.
+
 ### `measurement($module, $adapter, $script)`
 
 Connects a tool that measures the visits. The events are [those of Narvi](blocks.md#measuring), and the adapter translates them, so no page or block names a tool.
@@ -569,6 +582,7 @@ A site can have [more than one](site.md#languages). Where a module meets it:
 | Any path, such as that of a route                               | `Site::current()->languageOf($path)`                                                                                                        |
 | A page of the site                                              | `$page->language ?? Site::current()->language`. The column is null for the language of the site                                             |
 | All those of the site                                           | `Site::current()->allLanguages()`, that of the site first                                                                                   |
+| The same page in another one                                    | [`translations()`](#translationsmodule-pathin) says where                                                                                   |
 
 A form request of a module takes the messages for `required`, `email` and `max` from `app(PublicPage::class)->formMessages()`, in the language of the page that the visitor sent it from, and `too_many` for a limit. Other words of a module are props of its blocks, written on each page.
 
@@ -673,20 +687,20 @@ every approved user.
 **SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header and the footer each time, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
 1.6 seconds and 44 MB on a laptop.
 
-| Rule          | Says that                                                                                                            |          |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `description` | A page has no description of its own, or that of another page                                                        |          |
-| `title`       | Two pages have the same title for search engines                                                                     |          |
-| `heading`     | A page has no heading of level 1, or skips a level                                                                   |          |
-| `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                  |          |
-| `orphan`      | No page, header or footer links to the page. The home page is left out                                               |          |
-| `alt`         | An image has an empty alternative text                                                                               | question |
-| `telephone`   | A link calls another number than that of the facts                                                                   | question |
-| `about`       | The facts name no published page about who runs the site                                                             | question |
-| `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number | question |
-| `review`      | The day to check a page again has come                                                                               | question |
-| `author`      | An article names no author. From [the articles module](#the-articles-module), while it is on                         | question |
-| `module`      | The rules of another module failed, and are not in the list                                                          |          |
+| Rule          | Says that                                                                                                                 |          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `description` | A page has no description of its own, or that of another page                                                             |          |
+| `title`       | Two pages have the same title for search engines                                                                          |          |
+| `heading`     | A page has no heading of level 1, or skips a level                                                                        |          |
+| `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                       |          |
+| `orphan`      | No page, header or footer leads to the page, nor the change of language in one of the last two. The home page is left out |          |
+| `alt`         | An image has an empty alternative text                                                                                    | question |
+| `telephone`   | A link calls another number than that of the facts                                                                        | question |
+| `about`       | The facts name no published page about who runs the site                                                                  | question |
+| `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number      | question |
+| `review`      | The day to check a page again has come                                                                                    | question |
+| `author`      | An article names no author. From [the articles module](#the-articles-module), while it is on                              | question |
+| `module`      | The rules of another module failed, and are not in the list                                                               |          |
 
 A question may be right as it is. A page with `noindex` is not asked for a description, a title or a link to it. `core/heading`, `core/styled-text` and `core/card` count as headings, and so does a primitive block of a module or of the site with a prop named `level`, which is that of the title it writes.
 

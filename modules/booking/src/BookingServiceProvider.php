@@ -59,6 +59,7 @@ class BookingServiceProvider extends ServiceProvider
         $modules->source('booking', 'offer', Blocks::offer(...));
         $modules->source('booking', 'list', Blocks::list(...));
         $modules->sitemap('booking', BookController::addresses(...));
+        $modules->translations('booking', BookController::pathIn(...));
         $modules->images('booking', fn (): Collection => Offer::query()->orderBy('id')->get(['id', 'texts', 'pictures'])->map(fn (Offer $offer): array => [
             'name' => "offer \"{$offer->text('title', Site::current()->language)}\"",
             'href' => route('booking.offers.edit', $offer, absolute: false),

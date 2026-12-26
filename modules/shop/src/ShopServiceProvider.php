@@ -49,6 +49,7 @@ class ShopServiceProvider extends ServiceProvider
         $modules->source('shop', 'product', Blocks::product(...));
         $modules->source('shop', 'list', Blocks::list(...));
         $modules->sitemap('shop', PublicController::addresses(...));
+        $modules->translations('shop', PublicController::pathIn(...));
         $modules->sharedRoutes('shop', 'shop.site.', PublicController::answers(...));
         $modules->sharedRoutes('shop', 'shop.buy.', OnlyWhenOpen::isTaken(...));
         // A product without its picture would leave every channel. A deleted product counts, because it can come back.

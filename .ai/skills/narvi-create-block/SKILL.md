@@ -89,7 +89,7 @@ Replace the generated content in the steps below. Add no other file: the directo
 - `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not` and `patternProperties` are refused.
 
 A primitive that shows what a module knows now, such as its products, names a source in `data`: see "Blocks with live data" in `docs/blocks.md`. Its props are the
-question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block.
+question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block. The core has one source, `core/languages`: this page in the other languages of the site.
 
 `children` lists the child types the block accepts: `[]` for none, `["*"]` for any. For a block with
 several areas, make each area its own child block and accept only those types.

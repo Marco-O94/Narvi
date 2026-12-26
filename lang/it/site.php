@@ -2,6 +2,7 @@
 
 return [
     'skip' => 'Vai al contenuto',
+    'languages' => 'Lingue',
     'form' => [
         'required' => 'Compila questo campo.',
         'email' => 'Scrivi un indirizzo email valido.',

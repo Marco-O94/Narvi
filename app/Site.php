@@ -176,10 +176,9 @@ final readonly class Site
     public static function home(string $language): string
     {
         $site = self::current();
-        $versions = $language === $site->language || (array) $site->languages === [] ? [] : Page::query()->firstWhere('path', '/')?->versions($site) ?? [];
 
         // Not Page::alternates(), which is for search engines and leaves out what they may not list.
-        return array_find($versions, fn (array $version): bool => $version['language'] === $language && $version['published'])['path'] ?? '/';
+        return $language === $site->language || (array) $site->languages === [] ? '/' : Page::homePaths($site)[$language] ?? '/';
     }
 
     /**

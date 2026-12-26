@@ -130,6 +130,26 @@ class PublicController extends Controller
     }
 
     /**
+     * Where visitors find a page of the shop in another language. Null for one that belongs to a single visitor, such as that of an order, and for
+     * what is not there in that language.
+     */
+    public static function pathIn(Page $page, string $language): ?string
+    {
+        if (preg_match('~^(?:/([a-z]{2,3}(?:-[a-z0-9]+)*))?/(products/category|products|shop)/([a-z0-9-]+)$~D', $page->path, $match, PREG_UNMATCHED_AS_NULL) !== 1 || self::languageOf($match[1]) === null) {
+            return null;
+        }
+
+        [, , $part, $slug] = $match;
+        $category = ($language === Site::current()->language ? '' : '/'.strtolower($language))."/products/category/$slug";
+
+        return match ($part) {
+            'products' => Product::at($page->language ?? Site::current()->language, $slug)?->pathIn($language),
+            'products/category' => self::answers($category) ? $category : null,
+            'shop' => Shop::path($language, $slug),
+        };
+    }
+
+    /**
      * @return array{slug: string, isMarkdown: bool}
      */
     private static function asked(Request $request): array

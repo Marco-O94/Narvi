@@ -102,6 +102,20 @@ class AuditTest extends TestCase
 
         $this->linkTo('/b-old');
         $this->assertSame(['page /a orphan'], $this->found('orphan'));
+
+        // The change of language leads to a version of a page that visitors find, and not to one of a page that they do not.
+        Site::current()->save(['languages' => (object) ['it' => (object) []]]);
+
+        foreach (['/a', '/b'] as $path) {
+            $this->page("/it$path", [], ['language' => 'it', 'translation_group' => Page::query()->where('path', $path)->sole()->group()]);
+        }
+
+        $this->assertSame(['page /a orphan', 'page /it/a orphan', 'page /it/b orphan'], $this->found('orphan'));
+        // In the blocks of one page it says nothing of the others.
+        Page::query()->where('path', '/a')->sole()->update(['blocks' => [self::block('core/language-switch')]]);
+        $this->assertSame(['page /a orphan', 'page /it/a orphan', 'page /it/b orphan'], $this->found('orphan'));
+        Site::current()->save(['header' => [self::block('core/language-switch')]]);
+        $this->assertSame(['page /a orphan', 'page /it/a orphan'], $this->found('orphan'));
     }
 
     public function test_an_empty_alternative_text_is_a_question(): void

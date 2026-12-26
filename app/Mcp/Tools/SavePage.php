@@ -44,7 +44,7 @@ class SavePage extends NarviTool
             'id' => $schema->integer()->description('The page to update. Leave it out to create a page.'),
             'revision' => $this->revisionSchema($schema, 'get_page', 'Required with id, refused without it. '),
             'path' => $schema->string()->required()->max(255)
-                ->description('Where the page is: "/" for the home page, or segments of lowercase letters, digits and hyphens, such as "/about/team". It must be free: no other page and no route of the application may use it.'),
+                ->description('Where the page is: "/" for the home page, or segments of lowercase letters, digits and hyphens, such as "/about/team". It must be free: no other page and no route of the application may use it. In another language than that of the site it usually starts with the tag of that language, such as "/en/about", and "/en" for its home page.'),
             'title' => $schema->string()->required()->max(255)
                 ->description('The name of the page. The browser tab and search results show it before the name of the site, unless there is a seo_title. The page does not print it: add a heading block for that.'),
             'seo_title' => $schema->string()->nullable()->max(255)
@@ -154,6 +154,8 @@ class SavePage extends NarviTool
         $proposed = Proposal::owner($page->path ?? '');
         $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout']));
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
+        // Before the save, after which nothing is a change.
+        $ofPath = PageWarnings::ofPath($page);
 
         $blocks = $request->get('blocks');
         // In place of what is stored now. A proposal leaves the page as it is, and any other change outdates the one that waits.
@@ -216,7 +218,7 @@ class SavePage extends NarviTool
             'wrapped' => $wrapped,
             'publishable' => $unfinished === [],
             'violations' => self::brief($unfinished),
-            'warnings' => $warnings,
+            'warnings' => [...$ofPath, ...$warnings],
         ]);
     }
 }

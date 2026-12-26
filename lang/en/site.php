@@ -3,6 +3,7 @@
 // The words that Narvi itself shows on the public site. A language needs all of them: see docs/site.md.
 return [
     'skip' => 'Skip to the content',
+    'languages' => 'Languages',
     'form' => [
         'required' => 'The :attribute field is required.',
         'email' => 'The :attribute field must be a valid email address.',

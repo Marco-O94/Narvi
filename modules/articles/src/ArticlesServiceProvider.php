@@ -30,6 +30,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->structuredData('articles', StructuredData::nodes(...));
         $modules->head('articles', StructuredData::head(...));
         $modules->sitemap('articles', PublicController::addresses(...));
+        $modules->translations('articles', PublicController::pathIn(...));
         $modules->publicAddresses('articles', PublicController::answer(...), PublicController::answers(...));
         $modules->images('articles', fn (): Collection => Author::query()->whereNotNull('picture')->orderBy('name')->get(['id', 'name', 'picture'])->map(fn (Author $author): array => [
             'name' => "author \"$author->name\"",
