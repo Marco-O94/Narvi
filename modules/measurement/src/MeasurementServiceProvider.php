@@ -67,7 +67,7 @@ class MeasurementServiceProvider extends ServiceProvider
             fn () => ServerEvent::query()->delete(),
             deleted: [
                 'The orders and the forms that the server still had to tell a tool',
-                'The list of those that it told in the last 30 days',
+                'The list of the orders and the forms told to a tool in the last 30 days',
             ],
             stays: [
                 'What is connected',

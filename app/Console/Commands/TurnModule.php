@@ -33,6 +33,13 @@ class TurnModule extends Command
             return self::FAILURE;
         }
 
+        // Before the lists: they read as if the module were turned off.
+        if ($state === 'off' && ($reason = ($modules->staysOn[$module] ?? fn (): ?string => null)()) !== null) {
+            $this->error($reason);
+
+            return self::FAILURE;
+        }
+
         $says = $state === 'off' ? $modules->turningOff[$module]['says'] ?? [] : [];
 
         foreach (['deleted' => 'Deleted for good:', 'stays' => 'Stays, and is there again when you turn it back on:', 'notes' => 'While it is off:'] as $list => $heading) {

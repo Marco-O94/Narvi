@@ -2,7 +2,7 @@
     "about": "What the provider says when the module is turned off, and other texts of it that reach t() in a variable.",
     "keys": [
         "The orders and the forms that the server still had to tell a tool",
-        "The list of those that it told in the last 30 days",
+        "The list of the orders and the forms told to a tool in the last 30 days",
         "What is connected",
         "The consent",
         "The results",

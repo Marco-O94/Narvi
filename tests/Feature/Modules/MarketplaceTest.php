@@ -189,9 +189,10 @@ class MarketplaceTest extends TestCase
         app(Modules::class)->staysOn('contact', function () use (&$reason): ?string {
             return $reason;
         });
+        app(Modules::class)->turningOff('contact', fn () => null, deleted: ['The messages']);
         $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
         $this->put('/admin/marketplace/contact', ['on' => false])->assertSessionHasErrors(['module' => $reason]);
-        $this->artisan('narvi:modules:turn contact off')->expectsOutputToContain($reason)->assertFailed();
+        $this->artisan('narvi:modules:turn contact off')->expectsOutputToContain($reason)->doesntExpectOutputToContain('Deleted for good')->assertFailed();
         $this->assertNotContains('contact', app(Modules::class)->off);
 
         $reason = null;

@@ -141,10 +141,10 @@ class BookingServiceProvider extends ServiceProvider
             ],
             notes: [
                 'Confirmed bookings stay valid for whoever made them.',
-                'Their page, the calendar and the mails are gone. Download the list under Bookings first.',
+                'The pages of the bookings, the calendar and the mails are gone. Download the list under Bookings first.',
                 'The calendars of other sites are not read, and the addresses that you gave them answer nothing.',
-                'A room that is sold there too can be booked twice.',
-                'What was busy there counts again when you turn it back on, until it is read again.',
+                'A room that is sold on another site too can be booked twice.',
+                'What was busy on other sites counts again when you turn it back on, until it is read again.',
                 'A dispute or a refund made at Stripe or PayPal is not noted. Look there when you turn it back on.',
             ],
         );

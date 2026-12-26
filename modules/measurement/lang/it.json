@@ -200,7 +200,7 @@
     "The label of the conversion for an order: what follows the slash in \"AW-123456789/AbC-dEf\". Without one it is not a conversion.": "L'etichetta della conversione per un ordine: ciò che segue la barra in \"AW-123456789/AbC-dEf\". Senza, non è una conversione.",
     "The last reading failed, so the numbers are not up to date.": "L'ultima lettura non è riuscita, quindi i numeri non sono aggiornati.",
     "The last reading of :tool failed": "L'ultima lettura di :tool non è riuscita",
-    "The list of those that it told in the last 30 days": "L'elenco di quelli comunicati negli ultimi 30 giorni",
+    "The list of the orders and the forms told to a tool in the last 30 days": "L'elenco degli ordini e dei moduli comunicati a uno strumento negli ultimi 30 giorni",
     "The log of the application says more.": "Il log dell'applicazione dice di più.",
     "The number of the pixel, also called dataset, in the Events Manager of Meta.": "Il numero del pixel, chiamato anche set di dati, in Gestione eventi di Meta.",
     "The numbers below end on :day.": "I numeri qui sotto si fermano al :day.",

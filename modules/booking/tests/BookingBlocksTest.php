@@ -139,7 +139,7 @@ class BookingBlocksTest extends SiteTestCase
         $this->assertNotNull($says);
         $this->assertSame(['The bookings that nobody paid, also those that still wait for a payment', 'The requests that nobody accepted', 'The test bookings', 'The mails that were sent or failed'], $says['deleted']);
         $this->assertContains('The other bookings and their payments', $says['stays']);
-        $this->assertContains('Their page, the calendar and the mails are gone. Download the list under Bookings first.', $says['notes']);
+        $this->assertContains('The pages of the bookings, the calendar and the mails are gone. Download the list under Bookings first.', $says['notes']);
         app(ModuleSwitch::class)->turn('booking', false);
 
         $this->assertEqualsCanonicalizing([$paid->id, $cancelled->id, $unknown->id], Booking::query()->pluck('id')->all());
