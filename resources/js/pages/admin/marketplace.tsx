@@ -36,8 +36,12 @@ export type Module = {
     usages: string[];
     /** Its entries in the menu. None for a module that is off. */
     screens: { title: string; href: string }[];
-    /** What is deleted when it is turned off, and what stays. */
-    turning_off: string | null;
+    /** What is deleted when it is turned off, what stays, and what to know meanwhile. Null when all its data stays. */
+    turning_off: {
+        deleted: string[];
+        stays: string[];
+        notes: string[];
+    } | null;
 };
 
 export default function Marketplace({ modules }: { modules: Module[] }) {
@@ -130,12 +134,13 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                                   t(
                                       'What it adds is gone from the site and from the panel at once.',
                                   ),
-                                  asked.turning_off
-                                      ? t(asked.turning_off)
-                                      : t(
-                                            'Its data stays, and is there again when you turn it back on.',
-                                        ),
-                              ].join(' ')
+                                  !asked.turning_off &&
+                                      t(
+                                          'Its data stays, and is there again when you turn it back on.',
+                                      ),
+                              ]
+                                  .filter(Boolean)
+                                  .join(' ')
                             : t(
                                   'What it adds is on the site and in the panel at once. You can turn it off again.',
                               )
@@ -145,25 +150,89 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                     form={MarketplaceController.update.form(asked.name)}
                     data={{ on: !asked.on }}
                 >
-                    {asked.usages.length > 0 && (
-                        <div className="space-y-2 text-sm/6">
-                            <p>
-                                {t(
-                                    'Visitors no longer see its blocks here, drafts included. A public page can then be changed only without them.',
-                                )}
-                            </p>
-                            <ul className="flex max-h-60 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
-                                {asked.usages.map((usage) => (
-                                    <li key={usage} className="wrap-anywhere">
-                                        {place(usage)}
-                                    </li>
-                                ))}
-                            </ul>
+                    {(asked.turning_off || asked.usages.length > 0) && (
+                        <div
+                            // It scrolls, so the keyboard has to reach it.
+                            tabIndex={0}
+                            role="group"
+                            aria-label={t('What changes')}
+                            // The rest of the dialog takes the height that is left out, so that its buttons stay in sight.
+                            className="-mx-2 max-h-[max(10rem,calc(100svh-20rem))] space-y-4 overflow-y-auto rounded-md px-2 py-1 text-sm/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:max-h-[max(10rem,calc(100svh-16rem))]"
+                        >
+                            {asked.turning_off && (
+                                <>
+                                    <Items
+                                        title={t('Deleted for good')}
+                                        items={asked.turning_off.deleted}
+                                        className="text-danger"
+                                    />
+                                    <Items
+                                        title={t('Stays')}
+                                        items={asked.turning_off.stays}
+                                    >
+                                        <p className="text-muted-foreground">
+                                            {t(
+                                                'It is there again when you turn it back on.',
+                                            )}
+                                        </p>
+                                    </Items>
+                                    <Items
+                                        title={t('While it is off')}
+                                        items={asked.turning_off.notes}
+                                    />
+                                </>
+                            )}
+                            {asked.usages.length > 0 && (
+                                <div className="space-y-2">
+                                    <p>
+                                        {t(
+                                            'Visitors no longer see its blocks here, drafts included. A public page can then be changed only without them.',
+                                        )}
+                                    </p>
+                                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                                        {asked.usages.map((usage) => (
+                                            <li
+                                                key={usage}
+                                                className="wrap-anywhere"
+                                            >
+                                                {place(usage)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
                         </div>
                     )}
                 </ConfirmDialog>
             )}
         </>
+    );
+}
+
+/** One list of what turning a module off does. */
+function Items({
+    title,
+    items,
+    className,
+    children,
+}: {
+    title: string;
+    items: string[];
+    className?: string;
+    children?: ReactNode;
+}) {
+    return (
+        items.length > 0 && (
+            <div className="space-y-1">
+                <h3 className={cn('font-semibold', className)}>{title}</h3>
+                {children}
+                <ul className="list-disc space-y-1 pl-5">
+                    {items.map((item) => (
+                        <li key={item}>{t(item)}</li>
+                    ))}
+                </ul>
+            </div>
+        )
     );
 }
 

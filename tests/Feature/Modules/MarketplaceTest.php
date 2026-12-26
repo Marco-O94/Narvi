@@ -216,8 +216,8 @@ class MarketplaceTest extends TestCase
         $this->put('/admin/marketplace/demo', ['on' => true])->assertForbidden();
         $this->assertSame([], Site::current()->modules);
 
-        $says = 'The messages are deleted.';
-        app(Modules::class)->turningOff('contact', fn () => null, $says);
+        $says = ['deleted' => ['The messages'], 'stays' => ['The form'], 'notes' => ['Nobody can write.']];
+        app(Modules::class)->turningOff('contact', fn () => null, ...$says);
         $this->actingAs(User::factory()->admin()->create())->get('/admin/marketplace')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/marketplace')
             ->has('modules', 2)
@@ -334,7 +334,12 @@ class MarketplaceTest extends TestCase
         $this->assertSame(['contact' => true, 'demo' => true], $states());
         Page::factory()->create(['path' => '/offers', 'blocks' => [self::block('a', 'demo/offer', ['text' => 'Chairs'])]]);
         $turnOff = ['module' => 'demo', 'state' => 'off'];
-        $this->artisan('narvi:modules:turn', $turnOff)->expectsOutputToContain('page /offers')->expectsConfirmation('Turn it off?', 'no')->assertFailed();
+        app(Modules::class)->turningOff('demo', fn () => null, deleted: ['The carts', 'The mails'], stays: ['The products'], notes: ['Nobody can buy.']);
+        $this->artisan('narvi:modules:turn', $turnOff)
+            ->expectsOutput('Deleted for good:')->expectsOutput('- The carts')->expectsOutput('- The mails')
+            ->expectsOutput('Stays, and is there again when you turn it back on:')->expectsOutput('- The products')
+            ->expectsOutput('While it is off:')->expectsOutput('- Nobody can buy.')
+            ->expectsOutputToContain('page /offers')->expectsConfirmation('Turn it off?', 'no')->assertFailed();
         $this->assertSame(['demo' => true], Site::current()->modules);
         $this->artisan('narvi:modules:turn', [...$turnOff, '--force' => true])->assertSuccessful();
         $this->assertSame(['demo' => false], Site::current()->modules);

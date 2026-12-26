@@ -33,6 +33,18 @@ class TurnModule extends Command
             return self::FAILURE;
         }
 
+        $says = $state === 'off' ? $modules->turningOff[$module]['says'] ?? [] : [];
+
+        foreach (['deleted' => 'Deleted for good:', 'stays' => 'Stays, and is there again when you turn it back on:', 'notes' => 'While it is off:'] as $list => $heading) {
+            if (($says[$list] ?? []) !== []) {
+                $this->line($heading);
+
+                foreach ($says[$list] as $item) {
+                    $this->line("- $item");
+                }
+            }
+        }
+
         $usages = $state === 'off' && ! $this->option('force') ? $switch->usages($module) : [];
 
         if ($usages !== []) {
