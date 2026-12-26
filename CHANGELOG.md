@@ -7,6 +7,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- An AI agent translates a page by sending only its texts, with the new tool translate_page: the blocks and the design are copied, the links lead to the pages in the new language, and the result is a draft.
+- An AI agent writes an article in one call, with the new tool create_article: the page and its author, days, sources and categories are saved together or not at all, as a draft.
 - The date fields of the admin panel open a calendar of the panel, in its language, and no longer that of the browser. The month and the year can be chosen from a list, and a date that is not needed can be cleared.
 - The admin panel is also in Italian. Each person chooses the language in Your account, Appearance, and without a choice it is that of the browser. The site, its emails and the agents keep their own language.
 - Translate no longer adds a number to a path that another page has: it says that the path is taken, and the path proposed to agents has no number either.
@@ -39,6 +41,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- Before you turn off a module, the Marketplace lists what is deleted for good, what stays and what to know while it is off, in place of one long paragraph. The command narvi:modules:turn prints the same lists. A module of your own that gives turningOff() a text must give it lists now.
 - The screens of the panel, those of the modules included, say less and are quieter: shorter texts, the help of a choice in a tooltip, a mark only on what needs a look, and in most lists a click anywhere in a row opens it. What is said about money, tax, law, privacy or what cannot be undone stays in sight. Sign-in is now called Login in the menu. The public site does not change.
 - At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
 - An administrator can close Set up your site and the warning about pages that have no text without JavaScript, on the dashboard. Customise brings them back. A local site starts without that warning.

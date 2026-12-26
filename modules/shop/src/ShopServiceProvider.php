@@ -121,10 +121,29 @@ class ShopServiceProvider extends ServiceProvider
             default => null,
         });
 
-        $modules->turningOff('shop', function (): void {
-            Feed::forgetAll();
-            Tidy::turnOff();
-        }, 'Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.');
+        $modules->turningOff(
+            'shop',
+            function (): void {
+                Feed::forgetAll();
+                Tidy::turnOff();
+            },
+            deleted: [
+                'The carts',
+                'The orders that ended without being paid',
+                'The test orders',
+                'The mails that were sent or failed',
+                'The links to sign in',
+                'The files for the sales channels',
+            ],
+            stays: [
+                'The products and the prices',
+                'The paid orders and the withdrawals',
+                'The accounts',
+            ],
+            notes: [
+                'A dispute or a refund made at Stripe or PayPal is not noted. Look there when you turn it back on.',
+            ],
+        );
 
         RateLimiter::for('shop', function (Request $request): Limit {
             $name = Str::afterLast((string) $request->route()?->getName(), '.');

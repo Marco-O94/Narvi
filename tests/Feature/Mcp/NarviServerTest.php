@@ -65,6 +65,7 @@ class NarviServerTest extends TestCase
             'list_pages' => $readOnly,
             'get_page' => $readOnly,
             'save_page' => $write,
+            'translate_page' => ['destructiveHint' => false, 'idempotentHint' => false] + $write,
             'publish_page' => ['destructiveHint' => false] + $write,
             'delete_page' => $write,
             'list_deleted_pages' => $readOnly,

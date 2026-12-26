@@ -9,6 +9,7 @@ use App\Rules\PagePath;
 use App\Site;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -76,6 +77,17 @@ final readonly class Addresses
     public function base(string $language): string
     {
         return $this->start($language).'/'.$this->words($language)['base'];
+    }
+
+    /**
+     * The path to propose for a new article, as pathOf() of resources/js/pages/articles.tsx does. Null for a title without what an address can hold.
+     */
+    public function article(string $title, string $language): ?string
+    {
+        // Str::slug() would join the words around a sign, such as an apostrophe.
+        $name = trim(substr(Str::slug((string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', ' ', $title)), 0, 200), '-');
+
+        return $name === '' ? null : "{$this->base($language)}/$name";
     }
 
     /**
