@@ -76,6 +76,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.
 - Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
 - An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
 - When you add a redirect, Enter sends the form also from the box Gone for good.

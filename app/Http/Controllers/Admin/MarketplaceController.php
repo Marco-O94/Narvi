@@ -35,7 +35,7 @@ class MarketplaceController extends Controller
         $on = $request->validate(['on' => ['required', 'boolean']])['on'] == true;
         $switch->turn($module, $on);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __($on ? ':module is on.' : ':module is off.', ['module' => $modules->included[$module]['title']])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($on ? ':module is on.' : ':module is off.', ['module' => __($modules->included[$module]['title'])])]);
 
         return redirect()->route('admin.marketplace.index');
     }
