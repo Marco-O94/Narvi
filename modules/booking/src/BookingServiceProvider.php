@@ -84,20 +84,20 @@ class BookingServiceProvider extends ServiceProvider
         ]);
         $modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'requests')->count(),
-            'detail' => 'a person accepts or refuses them',
+            'detail' => 'from visitors',
         ], ['state' => 'requests']);
         $modules->summary('booking', 'Bookings with a problem', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'problem')->count(),
-            'detail' => 'a person must look at them',
+            'detail' => 'to check',
         ], ['state' => 'problem']);
         $modules->summary('booking', 'To give back', 'booking.bookings.index', fn (): array => [
             // One with a problem is counted there, or the menu would say two.
             'total' => BookingsController::in(Booking::query(), 'back')->whereNull('problem')->count(),
-            'detail' => 'cancelled and paid online, without a problem',
+            'detail' => 'cancelled bookings',
         ], ['state' => 'back']);
         $modules->summary('booking', 'Calendars to look at', 'booking.resources.index', fn (): array => [
             'total' => Calendar::query()->needsLook()->count(),
-            'detail' => 'of other sites, not read for hours or only in part',
+            'detail' => 'of other sites',
         ]);
         $modules->dashboardList('booking', 'next', 'Next bookings', 'The five bookings that begin next, or that are going on, with who booked, what and when.', 'booking.bookings.index', fn (): Collection => BookingsController::in(Booking::query(), 'next')->orderBy('starts_at')->orderBy('id')->limit(5)->get()->map(fn (Booking $booking): array => [
             'title' => $booking->name ?? 'No name',

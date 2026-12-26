@@ -6,6 +6,8 @@ export type PropSchema = {
     type: string | string[];
     title?: string;
     description?: string;
+    /** In place of a description, for a tooltip beside the label. */
+    tip?: string;
     default?: unknown;
     const?: unknown;
     enum?: unknown[];
@@ -26,11 +28,19 @@ export type PropSchema = {
 
 export type Props = Record<string, unknown>;
 
-/** A schema with the help for a person: the first sentence of each description. The rest is for the agent that writes the block. */
-export const forPeople = (schema: PropSchema): PropSchema => ({
+/**
+ * A schema with the help for a person: the first sentence of each description. The rest is for the agent that writes the block. A
+ * choice has no format and no limit to tell, so its help waits in a tooltip.
+ */
+export const forPeople = ({
+    description,
+    ...schema
+}: PropSchema): PropSchema => ({
     ...schema,
-    ...(schema.description !== undefined && {
-        description: firstSentence(schema.description),
+    ...(description !== undefined && {
+        [schema.enum || schemaType(schema) === 'boolean'
+            ? 'tip'
+            : 'description']: firstSentence(description),
     }),
     ...(schema.items && { items: forPeople(schema.items) }),
     ...(schema.properties && {

@@ -130,7 +130,7 @@ test('a language that the site gets or loses meanwhile does not break the screen
 
     refusal.errors = { languages: 'The languages of the site changed.' };
     await show([portuguese]);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-        'The languages of the site changed. Reload',
-    );
+    const alert = document.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('The languages of the site changed.');
+    expect(alert?.querySelector('button')?.textContent).toBe('Reload');
 });

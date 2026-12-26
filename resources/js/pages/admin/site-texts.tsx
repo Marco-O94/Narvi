@@ -77,7 +77,6 @@ export default function SiteTexts(props: Props) {
                 <PageHeader
                     sticky
                     title={`Header and footer in ${name}`}
-                    description="Those of the site, with these texts in place of its own."
                     actions={
                         texts.length > 0 && (
                             <Button form="texts" disabled={form.processing}>
@@ -110,9 +109,8 @@ export default function SiteTexts(props: Props) {
                     </EmptyState>
                 ) : (
                     <p className="max-w-[72ch] text-sm/6 text-pretty text-muted-foreground">
-                        Leave a field empty when the text is the same in every
-                        language, such as a name. Nothing to do for the links:
-                        each leads to the page in {name} when that is public.
+                        An empty field shows the text of the site. Links lead to
+                        the pages in {name} that are public.
                     </p>
                 )}
 

@@ -85,13 +85,20 @@ afterEach(() => {
 const button = (label: string) =>
     page.querySelector<HTMLButtonElement>(`[aria-label="Copy: ${label}"]`)!;
 
-test('every tool shows its scope and what it does to the site', () => {
+test('a group opens to its tools, and each shows its scope and what it does to the site', () => {
     const row = (name: string) =>
         [...page.querySelectorAll('ul li')].find(
             (item) => item.querySelector('code')?.textContent === name,
         )?.textContent;
 
     expect(page.querySelectorAll('h1')).toHaveLength(1);
+    expect(row('save_page')).toBeUndefined();
+    act(() =>
+        page
+            .querySelectorAll<HTMLButtonElement>('h3 > button')
+            .forEach((group) => group.click()),
+    );
+
     expect(row('save_page')).toContain('Needs admin');
     expect(row('save_page')).toContain('Scope: write');
     expect(row('save_page')).not.toContain('Only reads');

@@ -95,5 +95,4 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
 ResetPassword.layout = {
     title: 'Reset password',
-    description: 'Choose a new one for your account.',
 };

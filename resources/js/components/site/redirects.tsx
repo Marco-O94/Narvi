@@ -49,10 +49,8 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                     Redirects
                 </h2>
                 <p className="max-w-prose text-sm/6 text-muted-foreground">
-                    Old paths that send visitors to a page, wherever it moves,
-                    or that say that a page is gone for good. Changing the path
-                    of a published page can add one. These are saved at once,
-                    without the Save button.
+                    Old paths that send visitors to a page, or say that a page
+                    is gone for good.
                 </p>
             </div>
             <Toolbar end={<AddRedirect />}>
@@ -245,7 +243,7 @@ function AddRedirect() {
                             </FieldRow>
                             <CheckboxField
                                 label="Gone for good"
-                                hint="Nothing replaces the old page. Search engines are told that it was removed on purpose, with the status 410."
+                                hint="Nothing replaces the old page, and search engines are told so."
                                 checked={gone}
                                 onChange={setGone}
                             />

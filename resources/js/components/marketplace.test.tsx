@@ -156,8 +156,13 @@ test('the chosen module says what it adds, where it is used, and what is deleted
         );
 
     expect(card.textContent).toContain('The contact page');
-    expect(card.textContent).toContain('No page holds a block of it.');
+    expect(card.textContent).toContain('No page uses its blocks.');
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/orders');
+    expect(
+        [...container.querySelectorAll('h2')].map(
+            ({ textContent }) => textContent,
+        ),
+    ).toEqual(['On', 'contact']);
 
     press('shop');
     expect(card.textContent).toContain('/5and 2 more');

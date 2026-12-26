@@ -34,12 +34,12 @@ export default function Authentication({
 }) {
     return (
         <>
-            <Head title="Sign-in" />
+            <Head title="Login" />
 
             <Page>
                 <PageHeader
-                    title="Sign-in"
-                    description="Let people log in with an account they already have elsewhere. Only email addresses from the domains you allow get in, and a new address gets an account the first time."
+                    title="Login"
+                    description="Anyone with an email address of a domain you allow can log in, and gets an account the first time."
                 />
 
                 <DataList>
@@ -63,34 +63,18 @@ function ProviderRow({ provider }: { provider: Provider }) {
         <DataRow
             leading={<ProviderIcon driver={provider.driver} />}
             title={
-                <span className="flex items-center gap-2">
-                    {provider.label}
-                    <StatusBadge state={provider.enabled ? 'done' : 'off'}>
-                        {provider.enabled ? 'On' : 'Off'}
-                    </StatusBadge>
-                </span>
-            }
-            meta={
-                isSetUp
-                    ? provider.allowedDomains.length > 0
-                        ? `For ${provider.allowedDomains.join(', ')}`
-                        : 'No domain is allowed yet'
-                    : 'Not set up'
-            }
-            actions={
                 <DetailSheet
                     open={open}
                     onOpenChange={setOpen}
                     title={`Log in with ${provider.label}`}
                     description={`Register this site as an application at ${provider.label}, then copy here what it gives you.`}
                     trigger={
-                        <Button
-                            size="sm"
-                            variant="outline"
+                        <button
+                            type="button"
                             aria-label={`${isSetUp ? 'Edit' : 'Set up'} ${provider.label}`}
                         >
-                            {isSetUp ? 'Edit' : 'Set up'}
-                        </Button>
+                            {provider.label}
+                        </button>
                     }
                 >
                     <ProviderForm
@@ -98,6 +82,23 @@ function ProviderRow({ provider }: { provider: Provider }) {
                         onSaved={() => setOpen(false)}
                     />
                 </DetailSheet>
+            }
+            meta={
+                isSetUp &&
+                (provider.allowedDomains.length > 0
+                    ? `For ${provider.allowedDomains.join(', ')}`
+                    : 'No domain is allowed yet')
+            }
+            actions={
+                isSetUp ? (
+                    <StatusBadge state={provider.enabled ? 'done' : 'off'}>
+                        {provider.enabled ? 'On' : 'Off'}
+                    </StatusBadge>
+                ) : (
+                    <span className="text-sm text-muted-foreground">
+                        Set up
+                    </span>
+                )
             }
         />
     );
@@ -208,7 +209,7 @@ function ProviderForm({
 Authentication.layout = {
     breadcrumbs: [
         {
-            title: 'Sign-in',
+            title: 'Login',
             href: edit(),
         },
     ],

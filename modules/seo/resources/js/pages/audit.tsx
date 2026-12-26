@@ -13,7 +13,6 @@ import { Page, PageHeader } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -30,8 +29,8 @@ type Finding = {
 export type Place = {
     title: string;
     path: string | null;
-    /** Where it is changed. Null for what this user cannot change. */
-    action: { label: string; href: string } | null;
+    /** Where it is changed, with its name when it is not that of the place. Null for what this user cannot change. */
+    action: { label: string | null; href: string } | null;
     findings: Finding[];
 };
 
@@ -59,7 +58,7 @@ export default function Audit({
             <Page>
                 <PageHeader
                     title="SEO check"
-                    description="What makes the published pages hard to find or to trust. A question may be right as it is: only you know. There is no score, because the text is for people."
+                    description="What makes the published pages hard to find or to trust. A question may be right as it is."
                 />
 
                 <div className="space-y-4">
@@ -88,19 +87,7 @@ export default function Audit({
                                 />
                             )
                         }
-                        search={
-                            counts.all > 0 && (
-                                <p className="py-2 text-xs/4 text-muted-foreground sm:ml-auto">
-                                    Read again each time you open this screen.
-                                </p>
-                            )
-                        }
                     >
-                        {view === 'questions' && counts.questions > 0 && (
-                            <p className="border-b px-4 py-3 text-sm/5 text-muted-foreground">
-                                It may be right as it is: only you know.
-                            </p>
-                        )}
                         {places.data.length > 0 ? (
                             <DataTable
                                 className={cn(
@@ -110,12 +97,7 @@ export default function Audit({
                                 )}
                                 columns={[
                                     { title: 'Page', width: '27%' },
-                                    { title: 'What to look at', width: '57%' },
-                                    {
-                                        title: 'Where to change it',
-                                        width: '16%',
-                                        hidden: true,
-                                    },
+                                    { title: 'What to look at', width: '73%' },
                                 ]}
                             >
                                 {places.data.map((place) => (
@@ -155,8 +137,20 @@ function PlaceRow({ place }: { place: Place }) {
     return (
         <DataTableRow>
             <NameCell
-                title={title}
-                meta={path && <span className="wrap-anywhere">{path}</span>}
+                title={
+                    action && !action.label ? (
+                        <Link href={action.href}>{title}</Link>
+                    ) : (
+                        title
+                    )
+                }
+                meta={
+                    action?.label ? (
+                        <TextLink href={action.href}>{action.label}</TextLink>
+                    ) : (
+                        path && <span className="wrap-anywhere">{path}</span>
+                    )
+                }
             />
             <DataCell className="max-lg:basis-full">
                 <ul role="list" className="space-y-4 lg:py-1">
@@ -164,18 +158,6 @@ function PlaceRow({ place }: { place: Place }) {
                         <FindingItem key={index} finding={finding} />
                     ))}
                 </ul>
-            </DataCell>
-            <DataCell className="text-right max-lg:empty:hidden">
-                {action && (
-                    <Button size="sm" variant="outline" asChild>
-                        <Link
-                            href={action.href}
-                            aria-label={`${action.label}: ${title}`}
-                        >
-                            {action.label}
-                        </Link>
-                    </Button>
-                )}
             </DataCell>
         </DataTableRow>
     );

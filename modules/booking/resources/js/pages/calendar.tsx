@@ -184,7 +184,7 @@ function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
 
     return (
         <form
-            className="flex min-w-0 flex-1 basis-52 gap-2"
+            className="flex w-full gap-2"
             onSubmit={(event) => {
                 event.preventDefault();
 
@@ -214,9 +214,7 @@ const firstOf = (booking: Item, dates: string[]) =>
     booking.first_date < dates[0] ? dates[0] : booking.first_date;
 
 export default function Calendar(props: CalendarProps) {
-    const { view, date, today, before, after, dates, resources, bookings } =
-        props;
-    const { elsewhere } = props;
+    const { view, date, today, before, after, dates, resources } = props;
     const title =
         view === 'day'
             ? dayName(date)
@@ -235,7 +233,6 @@ export default function Calendar(props: CalendarProps) {
             <Page>
                 <PageHeader
                     title="Calendar"
-                    description="What is taken, in the time of the place."
                     actions={
                         props.hasOffers && (
                             <Button asChild>
@@ -247,7 +244,6 @@ export default function Calendar(props: CalendarProps) {
 
                 <ListCard
                     label="Calendar"
-                    wideSearch
                     views={
                         <SectionNav
                             label="Length of the calendar"
@@ -259,32 +255,7 @@ export default function Calendar(props: CalendarProps) {
                         />
                     }
                     search={
-                        <div className="flex w-full flex-wrap items-center gap-2 md:w-104">
-                            <Button variant="outline" size="icon" asChild>
-                                <Link
-                                    href={at(view, before)}
-                                    aria-label="Before"
-                                    preserveScroll
-                                >
-                                    <ChevronLeft />
-                                </Link>
-                            </Button>
-                            <Button variant="outline" size="icon" asChild>
-                                <Link
-                                    href={at(view, after)}
-                                    aria-label="After"
-                                    preserveScroll
-                                >
-                                    <ChevronRight />
-                                </Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href={at(view, today)} preserveScroll>
-                                    Today
-                                </Link>
-                            </Button>
-                            <GoTo view={view} date={date} />
-                        </div>
+                        resources.length > 0 && <GoTo view={view} date={date} />
                     }
                 >
                     {resources.length === 0 ? (
@@ -305,14 +276,34 @@ export default function Calendar(props: CalendarProps) {
                         </EmptyState>
                     ) : (
                         <>
-                            <h2 className="border-b px-4 py-3 text-base/6 font-semibold">
-                                {title}
-                                <span className="ml-2 text-xs/4 font-normal text-muted-foreground">
-                                    {bookings.length + elsewhere.length === 0
-                                        ? 'Nothing is booked'
-                                        : counted([...bookings, ...elsewhere])}
-                                </span>
-                            </h2>
+                            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+                                <Button variant="outline" size="icon" asChild>
+                                    <Link
+                                        href={at(view, before)}
+                                        aria-label="Before"
+                                        preserveScroll
+                                    >
+                                        <ChevronLeft />
+                                    </Link>
+                                </Button>
+                                <Button variant="outline" size="icon" asChild>
+                                    <Link
+                                        href={at(view, after)}
+                                        aria-label="After"
+                                        preserveScroll
+                                    >
+                                        <ChevronRight />
+                                    </Link>
+                                </Button>
+                                <Button variant="outline" asChild>
+                                    <Link href={at(view, today)} preserveScroll>
+                                        Today
+                                    </Link>
+                                </Button>
+                                <h2 className="ml-2 text-base/6 font-semibold">
+                                    {title}
+                                </h2>
+                            </div>
                             <div className="max-md:hidden">
                                 {view === 'day' ? (
                                     <Hours {...props} />
@@ -321,22 +312,44 @@ export default function Calendar(props: CalendarProps) {
                                 )}
                             </div>
                             <ByDay {...props} />
-                            <p className="border-t px-4 py-3 text-xs/5 text-muted-foreground max-md:hidden">
-                                <OctagonAlert
-                                    aria-hidden="true"
-                                    className="inline size-3 align-[-0.125em] text-danger"
-                                />{' '}
-                                has a problem.{' '}
-                                <CalendarSync
-                                    aria-hidden="true"
-                                    className="inline size-3 align-[-0.125em]"
-                                />{' '}
-                                is busy in another calendar. A dashed edge waits
-                                for the payment or for your answer. Stripes are
-                                closed.
-                                {props.hasOffers &&
-                                    ' Click what is free to book it.'}
-                            </p>
+                            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t px-4 py-3 text-xs/5 text-muted-foreground max-md:hidden">
+                                <li className="flex items-center gap-1.5">
+                                    <OctagonAlert
+                                        aria-hidden="true"
+                                        className="size-3 text-danger"
+                                    />
+                                    Problem
+                                </li>
+                                <li className="flex items-center gap-1.5">
+                                    <CalendarSync
+                                        aria-hidden="true"
+                                        className="size-3"
+                                    />
+                                    Another calendar
+                                </li>
+                                <li className="flex items-center gap-1.5">
+                                    <span
+                                        aria-hidden="true"
+                                        className="flex size-5 items-center justify-center rounded-sm border border-dashed border-input text-foreground"
+                                    >
+                                        <Hourglass className="size-3" />
+                                    </span>
+                                    Waiting for payment or answer
+                                </li>
+                                <li className="flex items-center gap-1.5">
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            'size-5 rounded-sm border',
+                                            striped,
+                                        )}
+                                    />
+                                    Closed
+                                </li>
+                                {props.hasOffers && (
+                                    <li>Click a free cell to book it.</li>
+                                )}
+                            </ul>
                         </>
                     )}
                 </ListCard>
@@ -796,7 +809,7 @@ function ByDay({
         <div className="divide-y md:hidden">
             {days.length === 0 && (
                 <p className="px-4 py-6 text-sm/6 text-muted-foreground">
-                    Nobody comes.
+                    Nothing is booked.
                 </p>
             )}
             {days.map(({ date, own }) => (

@@ -167,7 +167,7 @@ class ProviderLoginController extends Controller
     private function refuse(): RedirectResponse
     {
         return redirect()->route('login')->withErrors([
-            'email' => __('This account cannot sign in with that provider.'),
+            'email' => __('This account cannot log in with that provider.'),
         ]);
     }
 }

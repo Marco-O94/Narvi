@@ -115,7 +115,6 @@ export default function Products({
             <Page>
                 <PageHeader
                     title="Products"
-                    description="Each one described once, for the site and for the sales channels."
                     actions={
                         <Button asChild>
                             <Link href={`${address}/create`}>Add product</Link>

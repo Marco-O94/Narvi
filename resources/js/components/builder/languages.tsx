@@ -1,17 +1,24 @@
 import { router } from '@inertiajs/react';
-import { Languages as LanguagesIcon, Plus } from 'lucide-react';
+import { CircleHelp, Languages as LanguagesIcon, Plus } from 'lucide-react';
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import { LinkInput } from '@/components/blocks/link-input';
 import type { PageDocument } from '@/components/builder/document';
 import { Group, More } from '@/components/builder/group';
+import { IconButton } from '@/components/icon-button';
 import type { StoredPage } from '@/components/builder/save';
 import { FieldRow } from '@/components/field-row';
 import { LanguageSelect } from '@/components/language-select';
 import { StatusBadge } from '@/components/status-badge';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { languageName, usualPath } from '@/lib/language';
 import { edit } from '@/routes/admin/pages';
 
@@ -64,7 +71,15 @@ export function Languages({
                 <FieldRow
                     id="language"
                     label="Language of this page"
-                    hint="It decides which header and footer visitors see."
+                    beside={
+                        <IconButton
+                            label="About the language of this page"
+                            tip="It decides which header and footer visitors see."
+                            className="-my-1 text-muted-foreground md:size-6"
+                        >
+                            <CircleHelp className="size-3.5" />
+                        </IconButton>
+                    }
                     error={errors.language}
                 >
                     {(control) => (
@@ -91,7 +106,7 @@ export function Languages({
                 >
                     {isOther &&
                         (doc.path === usual
-                            ? `Path: ${usual}. You can change it under General.`
+                            ? `The path is now ${usual}.`
                             : `A page in ${languageName(language)} is usually at ${usual}.`)}
                 </p>
                 {isOther && doc.path !== usual && (
@@ -113,14 +128,13 @@ export function Languages({
 
             <FieldRow
                 id="translation-of"
-                label="The same page in another language"
-                hint="Leave it empty for a page on its own."
+                label="This page in another language"
                 error={errors.translation_of}
             >
                 {(control) => (
                     <LinkInput
                         {...control}
-                        label="The same page in another language"
+                        label="This page in another language"
                         value={doc.translation_of}
                         onChange={(event) =>
                             onChange({ translation_of: event.target.value })
@@ -151,14 +165,14 @@ export function Languages({
         >
             {page ? (
                 <>
-                    <table className="w-full table-fixed [&_:is(td,th)]:py-2 [&_:is(td,th)]:text-left [&_:is(td,th)]:align-top [&_thead_th]:pt-0 [&_tr]:border-b [&_tr]:last:border-0">
+                    <table className="w-full table-fixed [&_:is(td,th)]:text-left [&_tbody_:is(td,th)]:py-2 [&_tr]:border-b [&_tr]:last:border-0">
                         <thead>
-                            <tr className="border-b! text-xs/4 text-muted-foreground">
-                                <th scope="col" className="w-1/3 font-medium">
-                                    Language
+                            <tr className="border-0!">
+                                <th scope="col" className="w-1/3">
+                                    <span className="sr-only">Language</span>
                                 </th>
-                                <th scope="col" className="font-medium">
-                                    Page
+                                <th scope="col">
+                                    <span className="sr-only">Page</span>
                                 </th>
                             </tr>
                         </thead>
@@ -166,17 +180,12 @@ export function Languages({
                             <tr>
                                 <th scope="row" className="font-medium">
                                     {languageName(page.language ?? '')}
-                                    <span className="block text-xs/4 font-normal text-muted-foreground">
-                                        This page
-                                    </span>
+                                    <span className="sr-only">, this page</span>
                                 </th>
-                                <td className="space-y-1">
-                                    <span className="block wrap-anywhere">
+                                <td>
+                                    <Path published={page.published}>
                                         {page.path}
-                                    </span>
-                                    <div>
-                                        <State published={page.published} />
-                                    </div>
+                                    </Path>
                                 </td>
                             </tr>
                             {others.map((language) => {
@@ -189,53 +198,54 @@ export function Languages({
                                         <th scope="row" className="font-medium">
                                             {languageName(language)}
                                         </th>
-                                        <td className="space-y-1">
+                                        <td>
                                             {version ? (
-                                                <>
+                                                <Path
+                                                    published={
+                                                        version.published
+                                                    }
+                                                >
                                                     <TextLink
                                                         href={edit(version.id)}
-                                                        className="wrap-anywhere"
                                                     >
                                                         {version.path}
                                                     </TextLink>
-                                                    <div>
-                                                        <State
-                                                            published={
-                                                                version.published
-                                                            }
-                                                        />
-                                                    </div>
-                                                </>
+                                                </Path>
                                             ) : (
-                                                <>
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        disabled={isDirty}
-                                                        onClick={() =>
-                                                            translate(
-                                                                page,
-                                                                language,
-                                                            )
-                                                        }
-                                                    >
-                                                        <Plus aria-hidden="true" />
-                                                        Translate
-                                                        <span className="sr-only">
-                                                            {' '}
-                                                            into{' '}
-                                                            {languageName(
-                                                                language,
-                                                            )}
-                                                        </span>
-                                                    </Button>
-                                                    <p className="text-xs/4 text-pretty text-muted-foreground">
-                                                        {isDirty
-                                                            ? 'Save your changes first: a translation starts from what is saved.'
-                                                            : 'Makes a draft with a copy of this page.'}
-                                                    </p>
-                                                </>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            disabled={isDirty}
+                                                            {...(isDirty && {
+                                                                'aria-describedby':
+                                                                    'save-first',
+                                                            })}
+                                                            onClick={() =>
+                                                                translate(
+                                                                    page,
+                                                                    language,
+                                                                )
+                                                            }
+                                                        >
+                                                            <Plus aria-hidden="true" />
+                                                            Translate
+                                                            <span className="sr-only">
+                                                                {' '}
+                                                                into{' '}
+                                                                {languageName(
+                                                                    language,
+                                                                )}
+                                                            </span>
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        Makes a draft with a
+                                                        copy of this page.
+                                                    </TooltipContent>
+                                                </Tooltip>
                                             )}
                                         </td>
                                     </tr>
@@ -243,8 +253,17 @@ export function Languages({
                             })}
                         </tbody>
                     </table>
+                    {isDirty && versions.length < others.length && (
+                        <p
+                            id="save-first"
+                            className="text-xs/4 text-pretty text-muted-foreground"
+                        >
+                            Save your changes to translate: a translation starts
+                            from what is saved.
+                        </p>
+                    )}
                     <More
-                        label="Change the language, or tie another page"
+                        label="Change the language or link a translation"
                         problem={problem}
                     >
                         {fields}
@@ -257,8 +276,16 @@ export function Languages({
     );
 }
 
-const State = ({ published }: { published: boolean }) => (
-    <StatusBadge state={published ? 'done' : 'draft'}>
-        {published ? 'Published' : 'Draft'}
-    </StatusBadge>
+/** Where a version of the page is, and whether visitors cannot open it yet. */
+const Path = ({
+    published,
+    children,
+}: {
+    published: boolean;
+    children: ReactNode;
+}) => (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="min-w-0 wrap-anywhere">{children}</span>
+        {!published && <StatusBadge state="draft">Draft</StatusBadge>}
+    </div>
 );

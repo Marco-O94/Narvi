@@ -27,7 +27,7 @@ export function DetailSheet({
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: string;
-    description: ReactNode;
+    description?: ReactNode;
     footer?: ReactNode;
     /** When the focus goes back to the trigger. Prevent it to send the focus elsewhere. */
     onCloseAutoFocus?: (event: Event) => void;
@@ -44,6 +44,7 @@ export function DetailSheet({
                     'gap-0 outline-none',
                     !phone && 'w-full sm:max-w-md',
                 )}
+                {...(!description && { 'aria-describedby': undefined })}
                 onCloseAutoFocus={onCloseAutoFocus}
                 // Not the first control: that can be the one that deletes, or a field that opens the keyboard of a phone.
                 onOpenAutoFocus={(event) => {
@@ -53,9 +54,11 @@ export function DetailSheet({
             >
                 <SheetHeader className="gap-1 border-b p-5 md:px-6">
                     <SheetTitle className="wrap-anywhere">{title}</SheetTitle>
-                    <SheetDescription className="wrap-anywhere">
-                        {description}
-                    </SheetDescription>
+                    {description && (
+                        <SheetDescription className="wrap-anywhere">
+                            {description}
+                        </SheetDescription>
+                    )}
                 </SheetHeader>
                 <div className="space-y-6 p-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-6">
                     {children}

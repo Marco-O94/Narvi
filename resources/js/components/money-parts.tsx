@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { CheckboxField } from '@/components/checkbox-field';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -36,18 +37,66 @@ export const Amount = ({
     </div>
 );
 
-export const AskAgain = ({
-    action,
-    label = 'Ask the provider again',
-}: {
-    action: string;
-    label?: string;
-}) => (
+export const AskAgain = ({ action }: { action: string }) => (
     <Form action={action} method="post" options={{ preserveScroll: true }}>
         {({ processing, errors }) => (
             <>
                 <Button size="sm" variant="outline" disabled={processing}>
-                    {label}
+                    Ask the provider again
+                </Button>
+                <Violations errors={errors} />
+            </>
+        )}
+    </Form>
+);
+
+/** The last ones of a list that grows with an order or a booking, and the button that shows the others too. */
+export function useLast<Item>(
+    items: Item[],
+    name: string,
+    /** Whether a person must see it, however old it is. */
+    isUrgent: (item: Item) => boolean = () => false,
+) {
+    const [isWhole, setWhole] = useState(false);
+    const last = items.filter(
+        (item, index) => index >= items.length - 5 || isUrgent(item),
+    );
+
+    return [
+        isWhole ? items : last,
+        last.length < items.length && (
+            <Button
+                size="sm"
+                variant="ghost"
+                className="-my-1 max-sm:-ml-3 sm:-mr-3"
+                aria-expanded={isWhole}
+                onClick={() => setWhole(!isWhole)}
+            >
+                {isWhole ? 'Show fewer' : 'Show all'} {name}
+            </Button>
+        ),
+    ] as const;
+}
+
+/** For a mail that was sent or failed, named after it. */
+export const SendAgain = ({
+    action,
+    title,
+}: {
+    action: string;
+    title: string;
+}) => (
+    <Form action={action} method="post" options={{ preserveScroll: true }}>
+        {({ processing, errors }) => (
+            <>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    className="max-sm:-ml-3 sm:-mr-3"
+                    aria-label={`Send again: ${title}`}
+                    disabled={processing}
+                >
+                    Send again
                 </Button>
                 <Violations errors={errors} />
             </>
@@ -62,18 +111,12 @@ export const Elsewhere = ({
     checked: boolean;
     onChange: (checked: boolean) => void;
 }) => (
-    <label className="flex items-start gap-3 text-sm/6">
-        <input
-            type="checkbox"
-            className="mt-1.5 accent-foreground"
-            checked={checked}
-            onChange={({ target }) => onChange(target.checked)}
-        />
-        <span>
-            I gave the money back already in another way. The provider is not
-            asked, and this only writes it down.
-        </span>
-    </label>
+    <CheckboxField
+        label="I already gave the money back in another way"
+        hint="The provider is not asked."
+        checked={checked}
+        onChange={onChange}
+    />
 );
 
 /** For a payment that is no part of what was sold, such as a second one. */

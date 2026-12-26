@@ -102,13 +102,16 @@ export function LanguagesCard({
         <SectionCard
             icon={Languages}
             title="Other languages"
-            description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site, with the texts you translate and links to the pages in that language, until it has its own."
+            description="Each language uses the header and footer of the site, with your translated texts, until it has its own."
         >
             <div className="space-y-5">
+                <p role="status" className="sr-only">
+                    {added in languages && `${languageName(added)} added.`}
+                </p>
                 {Object.keys(languages).length > 0 && (
-                    <div className="overflow-hidden rounded-md border">
+                    <div className="-mx-5 border-y md:-mx-6">
                         <DataTable
-                            className="min-w-0"
+                            className="min-w-0 [&_tr>:first-child]:pl-5 md:[&_tr>:first-child]:pl-6 [&_tr>:last-child]:pr-5 md:[&_tr>:last-child]:pr-6"
                             columns={[
                                 { title: 'Language', width: '40%' },
                                 { title: 'Header', width: '27%' },
@@ -244,7 +247,6 @@ export function LanguagesCard({
                 <FieldRow
                     id="new-language"
                     label="Add a language"
-                    hint="Choose it from the list, then save."
                     error={
                         Object.entries(errors).find(
                             ([key]) =>
@@ -265,9 +267,6 @@ export function LanguagesCard({
                         />
                     )}
                 </FieldRow>
-                <p role="status" className="sr-only">
-                    {added in languages && `${languageName(added)} added.`}
-                </p>
             </div>
         </SectionCard>
     );

@@ -1,9 +1,9 @@
 import { ChevronDown } from 'lucide-react';
 import { humanise } from '@/components/blocks/schema';
+import { IconButton } from '@/components/icon-button';
 import { menuLook } from '@/components/builder/point-menu';
 import { useRoot } from '@/components/builder/root';
 import type { Step } from '@/components/builder/use-builder';
-import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -30,15 +30,13 @@ export const Steps = ({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
+                <IconButton
                     size="sm"
                     className="-ml-1 w-5 has-[>svg]:px-0 aria-expanded:bg-accent max-md:hidden"
-                    aria-label="History of this visit"
-                    title="History of this visit"
+                    label="Changes to undo"
                 >
                     <ChevronDown aria-hidden="true" />
-                </Button>
+                </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="start"
@@ -49,7 +47,7 @@ export const Steps = ({
                 )}
             >
                 <DropdownMenuLabel className="p-0 pb-2 text-[15px]/5.5 font-semibold">
-                    History of this visit
+                    Changes to undo
                 </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
                     value={String(past.length)}
@@ -63,9 +61,7 @@ export const Steps = ({
                             <DropdownMenuRadioItem
                                 key={at}
                                 value={String(at)}
-                                // The colour says which one it is.
                                 className={cn(
-                                    'pl-2 data-[state=checked]:bg-warning-soft data-[state=checked]:font-semibold [&>span:first-child]:hidden',
                                     at > past.length && 'text-muted-foreground',
                                 )}
                             >
@@ -73,10 +69,6 @@ export const Steps = ({
                             </DropdownMenuRadioItem>
                         ))}
                 </DropdownMenuRadioGroup>
-                <p className="pt-3 text-xs/4.5 text-muted-foreground">
-                    The last 30, until you leave the page. Each save is also
-                    kept under History.
-                </p>
             </DropdownMenuContent>
         </DropdownMenu>
     );

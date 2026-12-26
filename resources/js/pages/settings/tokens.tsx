@@ -59,11 +59,9 @@ export default function Tokens({ tokens, endpoint }: Props) {
                 title="Connect an agent"
                 description={
                     <>
-                        An AI agent works on this site in your name with a
-                        token, and without your password. Give it this address,
-                        and let it send the token in the header “Authorization:
-                        Bearer”. The page <TextLink href={ai()}>AI</TextLink>{' '}
-                        has the commands to copy.
+                        An agent needs this address and a token. The page{' '}
+                        <TextLink href={ai()}>AI</TextLink> has the commands to
+                        copy.
                     </>
                 }
             >
@@ -74,9 +72,8 @@ export default function Tokens({ tokens, endpoint }: Props) {
                 <SectionCard
                     icon={KeyRound}
                     title="Access tokens"
-                    description="Revoke one that you no longer use, or that someone else may have seen."
                     action={<NewToken />}
-                    flush={tokens.data.length > 0}
+                    flush
                 >
                     {tokens.data.length > 0 ? (
                         <TokenList
@@ -84,10 +81,10 @@ export default function Tokens({ tokens, endpoint }: Props) {
                             revoke={TokensController.destroy}
                         />
                     ) : (
-                        <EmptyState
-                            icon={KeyRound}
-                            title="You have no tokens"
-                        />
+                        <EmptyState icon={KeyRound} title="No tokens yet">
+                            With a token an agent can work on this site in your
+                            name.
+                        </EmptyState>
                     )}
                 </SectionCard>
 
@@ -153,9 +150,8 @@ function NewToken() {
                             <>
                                 <FieldRow
                                     id="name"
-                                    label="Name"
+                                    label="Name of the agent"
                                     required
-                                    hint="The agent that will use it."
                                     error={errors.name}
                                 >
                                     {(control) => (

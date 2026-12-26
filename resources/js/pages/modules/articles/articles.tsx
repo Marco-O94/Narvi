@@ -77,7 +77,6 @@ export default function Articles({
             <Page>
                 <PageHeader
                     title="Articles"
-                    description="The pages that say who wrote them and when, drafts included."
                     actions={
                         <Button onClick={() => setAdding(true)}>
                             New article
@@ -145,7 +144,7 @@ export default function Articles({
                                         <DataCell>
                                             {article.proposed ? (
                                                 <StatusBadge state="waits">
-                                                    Version to check
+                                                    Proposed version
                                                 </StatusBadge>
                                             ) : (
                                                 <StatusBadge
@@ -193,9 +192,8 @@ export default function Articles({
                                 }
                             >
                                 An article is a page that says who wrote it and
-                                when. A new one is a draft until you publish it.
-                                A page you already have becomes one in the Page
-                                tab of its builder, under Article.
+                                when. A page you already have becomes one in the
+                                Page tab of its builder, under Article.
                             </EmptyState>
                         )}
                     </ListCard>
@@ -232,10 +230,7 @@ function NewArticleDialog({
                 }}
             >
                 <DialogTitle>New article</DialogTitle>
-                <DialogDescription>
-                    It starts as a draft, and opens in the builder for you to
-                    write it.
-                </DialogDescription>
+                <DialogDescription>It opens in the builder.</DialogDescription>
                 <NewArticleForm {...choices} />
             </DialogContent>
         </Dialog>
@@ -321,7 +316,6 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
                 <FieldRow
                     id="language"
                     label="Language"
-                    hint="It decides which header and footer visitors see."
                     error={errors.language}
                 >
                     {(control) => (
@@ -350,7 +344,6 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
                     id="author_id"
                     label="Author"
                     empty="Nobody yet"
-                    hint="You can also choose one later, in the Page tab."
                     error={errors.author_id}
                     authors={authors}
                     value={data.author_id}

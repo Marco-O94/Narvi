@@ -1,4 +1,4 @@
-import { UserX } from 'lucide-react';
+import { Trash2, UserX } from 'lucide-react';
 import { useId, useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -21,14 +21,16 @@ export default function DeleteUser() {
             <ConfirmDialog
                 trigger={
                     <Button
-                        variant="destructive"
+                        variant="outline"
+                        className="text-danger hover:bg-danger-soft hover:text-danger"
                         data-test="delete-user-button"
                     >
+                        <Trash2 aria-hidden="true" />
                         Delete account
                     </Button>
                 }
                 title="Delete your account?"
-                description="You are signed out at once, and nobody can bring the account back. Type your password to confirm."
+                description="You are logged out at once, and nobody can bring the account back. Type your password to confirm."
                 confirmLabel="Delete account"
                 form={{
                     ...ProfileController.destroy.form(),

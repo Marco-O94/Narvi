@@ -21,7 +21,6 @@ export type ProductHead = {
     title: string;
     /** That of its page, once it is published. */
     path: string;
-    code: string;
     published: boolean;
     revision: number;
     picture: string | null;
@@ -69,18 +68,12 @@ export function ProductHeader({
                 }
                 title={head.title}
                 description={
-                    <>
-                        <StatusBadge
-                            state={head.published ? 'done' : 'draft'}
-                            quiet
-                        >
-                            {head.published ? 'Published' : 'Draft'}
-                        </StatusBadge>
-                        {head.published && (
-                            <span className="ml-3">{head.path}</span>
-                        )}
-                        <span className="ml-3">{head.code}</span>
-                    </>
+                    <StatusBadge
+                        state={head.published ? 'done' : 'draft'}
+                        quiet
+                    >
+                        {head.published ? 'Published' : 'Draft'}
+                    </StatusBadge>
                 }
                 actions={
                     <>

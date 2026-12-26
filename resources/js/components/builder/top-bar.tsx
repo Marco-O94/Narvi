@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     ArrowLeft,
+    ChevronDown,
     ExternalLink,
     Eye,
     GitCompare,
@@ -19,6 +20,7 @@ import PageController from '@/actions/App/Http/Controllers/Admin/PageController'
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import { humanise } from '@/components/blocks/schema';
 import { AskAgent } from '@/components/builder/agent';
+import { IconButton } from '@/components/icon-button';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { SitePart, StoredPage } from '@/components/builder/save';
 import { useRoot } from '@/components/builder/root';
@@ -140,28 +142,26 @@ export function TopBar({
                         </span>
                     </Link>
                 </Button>
-                <Button
+                <IconButton
                     variant={isPanelOpen ? 'secondary' : 'ghost'}
                     size="sm"
                     className={icon}
-                    aria-label="Panel"
-                    title="Panel"
+                    label="Panel"
                     aria-pressed={isPanelOpen}
                     onClick={onPanel}
                 >
                     <PanelLeft aria-hidden="true" />
-                </Button>
-                <Button
+                </IconButton>
+                <IconButton
                     variant={isNavigatorOpen ? 'secondary' : 'ghost'}
                     size="sm"
                     className={icon}
-                    aria-label="Navigator"
-                    title="Navigator"
+                    label="Navigator"
                     aria-pressed={isNavigatorOpen}
                     onClick={onNavigator}
                 >
                     <ListTree aria-hidden="true" />
-                </Button>
+                </IconButton>
                 {part ? (
                     <div className={cn(name, 'px-1.5 py-0.5')}>
                         <h1 className="truncate text-sm/5 font-semibold">
@@ -194,7 +194,7 @@ export function TopBar({
                     </button>
                 )}
                 {part ? (
-                    <PartStatus revision={revision} />
+                    <PartStatus />
                 ) : (
                     <Status
                         page={page}
@@ -206,14 +206,14 @@ export function TopBar({
                     <Button
                         variant="outline"
                         size="sm"
-                        title="Proposed version"
+                        title="Review proposed version"
                         asChild
                     >
                         <Link href={proposal(page.id)}>
                             <GitCompare aria-hidden="true" />
                             {/* With the words on a smaller screen no room is left for the title of the page. */}
                             <span className="max-[106rem]:sr-only">
-                                Proposed version
+                                Review proposed version
                             </span>
                         </Link>
                     </Button>
@@ -222,12 +222,10 @@ export function TopBar({
 
             <div className="flex items-center gap-1 max-md:hidden">
                 <DeviceSegments width={width} onWidth={onWidth} />
-                <Button
-                    variant="ghost"
+                <IconButton
                     size="sm"
                     className={icon}
-                    aria-label={`Show the site in its ${other} colours`}
-                    title={`Show the site in its ${other} colours`}
+                    label={`Show the site in its ${other} colours`}
                     onClick={onLook}
                 >
                     {look === 'light' ? (
@@ -235,7 +233,7 @@ export function TopBar({
                     ) : (
                         <Moon aria-hidden="true" />
                     )}
-                </Button>
+                </IconButton>
             </div>
 
             <div className="flex flex-1 items-center justify-end gap-1 max-md:flex-wrap max-md:gap-0">
@@ -260,9 +258,8 @@ export function TopBar({
                     onOpenChange={setShowsHistory}
                     title="History"
                     description={
-                        part
-                            ? 'What was saved before of the site. Going back brings back all its settings: also the name, the theme and the rest.'
-                            : 'What was saved before, to go back to it.'
+                        part &&
+                        `Restore brings back all the settings of the site, not only the ${part.name}.`
                     }
                     trigger={
                         <Button
@@ -289,29 +286,27 @@ export function TopBar({
                     />
                 </DetailSheet>
                 {checks}
-                <AskAgent page={page} revision={revision} />
-                <Button
+                <AskAgent page={page} />
+                <IconButton
                     ref={previewButton}
                     variant="ghost"
                     size="sm"
                     className={icon}
-                    aria-label="Preview"
-                    title="Preview"
+                    label="Preview"
                     onClick={onPreview}
                 >
                     <Eye aria-hidden="true" />
-                </Button>
+                </IconButton>
                 <Shortcuts
                     trigger={
-                        <Button
-                            variant="ghost"
+                        <IconButton
                             size="sm"
                             className={cn(icon, 'max-md:hidden')}
-                            aria-label="Keyboard shortcuts"
-                            title="Keyboard shortcuts (?)"
+                            label="Keyboard shortcuts"
+                            tip="Keyboard shortcuts (?)"
                         >
                             <Keyboard aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                     }
                 />
                 <Divider />
@@ -397,27 +392,30 @@ const Step = ({
     onClick: () => void;
     children: ReactNode;
 }) => (
-    <Button
-        variant="ghost"
+    <IconButton
         size="sm"
         className={cn(icon, 'aria-disabled:opacity-40')}
-        aria-label={step ? `${label}: ${step.label}` : label}
-        title={step ? `${label}: ${step.label}` : label}
+        label={step ? `${label}: ${step.label}` : label}
         // Not disabled: after the last step the button would lose the focus.
         aria-disabled={!step}
         onClick={() => step && onClick()}
     >
         {children}
-    </Button>
+    </IconButton>
 );
 
-const Revision = ({ revision }: { revision: number | undefined }) =>
-    revision !== undefined && (
-        <span className="max-2xl:hidden">, revision {revision}</span>
-    );
+/** It opens what the state means and what can be done about it. */
+const statusButton =
+    'flex shrink-0 items-center gap-1 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+const Opens = () => (
+    <ChevronDown
+        aria-hidden="true"
+        className="size-3.5 text-muted-foreground"
+    />
+);
 
 /** What saving the header or the footer does. */
-const PartStatus = ({ revision }: { revision: number | undefined }) => {
+const PartStatus = () => {
     const root = useRoot();
 
     return (
@@ -426,25 +424,17 @@ const PartStatus = ({ revision }: { revision: number | undefined }) => {
                 <button
                     type="button"
                     title={`Status of the ${root}`}
-                    className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className={statusButton}
                 >
-                    <StatusBadge state="done">
-                        <span>
-                            Live
-                            <Revision revision={revision} />
-                        </span>
-                    </StatusBadge>
+                    <StatusBadge state="done">Live</StatusBadge>
+                    <Opens />
                 </button>
             }
         >
-            <PopoverTitle>Live, revision {revision}</PopoverTitle>
+            <PopoverTitle>Live</PopoverTitle>
             <p>
-                Every page shows this {root}, but for those with a blank layout.
-                It has no draft: what you save, visitors see at once.
-            </p>
-            <p className="text-muted-foreground">
-                The revision counts the changes of all the settings of the site,
-                and History keeps the state before each.
+                It has no draft: visitors see what you save at once. Pages with
+                a blank layout do not show it.
             </p>
             <div className="pt-1">
                 <Button variant="outline" size="sm" asChild>
@@ -487,31 +477,22 @@ function Status({
                     <button
                         type="button"
                         title="Status of the page"
-                        className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        className={statusButton}
                     >
                         <StatusBadge state={page?.published ? 'done' : 'draft'}>
-                            <span>
-                                {state}
-                                <Revision revision={revision} />
-                            </span>
+                            {state}
                         </StatusBadge>
+                        <Opens />
                     </button>
                 }
             >
-                <PopoverTitle>
-                    {state}
-                    {revision !== undefined && `, revision ${revision}`}
-                </PopoverTitle>
+                <PopoverTitle>{state}</PopoverTitle>
                 <p>
                     {!page
-                        ? 'It is not saved yet. Once it is, only people of the panel see it until you publish.'
+                        ? 'It is not saved yet. After that, only people of the panel see it until you publish.'
                         : page.published
                           ? `Anyone can see it at ${page.path}. What you save shows there at once.`
-                          : `Only people of the panel see it. ${page.path} answers “not found” until you publish.`}
-                </p>
-                <p className="text-muted-foreground">
-                    Each save and each publication adds one to the revision, and
-                    History keeps the state before it.
+                          : 'Only people of the panel see it until you publish.'}
                 </p>
                 {page?.published && (
                     <div className="flex flex-wrap gap-2 pt-1">

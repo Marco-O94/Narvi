@@ -2,7 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { Head, usePage } from '@inertiajs/react';
 import { Bot, CircleCheck, OctagonAlert, Plug, PlugZap } from 'lucide-react';
 import { useState } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import IntegrationController from '@/actions/App/Http/Controllers/Admin/IntegrationController';
 import { ObjectFields } from '@/components/blocks/field';
 import { humanise, initialValue } from '@/components/blocks/schema';
@@ -78,7 +78,7 @@ const addressOf = ({ name }: Integration) => {
 const fails = ({ failed_at, worked_at }: Integration) =>
     failed_at !== null && failed_at > (worked_at ?? '');
 
-/** The button of the row, which is another one once the service is connected or no longer is. */
+/** The button in the row that opens the sheet, which is another one once the service is connected or no longer is. */
 const openerOf = ({ name, connected_at }: Integration) =>
     document.getElementById(
         `${connected_at === null ? 'connect' : 'settings'}-${name}`,
@@ -114,7 +114,7 @@ export default function Integrations({
             <Page>
                 <PageHeader
                     title="Integrations"
-                    description="The services that this site can talk to. Nothing is sent to one, or loaded from it, until you connect it."
+                    description="Nothing is sent to a service, or loaded from it, until you connect it."
                 />
 
                 {integrations.length === 0 && (
@@ -137,7 +137,7 @@ export default function Integrations({
                 )}
 
                 {used.length > 0 && (
-                    <ListCard icon={PlugZap} label="In use" count={used.length}>
+                    <ListCard heading icon={PlugZap} label="In use">
                         {notes.length > 0 && (
                             <div className="space-y-3 border-b p-4">
                                 {notes.map((integration) => (
@@ -188,13 +188,13 @@ export default function Integrations({
 
                 {others.length > 0 && (
                     <ListCard
+                        heading
                         icon={Plug}
                         label={
                             used.length > 0
                                 ? 'You can also connect'
                                 : 'You can connect'
                         }
-                        count={others.length}
                     >
                         {groups.map((group, position) => (
                             <DataTable
@@ -241,7 +241,6 @@ export default function Integrations({
             {shownOne && (
                 <IntegrationSheet
                     integration={shownOne}
-                    tested={tested}
                     open={open}
                     onOpenChange={setOpen}
                 />
@@ -263,7 +262,16 @@ function UsedRow({
     return (
         <DataTableRow>
             <NameCell
-                title={<span className="font-semibold">{title}</span>}
+                title={
+                    <button
+                        id={`settings-${name}`}
+                        type="button"
+                        onClick={onOpen}
+                        className="text-left font-semibold"
+                    >
+                        {title}
+                    </button>
+                }
                 meta={integration.description}
             />
             <DataCell quiet>{integration.group}</DataCell>
@@ -276,41 +284,18 @@ function UsedRow({
                           : 'Works'}
                 </StatusBadge>
             </DataCell>
-            <DataCell
-                quiet={worked_at === null}
-                className={cn(
-                    'max-lg:mr-auto',
-                    failing && 'font-semibold text-danger',
-                )}
-            >
-                {worked_at === null ? (
-                    failing ? (
-                        'Never worked'
-                    ) : (
-                        'Not used yet'
-                    )
-                ) : (
+            <DataCell quiet className="max-lg:mr-auto">
+                {worked_at !== null ? (
                     <>
                         <span className="lg:hidden">Last worked </span>
                         <RelativeTime date={worked_at} />
                     </>
+                ) : (
+                    !failing && 'Not used yet'
                 )}
             </DataCell>
-            <DataCell>
-                <div className="flex gap-2 lg:justify-end">
-                    {integration.testable && (
-                        <SendTest integration={integration} size="sm" />
-                    )}
-                    <Button
-                        id={`settings-${name}`}
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Settings of ${title}`}
-                        onClick={onOpen}
-                    >
-                        Settings
-                    </Button>
-                </div>
+            <DataCell className="lg:text-right">
+                {integration.testable && <SendTest integration={integration} />}
             </DataCell>
         </DataTableRow>
     );
@@ -415,13 +400,7 @@ function TestResult({ title, tested }: { title: string; tested: Tested }) {
     );
 }
 
-function SendTest({
-    integration,
-    size,
-}: {
-    integration: Integration;
-    size?: ComponentProps<typeof Button>['size'];
-}) {
+function SendTest({ integration }: { integration: Integration }) {
     return (
         <Form
             {...IntegrationController.test.form(addressOf(integration))}
@@ -430,7 +409,7 @@ function SendTest({
             {({ processing }) => (
                 <Button
                     variant="outline"
-                    size={size}
+                    size="sm"
                     disabled={processing}
                     aria-label={`Send a test to ${integration.title}`}
                 >
@@ -507,10 +486,10 @@ function Proposed({
                     />
                     <Button
                         variant="secondary"
-                        aria-label={`Look at the settings proposed for ${title}`}
+                        aria-label={`Review settings proposed for ${title}`}
                         onClick={onLook}
                     >
-                        Look at them
+                        Review settings
                     </Button>
                 </>
             }
@@ -548,12 +527,10 @@ const Refuse = ({
 
 function IntegrationSheet({
     integration,
-    tested,
     open,
     onOpenChange,
 }: {
     integration: Integration;
-    tested: Tested | undefined;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
@@ -609,13 +586,9 @@ function IntegrationSheet({
                             />
                         )}
                     </div>
-                    {isConnected && integration.testable ? (
-                        <SendTest integration={integration} />
-                    ) : (
-                        <Button variant="outline" onClick={close}>
-                            Cancel
-                        </Button>
-                    )}
+                    <Button variant="outline" onClick={close}>
+                        Cancel
+                    </Button>
                     <Button form="integration" disabled={saving}>
                         {isConnected ? 'Save' : 'Connect'}
                     </Button>
@@ -641,9 +614,6 @@ function IntegrationSheet({
                     </AlertDescription>
                 </Alert>
             )}
-            {isConnected && tested?.name === integration.name && (
-                <TestResult title={title} tested={tested} />
-            )}
             <IntegrationForm
                 integration={integration}
                 onSaving={setSaving}
@@ -663,7 +633,7 @@ function IntegrationForm({
     onSaving: (saving: boolean) => void;
     onSaved: () => void;
 }) {
-    const { schema, secrets, messages, visitor_data } = integration;
+    const { title, schema, secrets, messages, visitor_data } = integration;
     const [settings, setSettings] = useState(
         integration.proposal ??
             integration.settings ??
@@ -771,7 +741,9 @@ function IntegrationForm({
                                     }
                                     aria-describedby="visitor-data confirmed-error"
                                 />
-                                <Label htmlFor="confirmed">I confirm it</Label>
+                                <Label htmlFor="confirmed">
+                                    I agree that this data is sent to {title}
+                                </Label>
                             </div>
                             <InputError
                                 id="confirmed-error"

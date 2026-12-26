@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import { changeOf } from '@/components/site/languages';
-import Site from '@/pages/admin/site';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import SiteScreen from '@/pages/admin/site';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('scrollTo', () => {});
@@ -145,6 +146,13 @@ vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
         restore: () => ({}),
     },
 }));
+
+/** As the panel shows it. */
+const Site = (props: ComponentProps<typeof SiteScreen>) => (
+    <TooltipProvider>
+        <SiteScreen {...props} />
+    </TooltipProvider>
+);
 
 let root: Root;
 let screen: HTMLElement;
@@ -517,8 +525,15 @@ test('a restore opens the section of what it brought back', () => {
     answer.flash = { section: 'allow_ai_training' };
     openAt('/admin/site');
     expect(current()).toBe('Search and sharing');
-    expect(screen.textContent).toContain(
-        'asked to stay out: GPTBot, CCBot. Search engines',
+    act(() =>
+        screen
+            .querySelector<HTMLElement>(
+                '[aria-label="About Let the content train AI models"]',
+            )!
+            .focus(),
+    );
+    expect(document.querySelector('[role=tooltip]')!.textContent).toBe(
+        'Asked in /robots.txt: GPTBot, CCBot.',
     );
 
     // Of what no section holds.

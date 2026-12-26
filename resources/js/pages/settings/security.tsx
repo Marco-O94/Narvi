@@ -36,7 +36,6 @@ export default function Security(props: Props) {
             <SectionCard
                 icon={LockKeyhole}
                 title="Password"
-                description="Use a long one that you use nowhere else."
                 action={<ChangePassword passwordRules={props.passwordRules} />}
             />
 
@@ -67,7 +66,7 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
             <DialogContent>
                 <DialogTitle>Change password</DialogTitle>
                 <DialogDescription>
-                    You need the one you have now.
+                    Use a long one that you use nowhere else.
                 </DialogDescription>
                 <Form
                     {...SecurityController.update.form()}

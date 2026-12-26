@@ -47,7 +47,7 @@ export function Group({
     /** Beside the title. */
     icon: LucideIcon;
     title: string;
-    /** Seen while it is closed, such as "English, Italian". */
+    /** Seen while it is closed, such as "English, Italian". Empty when all is as usual. */
     summary: string;
     /** Always seen, such as that something in it is not saved. */
     note?: ReactNode;

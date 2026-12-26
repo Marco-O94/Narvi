@@ -7,7 +7,6 @@ import {
     Plus,
     RefreshCw,
     Trash2,
-    TriangleAlert,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -26,7 +25,6 @@ import { RelativeTime } from '@/components/relative-time';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -87,7 +85,7 @@ export function Calendars({
             <SectionCard
                 icon={CalendarArrowDown}
                 title="Busy on other sites"
-                description="Is it also sold on Booking.com, Airbnb or another site? Add the iCal address that the site gives. What is busy there cannot be booked here. It is read every 15 minutes."
+                description="What is busy on Booking.com, Airbnb or another site cannot be booked here. It is read every 15 minutes."
                 action={canAdd && read.length > 0 && add}
                 flush
             >
@@ -96,9 +94,7 @@ export function Calendars({
                         className={`${stacked} max-lg:[&_tbody_tr>:first-child]:pl-0!`}
                         columns={[
                             { title: 'Calendar', width: '34%' },
-                            { title: 'State', width: '30%' },
-                            { title: 'Busy times', numeric: true },
-                            { title: 'Last read' },
+                            { title: 'State', width: '42%' },
                             { title: 'Actions', hidden: true },
                         ]}
                     >
@@ -128,48 +124,40 @@ export function Calendars({
             <SectionCard
                 icon={CalendarArrowUp}
                 title="Its calendar for other sites"
-                description="Give this address to each site that sells it too. It says when it is taken by a booking, somebody who is paying or a closing day, and never by whom."
+                description="Give this address to each site that sells it too. It says when it is taken, and never by whom."
             >
-                <div className="space-y-5">
-                    {address ? (
-                        <div className="space-y-3">
-                            <CopyField
-                                label="Address of the calendar"
-                                value={address}
-                            />
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => show('renew')}
-                            >
-                                <RefreshCw aria-hidden="true" />
-                                Replace address
-                            </Button>
+                {address ? (
+                    <div className="space-y-3">
+                        <CopyField
+                            label="Address of the calendar"
+                            value={address}
+                        />
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => show('renew')}
+                        >
+                            <RefreshCw aria-hidden="true" />
+                            Replace address
+                        </Button>
+                        <div className="max-w-[72ch] space-y-1 text-sm/6 text-muted-foreground">
+                            <p>
+                                Other sites read this address only every few
+                                hours, so a booking made here can still be sold
+                                twice. The booking then gets a problem, and you
+                                decide.
+                            </p>
+                            <p>
+                                Connect the other sites to each other too:
+                                nothing is passed on from one to the next.
+                            </p>
                         </div>
-                    ) : (
-                        <p className="text-sm/6 text-muted-foreground">
-                            Only administrators see the address.
-                        </p>
-                    )}
-                    <Alert variant="warning">
-                        <TriangleAlert aria-hidden="true" />
-                        <AlertTitle>
-                            It can still be sold twice within some hours
-                        </AlertTitle>
-                        <AlertDescription>
-                            <p>
-                                Each site reads this address when it wants to,
-                                often only every few hours. Until then it sells
-                                what was booked here. When that happens, the
-                                booking gets a problem and you decide.
-                            </p>
-                            <p>
-                                What is busy on one site is not passed on to the
-                                others: connect them to each other too.
-                            </p>
-                        </AlertDescription>
-                    </Alert>
-                </div>
+                    </div>
+                ) : (
+                    <p className="text-sm/6 text-muted-foreground">
+                        Only administrators see the address.
+                    </p>
+                )}
             </SectionCard>
 
             <FormDialog
@@ -212,28 +200,30 @@ function CalendarRow({
         <DataTableRow>
             <NameCell title={name} meta={site} />
             <DataCell className="max-lg:basis-full">
-                <StatusBadge
-                    state={error ? 'error' : unread ? 'improve' : 'done'}
-                >
-                    {error ? 'Not read' : unread ? 'Read in part' : 'Read'}
-                </StatusBadge>
-                {(error ?? unread) && (
-                    <span className="mt-1 block text-xs/5 text-muted-foreground">
-                        {error
-                            ? `${error}${read_at ? ' What was read before still counts.' : ''}`
-                            : unread}
-                    </span>
+                {error || unread ? (
+                    <>
+                        <StatusBadge state={error ? 'error' : 'improve'}>
+                            {error ? 'Not read' : 'Read in part'}
+                        </StatusBadge>
+                        <span className="mt-1 block text-xs/5 text-muted-foreground">
+                            {error ?? unread}
+                            {error && read_at && (
+                                <>
+                                    {' '}
+                                    What was read{' '}
+                                    <RelativeTime date={read_at} /> still
+                                    counts.
+                                </>
+                            )}
+                        </span>
+                    </>
+                ) : read_at ? (
+                    <>
+                        Read <RelativeTime date={read_at} />
+                    </>
+                ) : (
+                    'Not read yet'
                 )}
-            </DataCell>
-            <DataCell numeric>
-                {busy}
-                <span className="lg:hidden">
-                    {busy === 1 ? ' busy time' : ' busy times'}
-                </span>
-            </DataCell>
-            <DataCell quiet>
-                <span className="lg:hidden">Read </span>
-                {read_at ? <RelativeTime date={read_at} /> : 'never'}
             </DataCell>
             <DataCell className="px-2 text-right max-lg:ml-auto">
                 {mayChange && (

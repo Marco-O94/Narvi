@@ -145,7 +145,7 @@ export function Canvas({
     /** After the last block. */
     end: ReactNode;
     /** What is under the page. */
-    footer: (shown: { width: number; scale: number }) => ReactNode;
+    footer: (scale: number) => ReactNode;
 }) {
     const root = useRoot();
     const { elements, writing, finish } = tools;
@@ -928,7 +928,7 @@ export function Canvas({
                     open its menu, and the question mark lists the keys.
                 </p>
             )}
-            {footer({ width, scale })}
+            {footer(scale)}
         </>
     );
 }

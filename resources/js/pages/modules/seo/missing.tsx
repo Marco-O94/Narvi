@@ -44,7 +44,7 @@ export default function Missing({
             <Page>
                 <PageHeader
                     title="Missing addresses"
-                    description={`What visitors asked for and did not find, the most asked for first. Send an old address to the page that took its place. One that nobody asks for in ${keepDays} days leaves the list. Nothing is kept about who asked.`}
+                    description={`What visitors asked for and did not find. An address leaves the list after ${keepDays} days without a visit. Nothing is kept about who asked.`}
                 />
 
                 <div className="space-y-4">

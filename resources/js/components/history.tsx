@@ -145,134 +145,150 @@ export function History({
         show(url);
     };
 
+    const changes = (
+        <>
+            <div
+                role="group"
+                aria-label="Filters"
+                className="grid grid-cols-2 gap-x-4 gap-y-3 border-b px-4 py-3 *:first:col-span-2 @2xl:grid-cols-4"
+            >
+                <FieldRow id="history-by" label="Made by">
+                    {(control) => (
+                        <Select
+                            value={filters.by || 'all'}
+                            onValueChange={(by) =>
+                                filter({ by: by === 'all' ? '' : by })
+                            }
+                        >
+                            <SelectTrigger
+                                {...control}
+                                ref={madeBy}
+                                className="w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Anybody</SelectItem>
+                                {list.authors.map((author) => (
+                                    <SelectItem
+                                        key={author.value}
+                                        value={author.value}
+                                    >
+                                        {changedBy(author)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                </FieldRow>
+                <DayFilter
+                    id="history-from"
+                    label="From"
+                    value={filters.from}
+                    onChange={(from) => filter({ from })}
+                />
+                <DayFilter
+                    id="history-to"
+                    label="To"
+                    value={filters.to}
+                    onChange={(to) => filter({ to })}
+                />
+            </div>
+            {list.data.length === 0 ? (
+                <EmptyState
+                    icon={SearchX}
+                    title="No change matches"
+                    action={
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                filter({ from: '', to: '', by: '' });
+                                // This button goes away, and the focus would go with it.
+                                madeBy.current?.focus();
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    }
+                />
+            ) : (
+                <DataTable
+                    className="min-w-0"
+                    columns={[
+                        { title: 'Change' },
+                        {
+                            title: 'Made by',
+                            width: '30%',
+                            className: wide,
+                        },
+                        { title: 'When', width: '20%', className: wide },
+                        { title: 'Restore', width: '1%', hidden: true },
+                    ]}
+                >
+                    {list.data.map((entry) => (
+                        <DataTableRow key={entry.revision}>
+                            <NameCell
+                                title={
+                                    <span className="inline-block first-letter:uppercase">
+                                        {entry.summary}
+                                    </span>
+                                }
+                                meta={
+                                    <span className="@2xl:hidden">
+                                        <RelativeTime
+                                            date={entry.replaced_at}
+                                        />
+                                        {`, ${changedBy(entry)}`}
+                                    </span>
+                                }
+                            />
+                            <DataCell className={cn(wide, 'wrap-anywhere')}>
+                                {changedBy(entry)}
+                            </DataCell>
+                            <DataCell quiet className={wide}>
+                                <RelativeTime date={entry.replaced_at} />
+                            </DataCell>
+                            <DataCell>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    aria-haspopup="dialog"
+                                    aria-label={`Restore how it was before: ${entry.summary}`}
+                                    onClick={() =>
+                                        setAsked({ entry, open: true })
+                                    }
+                                >
+                                    Restore
+                                </Button>
+                            </DataCell>
+                        </DataTableRow>
+                    ))}
+                </DataTable>
+            )}
+        </>
+    );
+
     return (
         <div className="@container space-y-4">
-            <ListCard
-                label="History"
-                icon={HistoryIcon}
-                description={description}
-            >
-                <div
-                    role="group"
-                    aria-label="Filters"
-                    className="grid grid-cols-2 gap-x-4 gap-y-3 border-b px-4 py-3 *:first:col-span-2 @2xl:grid-cols-4"
+            {keepsAddress ? (
+                // In a sheet, whose edges are the only ones it needs.
+                <section
+                    aria-label="History"
+                    className="-mx-5 -mt-5 border-b md:-mx-6 [&_:is([role=group],th,td)]:px-5 md:[&_:is([role=group],th,td)]:px-6"
                 >
-                    <FieldRow id="history-by" label="Made by">
-                        {(control) => (
-                            <Select
-                                value={filters.by || 'all'}
-                                onValueChange={(by) =>
-                                    filter({ by: by === 'all' ? '' : by })
-                                }
-                            >
-                                <SelectTrigger
-                                    {...control}
-                                    ref={madeBy}
-                                    className="w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Anybody</SelectItem>
-                                    {list.authors.map((author) => (
-                                        <SelectItem
-                                            key={author.value}
-                                            value={author.value}
-                                        >
-                                            {changedBy(author)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    </FieldRow>
-                    <DayFilter
-                        id="history-from"
-                        label="From"
-                        value={filters.from}
-                        onChange={(from) => filter({ from })}
-                    />
-                    <DayFilter
-                        id="history-to"
-                        label="To"
-                        value={filters.to}
-                        onChange={(to) => filter({ to })}
-                    />
-                </div>
-                {list.data.length === 0 ? (
-                    <EmptyState
-                        icon={SearchX}
-                        title="No change matches"
-                        action={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    filter({ from: '', to: '', by: '' });
-                                    // This button goes away, and the focus would go with it.
-                                    madeBy.current?.focus();
-                                }}
-                            >
-                                Clear filters
-                            </Button>
-                        }
-                    />
-                ) : (
-                    <DataTable
-                        className="min-w-0"
-                        columns={[
-                            { title: 'Change' },
-                            {
-                                title: 'Made by',
-                                width: '30%',
-                                className: wide,
-                            },
-                            { title: 'When', width: '20%', className: wide },
-                            { title: 'Restore', width: '1%', hidden: true },
-                        ]}
-                    >
-                        {list.data.map((entry) => (
-                            <DataTableRow key={entry.revision}>
-                                <NameCell
-                                    title={
-                                        <span className="inline-block first-letter:uppercase">
-                                            {entry.summary}
-                                        </span>
-                                    }
-                                    meta={
-                                        <span className="@2xl:hidden">
-                                            <RelativeTime
-                                                date={entry.replaced_at}
-                                            />
-                                            {`, ${changedBy(entry)}`}
-                                        </span>
-                                    }
-                                />
-                                <DataCell className={cn(wide, 'wrap-anywhere')}>
-                                    {changedBy(entry)}
-                                </DataCell>
-                                <DataCell quiet className={wide}>
-                                    <RelativeTime date={entry.replaced_at} />
-                                </DataCell>
-                                <DataCell>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-haspopup="dialog"
-                                        aria-label={`Restore revision ${entry.revision}, before: ${entry.summary}`}
-                                        onClick={() =>
-                                            setAsked({ entry, open: true })
-                                        }
-                                    >
-                                        Restore
-                                    </Button>
-                                </DataCell>
-                            </DataTableRow>
-                        ))}
-                    </DataTable>
-                )}
-            </ListCard>
+                    {changes}
+                </section>
+            ) : (
+                <ListCard
+                    label="History"
+                    icon={HistoryIcon}
+                    description={description}
+                >
+                    {changes}
+                </ListCard>
+            )}
             <p role="status" className="sr-only">
                 {isFiltered && `${list.total} found`}
             </p>
@@ -281,12 +297,12 @@ export function History({
                 <ConfirmDialog
                     open={asked.open}
                     onOpenChange={(open) => setAsked({ ...asked, open })}
-                    title={`Restore revision ${asked.entry.revision}?`}
-                    description={`Everything goes back to how it was before this change${
+                    title={`Undo “${asked.entry.summary}” and the later changes?`}
+                    description={`${
                         asked.entry.title === undefined
-                            ? ', but for the modules, who may publish and the languages added since, which stay because pages can be in them'
-                            : `: “${asked.entry.title}” at ${asked.entry.path}, ${asked.entry.status === 'published' ? 'public' : 'a draft'}`
-                    }. Later changes are undone too, and stay in the history. What you have not saved in this form is lost.`}
+                            ? 'Modules, who may publish and languages added since stay as they are.'
+                            : `The page is again “${asked.entry.title}” at ${asked.entry.path}, ${asked.entry.status === 'published' ? 'public' : 'a draft'}.`
+                    } What you have not saved here is lost.`}
                     confirmLabel="Restore"
                     tone="default"
                     form={{

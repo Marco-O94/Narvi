@@ -2,11 +2,9 @@ import { Head } from '@inertiajs/react';
 import {
     Building2,
     CalendarDays,
-    CircleAlert,
     CircleDashed,
     Clock,
     FileText,
-    ListChecks,
     MapPin,
     Plus,
     X,
@@ -66,11 +64,28 @@ export type Facts = Record<Text, string | number | null> & {
     profiles: string[];
 };
 
-const whoFields = ['kind', 'name', 'legal_name', 'tax_number'];
-const saidFields = ['profiles', 'about_page', 'contact_page', 'policies_page'];
-const reachFields = texts.filter(
-    (name) => !whoFields.includes(name) && !saidFields.includes(name),
-);
+/** By the id of the field, in the order of the form. */
+const labels = {
+    kind: 'Kind',
+    name: 'Name',
+    legal_name: 'Legal name',
+    tax_number: 'Tax or VAT number',
+    street: 'Street and number',
+    postal_code: 'Postal code',
+    city: 'City',
+    region: 'Region or province',
+    country: 'Country',
+    telephone: 'Telephone',
+    email: 'Email',
+    latitude: 'Latitude',
+    longitude: 'Longitude',
+    hours: 'Opening hours',
+    exceptions: 'Days with other hours',
+    profiles: 'Official profiles',
+    about_page: 'Page about you',
+    contact_page: 'Contact page',
+    policies_page: 'Page on how you work',
+} satisfies Record<Text, string> & Record<string, string>;
 
 const days = [
     'monday',
@@ -189,13 +204,12 @@ export default function Business({
 
     const field = (
         name: Text,
-        label: string,
         hint?: string,
         input?: ComponentProps<typeof Input>,
     ) => (
         <FieldRow
             id={name}
-            label={label}
+            label={labels[name]}
             hint={hint}
             error={(form.errors as Record<string, string>)[name]}
         >
@@ -217,41 +231,22 @@ export default function Business({
         placeholder: '/about',
     } as const;
 
-    const parts = [
-        { id: 'who', title: 'Who you are', fields: whoFields },
-        {
-            id: 'reach',
-            title: 'Where and how to reach you',
-            fields: reachFields,
-        },
-        ...(place
-            ? [
-                  { id: 'hours', title: 'Opening hours', fields: ['hours'] },
-                  {
-                      id: 'other-days',
-                      title: 'Days with other hours',
-                      fields: ['exceptions'],
-                  },
-              ]
-            : []),
-        { id: 'said', title: 'Where it is said', fields: saidFields },
-    ];
     const { data } = form;
     const isOpen = days.some((day) => !data.hours[day].every(isClosed));
     /** What is empty, with the field that takes it. */
     const missing = (
         [
-            ['street', 'Street and number', data.street],
-            ['city', 'City', data.city],
-            ['country', 'Country', data.country],
-            ['telephone', 'Telephone', data.telephone],
-            ['email', 'Email', data.email],
+            ['street', labels.street, data.street],
+            ['city', labels.city, data.city],
+            ['country', labels.country, data.country],
+            ['telephone', labels.telephone, data.telephone],
+            ['email', labels.email, data.email],
             ['latitude', 'Position', !place || data.latitude],
-            ['hours-monday-0-opens', 'Opening hours', !place || isOpen],
-            ['profiles', 'Official profiles', data.profiles.trim()],
-            ['about_page', 'Page about you', data.about_page],
-            ['contact_page', 'Contact page', data.contact_page],
-            ['policies_page', 'Page on how you work', data.policies_page],
+            ['hours-monday-0-opens', labels.hours, !place || isOpen],
+            ['profiles', labels.profiles, data.profiles.trim()],
+            ['about_page', labels.about_page, data.about_page],
+            ['contact_page', labels.contact_page, data.contact_page],
+            ['policies_page', labels.policies_page, data.policies_page],
         ] as const
     ).filter(([, , value]) => !value);
 
@@ -264,7 +259,7 @@ export default function Business({
                 <PageHeader
                     sticky
                     title="Business facts"
-                    description="Written once, for search engines and for the AI agents that write your pages."
+                    description="What search engines and the AI agents of your pages read. It changes no text on the pages."
                     actions={
                         <Button form="business" disabled={form.processing}>
                             Save
@@ -272,42 +267,12 @@ export default function Business({
                     }
                 />
 
-                <SaveErrors errors={errors} />
+                <SaveErrors errors={errors} fields={labels} />
 
                 <Columns
                     aside={
                         <div className="space-y-6 xl:sticky xl:top-36">
                             <Missing missing={missing} />
-                            <SectionCard
-                                icon={ListChecks}
-                                title="Parts of this form"
-                            >
-                                <ul role="list" className="space-y-2 text-sm/5">
-                                    {parts.map(({ id, title, fields }) => (
-                                        <li
-                                            key={id}
-                                            className="flex items-center gap-2"
-                                        >
-                                            <a href={`#${id}`} className={jump}>
-                                                {title}
-                                            </a>
-                                            {fields.some((field) =>
-                                                firstOf(errors, field),
-                                            ) && (
-                                                <>
-                                                    <CircleAlert
-                                                        aria-hidden="true"
-                                                        className="size-4 shrink-0 text-danger"
-                                                    />
-                                                    <span className="sr-only">
-                                                        has problems
-                                                    </span>
-                                                </>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </SectionCard>
                         </div>
                     }
                 >
@@ -320,17 +285,12 @@ export default function Business({
                             save();
                         }}
                     >
-                        <SectionCard
-                            id="who"
-                            icon={Building2}
-                            title="Who you are"
-                            description="Leave empty what does not apply: only what you fill in is given to search engines, from the home page and from the pages named below. Say it on those pages too, because this form changes no text."
-                        >
+                        <SectionCard icon={Building2} title="Who you are">
                             <div className="space-y-5">
                                 <FieldRow
                                     id="kind"
-                                    label="Kind"
-                                    hint="A place that people visit, or that serves an area, also has hours and a position."
+                                    label={labels.kind}
+                                    hint="A local business also has opening hours and a position."
                                     error={errors.kind}
                                 >
                                     {(control) => (
@@ -368,70 +328,57 @@ export default function Business({
                                 </FieldRow>
                                 {field(
                                     'name',
-                                    'Name',
                                     'When it is empty, the name of the site is used.',
                                 )}
                                 <Pair>
                                     {field(
                                         'legal_name',
-                                        'Legal name',
-                                        'When it is another one.',
+                                        'If it is not the name above.',
                                     )}
-                                    {field('tax_number', 'Tax or VAT number')}
+                                    {field('tax_number')}
                                 </Pair>
                             </div>
                         </SectionCard>
 
                         <SectionCard
-                            id="reach"
                             icon={MapPin}
                             title="Where and how to reach you"
                         >
                             <div className="space-y-5">
-                                {field('street', 'Street and number')}
+                                {field('street')}
                                 <Pair>
-                                    {field('postal_code', 'Postal code')}
-                                    {field('city', 'City')}
-                                    {field('region', 'Region or province')}
+                                    {field('postal_code')}
+                                    {field('city')}
+                                    {field('region')}
                                     {field(
                                         'country',
-                                        'Country',
                                         'Its code of two letters, such as IT.',
                                         { maxLength: 2 },
                                     )}
                                     {field(
                                         'telephone',
-                                        'Telephone',
                                         'With the prefix, such as +39 06 1234567.',
                                         { type: 'tel' },
                                     )}
-                                    {field('email', 'Email', undefined, {
+                                    {field('email', undefined, {
                                         type: 'email',
                                     })}
                                     {place &&
-                                        field(
-                                            'latitude',
-                                            'Latitude',
-                                            'Such as 41.9028.',
-                                            { inputMode: 'decimal' },
-                                        )}
+                                        field('latitude', 'Such as 41.9028.', {
+                                            inputMode: 'decimal',
+                                        })}
                                     {place &&
-                                        field(
-                                            'longitude',
-                                            'Longitude',
-                                            'Such as 12.4964.',
-                                            { inputMode: 'decimal' },
-                                        )}
+                                        field('longitude', 'Such as 12.4964.', {
+                                            inputMode: 'decimal',
+                                        })}
                                 </Pair>
                             </div>
                         </SectionCard>
 
                         {place && (
                             <SectionCard
-                                id="hours"
                                 icon={Clock}
-                                title="Opening hours"
-                                description="Leave a day empty when you are closed."
+                                title={labels.hours}
                                 flush
                             >
                                 <WeekRows
@@ -454,10 +401,9 @@ export default function Business({
 
                         {place && (
                             <SectionCard
-                                id="other-days"
                                 icon={CalendarDays}
-                                title="Days with other hours"
-                                description="Holidays and the like. Without times you are closed on those days."
+                                title={labels.exceptions}
+                                description="Without times you are closed on those days."
                             >
                                 <Rows
                                     rows={form.data.exceptions}
@@ -522,15 +468,11 @@ export default function Business({
                             </SectionCard>
                         )}
 
-                        <SectionCard
-                            id="said"
-                            icon={FileText}
-                            title="Where it is said"
-                        >
+                        <SectionCard icon={FileText} title="Where it is said">
                             <div className="space-y-5">
                                 <FieldRow
                                     id="profiles"
-                                    label="Official profiles"
+                                    label={labels.profiles}
                                     hint="One address on each line, starting with https://."
                                     error={firstOf(errors, 'profiles')}
                                 >
@@ -550,22 +492,14 @@ export default function Business({
                                         />
                                     )}
                                 </FieldRow>
-                                {field(
-                                    'about_page',
-                                    'Page about you',
-                                    'The path of the page that says who runs the site.',
-                                    path,
-                                )}
-                                {field(
-                                    'contact_page',
-                                    'Contact page',
-                                    'The path of the page that says how to reach you.',
-                                    { ...path, placeholder: '/contact' },
-                                )}
+                                {field('about_page', undefined, path)}
+                                {field('contact_page', undefined, {
+                                    ...path,
+                                    placeholder: '/contact',
+                                })}
                                 {field(
                                     'policies_page',
-                                    'Page on how you work',
-                                    'The path of the page that says how you choose and check what you publish.',
+                                    'How you choose and check what you publish.',
                                     { ...path, placeholder: '/how-we-work' },
                                 )}
                             </div>
@@ -593,23 +527,15 @@ function Missing({
     missing: (readonly [id: string, label: string, ...unknown[]])[];
 }) {
     return (
-        <SectionCard
-            icon={CircleDashed}
-            title="Still empty"
-            description={
-                missing.length > 0
-                    ? 'Fill in what applies to you.'
-                    : 'Nothing: search engines get all of it.'
-            }
-        >
-            {missing.length > 0 && (
+        missing.length > 0 && (
+            <SectionCard
+                icon={CircleDashed}
+                title="Still empty"
+                description="Fill in what applies to you."
+            >
                 <ul role="list" className="space-y-2 text-sm/5">
                     {missing.map(([id, label]) => (
-                        <li key={id} className="flex items-center gap-2">
-                            <CircleDashed
-                                aria-hidden="true"
-                                className="size-4 shrink-0 text-muted-foreground"
-                            />
+                        <li key={id}>
                             <button
                                 type="button"
                                 className={jump}
@@ -622,8 +548,8 @@ function Missing({
                         </li>
                     ))}
                 </ul>
-            )}
-        </SectionCard>
+            </SectionCard>
+        )
     );
 }
 
@@ -642,7 +568,8 @@ function WeekRows({
     onChange: (week: Week) => void;
 }) {
     return (
-        <ul role="list" className="divide-y">
+        // The notice of a refused save leads here.
+        <ul role="list" id="hours" tabIndex={-1} className="divide-y">
             {days.map((day) => {
                 const name = day[0].toUpperCase() + day.slice(1);
                 const own = week[day];
@@ -883,14 +810,15 @@ function Rows<Row extends object>({
     };
 
     return (
-        <div className="space-y-5">
+        // The notice of a refused save leads here.
+        <div id={name} tabIndex={-1} className="space-y-5">
             {rows.map((row, index) => (
                 <div
                     // A row has nothing that names it, and all of what it shows is in the props.
                     key={index}
                     role="group"
                     aria-label={`Row ${index + 1}`}
-                    className="space-y-4 rounded-lg border p-4"
+                    className="space-y-4 border-b pb-5"
                 >
                     {children(
                         row,

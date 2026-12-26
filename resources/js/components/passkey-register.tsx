@@ -82,7 +82,6 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                         id="passkey-name"
                         label="Name"
                         required
-                        hint="To tell it from the others later."
                         error={error ?? undefined}
                     >
                         {(control) => (

@@ -78,18 +78,21 @@ export default function ProductChannels({
                     icon={Share2}
                     title="Where it goes"
                     description={
-                        <>
-                            {product.category === null
-                                ? 'It has no category to follow, so it is out unless you choose for this product alone'
-                                : `It follows its category, ${product.category}, unless you choose for this product alone`}
-                            {product.category !== null && isInNone
-                                ? `. ${product.category} is in no channel yet: `
-                                : '. Categories are chosen under '}
-                            <Link href={channelsAddress} className={textLink}>
-                                Sales channels
-                            </Link>
-                            .
-                        </>
+                        product.category === null ? (
+                            'It has no category, so it is out unless you choose here.'
+                        ) : isInNone ? (
+                            <>
+                                {product.category} is in no channel yet. Choose
+                                under{' '}
+                                <Link
+                                    href={channelsAddress}
+                                    className={textLink}
+                                >
+                                    Sales channels
+                                </Link>
+                                .
+                            </>
+                        ) : undefined
                     }
                     flush
                 >
@@ -107,7 +110,7 @@ export default function ProductChannels({
                                     title={channel.title}
                                     meta={
                                         channel.connected
-                                            ? 'Connected'
+                                            ? undefined
                                             : 'Not connected'
                                     }
                                 />
@@ -144,7 +147,10 @@ export default function ProductChannels({
                 <SectionCard
                     icon={Wrench}
                     title="What to repair"
-                    description="The check of Narvi, before the channel says it. An error leaves the product out of the file, a warning does not."
+                    description={
+                        rows.length > 0 &&
+                        'An error leaves the product out of the file.'
+                    }
                     flush={rows.length > 0}
                 >
                     {rows.length === 0 ? (
@@ -179,7 +185,7 @@ export default function ProductChannels({
                                             }
                                         >
                                             {row.found[name] === undefined ? (
-                                                <span className="text-muted-foreground">
+                                                <span className="sr-only">
                                                     Fine
                                                 </span>
                                             ) : (
@@ -224,17 +230,13 @@ export default function ProductChannels({
 
 function State({ channel }: { channel: ProductChannel }) {
     if (!isIn(channel)) {
-        return (
-            <StatusBadge state="off" quiet>
-                Out
-            </StatusBadge>
-        );
+        return null;
     }
 
     if (channel.problems.some(({ severity }) => severity === 'error')) {
         return (
             <StatusBadge state="error" quiet>
-                In, but left out
+                Left out
             </StatusBadge>
         );
     }
@@ -245,7 +247,7 @@ function State({ channel }: { channel: ProductChannel }) {
         </StatusBadge>
     ) : (
         <StatusBadge state="off" quiet>
-            In, no file yet
+            No file yet
         </StatusBadge>
     );
 }

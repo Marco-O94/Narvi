@@ -43,7 +43,7 @@ class ProductTest extends ShopTestCase
 
         $this->get("/admin/shop/products/$coat->id")->assertInertia(fn (Assert $inertia) => $inertia->component('modules/shop/product')
             ->where('product.variants.0.sku', 'COAT-M')->where('product.variants.1.availability', 'out_of_stock')->where('product.category', 'coats')->where('product.path', '/products/wool-coat')
-            ->where('head', ['id' => $coat->id, 'title' => 'Wool coat', 'code' => 'WOOL-COAT', 'revision' => 1, 'path' => '/products/wool-coat', 'published' => false, 'picture' => self::picture('picture1'), 'price' => null, 'waiting' => 0, 'problems' => 0]));
+            ->where('head', ['id' => $coat->id, 'title' => 'Wool coat', 'revision' => 1, 'path' => '/products/wool-coat', 'published' => false, 'picture' => self::picture('picture1'), 'price' => null, 'waiting' => 0, 'problems' => 0]));
         $this->get('/admin/shop/products/create')->assertInertia(fn (Assert $inertia) => $inertia->where('head', null));
 
         // Nothing changed.

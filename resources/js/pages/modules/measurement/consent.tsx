@@ -152,16 +152,7 @@ export default function Consent({
                 // Another language is another field.
                 key={`${language}-${name}`}
                 id={`${language}-${name}`}
-                label={
-                    <span className="flex items-baseline justify-between gap-2">
-                        {label}{' '}
-                        {words[name] && (
-                            <span className="text-xs/4 font-normal text-muted-foreground">
-                                Yours
-                            </span>
-                        )}
-                    </span>
-                }
+                label={label}
                 error={errors[`words.${language}.${name}`]}
             >
                 {(control) => (
@@ -192,7 +183,6 @@ export default function Consent({
                 <PageHeader
                     sticky
                     title="Consent"
-                    description="What visitors are asked before a tool measures them."
                     actions={
                         <>
                             <p className="mr-2 text-sm/5 text-muted-foreground max-lg:hidden">
@@ -252,9 +242,8 @@ export default function Consent({
                             title="Words of the question"
                             description={
                                 <>
-                                    An empty field shows the words of Narvi, in
-                                    English and Italian. For another language
-                                    write your own.
+                                    Empty fields use the default words, which
+                                    exist in English and Italian only.
                                     {/* Where the bar has no room for it. */}
                                     <span className="lg:hidden">
                                         {' '}
@@ -310,7 +299,6 @@ export default function Consent({
                                 </Fields>
                                 <Fields
                                     legend="Buttons"
-                                    note="They always look the same"
                                     className="sm:grid-cols-3"
                                 >
                                     {field('refuse')}
@@ -352,13 +340,12 @@ export default function Consent({
                         <SectionCard
                             icon={FileText}
                             title="Policy page"
-                            description="It says which data is collected, by whom and why. The question links to it, in the language of the visitor where it is translated."
+                            description="It must say which data is collected, by whom and why. Visitors must find it also when nobody is asked."
                             action={
                                 <div className="min-w-0 flex-1 basis-60">
                                     <FieldRow
                                         id="policy_page"
                                         label="Path"
-                                        hint="Visitors must find it also when nobody is asked."
                                         error={errors.policy_page}
                                     >
                                         {(control) => (
@@ -397,12 +384,10 @@ const own = (words: Words): Words =>
 
 function Fields({
     legend,
-    note,
     className,
     children,
 }: {
     legend: string;
-    note?: string;
     className?: string;
     children: ReactNode;
 }) {
@@ -411,12 +396,6 @@ function Fields({
             {/* Floated, or the line above goes through it. */}
             <legend className="float-left mb-4 w-full text-sm/5 font-semibold">
                 {legend}
-                {note && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        {note}
-                    </span>
-                )}
             </legend>
             <div className={cn('clear-both grid items-start gap-4', className)}>
                 {children}
@@ -513,18 +492,6 @@ function Preview({
                         </Label>
                     </div>
                 )}
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t px-5 py-4 text-sm/5 wrap-break-word md:px-6">
-                    <dt className="text-muted-foreground">
-                        Read out after the answer
-                    </dt>
-                    <dd lang={language}>{word('saved')}</dd>
-                    <dt className="text-muted-foreground">In the footer</dt>
-                    <dd lang={language}>
-                        <span className="underline underline-offset-4">
-                            {word('link')}
-                        </span>
-                    </dd>
-                </dl>
             </SectionCard>
         </div>
     );
@@ -551,7 +518,7 @@ function Tools({ tools }: { tools: Tool[] }) {
         <ListCard
             icon={Plug}
             label="Connected tools"
-            description="Each one waits for the visitor to agree, unless you state here that it needs no consent."
+            description="Each one waits for the visitor to agree, unless you state here that it needs no consent. Advertising always waits."
         >
             <DataTable
                 className={cn('min-w-215', stacked, 'max-lg:min-w-0')}
@@ -581,11 +548,9 @@ function Tools({ tools }: { tools: Tool[] }) {
                         ),
                 )}
                 <p className="max-w-[72ch]">
-                    When you connect another tool, visitors are asked again.
-                    Whether a tool needs consent is a legal choice of whoever
-                    runs the site: nothing on this page is legal advice. A site
-                    that sends a Content-Security-Policy must allow what is
-                    under “Talks to”.
+                    Connecting another tool asks visitors again. Whether a tool
+                    needs consent is your legal choice: nothing here is legal
+                    advice.
                 </p>
             </div>
         </ListCard>
@@ -639,11 +604,6 @@ function ToolRow({ tool }: { tool: Tool }) {
                         {exempt ? 'Nobody is asked' : 'Waits for consent'}
                     </StatusBadge>
                 </Appear>
-                {purpose === 'marketing' && (
-                    <p className="text-xs/4 text-muted-foreground">
-                        Advertising always needs it
-                    </p>
-                )}
             </DataCell>
             <DataCell className="text-right max-lg:ml-auto max-lg:empty:hidden">
                 {(signed || purpose === 'statistics') && (
@@ -654,9 +614,9 @@ function ToolRow({ tool }: { tool: Tool }) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`State that ${title} needs no consent`}
+                                        aria-label={`State no consent needed: ${title}`}
                                     >
-                                        It needs no consent
+                                        State no consent needed
                                     </Button>
                                 }
                                 open={isSigning}
@@ -707,14 +667,14 @@ function ToolRow({ tool }: { tool: Tool }) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`Withdraw the statement about ${title}`}
+                                        aria-label={`Withdraw statement: ${title}`}
                                     >
-                                        Withdraw
+                                        Withdraw statement
                                     </Button>
                                 }
                                 title="Withdraw the statement?"
                                 description={`${title} then waits for the consent of each visitor.`}
-                                confirmLabel="Withdraw"
+                                confirmLabel="Withdraw statement"
                                 fallbackFocus={row}
                                 form={{
                                     action: `${address}/exempt/${name}`,

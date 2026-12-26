@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/status-badge';
 import type { MediaItem } from '@/types';
@@ -47,7 +47,7 @@ export function MediaPicture({ item }: { item: MediaItem }) {
                 {ai && (
                     <Mark>
                         <span className="flex items-center gap-1.5 px-2 text-xs font-medium">
-                            <Sparkles
+                            <Bot
                                 aria-hidden="true"
                                 className="size-3.5 shrink-0"
                             />

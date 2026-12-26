@@ -157,7 +157,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Confirm
+                                Turn on
                             </Button>
                         </div>
                     </div>

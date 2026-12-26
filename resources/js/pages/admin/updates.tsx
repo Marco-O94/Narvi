@@ -189,7 +189,7 @@ function Current(props: Props) {
     if (releases.length === 0) {
         return (
             <SectionCard
-                icon={CircleCheck}
+                icon={props.checkedAt ? CircleCheck : RefreshCw}
                 title={
                     props.checkedAt
                         ? 'You have the newest release'
@@ -425,9 +425,12 @@ function Findings({
                     <h3 className="text-sm/6 font-medium">
                         What stops the update
                     </h3>
-                    <ul className="divide-y rounded-md border text-sm/6">
+                    <ul className="divide-y text-sm/6">
                         {found.map(({ name, message, fix }) => (
-                            <li key={name + message} className="flex gap-3 p-3">
+                            <li
+                                key={name + message}
+                                className="flex gap-3 py-3 first:pt-0 last:pb-0"
+                            >
                                 <CircleAlert
                                     aria-hidden="true"
                                     className="mt-1 size-4 shrink-0 text-danger"
@@ -474,7 +477,7 @@ function ChangedFiles({ changes: { total, files } }: { changes: Changes }) {
                 // It scrolls, so the keyboard has to reach it.
                 tabIndex={0}
                 aria-label="Changed files"
-                className="max-h-48 divide-y overflow-y-auto rounded-md border text-sm/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="max-h-48 divide-y overflow-y-auto rounded-md bg-muted text-sm/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 {files.map(({ path, kind }) => (
                     <li
@@ -516,18 +519,20 @@ function NoScheduler({ root }: { root: string }) {
     return (
         <div className="space-y-4">
             <Notice title="The scheduler does not run">
-                Cron has not started it in the last five minutes. Without it
-                this site does not look for releases by itself, installs none at
-                night, and the button does nothing. Add this line to cron, as
-                the user that runs PHP for the web server, with the path that
-                “command -v php” prints. Until then, update in a terminal.
+                Without it, updates do not install from this page or by
+                themselves. Add this line to cron, as the user that runs PHP for
+                the web server. If PHP is elsewhere, use the path that “command
+                -v php” prints.
             </Notice>
             <CopyField
                 kind="code"
                 label="Line for cron"
                 value={`* * * * * cd ${root} && /usr/bin/php artisan schedule:run > /dev/null 2>&1`}
             />
-            <CopyField label="In a terminal" value="php artisan narvi:update" />
+            <CopyField
+                label="Until then, update in a terminal"
+                value="php artisan narvi:update"
+            />
         </div>
     );
 }
@@ -568,7 +573,7 @@ function News({ releases }: { releases: Release[] }) {
     return (
         <SectionCard icon={ScrollText} title="What is new" flush>
             <div className="divide-y">
-                {releases.map(({ version, date, security, notes }) => (
+                {releases.map(({ version, date, notes }) => (
                     <article
                         key={version}
                         className="grid gap-x-8 gap-y-3 p-5 md:px-6 lg:grid-cols-[10rem_1fr]"
@@ -580,11 +585,6 @@ function News({ releases }: { releases: Release[] }) {
                             <p className="text-sm/6 text-muted-foreground">
                                 {date}
                             </p>
-                            {security && (
-                                <StatusBadge state="error">
-                                    Security
-                                </StatusBadge>
-                            )}
                         </div>
                         <div className="min-w-0 space-y-4 text-sm/6">
                             {[
@@ -643,19 +643,19 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
                     title="Automatic updates"
                     description="The site installs new releases by itself between 03:00 and 04:00 UTC, and the administrators get a mail with the result. It installs nothing that needs your consent."
                     footer={
-                        <Button disabled={processing}>
+                        <Button variant="outline" disabled={processing}>
                             Save automatic updates
                         </Button>
                     }
                 >
-                    <fieldset className="space-y-2">
+                    <fieldset className="space-y-4">
                         <legend className="sr-only">
                             Releases that the site installs by itself
                         </legend>
                         {levels.map(({ value, title, text }) => (
                             <label
                                 key={value}
-                                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:border-foreground/25 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                                className="flex cursor-pointer items-start gap-3 rounded-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
                             >
                                 <input
                                     type="radio"

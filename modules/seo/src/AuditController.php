@@ -61,15 +61,15 @@ class AuditController extends Controller
 
     /**
      * @param  Finding  $finding
-     * @return array{label: string, href: string}|null null for what this user cannot change
+     * @return array{label: string|null, href: string}|null null for what this user cannot change, without a label for the editor of the place itself
      */
     private function action(array $finding, bool $isAdministrator): ?array
     {
         return match (true) {
-            $finding['page_id'] !== null => ['label' => 'Edit page', 'href' => route('admin.pages.edit', $finding['page_id'], absolute: false)],
+            $finding['page_id'] !== null => ['label' => null, 'href' => route('admin.pages.edit', $finding['page_id'], absolute: false)],
             ! $isAdministrator => null,
             $finding['file'] === 'site' => ['label' => 'Business facts', 'href' => route('seo.business.edit', absolute: false)],
-            preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => ['label' => "Edit $part[1]", 'href' => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false)],
+            preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => ['label' => null, 'href' => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false)],
             default => null,
         };
     }

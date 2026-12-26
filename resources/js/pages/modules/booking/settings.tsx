@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import {
-    CalendarArrowDown,
+    Archive,
     CreditCard,
     FileText,
     ListChecks,
@@ -60,13 +60,13 @@ const address = '/admin/booking/settings';
 const steps: Record<string, { text: string; href?: string; link?: string }> = {
     timezone: { text: 'Choose the time zone of the place, and save.' },
     seller: {
-        text: 'Fill in the name, the address, the email and the country of who sells.',
+        text: 'Fill in the name, the address, the email and the country of the seller.',
     },
     pages: {
         text: 'Name the pages with the conditions and the privacy, and that on the withdrawal when an offer has it. Publish them.',
     },
     offer: {
-        text: 'Publish an offer, with what serves it and a price.',
+        text: 'Publish an offer, with a resource and a price.',
         href: '/admin/booking/offers',
         link: 'Offers',
     },
@@ -83,10 +83,20 @@ const steps: Record<string, { text: string; href?: string; link?: string }> = {
     },
 };
 
+const integrations = (
+    <Link href="/admin/integrations" className={textLink}>
+        Integrations
+    </Link>
+);
+
 const noKlarnaTexts = {
-    not_connected: 'Connect Stripe under Integrations first.',
-    not_chosen:
-        'Say yes to Klarna in the settings of Stripe, under Integrations, first.',
+    not_connected: <>Connect Stripe under {integrations} first.</>,
+    not_chosen: (
+        <>
+            Say yes to Klarna in the settings of Stripe, under {integrations},
+            first.
+        </>
+    ),
     off: 'Klarna is off in your account of Stripe. Turn it on there first.',
 };
 
@@ -210,7 +220,6 @@ export default function Settings({
                 <PageHeader
                     sticky
                     title="Booking settings"
-                    description="What holds for all the bookings."
                     actions={
                         <Button form="booking" disabled={form.processing}>
                             Save
@@ -238,9 +247,8 @@ export default function Settings({
                                             : 'Before visitors can book'
                                     }
                                     description={
-                                        missing.length === 0
-                                            ? 'Nothing is missing.'
-                                            : 'You can write bookings by hand already.'
+                                        missing.length > 0 &&
+                                        'You can write bookings by hand already.'
                                     }
                                 >
                                     {missing.length > 0 && (
@@ -263,25 +271,6 @@ export default function Settings({
                                         </ol>
                                     )}
                                 </SectionCard>
-                                <SectionCard
-                                    icon={CalendarArrowDown}
-                                    title="Also sold elsewhere?"
-                                >
-                                    <p className="text-sm/6">
-                                        Open the room under{' '}
-                                        <Link
-                                            href="/admin/booking/resources"
-                                            className={textLink}
-                                        >
-                                            Resources
-                                        </Link>
-                                        , add the iCal address that the other
-                                        site gives, and give that site the
-                                        address of its calendar here. Both read
-                                        each other with a delay, so a room can
-                                        still be sold twice for some hours.
-                                    </p>
-                                </SectionCard>
                                 <NoAdvice />
                             </>
                         }
@@ -291,7 +280,7 @@ export default function Settings({
                                 <Choice
                                     id="timezone"
                                     label="Time zone"
-                                    hint="All hours and days are in the time of the place, wherever the visitor is. A resource somewhere else can have its own."
+                                    hint="All hours and days are in it, wherever the visitor is. A resource can have its own."
                                     error={errors.timezone}
                                     value={data.timezone}
                                     options={zones(data.timezone)}
@@ -321,15 +310,15 @@ export default function Settings({
                                 {line(
                                     'emails_to',
                                     'Mails about bookings go to',
-                                    'New ones, cancelled ones and problems. Empty, to the email of who sells.',
+                                    'New ones, cancelled ones and problems. Empty, to the email of the seller.',
                                 )}
                             </div>
                         </SectionCard>
 
                         <SectionCard
                             icon={Store}
-                            title="Who sells"
-                            description="One fact of the whole site: the shop, when it is on, shows the same. Visitors read it before they book, and in their mails."
+                            title="Seller"
+                            description="Visitors read it before they book and in their mails. The shop uses the same."
                         >
                             <div className="space-y-5">
                                 {ofSeller('name')}
@@ -356,7 +345,7 @@ export default function Settings({
                         <SectionCard
                             icon={FileText}
                             title="Pages"
-                            description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. The shop, when it is on, uses the same."
+                            description="The path of a page that you wrote, such as /conditions. The shop uses the same."
                         >
                             <div className="space-y-5">
                                 {line('terms_page', 'Conditions')}
@@ -366,12 +355,15 @@ export default function Settings({
                                     'Right of withdrawal',
                                     'With the form for it. Needed when an offer has this right.',
                                 )}
-                                {line(
-                                    'keep_years',
-                                    'Years with the data of the guest',
-                                    'Then a booking forgets the name, the contacts and the note, and the amounts stay. Ask whoever keeps your books.',
-                                )}
                             </div>
+                        </SectionCard>
+
+                        <SectionCard icon={Archive} title="Records">
+                            {line(
+                                'keep_years',
+                                'Years with the data of the guest',
+                                'Then a booking forgets the name, the contacts and the note, and the amounts stay. Ask whoever keeps your books.',
+                            )}
                         </SectionCard>
 
                         <SectionCard icon={CreditCard} title="Klarna">
@@ -403,7 +395,7 @@ export default function Settings({
                                             className="text-xs/5 text-muted-foreground"
                                         >
                                             {noKlarna === null
-                                                ? 'Stripe has it on. The shop, when it is on, does not follow this switch.'
+                                                ? 'The shop has its own switch.'
                                                 : noKlarnaTexts[noKlarna]}
                                         </p>
                                         {errors.klarna && (
@@ -416,16 +408,17 @@ export default function Settings({
                                         )}
                                     </div>
                                 </div>
-                                <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
-                                    Before you turn it on, ask the support of
-                                    Stripe in writing whether your business may.
-                                    Klarna wants a separate approval for
-                                    accommodation, tours, events, medical
-                                    services and down payments. Its rules also
-                                    say that a service is charged when it is
-                                    done, and here it is charged when it is
-                                    booked.
-                                </p>
+                                {!isKlarnaStuck && (
+                                    <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
+                                        First ask Stripe in writing whether your
+                                        business may. Klarna approves
+                                        accommodation, tours, events, medical
+                                        services and down payments separately,
+                                        and wants a service charged when it is
+                                        done. Here it is charged when it is
+                                        booked.
+                                    </p>
+                                )}
                             </div>
                         </SectionCard>
                     </Columns>

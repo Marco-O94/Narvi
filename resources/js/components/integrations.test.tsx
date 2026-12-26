@@ -121,12 +121,12 @@ afterEach(() => {
 const show = (...integrations: Integration[]) =>
     act(() => root.render(<Integrations integrations={integrations} />));
 
-const press = (label: string) =>
-    act(() =>
-        document
-            .querySelector<HTMLElement>(`button[aria-label="${label}"]`)!
-            .click(),
-    );
+/** By its name for screen readers. */
+const button = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('button')].find(
+        ({ ariaLabel, textContent }) => (ariaLabel ?? textContent) === label,
+    )!;
+const press = (label: string) => act(() => button(label).click());
 
 test('a group is there only when it has something', () => {
     show();
@@ -185,7 +185,9 @@ test('what an agent proposes is compared, filled in, and saved by a person', () 
     expect(sheet.textContent).toContain('was for another “Property”');
     expect(sheet.textContent).toContain('Filled in by the agentProperty');
     expect(sheet.textContent).toContain('Addresses go to Demo.');
-    expect(sheet.textContent).toContain('I confirm it');
+    expect(sheet.textContent).toContain(
+        'I agree that this data is sent to Demo',
+    );
 
     sheet.querySelectorAll<HTMLInputElement>(
         'input[type="password"]',
@@ -228,14 +230,10 @@ test('the focus stays on the service when the button that was pressed goes away'
         ['Disconnect Demo', integration()],
     ] as const) {
         if (label === 'Disconnect Demo') {
-            press('Settings of Demo');
+            press('Demo');
         }
 
-        act(() =>
-            document
-                .querySelector<HTMLElement>(`button[aria-label="${label}"]`)!
-                .focus(),
-        );
+        act(() => button(label).focus());
         press(label);
         await act(async () => {
             [...document.querySelectorAll('[role="dialog"]')]
@@ -245,8 +243,8 @@ test('the focus stays on the service when the button that was pressed goes away'
             root.render(<Integrations integrations={[after]} />);
             await new Promise((done) => setTimeout(done, 50));
         });
-        expect(document.activeElement?.getAttribute('aria-label')).toMatch(
-            /^(Settings of|Connect) Demo$/,
+        expect(document.activeElement).toBe(
+            button(after.connected_at ? 'Demo' : 'Connect Demo'),
         );
     }
 });
@@ -271,7 +269,7 @@ test('the state is that of the last answer', () => {
     show({ ...connected, worked_at: '2026-12-24T12:00:00+00:00' });
     expect(container.textContent).not.toContain('Not working');
     expect(container.textContent).toContain('Works');
-    press('Settings of Demo');
+    press('Demo');
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
         'Demo refused the key.',
     );

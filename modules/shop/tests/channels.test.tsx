@@ -25,7 +25,10 @@ const { sent, answer } = vi.hoisted(() => {
         removeEventListener() {},
     }));
 
-    return { sent: vi.fn(), answer: { arrives: () => {} } };
+    return {
+        sent: vi.fn(),
+        answer: { arrives: () => {}, url: '/admin/shop/channels' },
+    };
 });
 
 vi.mock('@inertiajs/react', () => ({
@@ -63,6 +66,7 @@ vi.mock('@inertiajs/react', () => ({
     ),
     router: {
         on: () => () => {},
+        get: (address: string, data: object) => sent('get', address, data),
         visit: (
             address: string,
             { method, onSuccess }: { method: string; onSuccess: () => void },
@@ -71,7 +75,7 @@ vi.mock('@inertiajs/react', () => ({
             sent(method, address);
         },
     },
-    usePage: () => ({ url: '/admin/shop/channels' }),
+    usePage: () => ({ url: answer.url }),
 }));
 
 let root: Root;
@@ -197,6 +201,23 @@ test('an administrator puts a category in with a reason', async () => {
     );
 });
 
+test('the products with their own choice have an address', async () => {
+    await show(<Channels {...props} />);
+    await press('Products with their own choice0');
+    expect(sent).toHaveBeenLastCalledWith('get', '/admin/shop/channels', {
+        view: 'products',
+    });
+
+    answer.url = '/admin/shop/channels?view=products';
+    await show(<Channels key="products" {...props} />);
+    answer.url = '/admin/shop/channels';
+    expect(document.body.textContent).toContain(
+        'Every product follows its category here',
+    );
+    await press('Categories2');
+    expect(sent).toHaveBeenLastCalledWith('get', '/admin/shop/channels', {});
+});
+
 test('what an agent asks for is confirmed by its number, and a smaller file by its size', async () => {
     await show(<Channels {...props} />);
     await press('Confirm: Coats in Google Merchant Center');
@@ -300,7 +321,6 @@ test('a product that is in and has an error is said to be left out, and each pro
                 id: 1,
                 title: 'Coat',
                 path: '/products/coat',
-                code: 'COAT',
                 published: true,
                 revision: 1,
                 picture: null,
@@ -320,7 +340,7 @@ test('a product that is in and has an error is said to be left out, and each pro
         ({ textContent }) => textContent,
     );
     expect(rows[0]).toContain('In the file');
-    expect(rows[1]).toContain('In, but left out');
+    expect(rows[1]).toContain('Left out');
     // One row for both channels, that names neither.
     expect(rows.slice(2)).toEqual([
         'The brand is missingFor what you make yourself it is the name of your shop.WarningErrorWrite the brand',

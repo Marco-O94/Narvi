@@ -163,14 +163,14 @@ const delivery: DeliveryProps = {
     currency: 'EUR',
 };
 
-test('a way to deliver is sent in cents and whole days', async () => {
+test('a delivery method is sent in cents and whole days', async () => {
     await act(async () => root.render(<Delivery {...delivery} />));
     expect(cells()).toEqual(['Courier', '5.90', '50.00', '1 to 3', 'On', '']);
 
-    await press('Add a way to Italy');
+    await press('Add method to Italy');
     await type(field('names-en'), 'Express');
     await type(field('price'), '12,9');
-    await press('Add way');
+    await press('Add method');
     // Two buttons have this name: that of the page is named after its zone.
     expect(sent.mock.calls[0]).toEqual([
         'post',
@@ -205,7 +205,6 @@ test('the standard rates fill only what is empty, and nothing is saved by itself
                 ]}
                 homeRates={[2200, 400]}
                 rates={[{ country: 'DE', home_rate: 2200, rate: 1800 }]}
-                confirmedAt="2026-12-24T12:00:00+00:00"
                 country="IT"
                 isUsed
                 standard={{ IT: 2200, DE: 1900, FI: 2550 }}
@@ -216,9 +215,7 @@ test('the standard rates fill only what is empty, and nothing is saved by itself
     expect(document.body.textContent).toContain(
         'This is not tax or legal advice',
     );
-    expect(document.body.textContent).toContain(
-        '3 missing. Last saved on Dec 24, 2026.',
-    );
+    expect(document.body.textContent).toContain('3 missing.');
     await press('Propose the standard rates');
     expect(
         [...document.querySelectorAll('input')].map(({ value }) => value),
@@ -325,6 +322,10 @@ test('the page says what is missing, and where to do it', async () => {
                     return_cost: 'customer',
                     keep_years: 10,
                 }}
+                countries={[
+                    { code: 'DE', name: 'Germany' },
+                    { code: 'IT', name: 'Italy' },
+                ]}
                 missing={['seller', 'delivery', 'payment', 'scheduler']}
                 advice={['withdraw']}
                 seen="abc"
@@ -341,12 +342,12 @@ test('the page says what is missing, and where to do it', async () => {
         document.querySelector('a[href="/admin/integrations"]'),
     ).not.toBeNull();
 
-    await type(field('country'), 'de');
+    expect(field('country').textContent).toBe('Italy');
     await type(field('withdrawal_days'), '30');
     await press('Save');
     expect(sent.mock.calls[0][2]).toMatchObject({
         seen: 'abc',
-        country: 'DE',
+        country: 'IT',
         withdrawal_days: 30,
         keep_years: 10,
         terms_page: '/conditions',

@@ -1,6 +1,6 @@
-import { CopyPlus, Ellipsis, Plus, Trash2 } from 'lucide-react';
+import { CircleHelp, CopyPlus, Ellipsis, Plus, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
-import type { ComponentProps, ReactNode, Ref } from 'react';
+import type { ComponentProps } from 'react';
 import { blockLook, firstSentence } from '@/components/blocks/block-groups';
 import { ObjectFields } from '@/components/blocks/field';
 import { forPeople } from '@/components/blocks/schema';
@@ -11,15 +11,11 @@ import type {
     BlockType,
 } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
+import { IconButton } from '@/components/icon-button';
 import { useRoot } from '@/components/builder/root';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 
 export type EditPart = 'content' | 'style';
 
@@ -105,32 +101,34 @@ export function EditTab({
             <div className="px-4 pt-4 pb-3">
                 <div className="flex items-center gap-2">
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <h2 className="min-w-0 flex-1 truncate text-base/6 font-semibold">
+                    <h2 className="min-w-0 truncate text-base/6 font-semibold">
                         {title}
                     </h2>
-                    <div className="flex md:[&_button]:size-8">
-                        <Action label="Duplicate" onClick={onDuplicate}>
+                    {type && (
+                        <IconButton
+                            label="About this block"
+                            tip={`${firstSentence(type.description)}${type.data ? ' Its content comes from the site and updates by itself.' : ''}`}
+                            className="-mx-1 text-muted-foreground md:size-6"
+                        >
+                            <CircleHelp className="size-3.5" />
+                        </IconButton>
+                    )}
+                    <div className="ml-auto flex md:[&_button]:size-8">
+                        <IconButton label="Duplicate" onClick={onDuplicate}>
                             <CopyPlus />
-                        </Action>
-                        <Action label="Delete" onClick={onDelete}>
+                        </IconButton>
+                        <IconButton label="Delete" onClick={onDelete}>
                             <Trash2 />
-                        </Action>
-                        <Action
+                        </IconButton>
+                        <IconButton
                             label="More"
                             onClick={() => onMenu(more.current!)}
                             ref={more}
                         >
                             <Ellipsis />
-                        </Action>
+                        </IconButton>
                     </div>
                 </div>
-                {type && (
-                    <p className="text-xs/4.5 text-pretty text-muted-foreground">
-                        {firstSentence(type.description)}
-                        {type.data &&
-                            ' What it shows is not stored in the page: it comes from the site each time somebody opens it.'}
-                    </p>
-                )}
             </div>
 
             {parts.length > 1 && (
@@ -247,32 +245,4 @@ const Children = ({
             <Plus aria-hidden="true" /> Add a block inside
         </Button>
     </div>
-);
-
-const Action = ({
-    ref,
-    label,
-    onClick,
-    children,
-}: {
-    ref?: Ref<HTMLButtonElement>;
-    label: string;
-    onClick: () => void;
-    children: ReactNode;
-}) => (
-    <Tooltip>
-        <TooltipTrigger asChild>
-            <Button
-                ref={ref}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={label}
-                onClick={onClick}
-            >
-                {children}
-            </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
 );

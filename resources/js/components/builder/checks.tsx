@@ -73,11 +73,16 @@ export function Checks({
                                 ? 'bg-destructive text-white'
                                 : warnings.length > 0
                                   ? 'bg-warning-soft text-warning'
-                                  : 'bg-success-soft text-success',
+                                  : // Its room stays, or the buttons beside it would move.
+                                    'invisible',
                         )}
                     >
                         {count}
-                        <span className="sr-only"> to look at</span>
+                    </span>
+                    <span className="sr-only">
+                        {count > 0
+                            ? ' to look at'
+                            : !failed && ' nothing to fix'}
                     </span>
                 </Button>
             }
@@ -86,17 +91,11 @@ export function Checks({
             {failed && (
                 <p role="alert" className="text-danger">
                     The {root} could not be checked. Check your connection and
-                    that you are still signed in.
+                    that you are still logged in.
                 </p>
             )}
             {!failed && count === 0 && (
-                <>
-                    <h3 className={heading}>Nothing to fix</h3>
-                    <p className="text-muted-foreground">
-                        Every block has what it needs, and every link to a place
-                        of {isPage ? 'this' : 'a'} page finds it.
-                    </p>
-                </>
+                <h3 className={heading}>Nothing to fix</h3>
             )}
             {[
                 {
@@ -174,12 +173,9 @@ export function Checks({
                         </ul>
                     </section>
                 ))}
-            {count > 0 && (
+            {isPage && isPublic && toFix > 0 && (
                 <p className="pt-1 text-xs/4.5 text-muted-foreground">
-                    The {root} is checked as you work.{' '}
-                    {isDraft
-                        ? 'The blocks of a draft can be saved unfinished. To publish it, nothing may be left to fix.'
-                        : `Visitors see what you save at once, so nothing may be left to fix.${isPage ? ' To save it unfinished, unpublish it first.' : ''}`}
+                    To save this page unfinished, unpublish it first.
                 </p>
             )}
         </Popover>

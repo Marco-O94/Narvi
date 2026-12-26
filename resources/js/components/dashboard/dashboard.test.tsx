@@ -6,10 +6,20 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { Section } from '@/components/dashboard/layout';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import Dashboard from '@/pages/dashboard';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('scrollBy', () => {});
+// Asked for by an open tooltip, and missing in jsdom.
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
 
 const sent = vi.hoisted(() => vi.fn());
 /** What a click sends without a form, and what follows. */
@@ -80,39 +90,44 @@ let screen: HTMLElement;
 const show = (changed: object = {}) =>
     act(() =>
         root.render(
-            <Dashboard
-                sections={start}
-                lists={{}}
-                customise={{
-                    components: [
-                        component('core/needs-attention', 'Needs attention'),
-                        component(
-                            'core/server-rendering',
-                            'Server-side rendering',
-                        ),
-                        component('core/setup', 'Set up your site'),
-                        component('core/recent-pages', 'Recent pages'),
-                        component('core/at-a-glance', 'At a glance'),
-                        component('demo/orders', 'Latest orders'),
-                    ],
-                    default: start,
-                    maxSections: 3,
-                    revision: 7,
-                }}
-                counts={{
-                    published: 1,
-                    drafts: 0,
-                    proposals: 0,
-                    shippedBlocks: 2,
-                    installedBlocks: 0,
-                    media: 3,
-                }}
-                moduleSummaries={[]}
-                recentPages={[]}
-                proposals={[]}
-                administration={null}
-                {...changed}
-            />,
+            <TooltipProvider>
+                <Dashboard
+                    sections={start}
+                    lists={{}}
+                    customise={{
+                        components: [
+                            component(
+                                'core/needs-attention',
+                                'Needs attention',
+                            ),
+                            component(
+                                'core/server-rendering',
+                                'Server-side rendering',
+                            ),
+                            component('core/setup', 'Set up your site'),
+                            component('core/recent-pages', 'Recent pages'),
+                            component('core/at-a-glance', 'At a glance'),
+                            component('demo/orders', 'Latest orders'),
+                        ],
+                        default: start,
+                        maxSections: 3,
+                        revision: 7,
+                    }}
+                    counts={{
+                        published: 1,
+                        drafts: 0,
+                        proposals: 0,
+                        shippedBlocks: 2,
+                        installedBlocks: 0,
+                        media: 3,
+                    }}
+                    moduleSummaries={[]}
+                    recentPages={[]}
+                    proposals={[]}
+                    administration={null}
+                    {...changed}
+                />
+            </TooltipProvider>,
         ),
     );
 
@@ -211,7 +226,7 @@ const administration = {
     moduleSetup: [
         { label: 'Add a product', href: '/admin/shop/products', done: true },
     ],
-    rendering: { message: 'It is off.', fix: 'Turn it on.' },
+    rendering: { fix: 'Turn it on.' },
     update: null,
 };
 
@@ -249,7 +264,7 @@ test('each counter says what it counts and leads there, also when two things hav
                 screen.querySelector(`a[href="/admin/pages/${id}/proposal"]`)
                     ?.textContent,
         ),
-    ).toEqual(Array(2).fill('Review: “Home” has a proposed version'));
+    ).toEqual(Array(2).fill('“Home” has a proposed version'));
     expect(
         [
             ...screen.querySelector('h2.sr-only')!.parentElement!.children[1]
@@ -288,7 +303,7 @@ test('an administrator closes the checklist and the warning, and the keyboard go
 
     press('Close Set up your site');
     expect(document.activeElement?.textContent).toContain('Customise');
-    press('Close the warning about pages without JavaScript');
+    press('Close the warning about pages without text');
     expect(visited.mock.calls.map(([to]) => to)).toEqual([
         { url: '/admin/dashboard/core/setup', method: 'delete' },
         { url: '/admin/dashboard/core/server-rendering', method: 'delete' },
@@ -310,9 +325,7 @@ test('the checklist and the warning go away by themselves when all is done', () 
     });
 
     expect(button('Close Set up your site')).toBeUndefined();
-    expect(screen.querySelector('[role="alert"], [role="progressbar"]')).toBe(
-        null,
-    );
+    expect(screen.querySelector('[role="alert"]')).toBeNull();
 });
 
 test('the keyboard alone moves, adds and removes components, and the layout is saved for everybody', async () => {

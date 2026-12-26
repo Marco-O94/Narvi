@@ -13,7 +13,7 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
 - **Over HTTP**, when you only have the address: `https://<site>/mcp` with an access token, which the user creates in the
-  admin panel, under Your account, Tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
+  admin panel, under Your account, Access tokens. The scope `read` only reads and validates, `write` also saves, publishes, deletes and restores
   pages, and `admin` also changes the header, the footer, the settings, the theme, the blocks, also those sent with a page, and the redirects. Never write the token in a file that
   is committed, in a page or in your answers.
 

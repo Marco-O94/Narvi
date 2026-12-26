@@ -24,7 +24,7 @@ export default function AppearanceTabs() {
             {choices.map(({ value, label, halves }) => (
                 <label
                     key={value}
-                    className="cursor-pointer space-y-3 rounded-lg border p-3 transition-colors hover:border-foreground/25 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                    className="group cursor-pointer space-y-3 rounded-lg outline-none has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
                 >
                     <Drawing halves={halves} />
                     <span className="flex items-center gap-2 text-sm/5 font-medium">
@@ -47,7 +47,7 @@ export default function AppearanceTabs() {
 /** A small panel: a sidebar, a title, a button and two rows. Of two themes each draws its half. */
 function Drawing({ halves }: { halves: (typeof light)[] }) {
     return (
-        <span className="flex overflow-hidden rounded-md border">
+        <span className="flex overflow-hidden rounded-md border transition-[border-color,box-shadow] group-hover:border-foreground/25 group-has-checked:border-foreground group-has-checked:ring-1 group-has-checked:ring-foreground">
             {halves.map(({ ground, side, line }, index) => {
                 const width = 160 / halves.length;
 

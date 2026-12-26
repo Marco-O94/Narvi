@@ -125,7 +125,6 @@ class BlocksTest extends TestCase
         $this->get(route('admin.blocks.show', ['site', 'title']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/blocks/show')
             ->where('block.type', 'site/title')
-            ->where('block.kind', 'composite')
             ->where('block.source', 'installed')
             ->where('block.children', [])
             ->has('block.props.properties.text')

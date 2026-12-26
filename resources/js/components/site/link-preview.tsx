@@ -67,7 +67,12 @@ export function LinkPreview({
 
     const link = (
         <>
-            <div className="flex aspect-[1200/630] items-center justify-center border-b bg-muted text-muted-foreground">
+            <div
+                className={cn(
+                    'flex aspect-[1200/630] items-center justify-center bg-muted text-muted-foreground',
+                    !compact && 'border-b',
+                )}
+            >
                 {/^(\/|https?:)/.test(image) ? (
                     <img
                         // Another address may work where the last one did not.

@@ -6,7 +6,6 @@ use App\Http\Requests\Settings\TokenRequest;
 use App\Mcp\Tools\NarviTool;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Mcp\Facades\Mcp;
@@ -60,14 +59,6 @@ class AiTest extends TestCase
         $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Modules', 'Dashboard', 'Updates', 'Other'], array_keys($groups));
         $this->assertSame(['demo_total'], array_column($groups['Other'], 'name'));
         $this->assertSame(['list_page_revisions', 'restore_page_revision', 'list_site_revisions', 'restore_site_revision'], array_column($groups['History'], 'name'));
-    }
-
-    public function test_the_tools_named_in_the_text_of_the_page_exist(): void
-    {
-        preg_match_all('/<ToolName name="(\w+)"/', File::get(resource_path('js/pages/admin/ai.tsx')), $matches);
-
-        $this->assertNotEmpty($matches[1]);
-        $this->assertSame([], array_diff($matches[1], array_column($this->tools(User::factory()->create()), 'name')));
     }
 
     public function test_the_snippets_are_for_this_site_and_hold_no_token(): void

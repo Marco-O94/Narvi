@@ -22,7 +22,14 @@ import {
 } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
 import { Form } from '@/components/form';
-import { Amount, AskAgain, GiveBack, Row } from '@/components/money-parts';
+import {
+    Amount,
+    AskAgain,
+    GiveBack,
+    Row,
+    SendAgain,
+    useLast,
+} from '@/components/money-parts';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
@@ -32,7 +39,14 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Violations } from '@/components/violations';
-import { day, digitsOf, priced, written } from '@/pages/modules/shop/amounts';
+import { languageName } from '@/lib/language';
+import {
+    dateOf,
+    day,
+    digitsOf,
+    priced,
+    written,
+} from '@/pages/modules/shop/amounts';
 import { nameOf, State } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
 import { useDialogs } from '@/components/form-dialog';
@@ -166,6 +180,17 @@ const problems: Record<string, string> = {
         'The provider did not answer for a day while somebody was paying. Look at the connection under Integrations.',
 };
 
+/** The same, for the history. */
+const problemNames: Record<string, string> = {
+    amount: 'another amount arrived',
+    stock: 'some pieces were sold meanwhile',
+    twice: 'paid twice',
+    after_end: 'paid after the end',
+    refund: 'a refund failed',
+    dispute: 'the buyer disputes it',
+    unreachable: 'the provider did not answer',
+};
+
 const paymentStates: Record<string, string> = {
     created: 'Not started',
     open: 'Page open',
@@ -207,7 +232,6 @@ const mailKinds: Record<string, string> = {
 
 const mailStates = {
     waiting: ['waits', 'Waiting'],
-    sent: ['done', 'Sent'],
     failed: ['error', 'Failed'],
 } as const;
 
@@ -237,8 +261,15 @@ export default function OrderPage({
     isLocked,
 }: OrderProps) {
     const url = `${list}/${order.id}`;
+    const [events, moreEvents] = useLast(history, 'events');
+    const [shownMails, moreMails] = useLast(
+        mails,
+        'mails',
+        ({ status }) => status === 'failed',
+    );
     const price = (amount: number) => priced(amount, order.currency);
     const isPickup = order.shipping?.kind === 'pickup';
+    const unship = isPickup ? 'Mark as not handed over' : 'Mark as not sent';
     const isLeft =
         refunds
             .filter(
@@ -279,9 +310,7 @@ export default function OrderPage({
                                             onSelect={() => show('unship')}
                                         >
                                             <Undo2 aria-hidden="true" />
-                                            {isPickup
-                                                ? 'It was not handed over'
-                                                : 'It was not sent'}
+                                            {unship}
                                         </DropdownMenuItem>
                                     )}
                                     {mayRenew && (
@@ -336,14 +365,14 @@ export default function OrderPage({
                     {...dialog('secret')}
                     title="Give the page of the order another address?"
                     description="Whoever has the old one, the buyer too, sees the order no more. Do it when somebody else got it."
-                    confirmLabel="Change it"
+                    confirmLabel="Change address"
                     form={{ action: `${url}/secret`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('unship')}
-                    title="Take the mark back?"
+                    title={`${unship}?`}
                     description="The order is again among those to send. The buyer is not told."
-                    confirmLabel="Take it back"
+                    confirmLabel={unship}
                     tone="default"
                     form={{ action: `${url}/unship`, method: 'post' }}
                 />
@@ -361,12 +390,12 @@ export default function OrderPage({
                                         variant="outline"
                                         className="mt-1 text-foreground"
                                     >
-                                        It is settled
+                                        Mark as settled
                                     </Button>
                                 }
                                 title="Is the problem settled?"
                                 description="The order leaves the list of those with a problem. Nothing else changes, and no money moves."
-                                confirmLabel="It is settled"
+                                confirmLabel="Mark as settled"
                                 tone="default"
                                 data={{ problem: order.problem }}
                                 form={{
@@ -384,10 +413,13 @@ export default function OrderPage({
                         icon={Undo2}
                         title={
                             withdrawal.is_handled
-                                ? 'The buyer withdrew'
-                                : 'The buyer withdrew: a person must act'
+                                ? 'Withdrawal'
+                                : 'Withdrawal to settle'
                         }
-                        description="The money is due within 14 days, and you may wait until the articles are back or the buyer shows that they were sent. Nothing goes back by itself."
+                        description={
+                            !withdrawal.is_handled &&
+                            'The money is due within 14 days, and you may wait until the products are back or the buyer shows that they were sent. Nothing goes back by itself.'
+                        }
                         action={
                             !withdrawal.is_handled && (
                                 <div className="flex flex-wrap gap-2">
@@ -489,7 +521,8 @@ export default function OrderPage({
                                                 </span>
                                             )}
                                             <span className="block text-muted-foreground">
-                                                Language: {order.language}
+                                                Language:{' '}
+                                                {languageName(order.language)}
                                             </span>
                                         </p>
                                         {order.note && (
@@ -503,14 +536,14 @@ export default function OrderPage({
                         </>
                     }
                 >
-                    <SectionCard icon={Package} title="Articles" flush>
+                    <SectionCard icon={Package} title="Products" flush>
                         <DataTable
                             className="min-w-130"
                             columns={[
-                                { title: 'Article', width: '55%' },
-                                { title: 'Pieces', numeric: true },
-                                { title: 'Each', numeric: true },
-                                { title: 'Together', numeric: true },
+                                { title: 'Product', width: '55%' },
+                                { title: 'Quantity', numeric: true },
+                                { title: 'Price', numeric: true },
+                                { title: 'Total', numeric: true },
                             ]}
                         >
                             {order.lines.map((line) => (
@@ -525,7 +558,9 @@ export default function OrderPage({
                                                         ({ name, value }) =>
                                                             `${name}: ${value}`,
                                                     ),
-                                                    `VAT ${rate(line.vat_rate)}%`,
+                                                    // With one rate the totals say it.
+                                                    order.vat.length > 1 &&
+                                                        `VAT ${rate(line.vat_rate)}%`,
                                                     !line.withdrawal &&
                                                         'no right of withdrawal',
                                                 ]
@@ -534,10 +569,12 @@ export default function OrderPage({
                                                 {line.available_on && (
                                                     <span className="block">
                                                         Announced for{' '}
-                                                        {line.available_on}.{' '}
-                                                        {line.taken} of{' '}
-                                                        {line.quantity} were
-                                                        there.
+                                                        {dateOf(
+                                                            `${line.available_on}T00:00`,
+                                                        )}
+                                                        , {line.taken} of{' '}
+                                                        {line.quantity} in stock
+                                                        when ordered
                                                     </span>
                                                 )}
                                             </>
@@ -733,21 +770,45 @@ export default function OrderPage({
                     </SectionCard>
 
                     {mails.length > 0 && (
-                        <SectionCard icon={Mail} title="Mails" flush>
+                        <SectionCard
+                            icon={Mail}
+                            title="Mails"
+                            action={moreMails}
+                            flush
+                        >
                             <ul className="divide-y text-sm/6">
-                                {mails.map((mail) => (
-                                    <li key={mail.id} className="py-3">
+                                {shownMails.map((mail) => (
+                                    <li key={mail.id} className="py-2">
                                         <Row
                                             badge={
-                                                <StatusBadge
-                                                    state={
-                                                        mailStates[
-                                                            mail.status
-                                                        ][0]
-                                                    }
-                                                >
-                                                    {mailStates[mail.status][1]}
-                                                </StatusBadge>
+                                                <div className="flex min-h-8 flex-wrap items-center gap-x-3">
+                                                    {mail.status !== 'sent' && (
+                                                        <StatusBadge
+                                                            state={
+                                                                mailStates[
+                                                                    mail.status
+                                                                ][0]
+                                                            }
+                                                        >
+                                                            {
+                                                                mailStates[
+                                                                    mail.status
+                                                                ][1]
+                                                            }
+                                                        </StatusBadge>
+                                                    )}
+                                                    {mail.status !==
+                                                        'waiting' && (
+                                                        <SendAgain
+                                                            action={`${url}/mails/${mail.id}/again`}
+                                                            title={
+                                                                mailKinds[
+                                                                    mail.kind
+                                                                ] ?? mail.kind
+                                                            }
+                                                        />
+                                                    )}
+                                                </div>
                                             }
                                         >
                                             {mailKinds[mail.kind] ?? mail.kind},{' '}
@@ -758,21 +819,19 @@ export default function OrderPage({
                                                 {mail.error}
                                             </p>
                                         )}
-                                        {mail.status !== 'waiting' && (
-                                            <AskAgain
-                                                action={`${url}/mails/${mail.id}/again`}
-                                                label="Send again"
-                                            />
-                                        )}
                                     </li>
                                 ))}
                             </ul>
                         </SectionCard>
                     )}
 
-                    <SectionCard icon={HistoryIcon} title="What happened">
+                    <SectionCard
+                        icon={HistoryIcon}
+                        title="What happened"
+                        action={moreEvents}
+                    >
                         <ol className="space-y-2 text-sm/6">
-                            {history.map((entry) => (
+                            {events.map((entry) => (
                                 <li
                                     key={entry.id}
                                     className="flex flex-wrap justify-between gap-x-6"
@@ -782,7 +841,7 @@ export default function OrderPage({
                                             ? 'Marked as not sent'
                                             : (story[entry.what] ?? entry.what)}
                                         {entry.what === 'problem' &&
-                                            `: ${String(entry.data.problem)}`}
+                                            `: ${problemNames[String(entry.data.problem)] ?? String(entry.data.problem)}`}
                                         {entry.user && `, ${entry.user}`}
                                     </span>
                                     <span className="text-muted-foreground">

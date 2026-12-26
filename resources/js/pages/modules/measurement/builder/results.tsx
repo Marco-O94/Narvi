@@ -109,7 +109,8 @@ export function Totals({ events }: { events: Total[] }) {
                         {before !== null && (
                             <span className="text-muted-foreground">
                                 {' '}
-                                {change}, {number(before)} before
+                                {change !== 'no clear change' && `${change}, `}
+                                {number(before)} before
                             </span>
                         )}
                     </dd>

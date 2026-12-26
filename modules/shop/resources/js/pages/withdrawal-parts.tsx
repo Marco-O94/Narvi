@@ -37,12 +37,12 @@ export const Handled = ({ url }: { url: string }) => (
     <ConfirmDialog
         trigger={
             <Button size="sm" variant="outline">
-                It is settled
+                Mark as settled
             </Button>
         }
         title="Is the withdrawal settled?"
         description="It leaves the list of those that wait. No money moves, and the buyer is not told."
-        confirmLabel="It is settled"
+        confirmLabel="Mark as settled"
         tone="default"
         form={{ action: url, method: 'post' }}
     />

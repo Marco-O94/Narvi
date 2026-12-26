@@ -35,7 +35,6 @@ type SellerName =
     | 'tax_number'
     | 'register';
 type TextName =
-    | 'country'
     | 'vat_note'
     | 'orders_email'
     | 'terms_page'
@@ -45,12 +44,16 @@ type TextName =
 
 export type SellingProps = {
     settings: Record<TextName, string | null> & {
+        /** Its code, such as "IT". */
+        country: string | null;
         seller: Record<SellerName, string | null>;
         vat_mode: string;
         withdrawal_days: number;
         return_cost: string;
         keep_years: number;
     };
+    /** All of them, by name. */
+    countries: { code: string; name: string }[];
     /** What stops visitors from buying, as Shop::missing() has it. */
     missing: string[];
     /** What is still worth doing, as Shop::advice() has it. */
@@ -69,7 +72,7 @@ const steps: Record<string, { text: string; href?: string; link?: string }> = {
         text: 'Name the pages with the conditions of sale, the privacy and the right of withdrawal, and publish them.',
     },
     delivery: {
-        text: 'Add a way to deliver, or a pickup.',
+        text: 'Add a delivery method or a pickup.',
         href: '/admin/shop/delivery',
         link: 'Delivery',
     },
@@ -110,6 +113,7 @@ const link = 'font-medium text-foreground underline underline-offset-4';
 
 export default function Selling({
     settings,
+    countries,
     missing,
     advice,
     seen: loaded,
@@ -128,7 +132,6 @@ export default function Selling({
         form.transform((data) => ({
             ...data,
             seen,
-            country: data.country?.trim().toUpperCase() || null,
             withdrawal_days: typed(data.withdrawal_days, 0),
             keep_years: typed(data.keep_years, 0),
         }));
@@ -185,7 +188,7 @@ export default function Selling({
         </FieldRow>
     );
     const choice = (
-        name: 'vat_mode' | 'return_cost',
+        name: 'country' | 'vat_mode' | 'return_cost',
         label: string,
         choices: Record<string, string>,
         hint?: string,
@@ -193,11 +196,11 @@ export default function Selling({
         <FieldRow id={name} label={label} hint={hint} error={errors[name]}>
             {(control) => (
                 <Select
-                    value={form.data[name]}
+                    value={form.data[name] ?? ''}
                     onValueChange={(value) => form.setData(name, value)}
                 >
                     <SelectTrigger {...control} className="w-full">
-                        <SelectValue />
+                        <SelectValue placeholder="Not chosen" />
                     </SelectTrigger>
                     <SelectContent>
                         {Object.entries(choices).map(([value, text]) => (
@@ -219,7 +222,6 @@ export default function Selling({
             <Page>
                 <PageHeader
                     title="Selling"
-                    description="Who sells, and by which rules."
                     sticky
                     actions={
                         <Button form="selling" disabled={form.processing}>
@@ -229,20 +231,12 @@ export default function Selling({
                 />
                 <SaveErrors errors={errors} />
 
-                <SectionCard
-                    icon={ListChecks}
-                    title={
-                        missing.length === 0
-                            ? 'Visitors can buy'
-                            : 'Visitors cannot buy yet'
-                    }
-                    description={
-                        missing.length === 0
-                            ? 'Nothing is missing.'
-                            : 'Until all of this is there, no product has a button to buy.'
-                    }
-                >
-                    {missing.length > 0 && (
+                {missing.length > 0 && (
+                    <SectionCard
+                        icon={ListChecks}
+                        title="Visitors cannot buy yet"
+                        description="No product has a button to buy until this is done."
+                    >
                         <ul className="list-disc space-y-1 pl-5 text-sm/6">
                             {missing.map((name) => {
                                 const step = steps[name];
@@ -262,8 +256,8 @@ export default function Selling({
                                 );
                             })}
                         </ul>
-                    )}
-                </SectionCard>
+                    </SectionCard>
+                )}
 
                 <form
                     id="selling"
@@ -306,10 +300,16 @@ export default function Selling({
                                     'As in the company register.',
                                 )}
                                 {seller('address', 'Address', undefined, true)}
-                                {text(
+                                {choice(
                                     'country',
                                     'Country',
-                                    'Its code, such as IT. A shop in the European Union can send to all of it, and any other only to its own country.',
+                                    Object.fromEntries(
+                                        countries.map(({ code, name }) => [
+                                            code,
+                                            name,
+                                        ]),
+                                    ),
+                                    'A shop in the European Union can send to all of it, any other only to its own country.',
                                 )}
                                 {seller('email', 'Email')}
                                 {seller(
@@ -354,7 +354,7 @@ export default function Selling({
                         <SectionCard
                             icon={FileText}
                             title="Pages"
-                            description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
+                            description="The path of each page, such as /conditions. Narvi does not write these texts. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
                         >
                             <div className="space-y-5">
                                 {text('terms_page', 'Conditions of sale')}
@@ -384,7 +384,7 @@ export default function Selling({
                                 )}
                                 {choice(
                                     'return_cost',
-                                    'Who pays to send an article back',
+                                    'Who pays to send a product back',
                                     { customer: 'The buyer', shop: 'The shop' },
                                 )}
                                 {text(

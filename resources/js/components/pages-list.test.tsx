@@ -15,10 +15,13 @@ const refusal = vi.hoisted(() => ({
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
-    Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+    Link: ({ children, href }: { children: ReactNode; href: unknown }) => (
+        <a data-to={JSON.stringify(href)}>{children}</a>
+    ),
     Form: () => null,
     router: {
         on: () => () => {},
+        get: (...asked: unknown[]) => visited(...asked),
         visit: (
             address: unknown,
             options: {
@@ -61,6 +64,10 @@ vi.mock('@/routes/admin/pages', () => ({
     trash: () => '',
 }));
 
+type Listed = ReturnType<typeof version> & {
+    versions: ReturnType<typeof version>[];
+};
+
 const version = (id: number, language: string, published = true) => ({
     id,
     title: `Page ${id}`,
@@ -72,7 +79,7 @@ const version = (id: number, language: string, published = true) => ({
     updatedAt: '2026-12-22T00:00:00Z',
 });
 
-const show = (languages: string[], ...data: object[]) => {
+const show = (languages: string[], ...data: Listed[]) => {
     const container = document.createElement('div');
     act(() =>
         createRoot(container).render(
@@ -85,7 +92,9 @@ const show = (languages: string[], ...data: object[]) => {
                 view="all"
                 counts={{ all: data.length }}
                 languages={languages}
-                proposed={[]}
+                proposed={data
+                    .flatMap((page) => [page, ...page.versions])
+                    .filter(({ proposed }) => proposed)}
             />,
         ),
     );
@@ -191,4 +200,34 @@ test('many languages share one column', () => {
     expect(container.textContent).toContain('2 of 4');
     press('Translate into German');
     expect(visited).toHaveBeenLastCalledWith('translate 1', { language: 'de' });
+});
+
+test('one proposed version is a link of the band, and several lead to the view of them', () => {
+    const waiting = (id: number) => ({
+        ...version(id, 'en'),
+        proposed: true,
+        versions: [],
+    });
+    const one = show(['en'], waiting(1));
+    const links = (container: HTMLElement) =>
+        [...container.querySelectorAll('a')]
+            .filter(({ textContent }) =>
+                /proposed version/i.test(textContent ?? ''),
+            )
+            .map(({ dataset }) => dataset.to);
+    // In the band, in the state of the row and in its menu.
+    expect(new Set(links(one.container)).size).toBe(1);
+    expect(links(one.container)).toHaveLength(3);
+
+    const two = show(['en'], waiting(1), waiting(2));
+    expect(two.container.textContent).toContain(
+        'An AI agent proposes new versions of your pages',
+    );
+    expect(links(two.container)).toHaveLength(4);
+    two.press('See the pages to check');
+    expect(visited).toHaveBeenLastCalledWith(
+        '',
+        { view: 'check' },
+        expect.anything(),
+    );
 });

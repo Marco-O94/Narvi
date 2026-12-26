@@ -55,16 +55,11 @@ export default function ManageTwoFactor(props: Props) {
         <SectionCard
             icon={ShieldCheck}
             title="Two-factor authentication"
+            description="Logging in also asks for a code from an app on your phone."
             action={
-                <StatusBadge state={twoFactorEnabled ? 'done' : 'off'}>
-                    {twoFactorEnabled ? 'On' : 'Off'}
-                </StatusBadge>
+                twoFactorEnabled && <StatusBadge state="done">On</StatusBadge>
             }
         >
-            <p className="mb-4 max-w-prose text-sm/6 text-muted-foreground">
-                Logging in also asks for a code from an app on your phone, so a
-                stolen password is not enough.
-            </p>
             <div ref={actions}>
                 {twoFactorEnabled ? (
                     <div className="flex flex-wrap gap-2">

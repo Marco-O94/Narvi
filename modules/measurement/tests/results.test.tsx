@@ -8,9 +8,14 @@ import BesidePage from '@/pages/modules/measurement/builder/results';
 import type { Source } from '@/pages/modules/measurement/builder/results';
 import Results from '@/pages/modules/measurement/results';
 
-vi.hoisted(() => {
+const { page, replaced } = vi.hoisted(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('scrollTo', () => {});
+
+    return {
+        page: { url: '/admin/measurement/results' },
+        replaced: vi.fn(),
+    };
 });
 
 vi.mock('@inertiajs/react', () => ({
@@ -18,8 +23,8 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children: string }) => (
         <a href={href}>{children}</a>
     ),
-    router: { on: () => () => {} },
-    usePage: () => ({ props: {} }),
+    router: { on: () => () => {}, replace: replaced },
+    usePage: () => ({ props: {}, url: page.url }),
 }));
 
 const source: Source = {
@@ -124,11 +129,8 @@ test('the page shows what a tool counted, whose visits, and the change that is c
         'Plausible refused the key. The numbers below end on Dec 23, 2026.',
         'Nov 26 to Dec 23, 2026. Only visitors who agreed are counted.',
         'Page views 1,200 More 900 before',
-        'The 28 days before, 378',
-        'Last 28 days, 1,162',
-        'Forms sent4 1 beforeNo clear change',
-        '1. Dec 10, About us',
-        'Shorter title; New photo. 40 page views in the 7 days before, 10 in the 7 days after.',
+        'The 28 days beforeLast 28 days',
+        'Forms sent4  1 before',
         'Shorter title; New photo, /about',
         '4010Less',
         'The whole site',
@@ -139,7 +141,20 @@ test('the page shows what a tool counted, whose visits, and the change that is c
         expect(text).toContain(part);
     }
 
-    // Another change, from the list or from the chart.
+    // A change, from the list or from the chart.
+    const said = () => document.querySelector('[aria-live]')?.textContent;
+    expect(said()).toBe('');
+    await act(async () =>
+        document
+            .querySelector<HTMLElement>(
+                '[aria-label$="Dec 10, About us: show it in the chart"]',
+            )!
+            .click(),
+    );
+    expect(said()).toBe(
+        '1. Dec 10, About usShorter title; New photo. 40 page views in the 7 days before, 10 in the 7 days after.',
+    );
+
     const marks = [
         ...document.querySelectorAll<HTMLElement>(
             '[aria-label$="Dec 22, The whole site: show it in the chart"]',
@@ -151,7 +166,7 @@ test('the page shows what a tool counted, whose visits, and the change that is c
         'true',
         'true',
     ]);
-    expect(document.querySelector('[aria-live]')?.textContent).toBe(
+    expect(said()).toBe(
         '2. Dec 22, The whole siteName changed. Not all the days around it have numbers yet.',
     );
 
@@ -170,6 +185,41 @@ test('the page shows what a tool counted, whose visits, and the change that is c
     expect(await rows('The numbers of each day')).toContain(
         'Dec 23, 202655Nov 25, 202627Dec 22, 202654',
     );
+});
+
+test('the tool that is chosen is in the address, and one that is not there gives the first', async () => {
+    const sources = ['plausible', 'umami'].map((tool) => ({
+        ...source,
+        tool,
+        title: tool,
+        days: [],
+        pages: [{ path: `/of-${tool}`, events: { page_view: 1 } }],
+    }));
+    const results = () => (
+        <Results
+            note=""
+            sources={sources}
+            silent={[]}
+            changes={[]}
+            connectUrl={null}
+        />
+    );
+    expect(await show(results())).toContain('/of-plausible');
+    await act(async () =>
+        [...document.querySelectorAll('button')]
+            .find(({ textContent }) => textContent === 'umami')!
+            .click(),
+    );
+    expect(replaced).toHaveBeenCalledWith(
+        expect.objectContaining({
+            url: '/admin/measurement/results?tool=umami',
+        }),
+    );
+
+    page.url = '/admin/measurement/results?tool=umami';
+    expect(await show(results())).toContain('/of-umami');
+    page.url = '/admin/measurement/results?tool=gone';
+    expect(await show(results())).toContain('/of-plausible');
 });
 
 test('without numbers the page says how to get them, and links only who can', async () => {
@@ -217,5 +267,5 @@ test('beside a page there is nothing until a tool gives its numbers', async () =
     ).toBe('Results3 page views');
     const text = await open(<BesidePage {...props} sources={[source]} />);
     expect(text).toContain('More, 900 in the 28 days before');
-    expect(text).toContain('Forms sent4 no clear change, 1 before');
+    expect(text).toContain('Forms sent4 1 before');
 });

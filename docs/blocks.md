@@ -77,8 +77,8 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - `"role": "heading"` and the like say what the prop is where nobody runs the component: see [The role of a prop](#the-role-of-a-prop);
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
-    - every top-level prop needs a `description`, and prop names are camelCase. **Its first sentence is the help that a person reads under the
-      field in the builder**: what the prop is, short, without the values of an enum, which the builder shows in words, and with another prop
+    - every top-level prop needs a `description`, and prop names are camelCase. **Its first sentence is the help that a person reads in the builder,
+      under the field, or in a tooltip beside a choice and a checkbox**: what the prop is, short, without the values of an enum, which the builder shows in words, and with another prop
       called by its label there, such as Paging and not `paging`. The sentences after it are for agents, which get all of them;
     - a top-level prop cannot be named `key`, `ref` or `children`: React keeps those names;
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the

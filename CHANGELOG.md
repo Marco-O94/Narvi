@@ -37,6 +37,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- The screens of the panel, those of the modules included, say less and are quieter: shorter texts, the help of a choice in a tooltip, a mark only on what needs a look, and in most lists a click anywhere in a row opens it. What is said about money, tax, law, privacy or what cannot be undone stays in sight. Sign-in is now called Login in the menu. The public site does not change.
 - At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
 - An administrator can close Set up your site and the warning about pages that have no text without JavaScript, on the dashboard. Customise brings them back. A local site starts without that warning.
 - What the module Search engines called Pages to check is now Page reviews, in the menu and on its screen, and on the dashboard Page reviews due counts the pages whose review day has come. Give the site a header, on the dashboard, opens the builder of the header.

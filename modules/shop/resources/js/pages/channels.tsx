@@ -1,5 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    ChevronRight,
     FileText,
     Info,
     ListChecks,
@@ -10,7 +11,6 @@ import {
     SearchX,
     Tags,
 } from 'lucide-react';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
@@ -118,10 +118,7 @@ export default function Channels({
             <Head title={`Sales channels: ${channel.title}`} />
 
             <Page>
-                <PageHeader
-                    title="Sales channels"
-                    description="Which products go where, and what to repair before a channel refuses them."
-                />
+                <PageHeader title="Sales channels" />
                 <nav aria-label="Channels">
                     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         {channels.map(({ name, title, connected, waiting }) => (
@@ -134,18 +131,15 @@ export default function Channels({
                                             ? 'page'
                                             : undefined
                                     }
-                                    className="relative flex h-full flex-col justify-between gap-1 rounded-lg border px-4 py-3 text-sm/5 font-medium transition-colors outline-none after:absolute after:inset-x-4 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current]:border-input aria-[current]:bg-card aria-[current]:font-semibold aria-[current]:after:block"
+                                    className="relative flex h-full flex-col justify-between gap-1 rounded-lg border px-4 py-3 text-sm/5 font-medium transition-colors outline-none after:absolute after:inset-x-4 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current]:border-input aria-[current]:bg-card aria-[current]:after:block"
                                 >
                                     {title}
-                                    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-normal">
-                                        <StatusBadge
-                                            state={connected ? 'done' : 'off'}
-                                            quiet
-                                        >
-                                            {connected
-                                                ? 'Connected'
-                                                : 'Not connected'}
-                                        </StatusBadge>
+                                    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-normal empty:hidden">
+                                        {!connected && (
+                                            <StatusBadge state="off" quiet>
+                                                Not connected
+                                            </StatusBadge>
+                                        )}
                                         {waiting > 0 && (
                                             <StatusBadge state="waits">
                                                 {waiting} to decide
@@ -180,31 +174,20 @@ export default function Channels({
                     aside={<File channel={channel} mayChange={mayChange} />}
                 >
                     {!channel.connected && (
-                        <section
-                            aria-label={`${channel.title} is not connected`}
-                            className="flex flex-wrap items-center gap-4 rounded-lg border bg-card p-5 shadow-card md:p-6"
-                        >
-                            <span className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                                <Plug aria-hidden="true" className="size-5" />
-                            </span>
-                            <div className="min-w-0 flex-1 basis-60">
-                                <h2 className="text-base/6 font-semibold">
-                                    {channel.title} is not connected
-                                </h2>
-                                <p className="text-sm/6 text-muted-foreground">
-                                    There is no file until an administrator
-                                    connects it. You can already choose what
-                                    goes in, and check it.
-                                </p>
-                            </div>
-                            {mayChange && (
-                                <Button variant="outline" asChild>
-                                    <Link href="/admin/integrations">
-                                        Open Integrations
-                                    </Link>
-                                </Button>
-                            )}
-                        </section>
+                        <SectionCard
+                            icon={Plug}
+                            title={`${channel.title} is not connected`}
+                            description="There is no file until an administrator connects it."
+                            action={
+                                mayChange && (
+                                    <Button variant="outline" asChild>
+                                        <Link href="/admin/integrations">
+                                            Open Integrations
+                                        </Link>
+                                    </Button>
+                                )
+                            }
+                        />
                     )}
                     {(channel.connected || report.in > 0) && (
                         <Report report={report} connected={channel.connected} />
@@ -242,46 +225,41 @@ function Report({
                     Put a category in, or one product alone from its own page.
                 </EmptyState>
             ) : (
-                <dl className="grid grid-cols-3 gap-4 px-5 py-4 md:px-6">
-                    {(
+                <p className="px-5 pt-4 pb-2 text-sm/6 md:px-6">
+                    {[
                         [
-                            [
-                                report.sent,
-                                connected
-                                    ? 'in the file'
-                                    : 'ready for the file',
-                            ],
-                            [report.left_out, 'left out, with an error'],
-                            [report.with_warnings, 'in it, to improve'],
-                        ] as const
-                    ).map(([count, label]) => (
-                        <div
-                            key={label}
-                            className="flex flex-col-reverse justify-end"
-                        >
-                            <dt className="text-sm/5 text-muted-foreground">
-                                {label}
-                            </dt>
-                            <dd className="text-2xl/8 font-semibold tabular-nums">
-                                {count}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+                            report.sent,
+                            connected ? 'in the file' : 'ready for the file',
+                        ] as const,
+                        [report.left_out, 'left out'] as const,
+                        [report.with_warnings, 'to improve'] as const,
+                    ]
+                        .filter(([count]) => count > 0)
+                        .map(
+                            ([count, what], index) =>
+                                `${index === 0 ? counted(count, 'product') : count} ${what}`,
+                        )
+                        .join(', ')}
+                </p>
             )}
             {listed > 0 && (
-                <div className="divide-y border-t">
+                <div className="divide-y">
                     {report.products.map((product) => (
                         <article
                             key={product.id}
                             aria-label={product.title}
-                            className="flex gap-3 px-5 py-4 md:px-6"
+                            className="relative flex gap-3 px-5 py-4 transition-colors hover:bg-muted/50 md:px-6"
                         >
                             <Picture src={product.picture} />
                             <div className="min-w-0 flex-1 text-sm/5">
                                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                                     <h3 className="font-medium wrap-anywhere">
-                                        {product.title}
+                                        <Link
+                                            href={`/admin/shop/products/${product.id}/channels`}
+                                            className="outline-none after:absolute after:inset-0 after:ring-ring/50 after:ring-inset focus-visible:after:ring-[3px]"
+                                        >
+                                            {product.title}
+                                        </Link>
                                     </h3>
                                     {problemsBadge(product.problems)}
                                 </div>
@@ -297,20 +275,11 @@ function Report({
                                         ),
                                     )}
                                 </ul>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="mt-3"
-                                    asChild
-                                >
-                                    <Link
-                                        href={`/admin/shop/products/${product.id}/channels`}
-                                        aria-label={`Repair the product: ${product.title}`}
-                                    >
-                                        Repair the product
-                                    </Link>
-                                </Button>
                             </div>
+                            <ChevronRight
+                                aria-hidden="true"
+                                className="size-4 shrink-0 self-center text-muted-foreground"
+                            />
                         </article>
                     ))}
                 </div>
@@ -333,11 +302,7 @@ function Choices({
     mayChange,
 }: Pick<ChannelsProps, 'channel' | 'categories' | 'products' | 'mayChange'>) {
     const { url } = usePage();
-    // The pages of the second list are links.
-    const [view, setView] = useState(() =>
-        url.includes('products_page=') ? 'products' : 'categories',
-    );
-    const isCategories = view === 'categories';
+    const isCategories = !url.includes('view=products');
     const table = (first: string, rows: ReactNode) => (
         <DataTable
             className="min-w-160"
@@ -358,8 +323,14 @@ function Choices({
                 views={
                     <SectionNav
                         label="What goes in"
-                        value={view}
-                        onSelect={setView}
+                        value={isCategories ? 'categories' : 'products'}
+                        onSelect={(view) =>
+                            router.get(
+                                url.split(/[?#]/)[0],
+                                view === 'products' ? { view } : {},
+                                { preserveScroll: true, preserveState: true },
+                            )
+                        }
                         items={[
                             {
                                 id: 'categories',
@@ -409,11 +380,7 @@ function Choices({
                                         <DataCell>
                                             <Why
                                                 chosen={category}
-                                                unchosen={
-                                                    mayChange
-                                                        ? 'Out until you choose'
-                                                        : 'Out until an administrator chooses'
-                                                }
+                                                unchosen="Not chosen"
                                             />
                                         </DataCell>
                                     </DataTableRow>

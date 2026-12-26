@@ -5,13 +5,13 @@ type HttpError = { title: string; text: string };
 
 const failure: HttpError = {
     title: 'Something went wrong',
-    text: 'The server could not complete the request. The log of the application says why.',
+    text: 'The server could not complete the request. Try again, or ask an administrator.',
 };
 
 const known: Record<number, HttpError> = {
     401: {
         title: 'Your session has ended',
-        text: 'Nothing was saved, and what you typed is still here. Sign in again in another tab, then repeat it.',
+        text: 'Nothing was saved, and what you typed is still here. Log in again in another tab, then repeat it.',
     },
     403: {
         title: 'Not allowed',

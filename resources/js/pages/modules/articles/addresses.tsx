@@ -25,14 +25,8 @@ type Props = {
 const address = '/admin/articles/addresses';
 
 const fields = {
-    base: {
-        label: 'Word for the articles',
-        hint: 'Such as articles, blog or news.',
-    },
-    word: {
-        label: 'Word for the categories',
-        hint: 'It comes before the name of the category.',
-    },
+    base: 'Word for the articles',
+    word: 'Word for the categories',
 };
 
 const stored = ({ languages, revision }: Props) => ({
@@ -100,15 +94,14 @@ export default function Addresses(props: Props) {
                             >
                                 <ul className="space-y-3 text-sm/6 text-muted-foreground">
                                     <li>
-                                        The old addresses of the categories and
-                                        of the feed lead to the new ones.
+                                        Old addresses of categories and of the
+                                        feed lead to the new ones.
                                     </li>
                                     <li>
                                         The articles you already have stay where
                                         they are, and so does the page that
-                                        lists them: change the path of each in
-                                        its builder, which offers a redirect
-                                        from the old one.
+                                        lists them. Change their paths in the
+                                        builder.
                                     </li>
                                 </ul>
                             </SectionCard>
@@ -132,10 +125,7 @@ export default function Addresses(props: Props) {
                                                     <FieldRow
                                                         key={name}
                                                         id={`${language}-${name}`}
-                                                        label={
-                                                            fields[name].label
-                                                        }
-                                                        hint={fields[name].hint}
+                                                        label={fields[name]}
                                                         required
                                                         error={
                                                             errors[

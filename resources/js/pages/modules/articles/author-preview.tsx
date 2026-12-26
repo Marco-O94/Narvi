@@ -49,9 +49,7 @@ export function Face({
 
 /** What nobody wrote yet, in the place where visitors would read it. They see nothing there. */
 const Gap = ({ children }: { children: ReactNode }) => (
-    <span className="inline-block rounded-sm border border-dashed border-input px-1.5 text-xs/4.5 text-muted-foreground">
-        {children}
-    </span>
+    <span className="text-xs/4.5 text-muted-foreground">{children}</span>
 );
 
 const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });

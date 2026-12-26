@@ -114,7 +114,6 @@ export default function Pages({
             <Page>
                 <PageHeader
                     title="Pages"
-                    description={`What visitors can open, and what is still a draft.${others.length > 0 ? ' Each page once, with its languages beside it.' : ''}`}
                     actions={
                         <>
                             <Button variant="ghost" asChild>
@@ -131,7 +130,10 @@ export default function Pages({
                 />
 
                 <Leave>
-                    {proposed.length > 0 && <Waiting pages={proposed} />}
+                    {/* The view of them is the list itself. */}
+                    {proposed.length > 0 && view !== 'check' && (
+                        <Waiting pages={proposed} onSee={() => see('check')} />
+                    )}
                 </Leave>
 
                 <div className="space-y-4">
@@ -183,7 +185,7 @@ export default function Pages({
                                     {
                                         title:
                                             others.length > 0
-                                                ? `${languageName(main)}, the language of the site`
+                                                ? languageName(main)
                                                 : 'Page',
                                         width: `${others.length > 0 ? 65 - Math.min(others.length, COLUMNS - 1) * share : 60}%`,
                                     },
@@ -273,47 +275,39 @@ export default function Pages({
     );
 }
 
-const Compare = ({ id, title }: { id: number; title: string }) => (
-    <Button variant="secondary" asChild>
-        <Link href={proposal(id)}>
-            <GitCompare aria-hidden="true" />
-            Compare the two
-            <span className="sr-only"> versions of {title}</span>
-        </Link>
-    </Button>
-);
-
-function Waiting({ pages }: { pages: { id: number; title: string }[] }) {
-    const [page, ...others] = pages;
-
-    return others.length === 0 ? (
+function Waiting({
+    pages: [page, ...others],
+    onSee,
+}: {
+    pages: { id: number; title: string }[];
+    /** Show all of them. */
+    onSee: () => void;
+}) {
+    return (
         <ProposalBand
-            title={`An AI agent proposes a new version of “${page.title}”`}
-            actions={<Compare {...page} />}
-        >
-            Visitors see the page as it is now until you accept it.
-        </ProposalBand>
-    ) : (
-        <ProposalBand
-            title="An AI agent proposes new versions of these pages"
-            list={
-                <ul className="divide-y border-t">
-                    {pages.map((page) => (
-                        <li
-                            key={page.id}
-                            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 last:pb-0"
-                        >
-                            <span className="min-w-0 text-sm/6 font-medium wrap-anywhere">
-                                {page.title}
-                            </span>
-                            <Compare {...page} />
-                        </li>
-                    ))}
-                </ul>
+            title={
+                others.length === 0
+                    ? `An AI agent proposes a new version of “${page.title}”`
+                    : 'An AI agent proposes new versions of your pages'
+            }
+            actions={
+                others.length === 0 ? (
+                    <Button variant="secondary" asChild>
+                        <Link href={proposal(page.id)}>
+                            <GitCompare aria-hidden="true" />
+                            Review proposed version
+                        </Link>
+                    </Button>
+                ) : (
+                    <Button variant="secondary" onClick={onSee}>
+                        <GitCompare aria-hidden="true" />
+                        See the pages to check
+                    </Button>
+                )
             }
         >
-            Visitors see each page as it is now until you accept its new
-            version. All of them are first in the list.
+            Visitors see the {others.length === 0 ? 'page' : 'pages'} as now
+            until you accept.
         </ProposalBand>
     );
 }
@@ -334,6 +328,7 @@ function PageRow({
     const versions = [page, ...page.versions];
     const versionIn = (language: string) =>
         versions.find((version) => version.language === language);
+    const waiting = versions.filter(({ proposed }) => proposed);
     const isAlone = languages.length === 1;
 
     const translate = (language: string) =>
@@ -478,8 +473,21 @@ function PageRow({
                 })
             )}
             <DataCell>
-                {versions.some(({ proposed }) => proposed) ? (
-                    <StatusBadge state="waits">Version to check</StatusBadge>
+                {waiting.length > 0 ? (
+                    waiting.map(({ id, title, language }) => (
+                        <Link
+                            key={id}
+                            href={proposal(id)}
+                            className="mr-1 inline-flex rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        >
+                            <StatusBadge state="waits">
+                                Proposed version
+                                {waiting.length > 1 &&
+                                    `, ${languageName(language)}`}
+                            </StatusBadge>
+                            <span className="sr-only"> of {title}</span>
+                        </Link>
+                    ))
                 ) : (
                     <StatusBadge state={page.published ? 'done' : 'draft'}>
                         {page.published ? 'Published' : 'Draft'}
@@ -491,32 +499,21 @@ function PageRow({
             </DataCell>
             <DataCell className="text-right">
                 <RowMenu label={`Actions for ${page.title}`}>
-                    {languages.map((language, position) => {
-                        const version = versionIn(language);
-
-                        return (
+                    {languages
+                        .flatMap((language) => versionIn(language) ?? [])
+                        .map((version, position) => (
                             <VersionActions
-                                key={language}
-                                language={isAlone ? null : language}
+                                key={version.id}
+                                language={isAlone ? null : version.language}
                                 isFirst={position === 0}
                             >
-                                {version ? (
-                                    <Actions
-                                        version={version}
-                                        onPublish={() => publish(version)}
-                                        onAsk={(name) => ask(name, version)}
-                                    />
-                                ) : (
-                                    <DropdownMenuItem
-                                        onSelect={() => translate(language)}
-                                    >
-                                        <Plus aria-hidden="true" />
-                                        Translate into {languageName(language)}
-                                    </DropdownMenuItem>
-                                )}
+                                <Actions
+                                    version={version}
+                                    onPublish={() => publish(version)}
+                                    onAsk={(name) => ask(name, version)}
+                                />
                             </VersionActions>
-                        );
-                    })}
+                        ))}
                 </RowMenu>
                 <ConfirmDialog
                     {...dialog('unpublish')}
@@ -607,7 +604,7 @@ function Actions({
                 <DropdownMenuItem asChild>
                     <Link href={proposal(version.id)}>
                         <GitCompare aria-hidden="true" />
-                        Review the proposed version
+                        Review proposed version
                     </Link>
                 </DropdownMenuItem>
             )}

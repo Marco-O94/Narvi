@@ -165,7 +165,6 @@ const head: ProductHead = {
     id: 3,
     title: 'Wool coat',
     path: '/products/wool-coat',
-    code: 'WOOL-COAT',
     published: true,
     revision: 4,
     picture: '/storage/media/a.jpg',

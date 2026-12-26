@@ -78,7 +78,7 @@ export function SectionNav({
                     const { id, title, href, count, badge, invalid } = item;
                     const current = id === value;
                     const className = cn(
-                        'relative flex h-11 items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-medium aria-[current]:text-foreground aria-[current]:after:block',
+                        'relative flex h-11 items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:text-foreground aria-[current]:after:block',
                         column &&
                             // As an item of the menu of the panel.
                             'lg:h-9 lg:w-full lg:gap-2 lg:after:inset-x-auto lg:after:bottom-auto lg:after:left-0 lg:after:h-4 lg:after:w-[3px] lg:after:rounded-full lg:hover:bg-muted lg:aria-[current]:bg-muted',

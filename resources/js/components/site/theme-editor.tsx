@@ -50,12 +50,12 @@ const colours = [
     {
         name: 'primary',
         label: 'Main colour',
-        hint: 'What visitors press. The site also uses a readable shade of it for text that stands out.',
+        hint: 'Buttons and links.',
     },
     {
         name: 'band',
         label: 'Band colour',
-        hint: 'The background of the sections and cards that use "primary". Dark or very light: text cannot be read on a middle tone.',
+        hint: 'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
     },
 ] as const;
 
@@ -152,7 +152,6 @@ export function ThemeEditor({
                 <SectionCard
                     icon={Palette}
                     title="Theme"
-                    description="The look of every block of the public site. This panel keeps its own."
                     footer={
                         <Button
                             type="button"
@@ -423,7 +422,7 @@ function ThemePreview({
                 className="text-sm/6 text-muted-foreground empty:sr-only"
             >
                 {failed
-                    ? 'The preview could not be updated. Check your connection and that you are still signed in.'
+                    ? 'The preview could not be updated. Check your connection and that you are still logged in.'
                     : invalid
                       ? 'The preview shows the last valid theme. Fix the marked fields to update it.'
                       : ''}

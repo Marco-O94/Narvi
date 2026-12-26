@@ -23,6 +23,13 @@ import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -36,7 +43,6 @@ import {
 import type { OfferHead } from '@/pages/modules/booking/offers';
 import {
     Choice,
-    count,
     grid,
     keyed,
     Line,
@@ -286,7 +292,7 @@ function Editor({
     const line = (
         name: Exclude<
             keyof ReturnType<typeof fields>,
-            'unit' | 'takes' | 'chooses_resource' | 'lead_size'
+            'unit' | 'takes' | 'chooses_resource' | 'lead' | 'lead_size'
         >,
         label: string,
         hint?: string,
@@ -298,7 +304,7 @@ function Editor({
             hint={hint}
             type={type}
             inputMode={type ? undefined : 'numeric'}
-            error={errors[name === 'lead' ? 'lead_minutes' : name]}
+            error={errors[name]}
             value={data[name]}
             onChange={(value) => form.setData({ ...data, [name]: value })}
         />
@@ -344,16 +350,8 @@ function Editor({
             {offer?.published ? 'Save' : 'Save draft'}
         </Button>
     );
-    const todo = offer && [
-        ...(offer.resources.length === 0
-            ? ['Choose what serves it, such as a room, a table or a person.']
-            : []),
-        ...(offer.has_price
-            ? []
-            : [
-                  'It has no price. An administrator writes it, also when it is free.',
-              ]),
-    ];
+    const isWithoutResource = offer?.resources.length === 0;
+    const isWithoutPrice = offer?.has_price === false;
 
     return (
         <>
@@ -393,12 +391,7 @@ function Editor({
                         }
                     />
                 ) : (
-                    <PageHeader
-                        sticky
-                        title="New offer"
-                        description="It stays a draft until it has a price and you publish it."
-                        actions={saveButton}
-                    />
+                    <PageHeader sticky title="New offer" actions={saveButton} />
                 )}
                 <SaveErrors errors={errors} fields={names} />
                 <InputError message={errors.prices} />
@@ -406,15 +399,30 @@ function Editor({
                 <Columns
                     aside={
                         <>
-                            {todo && todo.length > 0 && (
+                            {(isWithoutResource || isWithoutPrice) && (
                                 <SectionCard
                                     icon={ListChecks}
                                     title="Before you publish it"
                                 >
                                     <ul className="list-disc space-y-1 pl-5 text-sm/6">
-                                        {todo.map((step) => (
-                                            <li key={step}>{step}</li>
-                                        ))}
+                                        {isWithoutResource && (
+                                            <li>
+                                                Choose a resource, such as a
+                                                room, a table or a person.
+                                            </li>
+                                        )}
+                                        {isWithoutPrice && (
+                                            <li>
+                                                <Link
+                                                    href={`${address}/${offer!.id}/terms`}
+                                                    className={textLink}
+                                                >
+                                                    Add a price
+                                                </Link>
+                                                , also when it is free. Only an
+                                                administrator can.
+                                            </li>
+                                        )}
                                     </ul>
                                 </SectionCard>
                             )}
@@ -427,7 +435,7 @@ function Editor({
                                     label="Name in the address"
                                     hint={
                                         offer
-                                            ? `Its page is /book/${offer.slug}. When you change it, the old address leads to the new one. Its code is ${offer.code}, and never changes.`
+                                            ? 'When you change it, the old address leads to the new one.'
                                             : 'Such as double-room. Empty, it is made from the title.'
                                     }
                                     error={errors.slug}
@@ -439,6 +447,33 @@ function Editor({
                                         form.setData('slug', slug)
                                     }
                                 />
+                                {offer && (
+                                    <dl className="mt-5 space-y-3 text-sm/6 wrap-anywhere [&_dt]:text-muted-foreground">
+                                        {offer.published && (
+                                            <div>
+                                                <dt>Page</dt>
+                                                <dd>
+                                                    <a
+                                                        href={`/book/${offer.slug}`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className={textLink}
+                                                    >
+                                                        /book/{offer.slug}
+                                                    </a>
+                                                </dd>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <dt>Code for blocks</dt>
+                                            <dd>
+                                                <code className="font-mono text-[0.8125rem]/5">
+                                                    {offer.code}
+                                                </code>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                )}
                             </SectionCard>
                         </>
                     }
@@ -456,7 +491,6 @@ function Editor({
                             <SectionCard
                                 icon={LayoutTemplate}
                                 title="Start from"
-                                description="It only fills in the form. Everything can be changed."
                             >
                                 <div className="flex flex-wrap gap-2">
                                     {Object.entries(kinds).map(
@@ -621,10 +655,12 @@ function Editor({
                                             )}
                                         </>
                                     )}
+                                </div>
+                                <div className={grid.two}>
                                     {line('min_people', 'Fewest people')}
                                     {line('max_people', 'Most people')}
                                 </div>
-                                <div className={grid.four}>
+                                <div className={grid.two}>
                                     {line(
                                         'buffer_before',
                                         'Minutes free before',
@@ -634,22 +670,62 @@ function Editor({
                                         'Minutes free after',
                                         'Such as for cleaning.',
                                     )}
-                                    {line('lead', 'At the latest, before')}
-                                    <Choice
-                                        id="lead_size"
-                                        label="In"
-                                        value={data.lead_size}
-                                        options={leads.map(([size, name]) => [
-                                            String(size),
-                                            name,
-                                        ])}
-                                        onChange={(lead_size) =>
-                                            form.setData({ ...data, lead_size })
-                                        }
-                                    />
+                                </div>
+                                <div className={grid.two}>
+                                    <FieldRow
+                                        id="lead"
+                                        label="Book at least this long before"
+                                        error={errors.lead_minutes}
+                                    >
+                                        {(control) => (
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    {...control}
+                                                    inputMode="numeric"
+                                                    value={data.lead}
+                                                    onChange={({ target }) =>
+                                                        form.setData(
+                                                            'lead',
+                                                            target.value,
+                                                        )
+                                                    }
+                                                />
+                                                <Select
+                                                    value={data.lead_size}
+                                                    onValueChange={(size) =>
+                                                        form.setData(
+                                                            'lead_size',
+                                                            size,
+                                                        )
+                                                    }
+                                                >
+                                                    <SelectTrigger
+                                                        aria-label="Unit"
+                                                        className="w-32 shrink-0"
+                                                    >
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {leads.map(
+                                                            ([size, name]) => (
+                                                                <SelectItem
+                                                                    key={size}
+                                                                    value={String(
+                                                                        size,
+                                                                    )}
+                                                                >
+                                                                    {name}
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+                                    </FieldRow>
                                     {line(
                                         'horizon_days',
-                                        'At the earliest, days before',
+                                        'Book at most this many days before',
                                     )}
                                 </div>
                             </div>
@@ -658,8 +734,8 @@ function Editor({
                         <SectionCard
                             id="resources"
                             icon={DoorOpen}
-                            title="What serves it"
-                            description="Any of these can serve a booking, and one can serve many offers: what is taken by one is taken for all."
+                            title="Resources"
+                            description="A booking takes any one of these. One can be in many offers: what is taken in one is taken in all."
                             action={
                                 <Button size="sm" variant="outline" asChild>
                                     <Link href="/admin/booking/resources/create">
@@ -699,14 +775,13 @@ function Editor({
                                                 <span className="block text-xs/5 text-muted-foreground">
                                                     {[
                                                         resource.capacity > 1 &&
-                                                            count(
-                                                                resource.capacity,
-                                                                'place',
-                                                            ),
-                                                        resource.max_people ===
+                                                            `${resource.capacity} places`,
+                                                        resource.max_people !==
                                                         null
-                                                            ? `${resource.min_people} or more people`
-                                                            : `${resource.min_people} to ${resource.max_people} people`,
+                                                            ? `${resource.min_people} to ${resource.max_people} people`
+                                                            : resource.min_people >
+                                                                  1 &&
+                                                              `${resource.min_people} or more people`,
                                                         !resource.is_active &&
                                                             'turned off',
                                                     ]
@@ -815,7 +890,7 @@ function Pictures({
                             />
                             <Line
                                 id={`picture-${index}`}
-                                label="What it shows"
+                                label="Alternative text"
                                 error={
                                     errors[`pictures.${index}.src`] ??
                                     errors[`pictures.${index}.alt`]

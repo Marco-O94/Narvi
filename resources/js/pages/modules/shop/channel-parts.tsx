@@ -96,7 +96,7 @@ export function ChoiceSegments({
     const held = choice ?? ('product' in of ? 'category' : null);
 
     if (!mayChange) {
-        return held === null ? 'Not chosen' : words[held];
+        return words[held ?? 'out'];
     }
 
     return (
@@ -402,7 +402,10 @@ export function AskedChoices({
                                                     {asks(choice)}
                                                 </p>
                                                 <p className="text-muted-foreground">
-                                                    {why(choice)}
+                                                    “{choice.waiting.reason}”
+                                                    <Policy
+                                                        {...choice.waiting}
+                                                    />
                                                 </p>
                                             </div>
                                             {change(choice)}
@@ -416,7 +419,8 @@ export function AskedChoices({
                                 </AnimatedList>
                             }
                         >
-                            {note}
+                            Read the policy of the channel yourself: an agent
+                            can be wrong about it. {note}
                             {total > choices.length &&
                                 ' The others come up as you answer these.'}
                         </ProposalBand>

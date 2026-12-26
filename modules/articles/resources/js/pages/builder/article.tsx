@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { Newspaper, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Group } from '@/components/builder/group';
 import type { ModulePartProps } from '@/components/builder/module-parts';
@@ -61,11 +62,13 @@ export default function Article({
     onDirty,
 }: ArticleProps & ModulePartProps) {
     const [open, setOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     // Not the prop: a refused save brings the article as it is now, and what is open here is still based on the old one.
     const [stored, setStored] = useState(article ?? none);
     const [data, setData] = useState(stored);
     const saving = useForm({});
     const add = useRef<HTMLButtonElement>(null);
+    const edit = useRef<HTMLButtonElement>(null);
     const errors = useFreshErrors(saving.errors, data);
     const isDirty = JSON.stringify(data) !== JSON.stringify(stored);
     const current = article ?? none;
@@ -98,7 +101,7 @@ export default function Article({
     const day = (
         name: 'published_on' | 'updated_on' | 'reviewed_on',
         label: string,
-        hint: string,
+        hint?: string,
     ) => (
         <FieldRow
             id={`article-${name}`}
@@ -123,7 +126,7 @@ export default function Article({
         name: 'author_id' | 'reviewer_id',
         label: string,
         empty: string,
-        hint: string,
+        hint: ReactNode,
     ) => (
         <PersonField
             id={`article-${name}`}
@@ -251,213 +254,208 @@ export default function Article({
                 </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <DetailSheet
-                    open={open}
-                    onOpenChange={setOpen}
-                    title="Article"
-                    description="Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once."
-                    trigger={
-                        <Button type="button" variant="outline" size="sm">
-                            {isArticle
-                                ? 'Edit the article'
-                                : 'Make it an article'}
-                        </Button>
-                    }
-                    footer={
-                        <>
-                            {isArticle && (
-                                <div>
-                                    <ConfirmDialog
-                                        trigger={
-                                            <Button
-                                                variant="ghost"
-                                                className="text-danger hover:bg-danger-soft hover:text-danger"
-                                            >
-                                                Not an article
-                                            </Button>
-                                        }
-                                        title="Turn it back into a page?"
-                                        description="The page and its text stay. Its author, its dates, its sources and its categories are deleted for good."
-                                        confirmLabel="Delete them"
-                                        data={{ revision: stored.revision }}
-                                        form={{
-                                            action: address,
-                                            method: 'delete',
-                                            onSuccess: () => {
-                                                setStored(none);
-                                                setData(none);
-                                                setOpen(false);
-                                            },
-                                        }}
-                                    />
-                                </div>
-                            )}
-                            <Button
-                                className="ml-auto"
-                                form="article-form"
-                                disabled={saving.processing}
-                            >
-                                Save article
-                            </Button>
-                        </>
-                    }
-                >
-                    <form
-                        id="article-form"
-                        // The builder saves it with Ctrl+S, in place of the page.
-                        data-save
-                        noValidate
-                        className="space-y-5"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            save();
-                        }}
+            <DetailSheet
+                open={open}
+                onOpenChange={setOpen}
+                title="Article"
+                description="Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once."
+                trigger={
+                    <Button
+                        ref={edit}
+                        type="button"
+                        variant="outline"
+                        size="sm"
                     >
-                        <SaveErrors errors={errors} />
-
-                        {person(
-                            'author_id',
-                            'Author',
-                            'Nobody yet',
-                            'Who wrote it: a real person, or your organization when nobody signs.',
-                        )}
-                        <p className="text-xs/5 text-muted-foreground">
-                            <TextLink href={authorsUrl}>Authors</TextLink> are
-                            not users of this panel. Add them there first.
-                        </p>
-                        {day(
-                            'published_on',
-                            'Published on',
-                            'Leave it empty for the day the page becomes public.',
-                        )}
-                        {day(
-                            'updated_on',
-                            'Updated on',
-                            'Change it only when what the article says has changed. Saving the page never changes it.',
-                        )}
-
-                        <CategoriesField
-                            categories={categories}
-                            chosen={data.categories}
-                            errors={errors}
-                            onChange={(categories) => change({ categories })}
-                        >
-                            <p className="text-xs/5 text-muted-foreground">
-                                <TextLink href={categoriesUrl}>
-                                    {categories.length === 0
-                                        ? 'Add the first category'
-                                        : 'Change the categories'}
-                                </TextLink>
-                            </p>
-                        </CategoriesField>
-
-                        {person(
-                            'reviewer_id',
-                            'Reviewed by',
-                            'Nobody',
-                            'Another author who checked the facts, for subjects such as health, money or safety.',
-                        )}
-                        {data.reviewer_id !== null &&
-                            day(
-                                'reviewed_on',
-                                'Reviewed on',
-                                'The day they checked it.',
-                            )}
-
-                        <fieldset className="space-y-3">
-                            <legend className="text-sm/5 font-medium">
-                                Sources
-                            </legend>
-                            <p className="text-xs/5 text-muted-foreground">
-                                Where the facts come from, in the order in which
-                                visitors read them.
-                            </p>
-                            {data.sources.map((source, index) => (
-                                <div
-                                    // A source has nothing that names it, and all of what it shows is in the props.
-                                    key={index}
-                                    role="group"
-                                    aria-label={`Source ${index + 1}`}
-                                    className="space-y-4 rounded-lg border p-4"
-                                >
-                                    {(['title', 'url'] as const).map((name) => (
-                                        <FieldRow
-                                            key={name}
-                                            id={`article-source-${index}-${name}`}
-                                            label={
-                                                name === 'title'
-                                                    ? 'Title'
-                                                    : 'Address'
-                                            }
-                                            error={
-                                                errors[
-                                                    `sources.${index}.${name}`
-                                                ]
-                                            }
-                                        >
-                                            {(control) => (
-                                                <Input
-                                                    {...control}
-                                                    maxLength={
-                                                        name === 'title'
-                                                            ? 255
-                                                            : 2048
-                                                    }
-                                                    {...(name === 'url' && {
-                                                        type: 'url',
-                                                        placeholder: 'https://',
-                                                    })}
-                                                    value={source[name]}
-                                                    onChange={({ target }) =>
-                                                        setSource(index, {
-                                                            [name]: target.value,
-                                                        })
-                                                    }
-                                                />
-                                            )}
-                                        </FieldRow>
-                                    ))}
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => removeSource(index)}
-                                    >
-                                        <X aria-hidden="true" />
-                                        Remove
-                                        <span className="sr-only">
-                                            {' '}
-                                            source {index + 1}
-                                        </span>
-                                    </Button>
-                                </div>
-                            ))}
-                            <InputError message={errors.sources} />
+                        {isArticle ? 'Edit the article' : 'Make it an article'}
+                    </Button>
+                }
+                // The dialog that comes in its place keeps the focus.
+                onCloseAutoFocus={(event) => deleting && event.preventDefault()}
+                footer={
+                    <>
+                        {isArticle && (
                             <Button
-                                ref={add}
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                    change({
-                                        sources: [
-                                            ...data.sources,
-                                            { title: '', url: '' },
-                                        ],
-                                    })
-                                }
+                                variant="ghost"
+                                className="text-danger hover:bg-danger-soft hover:text-danger"
+                                onClick={() => {
+                                    setOpen(false);
+                                    setDeleting(true);
+                                }}
                             >
-                                <Plus aria-hidden="true" />
-                                Add source
+                                Not an article
                             </Button>
-                        </fieldset>
-                    </form>
-                </DetailSheet>
-                <span className="text-xs/4 text-muted-foreground">
-                    Saved apart from the page
-                </span>
-            </div>
+                        )}
+                        <Button
+                            className="ml-auto"
+                            form="article-form"
+                            disabled={saving.processing}
+                        >
+                            Save article
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="article-form"
+                    // The builder saves it with Ctrl+S, in place of the page.
+                    data-save
+                    noValidate
+                    className="space-y-5"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        save();
+                    }}
+                >
+                    <SaveErrors errors={errors} />
+
+                    {person(
+                        'author_id',
+                        'Author',
+                        'Nobody yet',
+                        <TextLink href={authorsUrl}>
+                            {authors.length === 0
+                                ? 'Add the first author'
+                                : 'Change the authors'}
+                        </TextLink>,
+                    )}
+                    {day(
+                        'published_on',
+                        'Published on',
+                        'Leave it empty for the day the page becomes public.',
+                    )}
+                    {day(
+                        'updated_on',
+                        'Updated on',
+                        'Saving the page does not change it.',
+                    )}
+
+                    <CategoriesField
+                        categories={categories}
+                        chosen={data.categories}
+                        errors={errors}
+                        onChange={(categories) => change({ categories })}
+                    >
+                        <p className="text-xs/5 text-muted-foreground">
+                            <TextLink href={categoriesUrl}>
+                                {categories.length === 0
+                                    ? 'Add the first category'
+                                    : 'Change the categories'}
+                            </TextLink>
+                        </p>
+                    </CategoriesField>
+
+                    {person(
+                        'reviewer_id',
+                        'Reviewed by',
+                        'Nobody',
+                        'Another author who checked the facts.',
+                    )}
+                    {data.reviewer_id !== null &&
+                        day('reviewed_on', 'Reviewed on')}
+
+                    <fieldset className="space-y-3">
+                        <legend className="text-sm/5 font-medium">
+                            Sources
+                        </legend>
+                        <p className="text-xs/5 text-muted-foreground">
+                            Visitors read them in this order.
+                        </p>
+                        {data.sources.map((source, index) => (
+                            <div
+                                // A source has nothing that names it, and all of what it shows is in the props.
+                                key={index}
+                                role="group"
+                                aria-label={`Source ${index + 1}`}
+                                className="space-y-4 border-b pb-4"
+                            >
+                                {(['title', 'url'] as const).map((name) => (
+                                    <FieldRow
+                                        key={name}
+                                        id={`article-source-${index}-${name}`}
+                                        label={
+                                            name === 'title'
+                                                ? 'Title'
+                                                : 'Address'
+                                        }
+                                        error={
+                                            errors[`sources.${index}.${name}`]
+                                        }
+                                    >
+                                        {(control) => (
+                                            <Input
+                                                {...control}
+                                                maxLength={
+                                                    name === 'title'
+                                                        ? 255
+                                                        : 2048
+                                                }
+                                                {...(name === 'url' && {
+                                                    type: 'url',
+                                                    placeholder: 'https://',
+                                                })}
+                                                value={source[name]}
+                                                onChange={({ target }) =>
+                                                    setSource(index, {
+                                                        [name]: target.value,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </FieldRow>
+                                ))}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => removeSource(index)}
+                                >
+                                    <X aria-hidden="true" />
+                                    Remove
+                                    <span className="sr-only">
+                                        {' '}
+                                        source {index + 1}
+                                    </span>
+                                </Button>
+                            </div>
+                        ))}
+                        <InputError message={errors.sources} />
+                        <Button
+                            ref={add}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                                change({
+                                    sources: [
+                                        ...data.sources,
+                                        { title: '', url: '' },
+                                    ],
+                                })
+                            }
+                        >
+                            <Plus aria-hidden="true" />
+                            Add source
+                        </Button>
+                    </fieldset>
+                </form>
+            </DetailSheet>
+            <ConfirmDialog
+                open={deleting}
+                onOpenChange={setDeleting}
+                title="Turn it back into a page?"
+                description="The page and its text stay. Its author, its dates, its sources and its categories are deleted for good."
+                confirmLabel="Delete article details"
+                data={{ revision: stored.revision }}
+                form={{
+                    action: address,
+                    method: 'delete',
+                    onSuccess: () => {
+                        setStored(none);
+                        setData(none);
+                    },
+                }}
+                focusAfter={edit}
+            />
         </Group>
     );
 }
