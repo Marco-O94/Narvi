@@ -1,10 +1,10 @@
-const names = new Intl.DisplayNames('en', { type: 'language' });
+import { own } from '@/lib/own';
+import list from '../../../schemas/languages.json';
 
-/** "Italian" for "it", and the tag itself when the browser does not know it. */
-export const languageName = (tag: string) => {
-    try {
-        return names.of(tag) ?? tag;
-    } catch {
-        return tag;
-    }
-};
+/** The names by tag of every language that a site can choose. PHP reads the same file in App\Languages. */
+const names: Record<string, string> = list;
+
+export const languageTags = Object.keys(names);
+
+/** "Italian" for "it", and the tag itself for one that a site has from before the list. */
+export const languageName = (tag: string) => own(names, tag) ?? tag;

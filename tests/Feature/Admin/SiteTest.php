@@ -55,7 +55,8 @@ class SiteTest extends TestCase
             ->where('defaultTheme.radius', 'md')
             ->has('themeOptions.font', 8)
             ->where('rendering.status', 'warning')
-            ->where('history', []));
+            ->where('crawlers.allow_ai_training', ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'meta-externalagent'])
+            ->where('history.data', []));
     }
 
     public function test_an_open_editor_hears_who_changed_the_site(): void
@@ -77,7 +78,7 @@ class SiteTest extends TestCase
         $response = $this->get(route('admin.site.part.edit', 'header'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site-part')
             ->where('part', ['name' => 'header', 'language' => null, 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
-            ->has('history', 1)
+            ->has('history.data', 1)
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
             ->where('frame.footer.0.type', 'core/divider')
             ->missing('frame.footer.0.id'));
@@ -100,7 +101,7 @@ class SiteTest extends TestCase
 
         $site = Site::current();
         $this->assertEquals(['Oak', [self::node('a', 'core/section')], $footer, 2], [$site->name, $site->header, $site->footer, $site->revision]);
-        $this->assertSame('footer changed', Revision::history(null)[0]['summary']);
+        $this->assertSame('footer changed', Revision::entries(null)->value('summary'));
 
         // An empty list takes it away, as for an agent.
         $this->putJson(route('admin.site.part.update', 'footer'), ['revision' => 2, 'footer' => []])->assertRedirect();
@@ -252,14 +253,36 @@ class SiteTest extends TestCase
         ];
     }
 
-    public function test_language_tags_of_every_shape_are_accepted(): void
+    public function test_only_a_language_of_the_list_is_accepted(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        foreach (['en', 'it-IT', 'zh-Hant-TW', 'es-419', 'de-CH-1996', 'zh-yue', 'en-u-ca-gregory', 'en-x-shop'] as $language) {
+        foreach (['en', 'it-IT', 'zh-Hant', 'es-419', 'pt-BR'] as $language) {
             $this->putJson(route('admin.site.update'), self::site(['language' => $language, 'revision' => Site::current()->revision]))->assertRedirect();
             $this->assertSame($language, Site::current()->language);
         }
+
+        // Each is a well-formed tag.
+        foreach (['EN', 'xx', 'italiano', 'zh-yue', 'en-x-shop'] as $language) {
+            $list = 'must be one of these language tags: aa, ab, ';
+            $this->putJson(route('admin.site.update'), self::site(['language' => $language, 'revision' => 5]))->assertOnlyJsonValidationErrors(['language' => $list]);
+            $this->putJson(route('admin.site.update'), self::site(['languages' => [$language => (object) []], 'revision' => 5]))->assertOnlyJsonValidationErrors(["languages/$language" => $list]);
+        }
+    }
+
+    public function test_a_language_from_before_the_list_keeps_working(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Site::current()->save(['language' => 'italiano', 'languages' => (object) ['en-x-shop' => (object) []]]);
+
+        $this->putJson(route('admin.site.update'), self::site(['language' => 'italiano', 'languages' => ['en-x-shop' => (object) [], 'fr' => (object) []], 'revision' => 1]))->assertRedirect();
+        $this->assertEqualsCanonicalizing(['italiano', 'en-x-shop', 'fr'], Site::current()->allLanguages());
+
+        // Once it is left it can no longer be chosen, but the history brings it back.
+        $this->putJson(route('admin.site.update'), self::site(['language' => 'it', 'languages' => ['en-x-shop' => null], 'revision' => 2]))->assertRedirect();
+        $this->putJson(route('admin.site.update'), self::site(['language' => 'italiano', 'languages' => ['en-x-shop' => (object) []], 'revision' => 3]))->assertOnlyJsonValidationErrors(['language', 'languages/en-x-shop']);
+        $this->post(route('admin.site.restore', 2), ['revision' => 3])->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['italiano', 'en-x-shop', 'fr'], Site::current()->allLanguages());
     }
 
     /**

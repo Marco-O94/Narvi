@@ -102,7 +102,7 @@ import { ViewMenu } from '@/components/builder/view';
 import type { Zoom } from '@/components/builder/view';
 import { createWriting } from '@/components/builder/writing';
 import { ChangedOutside } from '@/components/changed-outside';
-import type { HistoryEntry } from '@/components/history';
+import type { HistoryList } from '@/components/history';
 import { Refusal } from '@/components/refusal';
 import { SaveErrors } from '@/components/save-errors';
 import { Button } from '@/components/ui/button';
@@ -127,7 +127,8 @@ export type BuilderProps = {
     part?: SitePart;
     /** What the modules keep about the page. */
     moduleParts?: ModulePart[];
-    history: HistoryEntry[];
+    /** Null for a new page. */
+    history: HistoryList | null;
     catalogue: BlockType[];
     /** The header and the footer of the site, as visitors see them. */
     frame: { header: BlockNode[]; footer: BlockNode[] };

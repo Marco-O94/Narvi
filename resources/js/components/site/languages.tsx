@@ -4,12 +4,11 @@ import { flushSync } from 'react-dom';
 import { DataCell, DataTable, NameCell } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
+import { LanguageSelect } from '@/components/language-select';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { languageName } from '@/lib/language';
 import { edit as editPart } from '@/routes/admin/site/part';
 
@@ -52,6 +51,7 @@ export const withSaved = (
 
 export function LanguagesCard({
     main,
+    tags,
     saved,
     languages,
     errors,
@@ -59,34 +59,27 @@ export function LanguagesCard({
 }: {
     /** The language of the site. */
     main: string;
+    /** Every language that there is to choose. */
+    tags: string[];
     /** Those that the site has now: only these have a header to open. */
     saved: SiteLanguages;
     languages: SiteLanguages;
     errors: Record<string, string>;
     onChange: (languages: SiteLanguages) => void;
 }) {
-    const [tag, setTag] = useState('');
     const field = useRef<HTMLInputElement>(null);
-    const isKnown = [main, ...Object.keys(languages)].some(
-        (known) => known.toLowerCase() === tag.trim().toLowerCase(),
+    const [added, setAdded] = useState('');
+    // As the server compares them: a site may have "en-gb" from before the list.
+    const taken = [main, ...Object.keys(languages)].map((tag) =>
+        tag.toLowerCase(),
     );
-    const add = () => {
-        const added = tag.trim();
-
-        if (added !== '' && !isKnown) {
-            const removed = Object.keys(saved).find(
-                (known) => known.toLowerCase() === added.toLowerCase(),
-            );
-            onChange(
-                removed
-                    ? withSaved(saved, languages, [removed])
-                    : {
-                          ...languages,
-                          [added]: { header: false, footer: false },
-                      },
-            );
-            setTag('');
-        }
+    const add = (tag: string) => {
+        onChange(
+            tag in saved
+                ? withSaved(saved, languages, [tag])
+                : { ...languages, [tag]: { header: false, footer: false } },
+        );
+        setAdded(tag);
     };
     const remove = (language: string) => {
         const { [language]: _, ...others } = languages;
@@ -221,45 +214,30 @@ export function LanguagesCard({
                 <FieldRow
                     id="new-language"
                     label="Add a language"
-                    hint="A tag such as en, de or pt-BR. Press Add, then save."
+                    hint="Choose it from the list, then save."
                     error={
-                        isKnown
-                            ? 'The site already has this language.'
-                            : Object.entries(errors).find(
-                                  ([key]) =>
-                                      /^languages(\/|$)/.test(key) &&
-                                      !(key.split('/')[1] in languages),
-                              )?.[1]
+                        Object.entries(errors).find(
+                            ([key]) =>
+                                /^languages(\/|$)/.test(key) &&
+                                !(key.split('/')[1] in languages),
+                        )?.[1]
                     }
                 >
                     {(control) => (
-                        <div className="flex gap-2">
-                            <Input
-                                {...control}
-                                ref={field}
-                                maxLength={35}
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                value={tag}
-                                onChange={(event) => setTag(event.target.value)}
-                                onKeyDown={(event) => {
-                                    // Enter would save the site without it.
-                                    if (event.key === 'Enter') {
-                                        event.preventDefault();
-                                        add();
-                                    }
-                                }}
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={add}
-                            >
-                                Add
-                            </Button>
-                        </div>
+                        <LanguageSelect
+                            {...control}
+                            ref={field}
+                            tags={tags.filter(
+                                (tag) => !taken.includes(tag.toLowerCase()),
+                            )}
+                            value=""
+                            onChange={add}
+                        />
                     )}
                 </FieldRow>
+                <p role="status" className="sr-only">
+                    {added in languages && `${languageName(added)} added.`}
+                </p>
             </div>
         </SectionCard>
     );

@@ -30,6 +30,23 @@ final readonly class Site
     public const array BLOCKS = ['header', 'footer'];
 
     /**
+     * The crawlers that /robots.txt names, by the setting that lets them in. The panel shows them. Those that open a page because a
+     * person asked for it, such as ChatGPT-User, are left alone.
+     *
+     * @see https://developers.openai.com/api/docs/bots
+     * @see https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler
+     * @see https://docs.perplexity.ai/docs/resources/perplexity-crawlers
+     * @see https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers
+     * @see https://support.apple.com/en-us/119829
+     * @see https://commoncrawl.org/ccbot
+     * @see https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
+     */
+    public const array AI_CRAWLERS = [
+        'allow_ai_search' => ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'],
+        'allow_ai_training' => ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'meta-externalagent'],
+    ];
+
+    /**
      * @param  array<string, bool>  $modules  the modules that somebody turned on or off. App\ModuleSwitch does it
      * @param  list<stdClass>  $header
      * @param  list<stdClass>  $footer
@@ -244,9 +261,10 @@ final readonly class Site
 
     /**
      * @param  array<string, mixed>  $values  by the names of the properties above
+     * @param  bool  $restored  they come from the history: a language of then may be one that can no longer be chosen
      * @return list<Violation> with the name of the list, or "theme", as the file
      */
-    public static function violations(array $values, PageValidator $validator): array
+    public static function violations(array $values, PageValidator $validator, bool $restored = false): array
     {
         $violations = [];
 
@@ -257,7 +275,7 @@ final readonly class Site
         }
 
         if (array_key_exists('language', $values) || array_key_exists('languages', $values)) {
-            array_push($violations, ...self::languageViolations($values, $validator));
+            array_push($violations, ...self::languageViolations($values, $validator, $restored));
         }
 
         return array_key_exists('theme', $values) ? [...$violations, ...Theme::violations($values['theme'])] : $violations;
@@ -267,7 +285,7 @@ final readonly class Site
      * @param  array<string, mixed>  $values
      * @return list<Violation>
      */
-    private static function languageViolations(array $values, PageValidator $validator): array
+    private static function languageViolations(array $values, PageValidator $validator, bool $restored): array
     {
         $site = self::current();
         $main = $values['language'] ?? $site->language;
@@ -286,8 +304,10 @@ final readonly class Site
             $language = (string) $language;
             $path = SchemaValidator::pointer($language);
 
-            if (Validator::make(['language' => $language], ['language' => ['required', new LanguageTag]])->fails()) {
-                $violations[] = $refuse($path, 'This is not a language tag, such as "en", "it" or "pt-BR".', $language);
+            $unknown = $restored ? '' : Validator::make(['language' => $language], ['language' => ['required', new LanguageTag]])->errors()->first();
+
+            if ($unknown !== '') {
+                $violations[] = $refuse($path, $unknown, $language);
             } elseif (isset($seen[strtolower($language)])) {
                 $violations[] = $refuse($path, "\"$language\" is the language of the site, or is there twice. The others are those that some pages have in its place.", $language);
             } elseif (! $own instanceof stdClass || array_diff_key((array) $own, array_flip(self::BLOCKS)) !== []) {
@@ -344,6 +364,46 @@ final readonly class Site
     }
 
     /**
+     * Where the change that replaced a revision was made: the name of the first property above that it changed, or the header or the footer
+     * of another language, as "languages/en/header". What at() brings back comes first, then what it leaves as it is now, but for "modules",
+     * which the settings do not show. Ask before the restore, which changes the current state.
+     */
+    public static function changedAfter(int $revision): ?string
+    {
+        $current = get_object_vars(self::current());
+        $before = self::at($revision) ?? [];
+        $after = self::at($revision + 1) ?? $current;
+        $name = self::firstChange($before, $after) ?? self::firstChange(
+            array_intersect_key(Revision::content(null, $revision) ?? [], ['languages' => null, 'person_publishes' => null]),
+            Revision::content(null, $revision + 1) ?? $current,
+        );
+
+        foreach ($name === 'languages' ? (array) $before[$name] : [] as $language => $own) {
+            foreach (isset($after[$name]->{$language}) ? self::BLOCKS : [] as $list) {
+                if (! self::same($own->{$list} ?? null, $after[$name]->{$language}->{$list} ?? null)) {
+                    return "$name/$language/$list";
+                }
+            }
+        }
+
+        return $name;
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    private static function firstChange(array $before, array $after): ?string
+    {
+        return array_find_key($before, fn (mixed $value, string $name): bool => ! self::same($value, $after[$name] ?? null));
+    }
+
+    private static function same(mixed $one, mixed $other): bool
+    {
+        return Revision::sameJson((string) json_encode($one), (string) json_encode($other));
+    }
+
+    /**
      * Store some of the settings, once checked. The others stay as they are.
      *
      * Refused when the site is no longer at the revision of this object. The state it had goes to the history.
@@ -368,7 +428,7 @@ final readonly class Site
 
             $changed = array_keys(array_filter(
                 $values,
-                fn (mixed $value, string $name): bool => ! Revision::sameJson((string) json_encode($value === '' ? null : $value), (string) json_encode($state[$name])),
+                fn (mixed $value, string $name): bool => ! self::same($value === '' ? null : $value, $state[$name]),
                 ARRAY_FILTER_USE_BOTH,
             ));
 

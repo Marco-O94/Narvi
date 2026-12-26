@@ -6,7 +6,6 @@ use App\Models\Page;
 use App\Models\Proposal;
 use App\PageWarnings;
 use App\RevisionConflict;
-use App\Rules\LanguageTag;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
 use App\Site;
@@ -106,7 +105,7 @@ class SavePage extends NarviTool
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
-            'language' => ['sometimes', 'required', new LanguageTag],
+            'language' => ['sometimes', 'required', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
             'keep_redirect' => ['boolean:strict'],
             'blocks' => ['present'],

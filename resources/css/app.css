@@ -364,6 +364,20 @@
         scroll-padding-top: 9.5rem;
     }
 
+    /* The row of components/section-nav.tsx, where it is no column. */
+    @media (width < 64rem) and (height >= 30rem) {
+        html:has([data-bar='sections']) {
+            scroll-padding-top: 12rem;
+        }
+    }
+
+    /* It is in that room itself, and in sight: the page must not move for it. */
+    @media (height >= 30rem) {
+        [data-bar='sections'] :is(a, button) {
+            scroll-margin-top: -12rem;
+        }
+    }
+
     /* Sections only: two cards side by side need no line. The preview of the panel wraps each block in an element of its own. */
     section.band + section.band,
     [data-block]:has(> section.band)

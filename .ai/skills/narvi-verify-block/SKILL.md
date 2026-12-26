@@ -38,7 +38,7 @@ php artisan narvi:verify --json
             "file": "blocks/acme/checklist/fixtures.json",
             "path": "/0/props/size",
             "rule": "enum",
-            "message": "The data should match one item from enum",
+            "message": "The value must be one of \"sm\", \"md\", \"lg\".",
             "found": "xl"
         }
     ],

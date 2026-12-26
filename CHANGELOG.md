@@ -15,9 +15,18 @@ on one line and without markup, because a site shows them as plain text. The top
 - Ask an agent, in the builder, has a field for what you want to change, which goes into the sentence to copy.
 - The list of pages has a view of the published ones.
 - A button in the builder, with a keyboard on it, lists the keys. The question mark still does.
+- When text could not be read on a colour of the theme, a button takes the nearest shade that passes, such as Use #616161.
+- The history of the site and of a page is in pages, and shows only the changes of some days, or those that one person, one token or a local agent made, when you ask.
 
 ### Changed
 
+- You choose a language from a list that you search by name or by tag, and no longer type its tag: the language of the site, the others that you add, and that of a page. The AI agents choose from the same list. A language that a site has already keeps working, also when it is not there.
+- After you restore an old state of the site, the panel opens where the change was that you undid, such as the theme or the builder of the header. The window that asks says that the languages added since stay, and when there is nothing else to bring back the panel says that nothing changed.
+- Without Let the content train AI models, /robots.txt also asks Google-Extended, CCBot, Applebot-Extended, Bytespider and meta-externalagent to stay out, beside GPTBot and ClaudeBot. A site that has it off already asks them too from this release. The panel names them all.
+- In /llms.txt the title over the pages of another language has its name, such as Pages in Italian.
+- The AI agents read in the history who made each change and what it was, also Local agent, and a choice that is refused, such as a font of the theme, comes with the values that are accepted.
+- The sections of the settings of the site, such as Identity, Theme and History, are always in sight, each with its icon: in a column beside the content, or on a phone in a row under the title. Header and Footer say that they open the builder.
+- In the theme the wheel over the preview moves the page first, so that the fonts, the corners and the space below are not missed, and the preview stays where it is.
 - In the builder the choices of a block are in words, such as Left, Small and Normal, in place of start, sm and Default (md), and the help under a field is one short sentence. The AI agents still get the values and all of the help.
 - The Page tab of the builder is all groups, each with its icon. General, with the title and the path, is the first and the only one open at first, also for a page in more languages and for an article.
 - The bar of the selected block and what the builder draws over the page have the colours of the panel, and no longer the dark blue of the site. So has the notice that an AI agent proposes something.
@@ -39,6 +48,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
+- When you add a redirect, Enter sends the form also from the box Gone for good.
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.

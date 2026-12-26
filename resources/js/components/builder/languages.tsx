@@ -7,16 +7,10 @@ import type { PageDocument } from '@/components/builder/document';
 import { Group, More } from '@/components/builder/group';
 import type { StoredPage } from '@/components/builder/save';
 import { FieldRow } from '@/components/field-row';
+import { LanguageSelect } from '@/components/language-select';
 import { StatusBadge } from '@/components/status-badge';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { languageName } from '@/lib/language';
 import { edit } from '@/routes/admin/pages';
 
@@ -58,21 +52,12 @@ export function Languages({
                 error={errors.language}
             >
                 {(control) => (
-                    <Select
-                        value={doc.language}
-                        onValueChange={(language) => onChange({ language })}
-                    >
-                        <SelectTrigger {...control} className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {languages.map((language) => (
-                                <SelectItem key={language} value={language}>
-                                    {languageName(language)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <LanguageSelect
+                        {...control}
+                        tags={languages}
+                        value={doc.language ?? ''}
+                        onChange={(language) => onChange({ language })}
+                    />
                 )}
             </FieldRow>
 

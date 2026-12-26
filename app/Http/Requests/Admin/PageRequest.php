@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Page;
-use App\Rules\LanguageTag;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
 use Illuminate\Contracts\Validation\Validator;
@@ -31,7 +30,7 @@ class PageRequest extends PageBlocksRequest
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
             'keep_redirect' => ['boolean:strict'],
-            'language' => ['nullable', new LanguageTag],
+            'language' => ['nullable', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
         ];
     }

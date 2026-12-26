@@ -101,9 +101,9 @@ export function PageHeader({
     );
 }
 
-/** Cards side by side, as many as there is room for, each as high as what it holds. */
+/** Cards side by side, as many as there is room for, each as high as what it holds. Two fit beside the column of Site in a window of 1440 px. */
 export const CardGrid = ({ children }: { children: ReactNode }) => (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] items-start gap-6">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6">
         {children}
     </div>
 );

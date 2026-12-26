@@ -79,6 +79,15 @@ class ThemeToolsTest extends TestCase
         ];
     }
 
+    public function test_a_refused_choice_says_the_values_that_are_accepted(): void
+    {
+        foreach (['font_heading' => 'font', 'neutral' => 'neutral', 'radius' => 'radius', 'density' => 'density'] as $choice => $options) {
+            NarviServer::tool(SaveTheme::class, ['revision' => 0, $choice => 'Comic Sans'])
+                ->assertHasErrors()
+                ->assertStructuredContentPaths(['violations.0.message' => 'The value must be one of "'.implode('", "', array_keys(Theme::options()[$options])).'".']);
+        }
+    }
+
     public function test_a_theme_based_on_an_old_state_of_the_site_is_refused(): void
     {
         Site::current()->save(['name' => 'Oak']);
@@ -99,7 +108,7 @@ class ThemeToolsTest extends TestCase
     {
         NarviServer::tool(SaveTheme::class, ['revision' => 0, 'radius' => 'lg'])->assertOk();
         NarviServer::tool(SaveTheme::class, ['revision' => 1, 'radius' => 'none'])->assertOk();
-        $this->assertSame('theme changed', Revision::history(null)[0]['summary']);
+        $this->assertSame('theme changed', Revision::entries(null)->value('summary'));
 
         NarviServer::tool(RestoreSiteRevision::class, ['restore' => 1, 'revision' => 2])->assertOk();
         $this->assertSame('lg', Site::current()->theme->radius);

@@ -105,12 +105,12 @@ class SearchEnginesTest extends TestCase
         $this->assertStringNotContainsString('Bot', (string) $this->get('/robots.txt')->getContent());
 
         Site::current()->save(['allow_ai_training' => false]);
-        $training = "\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nSitemap: ";
+        $training = "\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nUser-agent: Google-Extended\nUser-agent: CCBot\nUser-agent: Applebot-Extended\nUser-agent: Bytespider\nUser-agent: meta-externalagent\nDisallow: /\n\nSitemap: ";
         $this->get('/robots.txt')->assertSee($training, false)->assertDontSee('SearchBot')->assertDontSee('PerplexityBot')
             ->assertSee("User-agent: *\nDisallow: /admin$\n", false);
 
         Site::current()->save(['allow_ai_search' => false, 'allow_ai_training' => true]);
-        $this->get('/robots.txt')->assertDontSee('GPTBot')->assertDontSee('ClaudeBot')
+        $this->get('/robots.txt')->assertDontSee(Site::AI_CRAWLERS['allow_ai_training'])
             ->assertSee("\n\nUser-agent: OAI-SearchBot\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\nDisallow: /\n\nSitemap: ", false);
 
         // No group opens the panel.
@@ -273,7 +273,7 @@ class SearchEnginesTest extends TestCase
 
         $this->putJson(route('admin.pages.update', $page), [...$body, 'revision' => 1, 'seo_title' => 'Who makes our tables'])->assertRedirect();
         $titles('Who makes our tables', 'Who makes our tables');
-        $this->assertSame('seo title changed', Revision::history($page->id)[0]['summary']);
+        $this->assertSame('seo title changed', Revision::entries($page->id)->value('summary'));
 
         // Left out, it stays. Null or a blank text removes it.
         NarviServer::tool(SavePage::class, [...$body, 'id' => $page->id, 'revision' => 2, 'title' => 'About us'])->assertOk();
@@ -303,7 +303,7 @@ class SearchEnginesTest extends TestCase
 
         $this->putJson(route('admin.pages.update', $page), [...$body, 'revision' => 2, 'share_image' => '', 'noindex' => false])->assertRedirect();
         $this->assertSame([null, false], [$page->refresh()->share_image, $page->noindex]);
-        $this->assertSame('share image, noindex changed', Revision::history($page->id)[0]['summary']);
+        $this->assertSame('share image, noindex changed', Revision::entries($page->id)->value('summary'));
 
         $this->postJson(route('admin.pages.restore', [$page, 2]), ['revision' => 3])->assertRedirect();
         $this->assertSame([$src, true], [$page->refresh()->share_image, $page->noindex]);

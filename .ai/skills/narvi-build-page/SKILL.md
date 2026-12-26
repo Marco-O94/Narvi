@@ -360,7 +360,7 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
 
 Each language of a site has pages of its own, and the versions of a page are tied together. **You write the translation**: Narvi has no model and translates nothing.
 
-1. Call `get_site`. `language` is that of the site, and `languages` holds the others. If the one you need is not there, add it with `save_site`: `{"languages": {"en": {}}}`, with the `revision`. It needs the scope `admin`.
+1. Call `get_site`. `language` is that of the site, and `languages` holds the others. If the one you need is not there, add it with `save_site`: `{"languages": {"en": {}}}`, with the `revision`. A language is a tag of ISO 639-1, some with a region or a script, such as `pt-BR`: another is refused, and the answer lists them all. It needs the scope `admin`.
 2. Read the page with `get_page`. `versions` says which languages it has already: change that version instead of making another.
 3. Write every text in the other language, also those that are easy to miss: the `alt` of the images, the labels of buttons, of tabs and of forms, the `title`, the `seo_title` and the `description`. Take the props with an English default, such as `buttonLabel`, and write them too.
    Keep the blocks, their order and their ids. Say what the page says: no new fact, and names, numbers, prices and dates as they are. **Never translate a quotation or a review as if the person had said it**: keep the original words, or ask the user.
@@ -461,8 +461,8 @@ What you may not do, also when the user asks you to: connect a tool or type its 
 
 ## Undo a change
 
-1. Call `list_page_revisions` with the `id` of the page, or `list_site_revisions`. In each entry `summary`, `user` and `replaced_at` describe a change, and
-   `revision` is the state before it. `local: true` is a change without a user: of an agent on the server, or of a command.
+1. Call `list_page_revisions` with the `id` of the page, or `list_site_revisions`. Each entry is a state, and its `replaced_by` is the change that ended it: `who` made it, and what `change` it was. "Local agent" is an
+   agent or a command on the server. `who` did not write that state, but the next one. To undo that change, take the `revision` of the entry.
 2. Call `restore_page_revision` or `restore_site_revision` with that number as `restore`, the current one as `revision` and `dry_run: true`. For a page, check
    `path`, `title` and `status` in the result: a restore can also publish or unpublish it.
 3. Later changes are undone too: tell the user which ones, then call it again without `dry_run`.

@@ -9,13 +9,13 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
-use App\Rules\LanguageTag;
 use App\Site;
 use App\SiteFrame;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -103,9 +103,9 @@ class PageController extends Controller
         ));
     }
 
-    public function create(BlockRegistry $registry, SiteFrame $frame): Response
+    public function create(Request $request, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        return $this->editor(null, $registry, $frame);
+        return $this->editor($request, null, $registry, $frame);
     }
 
     public function store(PageRequest $request): RedirectResponse
@@ -118,9 +118,9 @@ class PageController extends Controller
         return redirect()->route('admin.pages.edit', $page);
     }
 
-    public function edit(Page $page, BlockRegistry $registry, SiteFrame $frame): Response
+    public function edit(Request $request, Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        return $this->editor($page, $registry, $frame);
+        return $this->editor($request, $page, $registry, $frame);
     }
 
     public function update(PageRequest $request, Page $page): RedirectResponse
@@ -149,7 +149,7 @@ class PageController extends Controller
      */
     public function translate(Request $request, Page $page): RedirectResponse
     {
-        ['language' => $language] = $request->validate(['language' => ['required', new LanguageTag]]);
+        ['language' => $language] = $request->validate(['language' => ['required', Rule::in(Site::current()->allLanguages())]]);
         $copy = $page->translation($language);
         self::refuse($copy->languageViolations());
         $copy->save();
@@ -290,7 +290,7 @@ class PageController extends Controller
         }
     }
 
-    private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
+    private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
         $modules = app(Modules::class);
         $main = Site::current();
@@ -319,7 +319,7 @@ class PageController extends Controller
                 array_keys($modules->pageTabs),
                 $modules->pageTabs,
             ),
-            'history' => $page === null ? [] : Revision::history($page->id),
+            'history' => $page === null ? null : Revision::listing($request, $page->id),
             'catalogue' => $registry->catalogue(),
             'frame' => $frame->of($site),
             // For the preview of what search engines and shared links show.

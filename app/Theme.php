@@ -402,6 +402,7 @@ final class Theme
                     "/$name/$mode",
                     'contrast',
                     // Rounded down, or 4.46 would read as the 4.5 it does not reach.
+                    // The button of theme-editor.tsx that takes the shade finds it by the words before it.
                     sprintf('%s has a contrast of %.1f:1 and needs %s:1.', $what, floor($contrast * 10) / 10, $limit)
                         .($nearest === null ? '' : " The nearest shade that passes is $nearest."),
                     $colour,

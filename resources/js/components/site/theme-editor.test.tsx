@@ -189,6 +189,54 @@ test('a refused colour is marked at its field, and the last valid theme stays', 
     expect(shown()).toBe('#b92020');
 });
 
+test('a button takes the shade that passes, and leaves the keyboard at its colour', () => {
+    type('band-light', '#808080');
+    answer(({ onError }) =>
+        onError({
+            'theme/band/light':
+                'Text on this colour has a contrast of 3.2:1 and needs 4.5:1. The nearest shade that passes is #616161.',
+        }),
+    );
+    press('Use #616161 for Band colour, light theme');
+
+    expect(current.band).toEqual({ dark: '#1a2a47', light: '#616161' });
+    expect(field('band-light').ariaInvalid).toBeNull();
+    expect(screen.textContent).not.toContain('Use #');
+    expect(document.activeElement?.ariaLabel).toBe(
+        'Pick: Band colour, light theme',
+    );
+});
+
+test('the wheel over the preview moves the page to its end first', () => {
+    const page = document.documentElement;
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(page, 'clientHeight', 'get').mockReturnValue(600);
+    const turn = (deltaY: number, isZoom = false) => {
+        const event = new WheelEvent('wheel', {
+            deltaY,
+            ctrlKey: isZoom,
+            bubbles: true,
+            cancelable: true,
+        });
+        screen.querySelector('[aria-label=Preview]')!.dispatchEvent(event);
+
+        return event.defaultPrevented;
+    };
+
+    expect(turn(50)).toBe(true);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 50);
+    expect(turn(-50)).toBe(false);
+    expect(turn(50, true)).toBe(false);
+
+    page.scrollTop = 400;
+    expect(turn(50)).toBe(false);
+    expect(scrollBy).toHaveBeenCalledOnce();
+    page.scrollTop = 0;
+    vi.restoreAllMocks();
+});
+
 test('the reasons of a refused save go away with the colour they are about', () => {
     act(() =>
         preview.report({

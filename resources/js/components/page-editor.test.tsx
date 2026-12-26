@@ -133,7 +133,7 @@ function open(published: boolean, isNew = false, languages = ['it']) {
                               ...(languages.length > 1 && translated),
                           }
                 }
-                history={[]}
+                history={null}
                 catalogue={[]}
                 frame={{ header: [], footer: [] }}
                 site={{

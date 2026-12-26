@@ -56,7 +56,7 @@ class RestoreSiteRevision extends NarviTool implements Administration
             return $this->refuseMissingRevision($restore, 'list_site_revisions');
         }
 
-        if (($violations = Site::violations($values, $validator)) !== []) {
+        if (($violations = Site::violations($values, $validator, restored: true)) !== []) {
             return $this->refuse($violations);
         }
 

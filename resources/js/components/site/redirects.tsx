@@ -211,6 +211,17 @@ function AddRedirect() {
                     options={{ preserveScroll: true }}
                     onSuccess={close}
                     noValidate
+                    // As in every field. The box is a button, and does nothing at Enter.
+                    onKeyDown={(event) => {
+                        if (
+                            event.key === 'Enter' &&
+                            (event.target as Element).matches('[role=checkbox]')
+                        ) {
+                            event.currentTarget
+                                .querySelector<HTMLElement>('[type=submit]')
+                                ?.click();
+                        }
+                    }}
                     className="space-y-5"
                 >
                     {({ processing, errors }) => (
@@ -262,7 +273,7 @@ function AddRedirect() {
                                         Cancel
                                     </Button>
                                 </DialogClose>
-                                <Button disabled={processing}>
+                                <Button type="submit" disabled={processing}>
                                     Add redirect
                                 </Button>
                             </DialogFooter>

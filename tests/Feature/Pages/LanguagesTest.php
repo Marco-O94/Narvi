@@ -82,7 +82,7 @@ class LanguagesTest extends TestCase
         Page::query()->where('path', '/pt')->sole()->forceDelete();
         Site::current()->save(['languages' => (object) array_diff_key((array) Site::current()->languages, ['pt-BR' => 0])]);
         $this->assertStringContainsString(
-            "## Pages\n\n- [Casa](https://oak.example/index.md): Pagina\n- [Pagina](https://oak.example/chi-siamo.md): Pagina\n\n## Pages in en\n\n- [Home](https://oak.example/en.md): Pagina\n- [About](https://oak.example/en/about.md)\n",
+            "## Pages\n\n- [Casa](https://oak.example/index.md): Pagina\n- [Pagina](https://oak.example/chi-siamo.md): Pagina\n\n## Pages in English\n\n- [Home](https://oak.example/en.md): Pagina\n- [About](https://oak.example/en/about.md)\n",
             (string) $this->get('/llms.txt')->assertOk()->getContent(),
         );
     }
@@ -320,8 +320,8 @@ class LanguagesTest extends TestCase
 
         $save(['languages' => (object) ['en' => null]])->assertHasErrors(['The site must keep the language \\"en\\": 1 page of the site is in it.']);
         $save(['language' => 'en'])->assertHasErrors(['is the language of the site, or is there twice']);
-        $save(['languages' => (object) ['EN' => (object) []]])->assertHasErrors(['is there twice']);
-        $save(['languages' => (object) ['english language' => (object) []]])->assertHasErrors(['not a language tag']);
+        $save(['languages' => (object) ['EN' => (object) []]])->assertHasErrors(['must be one of these language tags']);
+        $save(['languages' => (object) ['english language' => (object) []]])->assertHasErrors(['must be one of these language tags']);
         $save(['languages' => (object) ['fr' => (object) ['theme' => 1]]])->assertHasErrors(['holds only']);
         $save(['languages' => ['fr']])->assertHasErrors(['must be an object']);
         $save(['languages' => null])->assertHasErrors(['must be an object']);

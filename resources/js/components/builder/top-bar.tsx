@@ -30,7 +30,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DetailSheet } from '@/components/detail-sheet';
 import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { History } from '@/components/history';
-import type { HistoryEntry } from '@/components/history';
+import type { HistoryList } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
@@ -90,7 +90,7 @@ export function TopBar({
     width: number;
     /** The colours in which the site is shown. */
     look: ResolvedAppearance;
-    history: HistoryEntry[];
+    history: HistoryList | null;
     revision: number | undefined;
     past: StepType[];
     future: StepType[];
@@ -277,7 +277,8 @@ export function TopBar({
                     }
                 >
                     <History
-                        entries={history}
+                        list={history}
+                        keepsAddress
                         // A new page has none, and no entries.
                         revision={revision ?? 0}
                         restore={(restore) =>

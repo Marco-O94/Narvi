@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Listing;
 use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
+use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
 use Closure;
@@ -253,6 +254,27 @@ abstract class NarviTool extends Tool
             'status' => $page->published_at === null ? 'draft' : 'published',
             'revision' => $page->getKey() === null ? null : $page->revision,
             'updated_at' => $page->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * An entry of the history. Beside "revision", a "user" reads as who wrote that state, and is who replaced it: "replaced_by" says it in full.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function revisionEntry(Revision $revision): array
+    {
+        $entry = Revision::row($revision);
+        $who = $entry['user']['name'] ?? ($entry['local'] ? 'Local agent' : 'A deleted account');
+
+        return [
+            'revision' => $revision->revision,
+            'replaced_by' => [
+                'revision' => $revision->revision + 1,
+                'who' => $entry['token'] === null ? $who : "$who, with the token \"{$entry['token']}\"",
+                'change' => $entry['summary'],
+            ],
+            ...$entry,
         ];
     }
 

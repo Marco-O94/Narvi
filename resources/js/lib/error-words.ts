@@ -112,7 +112,7 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
         () => 'Write a number.',
     ],
     [
-        /^The selected .+ is invalid\.$|^The data should match one item from enum$/,
+        /^The selected .+ is invalid\.$|^The \S+ must be one of /,
         () => 'Choose one from the list.',
     ],
     [/ must be a valid timezone\.$/, () => 'Choose a time zone from the list.'],

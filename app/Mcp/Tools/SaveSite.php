@@ -36,7 +36,7 @@ class SaveSite extends NarviTool implements Administration
             'description' => $schema->string()->nullable()->max(500)
                 ->description('The meta description of the pages that have none of their own: one or two sentences for search engines. Send null to remove it.'),
             'language' => $schema->string()->max(35)
-                ->description('The language the site is written in, as a BCP 47 tag: "en", "it", "pt-BR".'),
+                ->description('The language the site is written in, by its tag of ISO 639-1: "en", "it". Some take a region or a script: "pt-BR", "en-GB", "zh-Hant". Any other is refused, and the answer lists those that exist.'),
             'share_image' => $schema->string()->nullable()
                 ->description('The image shown with a link to a page that has none of its own, on social networks and in chats: the src of an image from list_media, best about 1200 x 630 pixels. Send null to remove it.'),
             'discourage_search' => $schema->boolean()
@@ -48,15 +48,15 @@ class SaveSite extends NarviTool implements Administration
             'bing_verification' => $schema->string()->nullable()->max(255)
                 ->description('The same for Bing Webmaster Tools: only the value of "content" in the "msvalidate.01" tag. Send null to remove it.'),
             'allow_ai_search' => $schema->boolean()
-                ->description('false asks the crawlers of AI search, such as OAI-SearchBot, to stay out: the site is then less visible, or absent, in the answers of AI assistants, and its pages are not there as Markdown. It is true unless changed. Change it only if the user asks.'),
+                ->description('false asks the crawlers of AI search ('.implode(', ', Site::AI_CRAWLERS['allow_ai_search']).') to stay out: the site is then less visible, or absent, in the answers of AI assistants, and its pages are not there as Markdown. It is true unless changed. Change it only if the user asks.'),
             'allow_ai_training' => $schema->boolean()
-                ->description('false asks the crawlers that collect text to train AI models, such as GPTBot, to stay out. Search and answers do not change. It is true unless changed. Change it only if the user asks.'),
+                ->description('false asks those that collect text to train AI models ('.implode(', ', Site::AI_CRAWLERS['allow_ai_training']).') to stay out. Search engines and AI search do not change. It is true unless changed. Change it only if the user asks.'),
             'header' => $this->blocksSchema($schema)
                 ->description('The blocks above the content of every page, usually one core/section with a core/nav. An empty list removes the header.'),
             'footer' => $this->blocksSchema($schema)
                 ->description('The blocks below the content of every page. An empty list removes the footer.'),
             'languages' => $schema->object()
-                ->description('The other languages that pages can have, besides "language", by tag. Only those you send change: {"en": {}} adds English, {"en": {"header": [...], "footer": [...]}} gives its pages a header and a footer of their own, null in place of one goes back to that of the site, and {"en": null} removes the language, which is refused while a page is in it.'),
+                ->description('The other languages that pages can have, besides "language", by a tag of the same list. Only those you send change: {"en": {}} adds English, {"en": {"header": [...], "footer": [...]}} gives its pages a header and a footer of their own, null in place of one goes back to that of the site, and {"en": null} removes the language, which is refused while a page is in it.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
     }

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Listing;
+use DateTimeZone;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -31,6 +34,12 @@ use stdClass;
 class Revision extends Model
 {
     public const int KEPT = 50;
+
+    /** How many the panel shows at once: with those of the other lists the last KEPT would be one long page. */
+    private const int PER_PAGE = 20;
+
+    /** Who made a change, as one text for the filter of the panel: "local", or the id of the person and the name of the token. */
+    private const string AUTHOR = "case when user_id is null and token_name is null and is_local is distinct from false then 'local' else concat(user_id, ':', token_name) end";
 
     public const UPDATED_AT = null;
 
@@ -120,13 +129,40 @@ class Revision extends Model
     }
 
     /**
-     * The history of a page, or of the site, newest first: never more than the last KEPT changes.
+     * A page of the history as resources/js/components/history.tsx shows it, with the filters of the address: "history_from" and
+     * "history_to" are days in the time zone "history_zone", and "history_by" is one of "authors". One that makes no sense is left out.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    public static function history(?int $pageId): array
+    public static function listing(Request $request, ?int $pageId): array
     {
-        return self::entries($pageId)->get()->map(self::row(...))->all();
+        $asked = fn (string $name): string => is_string($value = $request->query("history_$name")) ? $value : '';
+        $zone = rescue(fn (): DateTimeZone => new DateTimeZone($asked('zone')), new DateTimeZone('UTC'), report: false);
+        // PostgreSQL has no year 0.
+        $day = fn (string $name): ?Carbon => str_starts_with($asked($name), '20') ? rescue(fn (): ?Carbon => Carbon::createFromFormat('!Y-m-d', $asked($name), $zone), null, report: false) : null;
+        [$from, $to] = [$day('from'), $day('to')];
+
+        $authors = self::query()->where('page_id', $pageId)->with('user:id,name')
+            ->select(['user_id', 'token_name'])->selectRaw(self::AUTHOR.' as author')->distinct()->get()
+            ->sort(fn (self $one, self $other): int => [$one->user?->name, $one->token_name] <=> [$other->user?->name, $other->token_name])
+            ->map(fn (self $revision): array => [
+                'value' => $revision->getAttribute('author'),
+                'user' => $revision->user?->only(['id', 'name']),
+                'token' => $revision->token_name,
+                'local' => $revision->getAttribute('author') === 'local',
+            ])->values()->all();
+        $by = in_array($asked('by'), array_column($authors, 'value'), true) ? $asked('by') : '';
+
+        $entries = self::entries($pageId)
+            ->when($from, fn (Builder $entries, Carbon $from) => $entries->where('created_at', '>=', $from->copy()->utc()))
+            ->when($to, fn (Builder $entries, Carbon $to) => $entries->where('created_at', '<', $to->copy()->addDay()->utc()))
+            ->when($by !== '', fn (Builder $entries) => $entries->whereRaw(self::AUTHOR.' = ?', [$by]));
+
+        return [
+            ...Listing::page($request, $entries, [], self::row(...), 'history_', self::PER_PAGE),
+            'authors' => $authors,
+            'filters' => ['from' => $from?->format('Y-m-d') ?? '', 'to' => $to?->format('Y-m-d') ?? '', 'by' => $by],
+        ];
     }
 
     /**
@@ -143,6 +179,8 @@ class Revision extends Model
     }
 
     /**
+     * The history of a page, or of the site, newest first: never more than the last KEPT changes.
+     *
      * @return Builder<self>
      */
     public static function entries(?int $pageId): Builder
@@ -155,7 +193,7 @@ class Revision extends Model
     }
 
     /**
-     * An entry of the history as the panel and the MCP server show it.
+     * An entry of the history as the panel shows it. The MCP server adds "replaced_by", see NarviTool::revisionEntry().
      *
      * @return array<string, mixed>
      */

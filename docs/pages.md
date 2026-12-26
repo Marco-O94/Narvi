@@ -127,7 +127,7 @@ into the list of blocks:
     "file": "page",
     "path": "/0/children/0/props/level",
     "rule": "enum",
-    "message": "The data should match one item from enum",
+    "message": "The value must be one of 1, 2, 3, 4, 5, 6.",
     "found": 9
 }
 ```
@@ -307,7 +307,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Page** in the panel holds the title, the path, the layout, the share image and what search engines get, in groups: the first, **General**, is open. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake, such as a section or a column with nothing in it. It follows what is on screen, saved or not. A click goes to the field.
   It says what to do, such as "Write the text of the button", where the tools of the MCP server name the rule. The error of a field that changes goes away at once, and comes back if the new value is wrong too.
-- **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
+- **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, 20 at a time, each with who made it and a button that restores the state before it. It can show only those of some days, in the time zone of the browser, or of one person, one token or the local agent.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
 - **Preview** shows the page without the builder. Its links and forms do nothing.
 - **Reduce motion**, in the menu of the zoom, stops the movements of the panel in this browser tab. The setting of the system does the same.

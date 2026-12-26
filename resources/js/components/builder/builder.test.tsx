@@ -285,7 +285,7 @@ const openPart = (name: 'header' | 'footer', blocks: BlockInstance[]) =>
                 <Builder
                     page={null}
                     part={{ name, blocks, revision: 7 }}
-                    history={[]}
+                    history={null}
                     catalogue={catalogue}
                     frame={frame}
                     canEditSite
@@ -321,7 +321,7 @@ const open = (
                         revision: 1,
                         blocks,
                     }}
-                    history={[]}
+                    history={null}
                     catalogue={catalogue}
                     frame={canEditSite ? frame : { header: [], footer: [] }}
                     canEditSite={canEditSite}

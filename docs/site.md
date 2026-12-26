@@ -7,7 +7,7 @@ through `App\Site`.
 | --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------- |
 | `name`                | `site.name`                | The name of the site, 255 characters at most                                                                            | `APP_NAME`      |
 | `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                           | null            |
-| `language`            | `site.language`            | The language of the content, as a BCP 47 tag: `en`, `it`, `pt-BR`                                                       | `APP_LOCALE`    |
+| `language`            | `site.language`            | The language of the content, by a tag of the [closed list](#languages): `en`, `it`, `pt-BR`                             | `APP_LOCALE`    |
 | `languages`           | `site.languages`           | The other [languages](#languages) that pages can have, by tag, each with its own `header` and `footer` when it has them | none            |
 | `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null    | null            |
 | `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                               | `false`         |
@@ -49,8 +49,9 @@ There is no draft: a change is public at once, on every page.
 }
 ```
 
+- **A closed list.** A language is one of `schemas/languages.json`: the tags of ISO 639-1, and the common ones with a region or a script, such as `pt-BR`, `en-GB` and `zh-Hant`, each with its name. The panel gives them to choose from, searched by name or by tag. `App\Rules\LanguageTag` refuses any other, in the panel and in `save_site`, and the message lists those that exist. A tag that a site has from before the list keeps working and is shown as it is, also when an old state brings it back.
 - **A header and a footer for each.** A page shows those of its language. A language without a `header` or a `footer` shows that of the site, and an empty list shows none.
-- **What Narvi says itself** follows the language of the page: `<html lang>`, the words of `lang/<language>/site.php`, `inLanguage` in the structured data, `Content-Language` of its Markdown, and the errors of the contact form. `/llms.txt` lists the pages of each language under a title of its own. `og:locale` is there on a site with more than one language, for a tag that names a country, such as `pt-BR`.
+- **What Narvi says itself** follows the language of the page: `<html lang>`, the words of `lang/<language>/site.php`, `inLanguage` in the structured data, `Content-Language` of its Markdown, and the errors of the contact form. `/llms.txt` lists the pages of each language under a title of its own, such as "Pages in English". `og:locale` is there on a site with more than one language, for a tag that names a country, such as `pt-BR`.
 - **The description of the site is in its language**, so a page in another one has a description only when it has its own.
 - **hreflang.** The published versions of a page that search engines may list name all of them, in the head and in `/sitemap.xml`. `x-default`, for a visitor of any other language, is the version in the language of the site, or the oldest one without it.
 - **An address without a page** answers in the language of the public pages that share the longest start of its path: `/en/nothing` in English when a page in English is at `/en` or under it. Otherwise in that of the site. The button of that page leads to the home page of the language, when it is tied to the one at `/` and public.
@@ -97,17 +98,17 @@ It is a request, not a lock: anyone with the address still sees the site.
 
 ### AI crawlers
 
-Some companies use one crawler for each purpose, so there is a choice for each. Both are on unless changed.
+Some companies use one crawler for each purpose, so there is a choice for each. Both are on unless changed. `Google-Extended` and `Applebot-Extended` are only names in this file: Googlebot and Applebot read the site as before, for their search engines.
 
-| Setting             | Crawlers                                             | When it is off                                  |
-| ------------------- | ---------------------------------------------------- | ----------------------------------------------- |
-| `allow_ai_search`   | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | The site is less visible, or absent, in answers |
-| `allow_ai_training` | `GPTBot`, `ClaudeBot`                                | The content is not used for future models       |
+| Setting             | Crawlers                                                                                                   | When it is off                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `allow_ai_search`   | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`                                                       | The site is less visible, or absent, in answers |
+| `allow_ai_training` | `GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot`, `Applebot-Extended`, `Bytespider`, `meta-externalagent` | The content is not used for future models       |
 
 With `allow_ai_search` off the site also has no [pages as Markdown](#pages-as-markdown).
 
 What is off becomes a group of `/robots.txt` that closes the whole site to those names. The others have no group of their own, so they follow the one for everybody, which
-keeps them out of the panel. What opens a page because a person asked for it, such as `ChatGPT-User`, is left alone. This too is a request: a crawler may ignore it. The names, with the page of each company, are in `SearchEngineController`.
+keeps them out of the panel. What opens a page because a person asked for it, such as `ChatGPT-User`, is left alone. This too is a request: a crawler may ignore it. The names, with the pages of the companies, are in `Site::AI_CRAWLERS`, and the panel shows them.
 
 ### Pages as Markdown
 
@@ -171,7 +172,7 @@ theme adds nothing to the page. The panel keeps its own look, but its previews o
 
 A theme is refused, with the rule `contrast`, when a text would have a contrast under 4.5:1 or the border of a field under 3:1, as
 [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) defines it. Any main colour passes, because what is derived from it adapts. A band of a middle tone does not: no text is
-readable enough on it. The message gives the nearest shade that passes:
+readable enough on it. The message gives the nearest shade that passes, and the panel has a button that takes it:
 
 ```json
 {
@@ -244,7 +245,7 @@ A header:
   `footer` are each replaced as a whole.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
-  History. The icon and **Only a person changes what visitors see** are under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
+  History. They stay in sight, in a column or on a small window in a row, and each has an address: `/admin/site#identity`, `#theme`, `#search`, `#redirects` and `#history`, while `#header` and `#footer` lead to their builder. The icon and **Only a person changes what visitors see** are under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
   the setting and the path, such as `theme/band/light`, and the screen opens the first section that has one.
 - **Header** and **Footer** open the [builder of a page](pages.md#editing-pages-in-the-admin-panel) on that list, at `/admin/site/header` and `/admin/site/footer`:
   see [In the builder](#in-the-builder).
@@ -267,8 +268,6 @@ The header and the footer are built like a page: the same library, drag, writing
 - **History** is that of the site. Restoring a state brings back all the settings, not only this list.
 - `POST /admin/pages/check` with `"part": "header"` or `"footer"` checks the blocks without the section that a page would add.
 
-`App\Rules\LanguageTag` checks that the tag is well formed, not that the language exists.
-
 ## Revisions and history
 
 They work as [those of a page](pages.md#revisions-and-history): each write carries the revision it is based on, is refused as a conflict when the
@@ -276,7 +275,8 @@ site has changed since, and stores the state before it. The last 50 are kept. Al
 of the footer conflicts with one of the name.
 
 An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together,
-and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A share image or an icon that was deleted since is left out of the pages.
+and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
+After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes` leaves nothing to bring back: the panel says so, and opens Identity.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.

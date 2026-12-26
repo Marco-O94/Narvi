@@ -85,7 +85,14 @@ test.each([
         'Write a number from 0 to 100.',
     ],
     ['Array should have at least 1 items, 0 found', 'Add at least 1.'],
-    ['The data should match one item from enum', 'Choose one from the list.'],
+    [
+        'The value must be one of "none", "sm", "md", "lg".',
+        'Choose one from the list.',
+    ],
+    [
+        'The language must be one of these language tags: en, it.',
+        'Choose one from the list.',
+    ],
     [
         'The taken on field must be a date before or equal to tomorrow.',
         'Choose tomorrow or an earlier day.',

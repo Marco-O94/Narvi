@@ -43,7 +43,8 @@ class SiteController extends Controller
                 'page' => $redirect->page?->only(['id', 'path', 'title']),
                 'published' => $redirect->page?->published_at !== null,
             ], 'redirects_'),
-            'history' => Revision::history(null),
+            'history' => Revision::listing($request, null),
+            'crawlers' => Site::AI_CRAWLERS,
             'rendering' => Checks::renderingProblem(),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
@@ -83,7 +84,7 @@ class SiteController extends Controller
 
         return Inertia::render('admin/site-part', [
             'part' => ['name' => $part, 'language' => $language, 'blocks' => $site->{$part}, 'revision' => $site->revision],
-            'history' => Revision::history(null),
+            'history' => Revision::listing($request, null),
             'catalogue' => $registry->catalogue(),
             'frame' => $frame->of($site),
         ]);
@@ -127,16 +128,25 @@ class SiteController extends Controller
 
         $values = Site::at($restore) ?? abort(404);
 
-        if (($violations = Site::violations($values, $validator)) !== []) {
+        if (($violations = Site::violations($values, $validator, restored: true)) !== []) {
             throw self::refusal($violations);
         }
 
-        $site->save($values, "restored revision $restore");
+        $changed = explode('/', Site::changedAfter($restore) ?? 'history');
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
+        Inertia::flash('toast', $site->save($values, "restored revision $restore") === $site->revision
+            ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and who may publish stay as they are.', ['revision' => $restore])]
+            : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
-        // The builder of the header or of the footer, or the settings.
-        return back(fallback: route('admin.site.edit'));
+        // Where the change was made that is undone now: the builder of a header or of a footer, or a section of the settings.
+        if (in_array(end($changed), Site::BLOCKS, true)) {
+            return redirect()->route('admin.site.part.edit', ['part' => end($changed), ...isset($changed[1]) ? ['language' => $changed[1]] : []]);
+        }
+
+        // Not in the address: the visit that follows an address with a "#" would ask again about what is not saved.
+        Inertia::flash('section', $changed[0]);
+
+        return redirect()->route('admin.site.edit');
     }
 
     /**
