@@ -404,6 +404,18 @@ class NarviServerTest extends TestCase
         NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1, 'layout' => 'wide'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/layout');
     }
 
+    public function test_the_appearance_is_kept_when_it_is_left_out(): void
+    {
+        $arguments = ['path' => '/offer', 'title' => 'Offer', 'blocks' => []];
+
+        NarviServer::tool(SavePage::class, $arguments)->assertOk()->assertStructuredContentPath('page.appearance', 'auto');
+        $change = [...$arguments, 'id' => Page::sole()->id];
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 1, 'appearance' => 'dark'])->assertOk()->assertStructuredContentPath('page.appearance', 'dark');
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 2])->assertOk()->assertStructuredContentPath('page.appearance', 'dark');
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 2, 'appearance' => 'sepia'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/appearance');
+        NarviServer::tool(ListPages::class)->assertOk()->assertStructuredContentPath('pages.0.appearance', 'dark');
+    }
+
     public function test_save_page_updates_a_published_page_and_keeps_it_published(): void
     {
         $page = Page::factory()->published()->create(['path' => '/about', 'description' => 'Old.']);

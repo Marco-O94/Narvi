@@ -481,6 +481,10 @@ final readonly class Site
             );
         }
 
+        if (isset($values['theme'])) {
+            $values['theme'] = Theme::completed($values['theme']);
+        }
+
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
         return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
             'theme' => Theme::defaults(),

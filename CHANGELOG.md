@@ -7,6 +7,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A page can always be light or always dark, whatever the visitor prefers, for a landing page with a design of its own. The choice is Colours, in the Page tab under Layout.
+- The theme has a texture: Paper puts a fine grain behind the pages, in light and in dark colours, and the texts stay as easy to read.
+- The theme has nine more fonts: Newsreader, Lora, Cormorant Garamond, DM Serif Display, DM Sans, Plus Jakarta Sans, Outfit, IBM Plex Sans and JetBrains Mono. The site serves them itself, and a page loads only the two of its theme.
 - A section and a box can have a photo behind their content, with a dark, a light or a brand veil that keeps the text readable, a minimum height, and a choice of where the content stands in it.
 - The new block Dialog is a button that opens a window with other blocks, for details that only some visitors want. In the builder it is open, so that you write in it like in the rest of the page.
 - The block Styled text has a size that grows with the width of the page, for a large opening title, and can write a few characters from top to bottom.

@@ -117,6 +117,7 @@ export type BuilderProps = {
               share_image: string | null;
               noindex: boolean;
               layout: PageDocument['layout'];
+              appearance: PageDocument['appearance'];
               blocks: BlockInstance[];
           })
         | null;
@@ -185,6 +186,7 @@ export function Builder({
         share_image: page?.share_image ?? '',
         noindex: page?.noindex ?? false,
         layout: page?.layout ?? 'template',
+        appearance: page?.appearance ?? 'auto',
         ...((site?.languages?.length ?? 0) > 1 && {
             language: page?.language ?? site!.languages![0],
             translation_of: page?.versions?.[0]?.path ?? '',
@@ -214,7 +216,8 @@ export function Builder({
     const [width, setWidth] = usePreviewWidth();
     const [zoom, setZoom] = useState<Zoom>('fit');
     const { resolvedAppearance } = useAppearance();
-    const [look, setLook] = useState(resolvedAppearance);
+    const [chosenLook, setLook] = useState(resolvedAppearance);
+    const look = doc.appearance === 'auto' ? chosenLook : doc.appearance;
     const { siteTheme } = usePage().props;
     const [isPreview, setPreview] = useState(false);
     // What was dragged last, and whether it still is.
@@ -1078,6 +1081,7 @@ export function Builder({
                                     revision={saving.revision}
                                     isNavigatorOpen={isNavigatorOpen}
                                     look={look}
+                                    isLookFixed={doc.appearance !== 'auto'}
                                     past={builder.past}
                                     future={builder.future}
                                     onStep={step}

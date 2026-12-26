@@ -61,15 +61,19 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 
 ## Set the look
 
-Colours, fonts, corners and spacing belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
+Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
 site, or when the user asks for another look, set the theme **before** you design the pages.
 
 1. Call `get_theme`. `theme` is the current one, and `options` lists the values of each choice with what each one means.
-2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius` and `density`.
+2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius`, `density` and `texture`.
    A colour is an object with both `light` and `dark`, six digits each. For the dark theme choose a lighter shade of the main colour. If the user has a brand colour, ask for its code: do not guess it.
+   `texture: "paper"` puts a fine grain behind every page: for a brand that is made by hand, printed or natural, and not for a technical one. A section with a background of its own covers it.
 3. Call `save_theme` with only what changes, the `revision` from `get_theme` and `dry_run: true`. For the rule `contrast`, use the shade that the message gives, or a
    darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user.
 4. Call it again without `dry_run`. There is no draft: visitors see the change at once, on every page. When the site is already public, ask first.
+
+A page follows the visitor, light or dark. Save it with `appearance: "light"` or `"dark"` only when it has `layout: "blank"` and a design of its own that works in one of the two, such as a landing page around night photos.
+Leave every other page on `auto`: one that differs from the rest of the site confuses.
 
 Do not promise a font or a colour that the theme cannot hold: say what is closest. What each field does is in [docs/site.md](../../../docs/site.md#theme).
 

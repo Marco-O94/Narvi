@@ -41,6 +41,7 @@ use stdClass;
  * @property string|null $share_image the address of an image of the media library, for links to the page on social networks
  * @property bool $noindex asks search engines to leave the page out
  * @property string $layout one of LAYOUTS
+ * @property string $appearance one of APPEARANCES
  * @property list<stdClass> $blocks
  * @property string|null $language one of the other languages of the site, null for that of the site
  * @property string|null $translation_group ties the versions of a page in different languages. Read it with group(), and change it with tie()
@@ -51,7 +52,7 @@ use stdClass;
  * @property Carbon|null $updated_at
  * @property-read Proposal|null $proposal the version that waits for a person
  */
-#[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks', 'published_at', 'language', 'translation_group'])]
+#[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'blocks', 'published_at', 'language', 'translation_group'])]
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
@@ -63,11 +64,14 @@ class Page extends Model
     /** What is around the blocks: the header and the footer of the site, or nothing. */
     public const array LAYOUTS = ['template', 'blank'];
 
+    /** Its colours: those that the device of the visitor asks for, or always the same. */
+    public const array APPEARANCES = ['auto', 'light', 'dark'];
+
     /** What names the group of a page: its own id until it is tied to another one, so that a translation does not change the first page. */
     private const string GROUP = 'coalesce(translation_group, id::text)';
 
     /** @var array<string, mixed> */
-    protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template', 'blocks' => '[]'];
+    protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template', 'appearance' => 'auto', 'blocks' => '[]'];
 
     /**
      * @return array<string, string>
@@ -281,7 +285,7 @@ class Page extends Model
      */
     public function translation(string $language): self
     {
-        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
+        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'blocks'])]);
         $copy->tie($this);
         $copy->path = $copy->usualPath();
 
@@ -408,7 +412,7 @@ class Page extends Model
 
     private function summary(): string
     {
-        $changed = array_intersect(['blocks', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'path', 'language', 'translation_group'], array_keys($this->getDirty()));
+        $changed = array_intersect(['blocks', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'path', 'language', 'translation_group'], array_keys($this->getDirty()));
 
         return implode(', ', array_filter([
             $changed === [] ? null : str_replace('_', ' ', implode(', ', $changed)).' changed',
@@ -486,7 +490,7 @@ class Page extends Model
 
         // What a state from before these fields had: without it, restoring that state would keep the values of today. It says nothing of the
         // language, and the page may have been tied to others since: there the values of today are right.
-        return $values === null ? null : $values + ['layout' => 'template', 'seo_title' => null, 'language' => $this->language, 'translation_group' => $this->translation_group];
+        return $values === null ? null : $values + ['layout' => 'template', 'appearance' => 'auto', 'seo_title' => null, 'language' => $this->language, 'translation_group' => $this->translation_group];
     }
 
     /**

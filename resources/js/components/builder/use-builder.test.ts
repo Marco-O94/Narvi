@@ -55,6 +55,7 @@ const page = (blocks: BlockInstance[]): PageDocument => ({
     share_image: '',
     noindex: false,
     layout: 'template',
+    appearance: 'auto',
     blocks,
 });
 

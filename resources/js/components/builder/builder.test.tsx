@@ -317,6 +317,7 @@ const open = (
                         share_image: null,
                         noindex: false,
                         layout: 'template',
+                        appearance: 'auto',
                         published: false,
                         revision: 1,
                         blocks,
@@ -1648,4 +1649,33 @@ test('the keys that save the page save what is open over it instead, and never p
     dialog.remove();
     key('s', mod);
     expect(drawn.sent).toHaveLength(1);
+});
+
+test('a page that is always light or dark is shown so, and the button of the bar cannot change it', () => {
+    const page = {
+        id: 1,
+        title: 'A page',
+        path: '/a',
+        description: null,
+        seo_title: null,
+        share_image: null,
+        noindex: false,
+        layout: 'blank' as const,
+        published: false,
+        revision: 1,
+        blocks: [],
+    };
+    const dark = 'Show the site in its dark colours';
+    const light = 'Show the site in its light colours';
+
+    open([], false, { page: { ...page, appearance: 'dark' } });
+    expect(button(light).ariaDisabled).toBe('true');
+    click(button(light));
+    expect(button(light)).toBeDefined();
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    open([], false, { page: { ...page, appearance: 'auto' } });
+    click(button(dark));
+    expect(button(light).ariaDisabled).toBeNull();
 });

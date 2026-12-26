@@ -12,7 +12,8 @@
         "font_heading",
         "font_body",
         "radius",
-        "density"
+        "density",
+        "texture"
     ],
     "properties": {
         "primary": {
@@ -36,6 +37,10 @@
         "density": {
             "enum": ["compact", "comfortable", "spacious"],
             "description": "How much space there is around and between the blocks."
+        },
+        "texture": {
+            "enum": ["none", "paper"],
+            "description": "What is drawn over the background of the pages."
         }
     },
     "$defs": {
@@ -65,7 +70,16 @@
                 "space-grotesk",
                 "fraunces",
                 "source-serif-4",
-                "playfair-display"
+                "playfair-display",
+                "dm-sans",
+                "plus-jakarta-sans",
+                "outfit",
+                "ibm-plex-sans",
+                "newsreader",
+                "lora",
+                "cormorant-garamond",
+                "dm-serif-display",
+                "jetbrains-mono"
             ]
         }
     }

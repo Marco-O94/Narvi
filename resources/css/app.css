@@ -80,6 +80,8 @@
     --corner-lg: 0.75rem;
     /* Multiplies the vertical padding of sections, the padding of cards and the gaps. */
     --density: 1;
+    /* Drawn over --background, behind the pages of the site. */
+    --texture: none;
     --heading-font: var(--font-sans);
     --background: #faf8f5;
     --foreground: #1a1c22;
@@ -393,6 +395,7 @@
 
     body {
         @apply bg-background text-foreground;
+        background-image: var(--texture);
         /* Playfair Display has figures that go up and down, which prices and times do not want. */
         font-variant-numeric: lining-nums;
     }
@@ -408,6 +411,11 @@
     h5,
     h6 {
         font-family: var(--heading-font);
+    }
+
+    /* DM Serif Display has one weight, and the browser would thicken it into a poor copy of another. */
+    :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+        font-synthesis-weight: none;
     }
 
     /* What takes the focus must not end under the bars that stay at the top of the panel. */

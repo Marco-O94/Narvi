@@ -313,6 +313,7 @@ class PageController extends Controller
                 'share_image' => $page->share_image,
                 'noindex' => $page->noindex,
                 'layout' => $page->layout,
+                'appearance' => $page->appearance,
                 'language' => $site->language,
                 'versions' => $page->versions($main),
                 'blocks' => $page->blocks,

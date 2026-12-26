@@ -61,6 +61,7 @@ export function TopBar({
     isNavigatorOpen,
     width,
     look,
+    isLookFixed,
     history,
     revision,
     past,
@@ -93,6 +94,8 @@ export function TopBar({
     width: number;
     /** The colours in which the site is shown. */
     look: ResolvedAppearance;
+    /** The page has the same for every visitor. */
+    isLookFixed: boolean;
     history: HistoryList | null;
     revision: number | undefined;
     past: StepType[];
@@ -236,7 +239,13 @@ export function TopBar({
                             ? 'Show the site in its dark colours'
                             : 'Show the site in its light colours',
                     )}
-                    onClick={onLook}
+                    tip={
+                        isLookFixed
+                            ? t('The page always has these colours.')
+                            : undefined
+                    }
+                    aria-disabled={isLookFixed || undefined}
+                    onClick={() => !isLookFixed && onLook()}
                 >
                     {look === 'light' ? (
                         <Sun aria-hidden="true" />

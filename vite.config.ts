@@ -103,9 +103,21 @@ export default defineConfig({
                     'Fraunces',
                     'Source Serif 4',
                     'Playfair Display',
+                    'DM Sans',
+                    'Plus Jakarta Sans',
+                    'Outfit',
+                    'IBM Plex Sans',
+                    'Newsreader',
+                    'Lora',
+                    'Cormorant Garamond',
+                    'DM Serif Display',
+                    'JetBrains Mono',
                 ].map((family) =>
                     fontsource(family, {
-                        weights: [400, 500, 600],
+                        weights:
+                            family === 'DM Serif Display'
+                                ? [400]
+                                : [400, 500, 600],
                         subsets: ['latin', 'latin-ext'],
                         // Only the pages that use one download it.
                         preload: false,

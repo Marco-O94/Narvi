@@ -315,7 +315,7 @@ abstract class NarviTool extends Tool
 
     /**
      * @param  Site|null  $site  for a list, so that the settings are read once
-     * @return array{id: int|null, path: string, title: string, language: string, layout: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
+     * @return array{id: int|null, path: string, title: string, language: string, layout: string, appearance: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
      */
     protected function summary(Page $page, ?Site $site = null): array
     {
@@ -326,6 +326,7 @@ abstract class NarviTool extends Tool
             'title' => $page->title,
             'language' => $page->language ?? ($site ?? Site::current())->language,
             'layout' => $page->layout,
+            'appearance' => $page->appearance,
             'status' => $page->published_at === null ? 'draft' : 'published',
             'revision' => $page->getKey() === null ? null : $page->revision,
             'updated_at' => $page->updated_at?->toIso8601String(),

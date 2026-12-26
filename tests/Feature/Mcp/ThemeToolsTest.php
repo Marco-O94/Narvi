@@ -126,6 +126,20 @@ class ThemeToolsTest extends TestCase
         $this->assertEquals(Theme::defaults(), Site::current()->theme);
     }
 
+    public function test_a_theme_from_before_the_textures_stays_as_it_was(): void
+    {
+        Setting::write('site.theme', (object) array_diff_key(self::theme(['radius' => 'lg']), ['texture' => null]));
+        $theme = Site::current()->theme;
+        $this->assertSame(['lg', 'none'], [$theme->radius, $theme->texture]);
+
+        NarviServer::tool(SaveTheme::class, ['revision' => 0, 'texture' => 'paper'])->assertOk();
+        $state = Revision::query()->sole();
+        $state->update(['content' => [...(array) $state->content, 'theme' => array_diff_key((array) $state->content->theme, ['texture' => null])]]);
+
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 0, 'revision' => 1])->assertOk();
+        $this->assertEquals($theme, Site::current()->theme);
+    }
+
     public function test_a_stored_theme_that_is_no_longer_valid_is_logged_and_the_default_takes_its_place(): void
     {
         $log = Log::spy();

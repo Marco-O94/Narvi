@@ -20,7 +20,7 @@ through `App\Site`.
 | `person_publishes`    | `site.person_publishes`    | Refuses every call of the MCP server that would change what visitors see: see [mcp.md](mcp.md#a-person-publishes)       | `false`         |
 | `header`              | `site.header`              | A list of blocks, shown above the content of every page, unless its language has its own                                | an empty list   |
 | `footer`              | `site.footer`              | A list of blocks, shown below the content of every page, unless its language has its own                                | an empty list   |
-| `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners and spacing                                            | [below](#theme) |
+| `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners, spacing and texture                                   | [below](#theme) |
 
 `site.revision` in the same table counts the changes, from 0: see [Revisions and history](#revisions-and-history).
 
@@ -184,8 +184,9 @@ another look needs another theme. It is data, never CSS: each choice is one of a
 | `font_body`    | The font of the rest, from the same list                                                                                           | `instrument-sans`    |
 | `radius`       | `none`, `sm`, `md` or `lg`: the corners                                                                                            | `md`                 |
 | `density`      | `compact`, `comfortable` or `spacious`: the space above and below in a section, in a card, and between blocks. Text keeps its size | `comfortable`        |
+| `texture`      | `none`, or `paper`: a fine grain behind the pages. A section with a background covers it                                           | `none`               |
 
-`schemas/theme.json` describes it. All seven fields are always stored. A theme that this version cannot show is logged, at most once an hour, and the default takes its place.
+`schemas/theme.json` describes it. All eight fields are always stored, and one from before `texture` existed has `none`. A theme that this version cannot show is logged, at most once an hour, and the default takes its place.
 
 `App\Theme` derives everything else: the text on a button, the button under the pointer, a shade of the main colour that can be read as text, and all
 that is inside a band. A band of about the colour of the button inverts the button. The result is a set of custom properties, which each public page holds in a `<style>` and which replace the defaults of `resources/css/app.css`. The default
@@ -210,14 +211,18 @@ readable enough on it. The message gives the nearest shade that passes, and the 
 Two things are allowed, and `save_theme` names them in `warnings` with the rule `visibility`: a main colour so close to the background that a button hardly shows, although its text can be read, and one so close to
 the band that buttons are inverted there. The panel does not say so: look at its preview, in light and in dark.
 
+The grain of `paper` is darker than the background in the light theme and lighter in the dark one. On average it stays between the background and the colour of `muted`, on which every text is checked, so it lowers no contrast below the limit.
+
 ### Fonts
 
 The site serves them itself, so a visitor asks nobody else for them, and a page declares only those of its theme. All are under the
 [SIL Open Font License 1.1](https://openfontlicense.org).
 
-| Sans serif                                                        | Serif                                            |
-| ----------------------------------------------------------------- | ------------------------------------------------ |
-| `instrument-sans`, `inter`, `figtree`, `manrope`, `space-grotesk` | `fraunces`, `source-serif-4`, `playfair-display` |
+| Sans serif                                                                                                                   | Serif                                                                                                            | Monospace        |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `instrument-sans`, `inter`, `figtree`, `manrope`, `space-grotesk`, `dm-sans`, `plus-jakarta-sans`, `outfit`, `ibm-plex-sans` | `fraunces`, `source-serif-4`, `playfair-display`, `newsreader`, `lora`, `cormorant-garamond`, `dm-serif-display` | `jetbrains-mono` |
+
+Each has the weights 400, 500 and 600, but `dm-serif-display`, which has only 400: titles in it are not bold. `App\Theme` says when each fits, and `get_theme` gives it in `options`.
 
 `npm run build` puts them in `public/build`. With a build older than the code, a page shows a font of the system in place of the missing one, and
 the log says so, at most once an hour. Only `.woff2` files are built. Figures are all of the height of a capital letter, also in a font whose own go up and down. To add a font, add it to `vite.config.ts`, `schemas/theme.json` and `App\Theme`.
@@ -330,7 +335,7 @@ What `/admin` shows, and where, is a setting too, `site.dashboard`: **one layout
 ## Not built
 
 - A dashboard for each person, settings of its components, and a component written by a module: a module gives the rows of a list.
-- More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
+- More than one theme, a theme for one page beyond its [appearance](pages.md#appearance), or fonts and neutral colours that are not in the lists.
 - A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
 - `hreflang` towards another site, for the second and later parts of a list, and in `/sitemap.xml` for the pages of a module: their head has it.
 - Sending visitors to a language by that of their browser: they get the page at the address they open, and at most [a hint](#languages).

@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_theme')]
-#[Description('Read the theme of the site: the colours, the fonts, the corners and the spacing that every block follows. "options" lists the values that each choice other than a colour accepts, with what each one means; "font" is for both font_heading and font_body. save_theme needs the revision given here, which is that of the site.')]
+#[Description('Read the theme of the site: the colours, the fonts, the corners, the spacing and the texture that every block follows. "options" lists the values that each choice other than a colour accepts, with what each one means; "font" is for both font_heading and font_body. save_theme needs the revision given here, which is that of the site.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

@@ -75,6 +75,9 @@ final readonly class PublicPage
         // What is under /admin is a preview, and nobody visits it.
         $measurement = $request->is('admin/*') || ! $measured ? null : $this->measurement->forPage();
 
+        // In place of the choice of the visitor: the server draws the page in it, and the browser keeps it.
+        $appearance = $page->appearance === 'auto' ? [] : ['appearance' => $page->appearance];
+
         $own = [
             'title' => $title,
             'description' => $description,
@@ -84,14 +87,16 @@ final readonly class PublicPage
             'skip' => $this->words('skip', $site),
             'alsoIn' => $page->layout === 'blank' || $request->is('admin/*') ? null : $this->alsoIn($page, $site, $main),
             ...$measurement === null ? [] : ['measurement' => $measurement],
+            ...$appearance,
         ];
 
-        if (($taken = array_intersect_key($props, $own + ['measurement' => []])) !== []) {
+        if (($taken = array_intersect_key($props, $own + ['measurement' => [], 'appearance' => ''])) !== []) {
             throw new InvalidArgumentException('Every public page has these props, so a module cannot send its own: '.implode(', ', array_keys($taken)).'.');
         }
 
         $response = Inertia::render($component ?? 'site/page', [...$props, ...$own])->withViewData([
             ...$this->look($site),
+            ...$appearance,
             // The same candidates as BlockImage writes, or the browser may download two files.
             'lead' => $lead === null ? null : [
                 'src' => $lead,

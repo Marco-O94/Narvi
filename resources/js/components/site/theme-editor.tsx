@@ -39,11 +39,12 @@ export type Theme = {
     font_body: string;
     radius: string;
     density: string;
+    texture: string;
 };
 
 /** The values of each choice, with what each one means. */
 export type ThemeOptions = Record<
-    'neutral' | 'font' | 'radius' | 'density',
+    'neutral' | 'font' | 'radius' | 'density' | 'texture',
     Record<string, string>
 >;
 
@@ -89,6 +90,7 @@ const choices = [
     { name: 'font_body', options: 'font', label: msg('Font of texts') },
     { name: 'radius', options: 'radius', label: msg('Corners') },
     { name: 'density', options: 'density', label: msg('Space') },
+    { name: 'texture', options: 'texture', label: msg('Texture') },
 ] as const;
 
 /** Have the server check the theme and derive its colours shortly after each change. */

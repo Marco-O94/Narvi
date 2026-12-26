@@ -29,6 +29,7 @@ class PageRequest extends PageBlocksRequest
             ...self::written($page instanceof Page ? $page : null),
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
+            'appearance' => ['sometimes', 'required', Rule::in(Page::APPEARANCES)],
             'keep_redirect' => ['boolean:strict'],
             'language' => ['nullable', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
@@ -94,6 +95,6 @@ class PageRequest extends PageBlocksRequest
      */
     public function page(): array
     {
-        return [...$this->safe()->only(['title', 'seo_title', 'path', 'description', 'share_image', 'noindex', 'layout']), 'blocks' => $this->stored, ...$this->target()->only(['language', 'translation_group'])];
+        return [...$this->safe()->only(['title', 'seo_title', 'path', 'description', 'share_image', 'noindex', 'layout', 'appearance']), 'blocks' => $this->stored, ...$this->target()->only(['language', 'translation_group'])];
     }
 }

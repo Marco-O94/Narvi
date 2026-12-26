@@ -838,7 +838,7 @@ export function Canvas({
                     >
                         <div
                             className={cn(
-                                'bg-background text-foreground',
+                                'bg-background [background-image:var(--texture)] text-foreground',
                                 !isPreview &&
                                     // A dialog of the page is drawn open, or nobody could write in it.
                                     "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-type='core/spacer']]:bg-current/5",

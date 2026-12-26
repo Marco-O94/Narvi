@@ -100,7 +100,8 @@ export function BlockStage({
                     className={cn(
                         '@container text-foreground',
                         // Cropped, it is on a canvas, as the panel shows what is not a whole page.
-                        !crop && 'bg-background',
+                        !crop &&
+                            'bg-background [background-image:var(--texture)]',
                         padded && 'p-10',
                     )}
                 >

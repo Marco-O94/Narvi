@@ -174,6 +174,21 @@ class PublicPageTest extends TestCase
         $this->get('/nope')->assertNotFound()->assertInertia(fn (Assert $page) => $page->has('header', 1)->has('footer', 1));
     }
 
+    public function test_a_page_with_its_own_appearance_has_it_whatever_the_visitor_chose(): void
+    {
+        foreach (['auto', 'light', 'dark'] as $appearance) {
+            Page::factory()->create(['path' => "/$appearance", 'appearance' => $appearance]);
+        }
+
+        $this->withUnencryptedCookie('appearance', 'dark');
+        $this->get('/auto')->assertSee('class="dark"', false)->assertInertia(fn (Assert $page) => $page->missing('appearance'));
+        $this->get('/light')->assertSee('style="color-scheme: light"', false)->assertDontSee('class="dark"', false)
+            ->assertSee("const appearance = 'light';", false)->assertInertia(fn (Assert $page) => $page->where('appearance', 'light'));
+
+        $this->withUnencryptedCookie('appearance', 'light');
+        $this->get('/dark')->assertSee('class="dark"', false)->assertInertia(fn (Assert $page) => $page->where('appearance', 'dark'));
+    }
+
     public function test_the_html_head_uses_the_settings_of_the_site(): void
     {
         Site::current()->save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);

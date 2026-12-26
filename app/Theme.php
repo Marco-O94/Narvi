@@ -25,7 +25,14 @@ final class Theme
 
     private const string SANS = "ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'";
 
+    private const string MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
     private const string SERIF = "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif";
+
+    /** An image of noise drawn by the browser, whose edges fit each other. Between the two goes how a point of it becomes a colour. */
+    private const string GRAIN_START = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\'%3E%3Cfilter id=\'g\' x=\'0\' y=\'0\' width=\'1\' height=\'1\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'.8\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3CfeColorMatrix values=\'';
+
+    private const string GRAIN_END = '\'/%3E%3C/filter%3E%3Crect width=\'240\' height=\'240\' filter=\'url(%23g)\'/%3E%3C/svg%3E")';
 
     /** What each choice means, for a person and for an agent. */
     private const array NEUTRALS = [
@@ -43,6 +50,15 @@ final class Theme
         'fraunces' => ["'Fraunces', ".self::SERIF, 'Fraunces: a soft serif, for titles'],
         'source-serif-4' => ["'Source Serif 4', ".self::SERIF, 'Source Serif 4: a serif for long texts'],
         'playfair-display' => ["'Playfair Display', ".self::SERIF, 'Playfair Display: elegant, for titles'],
+        'dm-sans' => ["'DM Sans', ".self::SANS, 'DM Sans: a plain geometric sans serif, for modern services'],
+        'plus-jakarta-sans' => ["'Plus Jakarta Sans', ".self::SANS, 'Plus Jakarta Sans: a wide, friendly sans serif, for young brands'],
+        'outfit' => ["'Outfit', ".self::SANS, 'Outfit: a round geometric sans serif, for titles and short texts'],
+        'ibm-plex-sans' => ["'IBM Plex Sans', ".self::SANS, 'IBM Plex Sans: a precise sans serif, for technical and institutional sites'],
+        'newsreader' => ["'Newsreader', ".self::SERIF, 'Newsreader: a serif of newspapers, for articles and their titles'],
+        'lora' => ["'Lora', ".self::SERIF, 'Lora: a warm serif, for stories and long texts'],
+        'cormorant-garamond' => ["'Cormorant Garamond', ".self::SERIF, 'Cormorant Garamond: a thin classic serif, for large titles only'],
+        'dm-serif-display' => ["'DM Serif Display', ".self::SERIF, 'DM Serif Display: a strong serif of one weight, for large titles only'],
+        'jetbrains-mono' => ["'JetBrains Mono', ".self::MONO, 'JetBrains Mono: every letter as wide as the others, for titles of technical sites'],
     ];
 
     private const array RADII = [
@@ -56,6 +72,12 @@ final class Theme
         'compact' => ['0.75', 'Compact: less space'],
         'comfortable' => ['1', 'Comfortable: the usual space'],
         'spacious' => ['1.3', 'Spacious: more space'],
+    ];
+
+    /** A grain that leaves the page, on average, between its background and the "muted" colour, on which every text is checked. */
+    private const array TEXTURES = [
+        'none' => [['light' => 'none', 'dark' => 'none'], 'None: an even background'],
+        'paper' => [['light' => self::GRAIN_START.'0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .3 0 0 0 -.12'.self::GRAIN_END, 'dark' => self::GRAIN_START.'0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .3 0 0 0 -.12'.self::GRAIN_END], 'Paper: a fine grain behind the pages'],
     ];
 
     /** Background, foreground, card, popover, muted, muted foreground, border, input, ring. */
@@ -140,6 +162,7 @@ final class Theme
             'font_body' => 'instrument-sans',
             'radius' => 'md',
             'density' => 'comfortable',
+            'texture' => 'none',
         ];
     }
 
@@ -152,6 +175,8 @@ final class Theme
             return self::defaults();
         }
 
+        $theme = self::completed($theme);
+
         if (($violations = self::shapeViolations($theme)) !== []) {
             self::hourly('theme', fn () => Log::error('The stored theme of the site is not valid, so the default one is shown.', ['violations' => $violations]));
 
@@ -159,6 +184,14 @@ final class Theme
         }
 
         return $theme;
+    }
+
+    /**
+     * A theme stored before a choice existed had its default.
+     */
+    public static function completed(mixed $theme): mixed
+    {
+        return $theme instanceof stdClass ? (object) ((array) $theme + ['texture' => self::defaults()->texture]) : $theme;
     }
 
     /**
@@ -177,7 +210,7 @@ final class Theme
     /**
      * The values of each choice that is not a colour, with what each one means.
      *
-     * @return array{neutral: array<string, string>, font: array<string, string>, radius: array<string, string>, density: array<string, string>}
+     * @return array{neutral: array<string, string>, font: array<string, string>, radius: array<string, string>, density: array<string, string>, texture: array<string, string>}
      */
     public static function options(): array
     {
@@ -186,6 +219,7 @@ final class Theme
             'font' => array_map(fn (array $font): string => $font[1], self::FONTS),
             'radius' => array_map(fn (array $radius): string => $radius[1], self::RADII),
             'density' => array_map(fn (array $density): string => $density[1], self::DENSITIES),
+            'texture' => array_map(fn (array $texture): string => $texture[1], self::TEXTURES),
         ];
     }
 
@@ -300,6 +334,7 @@ final class Theme
             '--corner-md' => $medium,
             '--corner-lg' => $large,
             '--density' => self::DENSITIES[$theme->density][0],
+            '--texture' => self::TEXTURES[$theme->texture][0][$mode],
             '--background' => $background,
             '--foreground' => $foreground,
             '--card' => $card,

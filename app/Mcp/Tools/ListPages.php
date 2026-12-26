@@ -34,7 +34,7 @@ class ListPages extends NarviTool
         }
 
         $site = Site::current();
-        $pages = Page::query()->select(['id', 'path', 'title', 'language', 'translation_group', 'layout', 'published_at', 'revision', 'updated_at'])->orderBy('path');
+        $pages = Page::query()->select(['id', 'path', 'title', 'language', 'translation_group', 'layout', 'appearance', 'published_at', 'revision', 'updated_at'])->orderBy('path');
 
         $list = $this->paginate(
             $request,

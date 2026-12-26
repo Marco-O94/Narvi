@@ -10,6 +10,7 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 | `description`       | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                        |
 | `blocks`            | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                         |
 | `layout`            | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                        |
+| `appearance`        | string              | Its colours: `auto` (the default), as the device of the visitor asks, or always `light` or `dark`. See [Appearance](#appearance)                                                                     |
 | `share_image`       | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. About 1200 × 630 pixels. Apps get a [JPEG copy](media.md#image-for-shared-links) |
 | `noindex`           | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                            |
 | `language`          | string or null      | One of the other [languages](#languages) of the site, or null for that of the site                                                                                                                   |
@@ -33,6 +34,15 @@ Search engines cut a title by its width, at about 60 characters, and may choose 
 The theme, the titles, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
 
 In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
+
+## Appearance
+
+- `auto`: the page is light or dark, as the device of the visitor asks. Every page has it unless you choose another one.
+- `light` and `dark`: the page always has those colours of the [theme](site.md#theme), for every visitor. The server already sends it so, and nothing flashes.
+
+Fix it only for a page with the layout `blank` and a design of its own, such as a landing page with photos chosen for one of the two. A page that differs from the rest of the site confuses.
+
+In the panel it is **Colours**, in the Page tab under Layout, and over MCP the argument `appearance` of `save_page`. The builder then shows the page in those colours.
 
 ## Languages
 

@@ -561,7 +561,7 @@ Route::middleware('web')->get('/shop/{slug}', function (Request $request, string
 });
 ```
 
-- The page is an `App\Models\Page` that is **not saved**. It takes `path`, `title`, `seo_title`, `description`, `share_image`, `noindex`, `layout`, `language` and `blocks`, a list of blocks as a page stores them.
+- The page is an `App\Models\Page` that is **not saved**. It takes `path`, `title`, `seo_title`, `description`, `share_image`, `noindex`, `layout`, `appearance`, `language` and `blocks`, a list of blocks as a page stores them.
 - Without a component the blocks are the content, and the module needs no build for it.
 - A component is an Inertia page in the directory `site/` of [`pages()`](#pagesmodule-directory): `resources/js/pages/site/product.tsx` is `modules/shop/site/product`. It returns only the content, without header and footer, and has one `<h1>`. It gets its props and also
   `blocks`, which `<Blocks blocks={blocks} />` of `@/blocks/frame` shows. Its own props cannot take the name of one that every public page has, such as `title`, `header` or `images`.

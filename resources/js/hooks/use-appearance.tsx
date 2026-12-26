@@ -11,6 +11,8 @@ export type UseAppearanceReturn = {
 
 const listeners = new Set<() => void>();
 let currentAppearance: Appearance = 'system';
+/** That of a public page which has the same for every visitor. */
+let fixedAppearance: ResolvedAppearance | undefined;
 
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
@@ -46,10 +48,18 @@ const applyTheme = (appearance: Appearance): void => {
         return;
     }
 
-    const isDark = isDarkMode(appearance);
+    const isDark = isDarkMode(fixedAppearance ?? appearance);
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+};
+
+/** Show a page in its own colours, whatever the visitor chose, until another page comes without them. */
+export const fixAppearance = (appearance?: ResolvedAppearance): void => {
+    if (appearance !== fixedAppearance) {
+        fixedAppearance = appearance;
+        applyTheme(currentAppearance);
+    }
 };
 
 const subscribe = (callback: () => void) => {

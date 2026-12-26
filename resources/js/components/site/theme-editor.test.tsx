@@ -62,6 +62,7 @@ const saved: Theme = {
     font_body: 'inter',
     radius: 'lg',
     density: 'compact',
+    texture: 'none',
 };
 const defaults: Theme = {
     ...saved,
@@ -75,6 +76,7 @@ const options = {
     font: { inter: 'Inter' },
     radius: { md: 'Rounded', lg: 'Very rounded' },
     density: { compact: 'Compact' },
+    texture: { none: 'None' },
 };
 const tokens = (primary: string) => ({
     tokens: {

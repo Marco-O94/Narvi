@@ -225,12 +225,15 @@ class LanguagesTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $page = $this->page('/chi-siamo');
+        Page::query()->update(['appearance' => 'dark']);
+        $page->refresh();
 
         $this->post(route('admin.pages.translate', $page), ['language' => 'en'])->assertSessionHasNoErrors();
         $copy = Page::query()->latest('id')->first();
         $this->assertInstanceOf(Page::class, $copy);
         $this->assertSame(['/en/chi-siamo', 'en', null, $page->group()], [$copy->path, $copy->language, $copy->published_at, $copy->group()]);
         $this->assertEquals($page->blocks, $copy->blocks);
+        $this->assertSame('dark', $copy->appearance);
         $this->assertSame(1, $page->refresh()->revision);
 
         // One for each language, and only those of the site.

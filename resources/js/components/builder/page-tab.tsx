@@ -277,7 +277,7 @@ export function PageTab({
                     icon={LayoutTemplate}
                     title={t('Layout')}
                     summary={doc.layout === 'blank' ? t('Blank page') : ''}
-                    problem={problem('layout')}
+                    problem={problem('layout', 'appearance')}
                 >
                     <FieldRow
                         id="layout"
@@ -312,6 +312,41 @@ export function PageTab({
                             {t('Change the header and the footer')}
                         </TextLink>
                     )}
+                    <FieldRow
+                        id="appearance"
+                        label={t('Colours')}
+                        hint={t(
+                            'Light and dark are for a page with a design of its own. Next to the other pages of the site it stands out.',
+                        )}
+                        error={errors.appearance}
+                    >
+                        {(control) => (
+                            <Select
+                                value={doc.appearance}
+                                onValueChange={(appearance) =>
+                                    onChange({
+                                        appearance:
+                                            appearance as PageDocument['appearance'],
+                                    })
+                                }
+                            >
+                                <SelectTrigger {...control} className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="auto">
+                                        {t('As the visitor prefers')}
+                                    </SelectItem>
+                                    <SelectItem value="light">
+                                        {t('Always light')}
+                                    </SelectItem>
+                                    <SelectItem value="dark">
+                                        {t('Always dark')}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    </FieldRow>
                 </Group>
             </form>
 
