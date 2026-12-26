@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Violations } from '@/components/violations';
+import { useLastResult } from '@/hooks/use-last-result';
 import { dateOf } from '@/pages/modules/shop/amounts';
 import { textLink } from '@/pages/modules/shop/product-parts';
 
@@ -299,10 +300,10 @@ export function AskedChoices({
 }) {
     const band = useRef<HTMLDivElement>(null);
     const [sending, setSending] = useState(false);
-    const [refused, setRefused] = useState<{
+    const [refused, setRefused] = useLastResult<{
         title: string;
         errors: Record<string, string>;
-    } | null>(null);
+    }>();
     const [first] = choices;
 
     const answer = (choice: AskedChoice, method: 'post' | 'delete') =>
@@ -313,7 +314,6 @@ export function AskedChoices({
             onStart: () => setSending(true),
             onFinish: () => setSending(false),
             onSuccess: () => {
-                setRefused(null);
                 keepFocus(band);
             },
             onError: (errors) =>

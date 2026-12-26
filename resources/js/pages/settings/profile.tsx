@@ -1,9 +1,10 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { MailWarning } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { MailWarning, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import PasswordInput from '@/components/password-input';
 import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -63,6 +64,7 @@ export default function Profile({
             >
                 {({ processing, errors }) => (
                     <SectionCard
+                        icon={UserRound}
                         title="Your details"
                         footer={
                             <Button

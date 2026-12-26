@@ -1,7 +1,9 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
+import { LockKeyhole } from 'lucide-react';
 import { useRef, useState } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
@@ -32,6 +34,7 @@ export default function Security(props: Props) {
             <Head title="Security" />
 
             <SectionCard
+                icon={LockKeyhole}
                 title="Password"
                 description="Use a long one that you use nowhere else."
                 action={<ChangePassword passwordRules={props.passwordRules} />}

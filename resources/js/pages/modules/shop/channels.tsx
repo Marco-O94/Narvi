@@ -1,5 +1,8 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    FileText,
+    Info,
+    ListChecks,
     OctagonAlert,
     PackageOpen,
     Plug,
@@ -19,6 +22,7 @@ import {
     NameCell,
 } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
+import { Form } from '@/components/form';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { RelativeTime } from '@/components/relative-time';
@@ -226,6 +230,7 @@ function Report({
 
     return (
         <SectionCard
+            icon={ListChecks}
             title={connected ? 'Products in the file' : 'Check of the products'}
             flush
         >
@@ -550,11 +555,17 @@ function File({
     );
 
     if (!channel.connected) {
-        return known && <SectionCard title="Good to know">{known}</SectionCard>;
+        return (
+            known && (
+                <SectionCard icon={Info} title="Good to know">
+                    {known}
+                </SectionCard>
+            )
+        );
     }
 
     return (
-        <SectionCard title="The file">
+        <SectionCard icon={FileText} title="The file">
             <div className="space-y-4 text-sm/5">
                 {channel.held_rows === null &&
                     (error !== null || channel.is_late) && (

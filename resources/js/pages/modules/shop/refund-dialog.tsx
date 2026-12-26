@@ -1,6 +1,6 @@
-import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {

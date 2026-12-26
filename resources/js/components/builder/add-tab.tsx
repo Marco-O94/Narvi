@@ -1,15 +1,15 @@
-import { Plus, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import {
     blockLook,
+    findBlocks,
     firstSentence,
-    groupBlocks,
 } from '@/components/blocks/block-groups';
 import type { BlockType } from '@/components/blocks/tree';
 import { useRoot } from '@/components/builder/root';
 import { hasThumb, Thumb } from '@/components/builder/thumb';
-import { Input } from '@/components/ui/input';
+import { SearchField } from '@/components/search-field';
 import { cn } from '@/lib/utils';
 
 const tile =
@@ -34,37 +34,26 @@ export function AddTab({
 }) {
     const root = useRoot();
     const [search, setSearch] = useState('');
-    const words = search.toLowerCase().trim();
-    const groups = groupBlocks(
-        catalogue.filter(({ type, title, description }) =>
-            `${title} ${type} ${description}`.toLowerCase().includes(words),
-        ),
-    );
+    const groups = findBlocks(catalogue, search);
 
     return (
         <div className="space-y-5 p-4">
             <div className="space-y-3">
-                <div className="relative">
-                    <Search
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        type="search"
-                        aria-label="Search blocks"
-                        placeholder="Search blocks"
-                        value={search}
-                        className="pl-9"
-                        onChange={(event) => setSearch(event.target.value)}
-                    />
-                </div>
+                <SearchField
+                    size="sm"
+                    label="Search blocks"
+                    value={search}
+                    shortcut
+                    results={groups.flatMap(({ blocks }) => blocks).length}
+                    onSearch={setSearch}
+                />
                 <p className="text-xs/4.5 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
                     Drag a block {root === 'page' ? 'onto' : 'into'} the {root},
                     or click it to add it {place}.
                 </p>
             </div>
             {groups.length === 0 && (
-                <p role="status" className="text-sm/6 text-muted-foreground">
+                <p className="text-sm/6 text-muted-foreground">
                     No block matches the search.
                 </p>
             )}

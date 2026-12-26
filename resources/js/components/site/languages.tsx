@@ -1,4 +1,4 @@
-import { Trash2, Undo2 } from 'lucide-react';
+import { Languages, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DataCell, DataTable, NameCell } from '@/components/data-table';
@@ -101,6 +101,7 @@ export function LanguagesCard({
 
     return (
         <SectionCard
+            icon={Languages}
             title="Other languages"
             description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site until the language has its own."
         >

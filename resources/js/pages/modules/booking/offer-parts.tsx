@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { CalendarSearch, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -94,6 +94,7 @@ export function TryCard({ offer }: { offer: TrialOffer }) {
 
     return (
         <SectionCard
+            icon={CalendarSearch}
             title="Try a date"
             description="What a visitor is offered with what is saved, and which row gives the price."
         >

@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { CircleArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SectionCard } from '@/components/section-card';
 import { Spinner } from '@/components/ui/spinner';
@@ -149,6 +150,7 @@ export function UpdateProgress({
             className="rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
             <SectionCard
+                icon={CircleArrowUp}
                 title={`Updating to Narvi ${version}`}
                 description="You can close this page. The update goes on, and the result is here afterwards."
             >

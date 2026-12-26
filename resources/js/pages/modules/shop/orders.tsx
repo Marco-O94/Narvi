@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Package, SearchX } from 'lucide-react';
+import { FileSpreadsheet, Package, SearchX } from 'lucide-react';
 import {
     DataCell,
     DataTable,
@@ -190,6 +190,7 @@ export default function Orders({
 
                 {mayExport && (
                     <SectionCard
+                        icon={FileSpreadsheet}
                         title="File for the books"
                         description="A row for each order and each rate of VAT, by the day it was paid, and one with minus signs for each refund. It names nobody. It is no invoice and no declaration."
                     >

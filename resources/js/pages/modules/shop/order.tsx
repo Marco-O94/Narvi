@@ -1,5 +1,18 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Ban, KeyRound, Link2, OctagonAlert, Undo2 } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    Ban,
+    CreditCard,
+    History as HistoryIcon,
+    KeyRound,
+    Link2,
+    Mail,
+    OctagonAlert,
+    Package,
+    Store,
+    Truck,
+    Undo2,
+    UserRound,
+} from 'lucide-react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DataCell,
@@ -8,6 +21,7 @@ import {
     NameCell,
 } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import { Amount, AskAgain, GiveBack, Row } from '@/components/money-parts';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
@@ -367,6 +381,7 @@ export default function OrderPage({
                 {withdrawals.map((withdrawal) => (
                     <SectionCard
                         key={withdrawal.id}
+                        icon={Undo2}
                         title={
                             withdrawal.is_handled
                                 ? 'The buyer withdrew'
@@ -400,6 +415,7 @@ export default function OrderPage({
                     aside={
                         <>
                             <SectionCard
+                                icon={isPickup ? Store : Truck}
                                 title={isPickup ? 'Pickup' : 'Delivery'}
                             >
                                 <div className="space-y-4 text-sm/6">
@@ -453,7 +469,7 @@ export default function OrderPage({
                                 </div>
                             </SectionCard>
 
-                            <SectionCard title="Buyer">
+                            <SectionCard icon={UserRound} title="Buyer">
                                 {order.is_anonymised ? (
                                     <p className="text-sm/6">
                                         The name, the addresses and the email
@@ -487,7 +503,7 @@ export default function OrderPage({
                         </>
                     }
                 >
-                    <SectionCard title="Articles" flush>
+                    <SectionCard icon={Package} title="Articles" flush>
                         <DataTable
                             className="min-w-130"
                             columns={[
@@ -567,7 +583,11 @@ export default function OrderPage({
                         </dl>
                     </SectionCard>
 
-                    <SectionCard title="Payments and refunds" flush>
+                    <SectionCard
+                        icon={CreditCard}
+                        title="Payments and refunds"
+                        flush
+                    >
                         <ul className="divide-y text-sm/6">
                             {payments.map((payment) => (
                                 <li key={payment.id} className="py-3">
@@ -713,7 +733,7 @@ export default function OrderPage({
                     </SectionCard>
 
                     {mails.length > 0 && (
-                        <SectionCard title="Mails" flush>
+                        <SectionCard icon={Mail} title="Mails" flush>
                             <ul className="divide-y text-sm/6">
                                 {mails.map((mail) => (
                                     <li key={mail.id} className="py-3">
@@ -750,7 +770,7 @@ export default function OrderPage({
                         </SectionCard>
                     )}
 
-                    <SectionCard title="What happened">
+                    <SectionCard icon={HistoryIcon} title="What happened">
                         <ol className="space-y-2 text-sm/6">
                             {history.map((entry) => (
                                 <li

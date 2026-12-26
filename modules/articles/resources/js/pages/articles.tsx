@@ -1,5 +1,5 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { Newspaper, Plus, SearchX } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Newspaper, SearchX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { opener } from '@/components/confirm-dialog';
 import {
@@ -32,6 +32,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useForm } from '@/hooks/use-form';
 import { languageName } from '@/lib/language';
 import { edit } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
@@ -79,7 +80,6 @@ export default function Articles({
                     description="The pages that say who wrote them and when, drafts included."
                     actions={
                         <Button onClick={() => setAdding(true)}>
-                            <Plus aria-hidden="true" />
                             New article
                         </Button>
                     }

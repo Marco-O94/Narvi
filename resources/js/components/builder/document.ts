@@ -1,6 +1,7 @@
 import {
     humanise,
     initialValue,
+    itemName,
     schemaAt,
     schemaType,
     firstText,
@@ -185,17 +186,21 @@ export function textIn(
     return undefined;
 }
 
-/** "items/4/question" becomes "Items 5 question". */
+/** "items/4/question" becomes "Item 5 question". */
 export const labelOf = (path: string) =>
     path
         .split('/')
-        .map((key, index) =>
-            /^\d+$/.test(key)
-                ? String(Number(key) + 1)
-                : index === 0
-                  ? humanise(key)
-                  : humanise(key).toLowerCase(),
-        )
+        .map((key, index, keys) => {
+            if (/^\d+$/.test(key)) {
+                return String(Number(key) + 1);
+            }
+
+            const name = /^\d+$/.test(keys[index + 1])
+                ? itemName(undefined, humanise(key))
+                : humanise(key);
+
+            return index === 0 ? name : name.toLowerCase();
+        })
         .join(' ');
 
 /** A position among the blocks. Without a parent it is the page itself, or the header or the footer. */

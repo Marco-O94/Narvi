@@ -62,6 +62,7 @@ vi.mock('@inertiajs/react', () => ({
         <a href={href}>{children}</a>
     ),
     router: {
+        on: () => () => {},
         visit: (
             address: string,
             { method, onSuccess }: { method: string; onSuccess: () => void },

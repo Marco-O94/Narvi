@@ -12,6 +12,8 @@ export type PropSchema = {
     maxLength?: number;
     pattern?: string;
     format?: string;
+    /** What the prop is in the Markdown of a page, such as "label": the text of a link or of a button. */
+    role?: string;
     items?: PropSchema;
     minItems?: number;
     maxItems?: number;
@@ -105,6 +107,10 @@ export const humanise = (name: string) => {
 
     return words[0].toUpperCase() + words.slice(1);
 };
+
+/** What one of a list is called: "Links" holds a "Link". */
+export const itemName = (item: PropSchema | undefined, list: string) =>
+    item?.title ?? list.replace(/s$/, '');
 
 /** The schema of a value inside others, such as "items/2/answer". */
 export const schemaAt = (

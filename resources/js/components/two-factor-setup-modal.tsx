@@ -1,7 +1,7 @@
-import { Form } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CopyField } from '@/components/copy-field';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Refusal } from '@/components/refusal';
 import { Button } from '@/components/ui/button';

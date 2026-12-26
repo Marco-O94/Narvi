@@ -12,6 +12,7 @@ import { SaveErrors } from '@/components/save-errors';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useFreshErrors } from '@/hooks/use-form';
 import { CategoriesField, PersonField, written } from '../article-fields';
 import type { Named } from '../article-fields';
 
@@ -65,7 +66,7 @@ export default function Article({
     const [data, setData] = useState(stored);
     const saving = useForm({});
     const add = useRef<HTMLButtonElement>(null);
-    const errors = saving.errors as Record<string, string>;
+    const errors = useFreshErrors(saving.errors, data);
     const isDirty = JSON.stringify(data) !== JSON.stringify(stored);
     const current = article ?? none;
 

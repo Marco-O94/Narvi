@@ -1,18 +1,20 @@
-import { Form, Head, Link, useRemember } from '@inertiajs/react';
-import { Download, PackagePlus, Search, SearchX, Upload } from 'lucide-react';
+import { Head, Link, useRemember } from '@inertiajs/react';
+import { Download, PackagePlus, SearchX, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
 import type { BlockNode } from '@/blocks/render';
 import {
     blockGroups,
     blockLook,
+    findBlocks,
     firstSentence,
-    groupBlocks,
 } from '@/components/blocks/block-groups';
 import { BlockStage } from '@/components/blocks/block-stage';
 import { EmptyState } from '@/components/empty-state';
+import { Form } from '@/components/form';
 import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
+import { SearchField } from '@/components/search-field';
 import { Toolbar } from '@/components/toolbar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +28,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -68,13 +69,15 @@ export default function BlockCatalogue({
     const [filters, setFilters] = useRemember(everything);
     const field = useRef<HTMLInputElement>(null);
 
-    const words = filters.search.trim().toLowerCase();
-    const shown = blocks.filter(
-        ({ type, title, description }) =>
-            `${title} ${type} ${description}`.toLowerCase().includes(words) &&
-            [namespaceOf(type), 'all'].includes(filters.source) &&
-            [blockLook(type).group, 'all'].includes(filters.kind),
+    const groups = findBlocks(
+        blocks.filter(
+            ({ type }) =>
+                [namespaceOf(type), 'all'].includes(filters.source) &&
+                [blockLook(type).group, 'all'].includes(filters.kind),
+        ),
+        filters.search,
     );
+    const shown = groups.flatMap(({ blocks }) => blocks);
     const sources = [...new Set(blocks.map(({ type }) => namespaceOf(type)))];
 
     return (
@@ -108,26 +111,14 @@ export default function BlockCatalogue({
                     </p>
                 }
             >
-                <div className="relative w-full sm:w-72">
-                    <Search
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground"
-                    />
-                    <Input
-                        ref={field}
-                        type="search"
-                        aria-label="Search the blocks"
-                        placeholder="Search the blocks"
-                        value={filters.search}
-                        onChange={(event) =>
-                            setFilters({
-                                ...filters,
-                                search: event.target.value,
-                            })
-                        }
-                        className="pl-9"
-                    />
-                </div>
+                <SearchField
+                    ref={field}
+                    label="Search the blocks"
+                    value={filters.search}
+                    shortcut
+                    className="sm:w-72"
+                    onSearch={(search) => setFilters({ ...filters, search })}
+                />
                 <Filter
                     label="Source"
                     all="All sources"
@@ -147,7 +138,7 @@ export default function BlockCatalogue({
                 />
             </Toolbar>
 
-            {groupBlocks(shown).map(({ title, description, blocks }) => (
+            {groups.map(({ title, description, blocks }) => (
                 <section key={title} aria-label={title} className="space-y-4">
                     <div>
                         <h2 className="text-base/6 font-semibold">{title}</h2>
@@ -159,8 +150,8 @@ export default function BlockCatalogue({
                         className={cn(
                             'grid gap-6',
                             title === 'Ready-made sections'
-                                ? 'md:grid-cols-2'
-                                : 'sm:grid-cols-2 xl:grid-cols-3',
+                                ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]'
+                                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]',
                         )}
                     >
                         {blocks.map((block) => (

@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ChevronRight, Lock } from 'lucide-react';
+import { ChevronRight, History as HistoryIcon, Lock, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import {
     dateOf,
@@ -135,7 +136,11 @@ function PriceForm({
         ),
     );
     const leaveDialog = useUnsavedChanges(form.isDirty);
-    const errors = form.errors as Record<string, string>;
+    const errors = useFreshErrors(form.errors, {
+        prices: sent.map(
+            (code) => rows[variants.findIndex(({ sku }) => sku === code)],
+        ),
+    });
     const saved = (page: { props: unknown }) =>
         onSaved(page.props as PricesProps);
     const nameOf = ({ options }: PricedVariant) =>
@@ -358,7 +363,11 @@ function PriceForm({
                             </Appear>
                         }
                     >
-                        <SectionCard title="Prices of the variants" flush>
+                        <SectionCard
+                            icon={Tag}
+                            title="Prices of the variants"
+                            flush
+                        >
                             <DataTable
                                 className="min-w-175"
                                 columns={[
@@ -497,16 +506,19 @@ function PriceForm({
                                     );
                                 })}
                             </DataTable>
-                            <p className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
-                                Prices are with VAT, and every one is kept. A
-                                reduction is shown from the lowest price of the{' '}
-                                {days} days before it.
-                            </p>
+                            <div className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
+                                <p className="max-w-[72ch]">
+                                    Prices are with VAT, and every one is kept.
+                                    A reduction is shown from the lowest price
+                                    of the {days} days before it.
+                                </p>
+                            </div>
                         </SectionCard>
 
                         {variant.history.length > 0 && (
                             <Appear key={chosen}>
                                 <SectionCard
+                                    icon={HistoryIcon}
                                     title={`History of ${nameOf(variant)}`}
                                 >
                                     <History entries={variant.history} />

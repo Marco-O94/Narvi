@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, CreditCard, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
@@ -9,6 +9,7 @@ import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { priced } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
@@ -73,7 +74,12 @@ export default function NewBooking({
         pay_until: '',
     });
     const { data } = form;
-    const errors = form.errors as Record<string, string>;
+    const errors = useFreshErrors(form.errors, {
+        ...data,
+        ...asked,
+        offer: offer?.id,
+        when: start,
+    });
     const leaveDialog = useUnsavedChanges(form.isDirty);
 
     if (!offer || !asked) {
@@ -177,7 +183,7 @@ export default function NewBooking({
                         }
                     }}
                 >
-                    <SectionCard title="What and when">
+                    <SectionCard icon={CalendarDays} title="What and when">
                         <div className="space-y-5">
                             <Choice
                                 id="offer"
@@ -214,7 +220,7 @@ export default function NewBooking({
                     </SectionCard>
 
                     <div className="space-y-6">
-                        <SectionCard title="Who">
+                        <SectionCard icon={UserRound} title="Who">
                             <div className="space-y-5">
                                 {line('name', 'Name')}
                                 <div className={grid.two}>
@@ -265,6 +271,7 @@ export default function NewBooking({
                         </SectionCard>
 
                         <SectionCard
+                            icon={CreditCard}
                             title="Payment"
                             description={
                                 price

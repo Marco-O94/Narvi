@@ -114,7 +114,7 @@ export function LinkDialog({
                     listOf={(pages) => pages}
                 >
                     {({ data }) => (
-                        <ul className="-mx-2 max-h-[40svh] overflow-auto p-1">
+                        <ul>
                             {data.map((page) => (
                                 <PageTarget
                                     key={page.path}

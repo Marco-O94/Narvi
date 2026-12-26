@@ -1191,6 +1191,55 @@ test('a header with something to fix is not saved, and Checks says what', async 
     expect(drawn.sent).toHaveLength(1);
 });
 
+test('what is left to fix is said for people, at its field, until the field changes', async () => {
+    drawn.found = {
+        violations: [
+            {
+                path: '/0/children/0/props',
+                message: 'The required properties (text) are missing',
+            },
+            {
+                path: '/0/children/1/props/items/1',
+                message: 'The string must not be empty',
+            },
+        ],
+        warnings: [],
+        fields: {},
+    };
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text'),
+            block('b', 'list', { items: ['one', ''] }),
+        ]),
+    ]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(button('Checks').textContent).toContain('2 to look at');
+    click(button('Checks'));
+    await settle();
+    expect(document.body.textContent).toContain('text, TextWrite the text.');
+    expect(document.body.textContent).toContain(
+        'list, Item 2Write item 2 of the list.',
+    );
+    key('Escape');
+
+    press(on('a'), 'pointerdown');
+    click(on('a'));
+    const [field] = container.querySelectorAll<HTMLTextAreaElement>(
+        '[data-path="/props/text"] textarea',
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!.call(field, 'Hello');
+    act(() => {
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // At once, and not when the server has looked again.
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(button('Checks').textContent).toContain('1 to look at');
+});
+
 test('why the server refused the footer is shown at the block', () => {
     drawn.refused = { 'footer/0/props/text': 'Too long.' };
     openPart('footer', [block('a', 'text', { text: 'one' })]);

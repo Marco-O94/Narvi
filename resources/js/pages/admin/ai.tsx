@@ -1,4 +1,12 @@
 import { Head } from '@inertiajs/react';
+import {
+    BookOpen,
+    Info,
+    ListChecks,
+    MessageSquareText,
+    Plug,
+    ShieldCheck,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CopyField } from '@/components/copy-field';
 import { Page, PageHeader } from '@/components/page';
@@ -109,7 +117,7 @@ export default function Ai({
                     description="An agent builds the site through checked tools: it writes configuration, never code. A new page stays a draft until it is published."
                 />
 
-                <SectionCard title="Safeguards">
+                <SectionCard icon={ShieldCheck} title="Safeguards">
                     <dl className="divide-y border-t text-sm/6">
                         {guardrails.map(([name, text]) => (
                             <div
@@ -117,7 +125,7 @@ export default function Ai({
                                 className="grid py-3 last:pb-0 lg:grid-cols-[15rem_1fr]"
                             >
                                 <dt className="font-medium">{name}</dt>
-                                <dd className="text-muted-foreground">
+                                <dd className="max-w-[72ch] text-muted-foreground">
                                     {text}
                                 </dd>
                             </div>
@@ -125,7 +133,7 @@ export default function Ai({
                     </dl>
                 </SectionCard>
 
-                <SectionCard title="How it works">
+                <SectionCard icon={Info} title="How it works">
                     <ol className="divide-y border-t text-sm/6">
                         <Step number={1} title="Connect an agent">
                             Copy a command from Connect, below, and run it in a
@@ -154,6 +162,7 @@ export default function Ai({
                 </SectionCard>
 
                 <SectionCard
+                    icon={Plug}
                     title="Connect"
                     description="An agent is an AI app such as Claude Code. It connects to Narvi through MCP, a standard way to give an AI app tools. Choose one way: both give the same tools."
                 >
@@ -179,7 +188,7 @@ export default function Ai({
                                 label="The same command as JSON"
                                 value={json(connect.local.config)}
                             />
-                            <p className="text-sm/6 text-muted-foreground">
+                            <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
                                 The client must start it in the folder of the
                                 site. If it cannot, write the full path of
                                 artisan.
@@ -213,7 +222,7 @@ export default function Ai({
                                 label="Configuration for any other client"
                                 value={json(connect.http.config)}
                             />
-                            <p className="text-sm/6 text-muted-foreground">
+                            <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
                                 Use HTTPS: over plain HTTP others can read the
                                 token on the way. Keep it out of files that you
                                 share. Any token can also read the data of
@@ -227,6 +236,7 @@ export default function Ai({
                 </SectionCard>
 
                 <SectionCard
+                    icon={ListChecks}
                     title="What an agent can do"
                     description="The badge is the scope that a token needs. Write includes read, and admin includes both. A tool that changes something can first do a dry run: it says what would change and saves nothing."
                     flush
@@ -251,6 +261,7 @@ export default function Ai({
                 </SectionCard>
 
                 <SectionCard
+                    icon={MessageSquareText}
                     title="Try it"
                     description="Paste one of these to a connected agent. The word in brackets is the scope that its token needs."
                 >
@@ -267,6 +278,7 @@ export default function Ai({
                 </SectionCard>
 
                 <SectionCard
+                    icon={BookOpen}
                     title="Read more"
                     description="These open on GitHub. A skill is a guide written for an agent."
                 >
@@ -285,7 +297,7 @@ export default function Ai({
                                     {title}
                                     <span className="sr-only"> (new tab)</span>
                                 </a>
-                                <span className="text-muted-foreground">
+                                <span className="max-w-[72ch] text-muted-foreground">
                                     {text}
                                 </span>
                             </li>
@@ -315,7 +327,7 @@ function Step({
                 {number}
             </span>
             <h3 className="font-medium">{title}</h3>
-            <p className="text-muted-foreground max-lg:col-start-2">
+            <p className="max-w-[72ch] text-muted-foreground max-lg:col-start-2">
                 {children}
             </p>
         </li>
@@ -353,7 +365,7 @@ function ToolRow({ tool }: { tool: McpTool }) {
                 <span className="sr-only">Scope: </span>
                 {tool.scope}
             </Badge>
-            <p className="text-muted-foreground @max-2xl:col-span-2">
+            <p className="max-w-[72ch] text-muted-foreground @max-2xl:col-span-2">
                 {tool.description}.
                 {tool.installs &&
                     ' Needs admin if the page comes with new blocks.'}

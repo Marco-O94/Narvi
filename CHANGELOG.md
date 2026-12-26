@@ -10,6 +10,16 @@ on one line and without markup, because a site shows them as plain text. The top
 - With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
 - With that module, Addresses lets an administrator choose the words in the addresses of the articles, the categories and the feed, for each language of the site, such as articoli and categoria. The old addresses of the categories and of the feed lead to the new ones. The articles that you have stay where they are.
 
+### Changed
+
+- Every page of the panel uses the whole width of the window. Your images and the blocks are in more columns on a large screen, and the settings of the site and of your account are cards side by side.
+- The main buttons of the panel say with an icon what they do, such as Save, Publish or Add, and each card has an icon beside its title.
+- In the trash, a page that was just deleted is removed in 30 days, and no longer in 29.
+- Every search of the panel looks and works the same: a button clears it, and Cmd or Ctrl with K goes to it. The window that chooses an image or a page no longer moves while it searches.
+- A search of the blocks, in their list and in the builder, shows first those with the words in their name, and then those that only speak of them in their description.
+- In the panel an error goes away as soon as you change the field that it is about, and what the last action came to, such as 7 of 7 uploaded, goes away when the next one starts.
+- The panel says what to do about a field, such as Write a title or Start with https://, in place of the rule of the server. The answers to the AI agents stay as they were.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

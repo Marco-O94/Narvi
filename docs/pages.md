@@ -290,7 +290,7 @@ Any signed-in, verified and approved user edits pages at `/admin/pages`, 50 on e
 theme of the site, and a panel beside it. The builder writes the same JSON as an agent does [over MCP](mcp.md), and the same rules check it. Nothing can be made only in one of the two.
 
 - **Add**: drag a block from the panel onto the page, or click it to add it after the selected block, or at the end. A block that is dropped between the sections gets
-  [a section of its own](#blocks-outside-a-section).
+  [a section of its own](#blocks-outside-a-section). Its search shows first the blocks with the text in their name, then those with its words, whole, in their description.
 - **Change**: click a block to select it. Its props are in the panel, under Content and Style: Style holds the choices (`enum`) that can be left out. Click a selected text to write in it where it is,
   or a selected image to choose another. An item of a list, in the panel, is dragged by its grip, and the arrows beside it move it up and down. The labels of `core/tabs` take their contents with them: a label that moves, goes or is new moves, removes or adds a child block. Bold, italic and links are the ones of [`"format": "inline"`](blocks.md), and nothing else that is pasted stays.
 - **Move**: drag a block, or use the arrows of its bar and of the panel, or **Move to** in its menu, which lists every place that takes it. On a touch screen, drag the handle of the bar. Escape cancels.
@@ -304,6 +304,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
 - **Page** in the panel holds the title, the path, the layout, the share image and what search engines get. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake. It follows what is on screen, saved or not. A click goes to the field.
+  It says what to do, such as "Write the text of the button", where the tools of the MCP server name the rule. The error of a field that changes goes away at once, and comes back if the new value is wrong too.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, each with a button that restores the state before it.
 - The widths and the light or dark colours in the top bar, and the zoom at the bottom, only change how you look at the page. No setting depends on the device.
 - **Preview** shows the page without the builder. Its links and forms do nothing.
@@ -314,7 +315,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 Saving a published page changes the public site at once.
 
 Everything can be done with the keyboard. On the page and in the navigator the arrows select a block, Enter writes in it, Escape goes to what is around it, Delete removes it, and Alt with the arrows moves it.
-Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves: inside the fields that a module saves apart from the page, those. The question mark lists all the keys.
+Ctrl or Cmd with D duplicates, with C, X and V copies, cuts and pastes, with Z and Shift+Z undoes and redoes, with S saves: inside the fields that a module saves apart from the page, those. With K it goes to the search of the blocks, while that is on screen. The question mark lists all the keys.
 
 The panel builds the form of a block from its `props` schema:
 

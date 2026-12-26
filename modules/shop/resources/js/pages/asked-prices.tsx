@@ -4,6 +4,7 @@ import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { Change, keepFocus, ProposalBand } from '@/components/proposal-band';
 import { Refusal } from '@/components/refusal';
 import { Button } from '@/components/ui/button';
+import { useLastResult } from '@/hooks/use-last-result';
 import { digitsOf, priced, said, written } from '@/pages/modules/shop/amounts';
 import type { Asked } from '@/pages/modules/shop/amounts';
 import { Picture } from '@/pages/modules/shop/product-parts';
@@ -41,10 +42,10 @@ export function AskedPrices({
 }) {
     const band = useRef<HTMLDivElement>(null);
     const [sending, setSending] = useState(false);
-    const [refused, setRefused] = useState<{
+    const [refused, setRefused] = useLastResult<{
         title: string;
         errors: Record<string, string>;
-    } | null>(null);
+    }>();
 
     const name = ({ product, options }: AskedPrice) =>
         [
@@ -64,7 +65,6 @@ export function AskedPrices({
             onStart: () => setSending(true),
             onFinish: () => setSending(false),
             onSuccess: (page) => {
-                setRefused(null);
                 onAnswered?.(page);
                 keepFocus(band);
             },

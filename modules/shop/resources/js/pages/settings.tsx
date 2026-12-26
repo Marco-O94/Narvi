@@ -1,4 +1,5 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { Info, Tag } from 'lucide-react';
 import { FieldRow } from '@/components/field-row';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
@@ -12,6 +13,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useForm } from '@/hooks/use-form';
 import { typed } from '@/pages/modules/shop/amounts';
 import { textLink } from '@/pages/modules/shop/product-parts';
 
@@ -76,7 +78,7 @@ export default function ShopSettings({
                     }}
                 >
                     <Columns aside={<Consequences {...form.data} />}>
-                        <SectionCard title="Prices">
+                        <SectionCard icon={Tag} title="Prices">
                             <div className="space-y-5">
                                 <FieldRow
                                     id="currency"
@@ -229,7 +231,7 @@ function Consequences({
     const limit = typed(price_limit, 0);
 
     return (
-        <SectionCard title="What it does">
+        <SectionCard icon={Info} title="What it does">
             <ul className="space-y-3 text-sm/6 text-muted-foreground">
                 {typeof days === 'number' && (
                     <li>

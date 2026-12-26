@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Clock, Plus, X } from 'lucide-react';
 import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
@@ -68,6 +68,7 @@ export function Hours({
     return (
         <SectionCard
             id="hours"
+            icon={Clock}
             title={isByNight ? 'Nights' : 'Hours'}
             description={
                 of === 'resource'

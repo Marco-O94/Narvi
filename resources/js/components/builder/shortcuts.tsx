@@ -21,6 +21,7 @@ const shortcuts: [what: string, ...keys: string[]][] = [
     ['Undo, redo', 'Mod+Z', 'Shift+Mod+Z'],
     ['Bold, italic, link, while you write', 'Mod+B', 'Mod+I', 'Mod+K'],
     ['Save', 'Mod+S'],
+    ['Search the blocks, while Add is open', 'Mod+K'],
     ['Open the menu of the block', 'Shift+F10'],
     ['Cancel a drag, or leave the preview', 'Escape'],
     ['Show these keys', '?'],

@@ -1,5 +1,5 @@
 import { useHttp } from '@inertiajs/react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Palette, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import {
@@ -23,6 +23,8 @@ import {
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
+import { useFreshErrors } from '@/hooks/use-form';
+import { inWords } from '@/lib/error-words';
 
 type Mode = keyof SiteTokens;
 type Colours = Record<Mode, string>;
@@ -77,7 +79,8 @@ export function useThemePreview(theme: Theme) {
         { tokens: SiteTokens }
     >({});
     const [tokens, setTokens] = useState<SiteTokens>();
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [refused, setRefused] = useState<Record<string, string>>({});
+    const errors = useFreshErrors(refused, { theme });
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -86,11 +89,11 @@ export function useThemePreview(theme: Theme) {
             submit(SiteController.previewTheme(), {
                 onSuccess: (response) => {
                     setTokens(response.tokens);
-                    setErrors({});
+                    setRefused({});
                     setFailed(false);
                 },
                 onError: (errors) => {
-                    setErrors(errors);
+                    setRefused(errors);
                     setFailed(false);
                 },
                 onHttpException: () => setFailed(true),
@@ -116,10 +119,10 @@ export function useThemePreview(theme: Theme) {
         failed,
         invalid: Object.keys(errors).length > 0,
         /** Show the errors of a refused save that belong to the theme. */
-        report: (refused: Record<string, string>) =>
-            setErrors(
+        report: (errors: Record<string, string>) =>
+            setRefused(
                 Object.fromEntries(
-                    Object.entries(refused).filter(
+                    Object.entries(errors).filter(
                         ([key]) => key.split('/')[0] === 'theme',
                     ),
                 ),
@@ -145,8 +148,9 @@ export function ThemeEditor({
 
     return (
         <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-            <div className="max-w-2xl min-w-0">
+            <div className="min-w-0">
                 <SectionCard
+                    icon={Palette}
                     title="Theme"
                     description="The look of every block of the public site. This panel keeps its own."
                     footer={
@@ -284,7 +288,11 @@ function ColourField({
     onChange: (value: string) => void;
 }) {
     return (
-        <FieldRow id={id} label={label} error={error}>
+        <FieldRow
+            id={id}
+            label={label}
+            error={error && inWords(error, 'Write a colour such as #1d4ed8.')}
+        >
             {(control) => (
                 <div className="flex gap-2">
                     <input

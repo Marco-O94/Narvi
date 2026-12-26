@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { Eye, GitCompare } from 'lucide-react';
 import { useState } from 'react';
 import ProposalController from '@/actions/App/Http/Controllers/Admin/ProposalController';
 import { humanise } from '@/components/blocks/schema';
@@ -55,7 +56,7 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
         <>
             <Head title={`Proposed version of ${page.title}`} />
 
-            <Page wide>
+            <Page>
                 <PageHeader
                     title={`Proposed version of “${page.title}”`}
                     description={
@@ -105,6 +106,7 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
                 )}
 
                 <SectionCard
+                    icon={GitCompare}
                     title="What changes"
                     description="Also what the pages below do not show, such as where a link leads."
                 >
@@ -192,6 +194,7 @@ const Differences = ({ items }: { items: Difference[] }) => (
 /** The page as visitors see it. */
 const Version = ({ title, address }: { title: string; address: string }) => (
     <SectionCard
+        icon={Eye}
         title={title}
         flush
         action={

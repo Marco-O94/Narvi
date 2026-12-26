@@ -103,7 +103,7 @@ const Images = ({ onPick }: { onPick: OnPick }) => (
         {({ linked, media }) => (
             <>
                 {!linked && <StorageLinkAlert />}
-                <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {media.data.map(({ id, src, thumbnail, name, alt }) => (
                         <li key={id}>
                             <button

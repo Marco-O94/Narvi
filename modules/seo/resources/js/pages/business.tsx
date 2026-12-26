@@ -1,5 +1,16 @@
-import { Head, useForm } from '@inertiajs/react';
-import { CircleAlert, CircleDashed, Plus, X } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import {
+    Building2,
+    CalendarDays,
+    CircleAlert,
+    CircleDashed,
+    Clock,
+    FileText,
+    ListChecks,
+    MapPin,
+    Plus,
+    X,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -18,6 +29,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 
 const texts = [
@@ -266,7 +278,10 @@ export default function Business({
                     aside={
                         <div className="space-y-6 xl:sticky xl:top-36">
                             <Missing missing={missing} />
-                            <SectionCard title="Parts of this form">
+                            <SectionCard
+                                icon={ListChecks}
+                                title="Parts of this form"
+                            >
                                 <ul role="list" className="space-y-2 text-sm/5">
                                     {parts.map(({ id, title, fields }) => (
                                         <li
@@ -307,6 +322,7 @@ export default function Business({
                     >
                         <SectionCard
                             id="who"
+                            icon={Building2}
                             title="Who you are"
                             description="Leave empty what does not apply: only what you fill in is given to search engines, from the home page and from the pages named below. Say it on those pages too, because this form changes no text."
                         >
@@ -368,6 +384,7 @@ export default function Business({
 
                         <SectionCard
                             id="reach"
+                            icon={MapPin}
                             title="Where and how to reach you"
                         >
                             <div className="space-y-5">
@@ -412,6 +429,7 @@ export default function Business({
                         {place && (
                             <SectionCard
                                 id="hours"
+                                icon={Clock}
                                 title="Opening hours"
                                 description="Leave a day empty when you are closed."
                                 flush
@@ -437,6 +455,7 @@ export default function Business({
                         {place && (
                             <SectionCard
                                 id="other-days"
+                                icon={CalendarDays}
                                 title="Days with other hours"
                                 description="Holidays and the like. Without times you are closed on those days."
                             >
@@ -503,7 +522,11 @@ export default function Business({
                             </SectionCard>
                         )}
 
-                        <SectionCard id="said" title="Where it is said">
+                        <SectionCard
+                            id="said"
+                            icon={FileText}
+                            title="Where it is said"
+                        >
                             <div className="space-y-5">
                                 <FieldRow
                                     id="profiles"
@@ -571,6 +594,7 @@ function Missing({
 }) {
     return (
         <SectionCard
+            icon={CircleDashed}
             title="Still empty"
             description={
                 missing.length > 0

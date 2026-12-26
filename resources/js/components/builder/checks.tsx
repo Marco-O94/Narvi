@@ -1,9 +1,10 @@
 import { CircleAlert, ListChecks, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import { humanise } from '@/components/blocks/schema';
-import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { errorsByBlock, locate, typeOf } from '@/components/blocks/tree';
+import type { BlockType } from '@/components/blocks/tree';
+import { typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
+import { targetOf } from '@/components/builder/findings';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import { useRoot } from '@/components/builder/root';
 import type { useChecks } from '@/components/builder/use-checks';
@@ -11,18 +12,6 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const heading = 'text-[15px]/5.5 font-semibold';
-
-/** The block that a pointer is about, and the prop in it. */
-function targetOf(blocks: BlockInstance[], path: string) {
-    const [[id, errors] = []] = Object.entries(
-        errorsByBlock(blocks, { [`blocks${path}`]: '' }),
-    );
-
-    return {
-        block: id === undefined ? undefined : locate(blocks, id)?.block,
-        prop: /^\/props\/(.*)/.exec(Object.keys(errors ?? {})[0])?.[1] ?? '',
-    };
-}
 
 /** What stops the page from being published, or the header or the footer from being saved, and what is likely a mistake. */
 export function Checks({

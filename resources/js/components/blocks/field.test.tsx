@@ -177,10 +177,10 @@ test('a list shows its default and can be emptied', () => {
         ),
     ).toEqual(['one', 'two']);
 
-    editor.click('Remove Tags 1');
+    editor.click('Remove Tag 1');
     expect(editor.value()).toEqual({ tags: ['two'] });
 
-    editor.click('Remove Tags 1');
+    editor.click('Remove Tag 1');
     expect(editor.value()).toEqual({ tags: [] });
 });
 
@@ -227,7 +227,7 @@ test('removing the last item of a list moves the focus to the button that adds o
     );
     document.body.append(editor.container);
 
-    editor.click('Remove Tags 1');
+    editor.click('Remove Tag 1');
     expect(document.activeElement?.textContent).toBe(' Add item');
     editor.container.remove();
 });
@@ -250,16 +250,16 @@ test('an item moves up and down, and the focus goes with it', () => {
         (editor.value().links as Props[]).map(({ label }) => label).join('');
 
     editor.click('a');
-    editor.click('Move Links 1 down');
+    editor.click('Move Link 1 down');
     expect(labels()).toBe('bac');
-    expect(document.activeElement?.ariaLabel).toBe('Move Links 2 down');
+    expect(document.activeElement?.ariaLabel).toBe('Move Link 2 down');
     // The one that was open stays open.
     expect(editor.container.querySelector('input')!.value).toBe('a');
 
-    editor.click('Move Links 2 down');
-    editor.click('Move Links 3 down');
+    editor.click('Move Link 2 down');
+    editor.click('Move Link 3 down');
     expect(labels()).toBe('bca');
-    editor.click('Move Links 3 up');
+    editor.click('Move Link 3 up');
     expect(labels()).toBe('bac');
     editor.container.remove();
 });
@@ -324,7 +324,7 @@ test('an item is dragged by its grip, and says where each one came from', () => 
 
     editor.click(' Add item');
     expect(editor.arranged()!.order).toEqual([0, 1, 2, -1]);
-    editor.click('Remove Points 2');
+    editor.click('Remove Point 2');
     expect(editor.arranged()!.order).toEqual([0, 2, 3]);
     editor.container.remove();
 });

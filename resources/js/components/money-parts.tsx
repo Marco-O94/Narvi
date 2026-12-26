@@ -1,7 +1,7 @@
-import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Violations } from '@/components/violations';
 

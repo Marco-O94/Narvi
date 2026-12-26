@@ -120,6 +120,46 @@ export const groupBlocks = <T extends { type: string }>(blocks: T[]) =>
         }))
         .filter(({ blocks }) => blocks.length > 0);
 
+const wordsOf = (text: string): string[] =>
+    text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * The groups of what a search finds: first the blocks with the text in their name, then those that say its words in their
+ * description. Only whole words there: "test" is not in "latest".
+ */
+export function findBlocks<
+    T extends { type: string; title: string; description: string },
+>(blocks: T[], search: string) {
+    const text = search.trim().toLowerCase();
+    const words = wordsOf(text);
+    const isNamed = ({ type, title }: T) =>
+        // The namespace only for who writes it: every block of Narvi is of "core".
+        `${title} ${text.includes('/') ? type : type.split('/')[1]}`
+            .toLowerCase()
+            .includes(text);
+    const isTold = ({ description }: T) => {
+        const said = wordsOf(description);
+
+        return words.length > 0 && words.every((word) => said.includes(word));
+    };
+    const told = groupBlocks(
+        blocks.filter((block) => !isNamed(block) && isTold(block)),
+    ).flatMap(({ blocks }) => blocks);
+
+    return [
+        ...groupBlocks(blocks.filter(isNamed)),
+        ...(told.length > 0
+            ? [
+                  {
+                      title: 'In the description',
+                      description: `Other blocks that speak of “${search.trim()}”.`,
+                      blocks: told,
+                  },
+              ]
+            : []),
+    ];
+}
+
 /** What a block is, without how to use it. */
 export const firstSentence = (text: string) =>
     /^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;

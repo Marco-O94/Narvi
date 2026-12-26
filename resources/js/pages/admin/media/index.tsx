@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     CircleCheck,
     ImageUp,
@@ -15,6 +15,7 @@ import { ListCard } from '@/components/data-table';
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import { AnimatedItem, AnimatedList, Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
@@ -32,6 +33,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useLastResult } from '@/hooks/use-last-result';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
 
@@ -196,7 +198,7 @@ export default function MediaLibrary({
                             }
                         >
                             {media.data.length > 0 ? (
-                                <AnimatedList className="grid grid-cols-[repeat(auto-fill,minmax(max(8.75rem,15%),1fr))] gap-x-4 gap-y-5 p-4">
+                                <AnimatedList className="grid grid-cols-[repeat(auto-fill,minmax(min(11rem,45%),1fr))] gap-x-4 gap-y-5 p-4">
                                     {media.data.map((item) => (
                                         <AnimatedItem
                                             key={item.id}
@@ -277,9 +279,11 @@ export default function MediaLibrary({
 }
 
 function useUpload(maxBytes: number) {
-    const [status, setStatus] = useState('');
-    const [uploading, setUploading] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [progress, setProgress] = useState('');
+    const [result, setResult] = useLastResult<{
+        status: string;
+        errors: Record<string, string>;
+    }>();
 
     /** One request per file: a refused file does not stop the others, and PHP limits the size of a request. */
     const upload = async (files: File[]) => {
@@ -287,8 +291,7 @@ function useUpload(maxBytes: number) {
         let uploaded = 0;
         let stopped = false;
 
-        setErrors({});
-        setUploading(true);
+        setResult(null);
 
         for (const [position, file] of files.entries()) {
             const refuse = (message: string) => {
@@ -301,7 +304,7 @@ function useUpload(maxBytes: number) {
                 continue;
             }
 
-            setStatus(`Uploading ${position + 1} of ${files.length}…`);
+            setProgress(`Uploading ${position + 1} of ${files.length}…`);
 
             if (file.size > maxBytes) {
                 refuse(`The image must be ${size(maxBytes)} at most.`);
@@ -349,15 +352,23 @@ function useUpload(maxBytes: number) {
                     : ` The other ${uploaded} of ${files.length} are in the library.`;
         }
 
-        setErrors(refused);
-        setUploading(false);
-        // The notice above the list says it when one was refused.
-        setStatus(
-            failed.length > 0 ? '' : `${uploaded} of ${files.length} uploaded.`,
-        );
+        setProgress('');
+        setResult({
+            // The notice above the list says it when one was refused.
+            status:
+                failed.length > 0
+                    ? ''
+                    : `${uploaded} of ${files.length} uploaded.`,
+            errors: refused,
+        });
     };
 
-    return { status, uploading, errors, upload };
+    return {
+        status: progress || (result?.status ?? ''),
+        uploading: progress !== '',
+        errors: result?.errors ?? {},
+        upload,
+    };
 }
 
 const credits = [
@@ -420,7 +431,7 @@ function MediaTile({ item }: { item: MediaItem }) {
     const [open, setOpen] = useState(false);
     const [asking, setAsking] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [refused, setRefused] = useState<Record<string, string> | null>(null);
+    const [refused, setRefused] = useLastResult<Record<string, string>>();
     const reasons = useRef<HTMLDivElement>(null);
     const usedAt = flash.usedAt as Record<string, string> | undefined;
     const form = `image-${item.id}`;

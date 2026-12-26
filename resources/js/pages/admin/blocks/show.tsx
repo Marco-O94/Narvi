@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Info, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
@@ -195,7 +195,7 @@ function Settings({ schema }: { schema: PropSchema }) {
 
     if (props.length === 0) {
         return (
-            <SectionCard title="Settings">
+            <SectionCard icon={SlidersHorizontal} title="Settings">
                 <p className="text-sm/6 text-muted-foreground">
                     This block has no settings.
                 </p>
@@ -204,7 +204,7 @@ function Settings({ schema }: { schema: PropSchema }) {
     }
 
     return (
-        <SectionCard title="Settings" flush>
+        <SectionCard icon={SlidersHorizontal} title="Settings" flush>
             {/* On a phone the cells of a row stack. The roles stay: a browser drops those of a table that is not drawn as one. */}
             <table
                 role="table"
@@ -340,7 +340,7 @@ function defaultText({ default: value }: PropSchema): ReactNode {
 
 function About({ block, usages }: { block: Block; usages: string[] }) {
     return (
-        <SectionCard title="About">
+        <SectionCard icon={Info} title="About">
             <div className="space-y-5">
                 <CopyField label="Type" value={block.type} />
                 <dl className="space-y-5 text-sm/6">

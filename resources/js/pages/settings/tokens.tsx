@@ -1,10 +1,11 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
+import { Head, usePage } from '@inertiajs/react';
+import { Bot, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import TokensController from '@/actions/App/Http/Controllers/Settings/TokensController';
 import { CopyField } from '@/components/copy-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Pagination } from '@/components/pagination';
 import { SectionCard } from '@/components/section-card';
@@ -54,6 +55,7 @@ export default function Tokens({ tokens, endpoint }: Props) {
             <Head title="Access tokens" />
 
             <SectionCard
+                icon={Bot}
                 title="Connect an agent"
                 description={
                     <>
@@ -68,23 +70,29 @@ export default function Tokens({ tokens, endpoint }: Props) {
                 <CopyField label="Address" value={endpoint} />
             </SectionCard>
 
-            <SectionCard
-                title="Access tokens"
-                description="Revoke one that you no longer use, or that someone else may have seen."
-                action={<NewToken />}
-                flush={tokens.data.length > 0}
-            >
-                {tokens.data.length > 0 ? (
-                    <TokenList
-                        tokens={tokens.data}
-                        revoke={TokensController.destroy}
-                    />
-                ) : (
-                    <EmptyState icon={KeyRound} title="You have no tokens" />
-                )}
-            </SectionCard>
+            <div className="min-w-0 space-y-6">
+                <SectionCard
+                    icon={KeyRound}
+                    title="Access tokens"
+                    description="Revoke one that you no longer use, or that someone else may have seen."
+                    action={<NewToken />}
+                    flush={tokens.data.length > 0}
+                >
+                    {tokens.data.length > 0 ? (
+                        <TokenList
+                            tokens={tokens.data}
+                            revoke={TokensController.destroy}
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={KeyRound}
+                            title="You have no tokens"
+                        />
+                    )}
+                </SectionCard>
 
-            <Pagination list={tokens} label="Access tokens" />
+                <Pagination list={tokens} label="Access tokens" />
+            </div>
         </>
     );
 }

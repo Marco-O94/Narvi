@@ -1,9 +1,18 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     ChevronDown,
     CircleAlert,
     EyeOff,
+    FileText,
+    Images,
+    Languages,
+    Link2,
+    List,
+    ListChecks,
+    Package,
     Plus,
+    ShieldCheck,
+    Store,
     Trash2,
     X,
 } from 'lucide-react';
@@ -35,6 +44,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { languageName } from '@/lib/language';
 import { cn } from '@/lib/utils';
@@ -652,6 +662,7 @@ function Editor({
                                 {shown === language && (
                                     <SectionCard
                                         id="address"
+                                        icon={Link2}
                                         title="Address and code"
                                     >
                                         <div className={grid.two}>
@@ -750,7 +761,11 @@ function Editor({
 
                         {shown === language ? (
                             <>
-                                <SectionCard id="what" title="What it is">
+                                <SectionCard
+                                    id="what"
+                                    icon={FileText}
+                                    title="What it is"
+                                >
                                     <div className="space-y-5">
                                         {field(
                                             'title',
@@ -853,6 +868,7 @@ function Editor({
 
                                 <SectionCard
                                     id="details"
+                                    icon={List}
                                     title="Details"
                                     description="The same for every variant. Channels ask for them for clothes."
                                 >
@@ -892,6 +908,7 @@ function Editor({
 
                                 <SectionCard
                                     id="safety"
+                                    icon={ShieldCheck}
                                     title="Safety and returns"
                                     description="The European rules on product safety ask for these in an offer to consumers."
                                 >
@@ -1052,7 +1069,7 @@ function InShop({
 
     return (
         <>
-            <SectionCard title="In the shop now">
+            <SectionCard icon={Store} title="In the shop now">
                 <dl className="space-y-3 text-sm/5">
                     {[
                         [
@@ -1085,7 +1102,7 @@ function InShop({
                 </dl>
             </SectionCard>
             {checks.length > 0 && (
-                <SectionCard title="To look at" flush>
+                <SectionCard icon={ListChecks} title="To look at" flush>
                     <ul className="divide-y text-sm/5">
                         {checks.map(([state, name, text], index) => (
                             <li
@@ -1189,6 +1206,7 @@ function Variants({
     return (
         <SectionCard
             id="variants"
+            icon={Package}
             title="Variants and stock"
             description="A code never changes: every channel and every order knows the variant by it."
             flush
@@ -1736,6 +1754,7 @@ function Pictures({
     return (
         <SectionCard
             id="pictures"
+            icon={Images}
             title="Pictures"
             description="Sales channels want 500 by 500 pixels or more, without text on them."
             action={
@@ -2037,6 +2056,7 @@ function Translation({
     return (
         <>
             <SectionCard
+                icon={Languages}
                 title={`In ${name}`}
                 description={`Codes, stock and prices are the same. With every text empty, the product is not shown in ${name}.`}
             >
@@ -2064,6 +2084,7 @@ function Translation({
             {words.length > 0 && (
                 <SectionCard
                     id={`${tag}-words`}
+                    icon={Languages}
                     title="Words of the choices"
                     description="Leave one empty when it is the same."
                     flush

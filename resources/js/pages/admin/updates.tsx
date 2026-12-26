@@ -1,5 +1,14 @@
-import { Deferred, Form, Head } from '@inertiajs/react';
-import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import { Deferred, Head } from '@inertiajs/react';
+import {
+    CircleAlert,
+    CircleArrowUp,
+    CircleCheck,
+    History as HistoryIcon,
+    PowerOff,
+    RefreshCw,
+    ScrollText,
+    TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import UpdateController from '@/actions/App/Http/Controllers/Admin/UpdateController';
@@ -7,6 +16,7 @@ import { CheckboxField } from '@/components/checkbox-field';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Page, PageHeader } from '@/components/page';
 import { RelativeTime } from '@/components/relative-time';
@@ -117,11 +127,12 @@ export default function Updates(props: Props) {
 
                 {mode === 'off' ? (
                     <SectionCard
+                        icon={PowerOff}
                         title="Updates are off"
                         description="NARVI_UPDATES is off in .env, so this site does not look for new releases."
                     />
                 ) : (
-                    <div className="max-w-5xl space-y-8">
+                    <div className="space-y-8">
                         {props.wasInterrupted && !isUpdating && (
                             <Notice title="Nothing was started or saved yet">
                                 Your password was needed first. It is confirmed
@@ -178,6 +189,7 @@ function Current(props: Props) {
     if (releases.length === 0) {
         return (
             <SectionCard
+                icon={CircleCheck}
                 title={
                     props.checkedAt
                         ? 'You have the newest release'
@@ -198,6 +210,7 @@ function Current(props: Props) {
 
     return (
         <SectionCard
+            icon={CircleArrowUp}
             title={`Narvi ${newest.version} is available`}
             description={<LastCheck {...props} />}
             action={
@@ -553,7 +566,7 @@ const urgent = ['Security', 'Upgrade notes'];
 
 function News({ releases }: { releases: Release[] }) {
     return (
-        <SectionCard title="What is new" flush>
+        <SectionCard icon={ScrollText} title="What is new" flush>
             <div className="divide-y">
                 {releases.map(({ version, date, security, notes }) => (
                     <article
@@ -626,6 +639,7 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
         >
             {({ processing, errors }) => (
                 <SectionCard
+                    icon={RefreshCw}
                     title="Automatic updates"
                     description="The site installs new releases by itself between 03:00 and 04:00 UTC, and the administrators get a mail with the result. It installs nothing that needs your consent."
                     footer={
@@ -685,7 +699,7 @@ const states = {
 
 function Runs({ runs }: { runs: Props['runs'] }) {
     return (
-        <SectionCard title="Last updates" flush>
+        <SectionCard icon={HistoryIcon} title="Last updates" flush>
             <DataList>
                 {runs.map(({ id, state, from, to, message, finishedAt }) => (
                     <DataRow

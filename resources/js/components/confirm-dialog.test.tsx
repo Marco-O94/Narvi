@@ -25,10 +25,15 @@ vi.mock('@inertiajs/react', () => ({
         children: (state: {
             errors: Record<string, string>;
             processing: boolean;
+            getData: () => object;
         }) => ReactNode;
     }) => (
         <form>
-            {children({ errors: { revision: 'Changed.' }, processing: false })}
+            {children({
+                errors: { revision: 'Changed.' },
+                processing: false,
+                getData: () => ({}),
+            })}
         </form>
     ),
 }));

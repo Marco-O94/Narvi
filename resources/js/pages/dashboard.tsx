@@ -1,5 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, FileText } from 'lucide-react';
+import {
+    BellRing,
+    ChevronRight,
+    FileText,
+    Gauge,
+    ListChecks,
+} from 'lucide-react';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
@@ -7,7 +13,7 @@ import { Page, PageHeader } from '@/components/page';
 import { RelativeTime } from '@/components/relative-time';
 import { RenderingAlert } from '@/components/rendering-alert';
 import type { Rendering } from '@/components/rendering-alert';
-import { SectionCard } from '@/components/section-card';
+import { SectionCard, TitleIcon } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StepStatus } from '@/components/step-status';
 import { Button } from '@/components/ui/button';
@@ -185,8 +191,9 @@ export default function Dashboard({
                     >
                         <h2
                             id="needs-attention"
-                            className="text-base/6 font-semibold"
+                            className="flex items-start gap-2 text-base/6 font-semibold"
                         >
+                            <TitleIcon icon={BellRing} />
                             Needs attention
                         </h2>
                         <DataList>
@@ -223,7 +230,7 @@ export default function Dashboard({
                 )}
 
                 <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-                    <SectionCard title="Recent pages" flush>
+                    <SectionCard icon={FileText} title="Recent pages" flush>
                         {recentPages.length > 0 ? (
                             <DataList>
                                 {recentPages.map((page) => (
@@ -278,7 +285,7 @@ export default function Dashboard({
                         )}
                     </SectionCard>
 
-                    <SectionCard title="At a glance" flush>
+                    <SectionCard icon={Gauge} title="At a glance" flush>
                         <DataList>
                             {totals.map(({ title, href, total, detail }) => (
                                 <DataRow
@@ -330,6 +337,7 @@ function SetupChecklist({
 
     return (
         <SectionCard
+            icon={ListChecks}
             title="Set up your site"
             action={
                 <div className="w-full space-y-2 sm:w-40">

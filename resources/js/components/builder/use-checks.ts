@@ -1,20 +1,20 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import PageCheckController from '@/actions/App/Http/Controllers/Admin/PageCheckController';
-import type { BlockInstance } from '@/components/blocks/tree';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
+import { forPerson } from '@/components/builder/findings';
+import type { Found } from '@/components/builder/findings';
 import type { Root } from '@/components/builder/root';
+import { useFreshErrors } from '@/hooks/use-form';
 
-type Found = { path: string; message: string };
-
-/** Something to look at, at a JSON Pointer from the blocks: "/0/children/1/props/level". */
 type Checked = {
     /** What was checked: the pointers are positions in it. */
     blocks: BlockInstance[];
     violations: Found[];
     warnings: Found[];
     /** Why a save would refuse what is written about the page itself, by the name of the field. */
-    fields?: Record<string, string>;
+    fields: Record<string, string>;
 };
 
 /** What is written about a page, and not chosen from a list that holds only what is right. */
@@ -30,18 +30,20 @@ const written = [
 export function useChecks(
     doc: PageDocument,
     root: Root,
+    catalogue: BlockType[],
     /** The page as the server has it. A new one has no id. */
     { id, saved }: { id: number | undefined; saved: PageDocument },
 ) {
     const { blocks, path } = doc;
     const { submit, transform, cancel } = useHttp<
         Record<string, never>,
-        Omit<Checked, 'blocks'>
+        Omit<Checked, 'blocks' | 'fields'> & Partial<Checked>
     >({});
     const [checked, setChecked] = useState<Checked>({
         blocks,
         violations: [],
         warnings: [],
+        fields: {},
     });
     const [failed, setFailed] = useState(false);
     // A new page is not blamed for what nobody has filled in yet, until a save was refused.
@@ -69,7 +71,11 @@ export function useChecks(
             );
             submit(PageCheckController(), {
                 onSuccess: (found) => {
-                    setChecked({ blocks, ...found });
+                    setChecked({
+                        blocks,
+                        ...found,
+                        fields: found.fields ?? {},
+                    });
                     setFailed(false);
                 },
                 onHttpException: () => setFailed(true),
@@ -88,8 +94,21 @@ export function useChecks(
     }, [blocks, path, root, id, fields]);
 
     return {
-        ...checked,
-        fields: checked.fields ?? {},
+        /** What was checked: the pointers are positions in it. */
+        blocks: checked.blocks,
+        violations: forPerson(
+            checked.violations,
+            checked.blocks,
+            blocks,
+            catalogue,
+        ),
+        warnings: forPerson(
+            checked.warnings,
+            checked.blocks,
+            blocks,
+            catalogue,
+        ),
+        fields: useFreshErrors(checked.fields, doc),
         /** Whether the checks follow this field of the page. */
         follows: (name: string) =>
             isPage && (written as readonly string[]).includes(name),

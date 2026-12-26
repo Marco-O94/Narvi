@@ -153,6 +153,11 @@ The Inertia pages of the module. `messages.tsx` in the directory is rendered wit
 For a list whose items come and go use `AnimatedList` and `AnimatedItem` of `@/components/motion`, which do nothing for who asked for less movement. A block cannot
 import it.
 
+For a form use `Form` of `@/components/form`, or `useForm` of `@/hooks/use-form` when its values are in a state, and not those of Inertia: they are the same, and an error goes away when its field changes.
+Show each field with `FieldRow` of `@/components/field-row`, which says the messages of Laravel in words for people. When the values are elsewhere, give them to `useFreshErrors` of `@/hooks/use-form` with the errors.
+
+A `Button` of `@/components/ui/button` takes its icon from the first word of its label, such as Save or Add. Put another icon before the label and it shows that one, and a `Spinner` while the label says that it works.
+
 Send the addresses of the module to the page as props, with `route(..., absolute: false)`. Do not import them from `@/routes` or
 `@/actions`: those files are generated from the installed routes, so without the module the build would fail.
 

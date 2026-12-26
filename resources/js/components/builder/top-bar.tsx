@@ -110,6 +110,11 @@ export function TopBar({
 }) {
     const [showsHistory, setShowsHistory] = useState(false);
     const other = look === 'light' ? 'dark' : 'light';
+    // Where the bar is narrow there is room for the words only, and a draft has two of these buttons.
+    const narrow =
+        part || page?.published
+            ? 'max-[24rem]:[&>svg]:hidden'
+            : 'max-xl:[&>svg]:hidden';
 
     return (
         // Not a <header>: the page on the canvas has its own.
@@ -286,7 +291,7 @@ export function TopBar({
                 <Button
                     ref={saveButton}
                     size="sm"
-                    className="max-md:mr-1"
+                    className={cn(narrow, 'max-md:mr-1')}
                     variant={part || page?.published ? 'default' : 'outline'}
                     disabled={isBusy}
                     {...(part && {
@@ -315,7 +320,7 @@ export function TopBar({
                     <>
                         <Button
                             size="sm"
-                            className="md:ml-1"
+                            className={cn(narrow, 'md:ml-1')}
                             disabled={isBusy}
                             aria-describedby="publish-hint"
                             title={
@@ -390,8 +395,10 @@ const PartStatus = ({ revision }: { revision: number | undefined }) => {
                     className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                     <StatusBadge state="done">
-                        Live
-                        <Revision revision={revision} />
+                        <span>
+                            Live
+                            <Revision revision={revision} />
+                        </span>
                     </StatusBadge>
                 </button>
             }
@@ -449,8 +456,10 @@ function Status({
                         className="flex shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                         <StatusBadge state={page?.published ? 'done' : 'draft'}>
-                            {state}
-                            <Revision revision={revision} />
+                            <span>
+                                {state}
+                                <Revision revision={revision} />
+                            </span>
                         </StatusBadge>
                     </button>
                 }

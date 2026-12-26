@@ -1,10 +1,11 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Inbox, SearchX, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
+import { Form } from '@/components/form';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { RelativeTime } from '@/components/relative-time';

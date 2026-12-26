@@ -86,17 +86,19 @@ const tokens = (primary: string) => ({
 let root: Root;
 let screen: HTMLElement;
 let current: Theme;
+let preview: ReturnType<typeof useThemePreview>;
 
 function Editor() {
     const [theme, setTheme] = useState(saved);
     current = theme;
+    preview = useThemePreview(theme);
 
     return (
         <ThemeEditor
             theme={theme}
             options={options}
             defaults={defaults}
-            preview={useThemePreview(theme)}
+            preview={preview}
             onChange={setTheme}
         />
     );
@@ -178,6 +180,33 @@ test('a refused colour is marked at its field, and the last valid theme stays', 
     expect(screen.querySelector('[role="status"]')!.textContent).toContain(
         'last valid theme',
     );
+
+    // The answer was about the colour that is gone.
+    type('band-light', '#b92020');
+    expect(field('band-light').ariaInvalid).toBeNull();
+    expect(screen.querySelector('[role="status"]')!.textContent).toBe('');
+    answer(({ onSuccess }) => onSuccess(tokens('#b92020')));
+    expect(shown()).toBe('#b92020');
+});
+
+test('the reasons of a refused save go away with the colour they are about', () => {
+    act(() =>
+        preview.report({
+            name: 'The name field is required.',
+            'theme/band/light':
+                'The text does not have the expected form. The string should match pattern: ^#[0-9a-fA-F]{6}$',
+        }),
+    );
+    expect(screen.querySelector('#theme-band-light-error')!.textContent).toBe(
+        'Write a colour such as #1d4ed8.',
+    );
+    type('primary-light', '#0f766e');
+    expect(field('band-light').ariaInvalid).toBe('true');
+    type('band-light', '#111f37');
+    // The same colour again, so it is refused still.
+    expect(field('band-light').ariaInvalid).toBe('true');
+    type('band-light', '#101010');
+    expect(field('band-light').ariaInvalid).toBeNull();
 });
 
 test('the default comes back in the order of the saved theme, so the same theme is no change', () => {

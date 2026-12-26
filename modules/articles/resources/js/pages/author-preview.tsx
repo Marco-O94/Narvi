@@ -1,4 +1,4 @@
-import { Building2, UserRound } from 'lucide-react';
+import { Building2, Eye, UserRound } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { SectionCard } from '@/components/section-card';
@@ -87,7 +87,7 @@ export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
     );
 
     return (
-        <SectionCard title="What visitors see" flush>
+        <SectionCard icon={Eye} title="What visitors see" flush>
             <div className="divide-y bg-background text-sm/6 wrap-anywhere">
                 <div className="space-y-3 px-5 pt-4 pb-6 md:px-6">
                     <p className="text-xs/4 font-medium text-muted-foreground">

@@ -17,6 +17,7 @@ import {
     humanise,
     initialValue,
     isBlank,
+    itemName,
     schemaType,
 } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -83,7 +84,6 @@ export function ObjectFields({
         }
 
         const required = schema.required?.includes(name) ?? false;
-        const missing = required && value[name] === undefined && errors[path];
 
         return (
             // The builder finds the field of a problem by its path.
@@ -103,16 +103,7 @@ export function ObjectFields({
                     value={value[name]}
                     required={required}
                     path={`${path}/${name}`}
-                    // The server reports a missing prop on the object that lacks it.
-                    errors={
-                        missing
-                            ? {
-                                  ...errors,
-                                  [`${path}/${name}`]:
-                                      'This field is required.',
-                              }
-                            : errors
-                    }
+                    errors={errors}
                     onChange={(next, { alt, order } = {}) => {
                         const { [name]: _, ...others } = value;
 
@@ -475,7 +466,7 @@ function Items(props: FieldProps) {
     return (
         <>
             {items.map((item, index) => {
-                const itemLabel = `${itemSchema.title ?? label} ${index + 1}`;
+                const itemLabel = `${itemName(itemSchema, label)} ${index + 1}`;
                 const itemPath = `${path}/${index}`;
                 const grip = items.length > 1 && (
                     // Not a button: the keyboard moves an item with the arrows beside it.

@@ -100,6 +100,7 @@ import { SaveErrors } from '@/components/save-errors';
 import { Button } from '@/components/ui/button';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { inWords } from '@/lib/error-words';
 import { cn } from '@/lib/utils';
 import { edit as editPart } from '@/routes/admin/site/part';
 
@@ -263,7 +264,7 @@ export function Builder({
         [page?.id, parts],
     );
 
-    const checks = useChecks(doc, root, {
+    const checks = useChecks(doc, root, catalogue, {
         id: page?.id,
         saved: builder.saved,
     });
@@ -965,14 +966,16 @@ export function Builder({
     const isContainer =
         block && (typeOf(catalogue, block.type)?.children.length ?? 0) > 0;
     // What a save refused, for as long as it is still so.
-    const pageErrors = {
-        ...Object.fromEntries(
-            Object.entries(saving.errors).filter(
-                ([key]) => isOfPage(key) && !checks.follows(key),
+    const pageErrors = Object.fromEntries(
+        Object.entries({
+            ...Object.fromEntries(
+                Object.entries(saving.fields).filter(
+                    ([key]) => isOfPage(key) && !checks.follows(key),
+                ),
             ),
-        ),
-        ...checks.fields,
-    };
+            ...checks.fields,
+        }).map(([key, message]) => [key, inWords(message)]),
+    );
     const leftOf = (errors: Record<string, string>) =>
         Object.fromEntries(
             Object.entries(errors).filter(

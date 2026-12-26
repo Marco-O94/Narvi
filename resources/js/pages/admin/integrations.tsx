@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { Form, Head, usePage } from '@inertiajs/react';
-import { Bot, CircleCheck, OctagonAlert, Plug } from 'lucide-react';
+import { Head, usePage } from '@inertiajs/react';
+import { Bot, CircleCheck, OctagonAlert, Plug, PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import IntegrationController from '@/actions/App/Http/Controllers/Admin/IntegrationController';
@@ -20,6 +20,7 @@ import {
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Page, PageHeader } from '@/components/page';
 import PasswordInput from '@/components/password-input';
@@ -136,7 +137,7 @@ export default function Integrations({
                 )}
 
                 {used.length > 0 && (
-                    <ListCard label="In use" count={used.length}>
+                    <ListCard icon={PlugZap} label="In use" count={used.length}>
                         {notes.length > 0 && (
                             <div className="space-y-3 border-b p-4">
                                 {notes.map((integration) => (
@@ -187,6 +188,7 @@ export default function Integrations({
 
                 {others.length > 0 && (
                     <ListCard
+                        icon={Plug}
                         label={
                             used.length > 0
                                 ? 'You can also connect'
@@ -376,7 +378,7 @@ function Failure({
                     </>
                 )}
             </AlertTitle>
-            <AlertDescription className="block max-w-[110ch] wrap-anywhere">
+            <AlertDescription className="block max-w-[72ch] wrap-anywhere">
                 {error}{' '}
                 <button
                     type="button"

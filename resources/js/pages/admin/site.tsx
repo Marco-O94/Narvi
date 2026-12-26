@@ -1,4 +1,12 @@
 import { Head, useForm } from '@inertiajs/react';
+import {
+    BadgeCheck,
+    Bot,
+    History as HistoryIcon,
+    IdCard,
+    ScanSearch,
+    Share2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import { ImageInput } from '@/components/blocks/image-input';
@@ -7,11 +15,11 @@ import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
 import { Appear } from '@/components/motion';
-import { Page, PageHeader } from '@/components/page';
+import { CardGrid, Page, PageHeader } from '@/components/page';
 import { RenderingAlert } from '@/components/rendering-alert';
 import type { Rendering } from '@/components/rendering-alert';
 import { SaveErrors } from '@/components/save-errors';
-import { SectionCard } from '@/components/section-card';
+import { SectionCard, TitleIcon } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import type { SectionNavItem } from '@/components/section-nav';
 import { ShareImageField } from '@/components/share-image-field';
@@ -29,6 +37,7 @@ import type { Theme, ThemeOptions } from '@/components/site/theme-editor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { edit } from '@/routes/admin/site';
 import { edit as editPart } from '@/routes/admin/site/part';
@@ -119,6 +128,7 @@ export default function Site({
     const themePreview = useThemePreview(theme);
 
     const values = { ...form.data, theme };
+    const errors = useFreshErrors(form.errors, values);
     const [saved, setSaved] = useState(values);
     const dirty = JSON.stringify(values) !== JSON.stringify(saved);
     const leaveDialog = useUnsavedChanges(dirty);
@@ -189,7 +199,7 @@ export default function Site({
             <Head title="Site" />
             {leaveDialog}
 
-            <Page wide>
+            <Page>
                 <PageHeader
                     sticky
                     title="Site"
@@ -221,7 +231,7 @@ export default function Site({
                     }
                 />
 
-                <SaveErrors errors={form.errors} />
+                <SaveErrors errors={errors} />
 
                 <SectionNav
                     label="Sections of the site settings"
@@ -232,7 +242,7 @@ export default function Site({
                         invalid:
                             section.id === 'theme'
                                 ? themePreview.invalid
-                                : holdsErrorOf(section, form.errors),
+                                : holdsErrorOf(section, errors),
                     }))}
                     value={section}
                     onSelect={setSection}
@@ -253,8 +263,9 @@ export default function Site({
                         }}
                     >
                         {section === 'identity' && (
-                            <div className="max-w-2xl space-y-6">
+                            <CardGrid>
                                 <SectionCard
+                                    icon={IdCard}
                                     title="Identity"
                                     footer={
                                         <p className="mr-auto text-sm/6 text-muted-foreground">
@@ -268,7 +279,7 @@ export default function Site({
                                             id="name"
                                             label="Name"
                                             hint="Shown in the browser tab after the title of each page."
-                                            error={form.errors.name}
+                                            error={errors.name}
                                             required
                                         >
                                             {(control) => (
@@ -289,7 +300,7 @@ export default function Site({
                                             id="language"
                                             label="Language"
                                             hint="The language of the content, as a tag such as en, it or pt-BR."
-                                            error={form.errors.language}
+                                            error={errors.language}
                                             required
                                         >
                                             {(control) => (
@@ -312,7 +323,7 @@ export default function Site({
                                             id="icon"
                                             label="Icon"
                                             hint="Shown in browser tabs, in search results and on the home screen of a phone. Choose a square image from the library, best a PNG of 512 × 512 pixels."
-                                            error={form.errors.icon}
+                                            error={errors.icon}
                                         >
                                             {(control) => (
                                                 <ImageInput
@@ -337,29 +348,31 @@ export default function Site({
                                         </FieldRow>
                                     </div>
                                 </SectionCard>
-                                <LanguagesCard
-                                    main={form.data.language}
-                                    saved={saved.languages}
-                                    languages={form.data.languages}
-                                    errors={form.errors}
-                                    onChange={(languages) =>
-                                        form.setData('languages', languages)
-                                    }
-                                />
-                                <SectionCard title="AI agents">
-                                    <CheckboxField
-                                        label="Only a person changes what visitors see"
-                                        hint="An agent can still save drafts, and propose a new version of a public page that you accept or refuse. Publishing, the header, the theme and the rest are left to people, in this panel."
-                                        checked={form.data.person_publishes}
-                                        onChange={(checked) =>
-                                            form.setData(
-                                                'person_publishes',
-                                                checked,
-                                            )
+                                <div className="min-w-0 space-y-6">
+                                    <LanguagesCard
+                                        main={form.data.language}
+                                        saved={saved.languages}
+                                        languages={form.data.languages}
+                                        errors={errors}
+                                        onChange={(languages) =>
+                                            form.setData('languages', languages)
                                         }
                                     />
-                                </SectionCard>
-                            </div>
+                                    <SectionCard icon={Bot} title="AI agents">
+                                        <CheckboxField
+                                            label="Only a person changes what visitors see"
+                                            hint="An agent can still save drafts, and propose a new version of a public page that you accept or refuse. Publishing, the header, the theme and the rest are left to people, in this panel."
+                                            checked={form.data.person_publishes}
+                                            onChange={(checked) =>
+                                                form.setData(
+                                                    'person_publishes',
+                                                    checked,
+                                                )
+                                            }
+                                        />
+                                    </SectionCard>
+                                </div>
+                            </CardGrid>
                         )}
 
                         {section === 'theme' && (
@@ -373,9 +386,10 @@ export default function Site({
                         )}
 
                         {section === 'search' && (
-                            <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,42rem)_minmax(0,28rem)]">
-                                <div className="max-w-2xl min-w-0 space-y-6">
+                            <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+                                <div className="min-w-0 space-y-6">
                                     <SectionCard
+                                        icon={Share2}
                                         title="Search and sharing"
                                         description="For the pages that have no description or share image of their own."
                                     >
@@ -384,7 +398,7 @@ export default function Site({
                                                 id="description"
                                                 label="Description"
                                                 hint="One or two sentences about the site, for search engines and shared links."
-                                                error={form.errors.description}
+                                                error={errors.description}
                                             >
                                                 {(control) => (
                                                     <Textarea
@@ -408,7 +422,7 @@ export default function Site({
                                             <ShareImageField
                                                 value={form.data.share_image}
                                                 hint="Shown with a link on social networks and in chats. Choose an image from the library, about 1200 × 630 pixels. Used by the pages that have none of their own."
-                                                error={form.errors.share_image}
+                                                error={errors.share_image}
                                                 onChange={(src) =>
                                                     form.setData(
                                                         'share_image',
@@ -436,87 +450,100 @@ export default function Site({
                                             )}
                                         </div>
                                     </SectionCard>
-                                    <SectionCard
-                                        title="AI crawlers"
-                                        description="What /robots.txt asks of the crawlers of OpenAI, Anthropic and Perplexity. A page that a person asks an assistant to open is not affected."
-                                    >
-                                        <div className="space-y-5">
-                                            <CheckboxField
-                                                label="Let AI search read the site"
-                                                hint="Without it, the site is less visible, or absent, in the answers of AI assistants, and /llms.txt is not there."
-                                                checked={
-                                                    form.data.allow_ai_search
-                                                }
-                                                onChange={(checked) =>
-                                                    form.setData(
-                                                        'allow_ai_search',
-                                                        checked,
-                                                    )
-                                                }
-                                            />
-                                            <CheckboxField
-                                                label="Let the content train AI models"
-                                                hint="Without it, the crawlers that collect text for future models are asked to stay out. Search and answers do not change."
-                                                checked={
-                                                    form.data.allow_ai_training
-                                                }
-                                                onChange={(checked) =>
-                                                    form.setData(
-                                                        'allow_ai_training',
-                                                        checked,
-                                                    )
-                                                }
-                                            />
-                                        </div>
-                                    </SectionCard>
-                                    <SectionCard
-                                        title="Ownership of the site"
-                                        description="Proves to a search engine that the site is yours. From the tag it gives you, copy only what is between the quotes of content."
-                                    >
-                                        <div className="space-y-5">
-                                            {(
-                                                [
+                                    <CardGrid>
+                                        <SectionCard
+                                            icon={ScanSearch}
+                                            title="AI crawlers"
+                                            description="What /robots.txt asks of the crawlers of OpenAI, Anthropic and Perplexity. A page that a person asks an assistant to open is not affected."
+                                        >
+                                            <div className="space-y-5">
+                                                <CheckboxField
+                                                    label="Let AI search read the site"
+                                                    hint="Without it, the site is less visible, or absent, in the answers of AI assistants, and /llms.txt is not there."
+                                                    checked={
+                                                        form.data
+                                                            .allow_ai_search
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'allow_ai_search',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                                <CheckboxField
+                                                    label="Let the content train AI models"
+                                                    hint="Without it, the crawlers that collect text for future models are asked to stay out. Search and answers do not change."
+                                                    checked={
+                                                        form.data
+                                                            .allow_ai_training
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'allow_ai_training',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </SectionCard>
+                                        <SectionCard
+                                            icon={BadgeCheck}
+                                            title="Ownership of the site"
+                                            description="Proves to a search engine that the site is yours. From the tag it gives you, copy only what is between the quotes of content."
+                                        >
+                                            <div className="space-y-5">
+                                                {(
                                                     [
-                                                        'google_verification',
-                                                        'Google Search Console code',
-                                                        'From the method called HTML tag.',
-                                                    ],
-                                                    [
-                                                        'bing_verification',
-                                                        'Bing Webmaster Tools code',
-                                                        'From the method called HTML meta tag.',
-                                                    ],
-                                                ] as const
-                                            ).map(([name, label, hint]) => (
-                                                <FieldRow
-                                                    key={name}
-                                                    id={name}
-                                                    label={label}
-                                                    hint={hint}
-                                                    error={form.errors[name]}
-                                                >
-                                                    {(control) => (
-                                                        <Input
-                                                            {...control}
-                                                            autoCapitalize="none"
-                                                            autoComplete="off"
-                                                            spellCheck={false}
-                                                            value={
-                                                                form.data[name]
-                                                            }
-                                                            onChange={(event) =>
-                                                                form.setData(
-                                                                    name,
-                                                                    event.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        />
-                                                    )}
-                                                </FieldRow>
-                                            ))}
-                                        </div>
-                                    </SectionCard>
+                                                        [
+                                                            'google_verification',
+                                                            'Google Search Console code',
+                                                            'From the method called HTML tag.',
+                                                        ],
+                                                        [
+                                                            'bing_verification',
+                                                            'Bing Webmaster Tools code',
+                                                            'From the method called HTML meta tag.',
+                                                        ],
+                                                    ] as const
+                                                ).map(([name, label, hint]) => (
+                                                    <FieldRow
+                                                        key={name}
+                                                        id={name}
+                                                        label={label}
+                                                        hint={hint}
+                                                        error={errors[name]}
+                                                    >
+                                                        {(control) => (
+                                                            <Input
+                                                                {...control}
+                                                                autoCapitalize="none"
+                                                                autoComplete="off"
+                                                                spellCheck={
+                                                                    false
+                                                                }
+                                                                value={
+                                                                    form.data[
+                                                                        name
+                                                                    ]
+                                                                }
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    form.setData(
+                                                                        name,
+                                                                        event
+                                                                            .target
+                                                                            .value,
+                                                                    )
+                                                                }
+                                                            />
+                                                        )}
+                                                    </FieldRow>
+                                                ))}
+                                            </div>
+                                        </SectionCard>
+                                    </CardGrid>
                                 </div>
                                 <div className="max-w-md min-w-0 xl:sticky xl:top-40">
                                     <LinkPreview
@@ -538,16 +565,17 @@ export default function Site({
                     {section === 'history' && (
                         <section
                             aria-labelledby="history-title"
-                            className="max-w-5xl space-y-4"
+                            className="space-y-4"
                         >
                             <div className="space-y-1">
                                 <h2
                                     id="history-title"
-                                    className="text-base/6 font-semibold"
+                                    className="flex items-start gap-2 text-base/6 font-semibold"
                                 >
+                                    <TitleIcon icon={HistoryIcon} />
                                     History
                                 </h2>
-                                <p className="max-w-prose text-sm/6 text-muted-foreground">
+                                <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
                                     The last changes of these settings, with the
                                     theme, the header and the footer. Redirects
                                     have none.

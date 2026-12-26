@@ -1,4 +1,12 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    ClipboardList,
+    FileText,
+    ListChecks,
+    Percent,
+    Scale,
+    Store,
+} from 'lucide-react';
 import { useState } from 'react';
 import { FieldRow } from '@/components/field-row';
 import { Columns, Page, PageHeader } from '@/components/page';
@@ -14,6 +22,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
@@ -221,6 +230,7 @@ export default function Selling({
                 <SaveErrors errors={errors} />
 
                 <SectionCard
+                    icon={ListChecks}
                     title={
                         missing.length === 0
                             ? 'Visitors can buy'
@@ -267,7 +277,10 @@ export default function Selling({
                         aside={
                             <>
                                 {advice.length > 0 && (
-                                    <SectionCard title="Do this too">
+                                    <SectionCard
+                                        icon={ClipboardList}
+                                        title="Do this too"
+                                    >
                                         <ul className="list-disc space-y-1 pl-5 text-sm/6">
                                             {advice.map((name) => (
                                                 <li key={name}>
@@ -282,6 +295,7 @@ export default function Selling({
                         }
                     >
                         <SectionCard
+                            icon={Store}
                             title="Seller"
                             description="Buyers must be told all of it."
                         >
@@ -317,7 +331,7 @@ export default function Selling({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="VAT">
+                        <SectionCard icon={Percent} title="VAT">
                             <div className="space-y-5">
                                 {choice(
                                     'vat_mode',
@@ -338,6 +352,7 @@ export default function Selling({
                         </SectionCard>
 
                         <SectionCard
+                            icon={FileText}
                             title="Pages"
                             description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. An order keeps a copy of the conditions, the withdrawal and the guarantee as they were."
                         >
@@ -357,7 +372,10 @@ export default function Selling({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="Withdrawal and records">
+                        <SectionCard
+                            icon={Scale}
+                            title="Withdrawal and records"
+                        >
                             <div className="space-y-5">
                                 {text(
                                     'withdrawal_days',

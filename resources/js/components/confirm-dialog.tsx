@@ -1,6 +1,6 @@
-import { Form } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
+import { Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

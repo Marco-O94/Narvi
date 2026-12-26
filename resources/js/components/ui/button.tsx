@@ -1,4 +1,4 @@
-import { Slot } from "@radix-ui/react-slot"
+import { Slot, Slottable } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 import * as React from "react"
 
@@ -34,19 +34,34 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * What picks the icon of a button by its words, or null for no icon. The panel gives one. The blocks and the pages of the
+ * public site have none, also in the previews of the panel: the site writes its own words.
+ */
+const ButtonIconContext = React.createContext<
+  | ((
+      content: React.ReactNode,
+      variant: VariantProps<typeof buttonVariants>["variant"]
+    ) => React.ComponentType<React.SVGProps<SVGSVGElement>> | undefined)
+  | null
+>(null)
+
 function Button({
   className,
-  variant,
+  variant = "default",
   size,
   asChild = false,
   disabled = false,
   onClick,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot : "button"
+  const pickIcon = React.useContext(ButtonIconContext)
+  const Icon = size === "icon" ? undefined : pickIcon?.(children, variant)
 
   return (
     <Comp
@@ -56,8 +71,11 @@ function Button({
       aria-disabled={disabled || undefined}
       onClick={disabled ? (event) => event.preventDefault() : onClick}
       {...props}
-    />
+    >
+      {Icon && <Icon aria-hidden="true" />}
+      {asChild ? <Slottable>{children}</Slottable> : children}
+    </Comp>
   )
 }
 
-export { Button, buttonVariants }
+export { Button, ButtonIconContext, buttonVariants }

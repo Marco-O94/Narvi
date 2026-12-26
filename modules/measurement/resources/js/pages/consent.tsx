@@ -1,5 +1,12 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
-import { CircleAlert, TriangleAlert } from 'lucide-react';
+import { Head, usePage } from '@inertiajs/react';
+import {
+    CircleAlert,
+    Eye,
+    FileText,
+    MessageSquareText,
+    Plug,
+    TriangleAlert,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Disclosure } from '@/components/builder/group';
@@ -26,6 +33,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/utils';
 import { Question } from '../../../../../blocks/measurement/consent';
@@ -240,6 +248,7 @@ export default function Consent({
                         }}
                     >
                         <SectionCard
+                            icon={MessageSquareText}
                             title="Words of the question"
                             description={
                                 <>
@@ -341,6 +350,7 @@ export default function Consent({
                         </SectionCard>
 
                         <SectionCard
+                            icon={FileText}
                             title="Policy page"
                             description="It says which data is collected, by whom and why. The question links to it, in the language of the visitor where it is translated."
                             action={
@@ -444,7 +454,7 @@ function Preview({
 
     return (
         <div className="xl:sticky xl:top-36">
-            <SectionCard title="What a visitor sees" flush>
+            <SectionCard icon={Eye} title="What a visitor sees" flush>
                 <div className="bg-muted p-4">
                     {purposes.length > 0 ? (
                         <div
@@ -530,6 +540,7 @@ function Tools({ tools }: { tools: Tool[] }) {
     if (tools.length === 0) {
         return (
             <SectionCard
+                icon={Plug}
                 title="Connected tools"
                 description="None, so nothing is measured and the question does not appear. An administrator connects them under Integrations."
             />
@@ -538,6 +549,7 @@ function Tools({ tools }: { tools: Tool[] }) {
 
     return (
         <ListCard
+            icon={Plug}
             label="Connected tools"
             description="Each one waits for the visitor to agree, unless you state here that it needs no consent."
         >
@@ -560,7 +572,7 @@ function Tools({ tools }: { tools: Tool[] }) {
                 {tools.map(
                     ({ name, title, signed }) =>
                         signed && (
-                            <p key={name}>
+                            <p key={name} className="max-w-[72ch]">
                                 {signed.by} stated on {written(signed.at)} that{' '}
                                 {title} needs no consent.
                                 {!signed.counts &&
@@ -568,7 +580,7 @@ function Tools({ tools }: { tools: Tool[] }) {
                             </p>
                         ),
                 )}
-                <p>
+                <p className="max-w-[72ch]">
                     When you connect another tool, visitors are asked again.
                     Whether a tool needs consent is a legal choice of whoever
                     runs the site: nothing on this page is legal advice. A site

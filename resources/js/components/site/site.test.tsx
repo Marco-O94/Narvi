@@ -311,6 +311,35 @@ test('a refused save opens the first section with an error and marks each one', 
     expect(window.location.hash).toBe('#theme');
 });
 
+test('an error goes away when its field changes, in the form and in the row of sections', () => {
+    answer.errors = {
+        name: 'The name field is required.',
+        description: 'Too long.',
+    };
+    rename('');
+    press('Save');
+    expect(screen.querySelector('#name-error')?.textContent).toBe(
+        'Write a name.',
+    );
+
+    rename('Oak');
+    expect(screen.querySelector('#name-error')).toBeNull();
+    expect(button('Identity')!.textContent).toBe('Identity');
+    expect(button('Search and sharing')!.textContent).toContain('has problems');
+    expect(screen.textContent).toContain('Not saved');
+
+    press('Search and sharing');
+    const description = screen.querySelector('textarea')!;
+    Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!.call(description, 'Short');
+    act(() => {
+        description.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(screen.textContent).not.toContain('Not saved');
+});
+
 test('a save whose answer another request took does not count as saved', () => {
     answer.flash = {};
     rename('Oak & Co');

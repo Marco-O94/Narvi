@@ -31,7 +31,7 @@ export function CheckboxField({
                 </Label>
                 <p
                     id={`${id}-hint`}
-                    className="text-xs/5 text-pretty text-muted-foreground"
+                    className="max-w-[72ch] text-xs/5 text-pretty text-muted-foreground"
                 >
                     {hint}
                 </p>

@@ -1,10 +1,12 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
+import { Info, Languages } from 'lucide-react';
 import { FieldRow } from '@/components/field-row';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { languageName } from '@/lib/language';
 
@@ -92,7 +94,10 @@ export default function Addresses(props: Props) {
                 >
                     <Columns
                         aside={
-                            <SectionCard title="When you change a word">
+                            <SectionCard
+                                icon={Info}
+                                title="When you change a word"
+                            >
                                 <ul className="space-y-3 text-sm/6 text-muted-foreground">
                                     <li>
                                         The old addresses of the categories and
@@ -117,6 +122,7 @@ export default function Addresses(props: Props) {
                             return (
                                 <SectionCard
                                     key={language}
+                                    icon={Languages}
                                     title={languageName(language)}
                                 >
                                     <div className="space-y-5">
