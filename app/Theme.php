@@ -402,9 +402,9 @@ final class Theme
                     "/$name/$mode",
                     'contrast',
                     // Rounded down, or 4.46 would read as the 4.5 it does not reach.
-                    // The button of theme-editor.tsx that takes the shade finds it by the words before it.
-                    sprintf('%s has a contrast of %.1f:1 and needs %s:1.', $what, floor($contrast * 10) / 10, $limit)
-                        .($nearest === null ? '' : " The nearest shade that passes is $nearest."),
+                    // The button of theme-editor.tsx that takes the shade finds it as the one colour of the message.
+                    __(':what has a contrast of :contrast:1 and needs :limit:1.', ['what' => $what, 'contrast' => sprintf('%.1f', floor($contrast * 10) / 10), 'limit' => (string) $limit])
+                        .($nearest === null ? '' : ' '.__('The nearest shade that passes is :shade.', ['shade' => $nearest])),
                     $colour,
                 );
             }
@@ -424,26 +424,26 @@ final class Theme
         $colour = fn (string $name): string => $tokens[$prefix.$name];
         $text = $colour('foreground');
         $pairs = [
-            ['The text of a button', $colour('primary-foreground'), $colour('primary'), 4.5],
-            ['The text of a button under the pointer', $colour('primary-foreground'), $colour('primary-hover'), 4.5],
-            ['The text of an error message on this colour', $colour('danger'), $colour('danger-soft'), 4.5],
-            ['The text of a success message on this colour', $colour('success'), $colour('success-soft'), 4.5],
+            [__('The text of a button'), $colour('primary-foreground'), $colour('primary'), 4.5],
+            [__('The text of a button under the pointer'), $colour('primary-foreground'), $colour('primary-hover'), 4.5],
+            [__('The text of an error message on this colour'), $colour('danger'), $colour('danger-soft'), 4.5],
+            [__('The text of a success message on this colour'), $colour('success'), $colour('success-soft'), 4.5],
         ];
 
         foreach (['background', 'card', ...($prefix === '--' ? ['muted'] : [])] as $name) {
             $surface = $colour($name);
             array_push(
                 $pairs,
-                ['Text on this colour', $text, $surface, 4.5],
-                ['Text on this colour, at the 80% strength of muted text,', self::mix($text, $surface, 0.2), $surface, 4.5],
-                ['Muted text on this colour', $colour('muted-foreground'), $surface, 4.5],
-                ['Highlighted text on this colour', $colour('highlight'), $surface, 4.5],
-                ['Error text on this colour', $colour('danger'), $surface, 4.5],
-                ['Success text on this colour', $colour('success'), $surface, 4.5],
+                [__('Text on this colour'), $text, $surface, 4.5],
+                [__('Text on this colour, at the 80% strength of muted text,'), self::mix($text, $surface, 0.2), $surface, 4.5],
+                [__('Muted text on this colour'), $colour('muted-foreground'), $surface, 4.5],
+                [__('Highlighted text on this colour'), $colour('highlight'), $surface, 4.5],
+                [__('Error text on this colour'), $colour('danger'), $surface, 4.5],
+                [__('Success text on this colour'), $colour('success'), $surface, 4.5],
             );
 
             if ($name !== 'muted') {
-                $pairs[] = ['The border of a field on this colour', $colour('input'), $surface, 3.0];
+                $pairs[] = [__('The border of a field on this colour'), $colour('input'), $surface, 3.0];
             }
         }
 

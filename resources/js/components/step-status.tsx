@@ -1,6 +1,7 @@
 import { Circle, CircleCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Appear } from '@/components/motion';
+import { t } from '@/lib/t';
 
 /** What the dashboard last showed for each step, until the browser loads the panel again. */
 const shown = new Map<string, boolean>();
@@ -17,7 +18,7 @@ export function StepStatus({ step, done }: { step: string; done: boolean }) {
         return (
             <Circle
                 role="img"
-                aria-label="To do"
+                aria-label={t('To do')}
                 className="size-5 shrink-0 text-muted-foreground"
             />
         );
@@ -31,7 +32,7 @@ export function StepStatus({ step, done }: { step: string; done: boolean }) {
         >
             <CircleCheck
                 role="img"
-                aria-label="Done"
+                aria-label={t('Done')}
                 className="size-5 text-success"
             />
         </Appear>

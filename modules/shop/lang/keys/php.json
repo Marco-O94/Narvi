@@ -1,0 +1,15 @@
+{
+    "about": "What the provider says when the module is turned off, and what is stored in English: the reasons that ChannelChoice writes itself, the errors of the file of a channel, and what App\\RevisionConflict says of a product or a category.",
+    "keys": [
+        "This product was deleted in the meantime. Nothing was saved.",
+        "This category was deleted in the meantime. Nothing was saved.",
+        "This product was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "This category was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "Deleted for good: the carts, the orders that ended without being paid, the test orders, the mails that were sent or failed, the links to sign in and the files for the sales channels. The products, the prices, the paid orders, the withdrawals and the accounts stay, and are there again when you turn it back on. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.",
+        "It stays as it was, because an AI agent changed the category or published the product.",
+        "An AI agent changed the category or published the product.",
+        "The file of the products could not be made, so the last one is still there. The log of the application says more.",
+        "The new file has :rows variants and the last one :before. The channel may delete the others, so the last one stays, with its old prices, until an administrator says that this is right, under Sales channels."
+    ],
+    "same": ["email"]
+}

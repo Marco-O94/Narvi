@@ -19,7 +19,7 @@ class ResultsController extends Controller
         $sources = $results->sources();
 
         return Inertia::render('modules/measurement/results', [
-            'note' => Results::NOTE,
+            'note' => __(Results::NOTE),
             'sources' => array_map(fn (array $source): array => [
                 ...$source,
                 'events' => $results->totals($source),
@@ -44,7 +44,7 @@ class ResultsController extends Controller
         $places = Results::places([$page->id])[$page->id] ?? [];
 
         return [
-            'note' => Results::NOTE,
+            'note' => __(Results::NOTE),
             'sources' => array_map(fn (array $source): array => [...$source, 'events' => $results->totals($source, $places)], $page->published_at === null ? [] : $results->sources()),
             'resultsUrl' => route('measurement.results', absolute: false),
         ];

@@ -6,6 +6,7 @@ import { humanise, wordOf } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { whereabouts } from '@/components/builder/document';
+import { inPanelWords } from '@/components/builder/in-words';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Page, PageHeader } from '@/components/page';
 import { Refusal } from '@/components/refusal';
@@ -15,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { edit, index } from '@/routes/admin/pages';
 import { preview } from '@/routes/admin/pages/proposal';
+import { t, tx } from '@/lib/t';
 
 type Difference = { name: string; from: string | null; to: string | null };
 
@@ -48,11 +50,12 @@ export default function Proposal({
     page,
     proposal,
     changes,
-    catalogue,
+    catalogue: installed,
     blocks: versions,
 }: ProposalProps) {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isBusy, setBusy] = useState(false);
+    const catalogue = inPanelWords(installed);
     const { fields, blocks, moved } = changes;
     const moves = fields.some(({ name }) => name === 'path');
 
@@ -66,21 +69,29 @@ export default function Proposal({
 
     return (
         <>
-            <Head title={`Proposed version of ${page.title}`} />
+            <Head
+                title={t('Proposed version of :title', { title: page.title })}
+            />
 
             <Page>
                 <PageHeader
                     sticky
-                    title={`Proposed version of “${page.title}”`}
+                    title={t('Proposed version of “:title”', {
+                        title: page.title,
+                    })}
                     actions={
                         <>
                             <ConfirmDialog
                                 trigger={
-                                    <Button variant="outline">Refuse</Button>
+                                    <Button variant="outline">
+                                        {t('Refuse')}
+                                    </Button>
                                 }
-                                title="Refuse the proposed version?"
-                                description="It is deleted, and the public page stays as it is."
-                                confirmLabel="Refuse"
+                                title={t('Refuse the proposed version?')}
+                                description={t(
+                                    'It is deleted, and the public page stays as it is.',
+                                )}
+                                confirmLabel={t('Refuse')}
                                 form={ProposalController.destroy.form([
                                     page.id,
                                     proposal.id,
@@ -88,31 +99,36 @@ export default function Proposal({
                             />
                             {!proposal.outdated && (
                                 <Button disabled={isBusy} onClick={accept}>
-                                    Accept and publish
+                                    {t('Accept and publish')}
                                 </Button>
                             )}
                         </>
                     }
                 />
 
-                <Refusal title="Nothing was published" errors={errors} />
+                <Refusal title={t('Nothing was published')} errors={errors} />
 
                 {proposal.outdated && (
                     <Alert variant="warning">
                         <TriangleAlert aria-hidden="true" />
-                        <AlertTitle>This version is out of date</AlertTitle>
+                        <AlertTitle>
+                            {t('This version is out of date')}
+                        </AlertTitle>
                         <AlertDescription>
                             <p>
-                                The page has changed since, and accepting it
-                                would undo that change. Ask the agent for a new
-                                version, or{' '}
-                                <Link
-                                    href={edit(page.id)}
-                                    className="underline underline-offset-4"
-                                >
-                                    change the page yourself
-                                </Link>
-                                .
+                                {tx(
+                                    'The page has changed since, and accepting it would undo that change. Ask the agent for a new version, or <a>change the page yourself</a>.',
+                                    {
+                                        a: (words) => (
+                                            <Link
+                                                href={edit(page.id)}
+                                                className="underline underline-offset-4"
+                                            >
+                                                {words}
+                                            </Link>
+                                        ),
+                                    },
+                                )}
                             </p>
                         </AlertDescription>
                     </Alert>
@@ -120,46 +136,54 @@ export default function Proposal({
 
                 <SectionCard
                     icon={GitCompare}
-                    title="What changes"
-                    description={
-                        <>
-                            Left <RelativeTime date={proposal.createdAt} />
-                            {` by ${
-                                proposal.user ??
-                                (proposal.token
-                                    ? 'a deleted account'
-                                    : 'the local agent')
-                            }`}
-                            {proposal.token &&
-                                ` with the token “${proposal.token}”`}
-                        </>
-                    }
+                    title={t('What changes')}
+                    description={tx(
+                        proposal.user
+                            ? proposal.token
+                                ? 'Left :when by :user with the token “:token”'
+                                : 'Left :when by :user'
+                            : proposal.token
+                              ? 'Left :when by a deleted account with the token “:token”'
+                              : 'Left :when by the local agent',
+                        {
+                            when: <RelativeTime date={proposal.createdAt} />,
+                            user: proposal.user,
+                            token: proposal.token,
+                        },
+                    )}
                 >
                     {fields.length === 0 && blocks.length === 0 && !moved ? (
                         <p className="text-sm/6">
-                            Nothing: the two versions are the same.
+                            {t('Nothing: the two versions are the same.')}
                         </p>
                     ) : (
                         <ul className="space-y-6">
                             {fields.length > 0 && (
                                 <li className="space-y-3">
                                     <h3 className="text-sm/6 font-semibold">
-                                        The page
+                                        {t('The page')}
                                     </h3>
                                     <Differences items={fields} />
                                     {moves && page.published && (
                                         <p className="text-sm/6 text-muted-foreground">
                                             {proposal.keepRedirect
-                                                ? `Who opens ${page.path} is sent to the new path.`
-                                                : `${page.path} answers “not found” from then on: the agent did not ask for a redirect.`}
+                                                ? t(
+                                                      'Who opens :path is sent to the new path.',
+                                                      { path: page.path },
+                                                  )
+                                                : t(
+                                                      ':path answers “not found” from then on: the agent did not ask for a redirect.',
+                                                      { path: page.path },
+                                                  )}
                                         </p>
                                     )}
                                 </li>
                             )}
                             {moved && (
                                 <li className="text-sm/6">
-                                    Some blocks are in another order or in
-                                    another place.
+                                    {t(
+                                        'Some blocks are in another order or in another place.',
+                                    )}
                                 </li>
                             )}
                             {blocks.map(({ id, type, change, props }) => {
@@ -178,9 +202,9 @@ export default function Proposal({
                                             {where?.name ?? type}
                                             <span className="font-normal text-muted-foreground">
                                                 {where?.place &&
-                                                    ` in ${where.place}`}
+                                                    ` ${t('in :place', { place: where.place })}`}
                                                 {change !== 'changed' &&
-                                                    `, ${change}`}
+                                                    `, ${t(change === 'added' ? 'added' : 'removed')}`}
                                             </span>
                                         </h3>
                                         <Differences
@@ -197,12 +221,12 @@ export default function Proposal({
 
                 <div className="grid gap-6 xl:grid-cols-2">
                     {page.published && (
-                        <Version title="Public now" address={page.path} />
+                        <Version title={t('Public now')} address={page.path} />
                     )}
                     {/* Another one may have taken its place at the same address: the frame has to load again. */}
                     <Version
                         key={proposal.id}
-                        title="Proposed"
+                        title={t('Proposed')}
                         address={preview.url(page.id)}
                     />
                 </div>
@@ -227,13 +251,13 @@ const Differences = ({ items }: { items: Difference[] }) => (
                 <dt className="text-muted-foreground">{humanise(name)}</dt>
                 {from !== null && (
                     <dd className="rounded-sm bg-danger-soft px-2 wrap-anywhere whitespace-pre-wrap">
-                        <span className="sr-only">Before: </span>
+                        <span className="sr-only">{t('Before:')} </span>
                         <del className="no-underline">{from}</del>
                     </dd>
                 )}
                 {to !== null && (
                     <dd className="mt-1 rounded-sm bg-success-soft px-2 wrap-anywhere whitespace-pre-wrap">
-                        <span className="sr-only">After: </span>
+                        <span className="sr-only">{t('After:')} </span>
                         <ins className="no-underline">{to}</ins>
                     </dd>
                 )}
@@ -251,8 +275,12 @@ const Version = ({ title, address }: { title: string; address: string }) => (
         action={
             <Button variant="outline" size="sm" asChild>
                 <a href={address} target="_blank" rel="noreferrer">
-                    Open
-                    <span className="sr-only"> “{title}” (new tab)</span>
+                    {tx('Open<rest> “:title” (new tab)</rest>', {
+                        title,
+                        rest: (words) => (
+                            <span className="sr-only">{words}</span>
+                        ),
+                    })}
                 </a>
             </Button>
         }
@@ -265,6 +293,6 @@ const Version = ({ title, address }: { title: string; address: string }) => (
     </SectionCard>
 );
 
-Proposal.layout = {
-    breadcrumbs: [{ title: 'Pages', href: index() }],
-};
+Proposal.layout = () => ({
+    breadcrumbs: [{ title: t('Pages'), href: index() }],
+});

@@ -27,7 +27,7 @@ class SellingController extends Controller
 
         return Inertia::render('modules/shop/selling', [
             'settings' => [...$settings, ...array_map(fn (?int $id): ?string => $paths[$id ?? 0] ?? null, Arr::only($settings, Selling::PAGES))],
-            'countries' => CheckoutController::listed(Vat::countries('en', explode(' ', self::COUNTRIES))),
+            'countries' => CheckoutController::listed(Vat::countries(app()->getLocale(), explode(' ', self::COUNTRIES))),
             'missing' => Shop::missing(),
             'advice' => Shop::advice(),
             'seen' => RevisionConflict::seen($settings),

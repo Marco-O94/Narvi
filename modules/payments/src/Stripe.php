@@ -49,26 +49,26 @@ final class Stripe extends HostedProvider implements ChecksSecrets
 
     public function description(): string
     {
-        return 'Visitors pay by card, or with what you turn on at Stripe, on a page of Stripe. A test key lets only administrators try it.';
+        return __('Visitors pay by card, or with what you turn on at Stripe, on a page of Stripe. A test key lets only administrators try it.');
     }
 
     public function visitorData(): string
     {
-        return 'The email, the amount, the language and the address of the page of their order or booking go to Stripe for each visitor who pays there. Stripe asks for the card on its own page. Who chooses Klarna gives Klarna what it asks for on a page of Klarna.';
+        return __('The email, the amount, the language and the address of the page of their order or booking go to Stripe for each visitor who pays there. Stripe asks for the card on its own page. Who chooses Klarna gives Klarna what it asks for on a page of Klarna.');
     }
 
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'required' => ['klarna'], 'properties' => [
-            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => '“Yes” puts Klarna beside the card. First see under Payment methods in your Dashboard if you may. Hotels, tours, events, medical services and down payments need approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), which you may not add to the price. Refunds: 180 days. No bank account on invoices. Never buy from yourself with it, even to test. In US dollars, who may not use it sees no Link.'],
+            'klarna' => ['type' => 'string', 'enum' => ['no', 'yes'], 'default' => 'no', 'title' => 'Klarna', 'description' => __('“Yes” puts Klarna beside the card. First see under Payment methods in your Dashboard if you may. Hotels, tours, events, medical services and down payments need approval: ask Stripe Support in writing. Not for companies, vouchers or gift cards. It costs more than a card (stripe.com/en-it/pricing/local-payment-methods), which you may not add to the price. Refunds: 180 days. No bank account on invoices. Never buy from yourself with it, even to test. In US dollars, who may not use it sees no Link.')],
         ]];
     }
 
     public function secrets(): array
     {
         return [
-            'key' => ['label' => 'Secret key or restricted key', 'hint' => 'Better a restricted key, with the permission to write Checkout Sessions and Refunds, and to read PaymentIntents. A real key has another signing secret than a test key.'],
-            'webhookSecret' => ['label' => 'Signing secret', 'hint' => 'Stripe shows it after you added the address above. It starts with whsec_.'],
+            'key' => ['label' => __('Secret key or restricted key'), 'hint' => __('Better a restricted key, with the permission to write Checkout Sessions and Refunds, and to read PaymentIntents. A real key has another signing secret than a test key.')],
+            'webhookSecret' => ['label' => __('Signing secret'), 'hint' => __('Stripe shows it after you added the address above. It starts with whsec_.')],
         ];
     }
 
@@ -95,7 +95,7 @@ final class Stripe extends HostedProvider implements ChecksSecrets
 
     public function messagesHint(): string
     {
-        return 'In the Dashboard of Stripe add this address as a webhook endpoint, and choose these events: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, refund.created, refund.updated, refund.failed, charge.dispute.created. Then copy its signing secret here.';
+        return __('In the Dashboard of Stripe add this address as a webhook endpoint, and choose these events: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, refund.created, refund.updated, refund.failed, charge.dispute.created. Then copy its signing secret here.');
     }
 
     public function label(string $language): string

@@ -1,0 +1,31 @@
+{
+    "about": "What the builder says of the settings of the blocks of this module that have no title: their names and choices.",
+    "keys": [
+        "Level",
+        "Qualifications label",
+        "Subjects label",
+        "Profiles label",
+        "Part",
+        "All",
+        "People",
+        "Show picture",
+        "Author label",
+        "Published label",
+        "Updated label",
+        "Reviewed label",
+        "Order",
+        "Newest",
+        "Updated [choice]",
+        "Oldest",
+        "Count",
+        "Paging",
+        "Layout",
+        "List",
+        "Grid",
+        "Show images",
+        "Empty text",
+        "Previous label",
+        "Next label",
+        "Pages label"
+    ]
+}

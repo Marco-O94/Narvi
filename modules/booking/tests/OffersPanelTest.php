@@ -13,6 +13,7 @@ use Narvi\Booking\Bookings;
 use Narvi\Booking\Offers\BookingResource;
 use Narvi\Booking\Offers\Offer;
 use Narvi\Booking\Offers\ScheduleRow;
+use Narvi\Booking\Panel\Trial;
 use Narvi\Booking\Refused;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingStatus;
@@ -431,5 +432,17 @@ class OffersPanelTest extends PanelTestCase
         $this->assertSame([], $this->screen('/bookings?state=today')['bookings']['data']);
         $this->travelTo('2027-06-01 12:00:00');
         $this->assertCount(1, $this->screen('/bookings?state=today')['bookings']['data']);
+    }
+
+    public function test_a_refusal_says_the_length_and_the_people_that_an_offer_takes(): void
+    {
+        $says = fn (Refused $refused, array $values): string => Trial::says($refused, new Offer($values));
+
+        $this->assertSame('Its length is 2 nights.', $says(new Refused('units'), ['unit' => 'night', 'min_units' => 2, 'max_units' => 2]));
+        $this->assertSame('Its length is 2 to 5 nights.', $says(new Refused('units'), ['unit' => 'night', 'min_units' => 2, 'max_units' => 5]));
+        $this->assertSame('Its length is 1 times 90 minutes.', $says(new Refused('units'), ['unit' => 'slot', 'unit_minutes' => 90, 'min_units' => 1, 'max_units' => 1]));
+        $this->assertSame('Its length is 1 to 3 times 90 minutes.', $says(new Refused('units'), ['unit' => 'slot', 'unit_minutes' => 90, 'min_units' => 1, 'max_units' => 3]));
+        $this->assertSame('It is for 4 people, and nothing that serves it has room for this party.', $says(new Refused('people'), ['min_people' => 4, 'max_people' => 4]));
+        $this->assertSame('It is for 1 to 4 people, and nothing that serves it has room for this party.', $says(new Refused('people'), ['min_people' => 1, 'max_people' => 4]));
     }
 }

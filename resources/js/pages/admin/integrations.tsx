@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import IntegrationController from '@/actions/App/Http/Controllers/Admin/IntegrationController';
 import { ObjectFields } from '@/components/blocks/field';
-import { humanise, initialValue } from '@/components/blocks/schema';
+import { initialValue, labelOf } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
@@ -31,6 +31,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { t, tx } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/integrations';
 
@@ -109,18 +110,21 @@ export default function Integrations({
 
     return (
         <>
-            <Head title="Integrations" />
+            <Head title={t('Integrations')} />
 
             <Page>
                 <PageHeader
-                    title="Integrations"
-                    description="Nothing is sent to a service, or loaded from it, until you connect it."
+                    title={t('Integrations')}
+                    description={t(
+                        'Nothing is sent to a service, or loaded from it, until you connect it.',
+                    )}
                 />
 
                 {integrations.length === 0 && (
-                    <EmptyState icon={Plug} title="No integrations">
-                        None of the modules that are on has a service to
-                        connect.
+                    <EmptyState icon={Plug} title={t('No integrations')}>
+                        {t(
+                            'None of the modules that are on has a service to connect.',
+                        )}
                     </EmptyState>
                 )}
 
@@ -137,7 +141,7 @@ export default function Integrations({
                 )}
 
                 {used.length > 0 && (
-                    <ListCard heading icon={PlugZap} label="In use">
+                    <ListCard heading icon={PlugZap} label={t('In use')}>
                         {notes.length > 0 && (
                             <div className="space-y-3 border-b p-4">
                                 {notes.map((integration) => (
@@ -153,7 +157,7 @@ export default function Integrations({
                                         )}
                                         {tested?.name === integration.name && (
                                             <TestResult
-                                                title={integration.title}
+                                                title={t(integration.title)}
                                                 tested={tested}
                                             />
                                         )}
@@ -164,12 +168,12 @@ export default function Integrations({
                         <DataTable
                             className={stacked}
                             columns={[
-                                { title: 'Service', width: '34%' },
-                                { title: 'Kind', width: '14%' },
-                                { title: 'State', width: '14%' },
-                                { title: 'Last worked', width: '14%' },
+                                { title: t('Service'), width: '34%' },
+                                { title: t('Kind'), width: '14%' },
+                                { title: t('State'), width: '14%' },
+                                { title: t('Last worked'), width: '14%' },
                                 {
-                                    title: 'Actions',
+                                    title: t('Actions'),
                                     width: '24%',
                                     hidden: true,
                                 },
@@ -190,11 +194,11 @@ export default function Integrations({
                     <ListCard
                         heading
                         icon={Plug}
-                        label={
+                        label={t(
                             used.length > 0
                                 ? 'You can also connect'
-                                : 'You can connect'
-                        }
+                                : 'You can connect',
+                        )}
                     >
                         {groups.map((group, position) => (
                             <DataTable
@@ -205,19 +209,19 @@ export default function Integrations({
                                     position > 0 && 'border-t',
                                 )}
                                 columns={[
-                                    { title: group, width: '20%' },
+                                    { title: t(group), width: '20%' },
                                     {
-                                        title: 'What you get',
+                                        title: t('What you get'),
                                         width: '53%',
                                         hidden: position > 0,
                                     },
                                     {
-                                        title: 'Data of visitors',
+                                        title: t('Data of visitors'),
                                         width: '15%',
                                         hidden: position > 0,
                                     },
                                     {
-                                        title: 'Connect',
+                                        title: t('Connect'),
                                         width: '12%',
                                         hidden: true,
                                     },
@@ -256,7 +260,7 @@ function UsedRow({
     integration: Integration;
     onOpen: () => void;
 }) {
-    const { name, title, worked_at } = integration;
+    const { name, worked_at } = integration;
     const failing = fails(integration);
 
     return (
@@ -269,30 +273,32 @@ function UsedRow({
                         onClick={onOpen}
                         className="text-left font-semibold"
                     >
-                        {title}
+                        {t(integration.title)}
                     </button>
                 }
-                meta={integration.description}
+                meta={t(integration.description)}
             />
-            <DataCell quiet>{integration.group}</DataCell>
+            <DataCell quiet>{t(integration.group)}</DataCell>
             <DataCell>
                 <StatusBadge state={failing ? 'error' : 'done'}>
-                    {failing
-                        ? 'Not working'
-                        : worked_at === null
-                          ? 'Connected'
-                          : 'Works'}
+                    {t(
+                        failing
+                            ? 'Not working'
+                            : worked_at === null
+                              ? 'Connected'
+                              : 'Works',
+                    )}
                 </StatusBadge>
             </DataCell>
             <DataCell quiet className="max-lg:mr-auto">
-                {worked_at !== null ? (
-                    <>
-                        <span className="lg:hidden">Last worked </span>
-                        <RelativeTime date={worked_at} />
-                    </>
-                ) : (
-                    !failing && 'Not used yet'
-                )}
+                {worked_at !== null
+                    ? tx('<small>Last worked </small>:time', {
+                          small: (words) => (
+                              <span className="lg:hidden">{words}</span>
+                          ),
+                          time: <RelativeTime date={worked_at} />,
+                      })
+                    : !failing && t('Not used yet')}
             </DataCell>
             <DataCell className="lg:text-right">
                 {integration.testable && <SendTest integration={integration} />}
@@ -308,7 +314,8 @@ function OtherRow({
     integration: Integration;
     onOpen: () => void;
 }) {
-    const { name, title, visitor_data } = integration;
+    const { name, visitor_data } = integration;
+    const title = t(integration.title);
 
     return (
         <DataTableRow>
@@ -317,27 +324,29 @@ function OtherRow({
                     <span className="flex flex-wrap items-center gap-2">
                         {title}
                         {integration.proposal !== null && (
-                            <StatusBadge state="waits">Proposed</StatusBadge>
+                            <StatusBadge state="waits">
+                                {t('Proposed', {}, 'service')}
+                            </StatusBadge>
                         )}
                     </span>
                 }
             />
             <DataCell quiet className="text-pretty max-lg:basis-full">
-                {integration.description}
+                {t(integration.description)}
             </DataCell>
             <DataCell quiet className="max-lg:mr-auto">
-                <span className="lg:hidden">Data of visitors: </span>
-                {visitor_data === null ? 'None' : 'Sent to it'}
+                <span className="lg:hidden">{t('Data of visitors:')} </span>
+                {t(visitor_data === null ? 'None' : 'Sent to it')}
             </DataCell>
             <DataCell className="text-right">
                 <Button
                     id={`connect-${name}`}
                     variant="outline"
                     size="sm"
-                    aria-label={`Connect ${title}`}
+                    aria-label={t('Connect :service', { service: title })}
                     onClick={onOpen}
                 >
-                    Connect
+                    {t('Connect')}
                 </Button>
             </DataCell>
         </DataTableRow>
@@ -345,23 +354,24 @@ function OtherRow({
 }
 
 function Failure({
-    integration: { title, worked_at, error },
+    integration: { title: name, worked_at, error },
     onOpen,
 }: {
     integration: Integration;
     onOpen: () => void;
 }) {
+    const title = t(name);
+
     return (
         <Alert variant="destructive">
             <OctagonAlert aria-hidden="true" />
             <AlertTitle className="line-clamp-none">
-                {worked_at === null ? (
-                    `${title} has not worked yet`
-                ) : (
-                    <>
-                        {title} has not worked for <Elapsed since={worked_at} />
-                    </>
-                )}
+                {worked_at === null
+                    ? t(':service has not worked yet', { service: title })
+                    : tx(':service has not worked for :time', {
+                          service: title,
+                          time: <Elapsed since={worked_at} />,
+                      })}
             </AlertTitle>
             <AlertDescription className="block max-w-[72ch] wrap-anywhere">
                 {error}{' '}
@@ -370,7 +380,7 @@ function Failure({
                     onClick={onOpen}
                     className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                    Open its settings
+                    {t('Open its settings')}
                 </button>
             </AlertDescription>
         </Alert>
@@ -390,11 +400,16 @@ function TestResult({ title, tested }: { title: string; tested: Tested }) {
         >
             <Icon aria-hidden="true" />
             <AlertTitle className="line-clamp-none font-semibold">
-                The test of {title} {tested.ok ? 'worked' : 'did not work'}
+                {t(
+                    tested.ok
+                        ? 'The test of :service worked'
+                        : 'The test of :service did not work',
+                    { service: title },
+                )}
             </AlertTitle>
             <AlertDescription className="block wrap-anywhere text-foreground">
-                <p>Sent: {tested.sent}</p>
-                <p>Came back: {tested.received}</p>
+                <p>{t('Sent: :text', { text: tested.sent })}</p>
+                <p>{t('Came back: :text', { text: tested.received })}</p>
             </AlertDescription>
         </Alert>
     );
@@ -411,9 +426,11 @@ function SendTest({ integration }: { integration: Integration }) {
                     variant="outline"
                     size="sm"
                     disabled={processing}
-                    aria-label={`Send a test to ${integration.title}`}
+                    aria-label={t('Send a test to :service', {
+                        service: t(integration.title),
+                    })}
                 >
-                    {processing ? 'Sending…' : 'Send a test'}
+                    {t(processing ? 'Sending…' : 'Send a test')}
                 </Button>
             )}
         </Form>
@@ -422,7 +439,7 @@ function SendTest({ integration }: { integration: Integration }) {
 
 const shown = (value: unknown) =>
     value === undefined
-        ? 'not set'
+        ? t('not set')
         : typeof value === 'string'
           ? value
           : JSON.stringify(value);
@@ -444,22 +461,23 @@ function Proposed({
     proposal: Props;
     onLook: () => void;
 }) {
-    const { title, settings, schema } = integration;
+    const { settings, schema } = integration;
+    const title = t(integration.title);
 
     return (
         <ProposalBand
-            title={
+            title={t(
                 integration.connected_at === null
-                    ? `An AI agent proposes to connect ${title}`
-                    : `An AI agent proposes new settings for ${title}`
-            }
+                    ? 'An AI agent proposes to connect :service'
+                    : 'An AI agent proposes new settings for :service',
+                { service: title },
+            )}
             change={
                 <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
                     {changed(integration).map((name) => (
                         <div key={name} className="min-w-0">
                             <dt className="text-xs/4 text-muted-foreground">
-                                {schema.properties?.[name]?.title ??
-                                    humanise(name)}
+                                {labelOf(name, schema.properties?.[name])}
                             </dt>
                             <dd className="[&_strong]:text-sm/6">
                                 <Change
@@ -478,23 +496,28 @@ function Proposed({
                         trigger={
                             <Button
                                 variant="outline"
-                                aria-label={`Refuse the settings proposed for ${title}`}
+                                aria-label={t(
+                                    'Refuse the settings proposed for :service',
+                                    { service: title },
+                                )}
                             >
-                                Refuse
+                                {t('Refuse')}
                             </Button>
                         }
                     />
                     <Button
                         variant="secondary"
-                        aria-label={`Review settings proposed for ${title}`}
+                        aria-label={t('Review settings proposed for :service', {
+                            service: title,
+                        })}
                         onClick={onLook}
                     >
-                        Review settings
+                        {t('Review settings')}
                     </Button>
                 </>
             }
         >
-            Nothing changes until you save these settings.
+            {t('Nothing changes until you save these settings.')}
         </ProposalBand>
     );
 }
@@ -510,9 +533,11 @@ const Refuse = ({
 }) => (
     <ConfirmDialog
         trigger={trigger}
-        title="Refuse the proposed settings?"
-        description="They are removed, and nothing else changes. The agent is not told why."
-        confirmLabel="Refuse"
+        title={t('Refuse the proposed settings?')}
+        description={t(
+            'They are removed, and nothing else changes. The agent is not told why.',
+        )}
+        confirmLabel={t('Refuse')}
         fallbackFocus={{
             get current() {
                 return openerOf(integration);
@@ -534,7 +559,8 @@ function IntegrationSheet({
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
-    const { title, connected_at, worked_at, failed_at, error } = integration;
+    const { connected_at, worked_at, failed_at, error } = integration;
+    const title = t(integration.title);
     const [saving, setSaving] = useState(false);
     const isConnected = connected_at !== null;
     const close = () => onOpenChange(false);
@@ -543,8 +569,10 @@ function IntegrationSheet({
         <DetailSheet
             open={open}
             onOpenChange={onOpenChange}
-            title={isConnected ? title : `Connect ${title}`}
-            description={integration.description}
+            title={
+                isConnected ? title : t('Connect :service', { service: title })
+            }
+            description={t(integration.description)}
             onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 openerOf(integration)?.focus();
@@ -558,14 +586,20 @@ function IntegrationSheet({
                                     <Button
                                         variant="ghost"
                                         className="-ml-3 px-3 text-danger hover:text-danger"
-                                        aria-label={`Disconnect ${title}`}
+                                        aria-label={t('Disconnect :service', {
+                                            service: title,
+                                        })}
                                     >
-                                        Disconnect
+                                        {t('Disconnect')}
                                     </Button>
                                 }
-                                title={`Disconnect “${title}”?`}
-                                description="The site stops using it at once and forgets its secrets. The other settings stay, for when you connect it again."
-                                confirmLabel="Disconnect"
+                                title={t('Disconnect “:service”?', {
+                                    service: title,
+                                })}
+                                description={t(
+                                    'The site stops using it at once and forgets its secrets. The other settings stay, for when you connect it again.',
+                                )}
+                                confirmLabel={t('Disconnect')}
                                 form={{
                                     ...IntegrationController.destroy.form(
                                         addressOf(integration),
@@ -579,7 +613,7 @@ function IntegrationSheet({
                                 integration={integration}
                                 trigger={
                                     <Button variant="outline">
-                                        Refuse the proposal
+                                        {t('Refuse the proposal')}
                                     </Button>
                                 }
                                 onRefused={close}
@@ -587,10 +621,10 @@ function IntegrationSheet({
                         )}
                     </div>
                     <Button variant="outline" onClick={close}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     <Button form="integration" disabled={saving}>
-                        {isConnected ? 'Save' : 'Connect'}
+                        {t(isConnected ? 'Save' : 'Connect')}
                     </Button>
                 </>
             }
@@ -602,15 +636,14 @@ function IntegrationSheet({
                         {error}
                     </AlertTitle>
                     <AlertDescription className="block">
-                        Last error <RelativeTime date={failed_at} />.{' '}
-                        {worked_at === null ? (
-                            'It has not worked yet.'
-                        ) : (
-                            <>
-                                It last worked <RelativeTime date={worked_at} />
-                                .
-                            </>
-                        )}
+                        {tx('Last error :time.', {
+                            time: <RelativeTime date={failed_at} />,
+                        })}{' '}
+                        {worked_at === null
+                            ? t('It has not worked yet.')
+                            : tx('It last worked :time.', {
+                                  time: <RelativeTime date={worked_at} />,
+                              })}
                     </AlertDescription>
                 </Alert>
             )}
@@ -660,11 +693,11 @@ function IntegrationForm({
                     {messages && (
                         <div className="space-y-2">
                             <CopyField
-                                label="Address for its messages"
+                                label={t('Address for its messages')}
                                 value={messages.address}
                             />
                             <p className="text-sm/6 text-muted-foreground">
-                                {messages.hint}
+                                {t(messages.hint)}
                             </p>
                         </div>
                     )}
@@ -680,7 +713,7 @@ function IntegrationForm({
                                         aria-hidden="true"
                                         className="size-3.5"
                                     />
-                                    Filled in by the agent
+                                    {t('Filled in by the agent')}
                                 </span>
                             )
                         }
@@ -698,13 +731,23 @@ function IntegrationForm({
                             <FieldRow
                                 key={name}
                                 id={`secret-${name}`}
-                                label={label}
+                                label={t(label)}
                                 hint={[
-                                    hint,
+                                    hint && t(hint),
                                     isKept
-                                        ? 'Saved. Leave it empty to keep it.'
+                                        ? t('Saved. Leave it empty to keep it.')
                                         : saved &&
-                                          `The saved one was for another “${schema.properties?.[secret.for ?? '']?.title ?? humanise(secret.for ?? '')}”, and is deleted when you save. Type one for the new.`,
+                                          t(
+                                              'The saved one was for another “:setting”, and is deleted when you save. Type one for the new.',
+                                              {
+                                                  setting: labelOf(
+                                                      secret.for ?? '',
+                                                      schema.properties?.[
+                                                          secret.for ?? ''
+                                                      ],
+                                                  ),
+                                              },
+                                          ),
                                 ]
                                     .filter(Boolean)
                                     .join(' ')}
@@ -724,13 +767,13 @@ function IntegrationForm({
                     {visitor_data !== null && (
                         <section className="space-y-3 border-t pt-5">
                             <h3 className="text-sm/5 font-semibold">
-                                What leaves this site
+                                {t('What leaves this site')}
                             </h3>
                             <p
                                 id="visitor-data"
                                 className="text-sm/5 text-pretty"
                             >
-                                {visitor_data}
+                                {t(visitor_data)}
                             </p>
                             <div className="flex items-center gap-3">
                                 <Checkbox
@@ -742,7 +785,10 @@ function IntegrationForm({
                                     aria-describedby="visitor-data confirmed-error"
                                 />
                                 <Label htmlFor="confirmed">
-                                    I agree that this data is sent to {title}
+                                    {t(
+                                        'I agree that this data is sent to :service',
+                                        { service: t(title) },
+                                    )}
                                 </Label>
                             </div>
                             <InputError
@@ -757,11 +803,11 @@ function IntegrationForm({
     );
 }
 
-Integrations.layout = {
+Integrations.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Integrations',
+            title: t('Integrations'),
             href: index(),
         },
     ],
-};
+});

@@ -31,6 +31,7 @@ import type { Place } from '@/components/builder/overlay';
 import { onRoot, UNDER } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
 import { isSection } from '@/components/builder/sections';
+import { msg, t } from '@/lib/t';
 
 /** What is dragged: a block of the page, held there or by its row in the navigator, or a new one from the library. */
 export type DragSource =
@@ -55,7 +56,7 @@ const PACE = 1.4;
 const PART = 7;
 const PART_ROWS = 5;
 
-const home = { stays: 'It stays here' };
+const home = { stays: msg('It stays here') };
 
 type Target = Aim | RowAim | typeof home | { stays: string };
 
@@ -149,7 +150,7 @@ export function beginDrag(
         isSection: isSection(source.type, catalogue),
         root,
     };
-    const outside = { refusal: `Drop it ${onRoot(root)}` };
+    const outside = { refusal: t('Drop it :where', { where: onRoot(root) }) };
     const from = { x: press.clientX, y: press.clientY };
     const pointer = { ...from };
     const calm = isCalm();
@@ -296,7 +297,7 @@ export function beginDrag(
             source.tile.dataset.held = '';
             measure();
         } else {
-            showNote(ghost, home.stays, false);
+            showNote(ghost, t(home.stays), false);
             rowOf(source.id)?.setAttribute('data-held', '');
             blockElements().forEach((element) => {
                 element.style.transition = `opacity ${time.base}ms`;
@@ -573,7 +574,7 @@ export function beginDrag(
 
         if (isHome()) {
             return type?.children.length
-                ? { stays: 'A block cannot go inside itself' }
+                ? { stays: msg('A block cannot go inside itself') }
                 : home;
         }
 
@@ -610,7 +611,7 @@ export function beginDrag(
         const spot = 'spot' in next ? next.spot : null;
         const says =
             'stays' in next
-                ? next.stays
+                ? t(next.stays)
                 : 'refusal' in next
                   ? next.refusal
                   : next.where;

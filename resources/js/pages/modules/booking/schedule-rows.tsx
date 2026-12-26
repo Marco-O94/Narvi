@@ -3,6 +3,7 @@ import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { typed } from '@/lib/amounts';
+import { t } from '@/lib/t';
 import {
     grid,
     keyed,
@@ -68,9 +69,11 @@ export function Hours({
         <SectionCard
             id="hours"
             icon={Clock}
-            title={isByNight ? 'Nights' : 'Hours'}
+            title={isByNight ? t('Nights') : t('Hours')}
             description={
-                !isByNight && rows.length > 0 ? `Times in ${zone}.` : undefined
+                !isByNight && rows.length > 0
+                    ? t('Times in :zone.', { zone })
+                    : undefined
             }
             action={
                 <div className="flex flex-wrap gap-2">
@@ -84,7 +87,7 @@ export function Hours({
                             }
                         >
                             <Plus aria-hidden="true" />
-                            Add a fixed start
+                            {t('Add a fixed start')}
                         </Button>
                     )}
                     <Button
@@ -95,7 +98,7 @@ export function Hours({
                         onClick={() => onChange([...rows, hoursOf({})])}
                     >
                         <Plus aria-hidden="true" />
-                        {isByNight ? 'Add nights' : 'Add hours'}
+                        {isByNight ? t('Add nights') : t('Add hours')}
                     </Button>
                 </div>
             }
@@ -103,10 +106,14 @@ export function Hours({
             {rows.length === 0 ? (
                 <p className="text-sm/6 text-muted-foreground">
                     {isByNight
-                        ? 'No nights set. Every night can be booked.'
+                        ? t('No nights set. Every night can be booked.')
                         : of === 'resource'
-                          ? 'No hours set. It is there whenever the offer is.'
-                          : 'No hours set. It follows the hours of its resources, and without those it can be booked day and night.'}
+                          ? t(
+                                'No hours set. It is there whenever the offer is.',
+                            )
+                          : t(
+                                'No hours set. It follows the hours of its resources, and without those it can be booked day and night.',
+                            )}
                 </p>
             ) : (
                 <AnimatedList className="divide-y">
@@ -158,7 +165,9 @@ export function Hours({
                                         type="button"
                                         size="icon"
                                         variant="ghost"
-                                        aria-label={`Remove row ${index + 1}`}
+                                        aria-label={t('Remove row :number', {
+                                            number: index + 1,
+                                        })}
                                         onClick={() =>
                                             thenFocus(
                                                 () =>
@@ -180,22 +189,26 @@ export function Hours({
                                         field(
                                             'opens',
                                             row.kind === 'start'
-                                                ? 'Starts at'
-                                                : 'From',
+                                                ? t('Starts at')
+                                                : t('From', {}, 'time'),
                                             'time',
                                         )}
                                     {!isByNight &&
                                         row.kind === 'hours' &&
-                                        field('closes', 'Until', 'time')}
+                                        field(
+                                            'closes',
+                                            t('Until', {}, 'time'),
+                                            'time',
+                                        )}
                                     {of === 'slot' &&
                                         row.kind === 'hours' &&
                                         field(
                                             'every_minutes',
-                                            'A start every, minutes',
+                                            t('A start every, minutes'),
                                             'text',
                                         )}
-                                    {field('from_date', 'First day', 'date')}
-                                    {field('until_date', 'Last day', 'date')}
+                                    {field('from_date', t('First day'), 'date')}
+                                    {field('until_date', t('Last day'), 'date')}
                                 </div>
                                 <Tick
                                     checked={row.is_exception}
@@ -203,8 +216,9 @@ export function Hours({
                                         change({ is_exception })
                                     }
                                 >
-                                    An exception: on its days the other rows do
-                                    not count
+                                    {t(
+                                        'An exception: on its days the other rows do not count',
+                                    )}
                                 </Tick>
                             </AnimatedItem>
                         );

@@ -28,6 +28,7 @@ import { StepStatus } from '@/components/step-status';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { own } from '@/lib/own';
+import { msg, t, tn, tx } from '@/lib/t';
 import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
@@ -112,21 +113,21 @@ type Step = {
 
 const setupSteps: Record<SetupStep, Step> = {
     homePage: {
-        title: 'Publish a home page',
-        text: 'The page at the path / is the first that visitors see.',
+        title: msg('Publish a home page'),
+        text: msg('The page at the path / is the first that visitors see.'),
         href: pages.url(),
     },
     header: {
-        title: 'Give the site a header',
+        title: msg('Give the site a header'),
         href: editPart.url('header'),
     },
     registrationClosed: {
-        title: 'Close registration',
-        text: 'Once everyone who needs an account has one.',
+        title: msg('Close registration'),
+        text: msg('Once everyone who needs an account has one.'),
         href: users.url(),
     },
     storageLink: {
-        title: 'Let visitors see the images',
+        title: msg('Let visitors see the images'),
         command: 'php artisan storage:link --force',
     },
 };
@@ -139,8 +140,8 @@ const CloseButton = ({
     onClose: () => void;
 }) => (
     <IconButton
-        label={`Close ${title}`}
-        tip="Close for everybody. Customise brings it back."
+        label={t('Close :title', { title })}
+        tip={t('Close for everybody. Customise brings it back.')}
         className="size-8 shrink-0 text-foreground pointer-coarse:size-10"
         onClick={onClose}
     >
@@ -160,9 +161,18 @@ function NeedsAttention({
             ? [
                   {
                       title: {
-                          available: `Narvi ${update.version} is available`,
-                          security: `Narvi ${update.version} fixes a security problem`,
-                          failed: `The update to Narvi ${update.version} failed`,
+                          available: t('Narvi :version is available', {
+                              version: update.version,
+                          }),
+                          security: t(
+                              'Narvi :version fixes a security problem',
+                              {
+                                  version: update.version,
+                              },
+                          ),
+                          failed: t('The update to Narvi :version failed', {
+                              version: update.version,
+                          }),
                       }[update.state],
                       href: updates.url(),
                   },
@@ -171,23 +181,29 @@ function NeedsAttention({
         ...(pending > 0
             ? [
                   {
-                      title:
-                          pending === 1
-                              ? '1 account is waiting for approval'
-                              : `${pending} accounts are waiting for approval`,
+                      title: tn(
+                          ':count account is waiting for approval|:count accounts are waiting for approval',
+                          pending,
+                      ),
                       href: users.url(),
                   },
               ]
             : []),
         ...proposals.map(({ id, title }) => ({
-            title: `“${title}” has a proposed version`,
+            title: t('“:title” has a proposed version', { title }),
             href: proposal.url(id),
         })),
         // shortcut: the detail is all that a summary says about its number. Give it a flag when another module needs one.
         ...moduleSummaries
-            .filter(({ total, detail }) => total > 0 && detail === 'unread')
+            // Both through t(): the module can send it in English or in the language of the panel.
+            .filter(
+                ({ total, detail }) => total > 0 && t(detail) === t('unread'),
+            )
             .map(({ title, href, total }) => ({
-                title: `${title}: ${total} unread`,
+                title: t(':title: :count unread', {
+                    title: t(title),
+                    count: total,
+                }),
                 href,
             })),
     ];
@@ -203,7 +219,7 @@ function NeedsAttention({
                 className="flex items-start gap-2 text-base/6 font-semibold"
             >
                 <TitleIcon icon={BellRing} />
-                Needs attention
+                {t('Needs attention')}
             </h2>
             <DataList>
                 {waiting.map(({ title, href }) => (
@@ -224,7 +240,7 @@ const ServerRendering = ({ administration, onClose }: ComponentProps) =>
             {...administration.rendering}
             action={
                 <CloseButton
-                    title="the warning about pages without text"
+                    title={t('the warning about pages without text')}
                     onClose={onClose}
                 />
             }
@@ -236,7 +252,7 @@ const Setup = ({ administration, onClose }: ComponentProps) =>
 
 const SeeAll = ({ href, title }: { href: string; title: string }) => (
     <TextLink href={href} className="text-sm/6">
-        See all
+        {t('See all')}
         <span className="sr-only">: {title}</span>
     </TextLink>
 );
@@ -244,8 +260,8 @@ const SeeAll = ({ href, title }: { href: string; title: string }) => (
 const RecentPages = ({ recentPages }: DashboardData) => (
     <SectionCard
         icon={FileText}
-        title="Recent pages"
-        action={<SeeAll href={pages.url()} title="Recent pages" />}
+        title={t('Recent pages')}
+        action={<SeeAll href={pages.url()} title={t('Recent pages')} />}
         flush
     >
         {recentPages.length > 0 ? (
@@ -259,12 +275,18 @@ const RecentPages = ({ recentPages }: DashboardData) => (
                                 <span className="mr-3 wrap-anywhere">
                                     {page.path}
                                 </span>{' '}
-                                Updated <RelativeTime date={page.updatedAt} />
+                                {tx('Updated :when', {
+                                    when: (
+                                        <RelativeTime date={page.updatedAt} />
+                                    ),
+                                })}
                             </>
                         }
                         actions={
                             !page.published && (
-                                <StatusBadge state="draft">Draft</StatusBadge>
+                                <StatusBadge state="draft">
+                                    {t('Draft')}
+                                </StatusBadge>
                             )
                         }
                     />
@@ -273,10 +295,12 @@ const RecentPages = ({ recentPages }: DashboardData) => (
         ) : (
             <EmptyState
                 icon={FileText}
-                title="No pages yet"
+                title={t('No pages yet')}
                 action={
                     <Button variant="outline" asChild>
-                        <Link href={create()}>Create the first page</Link>
+                        <Link href={create()}>
+                            {t('Create the first page')}
+                        </Link>
                     </Button>
                 }
             />
@@ -288,38 +312,43 @@ function AtAGlance({ counts, moduleSummaries }: DashboardData) {
     const headingId = useId();
     const totals = [
         {
-            title: 'Pages',
+            title: t('Pages'),
             icon: FileText,
             href: pages.url(),
             total: counts.published + counts.drafts,
-            detail: `${counts.published} published, ${counts.drafts} ${counts.drafts === 1 ? 'draft' : 'drafts'}`,
+            detail: [
+                tn(':count published|:count published', counts.published),
+                tn(':count draft|:count drafts', counts.drafts),
+            ].join(', '),
         },
         {
-            title: 'AI changes to check',
+            title: t('AI changes to check'),
             icon: Bot,
             href: pages.url({ query: { view: 'check' } }),
             total: counts.proposals,
-            detail:
-                counts.proposals === 1
-                    ? 'proposed version'
-                    : 'proposed versions',
+            detail: tn('proposed version|proposed versions', counts.proposals),
         },
         {
-            title: 'Blocks',
+            title: t('Blocks'),
             icon: Blocks,
             href: blocks.url(),
             total: counts.shippedBlocks + counts.installedBlocks,
-            detail: `${counts.shippedBlocks} shipped, ${counts.installedBlocks} installed`,
+            detail: [
+                tn(':count shipped|:count shipped', counts.shippedBlocks),
+                tn(':count installed|:count installed', counts.installedBlocks),
+            ].join(', '),
         },
         {
-            title: 'Media',
+            title: t('Media'),
             icon: Images,
             href: media.url(),
             total: counts.media,
-            detail: counts.media === 1 ? 'image' : 'images',
+            detail: tn('image|images', counts.media),
         },
         ...moduleSummaries.map((summary) => ({
             ...summary,
+            title: t(summary.title),
+            detail: t(summary.detail),
             icon: moduleIcon(summary.icon),
         })),
     ];
@@ -327,7 +356,7 @@ function AtAGlance({ counts, moduleSummaries }: DashboardData) {
     return (
         <section aria-labelledby={headingId}>
             <h2 id={headingId} className="sr-only">
-                At a glance
+                {t('At a glance')}
             </h2>
             {/* As many in a row as there is room for: a row of its own, or one column of three. */}
             <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] md:gap-4">
@@ -378,14 +407,20 @@ function SetupChecklist({
     onClose: () => void;
 }) {
     const steps: (Step & { key: string; done: boolean })[] = [
-        ...(Object.keys(setupSteps) as SetupStep[]).map((step) => ({
-            key: step,
-            ...setupSteps[step],
-            done: setup[step],
-        })),
+        ...(Object.keys(setupSteps) as SetupStep[]).map((step) => {
+            const { title, text, ...others } = setupSteps[step];
+
+            return {
+                key: step,
+                ...others,
+                title: t(title),
+                text: text && t(text),
+                done: setup[step],
+            };
+        }),
         ...moduleSetup.map(({ label, href, done }) => ({
             key: label,
-            title: label,
+            title: t(label),
             href,
             done,
         })),
@@ -401,16 +436,19 @@ function SetupChecklist({
         <div className="relative">
             <SectionCard
                 icon={ListChecks}
-                title="Set up your site"
+                title={t('Set up your site')}
                 action={
                     <>
                         <p className="text-sm/6 text-muted-foreground tabular-nums sm:mr-10">
-                            {done.length} of {steps.length} done
+                            {t(':done of :total done', {
+                                done: done.length,
+                                total: steps.length,
+                            })}
                         </p>
                         {/* In the corner also where the steps done are under the title. */}
                         <div className="absolute top-4 right-4 md:top-5">
                             <CloseButton
-                                title="Set up your site"
+                                title={t('Set up your site')}
                                 onClose={onClose}
                             />
                         </div>
@@ -429,7 +467,7 @@ function SetupChecklist({
                                     </p>
                                     <div className="max-w-xl">
                                         <CopyField
-                                            label="Run on the server"
+                                            label={t('Run on the server')}
                                             value={command}
                                         />
                                     </div>
@@ -460,7 +498,9 @@ function SetupChecklist({
     );
 }
 
-function ModuleList({ title, icon, href, rows }: ModuleListData) {
+function ModuleList({ title: english, icon, href, rows }: ModuleListData) {
+    const title = t(english);
+
     return (
         <SectionCard
             icon={moduleIcon(icon)}
@@ -497,7 +537,7 @@ function ModuleList({ title, icon, href, rows }: ModuleListData) {
                 </DataList>
             ) : (
                 <p className="p-5 text-sm/6 text-muted-foreground md:p-6">
-                    Nothing yet.
+                    {t('Nothing yet.')}
                 </p>
             )}
         </SectionCard>

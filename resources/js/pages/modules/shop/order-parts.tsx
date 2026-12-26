@@ -1,4 +1,5 @@
 import { StatusBadge } from '@/components/status-badge';
+import { msg, t } from '@/lib/t';
 
 export type OrderRow = {
     id: number;
@@ -17,28 +18,28 @@ export type OrderRow = {
 
 export const nameOf = ({ number, is_test }: OrderRow) =>
     is_test
-        ? 'Test'
+        ? t('Test')
         : number === null
-          ? 'Order without number'
-          : `Order ${number}`;
+          ? t('Order without number')
+          : t('Order :number', { number });
 
 const states = {
-    pending: ['off', 'Not paid yet'],
-    paid: ['waits', 'To send'],
-    shipped: ['done', 'Sent'],
-    expired: ['off', 'Not paid in time'],
-    cancelled: ['off', 'Cancelled'],
+    pending: ['off', msg('Not paid yet', 'order')],
+    paid: ['waits', msg('To send', 'order')],
+    shipped: ['done', msg('Sent', 'order')],
+    expired: ['off', msg('Not paid in time', 'order')],
+    cancelled: ['off', msg('Cancelled', 'order')],
 } as const;
 
-/** Each with its shape: what went back, then how it stands. */
+/** Each with its shape: what went back, then how it stands. In English. */
 export const statesOf = (order: OrderRow) => [
     ...(order.refunded_total > 0
         ? [
               [
                   'off',
                   order.refunded_total < order.total
-                      ? 'Partly refunded'
-                      : 'Refunded',
+                      ? msg('Partly refunded', 'order')
+                      : msg('Refunded', 'order'),
               ] as const,
           ]
         : []),
@@ -48,6 +49,6 @@ export const statesOf = (order: OrderRow) => [
 export const State = ({ order }: { order: OrderRow }) =>
     statesOf(order).map(([state, text]) => (
         <StatusBadge key={text} state={state}>
-            {text}
+            {t(text, {}, 'order')}
         </StatusBadge>
     ));

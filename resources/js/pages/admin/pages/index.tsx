@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
+import { languageInText } from '@/components/builder/in-words';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DataCell,
@@ -48,6 +49,7 @@ import { languageName } from '@/lib/language';
 import { create, edit, index, trash } from '@/routes/admin/pages';
 import { show as proposal } from '@/routes/admin/pages/proposal';
 import type { Paginated } from '@/types';
+import { msg, t, tn, tx } from '@/lib/t';
 
 type Version = {
     id: number;
@@ -70,11 +72,16 @@ type Refused = { title: string; errors: Record<string, string> };
 const COLUMNS = 3;
 
 /** After a conflict, which can be with a change of one's own: Back shows the list as it was before it. */
-const refreshed = 'The list is now up to date: check the page, then try again.';
+const refreshed = msg(
+    'The list is now up to date: check the page, then try again.',
+);
 
 /** The server names the places of the blocks as an agent does. Checks of the builder says them for people. */
 const unfinished = (count: number) =>
-    `${count === 1 ? '1 thing is' : `${count} things are`} left to fix in its blocks. Open the page: Checks lists what.`;
+    tn(
+        ':count thing is left to fix in its blocks. Open the page: Checks lists what.|:count things are left to fix in its blocks. Open the page: Checks lists what.',
+        count,
+    );
 
 export default function Pages({
     pages,
@@ -109,21 +116,21 @@ export default function Pages({
 
     return (
         <>
-            <Head title="Pages" />
+            <Head title={t('Pages')} />
 
             <Page>
                 <PageHeader
-                    title="Pages"
+                    title={t('Pages')}
                     actions={
                         <>
                             <Button variant="ghost" asChild>
                                 <Link href={trash()}>
                                     <Trash2 aria-hidden="true" />
-                                    Trash
+                                    {t('Trash')}
                                 </Link>
                             </Button>
                             <Button asChild>
-                                <Link href={create()}>New page</Link>
+                                <Link href={create()}>{t('New page')}</Link>
                             </Button>
                         </>
                     }
@@ -140,20 +147,26 @@ export default function Pages({
                     {refused && <Refusal {...refused} />}
 
                     <ListCard
-                        label="Pages"
+                        label={t('Pages')}
                         views={
                             counts.all > 0 && (
                                 <SectionNav
-                                    label="Views of the pages"
+                                    label={t('Views of the pages')}
                                     value={view}
                                     items={[
-                                        ['all', 'All'],
-                                        ['check', 'To check'],
-                                        ['published', 'Published'],
-                                        ['drafts', 'Drafts'],
+                                        ['all', t('All')],
+                                        ['check', t('To check')],
+                                        [
+                                            'published',
+                                            t('Published', {}, 'pages'),
+                                        ],
+                                        ['drafts', t('Drafts')],
                                         ...others.map((language) => [
                                             `without-${language}`,
-                                            `Without ${languageName(language)}`,
+                                            t('Without :language', {
+                                                language:
+                                                    languageInText(language),
+                                            }),
                                         ]),
                                     ].map(([id, title]) => ({
                                         id,
@@ -168,7 +181,7 @@ export default function Pages({
                             counts.all > 0 && (
                                 <ListSearch
                                     list={pages}
-                                    label="Search by title or path"
+                                    label={t('Search by title or path')}
                                     filters={filters}
                                 />
                             )
@@ -186,13 +199,13 @@ export default function Pages({
                                         title:
                                             others.length > 0
                                                 ? languageName(main)
-                                                : 'Page',
+                                                : t('Page'),
                                         width: `${others.length > 0 ? 65 - Math.min(others.length, COLUMNS - 1) * share : 60}%`,
                                     },
                                     ...(languages.length > COLUMNS
                                         ? [
                                               {
-                                                  title: 'Languages',
+                                                  title: t('Languages'),
                                                   width: '43%',
                                               },
                                           ]
@@ -200,10 +213,10 @@ export default function Pages({
                                               title: languageName(language),
                                               width: `${share}%`,
                                           }))),
-                                    { title: 'State', width: '16%' },
-                                    { title: 'Updated', width: '14%' },
+                                    { title: t('State'), width: '16%' },
+                                    { title: t('Updated'), width: '14%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('Actions'),
                                         width: '5%',
                                         hidden: true,
                                     },
@@ -221,11 +234,13 @@ export default function Pages({
                         ) : pages.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No page matches “${pages.search}”`}
+                                title={t('No page matches “:search”', {
+                                    search: pages.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link href={index()} data={filters}>
-                                            Clear search
+                                            {t('Clear search')}
                                         </Link>
                                     </Button>
                                 }
@@ -235,40 +250,49 @@ export default function Pages({
                                 icon={CircleCheck}
                                 title={
                                     view === 'check'
-                                        ? 'Nothing to check'
+                                        ? t('Nothing to check')
                                         : view === 'published'
-                                          ? 'Nothing is published yet'
+                                          ? t('Nothing is published yet')
                                           : view === 'drafts'
-                                            ? 'No drafts'
-                                            : `Every page is in ${languageName(view.replace('without-', ''))}`
+                                            ? t('No drafts')
+                                            : t('Every page is in :language', {
+                                                  language: languageInText(
+                                                      view.replace(
+                                                          'without-',
+                                                          '',
+                                                      ),
+                                                  ),
+                                              })
                                 }
                                 action={
                                     <Button
                                         variant="outline"
                                         onClick={() => see('all')}
                                     >
-                                        See all the pages
+                                        {t('See all the pages')}
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={FileText}
-                                title="No pages yet"
+                                title={t('No pages yet')}
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link href={create()}>
-                                            Create the first page
+                                            {t('Create the first page')}
                                         </Link>
                                     </Button>
                                 }
                             >
-                                A new page is a draft until you publish it.
+                                {t(
+                                    'A new page is a draft until you publish it.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={pages} label="Pages" />
+                    <Pagination list={pages} label={t('Pages')} />
                 </div>
             </Page>
         </>
@@ -287,27 +311,32 @@ function Waiting({
         <ProposalBand
             title={
                 others.length === 0
-                    ? `An AI agent proposes a new version of “${page.title}”`
-                    : 'An AI agent proposes new versions of your pages'
+                    ? t('An AI agent proposes a new version of “:title”', {
+                          title: page.title,
+                      })
+                    : t('An AI agent proposes new versions of your pages')
             }
             actions={
                 others.length === 0 ? (
                     <Button variant="secondary" asChild>
                         <Link href={proposal(page.id)}>
                             <GitCompare aria-hidden="true" />
-                            Review proposed version
+                            {t('Review proposed version')}
                         </Link>
                     </Button>
                 ) : (
                     <Button variant="secondary" onClick={onSee}>
                         <GitCompare aria-hidden="true" />
-                        See the pages to check
+                        {t('See the pages to check')}
                     </Button>
                 )
             }
         >
-            Visitors see the {others.length === 0 ? 'page' : 'pages'} as now
-            until you accept.
+            {t(
+                others.length === 0
+                    ? 'Visitors see the page as now until you accept.'
+                    : 'Visitors see the pages as now until you accept.',
+            )}
         </ProposalBand>
     );
 }
@@ -338,7 +367,9 @@ function PageRow({
             preserveScroll: 'errors',
             onError: (errors) =>
                 onRefused({
-                    title: `“${page.title}” has no translation yet`,
+                    title: t('“:title” has no translation yet', {
+                        title: page.title,
+                    }),
                     errors,
                 }),
         });
@@ -357,9 +388,11 @@ function PageRow({
                 const count = others.length - ofPage.length;
 
                 onRefused({
-                    title: `“${version.title}” is still a draft`,
+                    title: t('“:title” is still a draft', {
+                        title: version.title,
+                    }),
                     errors: revision
-                        ? { revision: `${revision} ${refreshed}` }
+                        ? { revision: `${revision} ${t(refreshed)}` }
                         : {
                               ...Object.fromEntries(ofPage),
                               ...(count > 0 && { blocks: unfinished(count) }),
@@ -382,7 +415,7 @@ function PageRow({
                 versions.find(({ id }) => id === asked.id)?.revision ??
                 asked.revision,
         },
-        conflictHint: refreshed,
+        conflictHint: t(refreshed),
     });
 
     const name = (language: string) => {
@@ -412,9 +445,19 @@ function PageRow({
                                 variant="ghost"
                                 size="sm"
                                 className="-ml-3"
-                                aria-label={`Languages of ${page.title}: ${versions.length} of ${languages.length}`}
+                                aria-label={t(
+                                    'Languages of :title: :count of :total',
+                                    {
+                                        title: page.title,
+                                        count: versions.length,
+                                        total: languages.length,
+                                    },
+                                )}
                             >
-                                {versions.length} of {languages.length}
+                                {t(':count of :total', {
+                                    count: versions.length,
+                                    total: languages.length,
+                                })}
                                 <ChevronDown aria-hidden="true" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -428,9 +471,11 @@ function PageRow({
                                             <Pencil aria-hidden="true" />
                                             {languageName(language)}
                                             <span className="ml-auto text-xs text-muted-foreground">
-                                                {version.published
-                                                    ? 'Published'
-                                                    : 'Draft'}
+                                                {t(
+                                                    version.published
+                                                        ? 'Published'
+                                                        : 'Draft',
+                                                )}
                                             </span>
                                         </Link>
                                     </DropdownMenuItem>
@@ -440,7 +485,9 @@ function PageRow({
                                         onSelect={() => translate(language)}
                                     >
                                         <Plus aria-hidden="true" />
-                                        Translate into {languageName(language)}
+                                        {t('Translate into :language', {
+                                            language: languageInText(language),
+                                        })}
                                     </DropdownMenuItem>
                                 );
                             })}
@@ -464,7 +511,7 @@ function PageRow({
                                 </div>
                                 {version && !version.published && (
                                     <StatusBadge state="draft">
-                                        Draft
+                                        {t('Draft')}
                                     </StatusBadge>
                                 )}
                             </div>
@@ -481,16 +528,19 @@ function PageRow({
                             className="mr-1 inline-flex rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         >
                             <StatusBadge state="waits">
-                                Proposed version
+                                {t('Proposed version')}
                                 {waiting.length > 1 &&
                                     `, ${languageName(language)}`}
                             </StatusBadge>
-                            <span className="sr-only"> of {title}</span>
+                            <span className="sr-only">
+                                {' '}
+                                {t('of :title', { title })}
+                            </span>
                         </Link>
                     ))
                 ) : (
                     <StatusBadge state={page.published ? 'done' : 'draft'}>
-                        {page.published ? 'Published' : 'Draft'}
+                        {t(page.published ? 'Published' : 'Draft')}
                     </StatusBadge>
                 )}
             </DataCell>
@@ -498,7 +548,7 @@ function PageRow({
                 <RelativeTime date={page.updatedAt} />
             </DataCell>
             <DataCell className="text-right">
-                <RowMenu label={`Actions for ${page.title}`}>
+                <RowMenu label={t('Actions for :title', { title: page.title })}>
                     {languages
                         .flatMap((language) => versionIn(language) ?? [])
                         .map((version, position) => (
@@ -517,17 +567,23 @@ function PageRow({
                 </RowMenu>
                 <ConfirmDialog
                     {...dialog('unpublish')}
-                    title={`Unpublish “${asked.title}”?`}
-                    description={`Visitors who open ${asked.path} get “not found”. The page stays here as a draft, and you can publish it again.`}
-                    confirmLabel="Unpublish page"
+                    title={t('Unpublish “:title”?', { title: asked.title })}
+                    description={t(
+                        'Visitors who open :path get “not found”. The page stays here as a draft, and you can publish it again.',
+                        { path: asked.path },
+                    )}
+                    confirmLabel={t('Unpublish page')}
                     tone="default"
                     form={PageController.unpublish.form(asked.id)}
                 />
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete “${asked.title}”?`}
-                    description={`The page at ${asked.path} goes to the trash: visitors stop seeing it, and another page can take its path. You can restore it from there for 30 days.`}
-                    confirmLabel="Delete page"
+                    title={t('Delete “:title”?', { title: asked.title })}
+                    description={t(
+                        'The page at :path goes to the trash: visitors stop seeing it, and another page can take its path. You can restore it from there for 30 days.',
+                        { path: asked.path },
+                    )}
+                    confirmLabel={t('Delete page')}
                     form={PageController.destroy.form(asked.id)}
                 />
             </DataCell>
@@ -548,11 +604,14 @@ const Translate = ({
         variant="ghost"
         size="sm"
         className="-ml-3 font-normal text-muted-foreground"
-        aria-label={`Translate ${page.title} into ${languageName(language)}`}
+        aria-label={t('Translate :title into :language', {
+            title: page.title,
+            language: languageInText(language),
+        })}
         onClick={onSelect}
     >
         <Plus aria-hidden="true" />
-        Translate
+        {t('Translate')}
     </Button>
 );
 
@@ -597,14 +656,14 @@ function Actions({
             <DropdownMenuItem asChild>
                 <Link href={edit(version.id)}>
                     <Pencil aria-hidden="true" />
-                    Edit
+                    {t('Edit')}
                 </Link>
             </DropdownMenuItem>
             {version.proposed && (
                 <DropdownMenuItem asChild>
                     <Link href={proposal(version.id)}>
                         <GitCompare aria-hidden="true" />
-                        Review proposed version
+                        {t('Review proposed version')}
                     </Link>
                 </DropdownMenuItem>
             )}
@@ -613,19 +672,22 @@ function Actions({
                     <DropdownMenuItem asChild>
                         <a href={version.path} target="_blank" rel="noreferrer">
                             <ExternalLink aria-hidden="true" />
-                            View
-                            <span className="sr-only"> (new tab)</span>
+                            {tx('View<rest> (new tab)</rest>', {
+                                rest: (words) => (
+                                    <span className="sr-only">{words}</span>
+                                ),
+                            })}
                         </a>
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => onAsk('unpublish')}>
                         <GlobeLock aria-hidden="true" />
-                        Unpublish
+                        {t('Unpublish')}
                     </DropdownMenuItem>
                 </>
             ) : (
                 <DropdownMenuItem onSelect={onPublish}>
                     <Globe aria-hidden="true" />
-                    Publish
+                    {t('Publish')}
                 </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -633,17 +695,17 @@ function Actions({
                 onSelect={() => onAsk('delete')}
             >
                 <Trash2 aria-hidden="true" />
-                Delete
+                {t('Delete')}
             </DropdownMenuItem>
         </>
     );
 }
 
-Pages.layout = {
+Pages.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Pages',
+            title: t('Pages'),
             href: index(),
         },
     ],
-};
+});

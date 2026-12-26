@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { languageName } from '@/lib/language';
+import { msg, t } from '@/lib/t';
 
 type Words = { base: string; word: string };
 
@@ -25,8 +26,8 @@ type Props = {
 const address = '/admin/articles/addresses';
 
 const fields = {
-    base: 'Word for the articles',
-    word: 'Word for the categories',
+    base: msg('Word for the articles'),
+    word: msg('Word for the categories'),
 };
 
 const stored = ({ languages, revision }: Props) => ({
@@ -55,16 +56,18 @@ export default function Addresses(props: Props) {
 
     return (
         <>
-            <Head title="Addresses" />
+            <Head title={t('Addresses')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
-                    title="Addresses"
-                    description="The words in the addresses of the articles, in each language of the site."
+                    title={t('Addresses')}
+                    description={t(
+                        'The words in the addresses of the articles, in each language of the site.',
+                    )}
                     actions={
                         <Button form="addresses" disabled={form.processing}>
-                            Save
+                            {t('Save')}
                         </Button>
                     }
                 />
@@ -90,18 +93,18 @@ export default function Addresses(props: Props) {
                         aside={
                             <SectionCard
                                 icon={Info}
-                                title="When you change a word"
+                                title={t('When you change a word')}
                             >
                                 <ul className="space-y-3 text-sm/6 text-muted-foreground">
                                     <li>
-                                        Old addresses of categories and of the
-                                        feed lead to the new ones.
+                                        {t(
+                                            'Old addresses of categories and of the feed lead to the new ones.',
+                                        )}
                                     </li>
                                     <li>
-                                        The articles you already have stay where
-                                        they are, and so does the page that
-                                        lists them. Change their paths in the
-                                        builder.
+                                        {t(
+                                            'The articles you already have stay where they are, and so does the page that lists them. Change their paths in the builder.',
+                                        )}
                                     </li>
                                 </ul>
                             </SectionCard>
@@ -125,7 +128,7 @@ export default function Addresses(props: Props) {
                                                     <FieldRow
                                                         key={name}
                                                         id={`${language}-${name}`}
-                                                        label={fields[name]}
+                                                        label={t(fields[name])}
                                                         required
                                                         error={
                                                             errors[
@@ -168,15 +171,15 @@ export default function Addresses(props: Props) {
                                         <dl className="grid gap-x-6 gap-y-1 text-sm/6 sm:grid-cols-[auto_minmax(0,1fr)]">
                                             {[
                                                 [
-                                                    'A new article',
+                                                    t('A new article'),
                                                     `${base}/spring-roses`,
                                                 ],
                                                 [
-                                                    'A category',
+                                                    t('A category'),
                                                     `${base}/${words.word || '…'}/garden-tips`,
                                                 ],
                                                 [
-                                                    'The feed',
+                                                    t('The feed'),
                                                     `${base}/feed.xml`,
                                                 ],
                                             ].map(([name, path]) => (
@@ -204,6 +207,6 @@ export default function Addresses(props: Props) {
     );
 }
 
-Addresses.layout = {
-    breadcrumbs: [{ title: 'Addresses', href: address }],
-};
+Addresses.layout = () => ({
+    breadcrumbs: [{ title: t('Addresses'), href: address }],
+});

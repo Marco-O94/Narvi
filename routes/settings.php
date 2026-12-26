@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\ProviderLoginController;
+use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\AuthenticationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -31,7 +32,8 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+    Route::get('settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
+    Route::put('settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
 
     Route::middleware(RequirePassword::class)->group(function () {
         Route::get('settings/tokens', [TokensController::class, 'index'])->name('tokens.index');

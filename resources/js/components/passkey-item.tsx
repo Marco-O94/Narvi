@@ -2,27 +2,41 @@ import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegi
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataRow } from '@/components/data-list';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 import type { Passkey } from '@/types/auth';
 
 export default function PasskeyItem({ passkey }: { passkey: Passkey }) {
+    const { name, authenticator, created_at_diff, last_used_at_diff } = passkey;
+    const added = authenticator
+        ? t(':authenticator, added :when', {
+              authenticator,
+              when: created_at_diff,
+          })
+        : t('Added :when', { when: created_at_diff });
+    const used = last_used_at_diff
+        ? t('last used :when', { when: last_used_at_diff })
+        : t('never used');
+
     return (
         <DataRow
-            title={passkey.name}
-            meta={`${passkey.authenticator ? `${passkey.authenticator}, added` : 'Added'} ${passkey.created_at_diff}, ${passkey.last_used_at_diff ? `last used ${passkey.last_used_at_diff}` : 'never used'}`}
+            title={name}
+            meta={`${added}, ${used}`}
             actions={
                 <ConfirmDialog
                     trigger={
                         <Button variant="outline" size="sm">
                             {/* In one element: the space between two would be the gap of the button. */}
                             <span>
-                                Remove
-                                <span className="sr-only"> {passkey.name}</span>
+                                {t('Remove')}
+                                <span className="sr-only"> {name}</span>
                             </span>
                         </Button>
                     }
-                    title={`Remove “${passkey.name}”?`}
-                    description="You can no longer log in with this passkey."
-                    confirmLabel="Remove passkey"
+                    title={t('Remove “:name”?', { name })}
+                    description={t(
+                        'You can no longer log in with this passkey.',
+                    )}
+                    confirmLabel={t('Remove passkey')}
                     form={destroy.form(passkey.id)}
                 />
             }

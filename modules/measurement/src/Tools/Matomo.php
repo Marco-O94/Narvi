@@ -27,20 +27,20 @@ class Matomo extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'Visits, pages and orders, on your own server or in the cloud of Matomo.';
+        return __('Visits, pages and orders, on your own server or in the cloud of Matomo.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, the site they came from, what they press and their IP address go to the Matomo server at this address. Its owner decides who reads them.';
+        return __('The address of each page that a visitor opens, the site they came from, what they press and their IP address go to the Matomo server at this address. Its owner decides who reads them.');
     }
 
     protected function properties(): array
     {
         return [
-            'address' => ['type' => 'string', 'title' => 'Address of Matomo', 'pattern' => self::ADDRESS, 'maxLength' => 200, 'description' => 'Where your Matomo is, such as "https://stats.example.com". The browser of each visitor runs the script that this address gives.'],
-            'site' => ['type' => 'integer', 'title' => 'Number of the site', 'minimum' => 1, 'maximum' => 1000000, 'description' => 'The ID of this site in Matomo, under Administration, Websites.'],
-            'cookies' => ['type' => 'boolean', 'default' => false, 'description' => 'Recognize a visitor who comes back. Without it Matomo leaves no cookie and does not read the features of the browser.'],
+            'address' => ['type' => 'string', 'title' => __('Address of Matomo'), 'pattern' => self::ADDRESS, 'maxLength' => 200, 'description' => __('Where your Matomo is, such as "https://stats.example.com". The browser of each visitor runs the script that this address gives.')],
+            'site' => ['type' => 'integer', 'title' => __('Number of the site'), 'minimum' => 1, 'maximum' => 1000000, 'description' => __('The ID of this site in Matomo, under Administration, Websites.')],
+            'cookies' => ['type' => 'boolean', 'default' => false, 'description' => __('Recognize a visitor who comes back. Without it Matomo leaves no cookie and does not read the features of the browser.')],
         ];
     }
 
@@ -85,7 +85,7 @@ class Matomo extends Tool implements GivesResults
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key to read the numbers', 'required' => false, 'for' => 'address', 'hint' => 'An auth token, from Personal, Security in Matomo, best of a user who can only see this site. Without it the panel and your AI agent have no numbers of this tool.']];
+        return ['key' => ['label' => __('Key to read the numbers'), 'required' => false, 'for' => 'address', 'hint' => __('An auth token, from Personal, Security in Matomo, best of a user who can only see this site. Without it the panel and your AI agent have no numbers of this tool.')]];
     }
 
     public function counted(stdClass $settings): string
@@ -95,7 +95,7 @@ class Matomo extends Tool implements GivesResults
 
     public function gaps(): ?string
     {
-        return 'Matomo says on which page something happened only for page views: the rest are numbers of the whole site. Links to other sites, checkouts and orders are only in Matomo.';
+        return __('Matomo says on which page something happened only for page views: the rest are numbers of the whole site. Links to other sites, checkouts and orders are only in Matomo.');
     }
 
     /**

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { moduleIcon } from '@/components/module-icon';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { t } from '@/lib/t';
 import { toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { ai } from '@/routes/admin';
@@ -38,13 +39,16 @@ export function useNavigation() {
     const groups = new Map<string, NavGroup>();
 
     for (const { group, icon, ...item } of moduleNavigation) {
+        // From the providers of the modules, where the check of the texts finds them.
+        item.title = t(item.title);
+
         if (group === null) {
             alone.push({ ...item, icon: moduleIcon(icon) });
         } else if (groups.has(group)) {
             groups.get(group)!.items.push(item);
         } else {
             groups.set(group, {
-                title: group,
+                title: t(group),
                 icon: moduleIcon(icon),
                 items: [item],
             });
@@ -55,37 +59,37 @@ export function useNavigation() {
         {
             label: null,
             entries: [
-                { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+                { title: t('Dashboard'), href: dashboard(), icon: LayoutGrid },
                 {
-                    title: 'Pages',
+                    title: t('Pages'),
                     href: pages(),
                     icon: FileText,
                     waiting: waiting?.pages,
                 },
-                { title: 'Media', href: media(), icon: Images },
+                { title: t('Media'), href: media(), icon: Images },
                 ...alone,
             ],
         },
-        { label: 'Modules', entries: [...groups.values()] },
+        { label: t('Modules'), entries: [...groups.values()] },
         {
-            label: 'Build',
+            label: t('Build'),
             entries: [
-                { title: 'Blocks', href: blocks(), icon: Blocks },
-                { title: 'AI', href: ai(), icon: Bot },
+                { title: t('Blocks'), href: blocks(), icon: Blocks },
+                { title: t('AI'), href: ai(), icon: Bot },
             ],
         },
     ];
 
     if (auth.user?.is_admin) {
         sections.push({
-            label: 'Administration',
+            label: t('Administration'),
             entries: [
-                { title: 'Site', href: site(), icon: Globe },
-                { title: 'Marketplace', href: marketplace(), icon: Store },
+                { title: t('Site'), href: site(), icon: Globe },
+                { title: t('Marketplace'), href: marketplace(), icon: Store },
                 ...(hasIntegrations
                     ? [
                           {
-                              title: 'Integrations',
+                              title: t('Integrations'),
                               href: integrations(),
                               icon: Plug,
                               waiting: waiting?.integrations,
@@ -93,13 +97,13 @@ export function useNavigation() {
                       ]
                     : []),
                 {
-                    title: 'Users',
+                    title: t('Users'),
                     href: users(),
                     icon: Users,
                     waiting: waiting?.users,
                 },
-                { title: 'Login', href: login(), icon: KeyRound },
-                { title: 'Updates', href: updates(), icon: CircleArrowUp },
+                { title: t('Login'), href: login(), icon: KeyRound },
+                { title: t('Updates'), href: updates(), icon: CircleArrowUp },
             ],
         });
     }

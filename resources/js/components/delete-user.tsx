@@ -6,6 +6,7 @@ import { FieldRow } from '@/components/field-row';
 import PasswordInput from '@/components/password-input';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 
 export default function DeleteUser() {
     const id = useId();
@@ -14,9 +15,11 @@ export default function DeleteUser() {
     return (
         <SectionCard
             icon={UserX}
-            title="Delete account"
+            title={t('Delete account')}
             tone="danger"
-            description="Removes your account, your access tokens and your passkeys for good. The pages and the images you made stay on the site."
+            description={t(
+                'Removes your account, your access tokens and your passkeys for good. The pages and the images you made stay on the site.',
+            )}
         >
             <ConfirmDialog
                 trigger={
@@ -26,12 +29,14 @@ export default function DeleteUser() {
                         data-test="delete-user-button"
                     >
                         <Trash2 aria-hidden="true" />
-                        Delete account
+                        {t('Delete account')}
                     </Button>
                 }
-                title="Delete your account?"
-                description="You are logged out at once, and nobody can bring the account back. Type your password to confirm."
-                confirmLabel="Delete account"
+                title={t('Delete your account?')}
+                description={t(
+                    'You are logged out at once, and nobody can bring the account back. Type your password to confirm.',
+                )}
+                confirmLabel={t('Delete account')}
                 form={{
                     ...ProfileController.destroy.form(),
                     onError: () => password.current?.focus(),
@@ -40,7 +45,7 @@ export default function DeleteUser() {
                 {(errors) => (
                     <FieldRow
                         id={id}
-                        label="Password"
+                        label={t('Password')}
                         error={errors.password}
                         required
                     >

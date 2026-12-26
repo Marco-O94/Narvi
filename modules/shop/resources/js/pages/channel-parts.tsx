@@ -20,6 +20,7 @@ import { Violations } from '@/components/violations';
 import { useLastResult } from '@/hooks/use-last-result';
 import { dateOf } from '@/pages/modules/shop/amounts';
 import { textLink } from '@/pages/modules/shop/product-parts';
+import { msg, t, tn, tx } from '@/lib/t';
 
 type Choice = 'in' | 'out' | 'category';
 
@@ -56,15 +57,15 @@ export type Problem = {
 export const channelsAddress = '/admin/shop/channels';
 
 const words: Record<Choice, string> = {
-    in: 'In',
-    out: 'Out',
-    category: 'As its category',
+    in: msg('In'),
+    out: msg('Out'),
+    category: msg('As its category'),
 };
 
 const actions: Record<Choice, string> = {
-    in: 'Put in',
-    out: 'Take out',
-    category: 'Follow its category',
+    in: msg('Put in'),
+    out: msg('Take out'),
+    category: msg('Follow its category'),
 };
 
 /** In or out, and for a product as its category. Another choice opens a dialog that asks why. */
@@ -96,13 +97,13 @@ export function ChoiceSegments({
     const held = choice ?? ('product' in of ? 'category' : null);
 
     if (!mayChange) {
-        return words[held ?? 'out'];
+        return t(words[held ?? 'out']);
     }
 
     return (
         <>
             <div className="flex w-fit [&_button]:flex-none">
-                <Segments label={`${label}: in or out`}>
+                <Segments label={t(':label: in or out', { label })}>
                     {offered.map((one) => (
                         <SegmentButton
                             key={one}
@@ -114,7 +115,7 @@ export function ChoiceSegments({
                         >
                             <span className="flex items-center gap-1.5 px-3 whitespace-nowrap">
                                 {one === held && <Check aria-hidden="true" />}
-                                {words[one]}
+                                {t(words[one])}
                             </span>
                         </SegmentButton>
                     ))}
@@ -125,19 +126,25 @@ export function ChoiceSegments({
                 onOpenChange={(isOpen) => setAsk({ asked, isOpen })}
                 title={
                     asked === 'category'
-                        ? `Let ${name} follow its category?`
+                        ? t('Let :name follow its category?', { name })
                         : asked === 'in'
-                          ? `Put ${name} in ${channel.title}?`
-                          : `Take ${name} out of ${channel.title}?`
+                          ? t('Put :name in :title?', {
+                                name,
+                                title: channel.title,
+                            })
+                          : t('Take :name out of :title?', {
+                                name,
+                                title: channel.title,
+                            })
                 }
-                description={
+                description={t(
                     asked === 'in'
                         ? 'A channel refuses some kinds of goods, and one refused product can put the whole account at risk. Read its policy first: Narvi does not know whether these goods are allowed.'
                         : asked === 'out'
                           ? 'It leaves the file at once, also when little is left in it, and the channel stops showing it when it reads the file the next time. For something that is only sold out, set the stock to 0 instead.'
-                          : 'It is in the channel when its category is.'
-                }
-                confirmLabel={actions[asked]}
+                          : 'It is in the channel when its category is.',
+                )}
+                confirmLabel={t(actions[asked])}
                 tone="default"
                 data={{ ...of, choice: asked }}
                 form={{
@@ -153,8 +160,8 @@ export function ChoiceSegments({
                     <>
                         <FieldRow
                             id="reason"
-                            label="Why"
-                            hint="It stays in the history."
+                            label={t('Why')}
+                            hint={t('It stays in the history.')}
                             required
                             error={reason}
                         >
@@ -169,8 +176,8 @@ export function ChoiceSegments({
                         </FieldRow>
                         <FieldRow
                             id="policy"
-                            label="Policy that you read"
-                            hint="Its address, if there is one."
+                            label={t('Policy that you read')}
+                            hint={t('Its address, if there is one.')}
                             error={policy}
                         >
                             {(control) => (
@@ -201,7 +208,7 @@ const Policy = ({ policy }: { policy: string | null }) =>
                 rel="noreferrer"
                 className={textLink}
             >
-                Policy
+                {t('Policy')}
             </a>
         </>
     );
@@ -209,8 +216,10 @@ const Policy = ({ policy }: { policy: string | null }) =>
 const whoOf = ({ by_agent, by, at }: Decided) =>
     `${
         by_agent
-            ? `Asked by an AI agent, confirmed by ${by ?? 'somebody'}`
-            : (by ?? 'Nobody who is still here')
+            ? by
+                ? t('Asked by an AI agent, confirmed by :name', { name: by })
+                : t('Asked by an AI agent, confirmed by somebody')
+            : (by ?? t('Nobody who is still here'))
     }, ${dateOf(at)}`;
 
 /** The reason of the choice, who made it, and the ones before. */
@@ -241,7 +250,9 @@ export function Why({
             )}
             {waiting && (
                 <StatusBadge state="waits">
-                    An AI agent asks for {words[waiting.choice]}
+                    {t('An AI agent asks for :choice', {
+                        choice: t(words[waiting.choice]),
+                    })}
                 </StatusBadge>
             )}
             {before.length > 0 && (
@@ -251,7 +262,7 @@ export function Why({
                             aria-hidden="true"
                             className="size-3.5 transition-transform group-data-[state=open]:rotate-90"
                         />
-                        History
+                        {t('History')}
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                         <ul className="mt-1 space-y-2 border-l pl-3">
@@ -259,7 +270,7 @@ export function Why({
                                 <li key={entry.id}>
                                     <p>
                                         <strong className="font-medium">
-                                            {words[entry.choice]}:
+                                            {t(words[entry.choice])}:
                                         </strong>{' '}
                                         {entry.reason}
                                         <Policy {...entry} />
@@ -318,15 +329,14 @@ export function AskedChoices({
             },
             onError: (errors) =>
                 setRefused({
-                    title: `The answer for ${choice.name} was not saved`,
+                    title: t('The answer for :name was not saved', {
+                        name: choice.name,
+                    }),
                     errors,
                 }),
         });
     const change = ({ now, waiting }: AskedChoice) => (
-        <Change
-            from={now === null ? words.out : words[now]}
-            to={words[waiting.choice]}
-        />
+        <Change from={t(words[now ?? 'out'])} to={t(words[waiting.choice])} />
     );
     const buttons = (choice: AskedChoice) =>
         mayChange && (
@@ -334,40 +344,52 @@ export function AskedChoices({
                 <Button
                     variant="outline"
                     disabled={sending}
-                    aria-label={`Refuse: ${choice.name} in ${choice.title}`}
+                    aria-label={t('Refuse: :name in :title', {
+                        name: choice.name,
+                        title: choice.title,
+                    })}
                     onClick={() => answer(choice, 'delete')}
                 >
-                    Refuse
+                    {t('Refuse')}
                 </Button>
                 <Button
                     variant="secondary"
                     disabled={sending}
-                    aria-label={`Confirm: ${choice.name} in ${choice.title}`}
+                    aria-label={t('Confirm: :name in :title', {
+                        name: choice.name,
+                        title: choice.title,
+                    })}
                     onClick={() => answer(choice, 'post')}
                 >
-                    Confirm
+                    {t('Confirm')}
                 </Button>
             </>
         );
-    const why = ({ waiting }: AskedChoice) => (
-        <>
-            “{waiting.reason}” Read the{' '}
-            {waiting.policy ? (
-                <a
-                    href={waiting.policy}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`${textLink} text-foreground`}
-                >
-                    policy
-                </a>
-            ) : (
-                'policy'
-            )}{' '}
-            yourself: an agent can be wrong about it.
-        </>
+    const why = ({ waiting }: AskedChoice) =>
+        tx(
+            '“:reason” Read the <policy>policy</policy> yourself: an agent can be wrong about it.',
+            {
+                reason: waiting.reason,
+                policy: (words) =>
+                    waiting.policy ? (
+                        <a
+                            href={waiting.policy}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`${textLink} text-foreground`}
+                        >
+                            {words}
+                        </a>
+                    ) : (
+                        words
+                    ),
+            },
+        );
+    const note = t(
+        mayChange
+            ? 'Nothing changes until you confirm it.'
+            : 'Nothing changes until an administrator confirms it.',
     );
-    const note = `Nothing changes until ${mayChange ? 'you confirm' : 'an administrator confirms'} it.`;
 
     return (
         <Leave>
@@ -379,7 +401,14 @@ export function AskedChoices({
                 >
                     {total === 1 ? (
                         <ProposalBand
-                            title={`An AI agent asks to ${asks(first)}`}
+                            title={t(
+                                first.waiting.choice === 'in'
+                                    ? 'An AI agent asks to put :name in :title'
+                                    : first.waiting.choice === 'out'
+                                      ? 'An AI agent asks to take :name out of :title'
+                                      : 'An AI agent asks to let :name follow its category in :title',
+                                { name: first.name, title: first.title },
+                            )}
                             media={<Agent />}
                             change={change(first)}
                             actions={buttons(first)}
@@ -388,7 +417,9 @@ export function AskedChoices({
                         </ProposalBand>
                     ) : (
                         <ProposalBand
-                            title={`An AI agent asks for ${total} changes`}
+                            title={t('An AI agent asks for :total changes', {
+                                total,
+                            })}
                             media={<Agent />}
                             list={
                                 <AnimatedList className="divide-y border-t">
@@ -419,10 +450,12 @@ export function AskedChoices({
                                 </AnimatedList>
                             }
                         >
-                            Read the policy of the channel yourself: an agent
-                            can be wrong about it. {note}
+                            {t(
+                                'Read the policy of the channel yourself: an agent can be wrong about it.',
+                            )}{' '}
+                            {note}
                             {total > choices.length &&
-                                ' The others come up as you answer these.'}
+                                ` ${t('The others come up as you answer these.')}`}
                         </ProposalBand>
                     )}
                     {refused && <Refusal {...refused} />}
@@ -434,10 +467,10 @@ export function AskedChoices({
 
 const asks = ({ waiting: { choice }, name, title }: AskedChoice) =>
     choice === 'in'
-        ? `put ${name} in ${title}`
+        ? t('put :name in :title', { name, title })
         : choice === 'out'
-          ? `take ${name} out of ${title}`
-          : `let ${name} follow its category in ${title}`;
+          ? t('take :name out of :title', { name, title })
+          : t('let :name follow its category in :title', { name, title });
 
 const Agent = () => (
     <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
@@ -448,11 +481,15 @@ const Agent = () => (
 export const problemsBadge = (problems: Problem[]) => {
     const errors = problems.filter(({ severity }) => severity === 'error');
     const count = errors.length || problems.length;
-    const word = errors.length > 0 ? 'error' : 'warning';
 
     return (
         <StatusBadge state={errors.length > 0 ? 'error' : 'improve'}>
-            {count} {count === 1 ? word : `${word}s`}
+            {tn(
+                errors.length > 0
+                    ? ':count error|:count errors'
+                    : ':count warning|:count warnings',
+                count,
+            )}
         </StatusBadge>
     );
 };

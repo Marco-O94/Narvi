@@ -159,6 +159,9 @@ Show each field with `FieldRow` of `@/components/field-row`, which says the mess
 
 A `Button` of `@/components/ui/button` takes its icon from the first word of its label, such as Save or Add. Put another icon before the label and it shows that one, and a `Spinner` while the label says that it works.
 
+Write each text with `t()` of `@/lib/t`, and in PHP with `__()`. The Italian is in `lang/it.json` of the module, which its provider loads with `loadJsonTranslationsFrom()`: see
+[The language of the panel](panel-language.md).
+
 Send the addresses of the module to the page as props, with `route(..., absolute: false)`. Do not import them from `@/routes` or
 `@/actions`: those files are generated from the installed routes, so without the module the build would fail.
 

@@ -152,9 +152,9 @@ class Article extends Model
     public static function messages(): array
     {
         return [
-            ...array_fill_keys(['published_on.before_or_equal', 'updated_on.before_or_equal', 'reviewed_on.before_or_equal'], 'This day has not come yet.'),
-            ...array_fill_keys(['author_id.exists', 'reviewer_id.exists'], 'No author has this id.'),
-            'categories.*.exists' => 'No category has this id.',
+            ...array_fill_keys(['published_on.before_or_equal', 'updated_on.before_or_equal', 'reviewed_on.before_or_equal'], __('This day has not come yet.')),
+            ...array_fill_keys(['author_id.exists', 'reviewer_id.exists'], __('No author has this id.')),
+            'categories.*.exists' => __('No category has this id.'),
         ];
     }
 

@@ -9,6 +9,7 @@ import { IconButton } from '@/components/icon-button';
 import { placed } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
 import { useRoot } from '@/components/builder/root';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 export type Problem = 'error' | 'warning';
@@ -120,16 +121,16 @@ export function Navigator({
 
     return (
         <section
-            aria-label="Navigator"
+            aria-label={t('Navigator')}
             data-side="right"
             className="relative z-10 flex w-64 max-w-[88vw] shrink-0 flex-col border-l bg-card max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-raised"
         >
             <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-4">
-                <h2 className="text-sm/5 font-semibold">Navigator</h2>
+                <h2 className="text-sm/5 font-semibold">{t('Navigator')}</h2>
                 <IconButton
                     size="sm"
                     className="px-2"
-                    label="Close the navigator"
+                    label={t('Close the navigator')}
                     onClick={onClose}
                 >
                     <X aria-hidden="true" />
@@ -138,7 +139,13 @@ export function Navigator({
             <ul
                 ref={ref}
                 role="tree"
-                aria-label={`Blocks of the ${root}`}
+                aria-label={t(
+                    root === 'page'
+                        ? 'Blocks of the page'
+                        : root === 'header'
+                          ? 'Blocks of the header'
+                          : 'Blocks of the footer',
+                )}
                 className="group/tree relative min-h-0 flex-1 overflow-y-auto p-2 [overflow-anchor:none]"
                 onFocus={onFocus}
                 onPointerDown={(event: PointerEvent) => {
@@ -205,7 +212,13 @@ export function Navigator({
             </ul>
             {rows.length === 0 && (
                 <p className="p-4 text-sm/6 text-muted-foreground">
-                    The {root} has no blocks yet.
+                    {t(
+                        root === 'page'
+                            ? 'The page has no blocks yet.'
+                            : root === 'header'
+                              ? 'The header has no blocks yet.'
+                              : 'The footer has no blocks yet.',
+                    )}
                 </p>
             )}
         </section>
@@ -281,7 +294,7 @@ const TreeRow = memo(function TreeRow({
                         )}
                     />
                     <span className="sr-only">
-                        {problem === 'error' ? ', to fix' : ', worth a look'}
+                        {`, ${t(problem === 'error' ? 'to fix' : 'worth a look')}`}
                     </span>
                 </>
             )}

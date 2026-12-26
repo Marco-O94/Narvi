@@ -92,7 +92,7 @@ class Author extends Model
      */
     public static function messages(): array
     {
-        return ['page.exists' => 'No page has this path.', 'profiles.*.url' => 'Each address must start with https://.'];
+        return ['page.exists' => __('No page has this path.'), 'profiles.*.url' => __('Each address must start with https://.')];
     }
 
     /**

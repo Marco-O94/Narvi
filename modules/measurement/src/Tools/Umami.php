@@ -28,19 +28,19 @@ class Umami extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'Visits and pages in a simple form.';
+        return __('Visits and pages in a simple form.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, the site they came from, what they press, the size of their screen and their IP address go to the Umami server at this address.';
+        return __('The address of each page that a visitor opens, the site they came from, what they press, the size of their screen and their IP address go to the Umami server at this address.');
     }
 
     protected function properties(): array
     {
         return [
-            'address' => ['type' => 'string', 'title' => 'Address of Umami', 'pattern' => self::ADDRESS, 'maxLength' => 200, 'default' => 'https://cloud.umami.is', 'description' => '"https://cloud.umami.is", or that of your own server. The browser of each visitor runs the script that this address gives.'],
-            'website' => ['type' => 'string', 'title' => 'Website ID', 'pattern' => '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', 'description' => 'The ID of this site in Umami, under Settings, Websites.'],
+            'address' => ['type' => 'string', 'title' => __('Address of Umami'), 'pattern' => self::ADDRESS, 'maxLength' => 200, 'default' => 'https://cloud.umami.is', 'description' => __('"https://cloud.umami.is", or that of your own server. The browser of each visitor runs the script that this address gives.')],
+            'website' => ['type' => 'string', 'title' => __('Website ID'), 'pattern' => '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', 'description' => __('The ID of this site in Umami, under Settings, Websites.')],
         ];
     }
 
@@ -64,7 +64,7 @@ class Umami extends Tool implements GivesResults
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key to read the numbers', 'required' => false, 'for' => 'address', 'hint' => 'An API key of Umami 3, from its settings. Without it the panel and your AI agent have no numbers of this tool.']];
+        return ['key' => ['label' => __('Key to read the numbers'), 'required' => false, 'for' => 'address', 'hint' => __('An API key of Umami 3, from its settings. Without it the panel and your AI agent have no numbers of this tool.')]];
     }
 
     public function counted(stdClass $settings): string
@@ -74,7 +74,7 @@ class Umami extends Tool implements GivesResults
 
     public function gaps(): ?string
     {
-        return 'Umami says on which page something happened only for page views: the rest are numbers of the whole site.';
+        return __('Umami says on which page something happened only for page views: the rest are numbers of the whole site.');
     }
 
     /**

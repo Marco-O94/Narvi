@@ -14,6 +14,7 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFreshErrors } from '@/hooks/use-form';
+import { t, tx } from '@/lib/t';
 import { CategoriesField, PersonField, written } from '../article-fields';
 import type { Named } from '../article-fields';
 
@@ -179,19 +180,19 @@ export default function Article({
     return (
         <Group
             icon={Newspaper}
-            title="Article"
+            title={t('Article')}
             summary={
                 isArticle
-                    ? [author?.name ?? 'No author yet', chosen]
+                    ? [author?.name ?? t('No author yet'), chosen]
                           .filter(Boolean)
                           .join(', ')
-                    : 'Not an article'
+                    : t('Not an article')
             }
-            note={isDirty && 'You have changes here that are not saved.'}
+            note={isDirty && t('You have changes here that are not saved.')}
         >
             {isArticle ? (
                 <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 wrap-anywhere [&>dt]:text-muted-foreground">
-                    <dt>Author</dt>
+                    <dt>{t('Author')}</dt>
                     <dd className="flex items-center gap-2">
                         {author?.picture && (
                             <img
@@ -200,29 +201,29 @@ export default function Article({
                                 className="size-5 shrink-0 rounded-full object-cover"
                             />
                         )}
-                        {author?.name ?? 'Nobody yet'}
+                        {author?.name ?? t('Nobody yet')}
                     </dd>
-                    <dt>Published</dt>
+                    <dt>{t('Published', {}, 'article')}</dt>
                     <dd>
                         {stored.published_on
                             ? written(stored.published_on)
-                            : 'Not yet'}
+                            : t('Not yet')}
                     </dd>
                     {stored.updated_on && (
                         <>
-                            <dt>Updated</dt>
+                            <dt>{t('Updated', {}, 'article')}</dt>
                             <dd>{written(stored.updated_on)}</dd>
                         </>
                     )}
                     {(stored.reviewed_on || reviewer) && (
                         <>
-                            <dt>Reviewed</dt>
+                            <dt>{t('Reviewed')}</dt>
                             <dd>
                                 {stored.reviewed_on &&
                                     written(stored.reviewed_on)}{' '}
                                 {reviewer && (
                                     <span className="text-muted-foreground">
-                                        by {reviewer.name}
+                                        {t('by :name', { name: reviewer.name })}
                                     </span>
                                 )}
                             </dd>
@@ -230,7 +231,7 @@ export default function Article({
                     )}
                     {stored.sources.length > 0 && (
                         <>
-                            <dt>Sources</dt>
+                            <dt>{t('Sources')}</dt>
                             <dd className="tabular-nums">
                                 {stored.sources.length}
                             </dd>
@@ -239,9 +240,11 @@ export default function Article({
                     {chosen && (
                         <>
                             <dt>
-                                {stored.categories.length > 1
-                                    ? 'Categories'
-                                    : 'Category'}
+                                {t(
+                                    stored.categories.length > 1
+                                        ? 'Categories'
+                                        : 'Category',
+                                )}
                             </dt>
                             <dd>{chosen}</dd>
                         </>
@@ -249,16 +252,19 @@ export default function Article({
                 </dl>
             ) : (
                 <p className="text-pretty text-muted-foreground">
-                    For a page that somebody wrote: say who, when, and where its
-                    facts come from.
+                    {t(
+                        'For a page that somebody wrote: say who, when, and where its facts come from.',
+                    )}
                 </p>
             )}
 
             <DetailSheet
                 open={open}
                 onOpenChange={setOpen}
-                title="Article"
-                description="Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once."
+                title={t('Article')}
+                description={t(
+                    'Visitors and search engines can read all of this. It is saved apart from the page, and on a public page it changes at once.',
+                )}
                 trigger={
                     <Button
                         ref={edit}
@@ -266,7 +272,11 @@ export default function Article({
                         variant="outline"
                         size="sm"
                     >
-                        {isArticle ? 'Edit the article' : 'Make it an article'}
+                        {t(
+                            isArticle
+                                ? 'Edit the article'
+                                : 'Make it an article',
+                        )}
                     </Button>
                 }
                 // The dialog that comes in its place keeps the focus.
@@ -282,7 +292,7 @@ export default function Article({
                                     setDeleting(true);
                                 }}
                             >
-                                Not an article
+                                {t('Not an article')}
                             </Button>
                         )}
                         <Button
@@ -290,7 +300,7 @@ export default function Article({
                             form="article-form"
                             disabled={saving.processing}
                         >
-                            Save article
+                            {t('Save article')}
                         </Button>
                     </>
                 }
@@ -310,23 +320,27 @@ export default function Article({
 
                     {person(
                         'author_id',
-                        'Author',
-                        'Nobody yet',
+                        t('Author'),
+                        t('Nobody yet'),
                         <TextLink href={authorsUrl}>
-                            {authors.length === 0
-                                ? 'Add the first author'
-                                : 'Change the authors'}
+                            {t(
+                                authors.length === 0
+                                    ? 'Add the first author'
+                                    : 'Change the authors',
+                            )}
                         </TextLink>,
                     )}
                     {day(
                         'published_on',
-                        'Published on',
-                        'Leave it empty for the day the page becomes public.',
+                        t('Published on'),
+                        t(
+                            'Leave it empty for the day the page becomes public.',
+                        ),
                     )}
                     {day(
                         'updated_on',
-                        'Updated on',
-                        'Saving the page does not change it.',
+                        t('Updated on'),
+                        t('Saving the page does not change it.'),
                     )}
 
                     <CategoriesField
@@ -337,46 +351,50 @@ export default function Article({
                     >
                         <p className="text-xs/5 text-muted-foreground">
                             <TextLink href={categoriesUrl}>
-                                {categories.length === 0
-                                    ? 'Add the first category'
-                                    : 'Change the categories'}
+                                {t(
+                                    categories.length === 0
+                                        ? 'Add the first category'
+                                        : 'Change the categories',
+                                )}
                             </TextLink>
                         </p>
                     </CategoriesField>
 
                     {person(
                         'reviewer_id',
-                        'Reviewed by',
-                        'Nobody',
-                        'Another author who checked the facts.',
+                        t('Reviewed by'),
+                        t('Nobody'),
+                        t('Another author who checked the facts.'),
                     )}
                     {data.reviewer_id !== null &&
-                        day('reviewed_on', 'Reviewed on')}
+                        day('reviewed_on', t('Reviewed on'))}
 
                     <fieldset className="space-y-3">
                         <legend className="text-sm/5 font-medium">
-                            Sources
+                            {t('Sources')}
                         </legend>
                         <p className="text-xs/5 text-muted-foreground">
-                            Visitors read them in this order.
+                            {t('Visitors read them in this order.')}
                         </p>
                         {data.sources.map((source, index) => (
                             <div
                                 // A source has nothing that names it, and all of what it shows is in the props.
                                 key={index}
                                 role="group"
-                                aria-label={`Source ${index + 1}`}
+                                aria-label={t('Source :number', {
+                                    number: index + 1,
+                                })}
                                 className="space-y-4 border-b pb-4"
                             >
                                 {(['title', 'url'] as const).map((name) => (
                                     <FieldRow
                                         key={name}
                                         id={`article-source-${index}-${name}`}
-                                        label={
+                                        label={t(
                                             name === 'title'
                                                 ? 'Title'
-                                                : 'Address'
-                                        }
+                                                : 'Address',
+                                        )}
                                         error={
                                             errors[`sources.${index}.${name}`]
                                         }
@@ -410,11 +428,14 @@ export default function Article({
                                     onClick={() => removeSource(index)}
                                 >
                                     <X aria-hidden="true" />
-                                    Remove
-                                    <span className="sr-only">
-                                        {' '}
-                                        source {index + 1}
-                                    </span>
+                                    {tx('Remove<rest> source :number</rest>', {
+                                        rest: (words) => (
+                                            <span className="sr-only">
+                                                {words}
+                                            </span>
+                                        ),
+                                        number: index + 1,
+                                    })}
                                 </Button>
                             </div>
                         ))}
@@ -434,7 +455,7 @@ export default function Article({
                             }
                         >
                             <Plus aria-hidden="true" />
-                            Add source
+                            {t('Add source')}
                         </Button>
                     </fieldset>
                 </form>
@@ -442,9 +463,11 @@ export default function Article({
             <ConfirmDialog
                 open={deleting}
                 onOpenChange={setDeleting}
-                title="Turn it back into a page?"
-                description="The page and its text stay. Its author, its dates, its sources and its categories are deleted for good."
-                confirmLabel="Delete article details"
+                title={t('Turn it back into a page?')}
+                description={t(
+                    'The page and its text stay. Its author, its dates, its sources and its categories are deleted for good.',
+                )}
+                confirmLabel={t('Delete article details')}
                 data={{ revision: stored.revision }}
                 form={{
                     action: address,

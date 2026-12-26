@@ -41,6 +41,7 @@ class ShopServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'shop');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         Event::listen(OrderChanged::class, Mail::about(...));
         Event::listen(PaymentChanged::class, Payments::heard(...));
@@ -54,7 +55,7 @@ class ShopServiceProvider extends ServiceProvider
         $modules->sharedRoutes('shop', 'shop.buy.', OnlyWhenOpen::isTaken(...));
         // A product without its picture would leave every channel. A deleted product counts, because it can come back.
         $modules->images('shop', fn (): Collection => Product::withTrashed()->with(['variants' => fn (Relation $variants) => $variants->select(['id', 'product_id', 'picture'])])->orderBy('title')->get(['id', 'title', 'pictures', 'deleted_at'])->map(fn (Product $product): array => [
-            'name' => ($product->trashed() ? 'deleted product' : 'product')." \"$product->title\"",
+            'name' => __($product->trashed() ? 'deleted product ":title"' : 'product ":title"', ['title' => $product->title]),
             'href' => $product->trashed() ? null : route('shop.products.edit', $product, absolute: false),
             'holds' => [$product->pictures, $product->variants->pluck('picture')],
         ]));
@@ -73,23 +74,23 @@ class ShopServiceProvider extends ServiceProvider
         $modules->navigation('shop', 'Settings', 'shop.settings.edit', 'administer');
         $modules->summary('shop', 'Orders to send', 'shop.orders.index', fn (): array => [
             'total' => OrdersController::in(Order::query(), 'send')->count(),
-            'detail' => ($problems = OrdersController::in(Order::query(), 'problem')->count()) === 0 ? 'paid' : "paid, and $problems with a problem",
+            'detail' => ($problems = OrdersController::in(Order::query(), 'problem')->count()) === 0 ? __('paid') : __('paid, and :count with a problem', ['count' => $problems]),
         ]);
         $modules->summary('shop', 'Withdrawals to settle', 'shop.withdrawals.index', fn (): array => [
             'total' => Withdrawal::query()->whereNull('handled_at')->count(),
-            'detail' => ($failed = Mail::query()->where('status', 'failed')->count()) === 0 ? 'from buyers' : "$failed of the mails of the shop could not be sent",
+            'detail' => ($failed = Mail::query()->where('status', 'failed')->count()) === 0 ? __('from buyers') : __(':count of the mails of the shop could not be sent', ['count' => $failed]),
         ]);
         $modules->summary('shop', 'Prices to confirm', 'shop.products.index', fn (): array => [
             'total' => WaitingPrice::query()->count(),
-            'detail' => 'that an agent asked for',
+            'detail' => __('that an agent asked for'),
         ], ['price' => 'waiting']);
         $modules->summary('shop', 'Sales channels', 'shop.channels.index', fn (): array => [
             'total' => ChannelChoice::query()->where('waits', true)->count() + Feed::query()->whereNotNull('held_rows')->count(),
-            'detail' => 'to decide',
+            'detail' => __('to decide'),
         ]);
         $modules->dashboardList('shop', 'orders', 'Orders to send', 'The five orders that wait the longest to be sent, with who bought and the amount.', 'shop.orders.index', fn (): Collection => OrdersController::in(Order::query(), 'send')->with('addresses')->oldest('id')->limit(5)->get()->map(fn (Order $order): array => [
             'title' => implode(', ', array_filter(["#$order->number", $order->addresses->firstWhere('kind', 'billing')?->data['name']])),
-            'detail' => Money::shown($order->total, $order->currency, 'en'),
+            'detail' => Money::shown($order->total, $order->currency, app()->getLocale()),
             'href' => route('shop.orders.show', $order, absolute: false),
             'at' => $order->placed_at,
         ]));
@@ -114,9 +115,9 @@ class ShopServiceProvider extends ServiceProvider
 
         // Nobody would hear that the money arrived. A page that nobody closed counts no more after an hour, also when the schedule does not run.
         $modules->staysOn('shop', fn (): ?string => match (true) {
-            Payment::query()->where('is_test', false)->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open])->where('closes_at', '>', now()->subHour())->exists() => 'Somebody is paying now. Try again in an hour.',
-            Payment::query()->where('is_test', false)->where('status', PaymentStatus::Processing)->exists() => 'The money of an order is still on its way, which can take some days. Look under Orders.',
-            Refund::query()->where('status', RefundStatus::Created)->exists() => 'A refund still waits for the answer of the provider. Look under Orders.',
+            Payment::query()->where('is_test', false)->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open])->where('closes_at', '>', now()->subHour())->exists() => (string) __('Somebody is paying now. Try again in an hour.'),
+            Payment::query()->where('is_test', false)->where('status', PaymentStatus::Processing)->exists() => (string) __('The money of an order is still on its way, which can take some days. Look under Orders.'),
+            Refund::query()->where('status', RefundStatus::Created)->exists() => (string) __('A refund still waits for the answer of the provider. Look under Orders.'),
             default => null,
         });
 

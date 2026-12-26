@@ -9,12 +9,13 @@ import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { t } from '@/lib/t';
 import { store } from '@/routes/password/confirm';
 
 export default function ConfirmPassword() {
     return (
         <>
-            <Head title="Confirm password" />
+            <Head title={t('Confirm password')} />
 
             <Form
                 {...store.form()}
@@ -25,7 +26,7 @@ export default function ConfirmPassword() {
                     <>
                         <FieldRow
                             id="password"
-                            label="Password"
+                            label={t('Password')}
                             error={errors.password}
                         >
                             {(control) => (
@@ -46,7 +47,7 @@ export default function ConfirmPassword() {
                             data-test="confirm-password-button"
                         >
                             {processing && <Spinner />}
-                            Confirm password
+                            {t('Confirm password')}
                         </Button>
                     </>
                 )}
@@ -57,14 +58,15 @@ export default function ConfirmPassword() {
                     options: confirmOptions(),
                     submit: confirmStore(),
                 }}
-                label="Confirm with a passkey"
+                label={t('Confirm with a passkey')}
             />
         </>
     );
 }
 
-ConfirmPassword.layout = {
-    title: 'Confirm password',
-    description:
+ConfirmPassword.layout = () => ({
+    title: t('Confirm password'),
+    description: t(
         'The next screen is protected, so it asks for your password again.',
-};
+    ),
+});

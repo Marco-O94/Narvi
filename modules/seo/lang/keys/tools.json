@@ -1,0 +1,10 @@
+{
+    "about": "The first sentence of the tools of this module, which the AI screen shows.",
+    "keys": [
+        "Read the facts of the business that runs the site",
+        "List the addresses that visitors asked for in the last 90 days and that are not there, the most asked for first",
+        "How the pages did in Google Search between the days \"from\" and \"to\", as Google Search Console says, read once a day",
+        "Change the facts of the business",
+        "Check the published pages, the header and the footer for what makes them hard to find or to trust"
+    ]
+}

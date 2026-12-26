@@ -61,7 +61,7 @@ final readonly class Dashboard
 
             if (in_array($module, $this->modules->off, true)) {
                 $title = $this->modules->included[$module]['title'];
-                $components[$name] = ['title' => "$title (off): $list", 'description' => "Shows nothing while the module $title is off, and keeps its place for when it is on again.", 'module' => $module];
+                $components[$name] = ['title' => __(':title (off): :list', ['title' => $title, 'list' => $list]), 'description' => __('Shows nothing while the module :title is off, and keeps its place for when it is on again.', ['title' => $title]), 'module' => $module];
             }
         }
 
@@ -182,7 +182,7 @@ final readonly class Dashboard
         $refuse = fn (string $path, string $rule, string $message, mixed $found = null): Violation => new Violation('sections', $path, $rule, $message, $found);
 
         if (! is_array($sections) || ! array_is_list($sections) || $sections === [] || count($sections) > self::MAX_SECTIONS) {
-            return [$refuse('', 'sections', 'A dashboard is a list of 1 to '.self::MAX_SECTIONS.' sections.')];
+            return [$refuse('', 'sections', __('A dashboard is a list of 1 to :max sections.', ['max' => self::MAX_SECTIONS]))];
         }
 
         $components = $this->components($site);
@@ -195,13 +195,13 @@ final readonly class Dashboard
             if (! is_array($section) || array_diff_key($section, ['columns' => null, 'wide' => null]) !== []
                 || ! is_array($columns) || ! array_is_list($columns) || $columns === [] || count($columns) > self::MAX_COLUMNS
                 || ! array_all($columns, fn (mixed $column): bool => is_array($column) && array_is_list($column))) {
-                $violations[] = $refuse("/$at", 'columns', 'A section holds "columns", a list of 1 to '.self::MAX_COLUMNS.' columns that are each a list of names of components, and "wide" when the first of two is the wider one. Nothing else.');
+                $violations[] = $refuse("/$at", 'columns', __('A section holds "columns", a list of 1 to :max columns that are each a list of names of components, and "wide" when the first of two is the wider one. Nothing else.', ['max' => self::MAX_COLUMNS]));
 
                 continue;
             }
 
             if (array_key_exists('wide', $section) && (! is_bool($section['wide']) || ($section['wide'] && count($columns) !== 2))) {
-                $violations[] = $refuse("/$at/wide", 'wide', '"wide" is true or false, and only a section of two columns can have a wide one.', $section['wide']);
+                $violations[] = $refuse("/$at/wide", 'wide', __('"wide" is true or false, and only a section of two columns can have a wide one.'), $section['wide']);
             }
 
             foreach ($columns as $column => $names) {
@@ -211,7 +211,7 @@ final readonly class Dashboard
                     if (! is_string($name) || ! isset($components[$name])) {
                         $violations[] = $refuse($path, 'component', $this->unknown($name, array_keys($components)), $name);
                     } elseif (isset($placed[$name])) {
-                        $violations[] = $refuse($path, 'twice', "\"$name\" is on the dashboard twice, and would show the same both times. Leave one.", $name);
+                        $violations[] = $refuse($path, 'twice', __('":name" is on the dashboard twice, and would show the same both times. Leave one.', ['name' => $name]), $name);
                     } else {
                         $placed[$name] = true;
                     }
@@ -230,8 +230,8 @@ final readonly class Dashboard
         $module = is_string($name) ? explode('/', $name)[0] : null;
 
         return in_array($module, $this->modules->off, true)
-            ? "\"$name\" would be of the module \"$module\", which is off. An administrator turns modules on in the panel, under Marketplace."
-            : 'The dashboard has no component with this name. Those it has are: '.implode(', ', $known).'.';
+            ? __('":name" would be of the module ":module", which is off. An administrator turns modules on in the panel, under Marketplace.', ['name' => $name, 'module' => $module])
+            : __('The dashboard has no component with this name. Those it has are: :names.', ['names' => implode(', ', $known)]);
     }
 
     /**

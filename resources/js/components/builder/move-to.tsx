@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { t } from '@/lib/t';
 
 /** Every place that a block can go to, for who does not drag. */
 export function MoveTo({
@@ -79,11 +80,14 @@ export function MoveTo({
             <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>
-                        Move {block ? title(block.type) : ''}
+                        {t('Move :title', {
+                            title: block ? title(block.type) : '',
+                        })}
                     </DialogTitle>
                     <DialogDescription>
-                        Choose where it goes. In a block it becomes the last
-                        one.
+                        {t(
+                            'Choose where it goes. In a block it becomes the last one.',
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <ul className="-mx-2">
@@ -93,7 +97,13 @@ export function MoveTo({
                         }
                     >
                         <ArrowUpToLine aria-hidden="true" />
-                        Top of the {root}
+                        {t(
+                            root === 'page'
+                                ? 'Top of the page'
+                                : root === 'header'
+                                  ? 'Top of the header'
+                                  : 'Top of the footer',
+                        )}
                     </Target>
                     {open && inside(blocks, 0)}
                     <Target
@@ -105,7 +115,13 @@ export function MoveTo({
                         }
                     >
                         <ArrowDownToLine aria-hidden="true" />
-                        End of the {root}
+                        {t(
+                            root === 'page'
+                                ? 'End of the page'
+                                : root === 'header'
+                                  ? 'End of the header'
+                                  : 'End of the footer',
+                        )}
                     </Target>
                 </ul>
             </DialogContent>

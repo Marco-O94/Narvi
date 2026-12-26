@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\PanelErrorPage;
 use App\Integrations;
 use App\Models\Page;
 use App\Models\User;
@@ -78,6 +79,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             // Only the panel shows it.
             'name' => $site->name ?? config('app.name'),
+            ...PanelErrorPage::isPanel($request) ? ['panelLanguage' => app()->getLocale()] : [],
             'auth' => [
                 'user' => $user,
             ],

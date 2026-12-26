@@ -13,6 +13,7 @@ import { Page, PageHeader } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
 import TextLink from '@/components/text-link';
+import { msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -37,9 +38,9 @@ export type Place = {
 const address = '/admin/seo/audit';
 
 const views = [
-    ['all', 'All'],
-    ['improve', 'To improve'],
-    ['questions', 'Questions'],
+    ['all', msg('All')],
+    ['improve', msg('To improve')],
+    ['questions', msg('Questions')],
 ] as const;
 
 export default function Audit({
@@ -53,25 +54,27 @@ export default function Audit({
 }) {
     return (
         <>
-            <Head title="SEO check" />
+            <Head title={t('SEO check')} />
 
             <Page>
                 <PageHeader
-                    title="SEO check"
-                    description="What makes the published pages hard to find or to trust. A question may be right as it is."
+                    title={t('SEO check')}
+                    description={t(
+                        'What makes the published pages hard to find or to trust. A question may be right as it is.',
+                    )}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Findings by page"
+                        label={t('Findings by page')}
                         views={
                             counts.all > 0 && (
                                 <SectionNav
-                                    label="Views of the findings"
+                                    label={t('Views of the findings')}
                                     value={view}
                                     items={views.map(([id, title]) => ({
                                         id,
-                                        title,
+                                        title: t(title),
                                         count: counts[id],
                                     }))}
                                     onSelect={(id) =>
@@ -96,8 +99,11 @@ export default function Audit({
                                     'max-lg:min-w-0',
                                 )}
                                 columns={[
-                                    { title: 'Page', width: '27%' },
-                                    { title: 'What to look at', width: '73%' },
+                                    { title: t('Page'), width: '27%' },
+                                    {
+                                        title: t('What to look at'),
+                                        width: '73%',
+                                    },
                                 ]}
                             >
                                 {places.data.map((place) => (
@@ -110,21 +116,22 @@ export default function Audit({
                         ) : (
                             <EmptyState
                                 icon={CircleCheck}
-                                title={
+                                title={t(
                                     counts.all === 0
                                         ? 'Nothing to report'
                                         : view === 'improve'
                                           ? 'Nothing to improve'
-                                          : 'No questions'
-                                }
+                                          : 'No questions',
+                                )}
                             >
-                                The check reads the published pages each time
-                                you open this screen.
+                                {t(
+                                    'The check reads the published pages each time you open this screen.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={places} label="Findings" />
+                    <Pagination list={places} label={t('Findings')} />
                 </div>
             </Page>
         </>
@@ -146,7 +153,9 @@ function PlaceRow({ place }: { place: Place }) {
                 }
                 meta={
                     action?.label ? (
-                        <TextLink href={action.href}>{action.label}</TextLink>
+                        <TextLink href={action.href}>
+                            {t(action.label)}
+                        </TextLink>
                     ) : (
                         path && <span className="wrap-anywhere">{path}</span>
                     )
@@ -169,7 +178,7 @@ function FindingItem({
     finding: Finding;
 }) {
     const Icon = question ? CircleHelp : TriangleAlert;
-    const state = question ? 'Question' : 'To improve';
+    const state = t(question ? 'Question' : 'To improve');
 
     return (
         <li className="flex items-start gap-2">
@@ -191,7 +200,9 @@ function FindingItem({
                     {reviewsUrl && (
                         <>
                             {' '}
-                            <TextLink href={reviewsUrl}>Page reviews</TextLink>
+                            <TextLink href={reviewsUrl}>
+                                {t('Page reviews')}
+                            </TextLink>
                         </>
                     )}
                 </p>
@@ -200,6 +211,6 @@ function FindingItem({
     );
 }
 
-Audit.layout = {
-    breadcrumbs: [{ title: 'SEO check', href: address }],
-};
+Audit.layout = () => ({
+    breadcrumbs: [{ title: t('SEO check'), href: address }],
+});

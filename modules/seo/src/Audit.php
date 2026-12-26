@@ -61,7 +61,7 @@ final class Audit
             event($this->found);
         } catch (Throwable $exception) {
             Theme::hourly('seo-audit', fn () => report($exception));
-            $this->found->add(new Violation('site', '', 'module', 'A check that another module adds did not work, so its part is missing here. The log of the application says why.'));
+            $this->found->add(new Violation('site', '', 'module', __('A check that another module adds did not work, so its part is missing here. The log of the application says why.')));
         }
 
         $this->contacts($business);
@@ -76,7 +76,7 @@ final class Audit
         foreach ($listed as $path => $page) {
             if ($path !== '/' && ! isset($this->found->linked[$path])) {
                 $this->say($page, 'orphan', 'No other page links to this one, and neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.',
-                    'No page links here', 'Neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.');
+                    __('No page links here'), __('Neither do the header and the footer, so visitors do not find it. Link to it from a page on the same subject.'));
             }
         }
 
@@ -103,7 +103,7 @@ final class Audit
         $this->found->shown($content['types']);
 
         foreach ($content['emptyAlts'] as $at) {
-            $this->found->add(new Violation($file, $at, 'alt', 'Is this image only decoration? Its alternative text is empty, so who cannot see it is not told that it is there. If it shows something, say what.'), $page?->id, isQuestion: true);
+            $this->found->add(new Violation($file, $at, 'alt', __('Is this image only decoration? Its alternative text is empty, so who cannot see it is not told that it is there. If it shows something, say what.')), $page?->id, isQuestion: true);
         }
 
         return $content['headings'];
@@ -115,7 +115,7 @@ final class Audit
     private function headings(Page $page, array $headings): void
     {
         if (! in_array(1, array_column($headings, 0), true)) {
-            $this->say($page, 'heading', 'The page has no heading of level 1. Add one at the top that says what the page is about.', 'No heading of level 1', 'Add one at the top that says what the page is about.');
+            $this->say($page, 'heading', 'The page has no heading of level 1. Add one at the top that says what the page is about.', __('No heading of level 1'), __('Add one at the top that says what the page is about.'));
         }
 
         $previous = null;
@@ -123,7 +123,7 @@ final class Audit
         foreach ($headings as [$level, $at]) {
             if ($previous !== null && $level > $previous + 1) {
                 $this->say($page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.',
-                    'A heading skips a level', "Level $level comes after level $previous. Use level ".($previous + 1).', or add the heading that is missing between the two.', $at, $level);
+                    __('A heading skips a level'), __('Level :level comes after level :previous. Use level :next, or add the heading that is missing between the two.', ['level' => $level, 'previous' => $previous, 'next' => $previous + 1]), $at, $level);
             }
 
             $previous = $level;
@@ -143,7 +143,7 @@ final class Audit
                     // The same name may be right in two languages.
                     $same[$rule]["$page->language ".Str::lower(Str::squish($text))][] = $path;
                 } else {
-                    $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.", "No $rule of its own", 'Write one or two sentences on what a visitor finds there.');
+                    $this->say($page, $rule, "The page has no $rule of its own. Write one or two sentences on what a visitor finds there.", $rule === 'title' ? __('No title of its own') : __('No description of its own'), __('Write one or two sentences on what a visitor finds there.'));
                 }
             }
         }
@@ -153,7 +153,12 @@ final class Audit
                 foreach ($paths as $path) {
                     $other = $paths[0] === $path ? $paths[1] : $paths[0];
                     $more = count($paths) > 2 ? ' and '.(count($paths) - 2).' more' : '';
-                    $this->say($pages[$path], $rule, "The page \"$other\"$more ".($more === '' ? 'has' : 'have')." the same $rule. Give each page one that says what only it holds.", "Same $rule as $other$more", 'Give each page one that says what only it holds.');
+                    $this->say($pages[$path], $rule, "The page \"$other\"$more ".($more === '' ? 'has' : 'have')." the same $rule. Give each page one that says what only it holds.", match (true) {
+                        $rule === 'title' && $more === '' => __('Same title as :path', ['path' => $other]),
+                        $rule === 'title' => __('Same title as :path and :count more', ['path' => $other, 'count' => count($paths) - 2]),
+                        $more === '' => __('Same description as :path', ['path' => $other]),
+                        default => __('Same description as :path and :count more', ['path' => $other, 'count' => count($paths) - 2]),
+                    }, __('Give each page one that says what only it holds.'));
                 }
             }
         }
@@ -229,16 +234,16 @@ final class Audit
 
             // The same number may be written without the prefix of the country.
             if ($telephone !== '' && str_starts_with($link, 'tel:') && ! str_ends_with($telephone, ltrim($number = $digits($link), '0')) && ! str_ends_with($number, ltrim($telephone, '0'))) {
-                $this->found->add(new Violation($file, $at, 'telephone', "Is this number right? The facts of the business have {$business->facts['telephone']}.", $link), $page?->id, isQuestion: true);
+                $this->found->add(new Violation($file, $at, 'telephone', __('Is this number right? The facts of the business have :telephone.', ['telephone' => $business->facts['telephone']]), $link), $page?->id, isQuestion: true);
             }
         }
 
         if ($about === null) {
-            $this->found->add(new Violation('site', '', 'about', 'Which page says who runs the site? People trust a site when they know who is behind it. Name the page in the facts of the business, or write it.'), isQuestion: true);
+            $this->found->add(new Violation('site', '', 'about', __('Which page says who runs the site? People trust a site when they know who is behind it. Name the page in the facts of the business, or write it.')), isQuestion: true);
         }
 
         if ($contact === null && ! $canWrite) {
-            $this->found->add(new Violation('site', '', 'contact', 'How does a visitor reach you? No page has a form to write to you or a link to an email address or a telephone number, and the facts of the business name no contact page.'), isQuestion: true);
+            $this->found->add(new Violation('site', '', 'contact', __('How does a visitor reach you? No page has a form to write to you or a link to an email address or a telephone number, and the facts of the business name no contact page.')), isQuestion: true);
         }
     }
 

@@ -48,7 +48,7 @@ class SearchConsole implements TestableIntegration
 
     public function description(): string
     {
-        return 'What people search for before they find you.';
+        return __('What people search for before they find you.');
     }
 
     public function group(): IntegrationGroup
@@ -68,7 +68,7 @@ class SearchConsole implements TestableIntegration
                 'type' => 'string',
                 'maxLength' => 255,
                 'pattern' => '^(sc-domain:[a-z0-9.-]+|https?://[^\s?#]+/)$',
-                'description' => 'The property as Search Console names it: "sc-domain:example.com" for a domain, or the whole address with the "/" at the end, such as "https://www.example.com/".',
+                'description' => __('The property as Search Console names it: "sc-domain:example.com" for a domain, or the whole address with the "/" at the end, such as "https://www.example.com/".'),
             ],
         ]];
     }
@@ -76,8 +76,8 @@ class SearchConsole implements TestableIntegration
     public function secrets(): array
     {
         return ['key' => [
-            'label' => 'Google key',
-            'hint' => 'The whole content of the JSON key of a service account that is a user of the property, with the permission “Restricted”. The Search Console API must be on in its Google Cloud project. A JSON of the type "authorized_user", for your own account, works too.',
+            'label' => __('Google key'),
+            'hint' => __('The whole content of the JSON key of a service account that is a user of the property, with the permission “Restricted”. The Search Console API must be on in its Google Cloud project. A JSON of the type "authorized_user", for your own account, works too.'),
         ]];
     }
 

@@ -114,11 +114,11 @@ final readonly class Business
     public static function messages(): array
     {
         return [
-            'country.regex' => 'The country must be its code of two capital letters, such as IT.',
-            'telephone.regex' => 'The telephone must be a number with its prefix, such as +39 06 1234567.',
-            'hours.*.closes.different' => 'The opening and the closing time must be different.',
-            'exceptions.*.closes.different' => 'The opening and the closing time must be different.',
-            ...array_fill_keys(array_map(fn (string $name): string => "$name.exists", self::PAGES), 'No page has this path.'),
+            'country.regex' => __('The country must be its code of two capital letters, such as IT.'),
+            'telephone.regex' => __('The telephone must be a number with its prefix, such as +39 06 1234567.'),
+            'hours.*.closes.different' => __('The opening and the closing time must be different.'),
+            'exceptions.*.closes.different' => __('The opening and the closing time must be different.'),
+            ...array_fill_keys(array_map(fn (string $name): string => "$name.exists", self::PAGES), __('No page has this path.')),
         ];
     }
 

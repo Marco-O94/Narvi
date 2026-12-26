@@ -43,10 +43,7 @@ class AuditController extends Controller
         return Inertia::render('modules/seo/audit', [
             'places' => [
                 ...Arr::only($page->onEachSide(1)->through(fn ($place): array => [
-                    'title' => $titles[$place[0]['page_id']] ?? match ($place[0]['file']) {
-                        'site' => 'The whole site',
-                        default => Str::ucfirst(Str::chopStart($place[0]['file'], 'page ')),
-                    },
+                    'title' => $titles[$place[0]['page_id']] ?? self::nameOf($place[0]['file']),
                     'path' => str_starts_with($place[0]['file'], 'page ') ? substr($place[0]['file'], 5) : null,
                     // Whether a page is still right is not said in its editor.
                     'action' => $place->every('rule', 'review') ? null : $this->action($place[0], $isAdministrator),
@@ -57,6 +54,23 @@ class AuditController extends Controller
             'view' => $view,
             'counts' => ['all' => $findings->count(), 'improve' => $improvements->count(), 'questions' => $questions->count()],
         ]);
+    }
+
+    /**
+     * What a place is called that is not a page: the whole site, or a header or a footer, also that of a language.
+     */
+    private static function nameOf(string $file): string
+    {
+        [$part, $language] = [...explode(' in ', $file, 2), null];
+
+        return match (true) {
+            $file === 'site' => __('The whole site'),
+            $file === 'header' => __('Header'),
+            $file === 'footer' => __('Footer'),
+            $part === 'header' => __('Header in :language', ['language' => $language]),
+            $part === 'footer' => __('Footer in :language', ['language' => $language]),
+            default => Str::ucfirst(Str::chopStart($file, 'page ')),
+        };
     }
 
     /**
@@ -83,8 +97,8 @@ class AuditController extends Controller
         if ($finding['rule'] === 'review') {
             return [
                 'question' => true,
-                'name' => 'Is it still right?',
-                'text' => 'It was to be checked again by '.Carbon::parse($finding['found'])->format('M j, Y').'. When it is, say so under',
+                'name' => __('Is it still right?'),
+                'text' => __('It was to be checked again by :day. When it is, say so under', ['day' => Carbon::parse($finding['found'])->isoFormat('ll')]),
                 'reviewsUrl' => route('seo.reviews.index', absolute: false),
             ];
         }

@@ -24,6 +24,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { t, tx } from '@/lib/t';
 import { edit as editPage } from '@/routes/admin/pages';
 import { edit } from '@/routes/admin/site';
 import type { Paginated } from '@/types';
@@ -46,17 +47,18 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                     className="flex items-start gap-2 text-base/6 font-semibold"
                 >
                     <TitleIcon icon={CornerDownRight} />
-                    Redirects
+                    {t('Redirects')}
                 </h2>
                 <p className="max-w-prose text-sm/6 text-muted-foreground">
-                    Old paths that send visitors to a page, or say that a page
-                    is gone for good.
+                    {t(
+                        'Old paths that send visitors to a page, or say that a page is gone for good.',
+                    )}
                 </p>
             </div>
             <Toolbar end={<AddRedirect />}>
                 <ListSearch
                     list={redirects}
-                    label="Search redirects by path"
+                    label={t('Search redirects by path')}
                     name="redirects_search"
                 />
             </Toolbar>
@@ -64,7 +66,7 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                 redirects.search ? (
                     <EmptyState
                         icon={CornerDownRight}
-                        title="No redirect matches the search"
+                        title={t('No redirect matches the search')}
                         action={
                             <Button variant="outline" asChild>
                                 <Link
@@ -72,15 +74,19 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                                     preserveScroll
                                     preserveState
                                 >
-                                    Clear search
+                                    {t('Clear search')}
                                 </Link>
                             </Button>
                         }
                     />
                 ) : (
-                    <EmptyState icon={CornerDownRight} title="No redirects yet">
-                        Add one when an address that people still use has no
-                        page any more.
+                    <EmptyState
+                        icon={CornerDownRight}
+                        title={t('No redirects yet')}
+                    >
+                        {t(
+                            'Add one when an address that people still use has no page any more.',
+                        )}
                     </EmptyState>
                 )
             ) : (
@@ -97,20 +103,26 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere whitespace-normal">
                                     {page ? (
                                         <span>
-                                            to{' '}
-                                            <TextLink href={editPage(page.id)}>
-                                                {page.path}
-                                            </TextLink>
+                                            {tx('to <a>:path</a>', {
+                                                a: (words) => (
+                                                    <TextLink
+                                                        href={editPage(page.id)}
+                                                    >
+                                                        {words}
+                                                    </TextLink>
+                                                ),
+                                                path: page.path,
+                                            })}
                                         </span>
                                     ) : (
-                                        <span>gone for good</span>
+                                        <span>{t('gone for good')}</span>
                                     )}
                                     {page && !published && (
                                         <span className="flex flex-wrap items-center gap-x-2">
                                             <StatusBadge state="draft">
-                                                Draft page
+                                                {t('Draft page')}
                                             </StatusBadge>
-                                            visitors get “not found”
+                                            {t('visitors get “not found”')}
                                         </span>
                                     )}
                                 </span>
@@ -121,18 +133,22 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            aria-label={`Delete the redirect from ${path}`}
+                                            aria-label={t(
+                                                'Delete the redirect from :path',
+                                                { path },
+                                            )}
                                         >
-                                            Delete
+                                            {t('Delete')}
                                         </Button>
                                     }
-                                    title="Delete this redirect?"
-                                    description={
+                                    title={t('Delete this redirect?')}
+                                    description={t(
                                         page
-                                            ? `Visitors who open ${path} will get “not found”.`
-                                            : `Search engines will no longer be told that ${path} is gone for good. Visitors still get “not found”.`
-                                    }
-                                    confirmLabel="Delete"
+                                            ? 'Visitors who open :path will get “not found”.'
+                                            : 'Search engines will no longer be told that :path is gone for good. Visitors still get “not found”.',
+                                        { path },
+                                    )}
+                                    confirmLabel={t('Delete')}
                                     form={SiteController.destroyRedirect.form(
                                         id,
                                     )}
@@ -144,7 +160,7 @@ export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
             )}
             <Pagination
                 list={redirects}
-                label="Redirects"
+                label={t('Redirects')}
                 // Not links: they would discard what is not saved in the other sections.
                 onSelect={(url) =>
                     router.get(
@@ -195,13 +211,13 @@ function AddRedirect() {
         >
             <DialogTrigger asChild>
                 <Button variant="outline" className="text-foreground">
-                    Add redirect
+                    {t('Add redirect')}
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Add a redirect</DialogTitle>
+                <DialogTitle>{t('Add a redirect')}</DialogTitle>
                 <DialogDescription>
-                    It works as soon as you add it.
+                    {t('It works as soon as you add it.')}
                 </DialogDescription>
                 <Form
                     {...SiteController.storeRedirect.form()}
@@ -226,8 +242,10 @@ function AddRedirect() {
                         <>
                             <FieldRow
                                 id="redirect-path"
-                                label="From"
-                                hint="The old path, as it was: capital letters count."
+                                label={t('From', {}, 'redirect')}
+                                hint={t(
+                                    'The old path, as it was: capital letters count.',
+                                )}
                                 error={errors.path}
                                 required
                             >
@@ -242,16 +260,18 @@ function AddRedirect() {
                                 )}
                             </FieldRow>
                             <CheckboxField
-                                label="Gone for good"
-                                hint="Nothing replaces the old page, and search engines are told so."
+                                label={t('Gone for good')}
+                                hint={t(
+                                    'Nothing replaces the old page, and search engines are told so.',
+                                )}
                                 checked={gone}
                                 onChange={setGone}
                             />
                             {!gone && (
                                 <FieldRow
                                     id="redirect-target"
-                                    label="To"
-                                    hint="The path of a page of this site."
+                                    label={t('To', {}, 'redirect')}
+                                    hint={t('The path of a page of this site.')}
                                     error={errors.target}
                                     required
                                 >
@@ -268,11 +288,11 @@ function AddRedirect() {
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button type="submit" disabled={processing}>
-                                    Add redirect
+                                    {t('Add redirect')}
                                 </Button>
                             </DialogFooter>
                         </>

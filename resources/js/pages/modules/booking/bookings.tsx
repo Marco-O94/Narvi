@@ -23,9 +23,9 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { priced } from '@/lib/amounts';
+import { t, tn } from '@/lib/t';
 import {
     Choice,
-    count,
     Line,
     moneys,
     nameOf,
@@ -40,15 +40,16 @@ import type { Paginated } from '@/types';
 
 const address = '/admin/booking/bookings';
 
-const views = [
-    ['next', 'To come'],
-    ['requests', 'Requests'],
-    ['today', 'Today'],
-    ['problem', 'With a problem'],
-    ['back', 'To give back'],
-    ['all', 'All'],
-    ['test', 'Tests'],
-] as const;
+const views = () =>
+    [
+        ['next', t('To come')],
+        ['requests', t('Requests')],
+        ['today', t('Today')],
+        ['problem', t('With a problem')],
+        ['back', t('To give back')],
+        ['all', t('All', {}, 'booking')],
+        ['test', t('Tests')],
+    ] as const;
 
 type Filters = Partial<
     Record<'offer' | 'resource' | 'from' | 'until' | 'status', string>
@@ -56,7 +57,7 @@ type Filters = Partial<
 
 export type BookingsProps = {
     bookings: Paginated<BookingRow & { gives_back: boolean }>;
-    state: (typeof views)[number][0];
+    state: ReturnType<typeof views>[number][0];
     filters: Filters;
     /** By view. */
     counts: Record<string, number>;
@@ -96,28 +97,28 @@ export default function Bookings({
     const add = (
         <Link href={`${address}/create`}>
             <Plus aria-hidden="true" />
-            New booking
+            {t('New booking')}
         </Link>
     );
 
     return (
         <>
-            <Head title="Bookings" />
+            <Head title={t('Bookings')} />
 
             <Page>
                 <PageHeader
-                    title="Bookings"
+                    title={t('Bookings')}
                     actions={<Button asChild>{add}</Button>}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Bookings"
+                        label={t('Bookings')}
                         views={
                             <SectionNav
-                                label="Views of the bookings"
+                                label={t('Views of the bookings')}
                                 value={state}
-                                items={views
+                                items={views()
                                     .filter(
                                         ([id]) =>
                                             ![
@@ -144,7 +145,7 @@ export default function Bookings({
                         search={
                             <ListSearch
                                 list={bookings}
-                                label="Number or whole email"
+                                label={t('Number or whole email')}
                                 filters={{ state }}
                             />
                         }
@@ -153,14 +154,14 @@ export default function Bookings({
                             bookings.search === '' && (
                                 <div
                                     role="group"
-                                    aria-label="Filters"
+                                    aria-label={t('Filters')}
                                     className="flex flex-wrap items-start gap-x-5 gap-y-4 border-b px-4 py-3 *:w-full sm:*:w-48"
                                 >
                                     {(offers.length > 1 || filters.offer) && (
                                         <Choice
                                             id="offer"
-                                            label="Offer"
-                                            none="All"
+                                            label={t('Offer')}
+                                            none={t('All', {}, 'booking')}
                                             value={filters.offer ?? ''}
                                             options={offers.map(
                                                 ({ id, title }) => [
@@ -177,8 +178,8 @@ export default function Bookings({
                                         filters.resource) && (
                                         <Choice
                                             id="resource"
-                                            label="Resource"
-                                            none="All"
+                                            label={t('Resource')}
+                                            none={t('All', {}, 'booking')}
                                             value={filters.resource ?? ''}
                                             options={resources.map(
                                                 ({ id, name }) => [
@@ -194,25 +195,51 @@ export default function Bookings({
                                     {(state === 'all' || filters.status) && (
                                         <Choice
                                             id="status"
-                                            label="State"
-                                            none="All"
+                                            label={t('State')}
+                                            none={t('All', {}, 'states')}
                                             value={filters.status ?? ''}
                                             options={[
                                                 [
                                                     'requested',
-                                                    'Waits for your answer',
+                                                    t('Waits for your answer'),
                                                 ],
                                                 [
                                                     'pending',
-                                                    'Waits for the payment',
+                                                    t('Waits for the payment'),
                                                 ],
-                                                ['confirmed', 'Confirmed'],
-                                                ['completed', 'Completed'],
-                                                ['cancelled', 'Cancelled'],
-                                                ['refused', 'Refused'],
+                                                [
+                                                    'confirmed',
+                                                    t(
+                                                        'Confirmed',
+                                                        {},
+                                                        'booking',
+                                                    ),
+                                                ],
+                                                [
+                                                    'completed',
+                                                    t(
+                                                        'Completed',
+                                                        {},
+                                                        'booking',
+                                                    ),
+                                                ],
+                                                [
+                                                    'cancelled',
+                                                    t(
+                                                        'Cancelled',
+                                                        {},
+                                                        'booking',
+                                                    ),
+                                                ],
+                                                [
+                                                    'refused',
+                                                    t('Refused', {}, 'booking'),
+                                                ],
                                                 [
                                                     'expired',
-                                                    'Not paid or answered in time',
+                                                    t(
+                                                        'Not paid or answered in time',
+                                                    ),
                                                 ],
                                             ]}
                                             onChange={(status) =>
@@ -222,13 +249,13 @@ export default function Bookings({
                                     )}
                                     <DateFilter
                                         id="from"
-                                        label="From"
+                                        label={t('From', {}, 'date')}
                                         value={filters.from ?? ''}
                                         onChange={(from) => filter({ from })}
                                     />
                                     <DateFilter
                                         id="until"
-                                        label="Until"
+                                        label={t('Until', {}, 'date')}
                                         value={filters.until ?? ''}
                                         onChange={(until) => filter({ until })}
                                     />
@@ -238,11 +265,11 @@ export default function Bookings({
                             <DataTable
                                 className="min-w-200"
                                 columns={[
-                                    { title: 'Booking', width: '22%' },
-                                    { title: 'When', width: '27%' },
-                                    { title: 'What', width: '21%' },
-                                    { title: 'Total', numeric: true },
-                                    { title: 'State', width: '16%' },
+                                    { title: t('Booking'), width: '22%' },
+                                    { title: t('When'), width: '27%' },
+                                    { title: t('What'), width: '21%' },
+                                    { title: t('Total'), numeric: true },
+                                    { title: t('State'), width: '16%' },
                                 ]}
                             >
                                 {bookings.data.map((booking) => {
@@ -273,9 +300,9 @@ export default function Bookings({
                                                 {whenOf(booking)}
                                                 {booking.unit === 'night' && (
                                                     <span className="block text-xs/4 text-muted-foreground">
-                                                        {count(
+                                                        {tn(
+                                                            ':count night|:count nights',
                                                             booking.units,
-                                                            'night',
                                                         )}
                                                     </span>
                                                 )}
@@ -294,7 +321,7 @@ export default function Bookings({
                                                     booking.currency,
                                                 )}
                                                 <span className="block text-xs/4 text-muted-foreground">
-                                                    {moneys[booking.money]}
+                                                    {moneys()[booking.money]}
                                                 </span>
                                             </DataCell>
                                             <DataCell>
@@ -311,13 +338,15 @@ export default function Bookings({
                                 icon={SearchX}
                                 title={
                                     bookings.search
-                                        ? `No booking matches “${bookings.search}”`
-                                        : 'No booking matches these filters'
+                                        ? t('No booking matches “:search”', {
+                                              search: bookings.search,
+                                          })
+                                        : t('No booking matches these filters')
                                 }
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link href={address} data={{ state }}>
-                                            Clear
+                                            {t('Clear')}
                                         </Link>
                                     </Button>
                                 }
@@ -327,31 +356,37 @@ export default function Bookings({
                                 icon={CalendarCheck}
                                 title={
                                     {
-                                        next: 'Nobody is expected',
-                                        requests: 'Nobody waits for an answer',
-                                        today: 'Nobody comes today',
-                                        back: 'Nothing to give back',
-                                        problem: 'No problems',
-                                        all: 'No bookings yet',
-                                        test: 'No tests',
+                                        next: t('Nobody is expected'),
+                                        requests: t(
+                                            'Nobody waits for an answer',
+                                        ),
+                                        today: t('Nobody comes today'),
+                                        back: t('Nothing to give back'),
+                                        problem: t('No problems'),
+                                        all: t('No bookings yet'),
+                                        test: t('No tests'),
                                     }[state]
                                 }
                             >
                                 {state === 'back' &&
-                                    'When a paid booking is cancelled, it waits here until an administrator gives the money back.'}
+                                    t(
+                                        'When a paid booking is cancelled, it waits here until an administrator gives the money back.',
+                                    )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={bookings} label="Bookings" />
+                    <Pagination list={bookings} label={t('Bookings')} />
                 </div>
 
                 {mayExport && (
                     <>
                         <SectionCard
                             icon={FileSpreadsheet}
-                            title="File for the books"
-                            description="Each amount that came in or went back, by day, without names. It is no invoice and no declaration."
+                            title={t('File for the books')}
+                            description={t(
+                                'Each amount that came in or went back, by day, without names. It is no invoice and no declaration.',
+                            )}
                         >
                             <form
                                 action={`${address}/export`}
@@ -363,8 +398,8 @@ export default function Bookings({
                                         id={`export-${name}`}
                                         label={
                                             name === 'from'
-                                                ? 'First day'
-                                                : 'Last day'
+                                                ? t('First day')
+                                                : t('Last day')
                                         }
                                         required
                                     >
@@ -378,17 +413,21 @@ export default function Bookings({
                                         )}
                                     </FieldRow>
                                 ))}
-                                <Button variant="outline">Download CSV</Button>
+                                <Button variant="outline">
+                                    {t('Download CSV')}
+                                </Button>
                             </form>
                         </SectionCard>
                         <SectionCard
                             icon={ClipboardList}
-                            title="List of who comes"
-                            description="All the bookings to come, with names, emails and telephone numbers. Delete the file when you no longer need it."
+                            title={t('List of who comes')}
+                            description={t(
+                                'All the bookings to come, with names, emails and telephone numbers. Delete the file when you no longer need it.',
+                            )}
                             action={
                                 <Button variant="outline" asChild>
                                     <a href={`${address}/list`} download>
-                                        Download list
+                                        {t('Download list')}
                                     </a>
                                 </Button>
                             }
@@ -428,6 +467,6 @@ function DateFilter({
     );
 }
 
-Bookings.layout = {
-    breadcrumbs: [{ title: 'Bookings', href: address }],
-};
+Bookings.layout = () => ({
+    breadcrumbs: [{ title: t('Bookings'), href: address }],
+});

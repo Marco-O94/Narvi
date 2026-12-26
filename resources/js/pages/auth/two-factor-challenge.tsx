@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { t } from '@/lib/t';
 import { store } from '@/routes/two-factor/login';
 
 export default function TwoFactorChallenge() {
@@ -26,17 +27,20 @@ export default function TwoFactorChallenge() {
     }>(() => {
         if (showRecoveryInput) {
             return {
-                title: 'Recovery code',
-                description:
+                title: t('Recovery code'),
+                description: t(
                     'Type one of the recovery codes you kept. Each works once.',
-                toggleText: 'Use the code from your app',
+                ),
+                toggleText: t('Use the code from your app'),
             };
         }
 
         return {
-            title: 'Authentication code',
-            description: 'Type the 6 digits that your authenticator app shows.',
-            toggleText: 'Use a recovery code',
+            title: t('Authentication code'),
+            description: t(
+                'Type the 6 digits that your authenticator app shows.',
+            ),
+            toggleText: t('Use a recovery code'),
         };
     }, [showRecoveryInput]);
 
@@ -53,7 +57,7 @@ export default function TwoFactorChallenge() {
 
     return (
         <>
-            <Head title="Two-factor authentication" />
+            <Head title={t('Two-factor authentication')} />
 
             <Form
                 {...store.form()}
@@ -72,7 +76,7 @@ export default function TwoFactorChallenge() {
                                 <Input
                                     name="recovery_code"
                                     type="text"
-                                    aria-label="Recovery code"
+                                    aria-label={t('Recovery code')}
                                     autoFocus={showRecoveryInput}
                                     required
                                     autoComplete="off"
@@ -86,7 +90,7 @@ export default function TwoFactorChallenge() {
                                     <InputOTP
                                         ref={field}
                                         name="code"
-                                        aria-label="Authentication code"
+                                        aria-label={t('Authentication code')}
                                         maxLength={OTP_MAX_LENGTH}
                                         value={code}
                                         onChange={(value) => setCode(value)}
@@ -117,7 +121,7 @@ export default function TwoFactorChallenge() {
                             disabled={processing}
                         >
                             {processing && <Spinner />}
-                            Log in
+                            {t('Log in')}
                         </Button>
 
                         <div className="text-center">

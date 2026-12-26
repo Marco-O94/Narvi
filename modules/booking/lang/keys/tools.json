@@ -1,0 +1,12 @@
+{
+    "about": "The first sentence of the tools of this module, which the AI screen shows.",
+    "keys": [
+        "What is free of one offer on a day for a party, and what it costs, by the same rules as the page where visitors book",
+        "Read one booking",
+        "Read one offer with everything it holds, by its id or its code",
+        "Read whether visitors can book, and what still stops them",
+        "List the bookings",
+        "List what can be booked on the site, such as rooms, tables, tours or appointments, drafts included, in the order of the panel",
+        "Write the texts and the pictures of something that can be booked, or add a new offer as a draft"
+    ]
+}

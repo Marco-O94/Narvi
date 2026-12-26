@@ -26,7 +26,7 @@ final class GoogleChannel extends Channel
 
     public function description(): string
     {
-        return 'A file with your products, made every hour.';
+        return __('A file with your products, made every hour.');
     }
 
     public function title(): string
@@ -37,8 +37,8 @@ final class GoogleChannel extends Channel
     public function notes(): array
     {
         return [
-            ...Shop::sells() ? [] : ['Visitors cannot buy on this site yet, and Google shows only what they can buy. So the file tells Google to keep these products out of Shopping ads and free listings, and you can already see in Merchant Center what it thinks of them.'],
-            'Google wants to know what shipping costs in most countries. The file does not say it: set it in Merchant Center.',
+            ...Shop::sells() ? [] : [__('Visitors cannot buy on this site yet, and Google shows only what they can buy. So the file tells Google to keep these products out of Shopping ads and free listings, and you can already see in Merchant Center what it thinks of them.')],
+            __('Google wants to know what shipping costs in most countries. The file does not say it: set it in Merchant Center.'),
         ];
     }
 

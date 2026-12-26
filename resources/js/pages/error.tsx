@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import AuthCardLayout from '@/layouts/auth/auth-card-layout';
 import { httpError } from '@/lib/http-errors';
+import { t } from '@/lib/t';
 import { dashboard } from '@/routes';
 
 /** An error of the panel in production. It stands alone: what failed may be what the menu needs. */
@@ -20,7 +21,7 @@ export default function ErrorPage({ status }: { status: number }) {
                         className="w-full"
                         onClick={() => window.location.reload()}
                     >
-                        Try again
+                        {t('Try again')}
                     </Button>
                 )}
                 <Button
@@ -29,11 +30,11 @@ export default function ErrorPage({ status }: { status: number }) {
                     className="w-full"
                     asChild
                 >
-                    <a href={dashboard.url()}>Go to the dashboard</a>
+                    <a href={dashboard.url()}>{t('Go to the dashboard')}</a>
                 </Button>
             </div>
             <p className="mt-6 text-center text-xs/5 text-muted-foreground tabular-nums">
-                Error {status}
+                {t('Error :status', { status })}
             </p>
         </AuthCardLayout>
     );

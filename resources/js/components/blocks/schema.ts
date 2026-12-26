@@ -1,5 +1,6 @@
 import { firstSentence } from '@/components/blocks/block-groups';
 import { own } from '@/lib/own';
+import { english, msg, t } from '@/lib/t';
 
 /** The subset of JSON Schema a block describes its props in: schemas/props.json. */
 export type PropSchema = {
@@ -128,87 +129,101 @@ const plain: Record<string, string> = {
     alt: 'alternative text',
 };
 
-/** "newTab" becomes "New tab", and "buttonHref" becomes "Button link". */
-export const humanise = (name: string) => {
+/** "newTab" becomes "New tab", and "buttonHref" becomes "Button link", in the language of the panel. */
+export const humanise = (name: string) => t(inWords(name), {}, 'field');
+
+function inWords(name: string) {
     const words = name
         .replace(/[A-Z]/g, ' $&')
         .toLowerCase()
         .replace(/\b(href|src|alt)\b/g, (word) => plain[word]);
 
     return words[0].toUpperCase() + words.slice(1);
-};
+}
+
+/** What a setting is called: by its title, or else by its name. */
+export const labelOf = (name: string, schema: PropSchema | undefined) =>
+    schema?.title ? t(schema.title) : humanise(name);
 
 /** What the values of a choice mean to a person, where the value is an abbreviation or a word of CSS. */
 const words: Record<string, string> = {
-    '': 'None',
-    xs: 'Extra small',
-    sm: 'Small',
-    md: 'Normal',
-    lg: 'Large',
-    xl: 'Extra large',
-    '2xl': 'Extra large 2',
-    '3xl': 'Extra large 3',
-    '4xl': 'Extra large 4',
-    default: 'Normal',
-    auto: 'Automatic',
-    muted: 'Quiet',
-    primary: 'Brand colour',
-    highlight: 'Highlighted',
-    start: 'Left',
-    center: 'Centre',
-    end: 'Right',
-    between: 'Spread to the edges',
-    stretch: 'Stretched',
-    baseline: 'On the same line of text',
-    halves: '2 columns',
-    thirds: '3 columns',
-    quarters: '4 columns',
-    sixths: '6 columns',
-    'one-two': '1/3 + 2/3',
-    'two-one': '2/3 + 1/3',
-    'two-three': '2/5 + 3/5',
-    'three-two': '3/5 + 2/5',
-    unordered: 'Dots',
-    ordered: 'Numbers',
-    natural: 'As it is',
-    original: 'As it is',
-    'days-hours-minutes': 'Days, hours and minutes',
-    youtube: 'YouTube',
+    '': msg('None'),
+    xs: msg('Extra small'),
+    sm: msg('Small'),
+    md: msg('Normal'),
+    lg: msg('Large'),
+    xl: msg('Extra large'),
+    '2xl': msg('Extra large 2'),
+    '3xl': msg('Extra large 3'),
+    '4xl': msg('Extra large 4'),
+    default: msg('Normal'),
+    auto: msg('Automatic'),
+    muted: msg('Quiet'),
+    primary: msg('Brand colour'),
+    highlight: msg('Highlighted'),
+    start: msg('Left'),
+    center: msg('Centre'),
+    end: msg('Right'),
+    between: msg('Spread to the edges'),
+    stretch: msg('Stretched'),
+    baseline: msg('On the same line of text'),
+    halves: msg('2 columns'),
+    thirds: msg('3 columns'),
+    quarters: msg('4 columns'),
+    sixths: msg('6 columns'),
+    'one-two': msg('1/3 + 2/3'),
+    'two-one': msg('2/3 + 1/3'),
+    'two-three': msg('2/5 + 3/5'),
+    'three-two': msg('3/5 + 2/5'),
+    unordered: msg('Dots'),
+    ordered: msg('Numbers'),
+    natural: msg('As it is'),
+    original: msg('As it is'),
+    'days-hours-minutes': msg('Days, hours and minutes'),
+    youtube: msg('YouTube'),
 };
 
 /** The same, of a set that has another meaning: a place from top to bottom, one in either direction, and a scale of buttons. */
 const wordsIn = (options: unknown[]): Record<string, string> =>
     options.includes('baseline')
-        ? { start: 'Left or top', end: 'Right or bottom' }
+        ? { start: msg('Left or top'), end: msg('Right or bottom') }
         : options.includes('stretch')
-          ? { start: 'Top', center: 'Middle', end: 'Bottom' }
+          ? { start: msg('Top'), center: msg('Middle'), end: msg('Bottom') }
           : options.includes('secondary')
-            ? { primary: 'Primary' }
+            ? { primary: msg('Primary') }
             : {};
 
 /** A value of a choice, in words for people: "sm" is "Small", and "with-seconds" is "With seconds". What is stored stays the value. */
 export function wordOf(option: unknown, options: unknown[]): string {
     if (typeof option === 'boolean') {
-        return option ? 'Yes' : 'No';
+        return t(option ? 'Yes' : 'No');
     }
 
     if (typeof option !== 'string') {
         return JSON.stringify(option);
     }
 
-    return (
+    const word =
         own(wordsIn(options), option) ??
         own(words, option) ??
         // Anything else was written for people already.
         (/^[a-z][a-zA-Z0-9-]*$/.test(option)
-            ? humanise(option.replaceAll('-', ' '))
-            : option)
-    );
+            ? inWords(option.replaceAll('-', ' '))
+            : option);
+
+    return t(word, {}, 'choice');
 }
 
-/** What one of a list is called: "Links" holds a "Link". */
-export const itemName = (item: PropSchema | undefined, list: string) =>
-    item?.title ?? list.replace(/s$/, '');
+/** What one of a list is called: "Links" holds a "Link". The English plural says it, whatever the language of the label is. */
+export function itemName(item: PropSchema | undefined, list: string) {
+    if (item?.title) {
+        return t(item.title);
+    }
+
+    const one = english(list).replace(/s$/, '');
+
+    return one === english(list) ? list : t(one, {}, 'field');
+}
 
 /** The schema of a value inside others, such as "items/2/answer". */
 export const schemaAt = (

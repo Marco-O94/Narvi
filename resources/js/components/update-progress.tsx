@@ -3,6 +3,7 @@ import { CircleArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SectionCard } from '@/components/section-card';
 import { Spinner } from '@/components/ui/spinner';
+import { msg, t } from '@/lib/t';
 
 type Progress = {
     step: number;
@@ -12,17 +13,17 @@ type Progress = {
 
 /** By the names of App\Updates\Updater::STEPS. */
 const labels: Record<string, string> = {
-    preflight: 'Checking the site',
-    download: 'Downloading',
-    verify: 'Checking the archive',
-    stage: 'Unpacking the files',
-    maintenance: 'Showing the maintenance page',
-    copy: 'Copying the database',
-    prepare: 'Updating the database and checking the pages',
-    caches: 'Preparing the caches',
-    switch: 'Switching to the new version',
-    probe: 'Trying the site',
-    finish: 'Finishing',
+    preflight: msg('Checking the site'),
+    download: msg('Downloading'),
+    verify: msg('Checking the archive'),
+    stage: msg('Unpacking the files'),
+    maintenance: msg('Showing the maintenance page'),
+    copy: msg('Copying the database'),
+    prepare: msg('Updating the database and checking the pages'),
+    caches: msg('Preparing the caches'),
+    switch: msg('Switching to the new version'),
+    probe: msg('Trying the site'),
+    finish: msg('Finishing'),
 };
 
 /** A file of the web server, which answers also while the site does not. Null until the update starts. */
@@ -127,20 +128,31 @@ export function UpdateProgress({
     }, [file]);
 
     const step = progress ? steps[progress.step - 1] : undefined;
+    const name = (step && labels[step]) ?? step;
     const text = () => {
         if (file === null) {
-            return 'It was started from the command line or by the site itself. Reload the page to see how it ended.';
+            return t(
+                'It was started from the command line or by the site itself. Reload the page to see how it ended.',
+            );
         }
 
         if (isDown) {
             return progress?.state === 'done'
-                ? 'The new version is installed, and the site is still in maintenance mode.'
-                : 'The update stopped, and the site is still in maintenance mode. Somebody has to look on the server: run “php artisan narvi:update” there. The log is in storage/updates/runs.';
+                ? t(
+                      'The new version is installed, and the site is still in maintenance mode.',
+                  )
+                : t(
+                      'The update stopped, and the site is still in maintenance mode. Somebody has to look on the server: run “php artisan narvi:update” there. The log is in storage/updates/runs.',
+                  );
         }
 
         return progress
-            ? `Step ${progress.step} of ${progress.steps}: ${(step && labels[step]) ?? step ?? 'Working'}.`
-            : 'It starts within a minute.';
+            ? t('Step :step of :steps: :what.', {
+                  step: progress.step,
+                  steps: progress.steps,
+                  what: name ? t(name) : t('Working'),
+              })
+            : t('It starts within a minute.');
     };
 
     return (
@@ -151,8 +163,10 @@ export function UpdateProgress({
         >
             <SectionCard
                 icon={CircleArrowUp}
-                title={`Updating to Narvi ${version}`}
-                description="You can close this page. The update goes on, and the result is here afterwards."
+                title={t('Updating to Narvi :version', { version })}
+                description={t(
+                    'You can close this page. The update goes on, and the result is here afterwards.',
+                )}
             >
                 <div className="space-y-3">
                     <div className="flex items-start gap-3 text-sm/6">
@@ -168,7 +182,7 @@ export function UpdateProgress({
                     {progress && (
                         <div
                             role="progressbar"
-                            aria-label="Update"
+                            aria-label={t('Update', {}, 'noun')}
                             aria-valuemin={0}
                             aria-valuemax={progress.steps}
                             aria-valuenow={progress.step}

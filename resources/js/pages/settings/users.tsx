@@ -16,6 +16,7 @@ import TokenList from '@/components/token-list';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { t } from '@/lib/t';
 import { index } from '@/routes/users';
 import type { Paginated, Token } from '@/types';
 
@@ -48,17 +49,17 @@ export default function Users({ registrationOpen, users, tokens }: Props) {
 
     return (
         <>
-            <Head title="Users" />
+            <Head title={t('Users')} />
 
             <Page>
-                <PageHeader title="Users" />
+                <PageHeader title={t('Users')} />
 
                 <div className="space-y-4">
                     <ListCard
-                        label={isTokens ? 'Access tokens' : 'Accounts'}
+                        label={isTokens ? t('Access tokens') : t('Accounts')}
                         views={
                             <SectionNav
-                                label="Users"
+                                label={t('Users')}
                                 value={isTokens ? 'tokens' : 'accounts'}
                                 onSelect={(view) =>
                                     router.get(
@@ -73,12 +74,12 @@ export default function Users({ registrationOpen, users, tokens }: Props) {
                                 items={[
                                     {
                                         id: 'accounts',
-                                        title: 'Accounts',
+                                        title: t('Accounts'),
                                         count: users.total,
                                     },
                                     {
                                         id: 'tokens',
-                                        title: 'Access tokens',
+                                        title: t('Access tokens'),
                                         count: tokens.total,
                                     },
                                 ]}
@@ -89,7 +90,7 @@ export default function Users({ registrationOpen, users, tokens }: Props) {
                                 <ListSearch
                                     key="tokens"
                                     list={tokens}
-                                    label="Search by token or owner"
+                                    label={t('Search by token or owner')}
                                     name="tokens_search"
                                     filters={tokensView}
                                 />
@@ -97,7 +98,7 @@ export default function Users({ registrationOpen, users, tokens }: Props) {
                                 <ListSearch
                                     key="accounts"
                                     list={users}
-                                    label="Search by name or email"
+                                    label={t('Search by name or email')}
                                 />
                             )
                         }
@@ -113,9 +114,9 @@ export default function Users({ registrationOpen, users, tokens }: Props) {
                     </ListCard>
 
                     {isTokens ? (
-                        <Pagination list={tokens} label="Access tokens" />
+                        <Pagination list={tokens} label={t('Access tokens')} />
                     ) : (
-                        <Pagination list={users} label="Accounts" />
+                        <Pagination list={users} label={t('Accounts')} />
                     )}
                 </div>
             </Page>
@@ -127,7 +128,7 @@ function Registration({ isOpen }: { isOpen: Props['registrationOpen'] }) {
     if (isOpen === null) {
         return (
             <p className="border-b px-4 py-3 text-sm/6 text-muted-foreground">
-                A module decides who can create an account.
+                {t('A module decides who can create an account.')}
             </p>
         );
     }
@@ -135,12 +136,16 @@ function Registration({ isOpen }: { isOpen: Props['registrationOpen'] }) {
     return (
         <div className="flex items-start justify-between gap-6 border-b px-4 py-3">
             <div>
-                <Label htmlFor="registration">Allow new registrations</Label>
+                <Label htmlFor="registration">
+                    {t('Allow new registrations')}
+                </Label>
                 <p
                     id="registration-hint"
                     className="text-sm/6 text-muted-foreground"
                 >
-                    A new account cannot open the panel until you approve it.
+                    {t(
+                        'A new account cannot open the panel until you approve it.',
+                    )}
                 </p>
             </div>
             <Switch
@@ -179,10 +184,10 @@ function Accounts({ users }: Pick<Props, 'users'>) {
     ) : (
         <EmptyState
             icon={SearchX}
-            title="No account matches the search"
+            title={t('No account matches the search')}
             action={
                 <Button variant="outline" asChild>
-                    <Link href={index()}>Clear search</Link>
+                    <Link href={index()}>{t('Clear search')}</Link>
                 </Button>
             }
         />
@@ -191,7 +196,7 @@ function Accounts({ users }: Pick<Props, 'users'>) {
 
 function AccountStatus({ user }: { user: UserRow }) {
     if (user.isAdmin) {
-        return <Badge variant="secondary">Admin</Badge>;
+        return <Badge variant="secondary">{t('Admin')}</Badge>;
     }
 
     if (user.approved) {
@@ -200,10 +205,10 @@ function AccountStatus({ user }: { user: UserRow }) {
 
     return user.needsApproval ? (
         <StatusBadge state="waits">
-            {user.verified ? 'Pending' : 'Email not confirmed'}
+            {t(user.verified ? 'Pending' : 'Email not confirmed')}
         </StatusBadge>
     ) : (
-        <StatusBadge state="off">Not for the panel</StatusBadge>
+        <StatusBadge state="off">{t('Not for the panel')}</StatusBadge>
     );
 }
 
@@ -239,14 +244,18 @@ function AccountButton({ user }: { user: UserRow }) {
                     <Button
                         size="sm"
                         variant="outline"
-                        aria-label={`Remove access of ${user.name}`}
+                        aria-label={t('Remove access of :name', {
+                            name: user.name,
+                        })}
                     >
-                        Remove access
+                        {t('Remove access')}
                     </Button>
                 }
-                title={`Remove the access of ${user.name}?`}
-                description="The account stays, but it cannot open the panel and its access tokens stop working. You can approve it again."
-                confirmLabel="Remove access"
+                title={t('Remove the access of :name?', { name: user.name })}
+                description={t(
+                    'The account stays, but it cannot open the panel and its access tokens stop working. You can approve it again.',
+                )}
+                confirmLabel={t('Remove access')}
                 form={UsersController.revoke.form(user.id)}
             />
         );
@@ -262,9 +271,9 @@ function AccountButton({ user }: { user: UserRow }) {
                     disabled={processing}
                     size="sm"
                     variant="outline"
-                    aria-label={`Approve ${user.name}`}
+                    aria-label={t('Approve :name', { name: user.name })}
                 >
-                    Approve
+                    {t('Approve')}
                 </Button>
             )}
         </Form>
@@ -284,25 +293,25 @@ function Tokens({ tokens }: Pick<Props, 'tokens'>) {
     return tokens.search ? (
         <EmptyState
             icon={SearchX}
-            title="No token matches the search"
+            title={t('No token matches the search')}
             action={
                 <Button variant="outline" asChild>
                     <Link href={index({ query: tokensView })}>
-                        Clear search
+                        {t('Clear search')}
                     </Link>
                 </Button>
             }
         />
     ) : (
-        <EmptyState icon={KeyRound} title="Nobody has a token" />
+        <EmptyState icon={KeyRound} title={t('Nobody has a token')} />
     );
 }
 
-Users.layout = {
+Users.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Users',
+            title: t('Users'),
             href: index(),
         },
     ],
-};
+});

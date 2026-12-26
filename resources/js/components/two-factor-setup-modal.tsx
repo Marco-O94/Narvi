@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { t } from '@/lib/t';
 import { confirm } from '@/routes/two-factor';
 
 function TwoFactorSetupStep({
@@ -37,14 +38,14 @@ function TwoFactorSetupStep({
     return (
         <>
             {errors?.length ? (
-                <Refusal title="Something went wrong" errors={errors} />
+                <Refusal title={t('Something went wrong')} errors={errors} />
             ) : (
                 <>
                     <div className="mx-auto flex aspect-square w-full max-w-56 items-center justify-center rounded-lg border p-3">
                         {qrCodeSvg ? (
                             <div
                                 role="img"
-                                aria-label="QR code of the setup key"
+                                aria-label={t('QR code of the setup key')}
                                 className="aspect-square w-full rounded-md bg-white p-2 [&_svg]:size-full"
                                 dangerouslySetInnerHTML={{
                                     __html: qrCodeSvg,
@@ -57,7 +58,7 @@ function TwoFactorSetupStep({
 
                     {manualSetupKey && (
                         <CopyField
-                            label="Or type this key in the app"
+                            label={t('Or type this key in the app')}
                             value={manualSetupKey}
                         />
                     )}
@@ -114,7 +115,7 @@ function TwoFactorVerificationStep({
                             <InputOTP
                                 id="otp"
                                 name="code"
-                                aria-label="Authentication code"
+                                aria-label={t('Authentication code')}
                                 maxLength={OTP_MAX_LENGTH}
                                 value={code}
                                 onChange={setCode}
@@ -148,7 +149,7 @@ function TwoFactorVerificationStep({
                                 onClick={onBack}
                                 disabled={processing}
                             >
-                                Back
+                                {t('Back')}
                             </Button>
                             <Button
                                 type="submit"
@@ -157,7 +158,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Turn on
+                                {t('Turn on')}
                             </Button>
                         </div>
                     </div>
@@ -202,26 +203,28 @@ export default function TwoFactorSetupModal({
     }>(() => {
         if (twoFactorEnabled) {
             return {
-                title: 'Two-factor authentication is on',
-                description:
+                title: t('Two-factor authentication is on'),
+                description: t(
                     'Scan the code with your authenticator app, or type the key in it.',
-                buttonText: 'Close',
+                ),
+                buttonText: t('Close'),
             };
         }
 
         if (showVerificationStep) {
             return {
-                title: 'Type the code from the app',
-                description: 'Your authenticator app now shows 6 digits.',
-                buttonText: 'Continue',
+                title: t('Type the code from the app'),
+                description: t('Your authenticator app now shows 6 digits.'),
+                buttonText: t('Continue'),
             };
         }
 
         return {
-            title: 'Turn on two-factor authentication',
-            description:
+            title: t('Turn on two-factor authentication'),
+            description: t(
                 'Scan the code with an authenticator app on your phone.',
-            buttonText: 'Continue',
+            ),
+            buttonText: t('Continue'),
         };
     }, [twoFactorEnabled, showVerificationStep]);
 

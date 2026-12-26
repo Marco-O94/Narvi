@@ -24,24 +24,24 @@ class GoogleAds extends Tool
 
     public function description(): string
     {
-        return 'Which of your ads on Google lead to a message, a call or an order.';
+        return __('Which of your ads on Google lead to a message, a call or an order.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to Google, which can use them for its own advertising.';
+        return __('The address of each page that a visitor opens, which ad they came from, their messages and orders without their content, their IP address and a code that recognizes their browser go to Google, which can use them for its own advertising.');
     }
 
     protected function properties(): array
     {
-        $label = fn (string $what): array => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{5,60}$', 'description' => "The label of the conversion for $what: what follows the slash in \"AW-123456789/AbC-dEf\". Without one it is not a conversion."];
+        $label = fn (string $description): array => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{5,60}$', 'description' => $description];
 
         return [
-            'conversionId' => ['type' => 'string', 'title' => 'Conversion ID', 'pattern' => '^AW-[0-9]{5,20}$', 'description' => 'The code of the account in Google Ads, such as "AW-123456789".'],
-            'formLabel' => $label('a form that was sent'),
-            'contactLabel' => $label('a press on a telephone number, an email or a chat'),
-            'purchaseLabel' => $label('an order'),
-            'personalised' => ['type' => 'boolean', 'default' => false, 'description' => 'Also let Google show your ads again to who visited the site. It sends every page and product that they see.'],
+            'conversionId' => ['type' => 'string', 'title' => __('Conversion ID'), 'pattern' => '^AW-[0-9]{5,20}$', 'description' => __('The code of the account in Google Ads, such as "AW-123456789".')],
+            'formLabel' => $label(__('The label of the conversion for a form that was sent: what follows the slash in "AW-123456789/AbC-dEf". Without one it is not a conversion.')),
+            'contactLabel' => $label(__('The label of the conversion for a press on a telephone number, an email or a chat: what follows the slash in "AW-123456789/AbC-dEf". Without one it is not a conversion.')),
+            'purchaseLabel' => $label(__('The label of the conversion for an order: what follows the slash in "AW-123456789/AbC-dEf". Without one it is not a conversion.')),
+            'personalised' => ['type' => 'boolean', 'default' => false, 'description' => __('Also let Google show your ads again to who visited the site. It sends every page and product that they see.')],
         ];
     }
 

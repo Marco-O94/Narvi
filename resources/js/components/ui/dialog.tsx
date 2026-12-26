@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import * as React from "react"
 
+import { t } from "@/lib/t"
 import { cn } from "@/lib/utils"
 
 function Dialog({
@@ -47,7 +48,7 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
-  closeLabel = "Close",
+  closeLabel = t("Close"),
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** In the language of the page, for the public site. */

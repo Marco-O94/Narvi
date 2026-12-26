@@ -25,6 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useFreshErrors } from '@/hooks/use-form';
 import { inWords } from '@/lib/error-words';
+import { msg, t, tx } from '@/lib/t';
 
 type Mode = keyof SiteTokens;
 type Colours = Record<Mode, string>;
@@ -49,27 +50,45 @@ export type ThemeOptions = Record<
 const colours = [
     {
         name: 'primary',
-        label: 'Main colour',
-        hint: 'Buttons and links.',
+        label: msg('Main colour'),
+        hint: msg('Buttons and links.'),
     },
     {
         name: 'band',
-        label: 'Band colour',
-        hint: 'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
+        label: msg('Band colour'),
+        hint: msg(
+            'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
+        ),
     },
 ] as const;
 
 const modes = [
-    { mode: 'light', label: 'Light', icon: Sun },
-    { mode: 'dark', label: 'Dark', icon: Moon },
+    {
+        mode: 'light',
+        label: msg('Light'),
+        theme: msg('Light theme'),
+        of: msg(':colour, light theme'),
+        icon: Sun,
+    },
+    {
+        mode: 'dark',
+        label: msg('Dark'),
+        theme: msg('Dark theme'),
+        of: msg(':colour, dark theme'),
+        icon: Moon,
+    },
 ] as const;
 
 const choices = [
-    { name: 'neutral', options: 'neutral', label: 'Backgrounds and texts' },
-    { name: 'font_heading', options: 'font', label: 'Font of titles' },
-    { name: 'font_body', options: 'font', label: 'Font of texts' },
-    { name: 'radius', options: 'radius', label: 'Corners' },
-    { name: 'density', options: 'density', label: 'Space' },
+    {
+        name: 'neutral',
+        options: 'neutral',
+        label: msg('Backgrounds and texts'),
+    },
+    { name: 'font_heading', options: 'font', label: msg('Font of titles') },
+    { name: 'font_body', options: 'font', label: msg('Font of texts') },
+    { name: 'radius', options: 'radius', label: msg('Corners') },
+    { name: 'density', options: 'density', label: msg('Space') },
 ] as const;
 
 /** Have the server check the theme and derive its colours shortly after each change. */
@@ -151,7 +170,7 @@ export function ThemeEditor({
             <div className="min-w-0">
                 <SectionCard
                     icon={Palette}
-                    title="Theme"
+                    title={t('Theme')}
                     footer={
                         <Button
                             type="button"
@@ -169,7 +188,7 @@ export function ThemeEditor({
                                 })
                             }
                         >
-                            Back to the default
+                            {t('Back to the default')}
                         </Button>
                     }
                 >
@@ -181,21 +200,23 @@ export function ThemeEditor({
                                 className="min-w-0"
                             >
                                 <legend className="text-sm/5 font-medium">
-                                    {label}
+                                    {t(label)}
                                 </legend>
                                 <p
                                     id={`theme-${name}-hint`}
                                     className="mt-1 text-xs/5 text-pretty text-muted-foreground"
                                 >
-                                    {hint}
+                                    {t(hint)}
                                 </p>
                                 <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-start gap-4">
                                     {modes.map((mode) => (
                                         <ColourField
                                             key={mode.mode}
                                             id={`theme-${name}-${mode.mode}`}
-                                            name={`${label}, ${mode.label.toLowerCase()} theme`}
-                                            label={`${mode.label} theme`}
+                                            name={t(mode.of, {
+                                                colour: t(label),
+                                            })}
+                                            label={t(mode.theme)}
                                             value={theme[name][mode.mode]}
                                             error={
                                                 errors[
@@ -220,7 +241,7 @@ export function ThemeEditor({
                             <FieldRow
                                 key={name}
                                 id={`theme-${name}`}
-                                label={label}
+                                label={t(label)}
                                 error={errors[`theme/${name}`]}
                             >
                                 {(control) => (
@@ -252,7 +273,7 @@ export function ThemeEditor({
                                                         key={value}
                                                         value={value}
                                                     >
-                                                        {meaning}
+                                                        {t(meaning)}
                                                     </SelectItem>
                                                 ),
                                             )}
@@ -287,8 +308,8 @@ function ColourField({
     onChange: (value: string) => void;
 }) {
     const picker = useRef<HTMLInputElement>(null);
-    // As App\Theme says it.
-    const shade = error?.match(/nearest shade that passes is (#\w{6})/)?.[1];
+    // As App\Theme says it in any language: after the contrast, such as "4.5:1.", the only colour is the shade that passes.
+    const shade = error?.match(/:1\..*(#\w{6})/)?.[1];
 
     return (
         <div className="grid min-w-0 gap-2">
@@ -296,7 +317,8 @@ function ColourField({
                 id={id}
                 label={label}
                 error={
-                    error && inWords(error, 'Write a colour such as #1d4ed8.')
+                    error &&
+                    inWords(error, t('Write a colour such as #1d4ed8.'))
                 }
             >
                 {(control) => (
@@ -304,7 +326,7 @@ function ColourField({
                         <input
                             ref={picker}
                             type="color"
-                            aria-label={`Pick: ${name}`}
+                            aria-label={t('Pick: :name', { name })}
                             // It takes only a whole colour, and while someone types there is none.
                             value={
                                 /^#[0-9a-f]{6}$/i.test(value)
@@ -340,8 +362,11 @@ function ColourField({
                         picker.current?.focus();
                     }}
                 >
-                    Use {shade}
-                    <span className="sr-only"> for {name}</span>
+                    {tx('Use :shade<sr> for :name</sr>', {
+                        shade,
+                        sr: (words) => <span className="sr-only">{words}</span>,
+                        name,
+                    })}
                 </Button>
             )}
         </div>
@@ -357,6 +382,8 @@ function ThemePreview({
     const [mode, setMode] = useState<Mode>(resolvedAppearance);
     const [width, setWidth] = usePreviewWidth();
     const section = useRef<HTMLElement>(null);
+    // A new tree on each render would clear the error of a block that failed, and render it again.
+    const [sample] = useState(themeSample);
 
     // Down, the wheel moves the page to its end before the example: otherwise the choices below the window look missing. Up, the
     // browser already does the contrary.
@@ -385,18 +412,18 @@ function ThemePreview({
     return (
         <section
             ref={section}
-            aria-label="Preview of the theme"
+            aria-label={t('Preview of the theme')}
             // What the bars of the screen and the end of the page leave, so that it stays where it is down to there.
             className="flex max-h-[max(24rem,calc(100svh-14.5rem))] min-w-0 flex-col gap-3 @[44rem]:sticky @[44rem]:top-40"
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-base/6 font-semibold">Preview</h2>
+                <h2 className="text-base/6 font-semibold">{t('Preview')}</h2>
                 <div className="flex items-center gap-2">
                     <ToggleGroup
                         type="single"
                         variant="outline"
                         size="sm"
-                        aria-label="Theme of the preview"
+                        aria-label={t('Theme of the preview')}
                         value={mode}
                         // Pressing the current one again gives nothing.
                         onValueChange={(value) =>
@@ -407,8 +434,8 @@ function ThemePreview({
                             <ToggleGroupItem
                                 key={mode}
                                 value={mode}
-                                aria-label={label}
-                                title={label}
+                                aria-label={t(label)}
+                                title={t(label)}
                             >
                                 <Icon />
                             </ToggleGroupItem>
@@ -422,17 +449,17 @@ function ThemePreview({
                 className="text-sm/6 text-muted-foreground empty:sr-only"
             >
                 {failed
-                    ? 'The preview could not be updated. Check your connection and that you are still logged in.'
+                    ? t(
+                          'The preview could not be updated. Check your connection and that you are still logged in.',
+                      )
                     : invalid
-                      ? 'The preview shows the last valid theme. Fix the marked fields to update it.'
+                      ? t(
+                            'The preview shows the last valid theme. Fix the marked fields to update it.',
+                        )
                       : ''}
             </p>
             <SiteThemeProvider value={tokens?.[mode]}>
-                <PreviewFrame
-                    tree={themeSample}
-                    width={width}
-                    className="min-h-0"
-                />
+                <PreviewFrame tree={sample} width={width} className="min-h-0" />
             </SiteThemeProvider>
         </section>
     );

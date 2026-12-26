@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** A value to take elsewhere, such as an address or a secret. */
@@ -83,7 +84,7 @@ export function CopyField({
                     type="button"
                     variant="outline"
                     size={compact ? 'sm' : 'default'}
-                    aria-label={`Copy: ${label}`}
+                    aria-label={t('Copy: :label', { label })}
                     // As wide for both words.
                     className="min-w-26"
                     onClick={() =>
@@ -98,11 +99,11 @@ export function CopyField({
                     }
                 >
                     {done ? <Check /> : <Copy />}
-                    {done ? 'Copied' : 'Copy'}
+                    {t(done ? 'Copied' : 'Copy')}
                 </Button>
             </div>
             <p role="status" className="sr-only">
-                {done && 'Copied'}
+                {done && t('Copied')}
             </p>
         </div>
     );

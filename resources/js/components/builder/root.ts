@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { t } from '@/lib/t';
 
 /**
  * Whose blocks are built: those of a page, or those of the header or the footer of the site. They are the same blocks under the
@@ -21,7 +22,17 @@ export const useRoot = () => useContext(RootContext);
 
 /** Where a block without a parent is. */
 export const onRoot = (root: Root) =>
-    root === 'page' ? 'on the page' : `in the ${root}`;
+    t(
+        root === 'page'
+            ? 'on the page'
+            : root === 'header'
+              ? 'in the header'
+              : 'in the footer',
+    );
+
+/** What is built, as a title. */
+export const nameOfRoot = (root: Root) =>
+    t(root === 'page' ? 'Page' : root === 'header' ? 'Header' : 'Footer');
 
 /** The element whose children are the blocks, as Frame draws it. The page of the canvas has the root as an attribute. */
 export const HOLDER =

@@ -17,8 +17,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { typed, written } from '@/pages/modules/shop/amounts';
+import { rateOf, typed, written } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
+import { t, tn, tx } from '@/lib/t';
 
 export type VatProps = {
     /** Those of the zones, without that of the shop. */
@@ -89,18 +90,20 @@ export default function Vat({
 
     return (
         <>
-            <Head title="VAT abroad" />
+            <Head title={t('VAT abroad')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
-                    title="VAT abroad"
-                    description="What you charge in another country of the European Union for what has a rate at home."
+                    title={t('VAT abroad')}
+                    description={t(
+                        'What you charge in another country of the European Union for what has a rate at home.',
+                    )}
                     sticky={cells.length > 0}
                     actions={
                         cells.length > 0 && (
                             <Button form="rates" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         )
                     }
@@ -111,8 +114,9 @@ export default function Vat({
                 {!isUsed && (
                     <Alert variant="warning">
                         <AlertDescription>
-                            The shop charges the VAT of its own country
-                            everywhere, so these rates are not used.
+                            {t(
+                                'The shop charges the VAT of its own country everywhere, so these rates are not used.',
+                            )}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -121,45 +125,43 @@ export default function Vat({
                     aside={
                         <SectionCard
                             icon={Info}
-                            title="Rules of the VAT abroad"
+                            title={t('Rules of the VAT abroad')}
                         >
                             <div className="space-y-3 text-sm/6 text-muted-foreground">
                                 <p>
-                                    Above 10,000 EUR a year of sales to
-                                    consumers in other countries of the European
-                                    Union, all together, the VAT is that of the
-                                    country of the buyer. You can declare it at
-                                    home with the{' '}
-                                    <a
-                                        href="https://vat-one-stop-shop.ec.europa.eu/index_en"
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="font-medium text-foreground underline underline-offset-4"
-                                    >
-                                        One Stop Shop (OSS)
-                                    </a>
-                                    . Below it you may charge your own: choose
-                                    it under{' '}
-                                    <Link
-                                        href="/admin/shop/selling"
-                                        className="font-medium text-foreground underline underline-offset-4"
-                                    >
-                                        Selling
-                                    </Link>
-                                    .
+                                    {tx(
+                                        'Above 10,000 EUR a year of sales to consumers in other countries of the European Union, all together, the VAT is that of the country of the buyer. You can declare it at home with the <oss>One Stop Shop (OSS)</oss>. Below it you may charge your own: choose it under <selling>Selling</selling>.',
+                                        {
+                                            oss: (words) => (
+                                                <a
+                                                    href="https://vat-one-stop-shop.ec.europa.eu/index_en"
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="font-medium text-foreground underline underline-offset-4"
+                                                >
+                                                    {words}
+                                                </a>
+                                            ),
+                                            selling: (words) => (
+                                                <Link
+                                                    href="/admin/shop/selling"
+                                                    className="font-medium text-foreground underline underline-offset-4"
+                                                >
+                                                    {words}
+                                                </Link>
+                                            ),
+                                        },
+                                    )}
                                 </p>
                                 <p>
-                                    The price is the same in every country, so a
-                                    higher rate leaves you less. A product
-                                    without a rate here cannot be ordered to
-                                    that country.
+                                    {t(
+                                        'The price is the same in every country, so a higher rate leaves you less. A product without a rate here cannot be ordered to that country.',
+                                    )}
                                 </p>
                                 <p>
-                                    The table does not cover two products with
-                                    one rate at home and different ones abroad,
-                                    nor the Azores, Madeira and some valleys of
-                                    Austria. Do not send there what does not
-                                    fit.
+                                    {t(
+                                        'The table does not cover two products with one rate at home and different ones abroad, nor the Azores, Madeira and some valleys of Austria. Do not send there what does not fit.',
+                                    )}
                                 </p>
                             </div>
                         </SectionCard>
@@ -168,24 +170,26 @@ export default function Vat({
                     {cells.length === 0 ? (
                         <EmptyState
                             icon={Percent}
-                            title={
+                            title={t(
                                 countries.length === 0
                                     ? 'You send to no other country'
-                                    : 'No product has a VAT rate yet'
-                            }
+                                    : 'No product has a VAT rate yet',
+                            )}
                             action={
                                 countries.length === 0 && (
                                     <Button variant="outline" asChild>
                                         <Link href="/admin/shop/delivery">
-                                            Open Delivery
+                                            {t('Open Delivery')}
                                         </Link>
                                     </Button>
                                 )
                             }
                         >
-                            {countries.length === 0
-                                ? 'Add a country under Delivery, and its rates appear here.'
-                                : 'Write the rate of each product in its editor, and it appears here with that of the other countries.'}
+                            {t(
+                                countries.length === 0
+                                    ? 'Add a country under Delivery, and its rates appear here.'
+                                    : 'Write the rate of each product in its editor, and it appears here with that of the other countries.',
+                            )}
                         </EmptyState>
                     ) : (
                         <form
@@ -198,10 +202,14 @@ export default function Vat({
                         >
                             <SectionCard
                                 icon={Percent}
-                                title="Rates"
+                                title={t('Rates')}
                                 flush
                                 description={
-                                    missing > 0 && `${missing} missing.`
+                                    missing > 0 &&
+                                    tn(
+                                        ':count missing.|:count missing.',
+                                        missing,
+                                    )
                                 }
                                 action={
                                     own !== undefined &&
@@ -234,13 +242,15 @@ export default function Vat({
                                                     )
                                                 }
                                             >
-                                                Propose the standard rates
+                                                {t(
+                                                    'Propose the standard rates',
+                                                )}
                                             </Button>
                                             <p className="text-xs/5 text-muted-foreground">
-                                                Fills in the empty ones beside{' '}
-                                                {percent(own)}% from Your
-                                                Europe, as of 13 July 2026.
-                                                Check them before you save.
+                                                {t(
+                                                    'Fills in the empty ones beside :percent% from Your Europe, as of 13 July 2026. Check them before you save.',
+                                                    { percent: rateOf(own) },
+                                                )}
                                             </p>
                                         </div>
                                     )
@@ -249,9 +259,11 @@ export default function Vat({
                                 <DataTable
                                     className="min-w-0"
                                     columns={[
-                                        { title: 'Country' },
+                                        { title: t('Country') },
                                         ...homeRates.map((home) => ({
-                                            title: `${percent(home)}% at home`,
+                                            title: t(':percent% at home', {
+                                                percent: rateOf(home),
+                                            }),
                                         })),
                                     ]}
                                 >
@@ -272,7 +284,16 @@ export default function Vat({
                                                     <DataCell key={home}>
                                                         <Input
                                                             inputMode="decimal"
-                                                            aria-label={`${name}, percentage for ${percent(home)}% at home`}
+                                                            aria-label={t(
+                                                                ':name, percentage for :percent% at home',
+                                                                {
+                                                                    name,
+                                                                    percent:
+                                                                        rateOf(
+                                                                            home,
+                                                                        ),
+                                                                },
+                                                            )}
                                                             aria-invalid={
                                                                 error
                                                                     ? true
@@ -317,6 +338,6 @@ export default function Vat({
     );
 }
 
-Vat.layout = {
-    breadcrumbs: [{ title: 'VAT abroad', href: address }],
-};
+Vat.layout = () => ({
+    breadcrumbs: [{ title: t('VAT abroad'), href: address }],
+});

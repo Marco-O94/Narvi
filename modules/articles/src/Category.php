@@ -56,9 +56,9 @@ class Category extends Model
     public static function messages(): array
     {
         return [
-            'slug.required' => 'Write the name for addresses, such as "travel-tips".',
-            'slug.regex' => 'The name for addresses holds only lowercase letters, digits and hyphens, such as "travel-tips".',
-            'slug.unique' => 'Another category has this name in its address.',
+            'slug.required' => __('Write the name for addresses, such as "travel-tips".'),
+            'slug.regex' => __('The name for addresses holds only lowercase letters, digits and hyphens, such as "travel-tips".'),
+            'slug.unique' => __('Another category has this name in its address.'),
         ];
     }
 

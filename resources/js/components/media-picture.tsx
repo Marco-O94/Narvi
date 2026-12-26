@@ -1,6 +1,7 @@
 import { Bot } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/status-badge';
+import { language, msg, t } from '@/lib/t';
 import type { MediaItem } from '@/types';
 
 /** The files that the library takes, for the window of the browser that chooses them. */
@@ -10,12 +11,16 @@ export const imageFiles =
 export const fileSize = (bytes: number) =>
     bytes < 1024 * 1024
         ? `${Math.ceil(bytes / 1024)} KB`
-        : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+        : `${new Intl.NumberFormat(language(), {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+              useGrouping: false,
+          }).format(bytes / 1024 / 1024)} MB`;
 
 /** The mark on a picture, of those in the view "Made with AI": Media::OF_AI. */
 const ofAi: Partial<Record<string, string>> = {
-    trainedAlgorithmicMedia: 'Made with AI',
-    compositeWithTrainedAlgorithmicMedia: 'In part with AI',
+    trainedAlgorithmicMedia: msg('Made with AI'),
+    compositeWithTrainedAlgorithmicMedia: msg('In part with AI'),
 };
 
 /** Written on the picture, so it has a ground and an edge of its own. On a phone the words take two lines. */
@@ -51,14 +56,14 @@ export function MediaPicture({ item }: { item: MediaItem }) {
                                 aria-hidden="true"
                                 className="size-3.5 shrink-0"
                             />
-                            {ai}
+                            {t(ai)}
                         </span>
                     </Mark>
                 )}
                 {!item.alt && (
                     <Mark>
                         <StatusBadge state="improve">
-                            No alternative text
+                            {t('No alternative text')}
                         </StatusBadge>
                     </Mark>
                 )}

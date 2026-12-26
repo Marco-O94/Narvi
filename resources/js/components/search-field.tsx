@@ -10,6 +10,7 @@ import type { Ref } from 'react';
 import { isMac } from '@/components/builder/keys';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 const dialogOf = (element: Element | null) =>
@@ -142,7 +143,7 @@ export function SearchField({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label="Clear the search"
+                    aria-label={t('Clear the search')}
                     className="absolute inset-y-0 right-0 h-full text-muted-foreground"
                     onClick={() => {
                         setText('');
@@ -166,7 +167,7 @@ export function SearchField({
             {results !== undefined && (
                 <p role="status" className="sr-only">
                     {value.trim() &&
-                        `${results} ${results === 1 ? 'result' : 'results'}`}
+                        tn(':count result|:count results', results)}
                 </p>
             )}
         </div>

@@ -35,6 +35,7 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { t, tn, tx } from '@/lib/t';
 import {
     offerBreadcrumbs,
     OfferHeader,
@@ -104,9 +105,12 @@ export type OfferProps = {
 
 const address = '/admin/booking/offers';
 
-const kinds: Record<string, [title: string, values: Partial<StoredOffer>]> = {
+const kinds = (): Record<
+    string,
+    [title: string, values: Partial<StoredOffer>]
+> => ({
     room: [
-        'A room',
+        t('A room'),
         {
             unit: 'night',
             max_units: 14,
@@ -115,13 +119,16 @@ const kinds: Record<string, [title: string, values: Partial<StoredOffer>]> = {
             max_people: 2,
         },
     ],
-    table: ['A table', { unit_minutes: 120, max_people: 4, lead_minutes: 60 }],
+    table: [
+        t('A table'),
+        { unit_minutes: 120, max_people: 4, lead_minutes: 60 },
+    ],
     tour: [
-        'A tour or a course',
+        t('A tour or a course'),
         { unit_minutes: 180, max_people: 6, takes: 'people' },
     ],
     appointment: [
-        'An appointment',
+        t('An appointment'),
         {
             unit_minutes: 45,
             buffer_after: 15,
@@ -129,17 +136,17 @@ const kinds: Record<string, [title: string, values: Partial<StoredOffer>]> = {
             lead_minutes: 1440,
         },
     ],
-};
-
-const leads = [
-    [1440, 'days'],
-    [60, 'hours'],
-    [1, 'minutes'],
-] as const;
+});
+const leads = () =>
+    [
+        [1440, t('days')],
+        [60, t('hours')],
+        [1, t('minutes')],
+    ] as const;
 
 const fields = (offer: Partial<StoredOffer>) => {
     const lead = offer.lead_minutes ?? 0;
-    const [size] = leads.find(([size]) => lead > 0 && lead % size === 0) ?? [
+    const [size] = leads().find(([size]) => lead > 0 && lead % size === 0) ?? [
         60,
     ];
 
@@ -162,21 +169,21 @@ const fields = (offer: Partial<StoredOffer>) => {
     };
 };
 
-const names: Record<string, string> = {
-    slug: 'the name in the address',
-    unit: 'how it is booked',
-    unit_minutes: 'its length',
-    min_units: 'the least',
-    max_units: 'the most',
-    check_in: 'the arrival',
-    check_out: 'the departure',
-    buffer_before: 'the minutes before',
-    buffer_after: 'the minutes after',
-    min_people: 'the fewest people',
-    max_people: 'the most people',
-    lead: 'how late',
-    horizon_days: 'how early',
-};
+const names = (): Record<string, string> => ({
+    slug: t('the name in the address'),
+    unit: t('how it is booked'),
+    unit_minutes: t('its length'),
+    min_units: t('the least'),
+    max_units: t('the most'),
+    check_in: t('the arrival'),
+    check_out: t('the departure'),
+    buffer_before: t('the minutes before'),
+    buffer_after: t('the minutes after'),
+    min_people: t('the fewest people'),
+    max_people: t('the most people'),
+    lead: t('how late'),
+    horizon_days: t('how early'),
+});
 
 export default function Offer(props: OfferProps) {
     // What was open when it was saved last. Not the prop: a refused save brings the offer as it is now, and what is typed is based on the old one.
@@ -203,7 +210,7 @@ function Editor({
 }: OfferProps & { onSaved: (offer: StoredOffer) => void }) {
     const [shown, setShown] = useState(language);
     const form = useForm(() => ({
-        ...fields(offer ?? kinds.table[1]),
+        ...fields(offer ?? kinds().table[1]),
         slug: offer?.slug ?? '',
         texts: Object.fromEntries(
             [language, ...languages].map((tag) => [
@@ -347,7 +354,7 @@ function Editor({
     );
     const saveButton = (
         <Button form="offer" disabled={form.processing}>
-            {offer?.published ? 'Save' : 'Save draft'}
+            {offer?.published ? t('Save') : t('Save draft')}
         </Button>
     );
     const isWithoutResource = offer?.resources.length === 0;
@@ -355,7 +362,7 @@ function Editor({
 
     return (
         <>
-            <Head title={offer?.title ?? 'New offer'} />
+            <Head title={offer?.title ?? t('New offer')} />
             {leaveDialog}
 
             <Page>
@@ -370,7 +377,7 @@ function Editor({
                                     onSelect={() => save('draft')}
                                 >
                                     <EyeOff aria-hidden="true" />
-                                    Unpublish
+                                    {t('Unpublish')}
                                 </DropdownMenuItem>
                             )
                         }
@@ -383,7 +390,7 @@ function Editor({
                                         disabled={form.processing}
                                         onClick={() => save('published')}
                                     >
-                                        Publish
+                                        {t('Publish')}
                                     </Button>
                                 )}
                                 {saveButton}
@@ -391,9 +398,13 @@ function Editor({
                         }
                     />
                 ) : (
-                    <PageHeader sticky title="New offer" actions={saveButton} />
+                    <PageHeader
+                        sticky
+                        title={t('New offer')}
+                        actions={saveButton}
+                    />
                 )}
-                <SaveErrors errors={errors} fields={names} />
+                <SaveErrors errors={errors} fields={names()} />
                 <InputError message={errors.prices} />
 
                 <Columns
@@ -402,25 +413,34 @@ function Editor({
                             {(isWithoutResource || isWithoutPrice) && (
                                 <SectionCard
                                     icon={ListChecks}
-                                    title="Before you publish it"
+                                    title={t('Before you publish it')}
                                 >
                                     <ul className="list-disc space-y-1 pl-5 text-sm/6">
                                         {isWithoutResource && (
                                             <li>
-                                                Choose a resource, such as a
-                                                room, a table or a person.
+                                                {t(
+                                                    'Choose a resource, such as a room, a table or a person.',
+                                                )}
                                             </li>
                                         )}
                                         {isWithoutPrice && (
                                             <li>
-                                                <Link
-                                                    href={`${address}/${offer!.id}/terms`}
-                                                    className={textLink}
-                                                >
-                                                    Add a price
-                                                </Link>
-                                                , also when it is free. Only an
-                                                administrator can.
+                                                {tx(
+                                                    '<a>Add a price</a>, also when it is free. Only an administrator can.',
+                                                    {
+                                                        a: (words) => (
+                                                            <Link
+                                                                href={`${address}/${offer!.id}/terms`}
+                                                                className={
+                                                                    textLink
+                                                                }
+                                                            >
+                                                                {' '}
+                                                                {words}{' '}
+                                                            </Link>
+                                                        ),
+                                                    },
+                                                )}
                                             </li>
                                         )}
                                     </ul>
@@ -429,14 +449,18 @@ function Editor({
                             {trial && offer?.has_price && (
                                 <TryCard offer={trial} />
                             )}
-                            <SectionCard icon={Link2} title="Address">
+                            <SectionCard icon={Link2} title={t('Address')}>
                                 <Line
                                     id="slug"
-                                    label="Name in the address"
+                                    label={t('Name in the address')}
                                     hint={
                                         offer
-                                            ? 'When you change it, the old address leads to the new one.'
-                                            : 'Such as double-room. Empty, it is made from the title.'
+                                            ? t(
+                                                  'When you change it, the old address leads to the new one.',
+                                              )
+                                            : t(
+                                                  'Such as double-room. Empty, it is made from the title.',
+                                              )
                                     }
                                     error={errors.slug}
                                     maxLength={100}
@@ -451,7 +475,7 @@ function Editor({
                                     <dl className="mt-5 space-y-3 text-sm/6 wrap-anywhere [&_dt]:text-muted-foreground">
                                         {offer.published && (
                                             <div>
-                                                <dt>Page</dt>
+                                                <dt>{t('Page')}</dt>
                                                 <dd>
                                                     <a
                                                         href={`/book/${offer.slug}`}
@@ -459,13 +483,14 @@ function Editor({
                                                         rel="noreferrer"
                                                         className={textLink}
                                                     >
-                                                        /book/{offer.slug}
+                                                        /book/
+                                                        {offer.slug}
                                                     </a>
                                                 </dd>
                                             </div>
                                         )}
                                         <div>
-                                            <dt>Code for blocks</dt>
+                                            <dt>{t('Code for blocks')}</dt>
                                             <dd>
                                                 <code className="font-mono text-[0.8125rem]/5">
                                                     {offer.code}
@@ -490,10 +515,10 @@ function Editor({
                         {offer === null && (
                             <SectionCard
                                 icon={LayoutTemplate}
-                                title="Start from"
+                                title={t('Start from')}
                             >
                                 <div className="flex flex-wrap gap-2">
-                                    {Object.entries(kinds).map(
+                                    {Object.entries(kinds()).map(
                                         ([name, [title, values]]) => (
                                             <Button
                                                 key={name}
@@ -514,11 +539,13 @@ function Editor({
                             </SectionCard>
                         )}
 
-                        <SectionCard icon={FileText} title="What it is">
+                        <SectionCard icon={FileText} title={t('What it is')}>
                             <div className="space-y-5">
                                 {languages.length > 0 && (
                                     <div className="flex overflow-x-auto p-0.5 [&_button]:flex-none [&_button]:px-3">
-                                        <Segments label="Language of the texts">
+                                        <Segments
+                                            label={t('Language of the texts')}
+                                        >
                                             {[language, ...languages].map(
                                                 (tag) => (
                                                     <SegmentButton
@@ -537,22 +564,28 @@ function Editor({
                                 )}
                                 {text(
                                     'title',
-                                    'Title',
+                                    t('Title'),
                                     shown === language
                                         ? undefined
-                                        : `Empty, visitors read that in ${languageName(language)}.`,
+                                        : t(
+                                              'Empty, visitors read that in :language.',
+                                              {
+                                                  language:
+                                                      languageName(language),
+                                              },
+                                          ),
                                     150,
                                 )}
                                 {text(
                                     'summary',
-                                    'In one or two sentences',
-                                    'For the list of the offers.',
+                                    t('In one or two sentences'),
+                                    t('For the list of the offers.'),
                                     300,
                                     2,
                                 )}
                                 {text(
                                     'description',
-                                    'Description',
+                                    t('Description'),
                                     undefined,
                                     5000,
                                     6,
@@ -570,24 +603,26 @@ function Editor({
 
                         <SectionCard
                             icon={CalendarCheck}
-                            title="How it is booked"
+                            title={t('How it is booked')}
                         >
                             <div className="space-y-5">
                                 <div className={grid.two}>
                                     <Choice
                                         id="unit"
-                                        label="Booked"
+                                        label={t('Booked')}
                                         hint={
                                             isStuck
-                                                ? 'Somebody booked it, so this stays.'
+                                                ? t(
+                                                      'Somebody booked it, so this stays.',
+                                                  )
                                                 : undefined
                                         }
                                         error={errors.unit}
                                         disabled={isStuck}
                                         value={data.unit}
                                         options={[
-                                            ['night', 'By the night'],
-                                            ['slot', 'For a time'],
+                                            ['night', t('By the night')],
+                                            ['slot', t('For a time')],
                                         ]}
                                         onChange={(unit) =>
                                             form.setData({
@@ -598,19 +633,24 @@ function Editor({
                                     />
                                     <Choice
                                         id="takes"
-                                        label="One booking takes"
+                                        label={t('One booking takes')}
                                         disabled={isStuck}
                                         value={data.takes}
                                         options={[
                                             [
                                                 'one',
-                                                'One: a room, a table, an hour of somebody',
+                                                t(
+                                                    'One: a room, a table, an hour of somebody',
+                                                ),
                                             ],
                                             [
                                                 'people',
-                                                'A place for each person',
+                                                t('A place for each person'),
                                             ],
-                                            ['all', 'All of it, for one party'],
+                                            [
+                                                'all',
+                                                t('All of it, for one party'),
+                                            ],
                                         ]}
                                         onChange={(takes) =>
                                             form.setData({
@@ -625,56 +665,66 @@ function Editor({
                                         <>
                                             {line(
                                                 'check_in',
-                                                'Arrival from',
+                                                t('Arrival from'),
                                                 undefined,
                                                 'time',
                                             )}
                                             {line(
                                                 'check_out',
-                                                'Departure until',
+                                                t('Departure until'),
                                                 undefined,
                                                 'time',
                                             )}
-                                            {line('min_units', 'Fewest nights')}
-                                            {line('max_units', 'Most nights')}
+                                            {line(
+                                                'min_units',
+                                                t('Fewest nights'),
+                                            )}
+                                            {line(
+                                                'max_units',
+                                                t('Most nights'),
+                                            )}
                                         </>
                                     ) : (
                                         <>
                                             {line(
                                                 'unit_minutes',
-                                                'Minutes it takes',
+                                                t('Minutes it takes'),
                                             )}
                                             {line(
                                                 'min_units',
-                                                'Fewest in a row',
+                                                t('Fewest in a row'),
                                             )}
                                             {line(
                                                 'max_units',
-                                                'Most in a row',
-                                                'More than 1 for a court that is booked for hours.',
+                                                t('Most in a row'),
+                                                t(
+                                                    'More than 1 for a court that is booked for hours.',
+                                                ),
                                             )}
                                         </>
                                     )}
                                 </div>
                                 <div className={grid.two}>
-                                    {line('min_people', 'Fewest people')}
-                                    {line('max_people', 'Most people')}
+                                    {line('min_people', t('Fewest people'))}
+                                    {line('max_people', t('Most people'))}
                                 </div>
                                 <div className={grid.two}>
                                     {line(
                                         'buffer_before',
-                                        'Minutes free before',
+                                        t('Minutes free before'),
                                     )}
                                     {line(
                                         'buffer_after',
-                                        'Minutes free after',
-                                        'Such as for cleaning.',
+                                        t('Minutes free after'),
+                                        t('Such as for cleaning.'),
                                     )}
                                 </div>
                                 <div className={grid.two}>
                                     <FieldRow
                                         id="lead"
-                                        label="Book at least this long before"
+                                        label={t(
+                                            'Book at least this long before',
+                                        )}
                                         error={errors.lead_minutes}
                                     >
                                         {(control) => (
@@ -700,13 +750,13 @@ function Editor({
                                                     }
                                                 >
                                                     <SelectTrigger
-                                                        aria-label="Unit"
+                                                        aria-label={t('Unit')}
                                                         className="w-32 shrink-0"
                                                     >
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        {leads.map(
+                                                        {leads().map(
                                                             ([size, name]) => (
                                                                 <SelectItem
                                                                     key={size}
@@ -725,7 +775,7 @@ function Editor({
                                     </FieldRow>
                                     {line(
                                         'horizon_days',
-                                        'Book at most this many days before',
+                                        t('Book at most this many days before'),
                                     )}
                                 </div>
                             </div>
@@ -734,13 +784,15 @@ function Editor({
                         <SectionCard
                             id="resources"
                             icon={DoorOpen}
-                            title="Resources"
-                            description="A booking takes any one of these. One can be in many offers: what is taken in one is taken in all."
+                            title={t('Resources')}
+                            description={t(
+                                'A booking takes any one of these. One can be in many offers: what is taken in one is taken in all.',
+                            )}
                             action={
                                 <Button size="sm" variant="outline" asChild>
                                     <Link href="/admin/booking/resources/create">
                                         <Plus aria-hidden="true" />
-                                        Add resource
+                                        {t('Add resource')}
                                     </Link>
                                 </Button>
                             }
@@ -775,15 +827,29 @@ function Editor({
                                                 <span className="block text-xs/5 text-muted-foreground">
                                                     {[
                                                         resource.capacity > 1 &&
-                                                            `${resource.capacity} places`,
+                                                            tn(
+                                                                ':count place|:count places',
+                                                                resource.capacity,
+                                                            ),
                                                         resource.max_people !==
                                                         null
-                                                            ? `${resource.min_people} to ${resource.max_people} people`
+                                                            ? t(
+                                                                  ':from to :until people',
+                                                                  {
+                                                                      from: resource.min_people,
+                                                                      until: resource.max_people,
+                                                                  },
+                                                              )
                                                             : resource.min_people >
                                                                   1 &&
-                                                              `${resource.min_people} or more people`,
+                                                              t(
+                                                                  ':count or more people',
+                                                                  {
+                                                                      count: resource.min_people,
+                                                                  },
+                                                              ),
                                                         !resource.is_active &&
-                                                            'turned off',
+                                                            t('turned off'),
                                                     ]
                                                         .filter(Boolean)
                                                         .join(', ')}
@@ -793,14 +859,20 @@ function Editor({
                                     </div>
                                 ) : (
                                     <p className="text-sm/6 text-muted-foreground">
-                                        There is nothing yet.{' '}
-                                        <Link
-                                            href="/admin/booking/resources/create"
-                                            className={textLink}
-                                        >
-                                            Add a room, a table or a person
-                                        </Link>{' '}
-                                        first.
+                                        {tx(
+                                            'There is nothing yet. <a>Add a room, a table or a person</a> first.',
+                                            {
+                                                a: (words) => (
+                                                    <Link
+                                                        href="/admin/booking/resources/create"
+                                                        className={textLink}
+                                                    >
+                                                        {' '}
+                                                        {words}{' '}
+                                                    </Link>
+                                                ),
+                                            },
+                                        )}
                                     </p>
                                 )}
                                 <InputError message={errors.resources} />
@@ -813,8 +885,9 @@ function Editor({
                                         })
                                     }
                                 >
-                                    The visitor chooses which one, such as the
-                                    person who cuts their hair
+                                    {t(
+                                        'The visitor chooses which one, such as the person who cuts their hair',
+                                    )}
                                 </Tick>
                             </div>
                         </SectionCard>
@@ -851,7 +924,7 @@ function Pictures({
     return (
         <SectionCard
             icon={Images}
-            title="Pictures"
+            title={t('Pictures')}
             action={
                 <ImageDialog
                     trigger={
@@ -863,7 +936,7 @@ function Pictures({
                             disabled={pictures.length >= 20}
                         >
                             <Plus aria-hidden="true" />
-                            Add picture
+                            {t('Add picture')}
                         </Button>
                     }
                     open={open}
@@ -890,7 +963,7 @@ function Pictures({
                             />
                             <Line
                                 id={`picture-${index}`}
-                                label="Alternative text"
+                                label={t('Alternative text')}
                                 error={
                                     errors[`pictures.${index}.src`] ??
                                     errors[`pictures.${index}.alt`]
@@ -909,7 +982,7 @@ function Pictures({
                             <div className="flex items-center justify-between">
                                 {index === 0 ? (
                                     <span className="text-xs/5 text-muted-foreground">
-                                        The main one
+                                        {t('The main one')}
                                     </span>
                                 ) : (
                                     <Button
@@ -917,7 +990,10 @@ function Pictures({
                                         variant="ghost"
                                         size="sm"
                                         className="-ml-3"
-                                        aria-label={`Make main: picture ${index + 1}`}
+                                        aria-label={t(
+                                            'Make main: picture :number',
+                                            { number: index + 1 },
+                                        )}
                                         onClick={() =>
                                             thenFocus(
                                                 () =>
@@ -933,14 +1009,16 @@ function Pictures({
                                             )
                                         }
                                     >
-                                        Make main
+                                        {t('Make main')}
                                     </Button>
                                 )}
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    aria-label={`Remove picture ${index + 1}`}
+                                    aria-label={t('Remove picture :number', {
+                                        number: index + 1,
+                                    })}
                                     onClick={() =>
                                         thenFocus(
                                             () =>
@@ -962,8 +1040,9 @@ function Pictures({
                 </AnimatedList>
             ) : (
                 <p className="text-sm/6 text-muted-foreground">
-                    No picture yet. Choose them from the library, the main one
-                    first.
+                    {t(
+                        'No picture yet. Choose them from the library, the main one first.',
+                    )}
                 </p>
             )}
             <InputError message={errors.pictures} />

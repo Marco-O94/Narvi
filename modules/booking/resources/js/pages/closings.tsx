@@ -19,9 +19,9 @@ import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Violations } from '@/components/violations';
 import { useForm } from '@/hooks/use-form';
+import { t, tn } from '@/lib/t';
 import {
     Choice,
-    count,
     dateText,
     grid,
     Line,
@@ -57,15 +57,20 @@ export type ClosingsProps = {
 
 const address = '/admin/booking/closings';
 
-const daysOf = ({ from_date, until_date }: Closing) =>
-    from_date === until_date
-        ? dateText(from_date!)
-        : [
-              from_date && dateText(from_date),
-              until_date ? `to ${dateText(until_date)}` : 'on',
-          ]
-              .filter(Boolean)
-              .join(' ');
+const daysOf = ({ from_date, until_date }: Closing) => {
+    if (from_date && until_date) {
+        return from_date === until_date
+            ? dateText(from_date)
+            : t(':from to :until', {
+                  from: dateText(from_date),
+                  until: dateText(until_date),
+              });
+    }
+
+    return until_date
+        ? t('to :day', { day: dateText(until_date) })
+        : t(':day on', { day: dateText(from_date!) });
+};
 
 export default function Closings({
     closings,
@@ -79,20 +84,20 @@ export default function Closings({
     const add = (
         <Button onClick={() => show('add')}>
             <Plus aria-hidden="true" />
-            Add closing days
+            {t('Add closing days')}
         </Button>
     );
 
     return (
         <>
-            <Head title="Closing days" />
+            <Head title={t('Closing days')} />
 
             <Page>
-                <PageHeader title="Closing days" actions={add} />
+                <PageHeader title={t('Closing days')} actions={add} />
                 <FormDialog
                     {...dialog('add')}
-                    title="Add closing days"
-                    description="Bookings already made on these days stay."
+                    title={t('Add closing days')}
+                    description={t('Bookings already made on these days stay.')}
                 >
                     <ClosingForm
                         timezone={timezone}
@@ -104,20 +109,20 @@ export default function Closings({
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Closing days"
+                        label={t('Closing days')}
                         views={
                             <SectionNav
-                                label="Views of the closing days"
+                                label={t('Views of the closing days')}
                                 value={state}
                                 items={[
                                     {
                                         id: 'next',
-                                        title: 'Now and to come',
+                                        title: t('Now and to come'),
                                         count: counts.next,
                                     },
                                     {
                                         id: 'past',
-                                        title: 'Past',
+                                        title: t('Past', {}, 'days'),
                                         count: counts.past,
                                     },
                                 ]}
@@ -138,10 +143,13 @@ export default function Closings({
                             <DataTable
                                 className={stacked}
                                 columns={[
-                                    { title: 'Days', width: '34%' },
-                                    { title: 'Closed', width: '26%' },
-                                    { title: 'Booked on them', width: '24%' },
-                                    { title: 'Actions', hidden: true },
+                                    { title: t('Days'), width: '34%' },
+                                    { title: t('Closed'), width: '26%' },
+                                    {
+                                        title: t('Booked on them'),
+                                        width: '24%',
+                                    },
+                                    { title: t('Actions'), hidden: true },
                                 ]}
                             >
                                 {closings.data.map((closing) => (
@@ -156,17 +164,19 @@ export default function Closings({
                                 icon={CalendarOff}
                                 title={
                                     state === 'past'
-                                        ? 'No closing days in the past'
-                                        : 'No closing days'
+                                        ? t('No closing days in the past')
+                                        : t('No closing days')
                                 }
                             >
                                 {state === 'next' &&
-                                    'Add holidays and other days on which nobody can book.'}
+                                    t(
+                                        'Add holidays and other days on which nobody can book.',
+                                    )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={closings} label="Closing days" />
+                    <Pagination list={closings} label={t('Closing days')} />
                 </div>
             </Page>
         </>
@@ -182,17 +192,21 @@ function ClosingRow({ closing }: { closing: Closing }) {
             <NameCell
                 title={days}
                 meta={[
-                    closing.opens && `${closing.opens} to ${closing.closes}`,
+                    closing.opens &&
+                        t(':from to :until', {
+                            from: closing.opens,
+                            until: closing.closes ?? '',
+                        }),
                     closing.note,
                 ]
                     .filter(Boolean)
                     .join(', ')}
             />
             <DataCell>
-                {closing.owner ?? 'Everything'}
+                {closing.owner ?? t('Everything')}
                 {closing.of !== 'site' && (
                     <span className="block text-xs/4 text-muted-foreground">
-                        {closing.of === 'offer' ? 'Offer' : 'Resource'}
+                        {closing.of === 'offer' ? t('Offer') : t('Resource')}
                     </span>
                 )}
             </DataCell>
@@ -201,10 +215,10 @@ function ClosingRow({ closing }: { closing: Closing }) {
                 alert={closing.bookings > 0}
             >
                 {closing.bookings === 0 ? (
-                    'Nothing booked'
+                    t('Nothing booked')
                 ) : (
                     <Link href={closing.url} className={textLink}>
-                        {count(closing.bookings, 'booking')}
+                        {tn(':count booking|:count bookings', closing.bookings)}
                     </Link>
                 )}
             </DataCell>
@@ -212,18 +226,20 @@ function ClosingRow({ closing }: { closing: Closing }) {
                 <Button
                     size="sm"
                     variant="outline"
-                    aria-label={`Open again: ${days}`}
+                    aria-label={t('Open again: :days', { days })}
                     onClick={() => setOpening(true)}
                 >
                     <Undo2 aria-hidden="true" />
-                    Open again
+                    {t('Open again')}
                 </Button>
                 <ConfirmDialog
                     open={opening}
                     onOpenChange={setOpening}
-                    title={`Open again on ${days}?`}
-                    description="Visitors can book these days again, by the usual hours."
-                    confirmLabel="Open again"
+                    title={t('Open again on :days?', { days })}
+                    description={t(
+                        'Visitors can book these days again, by the usual hours.',
+                    )}
+                    confirmLabel={t('Open again')}
                     tone="default"
                     form={{
                         action: `${address}/${closing.id}`,
@@ -297,8 +313,8 @@ function ClosingForm({
         >
             <Choice
                 id="of"
-                label="What is closed"
-                none="Everything"
+                label={t('What is closed')}
+                none={t('Everything')}
                 error={errors.offer_id ?? errors.resource_id}
                 value={data.of}
                 options={[
@@ -308,29 +324,42 @@ function ClosingForm({
                     ]),
                     ...offers.map(({ id, title }): [string, string] => [
                         `offer ${id}`,
-                        `Offer: ${title}`,
+                        t('Offer: :title', { title }),
                     ]),
                 ]}
                 onChange={(of) => form.setData({ ...data, of })}
             />
             <div className={grid.four}>
-                {line('from_date', 'First day', 'date')}
-                {line('until_date', 'Last day', 'date', 'Empty for one day.')}
+                {line('from_date', t('First day'), 'date')}
+                {line(
+                    'until_date',
+                    t('Last day'),
+                    'date',
+                    t('Empty for one day.'),
+                )}
             </div>
             <div className={grid.four}>
-                {line('opens', 'Only from', 'time')}
-                {line('closes', 'Until', 'time', 'Both empty: the whole day.')}
+                {line('opens', t('Only from'), 'time')}
+                {line(
+                    'closes',
+                    t('Until', {}, 'time'),
+                    'time',
+                    t('Both empty: the whole day.'),
+                )}
             </div>
             <p className="text-xs/5 text-muted-foreground">
                 {data.of
-                    ? `Times in ${zone}.`
-                    : `Times in the time zone of each resource. That of the settings is ${zone}.`}
+                    ? t('Times in :zone.', { zone })
+                    : t(
+                          'Times in the time zone of each resource. That of the settings is :zone.',
+                          { zone },
+                      )}
             </p>
             {line(
                 'note',
-                'Note',
+                t('Note'),
                 undefined,
-                'For you. Visitors do not see it.',
+                t('For you. Visitors do not see it.'),
             )}
             <Violations
                 errors={otherErrors(errors, [
@@ -342,15 +371,17 @@ function ClosingForm({
             <DialogFooter>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                 </DialogClose>
-                <Button disabled={form.processing}>Add closing days</Button>
+                <Button disabled={form.processing}>
+                    {t('Add closing days')}
+                </Button>
             </DialogFooter>
         </form>
     );
 }
 
-Closings.layout = {
-    breadcrumbs: [{ title: 'Closing days', href: address }],
-};
+Closings.layout = () => ({
+    breadcrumbs: [{ title: t('Closing days'), href: address }],
+});

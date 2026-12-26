@@ -8,6 +8,7 @@ use App\Models\Redirect;
 use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\Violation;
@@ -227,6 +228,26 @@ class AuditTest extends TestCase
         $this->get('/admin/seo/audit?view=questions')->assertInertia(fn (Assert $page) => $page->where('view', 'questions')->where('places.total', 3));
         $this->get('/admin/seo/audit?view=improve')->assertInertia(fn (Assert $page) => $page->where('places.total', 1)->has('places.data.0.findings', 3));
         $this->get('/admin/seo/audit?view[]=x')->assertInertia(fn (Assert $page) => $page->where('view', 'all'));
+    }
+
+    public function test_people_read_it_in_the_language_of_the_panel_and_agents_in_english(): void
+    {
+        Business::save(['contact_page' => null], 1);
+        Site::current()->save(['footer' => [self::block('core/section', [], [$this->link('/nowhere')])]]);
+        $page = Page::query()->where('path', '/about')->sole();
+        Review::query()->insert(['page_id' => $page->id, 'check_by' => '2020-01-02']);
+
+        $this->actingAs(User::factory()->admin()->create(['language' => 'it']))->get('/admin/seo/audit')->assertInertia(fn (Assert $page) => $page
+            ->where('places.data', function (Collection $places): bool {
+                $texts = $places->pluck('findings.0', 'title');
+                $this->assertSame('Un link non porta da nessuna parte', $texts['Piè di pagina']['name']);
+                $this->assertSame('Come può contattarti un visitatore?', $texts['Tutto il sito']['name']);
+                $this->assertSame('Era da ricontrollare entro il 2 gen 2020. Se è ancora corretta, indicalo in', $texts->firstWhere('name', 'È ancora corretta?')['text']);
+
+                return true;
+            }));
+
+        $this->assertStringStartsWith('How does a visitor reach you? ', collect(app(Audit::class)->run())->firstWhere('rule', 'contact')['message']);
     }
 
     public function test_the_blocks_that_visitors_do_not_see_are_not_read(): void

@@ -1,0 +1,17 @@
+{
+    "about": "The names of what an agent can change of a page, from App\\Models\\Proposal, as humanise() writes them.",
+    "keys": [
+        "Seo_title",
+        "Share_image",
+        "Noindex",
+        "Versions in other languages"
+    ],
+    "same": [
+        "Builder",
+        "Layout",
+        "Link",
+        "In :holder",
+        "in :place",
+        "Zoom, :percent"
+    ]
+}

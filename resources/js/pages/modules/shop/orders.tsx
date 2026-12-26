@@ -20,15 +20,16 @@ import { day, priced } from '@/pages/modules/shop/amounts';
 import { nameOf, statesOf } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
 import type { Paginated } from '@/types';
+import { msg, t } from '@/lib/t';
 
 const address = '/admin/shop/orders';
 
 const states = [
-    ['send', 'To send'],
-    ['sent', 'Sent'],
-    ['problem', 'With a problem'],
-    ['all', 'All'],
-    ['test', 'Tests'],
+    ['send', msg('To send', 'order')],
+    ['sent', msg('Sent', 'order')],
+    ['problem', msg('With a problem', 'order')],
+    ['all', msg('All', 'order')],
+    ['test', msg('Tests', 'order')],
 ] as const;
 
 type Row = OrderRow & {
@@ -39,8 +40,10 @@ type Row = OrderRow & {
 
 /** What is wrong, then what waits for a person, then the rest. */
 const byUrgency = (order: Row) => [
-    ...(order.problem ? [['error', 'Problem'] as const] : []),
-    ...(order.has_failed_mail ? [['error', 'Mail failed'] as const] : []),
+    ...(order.problem ? [['error', msg('Problem', 'order')] as const] : []),
+    ...(order.has_failed_mail
+        ? [['error', msg('Mail failed', 'order')] as const]
+        : []),
     ...statesOf(order).sort(
         ([one], [other]) => Number(other === 'waits') - Number(one === 'waits'),
     ),
@@ -60,20 +63,22 @@ export default function Orders({
 }) {
     return (
         <>
-            <Head title="Orders" />
+            <Head title={t('Orders')} />
 
             <Page>
                 <PageHeader
-                    title="Orders"
-                    description="Use the names and the addresses only to send the order."
+                    title={t('Orders')}
+                    description={t(
+                        'Use the names and the addresses only to send the order.',
+                    )}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Orders"
+                        label={t('Orders')}
                         views={
                             <SectionNav
-                                label="Views of the orders"
+                                label={t('Views of the orders')}
                                 value={state}
                                 items={states
                                     .filter(
@@ -84,7 +89,7 @@ export default function Orders({
                                     )
                                     .map(([id, title]) => ({
                                         id,
-                                        title,
+                                        title: t(title, {}, 'order'),
                                         count: counts[id],
                                     }))}
                                 onSelect={(state) =>
@@ -102,7 +107,7 @@ export default function Orders({
                         search={
                             <ListSearch
                                 list={orders}
-                                label="Number or whole email"
+                                label={t('Number or whole email')}
                                 filters={{ state }}
                             />
                         }
@@ -111,14 +116,14 @@ export default function Orders({
                             <DataTable
                                 className="min-w-160"
                                 columns={[
-                                    { title: 'Order', width: '38%' },
-                                    { title: 'Ordered', width: '20%' },
+                                    { title: t('Order'), width: '38%' },
+                                    { title: t('Ordered'), width: '20%' },
                                     {
-                                        title: 'Total',
+                                        title: t('Total'),
                                         width: '15%',
                                         numeric: true,
                                     },
-                                    { title: 'State' },
+                                    { title: t('State') },
                                 ]}
                             >
                                 {orders.data.map((order) => {
@@ -137,7 +142,11 @@ export default function Orders({
                                                     order.name,
                                                     order.country,
                                                     ...others.map(([, text]) =>
-                                                        text.toLowerCase(),
+                                                        t(
+                                                            text,
+                                                            {},
+                                                            'order',
+                                                        ).toLowerCase(),
                                                     ),
                                                 ]
                                                     .filter(Boolean)
@@ -161,7 +170,7 @@ export default function Orders({
                                                         text === 'To send'
                                                     }
                                                 >
-                                                    {text}
+                                                    {t(text, {}, 'order')}
                                                 </StatusBadge>
                                             </DataCell>
                                         </DataTableRow>
@@ -171,11 +180,13 @@ export default function Orders({
                         ) : orders.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No order matches “${orders.search}”`}
+                                title={t('No order matches “:search”', {
+                                    search: orders.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link href={address} data={{ state }}>
-                                            Clear search
+                                            {t('Clear search')}
                                         </Link>
                                     </Button>
                                 }
@@ -183,23 +194,25 @@ export default function Orders({
                         ) : (
                             <EmptyState
                                 icon={Package}
-                                title={
+                                title={t(
                                     state === 'send'
                                         ? 'Nothing to send'
-                                        : 'No orders here'
-                                }
+                                        : 'No orders here',
+                                )}
                             />
                         )}
                     </ListCard>
 
-                    <Pagination list={orders} label="Orders" />
+                    <Pagination list={orders} label={t('Orders')} />
                 </div>
 
                 {mayExport && (
                     <SectionCard
                         icon={FileSpreadsheet}
-                        title="File for the books"
-                        description="A row for each order and VAT rate, by the day it was paid, without names. Refunds have a minus sign. It is not an invoice or a tax declaration."
+                        title={t('File for the books')}
+                        description={t(
+                            'A row for each order and VAT rate, by the day it was paid, without names. Refunds have a minus sign. It is not an invoice or a tax declaration.',
+                        )}
                     >
                         <form
                             action={`${address}/export`}
@@ -209,11 +222,11 @@ export default function Orders({
                                 <FieldRow
                                     key={name}
                                     id={name}
-                                    label={
+                                    label={t(
                                         name === 'from'
                                             ? 'First day'
-                                            : 'Last day'
-                                    }
+                                            : 'Last day',
+                                    )}
                                     required
                                 >
                                     {(control) => (
@@ -226,7 +239,9 @@ export default function Orders({
                                     )}
                                 </FieldRow>
                             ))}
-                            <Button variant="outline">Download CSV</Button>
+                            <Button variant="outline">
+                                {t('Download CSV')}
+                            </Button>
                         </form>
                     </SectionCard>
                 )}
@@ -235,6 +250,6 @@ export default function Orders({
     );
 }
 
-Orders.layout = {
-    breadcrumbs: [{ title: 'Orders', href: address }],
-};
+Orders.layout = () => ({
+    breadcrumbs: [{ title: t('Orders'), href: address }],
+});

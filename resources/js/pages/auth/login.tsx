@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { t, tx } from '@/lib/t';
 import { register } from '@/routes';
 import { redirect } from '@/routes/auth/provider';
 import { store } from '@/routes/login';
@@ -30,7 +31,7 @@ export default function Login({
 }: Props) {
     return (
         <>
-            <Head title="Log in" />
+            <Head title={t('Log in')} />
 
             {status && (
                 <p
@@ -50,7 +51,7 @@ export default function Login({
                     <>
                         <FieldRow
                             id="email"
-                            label="Email address"
+                            label={t('Email address')}
                             error={errors.email}
                         >
                             {(control) => (
@@ -69,7 +70,7 @@ export default function Login({
                         <div className="relative">
                             <FieldRow
                                 id="password"
-                                label="Password"
+                                label={t('Password')}
                                 error={errors.password}
                             >
                                 {(control) => (
@@ -87,14 +88,14 @@ export default function Login({
                                     href={request()}
                                     className="absolute top-0 right-0 text-xs/5"
                                 >
-                                    Forgot your password?
+                                    {t('Forgot your password?')}
                                 </TextLink>
                             )}
                         </div>
 
                         <div className="flex items-center gap-3">
                             <Checkbox id="remember" name="remember" />
-                            <Label htmlFor="remember">Remember me</Label>
+                            <Label htmlFor="remember">{t('Remember me')}</Label>
                         </div>
 
                         <Button
@@ -104,13 +105,13 @@ export default function Login({
                             data-test="login-button"
                         >
                             {processing && <Spinner />}
-                            Log in
+                            {t('Log in')}
                         </Button>
                     </>
                 )}
             </Form>
 
-            <PasskeyVerify label="Log in with a passkey">
+            <PasskeyVerify label={t('Log in with a passkey')}>
                 {providers.length > 0 &&
                     providers.map((provider) => (
                         <Button
@@ -123,7 +124,9 @@ export default function Login({
                             {/* A full page load: the provider's consent screen is another site. */}
                             <a href={redirect.url(provider.driver)}>
                                 <ProviderIcon driver={provider.driver} />
-                                Continue with {provider.label}
+                                {t('Continue with :provider', {
+                                    provider: provider.label,
+                                })}
                             </a>
                         </Button>
                     ))}
@@ -131,14 +134,17 @@ export default function Login({
 
             {canRegister && (
                 <p className="mt-6 text-center text-sm text-muted-foreground">
-                    No account yet?{' '}
-                    <TextLink href={register()}>Create one</TextLink>
+                    {tx('No account yet? <a>Create one</a>', {
+                        a: (words) => (
+                            <TextLink href={register()}>{words}</TextLink>
+                        ),
+                    })}
                 </p>
             )}
         </>
     );
 }
 
-Login.layout = {
-    title: 'Log in to Narvi',
-};
+Login.layout = () => ({
+    title: t('Log in to Narvi'),
+});

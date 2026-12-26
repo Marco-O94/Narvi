@@ -19,7 +19,7 @@ class LanguageTag implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || (! isset(Languages::names()[$value]) && ! in_array($value, Site::current()->allLanguages(), true))) {
-            $fail('The :attribute must be one of these language tags: '.implode(', ', array_keys(Languages::names())).'.');
+            $fail(__('rules.language_tag', ['tags' => implode(', ', array_keys(Languages::names()))]));
         }
     }
 }

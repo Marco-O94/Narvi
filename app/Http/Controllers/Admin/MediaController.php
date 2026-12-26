@@ -94,7 +94,7 @@ class MediaController extends Controller
             // A disk that fills up keeps the part that was written.
             Storage::disk('public')->delete($path);
 
-            throw ValidationException::withMessages(['file' => 'The image could not be stored. Check that storage/app/public is writable and that the disk is not full.']);
+            throw ValidationException::withMessages(['file' => __('The image could not be stored. Check that storage/app/public is writable and that the disk is not full.')]);
         }
 
         try {

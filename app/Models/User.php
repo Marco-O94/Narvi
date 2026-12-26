@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Site;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,12 +36,13 @@ use Narvi\Core\Modules\AccountPolicy;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property string|null $language that of the panel for this account: see App\PanelLanguage. Null is that of the browser
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'tokens'])]
-class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
@@ -80,6 +82,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function twoFactorQrCodeUrl(): string
     {
         return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(Site::current()->name, $this->email, Fortify::currentEncrypter()->decrypt($this->two_factor_secret));
+    }
+
+    /**
+     * The language of the mails about the account itself, such as the one for a new password. Null leaves that of the page they were asked for on.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->language;
     }
 
     /**

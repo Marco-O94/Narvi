@@ -22,8 +22,8 @@ use Narvi\Booking\Offers\BookingResource;
  * @property int $busy how many busy times it had when it was last read
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $tried_at
- * @property string|null $error why it could not be read the last time. What was read before still counts
- * @property string|null $unread what is in it and could not be read, so that it counts as free here
+ * @property string|null $error why it could not be read the last time, in English. What was read before still counts
+ * @property string|null $unread what is in it and could not be read, so that it counts as free here, in English
  * @property-read BookingResource $resource
  */
 #[Table('booking_calendars')]
@@ -78,11 +78,12 @@ class Calendar extends Model
     public function shown(): array
     {
         return [
-            ...$this->only(['id', 'name', 'busy', 'unread']),
+            ...$this->only(['id', 'name', 'busy']),
+            'unread' => $this->unread === null ? null : Calendars::said($this->unread),
             // With another APP_KEY nobody can read it, and here one types it again.
             'site' => (string) parse_url($this->known() ?? '', PHP_URL_HOST),
             // A process that ended while it read this one could write nothing.
-            'error' => $this->error ?? ($this->read_at > now()->subHours(self::LATE_HOURS) ? null : __('It was not read for hours. Read it now. If that does not help, the log of the application says why.')),
+            'error' => $this->error !== null ? Calendars::said($this->error) : ($this->read_at > now()->subHours(self::LATE_HOURS) ? null : __('It was not read for hours. Read it now. If that does not help, the log of the application says why.')),
             'read_at' => $this->read_at?->toIso8601String(),
         ];
     }

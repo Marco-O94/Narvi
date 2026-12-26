@@ -1,12 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { Button } from '@/components/ui/button';
+import { t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
-import {
-    label,
-    number,
-    shortDay,
-} from '@/pages/modules/measurement/builder/results';
+import { number, shortDay } from '@/pages/modules/measurement/builder/results';
 
 export type Day = { day: string; count: number };
 
@@ -82,7 +79,7 @@ export function ResultsChart({
         <div
             ref={scroller}
             role="region"
-            aria-label="Page views of each day"
+            aria-label={t('Page views of each day')}
             // Whoever has no mouse scrolls it with the arrows.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
@@ -90,7 +87,7 @@ export function ResultsChart({
         >
             <div className="min-w-170 px-5 text-xs/4 text-muted-foreground tabular-nums md:px-6">
                 <div className="relative ml-10 h-6">
-                    {start > 0 && <span>The 28 days before</span>}
+                    {start > 0 && <span>{t('The 28 days before')}</span>}
                     <span
                         className={cn(
                             'absolute top-0 font-medium text-foreground',
@@ -98,7 +95,10 @@ export function ResultsChart({
                         )}
                         style={{ left: at(start) }}
                     >
-                        Last {days.length - start} days
+                        {tn(
+                            'Last :count days|Last :count days',
+                            days.length - start,
+                        )}
                     </span>
                 </div>
                 <div className="relative ml-10 h-55">
@@ -114,7 +114,13 @@ export function ResultsChart({
                     ))}
                     <svg
                         role="img"
-                        aria-label={`${label('page_view')} of each day from ${shortDay(days[0].day)} to ${shortDay(days[days.length - 1].day)}. The numbers are in the table under “The numbers of each day”.`}
+                        aria-label={t(
+                            'Page views of each day from :from to :to. The numbers are in the table under “The numbers of each day”.',
+                            {
+                                from: shortDay(days[0].day),
+                                to: shortDay(days[days.length - 1].day),
+                            },
+                        )}
                         viewBox={`0 0 ${slots} ${top}`}
                         preserveAspectRatio="none"
                         className="size-full overflow-visible"
@@ -225,7 +231,11 @@ export function MarkButton({
             size="icon"
             variant={isPicked ? 'default' : 'outline'}
             aria-pressed={isPicked}
-            aria-label={`${mark.number}. ${shortDay(mark.day)}, ${mark.title}: show it in the chart`}
+            aria-label={t(':number. :day, :title: show it in the chart', {
+                number: mark.number,
+                day: shortDay(mark.day),
+                title: mark.title,
+            })}
             onClick={() => onPick(mark.number)}
             className={cn(
                 'size-6 rounded-full border-input text-xs/4 font-semibold tabular-nums max-md:min-h-6 max-md:min-w-6',

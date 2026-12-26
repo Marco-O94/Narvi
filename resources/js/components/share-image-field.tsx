@@ -1,5 +1,6 @@
 import { ImageInput } from '@/components/blocks/image-input';
 import { FieldRow } from '@/components/field-row';
+import { t } from '@/lib/t';
 
 /** The image that social networks and chats show with a link to the site. */
 export function ShareImageField({
@@ -16,14 +17,14 @@ export function ShareImageField({
     return (
         <FieldRow
             id="share-image"
-            label="Share image"
+            label={t('Share image')}
             hint={hint}
             error={error}
         >
             {(control) => (
                 <ImageInput
                     {...control}
-                    label="the share image"
+                    label={t('the share image')}
                     spellCheck={false}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}

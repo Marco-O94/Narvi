@@ -26,8 +26,9 @@ import { Children, isValidElement } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import type { Button } from '@/components/ui/button';
 import { own } from '@/lib/own';
+import { english } from '@/lib/t';
 
-/** By the first word of what is written on a button, which in the panel is what it does. */
+/** By the first word, in English, of what is written on a button, which in the panel is what it does. */
 const icons: Record<string, LucideIcon> = {
     add: Plus,
     back: ArrowLeft,
@@ -81,7 +82,7 @@ const firstWord = (content: ReactNode): string | undefined => {
     const first = Children.toArray(content)[0];
 
     if (typeof first === 'string') {
-        return first.trim().split(' ')[0].toLowerCase();
+        return english(first.trim()).split(' ')[0].toLowerCase();
     }
 
     return isValidElement<{ children?: ReactNode }>(first)

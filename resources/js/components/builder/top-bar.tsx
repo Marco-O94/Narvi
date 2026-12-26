@@ -11,6 +11,7 @@ import {
     Moon,
     PanelLeft,
     Redo2,
+    Save,
     Sun,
     Undo2,
 } from 'lucide-react';
@@ -18,12 +19,12 @@ import { useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
-import { humanise } from '@/components/blocks/schema';
 import { AskAgent } from '@/components/builder/agent';
 import { IconButton } from '@/components/icon-button';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { SitePart, StoredPage } from '@/components/builder/save';
-import { useRoot } from '@/components/builder/root';
+import { nameOfRoot, useRoot } from '@/components/builder/root';
+import { languageInText } from '@/components/builder/in-words';
 import { DeviceSegments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
 import { Steps } from '@/components/builder/steps';
@@ -36,7 +37,7 @@ import type { HistoryList } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import type { ResolvedAppearance } from '@/hooks/use-appearance';
-import { languageName } from '@/lib/language';
+import { t, tx } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { index } from '@/routes/admin/pages';
@@ -117,11 +118,14 @@ export function TopBar({
     onRevision: (revision: number) => void;
 }) {
     const [showsHistory, setShowsHistory] = useState(false);
-    const other = look === 'light' ? 'dark' : 'light';
     const isDraft = !part && !page?.published;
+    const undone = past.at(-1);
+    const redone = future.at(-1);
     const unsaved = isDirty && (
         <span className="mr-1.5 text-warning">
-            Unsaved<span className="sr-only"> changes</span>
+            {tx('Unsaved<rest> changes</rest>', {
+                rest: (words) => <span className="sr-only">{words}</span>,
+            })}
         </span>
     );
 
@@ -129,7 +133,7 @@ export function TopBar({
         // Every button keeps its place in all the states of a page: what comes and goes is a word under the title, a button after
         // the status, or one of the two that save, which share a room of one size. Not a <header>: the page on the canvas has its own.
         <section
-            aria-label="Builder"
+            aria-label={t('Builder')}
             data-side="top"
             className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5 xl:gap-x-4"
         >
@@ -138,7 +142,7 @@ export function TopBar({
                     <Link href={part ? editSite() : index()}>
                         <ArrowLeft aria-hidden="true" />
                         <span className="max-xl:sr-only">
-                            {part ? 'Site' : 'Pages'}
+                            {t(part ? 'Site' : 'Pages')}
                         </span>
                     </Link>
                 </Button>
@@ -146,7 +150,7 @@ export function TopBar({
                     variant={isPanelOpen ? 'secondary' : 'ghost'}
                     size="sm"
                     className={icon}
-                    label="Panel"
+                    label={t('Panel')}
                     aria-pressed={isPanelOpen}
                     onClick={onPanel}
                 >
@@ -156,7 +160,7 @@ export function TopBar({
                     variant={isNavigatorOpen ? 'secondary' : 'ghost'}
                     size="sm"
                     className={icon}
-                    label="Navigator"
+                    label={t('Navigator')}
                     aria-pressed={isNavigatorOpen}
                     onClick={onNavigator}
                 >
@@ -165,19 +169,21 @@ export function TopBar({
                 {part ? (
                     <div className={cn(name, 'px-1.5 py-0.5')}>
                         <h1 className="truncate text-sm/5 font-semibold">
-                            {humanise(part.name)}
+                            {nameOfRoot(part.name)}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
                             {unsaved}
                             {part.language
-                                ? `On every page in ${languageName(part.language)}`
-                                : 'On every page'}
+                                ? t('On every page in :language', {
+                                      language: languageInText(part.language),
+                                  })
+                                : t('On every page')}
                         </span>
                     </div>
                 ) : (
                     <button
                         type="button"
-                        title="Settings of the page"
+                        title={t('Settings of the page')}
                         onClick={onPage}
                         className={cn(
                             name,
@@ -185,7 +191,7 @@ export function TopBar({
                         )}
                     >
                         <h1 className="truncate text-sm/5 font-semibold">
-                            {title || 'New page'}
+                            {title || t('New page')}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
                             {unsaved}
@@ -206,14 +212,14 @@ export function TopBar({
                     <Button
                         variant="outline"
                         size="sm"
-                        title="Review proposed version"
+                        title={t('Review proposed version')}
                         asChild
                     >
                         <Link href={proposal(page.id)}>
                             <GitCompare aria-hidden="true" />
                             {/* With the words on a smaller screen no room is left for the title of the page. */}
                             <span className="max-[106rem]:sr-only">
-                                Review proposed version
+                                {t('Review proposed version')}
                             </span>
                         </Link>
                     </Button>
@@ -225,7 +231,11 @@ export function TopBar({
                 <IconButton
                     size="sm"
                     className={icon}
-                    label={`Show the site in its ${other} colours`}
+                    label={t(
+                        look === 'light'
+                            ? 'Show the site in its dark colours'
+                            : 'Show the site in its light colours',
+                    )}
                     onClick={onLook}
                 >
                     {look === 'light' ? (
@@ -238,15 +248,23 @@ export function TopBar({
 
             <div className="flex flex-1 items-center justify-end gap-1 max-md:flex-wrap max-md:gap-0">
                 <Step
-                    label="Undo"
-                    step={past.at(-1)}
+                    label={
+                        undone
+                            ? t('Undo: :change', { change: undone.label })
+                            : t('Undo')
+                    }
+                    isOff={!undone}
                     onClick={() => onStep(-1)}
                 >
                     <Undo2 aria-hidden="true" />
                 </Step>
                 <Step
-                    label="Redo"
-                    step={future.at(-1)}
+                    label={
+                        redone
+                            ? t('Redo: :change', { change: redone.label })
+                            : t('Redo')
+                    }
+                    isOff={!redone}
                     onClick={() => onStep(1)}
                 >
                     <Redo2 aria-hidden="true" />
@@ -256,20 +274,26 @@ export function TopBar({
                 <DetailSheet
                     open={showsHistory}
                     onOpenChange={setShowsHistory}
-                    title="History"
+                    title={t('History')}
                     description={
                         part &&
-                        `Restore brings back all the settings of the site, not only the ${part.name}.`
+                        t(
+                            part.name === 'header'
+                                ? 'Restore brings back all the settings of the site, not only the header.'
+                                : 'Restore brings back all the settings of the site, not only the footer.',
+                        )
                     }
                     trigger={
                         <Button
                             variant="ghost"
                             size="sm"
-                            title="History"
+                            title={t('History')}
                             className="aria-expanded:bg-accent max-[90rem]:has-[>svg]:px-2"
                         >
                             <HistoryIcon aria-hidden="true" />
-                            <span className="max-[90rem]:sr-only">History</span>
+                            <span className="max-[90rem]:sr-only">
+                                {t('History')}
+                            </span>
                         </Button>
                     }
                 >
@@ -292,7 +316,7 @@ export function TopBar({
                     variant="ghost"
                     size="sm"
                     className={icon}
-                    label="Preview"
+                    label={t('Preview')}
                     onClick={onPreview}
                 >
                     <Eye aria-hidden="true" />
@@ -302,8 +326,8 @@ export function TopBar({
                         <IconButton
                             size="sm"
                             className={cn(icon, 'max-md:hidden')}
-                            label="Keyboard shortcuts"
-                            tip="Keyboard shortcuts (?)"
+                            label={t('Keyboard shortcuts')}
+                            tip={t('Keyboard shortcuts (?)')}
                         >
                             <Keyboard aria-hidden="true" />
                         </IconButton>
@@ -328,19 +352,33 @@ export function TopBar({
                             'aria-describedby': 'publish-hint',
                             title:
                                 violations > 0
-                                    ? `${violations} to fix first`
-                                    : 'Visitors see it at once, on every page',
+                                    ? t(':count to fix first', {
+                                          count: violations,
+                                      })
+                                    : t(
+                                          'Visitors see it at once, on every page',
+                                      ),
                         })}
                         onClick={onSave}
                     >
+                        {/* Here and not by the first word, which Button would not know in another language. */}
+                        <Save aria-hidden="true" />
                         {/* One child, or the gap of the icon would be between the words too. */}
                         <span>
-                            Save
-                            {(part || isDraft) && (
-                                <span className="max-[26rem]:sr-only">
-                                    {part ? ' and publish' : ' draft'}
-                                </span>
-                            )}
+                            {part || isDraft
+                                ? tx(
+                                      part
+                                          ? 'Save<rest> and publish</rest>'
+                                          : 'Save<rest> draft</rest>',
+                                      {
+                                          rest: (words) => (
+                                              <span className="max-[26rem]:sr-only">
+                                                  {words}
+                                              </span>
+                                          ),
+                                      },
+                                  )
+                                : t('Save')}
                         </span>
                     </Button>
                     {isDraft && (
@@ -350,22 +388,28 @@ export function TopBar({
                             aria-describedby="publish-hint"
                             title={
                                 violations > 0
-                                    ? `${violations} to fix first`
+                                    ? t(':count to fix first', {
+                                          count: violations,
+                                      })
                                     : undefined
                             }
                             onClick={violations > 0 ? onViolations : onPublish}
                         >
-                            Publish
+                            {t('Publish')}
                         </Button>
                     )}
                 </div>
                 {(part || isDraft) && (
                     <span id="publish-hint" className="sr-only">
                         {violations > 0
-                            ? `${violations} to fix first. Press it to see them.`
+                            ? t(':count to fix first. Press it to see them.', {
+                                  count: violations,
+                              })
                             : part
-                              ? 'Visitors see it at once, on every page.'
-                              : 'Saves the page, and visitors see it at once.'}
+                              ? t('Visitors see it at once, on every page.')
+                              : t(
+                                    'Saves the page, and visitors see it at once.',
+                                )}
                     </span>
                 )}
             </div>
@@ -383,22 +427,22 @@ const Divider = () => (
 
 const Step = ({
     label,
-    step,
+    isOff,
     onClick,
     children,
 }: {
     label: string;
-    step: StepType | undefined;
+    isOff: boolean;
     onClick: () => void;
     children: ReactNode;
 }) => (
     <IconButton
         size="sm"
         className={cn(icon, 'aria-disabled:opacity-40')}
-        label={step ? `${label}: ${step.label}` : label}
+        label={label}
         // Not disabled: after the last step the button would lose the focus.
-        aria-disabled={!step}
-        onClick={() => step && onClick()}
+        aria-disabled={isOff}
+        onClick={() => !isOff && onClick()}
     >
         {children}
     </IconButton>
@@ -423,24 +467,31 @@ const PartStatus = () => {
             trigger={
                 <button
                     type="button"
-                    title={`Status of the ${root}`}
+                    title={t(
+                        root === 'header'
+                            ? 'Status of the header'
+                            : 'Status of the footer',
+                    )}
                     className={statusButton}
                 >
-                    <StatusBadge state="done">Live</StatusBadge>
+                    <StatusBadge state="done">
+                        {t('Live', {}, 'site')}
+                    </StatusBadge>
                     <Opens />
                 </button>
             }
         >
-            <PopoverTitle>Live</PopoverTitle>
+            <PopoverTitle>{t('Live', {}, 'site')}</PopoverTitle>
             <p>
-                It has no draft: visitors see what you save at once. Pages with
-                a blank layout do not show it.
+                {t(
+                    'It has no draft: visitors see what you save at once. Pages with a blank layout do not show it.',
+                )}
             </p>
             <div className="pt-1">
                 <Button variant="outline" size="sm" asChild>
                     <a href={home.url()} target="_blank" rel="noreferrer">
                         <ExternalLink aria-hidden="true" />
-                        View the site (new tab)
+                        {t('View the site (new tab)')}
                     </a>
                 </Button>
             </div>
@@ -461,7 +512,7 @@ function Status({
     const [isOpen, setOpen] = useState(false);
     const [asking, setAsking] = useState(false);
     const asksNext = useRef(false);
-    const state = page?.published ? 'Published' : 'Draft';
+    const state = t(page?.published ? 'Published' : 'Draft');
 
     return (
         <>
@@ -476,7 +527,7 @@ function Status({
                 trigger={
                     <button
                         type="button"
-                        title="Status of the page"
+                        title={t('Status of the page')}
                         className={statusButton}
                     >
                         <StatusBadge state={page?.published ? 'done' : 'draft'}>
@@ -489,10 +540,17 @@ function Status({
                 <PopoverTitle>{state}</PopoverTitle>
                 <p>
                     {!page
-                        ? 'It is not saved yet. After that, only people of the panel see it until you publish.'
+                        ? t(
+                              'It is not saved yet. After that, only people of the panel see it until you publish.',
+                          )
                         : page.published
-                          ? `Anyone can see it at ${page.path}. What you save shows there at once.`
-                          : 'Only people of the panel see it until you publish.'}
+                          ? t(
+                                'Anyone can see it at :path. What you save shows there at once.',
+                                { path: page.path },
+                            )
+                          : t(
+                                'Only people of the panel see it until you publish.',
+                            )}
                 </p>
                 {page?.published && (
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -503,7 +561,7 @@ function Status({
                                 rel="noreferrer"
                             >
                                 <ExternalLink aria-hidden="true" />
-                                View it (new tab)
+                                {t('View it (new tab)')}
                             </a>
                         </Button>
                         <Button
@@ -514,7 +572,7 @@ function Status({
                                 setOpen(false);
                             }}
                         >
-                            Unpublish
+                            {t('Unpublish')}
                         </Button>
                     </div>
                 )}
@@ -523,12 +581,15 @@ function Status({
                 <ConfirmDialog
                     open={asking}
                     onOpenChange={setAsking}
-                    title={`Unpublish “${page.title}”?`}
-                    description={`Visitors who open ${page.path} get “not found”. The page stays here as a draft, and you can publish it again.`}
-                    confirmLabel="Unpublish page"
+                    title={t('Unpublish “:title”?', { title: page.title })}
+                    description={t(
+                        'Visitors who open :path get “not found”. The page stays here as a draft, and you can publish it again.',
+                        { path: page.path },
+                    )}
+                    confirmLabel={t('Unpublish page')}
                     tone="default"
                     data={revision === undefined ? {} : { revision }}
-                    conflictHint={reloadHint}
+                    conflictHint={t(reloadHint)}
                     conflictAction={<ReloadButton />}
                     form={{
                         ...PageController.unpublish.form(page.id),

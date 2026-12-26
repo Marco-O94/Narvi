@@ -27,22 +27,22 @@ class PostHog extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'How a product is used, in the cloud of PostHog. Most sites need less than this.';
+        return __('How a product is used, in the cloud of PostHog. Most sites need less than this.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, the site they came from, what they press and their IP address go to PostHog. With the recordings also what they see, scroll and press on each page, and its whole address.';
+        return __('The address of each page that a visitor opens, the site they came from, what they press and their IP address go to PostHog. With the recordings also what they see, scroll and press on each page, and its whole address.');
     }
 
     protected function properties(): array
     {
         return [
-            'region' => ['type' => 'string', 'enum' => ['eu', 'us'], 'description' => 'Where PostHog keeps the data of this project: the European Union or the United States.'],
-            'projectKey' => ['type' => 'string', 'title' => 'Project key', 'pattern' => '^phc_[A-Za-z0-9]{3,100}$', 'description' => 'The public key of the project, which starts with "phc_". Not a personal key.'],
-            'cookies' => ['type' => 'boolean', 'default' => false, 'description' => 'Recognize a visitor who comes back. Without it nothing is left in the browser, and "cookieless" must be on in the settings of the PostHog project, or it drops every event.'],
-            'recordings' => ['type' => 'boolean', 'default' => false, 'description' => 'Record what visitors see and do: the pages, the pointer, what they press and scroll. What they type is hidden. A recording also holds the whole address of each page, with what follows the "?". Say it in the policy page, and turn it on in PostHog too. It needs the cookies.'],
-            'project' => ['type' => 'string', 'title' => 'Project ID', 'pattern' => '^[0-9]{1,12}$', 'description' => 'Only to read the numbers: the number of the project, in its settings.'],
+            'region' => ['type' => 'string', 'enum' => ['eu', 'us'], 'description' => __('Where PostHog keeps the data of this project: the European Union or the United States.')],
+            'projectKey' => ['type' => 'string', 'title' => __('Project key'), 'pattern' => '^phc_[A-Za-z0-9]{3,100}$', 'description' => __('The public key of the project, which starts with "phc_". Not a personal key.')],
+            'cookies' => ['type' => 'boolean', 'default' => false, 'description' => __('Recognize a visitor who comes back. Without it nothing is left in the browser, and "cookieless" must be on in the settings of the PostHog project, or it drops every event.')],
+            'recordings' => ['type' => 'boolean', 'default' => false, 'description' => __('Record what visitors see and do: the pages, the pointer, what they press and scroll. What they type is hidden. A recording also holds the whole address of each page, with what follows the "?". Say it in the policy page, and turn it on in PostHog too. It needs the cookies.')],
+            'project' => ['type' => 'string', 'title' => __('Project ID'), 'pattern' => '^[0-9]{1,12}$', 'description' => __('Only to read the numbers: the number of the project, in its settings.')],
         ];
     }
 
@@ -85,7 +85,7 @@ class PostHog extends Tool implements GivesResults
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key to read the numbers', 'required' => false, 'hint' => 'A personal API key, which starts with "phx_", with nothing but the permission "Query Read" and only for this project. Without it the panel and your AI agent have no numbers of this tool.']];
+        return ['key' => ['label' => __('Key to read the numbers'), 'required' => false, 'hint' => __('A personal API key, which starts with "phx_", with nothing but the permission "Query Read" and only for this project. Without it the panel and your AI agent have no numbers of this tool.')]];
     }
 
     public function counted(stdClass $settings): string

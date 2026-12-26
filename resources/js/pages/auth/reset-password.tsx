@@ -5,6 +5,7 @@ import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { t } from '@/lib/t';
 import { update } from '@/routes/password';
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     return (
         <>
-            <Head title="Reset password" />
+            <Head title={t('Reset password')} />
 
             <Form
                 {...update.form()}
@@ -28,7 +29,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                     <>
                         <FieldRow
                             id="email"
-                            label="Email address"
+                            label={t('Email address')}
                             error={errors.email}
                         >
                             {(control) => (
@@ -46,7 +47,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
                         <FieldRow
                             id="password"
-                            label="New password"
+                            label={t('New password')}
                             error={errors.password}
                         >
                             {(control) => (
@@ -63,7 +64,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
                         <FieldRow
                             id="password_confirmation"
-                            label="New password, again"
+                            label={t('New password, again')}
                             error={errors.password_confirmation}
                         >
                             {(control) => (
@@ -84,7 +85,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                             data-test="reset-password-button"
                         >
                             {processing && <Spinner />}
-                            Reset password
+                            {t('Reset password')}
                         </Button>
                     </>
                 )}
@@ -93,6 +94,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
     );
 }
 
-ResetPassword.layout = {
-    title: 'Reset password',
-};
+ResetPassword.layout = () => ({
+    title: t('Reset password'),
+});

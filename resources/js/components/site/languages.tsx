@@ -9,11 +9,17 @@ import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { inside } from '@/lib/error-words';
 import { languageName } from '@/lib/language';
+import { language, t, tx } from '@/lib/t';
 import { edit as editPart } from '@/routes/admin/site/part';
 import { edit as editTexts } from '@/routes/admin/site/texts';
 
 const parts = ['header', 'footer'] as const;
+
+/** The name of a language inside a sentence. English writes it with a capital there too. */
+export const inSentence = (tag: string) =>
+    language() === 'en' ? languageName(tag) : inside(languageName(tag));
 
 /** The other languages of the site, and whether each has a header and a footer of its own. */
 export type SiteLanguages = Record<
@@ -101,23 +107,28 @@ export function LanguagesCard({
     return (
         <SectionCard
             icon={Languages}
-            title="Other languages"
-            description="Each language uses the header and footer of the site, with your translated texts, until it has its own."
+            title={t('Other languages')}
+            description={t(
+                'Each language uses the header and footer of the site, with your translated texts, until it has its own.',
+            )}
         >
             <div className="space-y-5">
                 <p role="status" className="sr-only">
-                    {added in languages && `${languageName(added)} added.`}
+                    {added in languages &&
+                        t(':language added.', {
+                            language: languageName(added),
+                        })}
                 </p>
                 {Object.keys(languages).length > 0 && (
                     <div className="-mx-5 border-y md:-mx-6">
                         <DataTable
                             className="min-w-0 [&_tr>:first-child]:pl-5 md:[&_tr>:first-child]:pl-6 [&_tr>:last-child]:pr-5 md:[&_tr>:last-child]:pr-6"
                             columns={[
-                                { title: 'Language', width: '40%' },
-                                { title: 'Header', width: '27%' },
-                                { title: 'Footer', width: '27%' },
+                                { title: t('Language'), width: '40%' },
+                                { title: t('Header'), width: '27%' },
+                                { title: t('Footer'), width: '27%' },
                                 {
-                                    title: 'Actions',
+                                    title: t('Actions'),
                                     width: '6%',
                                     hidden: true,
                                 },
@@ -155,9 +166,28 @@ export function LanguagesCard({
                                                                 )}
                                                                 className="inline-block py-1"
                                                             >
-                                                                {`${texts[language].translated} of ${texts[language].all} texts translated`}
+                                                                {t(
+                                                                    ':done of :all texts translated',
+                                                                    {
+                                                                        done: texts[
+                                                                            language
+                                                                        ]
+                                                                            .translated,
+                                                                        all: texts[
+                                                                            language
+                                                                        ].all,
+                                                                    },
+                                                                )}
                                                                 <span className="sr-only">
-                                                                    {`, header and footer in ${languageName(language)}`}
+                                                                    {t(
+                                                                        ', header and footer in :language',
+                                                                        {
+                                                                            language:
+                                                                                inSentence(
+                                                                                    language,
+                                                                                ),
+                                                                        },
+                                                                    )}
                                                                 </span>
                                                             </TextLink>
                                                         )}
@@ -170,9 +200,11 @@ export function LanguagesCard({
                                             }
                                         />
                                         {parts.map((part) => {
-                                            const whose = own[part]
-                                                ? 'Its own'
-                                                : 'That of the site';
+                                            const whose = t(
+                                                own[part]
+                                                    ? 'Its own'
+                                                    : 'That of the site',
+                                            );
 
                                             return (
                                                 <DataCell key={part}>
@@ -189,7 +221,18 @@ export function LanguagesCard({
                                                         >
                                                             {whose}
                                                             <span className="sr-only">
-                                                                {`, ${part} in ${languageName(language)}`}
+                                                                {t(
+                                                                    part ===
+                                                                        'header'
+                                                                        ? ', header in :language'
+                                                                        : ', footer in :language',
+                                                                    {
+                                                                        language:
+                                                                            inSentence(
+                                                                                language,
+                                                                            ),
+                                                                    },
+                                                                )}
                                                             </span>
                                                         </TextLink>
                                                     ) : (
@@ -200,7 +243,11 @@ export function LanguagesCard({
                                         })}
                                         <DataCell className="text-right">
                                             <RowMenu
-                                                label={`Actions for ${languageName(language)}`}
+                                                label={t('Actions for :name', {
+                                                    name: languageName(
+                                                        language,
+                                                    ),
+                                                })}
                                             >
                                                 {parts
                                                     .filter((part) => own[part])
@@ -219,8 +266,12 @@ export function LanguagesCard({
                                                             }
                                                         >
                                                             <Undo2 aria-hidden="true" />
-                                                            Use the {part} of
-                                                            the site
+                                                            {t(
+                                                                part ===
+                                                                    'header'
+                                                                    ? 'Use the header of the site'
+                                                                    : 'Use the footer of the site',
+                                                            )}
                                                         </DropdownMenuItem>
                                                     ))}
                                                 <DropdownMenuItem
@@ -230,11 +281,20 @@ export function LanguagesCard({
                                                     }
                                                 >
                                                     <Trash2 aria-hidden="true" />
-                                                    Remove
-                                                    <span className="sr-only">
-                                                        {' '}
-                                                        {languageName(language)}
-                                                    </span>
+                                                    {tx(
+                                                        'Remove<sr> :language</sr>',
+                                                        {
+                                                            sr: (words) => (
+                                                                <span className="sr-only">
+                                                                    {words}
+                                                                </span>
+                                                            ),
+                                                            language:
+                                                                languageName(
+                                                                    language,
+                                                                ),
+                                                        },
+                                                    )}
                                                 </DropdownMenuItem>
                                             </RowMenu>
                                         </DataCell>
@@ -246,7 +306,7 @@ export function LanguagesCard({
                 )}
                 <FieldRow
                     id="new-language"
-                    label="Add a language"
+                    label={t('Add a language')}
                     error={
                         Object.entries(errors).find(
                             ([key]) =>

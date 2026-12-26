@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/select';
 import { useForm } from '@/hooks/use-form';
 import { languageName } from '@/lib/language';
+import { t } from '@/lib/t';
 import { edit } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 import { CategoriesField, PersonField, written } from './article-fields';
@@ -72,25 +73,25 @@ export default function Articles({
 
     return (
         <>
-            <Head title="Articles" />
+            <Head title={t('Articles')} />
 
             <Page>
                 <PageHeader
-                    title="Articles"
+                    title={t('Articles')}
                     actions={
                         <Button onClick={() => setAdding(true)}>
-                            New article
+                            {t('New article')}
                         </Button>
                     }
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Articles"
+                        label={t('Articles')}
                         search={
                             <ListSearch
                                 list={articles}
-                                label="Search by title or path"
+                                label={t('Search by title or path')}
                             />
                         }
                     >
@@ -99,19 +100,24 @@ export default function Articles({
                                 className="min-w-225"
                                 columns={[
                                     {
-                                        title: 'Article',
+                                        title: t('Article'),
                                         width: hasLanguages ? '32%' : '38%',
                                     },
-                                    { title: 'Author', width: '16%' },
+                                    { title: t('Author'), width: '16%' },
                                     {
-                                        title: 'Categories',
+                                        title: t('Categories'),
                                         width: hasLanguages ? '16%' : '20%',
                                     },
                                     ...(hasLanguages
-                                        ? [{ title: 'Language', width: '10%' }]
+                                        ? [
+                                              {
+                                                  title: t('Language'),
+                                                  width: '10%',
+                                              },
+                                          ]
                                         : []),
-                                    { title: 'State', width: '14%' },
-                                    { title: 'Published on', width: '12%' },
+                                    { title: t('State'), width: '14%' },
+                                    { title: t('Published on'), width: '12%' },
                                 ]}
                             >
                                 {articles.data.map((article) => (
@@ -128,7 +134,7 @@ export default function Articles({
                                             quiet={article.author === null}
                                             className="wrap-anywhere"
                                         >
-                                            {article.author ?? 'Nobody yet'}
+                                            {article.author ?? t('Nobody yet')}
                                         </DataCell>
                                         <DataCell
                                             quiet
@@ -144,7 +150,7 @@ export default function Articles({
                                         <DataCell>
                                             {article.proposed ? (
                                                 <StatusBadge state="waits">
-                                                    Proposed version
+                                                    {t('Proposed version')}
                                                 </StatusBadge>
                                             ) : (
                                                 <StatusBadge
@@ -155,15 +161,19 @@ export default function Articles({
                                                     }
                                                 >
                                                     {article.published
-                                                        ? 'Published'
-                                                        : 'Draft'}
+                                                        ? t(
+                                                              'Published',
+                                                              {},
+                                                              'article',
+                                                          )
+                                                        : t('Draft')}
                                                 </StatusBadge>
                                             )}
                                         </DataCell>
                                         <DataCell quiet>
                                             {article.publishedOn
                                                 ? written(article.publishedOn)
-                                                : 'Not yet'}
+                                                : t('Not yet')}
                                         </DataCell>
                                     </DataTableRow>
                                 ))}
@@ -171,34 +181,38 @@ export default function Articles({
                         ) : articles.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No article matches “${articles.search}”`}
+                                title={t('No article matches “:search”', {
+                                    search: articles.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={Newspaper}
-                                title="No articles yet"
+                                title={t('No articles yet')}
                                 action={
                                     <Button
                                         variant="outline"
                                         onClick={() => setAdding(true)}
                                     >
-                                        Write the first article
+                                        {t('Write the first article')}
                                     </Button>
                                 }
                             >
-                                An article is a page that says who wrote it and
-                                when. A page you already have becomes one in the
-                                Page tab of its builder, under Article.
+                                {t(
+                                    'An article is a page that says who wrote it and when. A page you already have becomes one in the Page tab of its builder, under Article.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={articles} label="Articles" />
+                    <Pagination list={articles} label={t('Articles')} />
                 </div>
             </Page>
 
@@ -229,8 +243,10 @@ function NewArticleDialog({
                     returnTo.current?.focus();
                 }}
             >
-                <DialogTitle>New article</DialogTitle>
-                <DialogDescription>It opens in the builder.</DialogDescription>
+                <DialogTitle>{t('New article')}</DialogTitle>
+                <DialogDescription>
+                    {t('It opens in the builder.')}
+                </DialogDescription>
                 <NewArticleForm {...choices} />
             </DialogContent>
         </Dialog>
@@ -288,7 +304,12 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
                 form.post(address);
             }}
         >
-            <FieldRow id="title" label="Title" required error={errors.title}>
+            <FieldRow
+                id="title"
+                label={t('Title')}
+                required
+                error={errors.title}
+            >
                 {(control) => (
                     <Input
                         {...control}
@@ -300,7 +321,7 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
                     />
                 )}
             </FieldRow>
-            <FieldRow id="path" label="Path" required error={errors.path}>
+            <FieldRow id="path" label={t('Path')} required error={errors.path}>
                 {(control) => (
                     <Input
                         {...control}
@@ -315,7 +336,7 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
             {languages.length > 1 && (
                 <FieldRow
                     id="language"
-                    label="Language"
+                    label={t('Language')}
                     error={errors.language}
                 >
                     {(control) => (
@@ -342,8 +363,8 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
             {authors.length > 0 && (
                 <PersonField
                     id="author_id"
-                    label="Author"
-                    empty="Nobody yet"
+                    label={t('Author')}
+                    empty={t('Nobody yet')}
                     error={errors.author_id}
                     authors={authors}
                     value={data.author_id}
@@ -362,25 +383,25 @@ function NewArticleForm({ bases, authors, categories }: Choices) {
             <SaveErrors
                 errors={errors}
                 fields={{
-                    title: 'Title',
-                    path: 'Path',
-                    language: 'Language',
-                    author_id: 'Author',
-                    categories: 'Categories',
+                    title: t('Title'),
+                    path: t('Path'),
+                    language: t('Language'),
+                    author_id: t('Author'),
+                    categories: t('Categories'),
                 }}
             />
             <DialogFooter>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                 </DialogClose>
-                <Button disabled={processing}>Create draft</Button>
+                <Button disabled={processing}>{t('Create draft')}</Button>
             </DialogFooter>
         </form>
     );
 }
 
-Articles.layout = {
-    breadcrumbs: [{ title: 'Articles', href: address }],
-};
+Articles.layout = () => ({
+    breadcrumbs: [{ title: t('Articles'), href: address }],
+});

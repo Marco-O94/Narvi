@@ -24,6 +24,7 @@ import { onRoot } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
 import { plainText } from '@/lib/inline';
+import { t } from '@/lib/t';
 
 /** All that a save sends about a page. Of the header or the footer of the site only the blocks count. A change copies only the way to what it changes. */
 export type PageDocument = {
@@ -184,14 +185,18 @@ const isInColumns = (parent: Holder | undefined) =>
     parent?.type === 'core/grid' || parent?.type === 'core/columns';
 
 const columnAt = (siblings: BlockInstance[], index: number) =>
-    `column ${index + 1} of ${siblings.length}`;
+    t('column :at of :count', { at: index + 1, count: siblings.length });
 
 /** "Section 2 of 4" among others of its type, and else "Section". */
 function numbered(siblings: BlockInstance[], index: number, title: string) {
     const alike = siblings.filter(({ type }) => type === siblings[index].type);
 
     return alike.length > 1
-        ? `${title} ${alike.indexOf(siblings[index]) + 1} of ${alike.length}`
+        ? t(':title :at of :count', {
+              title,
+              at: alike.indexOf(siblings[index]) + 1,
+              count: alike.length,
+          })
         : title;
 }
 
@@ -451,7 +456,18 @@ export function positionOf(
     const { block, parent, siblings, index } = locate(blocks, id)!;
     const title = (type: string) => typeOf(catalogue, type)?.title ?? type;
 
-    return `${title(block.type)}, ${index + 1} of ${siblings.length} ${parent ? `in ${title(parent.type)}` : onRoot(root)}`;
+    const values = {
+        title: title(block.type),
+        at: index + 1,
+        count: siblings.length,
+    };
+
+    return parent
+        ? t(':title, :at of :count in :holder', {
+              ...values,
+              holder: title(parent.type),
+          })
+        : t(':title, :at of :count :where', { ...values, where: onRoot(root) });
 }
 
 /**

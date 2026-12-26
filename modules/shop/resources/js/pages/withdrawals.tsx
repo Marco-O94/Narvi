@@ -15,6 +15,7 @@ import { day } from '@/pages/modules/shop/amounts';
 import { Handled } from '@/pages/modules/shop/withdrawal-parts';
 import type { WithdrawalRow } from '@/pages/modules/shop/withdrawal-parts';
 import type { Paginated } from '@/types';
+import { t } from '@/lib/t';
 
 const address = '/admin/shop/withdrawals';
 
@@ -25,21 +26,21 @@ export default function Withdrawals({
 }) {
     return (
         <>
-            <Head title="Withdrawals" />
+            <Head title={t('Withdrawals')} />
 
             <Page>
                 <PageHeader
-                    title="Withdrawals"
-                    description="The money is due within 14 days."
+                    title={t('Withdrawals')}
+                    description={t('The money is due within 14 days.')}
                 />
-                <ListCard label="Withdrawals">
+                <ListCard label={t('Withdrawals')}>
                     {withdrawals.data.length > 0 ? (
                         <DataTable
                             columns={[
-                                { title: 'Order', width: '30%' },
-                                { title: 'From what', width: '30%' },
-                                { title: 'When', width: '18%' },
-                                { title: 'State' },
+                                { title: t('Order'), width: '30%' },
+                                { title: t('From what'), width: '30%' },
+                                { title: t('When'), width: '18%' },
+                                { title: t('State') },
                             ]}
                         >
                             {withdrawals.data.map((withdrawal) => (
@@ -48,10 +49,14 @@ export default function Withdrawals({
                                         title={
                                             withdrawal.order ? (
                                                 <Link href={withdrawal.order}>
-                                                    Order {withdrawal.number}
+                                                    {t('Order :number', {
+                                                        number: withdrawal.number,
+                                                    })}
                                                 </Link>
                                             ) : (
-                                                `Order ${withdrawal.number}`
+                                                t('Order :number', {
+                                                    number: withdrawal.number,
+                                                })
                                             )
                                         }
                                         meta={`${withdrawal.name}, ${withdrawal.email}`}
@@ -59,15 +64,14 @@ export default function Withdrawals({
                                     <DataCell className="wrap-anywhere">
                                         <p className="whitespace-pre-line">
                                             {withdrawal.what.join('\n') ||
-                                                'The whole order'}
+                                                t('The whole order')}
                                         </p>
                                         {withdrawal.order === null &&
                                             !withdrawal.is_handled && (
                                                 <p className="mt-1 text-xs/4 text-warning">
-                                                    No order has this number and
-                                                    this email. Look for it, and
-                                                    write to the buyer when you
-                                                    do not find it.
+                                                    {t(
+                                                        'No order has this number and this email. Look for it, and write to the buyer when you do not find it.',
+                                                    )}
                                                 </p>
                                             )}
                                     </DataCell>
@@ -77,12 +81,16 @@ export default function Withdrawals({
                                     <DataCell>
                                         {withdrawal.is_handled ? (
                                             <StatusBadge state="done">
-                                                Settled
+                                                {t('Settled', {}, 'withdrawal')}
                                             </StatusBadge>
                                         ) : (
                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                                                 <StatusBadge state="waits">
-                                                    To settle
+                                                    {t(
+                                                        'To settle',
+                                                        {},
+                                                        'withdrawal',
+                                                    )}
                                                 </StatusBadge>
                                                 <Handled url={withdrawal.url} />
                                             </div>
@@ -92,17 +100,19 @@ export default function Withdrawals({
                             ))}
                         </DataTable>
                     ) : (
-                        <EmptyState icon={Undo2} title="Nobody withdrew">
-                            A buyer who withdraws from an order appears here.
+                        <EmptyState icon={Undo2} title={t('Nobody withdrew')}>
+                            {t(
+                                'A buyer who withdraws from an order appears here.',
+                            )}
                         </EmptyState>
                     )}
                 </ListCard>
-                <Pagination list={withdrawals} label="Withdrawals" />
+                <Pagination list={withdrawals} label={t('Withdrawals')} />
             </Page>
         </>
     );
 }
 
-Withdrawals.layout = {
-    breadcrumbs: [{ title: 'Withdrawals', href: address }],
-};
+Withdrawals.layout = () => ({
+    breadcrumbs: [{ title: t('Withdrawals'), href: address }],
+});

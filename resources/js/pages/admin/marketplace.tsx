@@ -15,9 +15,11 @@ import { EmptyState } from '@/components/empty-state';
 import { moduleIcon } from '@/components/module-icon';
 import { Page, PageHeader } from '@/components/page';
 import { TitleIcon } from '@/components/section-card';
+import { inSentence } from '@/components/site/languages';
 import TextLink from '@/components/text-link';
 import { Switch } from '@/components/ui/switch';
-import { languageName } from '@/lib/language';
+
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/marketplace';
 
@@ -67,35 +69,45 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
 
     return (
         <>
-            <Head title="Marketplace" />
+            <Head title={t('Marketplace')} />
 
             <Page>
                 <PageHeader
-                    title="Marketplace"
-                    description="Modules that add to what this site can do."
+                    title={t('Marketplace')}
+                    description={t(
+                        'Modules that add to what this site can do.',
+                    )}
                 />
 
                 {!chosen ? (
-                    <EmptyState icon={Store} title="No modules">
-                        This site has none to turn on.
+                    <EmptyState icon={Store} title={t('No modules')}>
+                        {t('This site has none to turn on.')}
                     </EmptyState>
                 ) : (
                     <div className="flex flex-wrap items-start gap-6">
                         <div className="min-w-0 flex-[999_1_35rem] space-y-6">
                             {on.length > 0 && (
-                                <ListCard heading icon={Power} label="On">
+                                <ListCard
+                                    heading
+                                    icon={Power}
+                                    label={t('On', {}, 'modules')}
+                                >
                                     <Modules modules={on} {...table} />
                                 </ListCard>
                             )}
                             {off.length > 0 && (
-                                <ListCard heading icon={PowerOff} label="Off">
+                                <ListCard
+                                    heading
+                                    icon={PowerOff}
+                                    label={t('Off', {}, 'modules')}
+                                >
                                     <Modules modules={off} {...table} />
                                 </ListCard>
                             )}
                         </div>
                         <section
                             ref={card}
-                            aria-label="The chosen module"
+                            aria-label={t('The chosen module')}
                             className="min-w-0 flex-[1_1_22rem] scroll-mt-20 rounded-lg border bg-card text-sm/5 shadow-card"
                         >
                             <Details key={chosen.name} module={chosen} />
@@ -108,17 +120,27 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                 <ConfirmDialog
                     open={open}
                     onOpenChange={setOpen}
-                    title={
-                        asked.on
-                            ? `Turn off “${asked.title}”?`
-                            : `Turn on “${asked.title}”?`
-                    }
+                    title={t(
+                        asked.on ? 'Turn off “:title”?' : 'Turn on “:title”?',
+                        { title: t(asked.title) },
+                    )}
                     description={
                         asked.on
-                            ? `What it adds is gone from the site and from the panel at once. ${asked.turning_off ?? 'Its data stays, and is there again when you turn it back on.'}`
-                            : 'What it adds is on the site and in the panel at once. You can turn it off again.'
+                            ? [
+                                  t(
+                                      'What it adds is gone from the site and from the panel at once.',
+                                  ),
+                                  asked.turning_off
+                                      ? t(asked.turning_off)
+                                      : t(
+                                            'Its data stays, and is there again when you turn it back on.',
+                                        ),
+                              ].join(' ')
+                            : t(
+                                  'What it adds is on the site and in the panel at once. You can turn it off again.',
+                              )
                     }
-                    confirmLabel={asked.on ? 'Turn off' : 'Turn on'}
+                    confirmLabel={t(asked.on ? 'Turn off' : 'Turn on')}
                     tone={asked.on ? 'danger' : 'default'}
                     form={MarketplaceController.update.form(asked.name)}
                     data={{ on: !asked.on }}
@@ -126,9 +148,9 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                     {asked.usages.length > 0 && (
                         <div className="space-y-2 text-sm/6">
                             <p>
-                                Visitors no longer see its blocks here, drafts
-                                included. A public page can then be changed only
-                                without them.
+                                {t(
+                                    'Visitors no longer see its blocks here, drafts included. A public page can then be changed only without them.',
+                                )}
                             </p>
                             <ul className="flex max-h-60 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
                                 {asked.usages.map((usage) => (
@@ -162,21 +184,22 @@ function Modules({
         <DataTable
             className="[&_tbody_:is(td,th)]:py-3 [&_tbody_:is(td,th)]:align-top [&_th>div]:items-start"
             columns={[
-                { title: 'Module', width: screens ? '60%' : undefined },
+                { title: t('Module'), width: screens ? '60%' : undefined },
                 ...(screens
                     ? [
                           {
-                              title: 'Go to',
+                              title: t('Go to'),
                               width: '29%',
                               className: 'max-sm:hidden',
                           },
                       ]
                     : []),
-                { title: 'On', width: '11%', numeric: true },
+                { title: t('On'), width: '11%', numeric: true },
             ]}
         >
             {modules.map((module) => {
-                const { name, title, description } = module;
+                const { name } = module;
+                const title = t(module.title);
                 const Icon = moduleIcon(module.icon);
 
                 return (
@@ -209,11 +232,13 @@ function Modules({
                             meta={
                                 <>
                                     <p className="max-w-[64ch] text-pretty">
-                                        {description}
+                                        {t(module.description)}
                                     </p>
                                     {!module.switchable && (
                                         <p className="mt-1">
-                                            The code of this site turns it on.
+                                            {t(
+                                                'The code of this site turns it on.',
+                                            )}
                                         </p>
                                     )}
                                     {module.screens.length > 0 && (
@@ -256,7 +281,7 @@ const Screens = ({
     <ul className={cn('flex flex-wrap gap-x-4 gap-y-1', className)}>
         {screens.map(({ title, href }) => (
             <li key={href}>
-                <TextLink href={href}>{title}</TextLink>
+                <TextLink href={href}>{t(title)}</TextLink>
             </li>
         ))}
     </ul>
@@ -297,7 +322,7 @@ function Capped({
                         }}
                         className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                        and {more} more
+                        {t('and :count more', { count: more })}
                     </button>
                 </li>
             )}
@@ -309,18 +334,18 @@ const Details = ({ module }: { module: Module }) => (
     <>
         <h2 className="flex items-start gap-2 border-b px-6 py-3 text-base/6 font-semibold">
             <TitleIcon icon={moduleIcon(module.icon)} />
-            {module.title}
+            {t(module.title)}
         </h2>
         {module.adds.length > 0 && (
             <div className="space-y-3 px-6 pt-4 pb-5">
                 <h3 className="text-xs/4 font-medium text-muted-foreground">
-                    What it adds
+                    {t('What it adds')}
                 </h3>
                 <Capped
                     items={module.adds}
                     className="list-disc space-y-2 pl-5"
                 >
-                    {(item) => item}
+                    {(item) => t(item)}
                 </Capped>
             </div>
         )}
@@ -328,7 +353,7 @@ const Details = ({ module }: { module: Module }) => (
         {module.on && module.switchable && (
             <div className="space-y-3 border-t px-6 pt-4 pb-5">
                 <h3 className="text-xs/4 font-medium text-muted-foreground">
-                    Where the site uses it
+                    {t('Where the site uses it')}
                 </h3>
                 {module.usages.length > 0 ? (
                     <Capped
@@ -339,7 +364,7 @@ const Details = ({ module }: { module: Module }) => (
                     </Capped>
                 ) : (
                     <p className="text-muted-foreground">
-                        No page uses its blocks.
+                        {t('No page uses its blocks.')}
                     </p>
                 )}
             </div>
@@ -355,24 +380,32 @@ const place = (owner: string) => {
     }
 
     if (owner.startsWith(proposed)) {
-        return `${owner.slice(proposed.length)}, the proposed version`;
+        return t(':path, the proposed version', {
+            path: owner.slice(proposed.length),
+        });
     }
 
     if (owner.endsWith('/block.json')) {
-        return `Block ${owner.slice(0, -'/block.json'.length)}`;
+        return t('Block :type', {
+            type: owner.slice(0, -'/block.json'.length),
+        });
     }
 
     const [part, language] = owner.split(' in ');
-    const title = part === 'header' ? 'Header' : 'Footer';
+    const isHeader = part === 'header';
 
-    return language ? `${title} in ${languageName(language)}` : title;
+    return language
+        ? t(isHeader ? 'Header in :language' : 'Footer in :language', {
+              language: inSentence(language),
+          })
+        : t(isHeader ? 'Header' : 'Footer');
 };
 
-Marketplace.layout = {
+Marketplace.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Marketplace',
+            title: t('Marketplace'),
             href: index(),
         },
     ],
-};
+});

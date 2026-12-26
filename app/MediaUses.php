@@ -29,7 +29,7 @@ final readonly class MediaUses
 
         foreach ($this->things() as $thing) {
             foreach (self::files($thing['holds']) as $file) {
-                $uses[$file][] = ['name' => $thing['name'], 'href' => $thing['href'], 'says' => $thing['says'] ?? "The {$thing['name']} uses this image."];
+                $uses[$file][] = ['name' => $thing['name'], 'href' => $thing['href'], 'says' => $thing['says'] ?? __('The :name uses this image.', ['name' => $thing['name']])];
             }
         }
 
@@ -74,20 +74,16 @@ final readonly class MediaUses
      */
     private function things(): iterable
     {
-        $named = function (Page $page, string $what, string $route): array {
-            $name = "$what \"$page->title\" ($page->path)";
-
-            return $page->trashed()
-                ? ['name' => "$name, in the trash", 'href' => null, 'says' => "The $name, in the trash, uses this image."]
-                : ['name' => $name, 'href' => route($route, $page, absolute: false)];
-        };
+        $named = fn (Page $page, string $name, string $route): array => $page->trashed()
+            ? ['name' => __(':name, in the trash', ['name' => $name]), 'href' => null, 'says' => __('The :name, in the trash, uses this image.', ['name' => $name])]
+            : ['name' => $name, 'href' => route($route, $page, absolute: false)];
 
         foreach (Page::withTrashed()->orderBy('path')->select(['id', 'title', 'path', 'share_image', 'deleted_at'])->selectRaw('blocks::text as holds')->cursor() as $page) {
-            yield [...$named($page, 'page', 'admin.pages.edit'), 'holds' => "$page->share_image {$page->getAttribute('holds')}"];
+            yield [...$named($page, __('page ":title" (:path)', $page->only(['title', 'path'])), 'admin.pages.edit'), 'holds' => "$page->share_image {$page->getAttribute('holds')}"];
         }
 
         foreach (Page::withTrashed()->has('proposal')->with('proposal')->orderBy('path')->get(['id', 'title', 'path', 'deleted_at']) as $page) {
-            yield [...$named($page, 'proposed version of', 'admin.pages.proposal.show'), 'holds' => $page->proposal?->content];
+            yield [...$named($page, __('proposed version of ":title" (:path)', $page->only(['title', 'path'])), 'admin.pages.proposal.show'), 'holds' => $page->proposal?->content];
         }
 
         $site = Site::current();
@@ -97,11 +93,11 @@ final readonly class MediaUses
         }
 
         $settings = fn (string $section): ?string => Gate::allows('administer') ? route('admin.site.edit', absolute: false)."#$section" : null;
-        yield ['name' => 'site, for links to its pages', 'href' => $settings('search'), 'holds' => $site->share_image, 'says' => 'The site uses this image for links to its pages.'];
-        yield ['name' => 'site, as its icon', 'href' => $settings('identity'), 'holds' => $site->icon, 'says' => 'The site uses this image as its icon.'];
+        yield ['name' => __('site, for links to its pages'), 'href' => $settings('search'), 'holds' => $site->share_image, 'says' => __('The site uses this image for links to its pages.')];
+        yield ['name' => __('site, as its icon'), 'href' => $settings('identity'), 'holds' => $site->icon, 'says' => __('The site uses this image as its icon.')];
 
         foreach ($this->registry->blocks as $block) {
-            yield ['name' => "block \"$block->type\"", 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->tree, $block->fixtures]];
+            yield ['name' => __('block ":type"', ['type' => $block->type]), 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->tree, $block->fixtures]];
         }
 
         foreach ($this->modules->images as $uses) {

@@ -34,6 +34,7 @@ class MeasurementServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'measurement');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         $modules->consentPolicy('measurement', Consent::class);
         $modules->blocks('measurement', __DIR__.'/../blocks');
@@ -70,7 +71,7 @@ class MeasurementServiceProvider extends ServiceProvider
 
             return Results::pages($sources)->limit(5)->get()->map(fn (Count $count): array => [
                 'title' => $count->path,
-                'detail' => number_format(json_decode((string) $count->getAttribute('events'))->page_view ?? 0)." views in {$sources[0]['title']}",
+                'detail' => __(':count views in :tool', ['count' => number_format(json_decode((string) $count->getAttribute('events'))->page_view ?? 0, thousands_separator: app()->isLocale('it') ? '.' : ','), 'tool' => $sources[0]['title']]),
             ]);
         });
         $modules->navigation('measurement', 'Consent', 'measurement.consent.edit', 'administer');

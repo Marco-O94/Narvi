@@ -1,0 +1,20 @@
+{
+    "about": "The settings of the services: their titles, or their names and values as the form of a schema shows them.",
+    "keys": [
+        "Environment",
+        "Sandbox",
+        "Live",
+        "Klarna",
+        "Client ID",
+        "Webhook ID",
+        "Client secret"
+    ],
+    "same": [
+        "Sandbox",
+        "Live",
+        "Klarna",
+        "Client ID",
+        "Webhook ID",
+        "Client secret"
+    ]
+}

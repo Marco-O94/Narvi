@@ -15,6 +15,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { t } from '@/lib/t';
 import { library } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
 
@@ -48,9 +49,11 @@ export function ImageInput({
                     <Button
                         type="button"
                         variant="outline"
-                        aria-label={`Choose ${label} from the library`}
+                        aria-label={t('Choose :name from the library', {
+                            name: label,
+                        })}
                     >
-                        Choose
+                        {t('Choose')}
                     </Button>
                 }
             />
@@ -82,7 +85,7 @@ export function ImageDialog({
                 aria-describedby={undefined}
                 className="sm:max-w-3xl"
             >
-                <DialogTitle>Choose an image</DialogTitle>
+                <DialogTitle>{t('Choose an image')}</DialogTitle>
                 <Upload onPick={pick} />
                 <Images onPick={pick} />
             </DialogContent>
@@ -106,7 +109,9 @@ function Upload({ onPick }: { onPick: OnPick }) {
         transform(() => ({ file }));
         const fail = () =>
             setRefused(
-                'The upload did not finish. The file may be larger than the server takes.',
+                t(
+                    'The upload did not finish. The file may be larger than the server takes.',
+                ),
             );
         submit(MediaController.store(), {
             onSuccess: ({ image }) => onPick(image.src, image.alt),
@@ -125,7 +130,7 @@ function Upload({ onPick }: { onPick: OnPick }) {
                     ref={input}
                     type="file"
                     hidden
-                    aria-label="Image to upload"
+                    aria-label={t('Image to upload')}
                     accept={imageFiles}
                     onChange={({ target }) => {
                         const file = target.files?.[0];
@@ -143,7 +148,7 @@ function Upload({ onPick }: { onPick: OnPick }) {
                     onClick={() => input.current?.click()}
                 >
                     <ImageUp aria-hidden="true" />
-                    {processing ? 'Uploading…' : 'Upload an image'}
+                    {t(processing ? 'Uploading…' : 'Upload an image')}
                 </Button>
             </div>
             {refused && (
@@ -159,11 +164,11 @@ type Loaded = { linked: boolean; media: Paginated<MediaItem> };
 
 const Images = ({ onPick }: { onPick: OnPick }) => (
     <Library<Loaded>
-        label="Images"
-        hint="File name or alternative text"
+        label={t('Images')}
+        hint={t('Search by file name or alternative text')}
         empty={{
-            search: 'No image matches the search.',
-            all: 'No images yet. Upload the first one.',
+            search: t('No image matches the search.'),
+            all: t('No images yet. Upload the first one.'),
         }}
         address={(search) =>
             library.url(search ? { query: { search } } : undefined)

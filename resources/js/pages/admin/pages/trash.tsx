@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { useLastResult } from '@/hooks/use-last-result';
 import { index, trash } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
+import { t } from '@/lib/t';
 
 type DeletedPage = {
     id: number;
@@ -47,14 +48,17 @@ export default function Trash({
 
     return (
         <>
-            <Head title="Trash" />
+            <Head title={t('Trash')} />
 
             <Page>
                 <PageHeader
-                    title="Trash"
+                    title={t('Trash')}
                     description={
                         pages.total > 0 &&
-                        `Each page is removed for good ${days} days after it was deleted.`
+                        t(
+                            'Each page is removed for good :days days after it was deleted.',
+                            { days },
+                        )
                     }
                 />
 
@@ -62,12 +66,12 @@ export default function Trash({
                     {refused && <Refusal {...refused} />}
 
                     <ListCard
-                        label="Deleted pages"
+                        label={t('Deleted pages')}
                         search={
                             (pages.total > 0 || pages.search !== '') && (
                                 <ListSearch
                                     list={pages}
-                                    label="Search by title or path"
+                                    label={t('Search by title or path')}
                                 />
                             )
                         }
@@ -76,10 +80,13 @@ export default function Trash({
                             <DataTable
                                 className={stacked}
                                 columns={[
-                                    { title: 'Page' },
-                                    { title: 'Removed for good', width: '20%' },
+                                    { title: t('Page') },
                                     {
-                                        title: 'Actions',
+                                        title: t('Removed for good'),
+                                        width: '20%',
+                                    },
+                                    {
+                                        title: t('Actions'),
                                         width: '1%',
                                         hidden: true,
                                     },
@@ -89,11 +96,18 @@ export default function Trash({
                                     <DataTableRow key={page.id}>
                                         <NameCell
                                             title={page.title}
-                                            meta={`${page.path}${page.published ? ', public again when restored' : ''}`}
+                                            meta={
+                                                page.published
+                                                    ? t(
+                                                          ':path, public again when restored',
+                                                          { path: page.path },
+                                                      )
+                                                    : page.path
+                                            }
                                         />
                                         <DataCell quiet>
                                             <span className="lg:hidden">
-                                                Removed for good{' '}
+                                                {t('Removed for good')}{' '}
                                             </span>
                                             <RelativeTime
                                                 date={after(
@@ -113,7 +127,12 @@ export default function Trash({
                                                     }}
                                                     onError={(errors) =>
                                                         setRefused({
-                                                            title: `“${page.title}” is still in the trash`,
+                                                            title: t(
+                                                                '“:title” is still in the trash',
+                                                                {
+                                                                    title: page.title,
+                                                                },
+                                                            ),
                                                             errors,
                                                         })
                                                     }
@@ -133,9 +152,14 @@ export default function Trash({
                                                                 }
                                                                 size="sm"
                                                                 variant="outline"
-                                                                aria-label={`Restore ${page.title}`}
+                                                                aria-label={t(
+                                                                    'Restore :title',
+                                                                    {
+                                                                        title: page.title,
+                                                                    },
+                                                                )}
                                                             >
-                                                                Restore
+                                                                {t('Restore')}
                                                             </Button>
                                                         </>
                                                     )}
@@ -147,14 +171,31 @@ export default function Trash({
                                                                 size="sm"
                                                                 variant="ghost"
                                                                 className="text-danger hover:bg-danger-soft hover:text-danger"
-                                                                aria-label={`Delete for good: ${page.title}`}
+                                                                aria-label={t(
+                                                                    'Delete for good: :title',
+                                                                    {
+                                                                        title: page.title,
+                                                                    },
+                                                                )}
                                                             >
-                                                                Delete for good
+                                                                {t(
+                                                                    'Delete for good',
+                                                                )}
                                                             </Button>
                                                         }
-                                                        title={`Delete “${page.title}” for good?`}
-                                                        description={`The page that was at ${page.path}, its content, its history and the redirects to it are removed. Nobody can bring them back.`}
-                                                        confirmLabel="Delete for good"
+                                                        title={t(
+                                                            'Delete “:title” for good?',
+                                                            {
+                                                                title: page.title,
+                                                            },
+                                                        )}
+                                                        description={t(
+                                                            'The page that was at :path, its content, its history and the redirects to it are removed. Nobody can bring them back.',
+                                                            { path: page.path },
+                                                        )}
+                                                        confirmLabel={t(
+                                                            'Delete for good',
+                                                        )}
                                                         form={PageController.purge.form(
                                                             page.id,
                                                         )}
@@ -172,39 +213,44 @@ export default function Trash({
                         ) : pages.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title="No page matches the search"
+                                title={t('No page matches the search')}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={trash()}>Clear search</Link>
+                                        <Link href={trash()}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={Trash2}
-                                title="The trash is empty"
+                                title={t('The trash is empty')}
                             >
-                                A deleted page waits here for {days} days.
+                                {t(
+                                    'A deleted page waits here for :days days.',
+                                    { days },
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={pages} label="Deleted pages" />
+                    <Pagination list={pages} label={t('Deleted pages')} />
                 </div>
             </Page>
         </>
     );
 }
 
-Trash.layout = {
+Trash.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Pages',
+            title: t('Pages'),
             href: index(),
         },
         {
-            title: 'Trash',
+            title: t('Trash'),
             href: trash(),
         },
     ],
-};
+});

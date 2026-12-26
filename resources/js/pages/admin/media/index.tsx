@@ -31,6 +31,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { UsedAt, UsedIn } from '@/components/used-at';
 import type { Use } from '@/components/used-at';
 import { useLastResult } from '@/hooks/use-last-result';
+import { msg, t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
@@ -39,19 +40,19 @@ const holdsFiles = (event: DragEvent) =>
     event.dataTransfer.types.includes('Files');
 
 const views = [
-    ['all', 'All'],
-    ['without-alt', 'Without alternative text'],
-    ['ai', 'Made with AI'],
-    ['unused', 'Not used anywhere'],
+    ['all', msg('All', 'image')],
+    ['without-alt', msg('Without alternative text')],
+    ['ai', msg('Made with AI', 'image')],
+    ['unused', msg('Not used anywhere')],
 ] as const;
 
 type View = (typeof views)[number][0];
 
 const sorts = [
-    ['newest', 'Newest first'],
-    ['oldest', 'Oldest first'],
-    ['name', 'By name'],
-    ['size', 'Largest first'],
+    ['newest', msg('Newest first')],
+    ['oldest', msg('Oldest first')],
+    ['name', msg('By name')],
+    ['size', msg('Largest first')],
 ] as const;
 
 type Sort = (typeof sorts)[number][0];
@@ -64,9 +65,9 @@ const inAddress = (view: string, sort: string): Record<string, string> => ({
 
 /** When a view has no image. */
 const emptyViews: Partial<Record<View, string>> = {
-    'without-alt': 'Every image has an alternative text',
-    ai: 'No image is made with AI',
-    unused: 'Every image is used somewhere',
+    'without-alt': msg('Every image has an alternative text'),
+    ai: msg('No image is made with AI'),
+    unused: msg('Every image is used somewhere'),
 };
 
 export default function MediaLibrary({
@@ -107,6 +108,7 @@ export default function MediaLibrary({
             { preserveScroll: true, preserveState: true },
         );
     const choose = () => input.current?.click();
+    const emptyTitle = emptyViews[view] ?? msg('No image');
 
     return (
         <div
@@ -136,17 +138,17 @@ export default function MediaLibrary({
                 }
             }}
         >
-            <Head title="Media" />
+            <Head title={t('Media')} />
 
             <Page>
                 <PageHeader
-                    title="Media"
+                    title={t('Media')}
                     description={
                         <span id="upload-notice">
-                            JPEG, PNG, WebP, GIF or AVIF, {fileSize(maxBytes)}{' '}
-                            at most each. Anyone with the address can see an
-                            image, with what the camera stored in it, such as
-                            the place.
+                            {t(
+                                'JPEG, PNG, WebP, GIF or AVIF, :size at most each. Anyone with the address can see an image, with what the camera stored in it, such as the place.',
+                                { size: fileSize(maxBytes) },
+                            )}
                         </span>
                     }
                     actions={
@@ -156,7 +158,7 @@ export default function MediaLibrary({
                                 type="file"
                                 multiple
                                 hidden
-                                aria-label="Images to upload"
+                                aria-label={t('Images to upload')}
                                 accept={imageFiles}
                                 onChange={({ target }) => {
                                     const files = [...(target.files ?? [])];
@@ -170,7 +172,7 @@ export default function MediaLibrary({
                                 onClick={choose}
                             >
                                 <ImageUp aria-hidden="true" />
-                                Upload images
+                                {t('Upload images')}
                             </Button>
                         </>
                     }
@@ -182,32 +184,32 @@ export default function MediaLibrary({
                     <p role="status" className="text-sm/6 empty:sr-only">
                         {status}
                     </p>
-                    <Refusal title="Not uploaded" errors={errors} />
+                    <Refusal title={t('Not uploaded')} errors={errors} />
 
                     {counts.all === 0 ? (
                         <EmptyState
                             icon={ImageUp}
-                            title="Drop images here"
+                            title={t('Drop images here')}
                             action={
                                 <Button
                                     variant="outline"
                                     disabled={uploading}
                                     onClick={choose}
                                 >
-                                    Add your first image
+                                    {t('Add your first image')}
                                 </Button>
                             }
                         />
                     ) : (
                         <ListCard
-                            label="Images"
+                            label={t('Images')}
                             views={
                                 <SectionNav
-                                    label="Views of the images"
+                                    label={t('Views of the images')}
                                     value={view}
                                     items={views.map(([id, title]) => ({
                                         id,
-                                        title,
+                                        title: t(title, {}, 'image'),
                                         count: counts[id],
                                     }))}
                                     onSelect={(view) => go(view, sort)}
@@ -218,7 +220,9 @@ export default function MediaLibrary({
                                 <div className="flex grow gap-2 max-sm:flex-col sm:min-w-108">
                                     <ListSearch
                                         list={media}
-                                        label="Search by file name or alternative text"
+                                        label={t(
+                                            'Search by file name or alternative text',
+                                        )}
                                         filters={inAddress(view, sort)}
                                     />
                                     <Select
@@ -226,7 +230,7 @@ export default function MediaLibrary({
                                         onValueChange={(sort) => go(view, sort)}
                                     >
                                         <SelectTrigger
-                                            aria-label="Order"
+                                            aria-label={t('Order')}
                                             className="shrink-0"
                                         >
                                             <SelectValue />
@@ -237,7 +241,7 @@ export default function MediaLibrary({
                                                     key={value}
                                                     value={value}
                                                 >
-                                                    {title}
+                                                    {t(title)}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -247,7 +251,7 @@ export default function MediaLibrary({
                         >
                             <ModulesOff
                                 titles={modulesOff}
-                                need="an image of this list"
+
                                 className="border-b px-4 py-3"
                             />
                             {media.data.length > 0 && (
@@ -268,7 +272,10 @@ export default function MediaLibrary({
                                             {/* In the lower corner of the picture, which is a square: the marks are in the upper ones. */}
                                             <label className="absolute top-[calc(100cqw-2.25rem)] right-2 flex rounded-md bg-card p-1.5 ring-1 ring-border">
                                                 <Checkbox
-                                                    aria-label={`Select ${item.name}`}
+                                                    aria-label={t(
+                                                        'Select :name',
+                                                        { name: item.name },
+                                                    )}
                                                     checked={selected.includes(
                                                         item.id,
                                                     )}
@@ -294,14 +301,16 @@ export default function MediaLibrary({
                             ) : media.search ? (
                                 <EmptyState
                                     icon={SearchX}
-                                    title={`No image matches “${media.search}”`}
+                                    title={t('No image matches “:search”', {
+                                        search: media.search,
+                                    })}
                                     action={
                                         <Button variant="outline" asChild>
                                             <Link
                                                 href={index()}
                                                 data={inAddress(view, sort)}
                                             >
-                                                Clear search
+                                                {t('Clear search')}
                                             </Link>
                                         </Button>
                                     }
@@ -309,11 +318,11 @@ export default function MediaLibrary({
                             ) : (
                                 <EmptyState
                                     icon={CircleCheck}
-                                    title={emptyViews[view] ?? 'No image'}
+                                    title={t(emptyTitle)}
                                     action={
                                         <Button variant="outline" asChild>
                                             <Link href={index()}>
-                                                Show all images
+                                                {t('Show all images')}
                                             </Link>
                                         </Button>
                                     }
@@ -322,14 +331,14 @@ export default function MediaLibrary({
                         </ListCard>
                     )}
 
-                    <Pagination list={media} label="Images" />
+                    <Pagination list={media} label={t('Images')} />
                 </div>
             </Page>
 
             {dragging && (
                 <Appear className="pointer-events-none absolute inset-2 z-10 rounded-lg border-2 border-dashed border-foreground bg-background/85">
                     <p className="sticky top-1/2 py-12 text-center text-base/6 font-semibold">
-                        Drop the images to upload them
+                        {t('Drop the images to upload them')}
                     </p>
                 </Appear>
             )}
@@ -352,8 +361,10 @@ function Selection({
     const [refused, setRefused] = useLastResult<Record<string, string>>();
     const reasons = useRef<HTMLDivElement>(null);
     const selectAll = useRef<HTMLButtonElement>(null);
-    const images =
-        selected.length === 1 ? '1 image' : `${selected.length} images`;
+    const deleteThem = tn(
+        'Delete :count image|Delete :count images',
+        selected.length,
+    );
 
     return (
         <>
@@ -366,10 +377,14 @@ function Selection({
                             onChange(on === true ? all : [])
                         }
                     />
-                    Select all on this page
+                    {t('Select all on this page')}
                 </label>
                 <p role="status" className="text-muted-foreground tabular-nums">
-                    {selected.length > 0 && `${images} selected`}
+                    {selected.length > 0 &&
+                        tn(
+                            ':count image selected|:count images selected',
+                            selected.length,
+                        )}
                 </p>
                 {selected.length > 0 && (
                     <ConfirmDialog
@@ -381,12 +396,17 @@ function Selection({
                                 variant="ghost"
                                 className="ml-auto text-danger hover:bg-danger-soft hover:text-danger"
                             >
-                                Delete {images}
+                                {deleteThem}
                             </Button>
                         }
-                        title={`Delete ${images}?`}
-                        description="The files are deleted for good. An image that is in use is not deleted, and you see where it is used."
-                        confirmLabel={`Delete ${images}`}
+                        title={tn(
+                            'Delete :count image?|Delete :count images?',
+                            selected.length,
+                        )}
+                        description={t(
+                            'The files are deleted for good. An image that is in use is not deleted, and you see where it is used.',
+                        )}
+                        confirmLabel={deleteThem}
                         data={{ ids: selected }}
                         fallbackFocus={selectAll}
                         focusAfter={reasons}
@@ -403,7 +423,7 @@ function Selection({
             {refused && (
                 <div className="border-b p-4">
                     <InUse
-                        title="Not deleted: in use"
+                        title={t('Not deleted: in use')}
                         reasons={refused}
                         place={reasons}
                     />
@@ -468,14 +488,23 @@ function useUpload(maxBytes: number) {
 
             // Another visit took over, maybe to another page: one more upload would bring the user back here.
             if (stopped) {
-                refuse('Not sent, because you did something else.');
+                refuse(t('Not sent, because you did something else.'));
                 continue;
             }
 
-            setProgress(`Uploading ${position + 1} of ${files.length}…`);
+            setProgress(
+                t('Uploading :number of :count…', {
+                    number: position + 1,
+                    count: files.length,
+                }),
+            );
 
             if (file.size > maxBytes) {
-                refuse(`The image must be ${fileSize(maxBytes)} at most.`);
+                refuse(
+                    t('The image must be :size at most.', {
+                        size: fileSize(maxBytes),
+                    }),
+                );
                 continue;
             }
 
@@ -500,7 +529,9 @@ function useUpload(maxBytes: number) {
                         onFinish: ({ cancelled, interrupted }) => {
                             if (!done) {
                                 refuse(
-                                    'The upload did not finish. Check the list, then try again.',
+                                    t(
+                                        'The upload did not finish. Check the list, then try again.',
+                                    ),
                                 );
                             }
 
@@ -515,9 +546,7 @@ function useUpload(maxBytes: number) {
 
         if (failed.length > 0 && uploaded > 0) {
             refused[failed.at(-1)!] +=
-                uploaded === 1
-                    ? ' The other one is in the library.'
-                    : ` The other ${uploaded} of ${files.length} are in the library.`;
+                ` ${tn('The other one is in the library.|The other :count of :all are in the library.', uploaded, { all: files.length })}`;
         }
 
         setProgress('');
@@ -526,7 +555,10 @@ function useUpload(maxBytes: number) {
             status:
                 failed.length > 0
                     ? ''
-                    : `${uploaded} of ${files.length} uploaded.`,
+                    : t(':done of :count uploaded.', {
+                          done: uploaded,
+                          count: files.length,
+                      }),
             errors: refused,
         });
     };
@@ -549,23 +581,23 @@ const credits: {
 }[] = [
     {
         name: 'creator',
-        label: 'Photographer or artist',
+        label: msg('Photographer or artist'),
         maxLength: 255,
     },
     {
         name: 'credit',
-        label: 'Agency or company',
+        label: msg('Agency or company'),
         maxLength: 255,
     },
     {
         name: 'taken_on',
-        label: 'Made on',
-        hint: 'Shown only next to a name.',
+        label: msg('Made on'),
+        hint: msg('Shown only next to a name.'),
         type: 'date',
     },
     {
         name: 'license_url',
-        label: 'Address of the license',
+        label: msg('Address of the license'),
         placeholder: 'https://',
         type: 'url',
         maxLength: 2048,
@@ -573,10 +605,10 @@ const credits: {
 ];
 
 const madeBy: [string, string][] = [
-    ['trainedAlgorithmicMedia', 'Made with AI'],
-    ['compositeWithTrainedAlgorithmicMedia', 'Made in part with AI'],
-    ['digitalCapture', 'A photo'],
-    ['digitalCreation', 'Drawn or designed by a person'],
+    ['trainedAlgorithmicMedia', msg('Made with AI')],
+    ['compositeWithTrainedAlgorithmicMedia', msg('Made in part with AI')],
+    ['digitalCapture', msg('A photo')],
+    ['digitalCreation', msg('Drawn or designed by a person')],
 ];
 
 /** Those that a person chooses from, and the one that the file says when it is another. */
@@ -601,7 +633,11 @@ function MediaTile({ item }: { item: MediaItem }) {
                 setRefused(null);
             }}
             title={item.name}
-            description={`${item.width} × ${item.height} pixels, ${fileSize(item.size)}`}
+            description={t(':width × :height pixels, :size', {
+                width: item.width,
+                height: item.height,
+                size: fileSize(item.size),
+            })}
             trigger={
                 <button
                     type="button"
@@ -620,12 +656,14 @@ function MediaTile({ item }: { item: MediaItem }) {
                                 variant="ghost"
                                 className="mr-auto -ml-3 text-danger hover:bg-danger-soft hover:text-danger"
                             >
-                                Delete image
+                                {t('Delete image')}
                             </Button>
                         }
-                        title={`Delete “${item.name}”?`}
-                        description="The file is deleted for good. An image that is in use is not deleted."
-                        confirmLabel="Delete image"
+                        title={t('Delete “:title”?', { title: item.name })}
+                        description={t(
+                            'The file is deleted for good. An image that is in use is not deleted.',
+                        )}
+                        confirmLabel={t('Delete image')}
                         focusAfter={reasons}
                         form={{
                             ...MediaController.destroy.form(item.id),
@@ -637,14 +675,14 @@ function MediaTile({ item }: { item: MediaItem }) {
                         }}
                     />
                     <Button form={form} disabled={saving}>
-                        Save
+                        {t('Save')}
                     </Button>
                 </>
             }
         >
             {refused && (
                 <InUse
-                    title="Not deleted: the image is in use"
+                    title={t('Not deleted: the image is in use')}
                     reasons={refused}
                     place={reasons}
                 />
@@ -662,7 +700,7 @@ function MediaTile({ item }: { item: MediaItem }) {
             />
             <WhereUsed id={item.id} />
             <div className="border-t pt-4">
-                <CopyField compact label="Path" value={item.src} />
+                <CopyField compact label={t('Path')} value={item.src} />
             </div>
         </DetailSheet>
     );
@@ -671,11 +709,12 @@ function MediaTile({ item }: { item: MediaItem }) {
 /** What nobody can say, before a person deletes. */
 function ModulesOff({
     titles,
-    need,
+    isOne = false,
     className,
 }: {
     titles: string[];
-    need: string;
+    /** Of one image, and not of a list of them. */
+    isOne?: boolean;
     className?: string;
 }) {
     return (
@@ -686,8 +725,12 @@ function ModulesOff({
                     className="mt-0.5 size-4 shrink-0"
                 />
                 <span className="max-w-[72ch]">
-                    These modules are off, and nobody knows which images they
-                    use: {titles.join(', ')}. One of them may need {need}.
+                    {t(
+                        isOne
+                            ? 'These modules are off, and nobody knows which images they use: :modules. One of them may need this image.'
+                            : 'These modules are off, and nobody knows which images they use: :modules. One of them may need an image of this list.',
+                        { modules: titles.map((title) => t(title)).join(', ') },
+                    )}
                 </span>
             </p>
         )
@@ -710,11 +753,15 @@ function WhereUsed({ id }: { id: number }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
-    let answer = <p className="text-muted-foreground">Looking…</p>;
+    let answer = <p className="text-muted-foreground">{t('Looking…')}</p>;
 
     if (failed) {
         answer = (
-            <p>This could not be loaded. Close the image and open it again.</p>
+            <p>
+                {t(
+                    'This could not be loaded. Close the image and open it again.',
+                )}
+            </p>
         );
     } else if (found) {
         answer = (
@@ -722,23 +769,19 @@ function WhereUsed({ id }: { id: number }) {
                 {found.uses.length > 0 ? (
                     <UsedIn uses={found.uses} />
                 ) : (
-                    <p>Not used anywhere.</p>
+                    <p>{t('Not used anywhere.')}</p>
                 )}
-                <ModulesOff
-                    titles={found.modulesOff}
-                    need="this image"
-                    className="mt-2"
-                />
+                <ModulesOff titles={found.modulesOff} isOne className="mt-2" />
             </>
         );
     }
 
     return (
         <section
-            aria-label="Used in"
+            aria-label={t('Used in')}
             className="space-y-1 border-t pt-4 text-sm/5"
         >
-            <h3 className="font-semibold">Used in</h3>
+            <h3 className="font-semibold">{t('Used in')}</h3>
             <div aria-live="polite">{answer}</div>
         </section>
     );
@@ -777,19 +820,21 @@ function MediaForm({
                         id="alt"
                         label={
                             <span className="flex grow items-center justify-between gap-2">
-                                Alternative text
+                                {t('Alternative text')}
                                 {!alt.trim() && (
                                     <span className="inline-flex items-center gap-1.5 text-xs/4 font-normal text-warning">
                                         <TriangleAlert
                                             aria-hidden="true"
                                             className="size-3.5"
                                         />
-                                        Missing
+                                        {t('Missing')}
                                     </span>
                                 )}
                             </span>
                         }
-                        hint="What the image shows, for people who cannot see it."
+                        hint={t(
+                            'What the image shows, for people who cannot see it.',
+                        )}
                         error={errors.alt}
                     >
                         {(control) => (
@@ -806,8 +851,10 @@ function MediaForm({
                     </FieldRow>
                     <FieldRow
                         id="digital_source_type"
-                        label="How it was made"
-                        hint="Sales channels such as Google are told when a picture is made with AI."
+                        label={t('How it was made')}
+                        hint={t(
+                            'Sales channels such as Google are told when a picture is made with AI.',
+                        )}
                         error={errors.digital_source_type}
                     >
                         {(control) => (
@@ -822,12 +869,12 @@ function MediaForm({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="-">
-                                        Nobody said
+                                        {t('Nobody said')}
                                     </SelectItem>
                                     {sourceTypes(item.digital_source_type).map(
                                         ([type, text]) => (
                                             <SelectItem key={type} value={type}>
-                                                {text}
+                                                {t(text)}
                                             </SelectItem>
                                         ),
                                     )}
@@ -850,11 +897,12 @@ function MediaForm({
                                 id={`${id}-credit`}
                                 className="text-sm/5 font-semibold"
                             >
-                                Credit
+                                {t('Credit')}
                             </p>
                             <p className="text-xs/4 text-pretty text-muted-foreground">
-                                Shown under the image, on every page, by the
-                                blocks that show a credit.
+                                {t(
+                                    'Shown under the image, on every page, by the blocks that show a credit.',
+                                )}
                             </p>
                         </div>
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] items-start gap-x-4 gap-y-3">
@@ -862,8 +910,8 @@ function MediaForm({
                                 <FieldRow
                                     key={name}
                                     id={name}
-                                    label={label}
-                                    hint={hint}
+                                    label={t(label)}
+                                    hint={hint && t(hint)}
                                     error={errors[name]}
                                 >
                                     {(control) => (
@@ -884,11 +932,11 @@ function MediaForm({
     );
 }
 
-MediaLibrary.layout = {
+MediaLibrary.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Media',
+            title: t('Media'),
             href: index(),
         },
     ],
-};
+});

@@ -13,6 +13,7 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { t } from '@/lib/t';
 import { dashboard } from '@/routes';
 
 export function AppSidebar() {
@@ -26,7 +27,7 @@ export function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon" variant="inset">
-            <nav aria-label="Admin panel" className="contents">
+            <nav aria-label={t('Admin panel')} className="contents">
                 <SidebarHeader>
                     <SidebarMenu>
                         <SidebarMenuItem>

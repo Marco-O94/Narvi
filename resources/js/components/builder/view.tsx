@@ -9,13 +9,14 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** How large the page is shown: as the window allows, or a part of its size. */
 export type Zoom = 'fit' | '1' | '0.75';
 
 const sizes: { value: Zoom; label: string }[] = [
-    { value: 'fit', label: 'Fit the window' },
+    { value: 'fit', label: msg('Fit the window') },
     { value: '1', label: '100%' },
     { value: '0.75', label: '75%' },
 ];
@@ -35,8 +36,8 @@ export function ViewMenu({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                aria-label={`Zoom, ${percent}`}
-                title="Zoom and motion"
+                aria-label={t('Zoom, :percent', { percent })}
+                title={t('Zoom and motion')}
                 data-slide="end"
                 className="shrink-0 rounded-sm px-1.5 py-1 text-muted-foreground tabular-nums transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
@@ -49,7 +50,7 @@ export function ViewMenu({
                 >
                     {sizes.map(({ value, label }) => (
                         <DropdownMenuRadioItem key={value} value={value}>
-                            {label}
+                            {t(label)}
                         </DropdownMenuRadioItem>
                     ))}
                 </DropdownMenuRadioGroup>
@@ -60,7 +61,7 @@ export function ViewMenu({
                     disabled={isCalm && isCalmSystem()}
                     onCheckedChange={setCalm}
                 >
-                    Reduce motion
+                    {t('Reduce motion')}
                 </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
         </DropdownMenu>

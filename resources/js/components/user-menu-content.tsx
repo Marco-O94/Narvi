@@ -7,6 +7,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
+import { t } from '@/lib/t';
 import { logout } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
@@ -39,7 +40,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <UserRound />
-                        Your account
+                        {t('Your account')}
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -50,7 +51,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <SunMoon />
-                        Appearance
+                        {t('Appearance')}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -64,7 +65,7 @@ export function UserMenuContent({ user }: Props) {
                     data-test="logout-button"
                 >
                     <LogOut />
-                    Log out
+                    {t('Log out')}
                 </Link>
             </DropdownMenuItem>
         </>

@@ -16,6 +16,7 @@ import type { PageDocument } from '@/components/builder/document';
 import type { Elements } from '@/components/builder/elements';
 import type { Change } from '@/components/builder/use-builder';
 import type { Writing } from '@/components/builder/writing';
+import { t } from '@/lib/t';
 
 /** Writing on the page itself: what the canvas needs for it, and how it ends. All of it stays the same while the page changes. */
 export function useWriting({
@@ -86,7 +87,7 @@ export function useWriting({
                     valueAt(block.props, path) !== undefined &&
                     !holder.schema?.required?.includes(holder.key)
                 ) {
-                    setValue(path, undefined, 'Write');
+                    setValue(path, undefined, t('Write'));
                 }
 
                 return;
@@ -132,14 +133,17 @@ export function useWriting({
                 if (items.length > (holder.schema?.minItems ?? 1)) {
                     setItems(
                         places.toSpliced(index, 1),
-                        'Remove from the list',
+                        t('Remove from the list'),
                     );
                 }
             } else if (
                 wantsNext &&
                 items.length < (holder.schema?.maxItems ?? Infinity)
             ) {
-                setItems(places.toSpliced(index + 1, 0, -1), 'Add to the list');
+                setItems(
+                    places.toSpliced(index + 1, 0, -1),
+                    t('Add to the list'),
+                );
                 const text = elements
                     .of(id)
                     .map((element) =>
@@ -165,7 +169,7 @@ export function useWriting({
             finish,
             write: (id, path, text, session) =>
                 change(
-                    'Write',
+                    t('Write'),
                     (doc) => ({
                         ...doc,
                         blocks: setProps(doc.blocks, id, (props) =>

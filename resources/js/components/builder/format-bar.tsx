@@ -5,6 +5,7 @@ import { LinkDialog } from '@/components/blocks/link-input';
 import { placed } from '@/components/builder/overlay';
 import { Input } from '@/components/ui/input';
 import { inlineUrl } from '@/lib/inline';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 const button =
@@ -112,7 +113,7 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
             data-part="format"
             data-format-bar=""
             role="toolbar"
-            aria-label="Format of the text"
+            aria-label={t('Format of the text')}
             className={cn(
                 placed,
                 'flex items-center overflow-hidden rounded-md bg-popover text-popover-foreground shadow-floating outline outline-border data-shown:pointer-events-auto',
@@ -136,9 +137,9 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
                     <Input
                         ref={input}
                         autoFocus
-                        aria-label="Address of the link"
+                        aria-label={t('Address of the link')}
                         aria-invalid={refused || undefined}
-                        placeholder="/contact or https://…"
+                        placeholder={t('/contact or https://…')}
                         spellCheck={false}
                         value={address}
                         className="h-8 w-60 bg-card text-card-foreground"
@@ -174,8 +175,8 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
                         trigger={
                             <button
                                 type="button"
-                                aria-label="Choose a page of this site"
-                                title="Choose a page of this site"
+                                aria-label={t('Choose a page of this site')}
+                                title={t('Choose a page of this site')}
                                 className="grid size-8 place-items-center rounded-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 <FileText
@@ -190,26 +191,28 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
                         className="h-8 rounded-sm px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={apply}
                     >
-                        {address.trim() === '' ? 'Remove' : 'Link'}
+                        {address.trim() === ''
+                            ? t('Remove')
+                            : t('Link', {}, 'verb')}
                     </button>
                     {refused && (
                         <p role="alert" className="pr-2 text-xs text-danger">
-                            Start with / or https://
+                            {t('Start with / or https://')}
                         </p>
                     )}
                 </div>
             ) : (
                 <>
-                    <Mark label="Bold" on={bold} command="bold">
+                    <Mark label={t('Bold')} on={bold} command="bold">
                         <Bold aria-hidden="true" className="size-4" />
                     </Mark>
-                    <Mark label="Italic" on={italic} command="italic">
+                    <Mark label={t('Italic')} on={italic} command="italic">
                         <Italic aria-hidden="true" className="size-4" />
                     </Mark>
                     <button
                         type="button"
-                        aria-label="Link"
-                        title="Link"
+                        aria-label={t('Link')}
+                        title={t('Link')}
                         aria-pressed={linked}
                         data-link-button=""
                         className={button}

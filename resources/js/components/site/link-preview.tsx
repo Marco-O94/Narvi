@@ -1,6 +1,7 @@
 import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** What others show of the site: a search engine, and a chat or a social network where someone shares a link. */
@@ -37,8 +38,9 @@ export function LinkPreview({
                         compact ? 'p-3' : 'p-5',
                     )}
                 >
-                    Search engines are asked to leave this out, so there is no
-                    result to show.
+                    {t(
+                        'Search engines are asked to leave this out, so there is no result to show.',
+                    )}
                 </p>
             ) : (
                 <div
@@ -58,7 +60,9 @@ export function LinkPreview({
                     </p>
                     <p className="line-clamp-3 text-sm/6 text-muted-foreground">
                         {description ||
-                            'Without a description, search engines choose some text of the page.'}
+                            t(
+                                'Without a description, search engines choose some text of the page.',
+                            )}
                     </p>
                 </div>
             )}
@@ -84,7 +88,7 @@ export function LinkPreview({
                 ) : (
                     <p className="flex flex-col items-center gap-2 text-sm/6">
                         <ImageOff aria-hidden="true" className="size-6" />
-                        No share image
+                        {t('No share image')}
                     </p>
                 )}
             </div>
@@ -110,7 +114,7 @@ export function LinkPreview({
             <div className="overflow-hidden rounded-md border bg-card">
                 <div
                     role="group"
-                    aria-label="What to show"
+                    aria-label={t('What to show')}
                     className="flex border-b"
                 >
                     {[false, true].map((shared) => (
@@ -121,7 +125,7 @@ export function LinkPreview({
                             onClick={() => setShared(shared)}
                             className="relative h-9 flex-1 text-sm/5 font-medium text-muted-foreground outline-none after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:bg-primary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-pressed:text-foreground aria-pressed:after:block"
                         >
-                            {shared ? 'When shared' : 'In search'}
+                            {t(shared ? 'When shared' : 'In search')}
                         </button>
                     ))}
                 </div>
@@ -132,8 +136,8 @@ export function LinkPreview({
 
     return (
         <div className="space-y-6">
-            <Example title="In search results">{result}</Example>
-            <Example title="When someone shares a link">{link}</Example>
+            <Example title={t('In search results')}>{result}</Example>
+            <Example title={t('When someone shares a link')}>{link}</Example>
         </div>
     );
 }

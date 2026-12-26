@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Listing;
+use App\StoredText;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -210,16 +211,29 @@ class Revision extends Model
     }
 
     /**
-     * A stored summary, such as "person publishes, name changed", for people. One that lists no names is for people already, and may
-     * quote anything, such as the name of a token.
+     * A stored summary, such as "person publishes, name changed", for people, and in the language of the panel. One that lists no names is for people
+     * already, and may quote anything, such as the name of a token.
      */
     public static function inWords(string $summary): string
     {
-        return (string) preg_replace_callback(
-            '/^[a-z ]+(, [a-z ]+)*(?= changed)/',
-            fn (array $names): string => implode(', ', array_map(fn (string $name): string => self::WORDS[$name] ?? $name, explode(', ', $names[0]))),
-            $summary,
-        );
+        // A page can change and be published at once: "title changed, published".
+        if (preg_match('/^(?:([a-z ]+(?:, [a-z ]+)*) changed)?((?:(?:^|, )(?:published|unpublished|moved to the trash|restored from the trash))*)$/D', $summary, $parts) !== 1) {
+            return StoredText::inPanel($summary);
+        }
+
+        $names = array_map(fn (string $name): string => __(self::WORDS[$name] ?? $name), array_filter(explode(', ', $parts[1])));
+
+        return implode(', ', [
+            ...$names === [] ? [] : [__(':names changed', ['names' => implode(', ', $names)])],
+            // Only a page has these. Another language needs to know that, for the gender.
+            ...array_map(fn (string $done): string => match (true) {
+                app()->isLocale('en') => $done,
+                $done === 'published' => __('page published'),
+                $done === 'unpublished' => __('page unpublished'),
+                $done === 'moved to the trash' => __('page moved to the trash'),
+                default => __('page restored from the trash'),
+            }, array_filter(explode(', ', $parts[2]))),
+        ]);
     }
 
     /**

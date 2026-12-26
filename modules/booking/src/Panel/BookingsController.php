@@ -7,6 +7,7 @@ use App\Listing;
 use App\Models\User;
 use App\RevisionConflict;
 use App\Site;
+use App\StoredText;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -199,21 +200,23 @@ class BookingsController extends Controller
                 ->map(fn (BookingResource $resource): array => $resource->only(['id', 'name'])),
             'takesPeople' => $booking->offer?->takes === 'people',
             'payments' => $booking->payments->map(fn (Payment $payment): array => [
-                ...$payment->only(['id', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge', 'error']),
-                'title' => app(Providers::class)->paidWith($payment->provider, 'en', $payment->method),
+                ...$payment->only(['id', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge']),
+                'error' => StoredText::inPanel($payment->error),
+                'title' => app(Providers::class)->paidWith($payment->provider, app()->getLocale(), $payment->method),
                 'created_at' => $payment->created_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
                 // Money that is no part of the booking can only go back as a whole.
                 'extra' => $payment->status->isFinal() && ! $payment->is($paidBy) ? $left($payment) : 0,
             ]),
             'refunds' => $booking->refunds->load('payment')->map(fn (Refund $refund): array => [
-                ...$refund->only(['id', 'status', 'amount', 'reason', 'is_outside', 'error']),
+                ...$refund->only(['id', 'status', 'amount', 'reason', 'is_outside']),
+                'error' => StoredText::inPanel($refund->error),
                 'currency' => $refund->payment->received_currency ?? $booking->currency,
                 'is_of_booking' => $refund->payment_id === $paidBy?->id,
                 'created_at' => $refund->created_at?->toIso8601String(),
                 'done_at' => $refund->done_at?->toIso8601String(),
             ]),
-            'mails' => Mail::query()->where('booking_id', $booking->id)->orderBy('id')->get()->map(fn (Mail $mail): array => [...$mail->only(['id', 'kind', 'status', 'error']), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String()]),
+            'mails' => Mail::query()->where('booking_id', $booking->id)->orderBy('id')->get()->map(fn (Mail $mail): array => [...$mail->only(['id', 'kind', 'status']), 'error' => StoredText::inPanel($mail->error), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String()]),
             'history' => $booking->history->map(fn (Entry $entry): array => [...$entry->only(['id', 'what', 'data']), 'at' => $entry->at->toIso8601String(), 'user' => $names[$entry->user_id] ?? null]),
             // Busy in the calendar of another place at the same time.
             'clashes' => Clashes::of($booking, 100),
@@ -449,7 +452,7 @@ class BookingsController extends Controller
         try {
             Engine::settle($payment);
         } catch (ProviderUnreachable $unreachable) {
-            throw ValidationException::withMessages(['ask' => $unreachable->getMessage()]);
+            throw ValidationException::withMessages(['ask' => (string) StoredText::inPanel($unreachable->getMessage())]);
         }
 
         return $this->done($booking, $payment->status === PaymentStatus::Paid ? __('The provider has the money.') : __('The provider was asked.'));
@@ -514,7 +517,7 @@ class BookingsController extends Controller
             foreach (self::in(Booking::query(), 'next')->orderBy('starts_at')->orderBy('id')->lazy(500) as $booking) {
                 $write([
                     $booking->code() ?? '', $booking->status->value, $booking->title, implode(', ', $booking->resource_names), $booking->first_date, $booking->starts_local, $booking->last_date, $booking->ends_local, $booking->timezone,
-                    $booking->people, $booking->name ?? '', $booking->email ?? '', $booking->phone ?? '', $booking->note ?? '', $booking->language, Money::decimal($booking->total, $booking->currency), Money::decimal($booking->leftToPay(), $booking->currency), $booking->currency, self::partyOf($booking) ?? '',
+                    $booking->people, $booking->name ?? '', $booking->email ?? '', $booking->phone ?? '', $booking->note ?? '', $booking->language, Money::decimal($booking->total, $booking->currency), Money::decimal($booking->leftToPay(), $booking->currency), $booking->currency, self::partyOf($booking, 'en') ?? '',
                 ]);
             }
         });
@@ -573,7 +576,7 @@ class BookingsController extends Controller
             'ends' => Clock::label($booking->ends_at, $booking->timezone),
             'resources' => array_values($booking->resource_names),
             // How many adults and how many of each kind of children. Null when they are not counted apart.
-            'party' => self::partyOf($booking),
+            'party' => self::partyOf($booking, app()->getLocale()),
             'is_unanswered' => $booking->isUnanswered(),
             'money' => $booking->money(),
             'hold_until' => $booking->hold_until?->toIso8601String(),
@@ -581,9 +584,9 @@ class BookingsController extends Controller
         ];
     }
 
-    private static function partyOf(Booking $booking): ?string
+    private static function partyOf(Booking $booking, string $language): ?string
     {
-        return $booking->children === null ? null : $booking->party()->text('en', Site::current()->language);
+        return $booking->children === null ? null : $booking->party()->text($language, Site::current()->language);
     }
 
     /**

@@ -7,6 +7,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { Section } from '@/components/dashboard/layout';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { speak } from '@/lib/t';
 import Dashboard from '@/pages/dashboard';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -457,4 +458,22 @@ test('the default comes back, a refused save says why, and Cancel changes nothin
     press('Cancel');
     press('Customise');
     expect(columns()).toEqual([['demo/orders']]);
+});
+
+test('in Italian unread messages still ask for attention, whichever language the module counts them in', async () => {
+    await speak('it');
+
+    for (const detail of ['unread', 'da leggere']) {
+        show({
+            moduleSummaries: [
+                { title: 'Demo', icon: null, href: '/demo', total: 2, detail },
+            ],
+        });
+        expect(
+            document.querySelector('[aria-labelledby=needs-attention]')
+                ?.textContent,
+        ).toBe('Richiede attenzioneDemo: 2 da leggere');
+    }
+
+    await speak();
 });

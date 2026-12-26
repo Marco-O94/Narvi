@@ -9,6 +9,7 @@ import {
     DialogFooter,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { t } from '@/lib/t';
 import { guardTravel } from '@/lib/travel';
 
 let isReloading = false;
@@ -82,13 +83,13 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
             onOpenChange={(open) => !open && setTarget(null)}
         >
             <DialogContent>
-                <DialogTitle>Leave this screen?</DialogTitle>
+                <DialogTitle>{t('Leave this screen?')}</DialogTitle>
                 <DialogDescription>
-                    What you have not saved is lost.
+                    {t('What you have not saved is lost.')}
                 </DialogDescription>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setTarget(null)}>
-                        Stay
+                        {t('Stay')}
                     </Button>
                     <Button
                         variant="destructive"
@@ -113,7 +114,7 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
                             setTarget(null);
                         }}
                     >
-                        Leave
+                        {t('Leave')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

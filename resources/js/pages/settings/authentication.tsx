@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { t } from '@/lib/t';
 import { edit } from '@/routes/authentication';
 
 type Provider = {
@@ -34,12 +35,14 @@ export default function Authentication({
 }) {
     return (
         <>
-            <Head title="Login" />
+            <Head title={t('Login')} />
 
             <Page>
                 <PageHeader
-                    title="Login"
-                    description="Anyone with an email address of a domain you allow can log in, and gets an account the first time."
+                    title={t('Login')}
+                    description={t(
+                        'Anyone with an email address of a domain you allow can log in, and gets an account the first time.',
+                    )}
                 />
 
                 <DataList>
@@ -67,8 +70,13 @@ function ProviderRow({ provider }: { provider: Provider }) {
                 <DetailSheet
                     open={open}
                     onOpenChange={setOpen}
-                    title={`Log in with ${provider.label}`}
-                    description={`Register this site as an application at ${provider.label}, then copy here what it gives you.`}
+                    title={t('Log in with :provider', {
+                        provider: provider.label,
+                    })}
+                    description={t(
+                        'Register this site as an application at :provider, then copy here what it gives you.',
+                        { provider: provider.label },
+                    )}
                     footer={
                         <>
                             <Button
@@ -77,20 +85,23 @@ function ProviderRow({ provider }: { provider: Provider }) {
                                 className="ml-auto"
                                 onClick={() => setOpen(false)}
                             >
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                             <Button
                                 form={`provider-${provider.driver}`}
                                 disabled={busy}
                             >
-                                Save
+                                {t('Save')}
                             </Button>
                         </>
                     }
                     trigger={
                         <button
                             type="button"
-                            aria-label={`${isSetUp ? 'Edit' : 'Set up'} ${provider.label}`}
+                            aria-label={t(
+                                isSetUp ? 'Edit :name' : 'Set up :name',
+                                { name: provider.label },
+                            )}
                         >
                             {provider.label}
                         </button>
@@ -106,17 +117,19 @@ function ProviderRow({ provider }: { provider: Provider }) {
             meta={
                 isSetUp &&
                 (provider.allowedDomains.length > 0
-                    ? `For ${provider.allowedDomains.join(', ')}`
-                    : 'No domain is allowed yet')
+                    ? t('For :domains', {
+                          domains: provider.allowedDomains.join(', '),
+                      })
+                    : t('No domain is allowed yet'))
             }
             actions={
                 isSetUp ? (
                     <StatusBadge state={provider.enabled ? 'done' : 'off'}>
-                        {provider.enabled ? 'On' : 'Off'}
+                        {t(provider.enabled ? 'On' : 'Off')}
                     </StatusBadge>
                 ) : (
                     <span className="text-sm text-muted-foreground">
-                        Set up
+                        {t('Set up')}
                     </span>
                 )
             }
@@ -148,13 +161,13 @@ function ProviderForm({
             {({ errors }) => (
                 <>
                     <CopyField
-                        label="Callback address"
+                        label={t('Callback address')}
                         value={provider.callbackUrl}
                     />
 
                     <FieldRow
                         id="client_id"
-                        label="Client ID"
+                        label={t('Client ID')}
                         error={errors.client_id}
                     >
                         {(control) => (
@@ -169,10 +182,10 @@ function ProviderForm({
 
                     <FieldRow
                         id="client_secret"
-                        label="Client secret"
+                        label={t('Client secret')}
                         hint={
                             provider.hasSecret
-                                ? 'Saved. Leave it empty to keep it.'
+                                ? t('Saved. Leave it empty to keep it.')
                                 : undefined
                         }
                         error={errors.client_secret}
@@ -188,8 +201,10 @@ function ProviderForm({
 
                     <FieldRow
                         id="allowed_domains"
-                        label="Allowed email domains"
-                        hint="Such as example.com, example.org. Subdomains are not included."
+                        label={t('Allowed email domains')}
+                        hint={t(
+                            'Such as example.com, example.org. Subdomains are not included.',
+                        )}
                         error={
                             errors.allowed_domains ??
                             Object.entries(errors).find(([key]) =>
@@ -218,8 +233,12 @@ function ProviderForm({
                                 className="mt-0.5"
                             />
                             <Label htmlFor="enabled">
-                                Show “Continue with {provider.label}” on the
-                                login page
+                                {t(
+                                    'Show “Continue with :provider” on the login page',
+                                    {
+                                        provider: provider.label,
+                                    },
+                                )}
                             </Label>
                         </div>
                         <InputError message={errors.enabled} />
@@ -230,11 +249,11 @@ function ProviderForm({
     );
 }
 
-Authentication.layout = {
+Authentication.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Login',
+            title: t('Login'),
             href: edit(),
         },
     ],
-};
+});

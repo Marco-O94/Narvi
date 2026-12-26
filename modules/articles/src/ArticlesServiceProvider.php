@@ -21,6 +21,7 @@ class ArticlesServiceProvider extends ServiceProvider
         Event::listen('Narvi\Seo\Auditing', SeoCheck::class);
 
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'articles');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         $modules->blocks('articles', __DIR__.'/../blocks');
         $modules->source('articles', 'byline', Blocks::byline(...));
@@ -33,7 +34,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->translations('articles', PublicController::pathIn(...));
         $modules->publicAddresses('articles', PublicController::answer(...), PublicController::answers(...));
         $modules->images('articles', fn (): Collection => Author::query()->whereNotNull('picture')->orderBy('name')->get(['id', 'name', 'picture'])->map(fn (Author $author): array => [
-            'name' => "author \"$author->name\"",
+            'name' => __('author ":name"', ['name' => $author->name]),
             'href' => route('articles.authors.edit', $author, absolute: false),
             'holds' => $author->picture,
         ]));
@@ -45,7 +46,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->navigation('articles', 'Addresses', 'articles.addresses.edit', 'administer');
         $modules->dashboardList('articles', 'articles', 'Latest articles', 'Five articles, first the drafts without a day and then the last published, with their author.', 'articles.index', fn (): Collection => Article::query()->whereHas('page')->with(['page:id,title,published_at', 'author:id,name'])->orderByRaw(Article::DAY.' desc nulls first')->orderByDesc('page_id')->limit(5)->get()->map(fn (Article $article): array => [
             'title' => $article->page->title,
-            'detail' => implode(', ', array_filter([$article->author?->name, $article->page->published_at === null ? 'draft' : 'published'])),
+            'detail' => implode(', ', array_filter([$article->author?->name, $article->page->published_at === null ? __('draft') : __('published')])),
             'href' => route('admin.pages.edit', $article->page_id, absolute: false),
             'at' => $article->page->published_at,
         ]));

@@ -10,11 +10,12 @@ import {
     DropdownMenuItem,
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
+import { msg, t } from '@/lib/t';
 
 const layouts = [
-    { label: '1 column', sizes: [1], columns: null },
-    { label: '2 columns', sizes: [1, 1], columns: 'halves' },
-    { label: '3 columns', sizes: [1, 1, 1], columns: 'thirds' },
+    { label: msg('1 column'), sizes: [1], columns: null },
+    { label: msg('2 columns'), sizes: [1, 1], columns: 'halves' },
+    { label: msg('3 columns'), sizes: [1, 1, 1], columns: 'thirds' },
     { label: '1/3 + 2/3', sizes: [1, 2], columns: 'one-two' },
 ];
 
@@ -65,27 +66,35 @@ export function PageEnd({
             className="grid justify-items-center gap-3 border-y-[1.5px] border-dashed px-4 py-8 font-sans text-sm/5 font-medium text-muted-foreground"
         >
             <p>
-                {isEmpty
-                    ? `This ${root} is empty. Start with a section, or drag a block here.`
-                    : 'Add a section'}
+                {t(
+                    !isEmpty
+                        ? 'Add a section'
+                        : root === 'page'
+                          ? 'This page is empty. Start with a section, or drag a block here.'
+                          : root === 'header'
+                            ? 'This header is empty. Start with a section, or drag a block here.'
+                            : 'This footer is empty. Start with a section, or drag a block here.',
+                )}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
                 {layouts.map((layout) => (
                     <button
                         key={layout.label}
                         type="button"
-                        aria-label={`Add a section: ${layout.label}`}
+                        aria-label={t('Add a section: :layout', {
+                            layout: t(layout.label),
+                        })}
                         onClick={() => {
                             const block = sectionOf(layout, catalogue);
 
                             if (block) {
-                                onAdd(block, 'Section');
+                                onAdd(block, t('Section'));
                             }
                         }}
                         className="grid min-w-21 justify-items-center gap-2 rounded-md border bg-card px-2.5 pt-3 pb-2 text-xs/4 text-card-foreground transition-[background-color,border-color,scale] duration-140 ease-[ease] outline-none hover:border-input hover:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 lively:active:scale-97"
                     >
                         <ColumnsThumb sizes={layout.sizes} />
-                        {layout.label}
+                        {t(layout.label)}
                     </button>
                 ))}
             </div>
@@ -117,13 +126,13 @@ export function AddSection({
     return (
         <PointMenu
             at={at}
-            label="Add a section here"
+            label={t('Add a section here')}
             className="w-80 p-4"
             onClose={onClose}
             onCloseAutoFocus={onCloseAutoFocus}
         >
             <DropdownMenuLabel className="p-0 pb-3 text-[15px]/5.5 font-semibold">
-                Add a section here
+                {t('Add a section here')}
             </DropdownMenuLabel>
             <div role="group" className="grid grid-cols-4 gap-2">
                 {layouts.map((layout) => (
@@ -134,12 +143,12 @@ export function AddSection({
                             const block = sectionOf(layout, catalogue);
 
                             if (block) {
-                                onAdd(block, 'Section');
+                                onAdd(block, t('Section'));
                             }
                         }}
                     >
                         <ColumnsThumb sizes={layout.sizes} />
-                        {layout.label}
+                        {t(layout.label)}
                     </DropdownMenuItem>
                 ))}
                 {ready
@@ -161,7 +170,7 @@ export function AddSection({
                 onSelect={onAll}
                 className="mt-3 w-fit px-0 py-0 font-medium underline decoration-input underline-offset-4 focus:bg-transparent focus:decoration-current focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-                Or choose from all blocks
+                {t('Or choose from all blocks')}
             </DropdownMenuItem>
         </PointMenu>
     );

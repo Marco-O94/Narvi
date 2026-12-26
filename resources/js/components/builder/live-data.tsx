@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import BlockDataController from '@/actions/App/Http/Controllers/Admin/BlockDataController';
 import type { Props } from '@/components/blocks/schema';
 import { LanguageContext, PageContext } from '@/components/builder/root';
+import { t } from '@/lib/t';
 
 /** Asks the server what a block with a source shows for these props, as the public page does on each view. */
 export function LiveData({
@@ -55,8 +56,11 @@ export function LiveData({
     return (
         <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             {data === undefined
-                ? `Loading ${title}…`
-                : `${title} has nothing to show with these values. Visitors do not see it.`}
+                ? t('Loading :title…', { title })
+                : t(
+                      ':title has nothing to show with these values. Visitors do not see it.',
+                      { title },
+                  )}
         </p>
     );
 }

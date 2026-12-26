@@ -27,10 +27,12 @@ final class RevisionConflict extends ValidationException
 
         $reader ??= "get_$subject";
 
-        $conflict = self::withMessages(['revision' => $current === null
-            ? __("This $subject was deleted in the meantime. Nothing was saved.")
-            : __("This $subject was changed after you opened it. Nothing was saved, so that the other change is not lost."),
-        ]);
+        // One whole text for each subject, because another language needs its gender. They are in lang/keys/, and those of a module in its own.
+        $says = $current === null
+            ? "This $subject was deleted in the meantime. Nothing was saved."
+            : "This $subject was changed after you opened it. Nothing was saved, so that the other change is not lost.";
+
+        $conflict = self::withMessages(['revision' => __($says)]);
         $conflict->violation = new Violation($subject, '', 'conflict', $current === null
             ? "The $subject was deleted in the meantime. Nothing was written."
             : "The $subject changed: it is now at revision $current, and this call is based on revision $expected. Nothing was written. Read it again with $reader, apply your change to what you read, and send its revision.", $current);

@@ -11,6 +11,7 @@ import type { Customisable } from '@/components/dashboard/customise';
 import type { Section } from '@/components/dashboard/layout';
 import { Page, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { close } from '@/routes/admin/dashboard';
@@ -35,7 +36,7 @@ export default function Dashboard({
 
     return (
         <>
-            <Head title="Dashboard" />
+            <Head title={t('Dashboard')} />
 
             {isCustomising && customise ? (
                 <Customise
@@ -49,7 +50,7 @@ export default function Dashboard({
             ) : (
                 <Page>
                     <PageHeader
-                        title="Dashboard"
+                        title={t('Dashboard')}
                         actions={
                             <>
                                 {customise && (
@@ -58,11 +59,11 @@ export default function Dashboard({
                                         variant="outline"
                                         onClick={() => setIsCustomising(true)}
                                     >
-                                        Customise
+                                        {t('Customise')}
                                     </Button>
                                 )}
                                 <Button asChild>
-                                    <Link href={create()}>New page</Link>
+                                    <Link href={create()}>{t('New page')}</Link>
                                 </Button>
                             </>
                         }
@@ -112,11 +113,11 @@ export default function Dashboard({
     );
 }
 
-Dashboard.layout = {
+Dashboard.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Dashboard',
+            title: t('Dashboard'),
             href: dashboard(),
         },
     ],
-};
+});

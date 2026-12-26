@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
+import { t } from '@/lib/t';
 
 /** What uses a block or an image. */
 export type Use = {
@@ -11,10 +12,12 @@ export type Use = {
 
 const openIt = (href: string) => {
     if (href.startsWith('/admin/pages/')) {
-        return 'Open the page';
+        return t('Open the page');
     }
 
-    return href.startsWith('/admin/blocks/') ? 'Open the block' : 'Open it';
+    return href.startsWith('/admin/blocks/')
+        ? t('Open the block')
+        : t('Open it');
 };
 
 /**

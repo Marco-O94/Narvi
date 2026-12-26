@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { language, t } from '@/lib/t';
 
 const units = [
     ['day', 86_400],
@@ -6,24 +7,24 @@ const units = [
     ['minute', 60],
 ] as const;
 
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
 /** "2 hours ago", or the date when it is more than 30 days away. */
 export function relativeTime(date: Date, now: Date): string {
     const seconds = (date.getTime() - now.getTime()) / 1000;
 
     if (Math.abs(seconds) > 30 * 86_400) {
-        return date.toLocaleDateString('en', { dateStyle: 'medium' });
+        return date.toLocaleDateString(language(), { dateStyle: 'medium' });
     }
 
     for (const [unit, length] of units) {
         if (Math.abs(seconds) >= length) {
             // Up: 29 days and 23 hours from now are "in 30 days". In the past the same is down.
-            return relative.format(Math.ceil(seconds / length), unit);
+            return new Intl.RelativeTimeFormat(language(), {
+                numeric: 'auto',
+            }).format(Math.ceil(seconds / length), unit);
         }
     }
 
-    return 'just now';
+    return t('just now');
 }
 
 const never = () => () => {};
@@ -45,8 +46,8 @@ export function Elapsed({ since }: { since: string }) {
         units.find(([, length]) => seconds >= length) ?? units[2];
 
     return seconds < 60
-        ? 'a moment'
-        : new Intl.NumberFormat('en', {
+        ? t('a moment')
+        : new Intl.NumberFormat(language(), {
               style: 'unit',
               unit,
               unitDisplay: 'long',
@@ -62,7 +63,7 @@ export function RelativeTime({ date }: { date: string }) {
             dateTime={date}
             title={
                 browser
-                    ? value.toLocaleString('en', {
+                    ? value.toLocaleString(language(), {
                           dateStyle: 'long',
                           timeStyle: 'short',
                       })
@@ -71,7 +72,7 @@ export function RelativeTime({ date }: { date: string }) {
         >
             {browser
                 ? relativeTime(value, new Date())
-                : value.toLocaleDateString('en', {
+                : value.toLocaleDateString(language(), {
                       dateStyle: 'medium',
                       timeZone: 'UTC',
                   })}

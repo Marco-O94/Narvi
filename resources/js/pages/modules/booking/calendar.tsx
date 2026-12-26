@@ -15,9 +15,9 @@ import { Page, PageHeader } from '@/components/page';
 import { SectionNav } from '@/components/section-nav';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { language, t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import {
-    count,
     dayName,
     dayText,
     isDate,
@@ -93,10 +93,10 @@ const at = (view: string, date: string) =>
 const create = (preset: Record<string, string>) =>
     `/admin/booking/bookings/create?${new URLSearchParams(preset)}`;
 
-const views = [
-    { id: 'month', title: 'Month' },
-    { id: 'week', title: 'Week' },
-    { id: 'day', title: 'Day' },
+const views = () => [
+    { id: 'month', title: t('Month') },
+    { id: 'week', title: t('Week') },
+    { id: 'day', title: t('Day') },
 ];
 
 /** Closed is drawn in stripes, so that it is seen without colour. */
@@ -118,16 +118,16 @@ const chip = (booking: Item) =>
 /** All of it, for whoever cannot see where it stands. */
 const said = (booking: Item) =>
     (isElsewhere(booking)
-        ? [`Busy in ${booking.name}`, elsewhereWhen(booking)]
+        ? [t('Busy in :name', { name: booking.name }), elsewhereWhen(booking)]
         : [
               booking.name ?? nameOf(booking),
               whenOf(booking),
               partyOf(booking),
               booking.title,
-              booking.status === 'requested' && 'waits for your answer',
-              booking.status === 'pending' && 'waits for the payment',
-              booking.problem && 'with a problem',
-              booking.is_test && 'a test',
+              booking.status === 'requested' && t('waits for your answer'),
+              booking.status === 'pending' && t('waits for the payment'),
+              booking.problem && t('with a problem'),
+              booking.is_test && t('a test'),
           ]
     )
         .filter(Boolean)
@@ -135,8 +135,16 @@ const said = (booking: Item) =>
 
 const elsewhereWhen = (item: Elsewhere) =>
     item.unit === 'night'
-        ? `${dayText(item.first_date)}, ${item.starts}, until free again on ${dayText(item.last_date)}`
-        : `${dayText(item.first_date)}, ${item.starts} to ${item.ends}`;
+        ? t(':day, :time, until free again on :last', {
+              day: dayText(item.first_date),
+              time: item.starts,
+              last: dayText(item.last_date),
+          })
+        : t(':day, :from to :until', {
+              day: dayText(item.first_date),
+              from: item.starts,
+              until: item.ends,
+          });
 
 const hasProblem = (item: Item) => !isElsewhere(item) && !!item.problem;
 
@@ -145,12 +153,15 @@ const counted = (items: Item[]) => {
     const others = items.filter(isElsewhere).length;
     const own = items.length - others;
 
-    return [
-        own > 0 && count(own, 'booking'),
-        others > 0 && `${others} from another calendar`,
-    ]
-        .filter(Boolean)
-        .join(' and ');
+    const theirs = t(':count from another calendar', { count: others });
+
+    if (own === 0) {
+        return theirs;
+    }
+
+    const ours = tn(':count booking|:count bookings', own);
+
+    return others > 0 ? t(':ours and :theirs', { ours, theirs }) : ours;
 };
 
 const Label = ({ booking }: { booking: Item }) =>
@@ -172,7 +183,9 @@ const Label = ({ booking }: { booking: Item }) =>
                 )
             )}
             <span className="truncate font-medium">
-                {booking.is_test ? 'Test' : (booking.name ?? nameOf(booking))}
+                {booking.is_test
+                    ? t('Test')
+                    : (booking.name ?? nameOf(booking))}
             </span>
             <span className="shrink-0 tabular-nums">{booking.people}</span>
         </span>
@@ -199,15 +212,19 @@ function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
         >
             <Input
                 type="date"
-                aria-label="Go to the day"
+                aria-label={t('Go to the day')}
                 className="min-w-0 flex-1"
                 value={typed}
                 onChange={({ target }) => setTyped(target.value)}
             />
-            <Button variant="outline">Go</Button>
+            <Button variant="outline">{t('Go')}</Button>
         </form>
     );
 }
+
+/** "Sat, Jun 19, today". */
+const dayOr = (date: string, today: string) =>
+    date === today ? t(':day, today', { day: dayText(date) }) : dayText(date);
 
 /** The first day of the period on which it is there. */
 const firstOf = (booking: Item, dates: string[]) =>
@@ -219,36 +236,44 @@ export default function Calendar(props: CalendarProps) {
         view === 'day'
             ? dayName(date)
             : view === 'week'
-              ? `${dayText(dates[0])} to ${dayText(dates.at(-1)!)}`
-              : new Date(`${dates[0]}T00:00:00Z`).toLocaleDateString('en', {
-                    month: 'long',
-                    year: 'numeric',
-                    timeZone: 'UTC',
-                });
+              ? t(':from to :until', {
+                    from: dayText(dates[0]),
+                    until: dayText(dates.at(-1)!),
+                })
+              : new Date(`${dates[0]}T00:00:00Z`).toLocaleDateString(
+                    language(),
+                    {
+                        month: 'long',
+                        year: 'numeric',
+                        timeZone: 'UTC',
+                    },
+                );
 
     return (
         <>
-            <Head title="Calendar" />
+            <Head title={t('Calendar')} />
 
             <Page>
                 <PageHeader
-                    title="Calendar"
+                    title={t('Calendar')}
                     actions={
                         props.hasOffers && (
                             <Button asChild>
-                                <Link href={create({ date })}>New booking</Link>
+                                <Link href={create({ date })}>
+                                    {t('New booking')}
+                                </Link>
                             </Button>
                         )
                     }
                 />
 
                 <ListCard
-                    label="Calendar"
+                    label={t('Calendar')}
                     views={
                         <SectionNav
-                            label="Length of the calendar"
+                            label={t('Length of the calendar')}
                             value={view}
-                            items={views.map((item) => ({
+                            items={views().map((item) => ({
                                 ...item,
                                 href: at(item.id, date),
                             }))}
@@ -261,18 +286,19 @@ export default function Calendar(props: CalendarProps) {
                     {resources.length === 0 ? (
                         <EmptyState
                             icon={DoorOpen}
-                            title="Nothing to show yet"
+                            title={t('Nothing to show yet')}
                             action={
                                 <Button variant="outline" asChild>
                                     <Link href="/admin/booking/resources/create">
                                         <Plus aria-hidden="true" />
-                                        Add resource
+                                        {t('Add resource')}
                                     </Link>
                                 </Button>
                             }
                         >
-                            The calendar has a row for each room, table or
-                            person that can be booked.
+                            {t(
+                                'The calendar has a row for each room, table or person that can be booked.',
+                            )}
                         </EmptyState>
                     ) : (
                         <>
@@ -280,7 +306,7 @@ export default function Calendar(props: CalendarProps) {
                                 <Button variant="outline" size="icon" asChild>
                                     <Link
                                         href={at(view, before)}
-                                        aria-label="Before"
+                                        aria-label={t('Before')}
                                         preserveScroll
                                     >
                                         <ChevronLeft />
@@ -289,7 +315,7 @@ export default function Calendar(props: CalendarProps) {
                                 <Button variant="outline" size="icon" asChild>
                                     <Link
                                         href={at(view, after)}
-                                        aria-label="After"
+                                        aria-label={t('After')}
                                         preserveScroll
                                     >
                                         <ChevronRight />
@@ -297,7 +323,7 @@ export default function Calendar(props: CalendarProps) {
                                 </Button>
                                 <Button variant="outline" asChild>
                                     <Link href={at(view, today)} preserveScroll>
-                                        Today
+                                        {t('Today')}
                                     </Link>
                                 </Button>
                                 <h2 className="ml-2 text-base/6 font-semibold">
@@ -318,14 +344,14 @@ export default function Calendar(props: CalendarProps) {
                                         aria-hidden="true"
                                         className="size-3 text-danger"
                                     />
-                                    Problem
+                                    {t('Problem')}
                                 </li>
                                 <li className="flex items-center gap-1.5">
                                     <CalendarSync
                                         aria-hidden="true"
                                         className="size-3"
                                     />
-                                    Another calendar
+                                    {t('Another calendar')}
                                 </li>
                                 <li className="flex items-center gap-1.5">
                                     <span
@@ -334,7 +360,7 @@ export default function Calendar(props: CalendarProps) {
                                     >
                                         <Hourglass className="size-3" />
                                     </span>
-                                    Waiting for payment or answer
+                                    {t('Waiting for payment or answer')}
                                 </li>
                                 <li className="flex items-center gap-1.5">
                                     <span
@@ -344,10 +370,12 @@ export default function Calendar(props: CalendarProps) {
                                             striped,
                                         )}
                                     />
-                                    Closed
+                                    {t('Closed')}
                                 </li>
                                 {props.hasOffers && (
-                                    <li>Click a free cell to book it.</li>
+                                    <li>
+                                        {t('Click a free cell to book it.')}
+                                    </li>
                                 )}
                             </ul>
                         </>
@@ -371,7 +399,9 @@ const RowHead = ({ resource }: { resource: Resource }) => (
         </Link>
         {(resource.capacity > 1 || !resource.is_active) && (
             <span className="block text-xs/4 font-normal text-muted-foreground">
-                {resource.is_active ? count(resource.capacity, 'place') : 'Off'}
+                {resource.is_active
+                    ? tn(':count place|:count places', resource.capacity)
+                    : t('Off', {}, 'resource')}
             </span>
         )}
     </>
@@ -388,7 +418,7 @@ const Free = ({
     <Link
         href={create(preset)}
         tabIndex={-1}
-        aria-label={`Book ${label}`}
+        aria-label={t('Book :what', { what: label })}
         className="group flex h-full min-h-8 w-full items-center justify-center text-muted-foreground hover:bg-muted"
     >
         <Plus
@@ -428,7 +458,7 @@ function Days({
                             scope="col"
                             className="sticky left-0 z-10 w-40 border-r border-b bg-muted px-4 py-2 text-left text-xs/4 font-medium text-muted-foreground"
                         >
-                            Resource
+                            {t('Resource')}
                         </th>
                         {dates.map((date) => (
                             <th
@@ -460,10 +490,7 @@ function Days({
                                             </span>
                                         </>
                                     ) : (
-                                        <>
-                                            {dayText(date)}
-                                            {date === today && ', today'}
-                                        </>
+                                        dayOr(date, today)
                                     )}
                                 </Link>
                             </th>
@@ -519,7 +546,7 @@ function Days({
                                             <Label booking={stay} />
                                             <span className="block truncate text-muted-foreground">
                                                 {isElsewhere(stay)
-                                                    ? 'Another calendar'
+                                                    ? t('Another calendar')
                                                     : stay.title}
                                             </span>
                                         </Link>
@@ -535,7 +562,7 @@ function Days({
                                     {here.length === 0 ? (
                                         isClosed ? (
                                             <span className="sr-only">
-                                                Closed
+                                                {t('Closed')}
                                             </span>
                                         ) : (
                                             hasOffers &&
@@ -554,7 +581,15 @@ function Days({
                                     ) : isMonth ? (
                                         <Link
                                             href={at('day', date)}
-                                            aria-label={`${counted(here)}${here.some(hasProblem) ? ', with a problem' : ''}, ${resource.name}, ${dayText(date)}`}
+                                            aria-label={[
+                                                counted(here),
+                                                here.some(hasProblem) &&
+                                                    t('with a problem'),
+                                                resource.name,
+                                                dayText(date),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(', ')}
                                             title={here.map(said).join('\n')}
                                             className={cn(
                                                 'flex h-10 items-center justify-center gap-1 rounded-md border border-input bg-muted text-xs font-medium tabular-nums outline-none hover:border-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -602,7 +637,10 @@ function Days({
                                                         href={at('day', date)}
                                                         className="block rounded-md px-1.5 py-1 text-xs/4 underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                                     >
-                                                        {here.length - 4} more
+                                                        {t(':count more', {
+                                                            count:
+                                                                here.length - 4,
+                                                        })}
                                                     </Link>
                                                 </li>
                                             )}
@@ -651,7 +689,7 @@ function Hours({
             <div style={{ minWidth: 160 + cells.length * 72 }}>
                 <div className="flex border-b bg-muted text-xs/4 font-medium text-muted-foreground">
                     <div className="sticky left-0 z-20 w-40 shrink-0 border-r bg-muted px-4 py-2">
-                        Resource
+                        {t('Resource')}
                     </div>
                     <div className="grid flex-1 tabular-nums" style={columns}>
                         {cells.map(({ at, label }) => (
@@ -706,7 +744,9 @@ function Hours({
                                 }}
                             >
                                 {isClosed && (
-                                    <span className="sr-only">Closed</span>
+                                    <span className="sr-only">
+                                        {t('Closed')}
+                                    </span>
                                 )}
                                 <div
                                     className="absolute inset-0 grid"
@@ -769,11 +809,21 @@ function Hours({
                                                 <Label booking={booking} />
                                                 <span className="block truncate text-muted-foreground tabular-nums">
                                                     {isElsewhere(booking)
-                                                        ? 'Another calendar'
+                                                        ? t('Another calendar')
                                                         : booking.unit ===
                                                             'night'
-                                                          ? `Until ${dayText(booking.last_date)}`
-                                                          : `${booking.starts} to ${booking.ends}`}
+                                                          ? t('Until :day', {
+                                                                day: dayText(
+                                                                    booking.last_date,
+                                                                ),
+                                                            })
+                                                          : t(
+                                                                ':from to :until',
+                                                                {
+                                                                    from: booking.starts,
+                                                                    until: booking.ends,
+                                                                },
+                                                            )}
                                                 </span>
                                             </Link>
                                         </div>
@@ -809,14 +859,13 @@ function ByDay({
         <div className="divide-y md:hidden">
             {days.length === 0 && (
                 <p className="px-4 py-6 text-sm/6 text-muted-foreground">
-                    Nothing is booked.
+                    {t('Nothing is booked.')}
                 </p>
             )}
             {days.map(({ date, own }) => (
                 <section key={date} aria-label={dayName(date)}>
                     <h3 className="bg-muted px-4 py-2 text-xs/4 font-medium text-muted-foreground">
-                        {dayText(date)}
-                        {date === today && ', today'}
+                        {dayOr(date, today)}
                     </h3>
                     <ul className="divide-y">
                         {own.map((booking) => (
@@ -833,7 +882,7 @@ function ByDay({
                                             </span>
                                             <span className="text-xs/4 text-muted-foreground">
                                                 {[
-                                                    'Another calendar',
+                                                    t('Another calendar'),
                                                     resources.find(
                                                         ({ id }) =>
                                                             id ===
@@ -876,6 +925,6 @@ function ByDay({
     );
 }
 
-Calendar.layout = {
-    breadcrumbs: [{ title: 'Calendar', href: address }],
-};
+Calendar.layout = () => ({
+    breadcrumbs: [{ title: t('Calendar'), href: address }],
+});

@@ -1,50 +1,60 @@
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
+import { msg, t } from '@/lib/t';
 
 type HttpError = { title: string; text: string };
 
 const failure: HttpError = {
-    title: 'Something went wrong',
-    text: 'The server could not complete the request. Try again, or ask an administrator.',
+    title: msg('Something went wrong'),
+    text: msg(
+        'The server could not complete the request. Try again, or ask an administrator.',
+    ),
 };
 
 const known: Record<number, HttpError> = {
     401: {
-        title: 'Your session has ended',
-        text: 'Nothing was saved, and what you typed is still here. Log in again in another tab, then repeat it.',
+        title: msg('Your session has ended'),
+        text: msg(
+            'Nothing was saved, and what you typed is still here. Log in again in another tab, then repeat it.',
+        ),
     },
     403: {
-        title: 'Not allowed',
-        text: 'Your account cannot do this. An administrator can.',
+        title: msg('Not allowed'),
+        text: msg('Your account cannot do this. An administrator can.'),
     },
     404: {
-        title: 'Not found',
-        text: 'It does not exist, or someone deleted it.',
+        title: msg('Not found'),
+        text: msg('It does not exist, or someone deleted it.'),
     },
     410: {
-        title: 'Gone for good',
-        text: 'What was at this address was removed on purpose.',
+        title: msg('Gone for good'),
+        text: msg('What was at this address was removed on purpose.'),
     },
     413: {
-        title: 'The file is too large',
-        text: 'The server accepts less than this in one upload. An administrator can raise the limits of PHP and of the web server.',
+        title: msg('The file is too large'),
+        text: msg(
+            'The server accepts less than this in one upload. An administrator can raise the limits of PHP and of the web server.',
+        ),
     },
     419: {
-        title: 'This page has expired',
-        text: 'It was open for too long. Reload it, then try again.',
+        title: msg('This page has expired'),
+        text: msg('It was open for too long. Reload it, then try again.'),
     },
     429: {
-        title: 'Too many attempts',
-        text: 'Wait a minute, then try again.',
+        title: msg('Too many attempts'),
+        text: msg('Wait a minute, then try again.'),
     },
     503: {
-        title: 'Back soon',
-        text: 'The site is being updated. Try again in a few minutes.',
+        title: msg('Back soon'),
+        text: msg('The site is being updated. Try again in a few minutes.'),
     },
 };
 
-export const httpError = (status: number): HttpError =>
-    known[status] ?? failure;
+export function httpError(status: number): HttpError {
+    const { title, text } = known[status] ?? failure;
+
+    return { title: t(title), text: t(text) };
+}
 
 /**
  * Say in a message that a change failed, and leave the screen as it is: the window that Inertia opens instead shows the
@@ -66,9 +76,10 @@ export function showHttpErrors() {
     });
 
     router.on('networkError', () => {
-        toast.error('No connection', {
-            description:
+        toast.error(t('No connection'), {
+            description: t(
                 'The server did not answer. Check your connection, then try again.',
+            ),
         });
     });
 }

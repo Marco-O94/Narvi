@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { useForm } from '@/hooks/use-form';
 import { typed } from '@/pages/modules/shop/amounts';
+import { language, t } from '@/lib/t';
 
 type Settings = {
     currency: string;
@@ -40,7 +41,7 @@ export default function ShopSettings({
         price_limit: String(settings.price_limit ?? ''),
         timezone: settings.timezone,
     });
-    const names = new Intl.DisplayNames('en', { type: 'currency' });
+    const names = new Intl.DisplayNames(language(), { type: 'currency' });
 
     const save = () => {
         form.transform((data) => ({
@@ -53,14 +54,14 @@ export default function ShopSettings({
 
     return (
         <>
-            <Head title="Shop settings" />
+            <Head title={t('Shop settings')} />
 
             <Page>
                 <PageHeader
-                    title="Shop settings"
+                    title={t('Shop settings')}
                     actions={
                         <Button form="shop" disabled={form.processing}>
-                            Save
+                            {t('Save')}
                         </Button>
                     }
                 />
@@ -75,16 +76,16 @@ export default function ShopSettings({
                         save();
                     }}
                 >
-                    <SectionCard icon={Tag} title="Prices">
+                    <SectionCard icon={Tag} title={t('Prices')}>
                         <div className="grid items-start gap-5 md:grid-cols-2">
                             <FieldRow
                                 id="currency"
-                                label="Currency"
-                                hint={
+                                label={t('Currency')}
+                                hint={t(
                                     hasPrices
                                         ? 'There are prices in it already, so it stays.'
-                                        : 'That of every price. It stays once a product has a price.'
-                                }
+                                        : 'That of every price. It stays once a product has a price.',
+                                )}
                                 error={form.errors.currency}
                             >
                                 {(control) => (
@@ -123,8 +124,10 @@ export default function ShopSettings({
                             </FieldRow>
                             <FieldRow
                                 id="price_days"
-                                label="Days of the lowest price"
-                                hint="A reduction is shown from the lowest price of this many days before it. In the European Union they are at least 30, and some countries have other rules for goods that go off or for new products: check those of yours."
+                                label={t('Days of the lowest price')}
+                                hint={t(
+                                    'A reduction is shown from the lowest price of this many days before it. In the European Union they are at least 30, and some countries have other rules for goods that go off or for new products: check those of yours.',
+                                )}
                                 error={form.errors.price_days}
                             >
                                 {(control) => (
@@ -143,8 +146,12 @@ export default function ShopSettings({
                             </FieldRow>
                             <FieldRow
                                 id="price_limit"
-                                label="Largest change by an AI agent, in percent"
-                                hint="A larger one, up or down, waits until an administrator confirms it. With 0 every change waits, and empty none does."
+                                label={t(
+                                    'Largest change by an AI agent, in percent',
+                                )}
+                                hint={t(
+                                    'A larger one, up or down, waits until an administrator confirms it. With 0 every change waits, and empty none does.',
+                                )}
                                 error={form.errors.price_limit}
                             >
                                 {(control) => (
@@ -163,8 +170,10 @@ export default function ShopSettings({
                             </FieldRow>
                             <FieldRow
                                 id="timezone"
-                                label="Time zone"
-                                hint="Where the shop is. It decides which day visitors read as the last one of a reduction."
+                                label={t('Time zone')}
+                                hint={t(
+                                    'Where the shop is. It decides which day visitors read as the last one of a reduction.',
+                                )}
                                 error={form.errors.timezone}
                             >
                                 {(control) => (
@@ -209,6 +218,6 @@ export default function ShopSettings({
     );
 }
 
-ShopSettings.layout = {
-    breadcrumbs: [{ title: 'Settings', href: address }],
-};
+ShopSettings.layout = () => ({
+    breadcrumbs: [{ title: t('Settings'), href: address }],
+});

@@ -22,6 +22,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useNavigation } from '@/hooks/use-navigation';
+import { t, tx } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { NavGroup, NavItem } from '@/types';
 
@@ -72,20 +73,24 @@ function Count({
 }) {
     return waiting > 0 ? (
         <span
-            title={`${waiting} to look at`}
+            title={t(':count to look at', { count: waiting })}
             className={cn(
                 'ml-auto h-5 min-w-5 shrink-0 rounded-full bg-sidebar-accent px-1.5 text-center text-xs/5 font-medium text-sidebar-accent-foreground tabular-nums group-data-[collapsible=icon]:hidden in-data-[active=true]:bg-card',
                 className,
             )}
         >
-            {waiting}
-            <span className="sr-only"> to look at</span>
+            {tx(':count<rest> to look at</rest>', {
+                count: waiting,
+                rest: (words) => <span className="sr-only">{words}</span>,
+            })}
         </span>
     ) : null;
 }
 
 const hint = (title: string, waiting = 0) =>
-    waiting > 0 ? `${title}, ${waiting} to look at` : title;
+    waiting > 0
+        ? t(':title, :count to look at', { title, count: waiting })
+        : title;
 
 function Item({
     item,

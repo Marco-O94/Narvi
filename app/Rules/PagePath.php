@@ -20,14 +20,14 @@ class PagePath implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || strlen($value) > 255 || preg_match('~^/([a-z0-9-]+(/[a-z0-9-]+)*)?$~D', $value) !== 1) {
-            $fail('The :attribute must be "/" or segments of lowercase letters, digits and hyphens, such as "/about/team", up to 255 characters.');
+            $fail(__('rules.page_path'));
 
             return;
         }
 
         // The home route serves the page itself.
         if ($value !== '/' && self::isTaken($value)) {
-            $fail('The :attribute is already used by the application.');
+            $fail(__('rules.taken_path'));
         }
     }
 

@@ -6,6 +6,7 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { t, tx } from '@/lib/t';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 
@@ -16,7 +17,7 @@ type Props = {
 export default function Register({ passwordRules }: Props) {
     return (
         <>
-            <Head title="Create an account" />
+            <Head title={t('Create an account')} />
             <Form
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
@@ -25,7 +26,11 @@ export default function Register({ passwordRules }: Props) {
             >
                 {({ processing, errors }) => (
                     <>
-                        <FieldRow id="name" label="Name" error={errors.name}>
+                        <FieldRow
+                            id="name"
+                            label={t('Name')}
+                            error={errors.name}
+                        >
                             {(control) => (
                                 <Input
                                     {...control}
@@ -40,7 +45,7 @@ export default function Register({ passwordRules }: Props) {
 
                         <FieldRow
                             id="email"
-                            label="Email address"
+                            label={t('Email address')}
                             error={errors.email}
                         >
                             {(control) => (
@@ -57,7 +62,7 @@ export default function Register({ passwordRules }: Props) {
 
                         <FieldRow
                             id="password"
-                            label="Password"
+                            label={t('Password')}
                             error={errors.password}
                         >
                             {(control) => (
@@ -74,7 +79,7 @@ export default function Register({ passwordRules }: Props) {
 
                         <FieldRow
                             id="password_confirmation"
-                            label="Password, again"
+                            label={t('Password, again')}
                             error={errors.password_confirmation}
                         >
                             {(control) => (
@@ -95,12 +100,15 @@ export default function Register({ passwordRules }: Props) {
                             data-test="register-user-button"
                         >
                             {processing && <Spinner />}
-                            Create account
+                            {t('Create account')}
                         </Button>
 
                         <p className="text-center text-sm text-muted-foreground">
-                            Already have an account?{' '}
-                            <TextLink href={login()}>Log in</TextLink>
+                            {tx('Already have an account? <a>Log in</a>', {
+                                a: (words) => (
+                                    <TextLink href={login()}>{words}</TextLink>
+                                ),
+                            })}
                         </p>
                     </>
                 )}
@@ -109,8 +117,9 @@ export default function Register({ passwordRules }: Props) {
     );
 }
 
-Register.layout = {
-    title: 'Create an account',
-    description:
+Register.layout = () => ({
+    title: t('Create an account'),
+    description: t(
         'An administrator has to approve it before you can open the panel.',
-};
+    ),
+});

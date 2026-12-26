@@ -25,6 +25,7 @@ import { languageName } from '@/lib/language';
 import { FormDialog, useDialogs } from '@/components/form-dialog';
 import { textLink } from '@/pages/modules/shop/product-parts';
 import type { Paginated } from '@/types';
+import { t, tn } from '@/lib/t';
 
 type Category = {
     id: number;
@@ -42,7 +43,7 @@ type Category = {
 const address = '/admin/shop/categories';
 
 const counted = (products: number) =>
-    products === 1 ? '1 product' : `${products} products`;
+    tn(':count product|:count products', products);
 
 export default function Categories({
     categories,
@@ -56,25 +57,25 @@ export default function Categories({
 
     return (
         <>
-            <Head title="Product categories" />
+            <Head title={t('Product categories')} />
 
             <Page>
                 <PageHeader
-                    title="Product categories"
+                    title={t('Product categories')}
                     actions={
                         <Button ref={add} onClick={() => show('add')}>
-                            Add category
+                            {t('Add category')}
                         </Button>
                     }
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Categories"
+                        label={t('Categories')}
                         search={
                             <ListSearch
                                 list={categories}
-                                label="Search by name"
+                                label={t('Search by name')}
                             />
                         }
                     >
@@ -82,19 +83,19 @@ export default function Categories({
                             <DataTable
                                 className="min-w-0"
                                 columns={[
-                                    { title: 'Category', width: '46%' },
+                                    { title: t('Category'), width: '46%' },
                                     {
-                                        title: 'Category of Google',
+                                        title: t('Category of Google'),
                                         width: '30%',
                                         className: 'max-sm:hidden',
                                     },
                                     {
-                                        title: 'Products',
+                                        title: t('Products'),
                                         width: '18%',
                                         numeric: true,
                                     },
                                     {
-                                        title: 'Actions',
+                                        title: t('Actions'),
                                         width: '6%',
                                         hidden: true,
                                     },
@@ -112,21 +113,30 @@ export default function Categories({
                         ) : categories.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No category matches “${categories.search}”`}
+                                title={t('No category matches “:search”', {
+                                    search: categories.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
-                            <EmptyState icon={Tags} title="No categories yet">
-                                Add one when several products belong together.
+                            <EmptyState
+                                icon={Tags}
+                                title={t('No categories yet')}
+                            >
+                                {t(
+                                    'Add one when several products belong together.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={categories} label="Categories" />
+                    <Pagination list={categories} label={t('Categories')} />
                 </div>
             </Page>
 
@@ -168,24 +178,29 @@ function CategoryRow({
                 <Link
                     href="/admin/shop/products"
                     data={{ category: category.slug }}
-                    aria-label={`${counted(category.products)} in ${category.name}`}
+                    aria-label={t(':products in :name', {
+                        products: counted(category.products),
+                        name: category.name,
+                    })}
                     className={textLink}
                 >
                     {category.products}
                 </Link>
             </DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${category.name}`}>
+                <RowMenu
+                    label={t('Actions for :name', { name: category.name })}
+                >
                     <DropdownMenuItem onSelect={() => show('edit')}>
                         <Pencil aria-hidden="true" />
-                        Edit
+                        {t('Edit')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant="destructive"
                         onSelect={() => show('delete')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Delete category
+                        {t('Delete category')}
                     </DropdownMenuItem>
                 </RowMenu>
                 <CategoryDialog
@@ -195,13 +210,16 @@ function CategoryRow({
                 />
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete ${category.name}?`}
+                    title={t('Delete :name?', { name: category.name })}
                     description={
                         category.products > 0
-                            ? `${counted(category.products)} will be without this category. The products stay, and leave the sales channels where only the category put them.`
-                            : 'No product has it.'
+                            ? tn(
+                                  ':count product will be without this category. The products stay, and leave the sales channels where only the category put them.|:count products will be without this category. The products stay, and leave the sales channels where only the category put them.',
+                                  category.products,
+                              )
+                            : t('No product has it.')
                     }
-                    confirmLabel="Delete category"
+                    confirmLabel={t('Delete category')}
                     form={{ action: category.url, method: 'delete' }}
                     fallbackFocus={addButton}
                 />
@@ -224,11 +242,15 @@ function CategoryDialog({
     return (
         <FormDialog
             {...dialog}
-            title={category ? `Edit ${category.name}` : 'Add a category'}
+            title={
+                category
+                    ? t('Edit :name', { name: category.name })
+                    : t('Add a category')
+            }
             description={
                 category
                     ? undefined
-                    : 'Add one only when several products will have it.'
+                    : t('Add one only when several products will have it.')
             }
         >
             <CategoryForm
@@ -269,7 +291,7 @@ function CategoryForm({
                 <>
                     <FieldRow
                         id="name"
-                        label="Name"
+                        label={t('Name')}
                         required
                         error={errors.name}
                     >
@@ -284,13 +306,13 @@ function CategoryForm({
                     </FieldRow>
                     <FieldRow
                         id="slug"
-                        label="Name in addresses"
+                        label={t('Name in addresses')}
                         error={errors.slug}
-                        hint={
+                        hint={t(
                             category
                                 ? 'When it changes, links that hold the old one stop working.'
-                                : 'Such as winter-coats. Leave it empty to make it from the name.'
-                        }
+                                : 'Such as winter-coats. Leave it empty to make it from the name.',
+                        )}
                     >
                         {(control) => (
                             <Input
@@ -307,7 +329,9 @@ function CategoryForm({
                         <FieldRow
                             key={language}
                             id={`names-${language}`}
-                            label={`Name in ${languageName(language)}`}
+                            label={t('Name in :language', {
+                                language: languageName(language),
+                            })}
                             error={errors[`names.${language}`]}
                         >
                             {(control) => (
@@ -322,8 +346,10 @@ function CategoryForm({
                     ))}
                     <FieldRow
                         id="google_category"
-                        label="Category of Google"
-                        hint="Its number or its full path in the product categories of Google, such as 5598. Only for the channels that read it."
+                        label={t('Category of Google')}
+                        hint={t(
+                            'Its number or its full path in the product categories of Google, such as 5598. Only for the channels that read it.',
+                        )}
                         error={errors.google_category}
                     >
                         {(control) => (
@@ -338,18 +364,21 @@ function CategoryForm({
                     {errors.revision && (
                         <Violations
                             errors={{
-                                revision: `${errors.revision} Close this and open it again.`,
+                                revision: t(
+                                    ':revision Close this and open it again.',
+                                    { revision: errors.revision },
+                                ),
                             }}
                         />
                     )}
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                         </DialogClose>
                         <Button disabled={processing}>
-                            {category ? 'Save' : 'Add category'}
+                            {t(category ? 'Save' : 'Add category')}
                         </Button>
                     </DialogFooter>
                 </>
@@ -358,6 +387,6 @@ function CategoryForm({
     );
 }
 
-Categories.layout = {
-    breadcrumbs: [{ title: 'Categories', href: address }],
-};
+Categories.layout = () => ({
+    breadcrumbs: [{ title: t('Categories'), href: address }],
+});

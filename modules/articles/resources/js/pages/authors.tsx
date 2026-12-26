@@ -14,6 +14,7 @@ import { ListSearch, Pagination } from '@/components/pagination';
 import { RowMenu } from '@/components/row-menu';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { msg, t } from '@/lib/t';
 import type { Paginated } from '@/types';
 import { Face } from './author-preview';
 import { DeleteAuthor } from './delete-author';
@@ -32,9 +33,9 @@ type Author = {
 
 /** What visitors would read of them, and nobody wrote. */
 const parts = {
-    picture: 'picture',
-    role: 'role',
-    about: 'what they know',
+    picture: msg('picture'),
+    role: msg('role'),
+    about: msg('what they know'),
 };
 
 const address = '/admin/articles/authors';
@@ -42,26 +43,28 @@ const address = '/admin/articles/authors';
 export default function Authors({ authors }: { authors: Paginated<Author> }) {
     return (
         <>
-            <Head title="Authors" />
+            <Head title={t('Authors')} />
 
             <Page>
                 <PageHeader
-                    title="Authors"
-                    description="They need no account in this panel."
+                    title={t('Authors')}
+                    description={t('They need no account in this panel.')}
                     actions={
                         <Button asChild>
-                            <Link href={`${address}/create`}>Add author</Link>
+                            <Link href={`${address}/create`}>
+                                {t('Add author')}
+                            </Link>
                         </Button>
                     }
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Authors"
+                        label={t('Authors')}
                         search={
                             <ListSearch
                                 list={authors}
-                                label="Search by name or role"
+                                label={t('Search by name or role')}
                             />
                         }
                     >
@@ -69,15 +72,18 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
                             <DataTable
                                 className="min-w-150"
                                 columns={[
-                                    { title: 'Author', width: '46%' },
+                                    { title: t('Author'), width: '46%' },
                                     {
-                                        title: 'Articles',
+                                        title: t('Articles'),
                                         width: '14%',
                                         numeric: true,
                                     },
-                                    { title: 'Still to write', width: '34%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('Still to write'),
+                                        width: '34%',
+                                    },
+                                    {
+                                        title: t('Actions'),
                                         width: '6%',
                                         hidden: true,
                                     },
@@ -93,23 +99,30 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
                         ) : authors.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No author matches “${authors.search}”`}
+                                title={t('No author matches “:search”', {
+                                    search: authors.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
-                            <EmptyState icon={PenLine} title="No authors yet">
-                                Add the people who write, or your organization
-                                for texts that nobody signs. Then choose one in
-                                the Page tab of an article.
+                            <EmptyState
+                                icon={PenLine}
+                                title={t('No authors yet')}
+                            >
+                                {t(
+                                    'Add the people who write, or your organization for texts that nobody signs. Then choose one in the Page tab of an article.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={authors} label="Authors" />
+                    <Pagination list={authors} label={t('Authors')} />
                 </div>
             </Page>
         </>
@@ -118,7 +131,7 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
 
 function AuthorRow({ author }: { author: Author }) {
     const [deleting, setDeleting] = useState(false);
-    const missing = author.missing.map((part) => parts[part]).join(', ');
+    const missing = author.missing.map((part) => t(parts[part])).join(', ');
 
     return (
         <DataTableRow>
@@ -133,7 +146,7 @@ function AuthorRow({ author }: { author: Author }) {
                 title={<Link href={author.editUrl}>{author.name}</Link>}
                 meta={
                     author.role ??
-                    (author.organization ? 'Organization' : undefined)
+                    (author.organization ? t('Organization') : undefined)
                 }
             />
             <DataCell numeric>{author.articles}</DataCell>
@@ -141,11 +154,11 @@ function AuthorRow({ author }: { author: Author }) {
                 {missing && missing[0].toUpperCase() + missing.slice(1)}
             </DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${author.name}`}>
+                <RowMenu label={t('Actions for :name', { name: author.name })}>
                     <DropdownMenuItem asChild>
                         <Link href={author.editUrl}>
                             <Pencil aria-hidden="true" />
-                            Edit
+                            {t('Edit')}
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -153,7 +166,7 @@ function AuthorRow({ author }: { author: Author }) {
                         onSelect={() => setDeleting(true)}
                     >
                         <Trash2 aria-hidden="true" />
-                        Delete author
+                        {t('Delete author')}
                     </DropdownMenuItem>
                 </RowMenu>
                 <DeleteAuthor
@@ -168,6 +181,6 @@ function AuthorRow({ author }: { author: Author }) {
     );
 }
 
-Authors.layout = {
-    breadcrumbs: [{ title: 'Authors', href: address }],
-};
+Authors.layout = () => ({
+    breadcrumbs: [{ title: t('Authors'), href: address }],
+});

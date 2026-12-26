@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureRegistrationIsOpen;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LeaveSessionUnchanged;
+use App\Http\Middleware\SetPanelLanguage;
 use App\Http\PanelErrorPage;
 use App\Measurement;
 use App\Narvi;
@@ -31,6 +32,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['approved' => EnsureAccountIsApproved::class]);
 
         $middleware->web(append: [
+            SetPanelLanguage::class,
             LeaveSessionUnchanged::class.':prefetch',
             EnsureRegistrationIsOpen::class,
             HandleAppearance::class,

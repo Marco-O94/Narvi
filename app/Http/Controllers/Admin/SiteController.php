@@ -14,6 +14,7 @@ use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
 use App\SiteFrame;
+use App\StoredText;
 use App\Theme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -221,7 +222,7 @@ class SiteController extends Controller
         $errors = [];
 
         foreach ($violations as $violation) {
-            $errors[$violation->file.$violation->path][] = $violation->message;
+            $errors[$violation->file.$violation->path][] = StoredText::ofViolation($violation->message);
         }
 
         return ValidationException::withMessages($errors);

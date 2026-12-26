@@ -18,6 +18,7 @@ import { drawable, expand } from '@/components/builder/expand';
 import type { Part } from '@/components/builder/expand';
 import { LiveData } from '@/components/builder/live-data';
 import type { Writing } from '@/components/builder/writing';
+import { t } from '@/lib/t';
 
 /** What every block of the canvas needs. It stays the same object, or each letter would draw the whole page. */
 export type CanvasTools = {
@@ -107,8 +108,10 @@ function Drawn({
             <DrawnPart part={part} stored={stored} />
         ) : (
             <Missing>
-                A part of {type.title} is not installed, or its module is off.
-                Visitors do not see that part.
+                {t(
+                    'A part of :title is not installed, or its module is off. Visitors do not see that part.',
+                    { title: type.title },
+                )}
             </Missing>
         );
     }
@@ -120,8 +123,10 @@ function Drawn({
     if (!type || !Block) {
         return (
             <Missing>
-                {block.type} is not installed, or its module is off. Visitors do
-                not see it.
+                {t(
+                    ':type is not installed, or its module is off. Visitors do not see it.',
+                    { type: block.type },
+                )}
             </Missing>
         );
     }
@@ -185,7 +190,11 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     const Block = components[part.type] as unknown as AnyBlock | undefined;
 
     if (!Block || !type) {
-        return <Missing>{part.type} is not installed.</Missing>;
+        return (
+            <Missing>
+                {t(':type is not installed.', { type: part.type })}
+            </Missing>
+        );
     }
 
     return (
@@ -224,11 +233,11 @@ const Empty = ({ place }: { place: string }) => (
     <button
         type="button"
         data-empty-block=""
-        aria-label={`Add a block in ${place}`}
+        aria-label={t('Add a block in :place', { place })}
         className="flex min-h-20 w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-dashed border-current/45 font-sans text-base/6 text-current opacity-75 outline-none hover:bg-current/6 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
         <Plus aria-hidden="true" className="size-4" />
-        Add a block
+        {t('Add a block')}
     </button>
 );
 
@@ -259,7 +268,9 @@ class BlockBoundary extends Component<
     render() {
         return this.state.failed ? (
             <Missing>
-                {this.props.title} cannot be shown with these values.
+                {t(':title cannot be shown with these values.', {
+                    title: this.props.title,
+                })}
             </Missing>
         ) : (
             this.props.children

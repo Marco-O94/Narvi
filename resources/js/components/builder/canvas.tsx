@@ -9,7 +9,6 @@ import type {
 import { flushSync } from 'react-dom';
 import { Frame } from '@/blocks/frame';
 import type { BlockNode } from '@/blocks/render';
-import { humanise } from '@/components/blocks/schema';
 import { locate, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
 import { CanvasBlock, CanvasContext } from '@/components/builder/canvas-block';
@@ -36,10 +35,11 @@ import {
     REACH,
 } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
-import { useRoot } from '@/components/builder/root';
+import { nameOfRoot, useRoot } from '@/components/builder/root';
 import { EditableText } from '@/components/builder/text-editor';
 import type { Zoom } from '@/components/builder/view';
 import { BlockTextContext } from '@/lib/block-text';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** The space around the page, in pixels. */
@@ -345,7 +345,7 @@ export function Canvas({
                 'hover',
                 (locked && boxOf([locked], corner)) ?? null,
                 time.fast,
-                part === 'header' ? 'Header, locked' : 'Footer, locked',
+                t(part === 'header' ? 'Header, locked' : 'Footer, locked'),
             );
             partOf(overlay, 'hover').dataset.locked = '';
 
@@ -739,7 +739,7 @@ export function Canvas({
                 data-canvas=""
                 tabIndex={0}
                 role="group"
-                aria-label={isPreview ? 'Preview' : humanise(root)}
+                aria-label={isPreview ? t('Preview') : nameOfRoot(root)}
                 aria-describedby={isPreview ? undefined : 'canvas-keys'}
                 onKeyDown={(event) => {
                     delete event.currentTarget.dataset.pointer;
@@ -882,11 +882,12 @@ export function Canvas({
                                     onEdit={onEdit}
                                     onUp={
                                         moves?.up &&
-                                        (() => onMove(moves.up!, 'Move up'))
+                                        (() => onMove(moves.up!, t('Move up')))
                                     }
                                     onDown={
                                         moves?.down &&
-                                        (() => onMove(moves.down!, 'Move down'))
+                                        (() =>
+                                            onMove(moves.down!, t('Move down')))
                                     }
                                     onMore={(button) =>
                                         onMenu(button.getBoundingClientRect())
@@ -924,8 +925,9 @@ export function Canvas({
             </div>
             {!isPreview && (
                 <p id="canvas-keys" className="sr-only">
-                    Arrow keys select a block, Enter writes in it, Shift and F10
-                    open its menu, and the question mark lists the keys.
+                    {t(
+                        'Arrow keys select a block, Enter writes in it, Shift and F10 open its menu, and the question mark lists the keys.',
+                    )}
                 </p>
             )}
             {footer(scale)}
@@ -936,7 +938,7 @@ export function Canvas({
 /** Between the header and the footer that are changed: they go around every page, so none is shown. */
 const AnyPage = () => (
     <div className="grid h-full min-h-80 place-items-center border-t border-dashed px-5 text-center text-sm/6 text-muted-foreground">
-        The content of each page goes here.
+        {t('The content of each page goes here.')}
     </div>
 );
 

@@ -19,8 +19,10 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { languageInText } from '@/components/builder/in-words';
 import { languageName, usualPath } from '@/lib/language';
 import { edit } from '@/routes/admin/pages';
+import { t, tx } from '@/lib/t';
 
 /** The language of the page and its versions in the others, for a site with more than one. */
 export function Languages({
@@ -70,11 +72,13 @@ export function Languages({
             <div>
                 <FieldRow
                     id="language"
-                    label="Language of this page"
+                    label={t('Language of this page')}
                     beside={
                         <IconButton
-                            label="About the language of this page"
-                            tip="It decides which header and footer visitors see."
+                            label={t('About the language of this page')}
+                            tip={t(
+                                'It decides which header and footer visitors see.',
+                            )}
                             className="-my-1 text-muted-foreground md:size-6"
                         >
                             <CircleHelp className="size-3.5" />
@@ -106,8 +110,11 @@ export function Languages({
                 >
                     {isOther &&
                         (doc.path === usual
-                            ? `The path is now ${usual}.`
-                            : `A page in ${languageName(language)} is usually at ${usual}.`)}
+                            ? t('The path is now :path.', { path: usual })
+                            : t('A page in :language is usually at :path.', {
+                                  language: languageInText(language),
+                                  path: usual,
+                              }))}
                 </p>
                 {isOther && doc.path !== usual && (
                     <Button
@@ -121,20 +128,20 @@ export function Languages({
                             select.current?.focus();
                         }}
                     >
-                        Use this path
+                        {t('Use this path')}
                     </Button>
                 )}
             </div>
 
             <FieldRow
                 id="translation-of"
-                label="This page in another language"
+                label={t('This page in another language')}
                 error={errors.translation_of}
             >
                 {(control) => (
                     <LinkInput
                         {...control}
-                        label="This page in another language"
+                        label={t('This page in another language')}
                         value={doc.translation_of}
                         onChange={(event) =>
                             onChange({ translation_of: event.target.value })
@@ -154,7 +161,7 @@ export function Languages({
     return (
         <Group
             icon={LanguagesIcon}
-            title="Languages"
+            title={t('Languages')}
             summary={[
                 doc.language ?? '',
                 ...versions.map(({ language }) => language),
@@ -169,18 +176,28 @@ export function Languages({
                         <thead>
                             <tr className="border-0!">
                                 <th scope="col" className="w-1/3">
-                                    <span className="sr-only">Language</span>
+                                    <span className="sr-only">
+                                        {t('Language')}
+                                    </span>
                                 </th>
                                 <th scope="col">
-                                    <span className="sr-only">Page</span>
+                                    <span className="sr-only">{t('Page')}</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <th scope="row" className="font-medium">
-                                    {languageName(page.language ?? '')}
-                                    <span className="sr-only">, this page</span>
+                                    {tx(':language<rest>, this page</rest>', {
+                                        language: languageName(
+                                            page.language ?? '',
+                                        ),
+                                        rest: (words) => (
+                                            <span className="sr-only">
+                                                {words}
+                                            </span>
+                                        ),
+                                    })}
                                 </th>
                                 <td>
                                     <Path published={page.published}>
@@ -231,19 +248,30 @@ export function Languages({
                                                             }
                                                         >
                                                             <Plus aria-hidden="true" />
-                                                            Translate
-                                                            <span className="sr-only">
-                                                                {' '}
-                                                                into{' '}
-                                                                {languageName(
-                                                                    language,
-                                                                )}
-                                                            </span>
+                                                            {tx(
+                                                                'Translate<rest> into :language</rest>',
+                                                                {
+                                                                    language:
+                                                                        languageInText(
+                                                                            language,
+                                                                        ),
+                                                                    rest: (
+                                                                        words,
+                                                                    ) => (
+                                                                        <span className="sr-only">
+                                                                            {
+                                                                                words
+                                                                            }
+                                                                        </span>
+                                                                    ),
+                                                                },
+                                                            )}
                                                         </Button>
                                                     </TooltipTrigger>
                                                     <TooltipContent>
-                                                        Makes a draft with a
-                                                        copy of this page.
+                                                        {t(
+                                                            'Makes a draft with a copy of this page.',
+                                                        )}
                                                     </TooltipContent>
                                                 </Tooltip>
                                             )}
@@ -258,12 +286,13 @@ export function Languages({
                             id="save-first"
                             className="text-xs/4 text-pretty text-muted-foreground"
                         >
-                            Save your changes to translate: a translation starts
-                            from what is saved.
+                            {t(
+                                'Save your changes to translate: a translation starts from what is saved.',
+                            )}
                         </p>
                     )}
                     <More
-                        label="Change the language or link a translation"
+                        label={t('Change the language or link a translation')}
                         problem={problem}
                     >
                         {fields}
@@ -286,6 +315,6 @@ const Path = ({
 }) => (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 wrap-anywhere">{children}</span>
-        {!published && <StatusBadge state="draft">Draft</StatusBadge>}
+        {!published && <StatusBadge state="draft">{t('Draft')}</StatusBadge>}
     </div>
 );

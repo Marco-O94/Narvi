@@ -1,0 +1,19 @@
+{
+    "about": "The components of the dashboard, from App\\Dashboard, the scopes of the tokens, and the errors of the package of the passkeys.",
+    "keys": [
+        "What waits for a person: a new release, accounts to approve, versions that an agent proposes, unread messages. Not there while nothing waits.",
+        "Server-side rendering",
+        "Warns administrators when the pages have no text without JavaScript. Not there while all is well. A local site starts without it.",
+        "The steps that are left to an administrator, those of the modules included. Not there once every step is done.",
+        "The five pages that changed last.",
+        "Counters that lead to their lists: how many pages, blocks and images there are, the changes by AI to check, and the numbers of the modules. In a row when it has a section of one column.",
+        "read [scope]",
+        "write [scope]",
+        "admin [scope]",
+        "An unknown error occurred.",
+        "Passkeys are not supported in this browser.",
+        "The passkey operation was cancelled.",
+        "This device is already registered as a passkey."
+    ],
+    "same": ["Token", "Client ID", "Client secret"]
+}

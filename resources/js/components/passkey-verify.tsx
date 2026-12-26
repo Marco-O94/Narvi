@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { t } from '@/lib/t';
 import { dashboard } from '@/routes';
 
 /** The ways in without the password, under the form with it. Shows nothing when there are none. */
@@ -42,7 +43,7 @@ export default function PasskeyVerify({
         <>
             <div className="my-6 flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />
-                or
+                {t('or')}
                 <span className="h-px flex-1 bg-border" />
             </div>
 
@@ -61,7 +62,7 @@ export default function PasskeyVerify({
                     </Button>
                 )}
                 {error && (
-                    <InputError message={error} className="text-center" />
+                    <InputError message={t(error)} className="text-center" />
                 )}
                 {children}
             </div>

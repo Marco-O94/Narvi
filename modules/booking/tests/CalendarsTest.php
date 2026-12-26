@@ -487,6 +487,34 @@ class CalendarsTest extends PanelTestCase
         $this->assertSame([self::PORTAL, null], [$calendar->refresh()->address, $calendar->error]);
     }
 
+    public function test_what_is_stored_is_english_and_what_is_shown_is_in_the_language_of_the_panel(): void
+    {
+        $calendar = $this->calendar(self::room(self::rooms(), 1), '20270624 20270626');
+        app('translator')->setLoaded(['*' => ['*' => ['it' => [
+            'It answered with the error :status.' => 'Errore :status.',
+            'It has more than :number busy times to come.' => 'Più di :number.',
+            'It did not answer in time.' => 'Troppo lento.',
+            '{1} :count repeats in a way that is not read|[2,*] :count repeat in a way that is not read' => '{1} :count si ripete|[2,*] :count si ripetono',
+            '{1} :count has no time that can be read|[2,*] :count have no time that can be read' => '{1} :count senza ora|[2,*] :count senza ore',
+            'Some of its entries were not read, so their times are free here: :why. Write those times under Closing days.' => 'Non lette: :why.',
+        ]]]]);
+        app()->setLocale('it');
+
+        $this->answer = 404;
+        Calendars::read($calendar);
+        $this->assertSame(['It answered with the error 404.', 'Errore 404.', 'it'], [$calendar->refresh()->error, $calendar->shown()['error'], app()->getLocale()]);
+        $this->assertSame(['Più di 2000.', 'Troppo lento.', 'Another text.'], array_map(Calendars::said(...), ['It has more than 2000 busy times to come.', 'It did not answer in time.', 'Another text.']));
+
+        $event = fn (string $lines): string => "BEGIN:VEVENT\r\nUID:".md5($lines)."\r\n$lines\r\nEND:VEVENT\r\n";
+        $this->answer = "BEGIN:VCALENDAR\r\n".$event("DTSTART;VALUE=DATE:20270701\r\nRRULE:FREQ=SECONDLY").$event('DTSTART:x').$event('DTSTART:y')."END:VCALENDAR\r\n";
+        Calendars::read($calendar);
+        $stored = 'Some of its entries were not read, so their times are free here: 1 repeats in a way that is not read, 2 have no time that can be read. Write those times under Closing days.';
+        $this->assertSame([$stored, 'Non lette: 1 si ripete, 2 senza ore.'], [$calendar->refresh()->unread, $calendar->shown()['unread']]);
+
+        app()->setLocale('en');
+        $this->assertSame($stored, $calendar->shown()['unread']);
+    }
+
     public function test_a_refused_form_leaves_no_address_in_the_session(): void
     {
         $room = self::room(self::rooms(), 1);

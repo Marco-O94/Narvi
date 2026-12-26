@@ -24,6 +24,7 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { digitsOf, typed, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { t, tx } from '@/lib/t';
 import {
     offerBreadcrumbs,
     OfferHeader,
@@ -215,7 +216,11 @@ function Editor({
 
     return (
         <>
-            <Head title={`Prices and conditions, ${offer.title}`} />
+            <Head
+                title={t('Prices and conditions, :title', {
+                    title: offer.title,
+                })}
+            />
             {leaveDialog}
 
             <Page>
@@ -225,7 +230,7 @@ function Editor({
                     actions={
                         mayChange && (
                             <Button form="terms" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         )
                     }
@@ -234,7 +239,9 @@ function Editor({
                 {!mayChange && (
                     <Alert role="note">
                         <AlertDescription>
-                            Only an administrator changes prices and conditions.
+                            {t(
+                                'Only an administrator changes prices and conditions.',
+                            )}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -258,8 +265,12 @@ function Editor({
                         <fieldset disabled={!mayChange} className="space-y-6">
                             <SectionCard
                                 icon={Tag}
-                                title={`Prices, in ${currency}`}
-                                description={`With VAT. The first row that fits counts, so put special prices above the usual one. When none fits, it cannot be booked.${isByNight ? ' Each night is priced on its own.' : ''}`}
+                                title={t('Prices, in :currency', { currency })}
+                                description={t(
+                                    isByNight
+                                        ? 'With VAT. The first row that fits counts, so put special prices above the usual one. When none fits, it cannot be booked. Each night is priced on its own.'
+                                        : 'With VAT. The first row that fits counts, so put special prices above the usual one. When none fits, it cannot be booked.',
+                                )}
                                 action={
                                     <Button
                                         id="add-price"
@@ -275,7 +286,7 @@ function Editor({
                                         }
                                     >
                                         <Plus aria-hidden="true" />
-                                        Add row
+                                        {t('Add row')}
                                     </Button>
                                 }
                             >
@@ -338,16 +349,19 @@ function Editor({
                                 </AnimatedList>
                                 {data.prices.length === 0 && (
                                     <p className="text-sm/6 text-muted-foreground">
-                                        Without a row nobody can book it. For
-                                        what is free, write a row with 0.
+                                        {t(
+                                            'Without a row nobody can book it. For what is free, write a row with 0.',
+                                        )}
                                     </p>
                                 )}
                                 <InputError message={errors.prices} />
                                 <div className="mt-5 max-w-xs">
                                     <Line
                                         id="vat_rate"
-                                        label="VAT rate, %"
-                                        hint="Already in the prices. Empty, no VAT is shown."
+                                        label={t('VAT rate, %')}
+                                        hint={t(
+                                            'Already in the prices. Empty, no VAT is shown.',
+                                        )}
                                         inputMode="decimal"
                                         error={errors.vat_rate}
                                         value={data.vat_rate}
@@ -360,8 +374,10 @@ function Editor({
 
                             <SectionCard
                                 icon={Baby}
-                                title="Children"
-                                description="Without a row everybody pays the same. With one, visitors say how many adults and how many children of each kind come. At least one adult comes."
+                                title={t('Children')}
+                                description={t(
+                                    'Without a row everybody pays the same. With one, visitors say how many adults and how many children of each kind come. At least one adult comes.',
+                                )}
                                 action={
                                     <Button
                                         type="button"
@@ -392,7 +408,7 @@ function Editor({
                                         }
                                     >
                                         <Plus aria-hidden="true" />
-                                        Add children
+                                        {t('Add children')}
                                     </Button>
                                 }
                             >
@@ -423,13 +439,25 @@ function Editor({
                                                                                 label={
                                                                                     languages.length >
                                                                                     1
-                                                                                        ? `Name, ${languageName(language)}`
-                                                                                        : 'Name'
+                                                                                        ? t(
+                                                                                              'Name, :language',
+                                                                                              {
+                                                                                                  language:
+                                                                                                      languageName(
+                                                                                                          language,
+                                                                                                      ),
+                                                                                              },
+                                                                                          )
+                                                                                        : t(
+                                                                                              'Name',
+                                                                                          )
                                                                                 }
                                                                                 placeholder={
                                                                                     language ===
                                                                                     languages[0]
-                                                                                        ? 'Children 3 to 12'
+                                                                                        ? t(
+                                                                                              'Children 3 to 12',
+                                                                                          )
                                                                                         : undefined
                                                                                 }
                                                                                 maxLength={
@@ -470,22 +498,30 @@ function Editor({
                                                                     )}
                                                                     <Choice
                                                                         id={`band-${index}-price`}
-                                                                        label="Each pays"
+                                                                        label={t(
+                                                                            'Each pays',
+                                                                        )}
                                                                         value={
                                                                             band.price
                                                                         }
                                                                         options={[
                                                                             [
                                                                                 'percent',
-                                                                                'A part of the price of an adult',
+                                                                                t(
+                                                                                    'A part of the price of an adult',
+                                                                                ),
                                                                             ],
                                                                             [
                                                                                 'fixed',
-                                                                                'An amount',
+                                                                                t(
+                                                                                    'An amount',
+                                                                                ),
                                                                             ],
                                                                             [
                                                                                 'free',
-                                                                                'Nothing',
+                                                                                t(
+                                                                                    'Nothing',
+                                                                                ),
                                                                             ],
                                                                         ]}
                                                                         onChange={(
@@ -503,9 +539,13 @@ function Editor({
                                                                         'percent' && (
                                                                         <Line
                                                                             id={`band-${index}-percent`}
-                                                                            label="Percent"
+                                                                            label={t(
+                                                                                'Percent',
+                                                                            )}
                                                                             inputMode="numeric"
-                                                                            hint="Of a price for each person. Where a row above is for the whole booking or night, it adds nothing."
+                                                                            hint={t(
+                                                                                'Of a price for each person. Where a row above is for the whole booking or night, it adds nothing.',
+                                                                            )}
                                                                             error={
                                                                                 errors[
                                                                                     `bands.${index}.percent`
@@ -530,9 +570,18 @@ function Editor({
                                                                         'fixed' && (
                                                                         <Line
                                                                             id={`band-${index}-amount`}
-                                                                            label={`Amount, ${currency}`}
+                                                                            label={t(
+                                                                                'Amount, :currency',
+                                                                                {
+                                                                                    currency,
+                                                                                },
+                                                                            )}
                                                                             inputMode="decimal"
-                                                                            hint={`Added to the row above that counts: once, or for each ${isByNight ? 'night' : 'time in a row'} when that row does.`}
+                                                                            hint={t(
+                                                                                isByNight
+                                                                                    ? 'Added to the row above that counts: once, or for each night when that row does.'
+                                                                                    : 'Added to the row above that counts: once, or for each time in a row when that row does.',
+                                                                            )}
                                                                             error={
                                                                                 errors[
                                                                                     `bands.${index}.amount`
@@ -559,7 +608,29 @@ function Editor({
                                                                     size="icon"
                                                                     variant="ghost"
                                                                     className="mt-7"
-                                                                    aria-label={`Remove ${band.names[languages[0]] || `kind ${index + 1}`}`}
+                                                                    aria-label={
+                                                                        band
+                                                                            .names[
+                                                                            languages[0]
+                                                                        ]
+                                                                            ? t(
+                                                                                  'Remove :name',
+                                                                                  {
+                                                                                      name: band
+                                                                                          .names[
+                                                                                          languages[0]
+                                                                                      ],
+                                                                                  },
+                                                                              )
+                                                                            : t(
+                                                                                  'Remove kind :number',
+                                                                                  {
+                                                                                      number:
+                                                                                          index +
+                                                                                          1,
+                                                                                  },
+                                                                              )
+                                                                    }
                                                                     onClick={() =>
                                                                         thenFocus(
                                                                             () =>
@@ -595,17 +666,13 @@ function Editor({
                                                                     )
                                                                 }
                                                             >
-                                                                Each takes a
-                                                                place
+                                                                {t(
+                                                                    'Each takes a place',
+                                                                )}
                                                                 <span className="block text-xs/5 text-muted-foreground">
-                                                                    Counts
-                                                                    towards the
-                                                                    fewest and
-                                                                    the most
-                                                                    people, and
-                                                                    for the
-                                                                    prices
-                                                                    above.
+                                                                    {t(
+                                                                        'Counts towards the fewest and the most people, and for the prices above.',
+                                                                    )}
                                                                 </span>
                                                             </Tick>
                                                         </li>
@@ -618,7 +685,7 @@ function Editor({
                                 )}
                             </SectionCard>
 
-                            <SectionCard icon={UserRound} title="Requests">
+                            <SectionCard icon={UserRound} title={t('Requests')}>
                                 <div className="space-y-4">
                                     <Tick
                                         checked={data.by_request}
@@ -629,19 +696,22 @@ function Editor({
                                             })
                                         }
                                     >
-                                        A person answers each request
+                                        {t('A person answers each request')}
                                         <span className="block max-w-[72ch] text-xs/5 text-muted-foreground">
-                                            Visitors pay only after you accept.
-                                            The place is held until you answer.
+                                            {t(
+                                                'Visitors pay only after you accept. The place is held until you answer.',
+                                            )}
                                         </span>
                                     </Tick>
                                     {data.by_request && (
                                         <div className="max-w-xs">
                                             <Line
                                                 id="answer_hours"
-                                                label="Hours to answer"
+                                                label={t('Hours to answer')}
                                                 inputMode="numeric"
-                                                hint="After that, or once it would begin, the request ends by itself and the place is free."
+                                                hint={t(
+                                                    'After that, or once it would begin, the request ends by itself and the place is free.',
+                                                )}
                                                 error={errors.answer_hours}
                                                 value={data.answer_hours}
                                                 onChange={(answer_hours) =>
@@ -656,29 +726,36 @@ function Editor({
                                 </div>
                             </SectionCard>
 
-                            <SectionCard icon={CreditCard} title="Payment">
+                            <SectionCard icon={CreditCard} title={t('Payment')}>
                                 <div className={grid.two}>
                                     <Choice
                                         id="payment"
-                                        label="When they pay"
+                                        label={t('When they pay')}
                                         hint={
                                             data.payment !== 'arrival' && (
                                                 <>
-                                                    Needs Stripe or PayPal,
-                                                    under{' '}
-                                                    <Link
-                                                        href="/admin/integrations"
-                                                        className={textLink}
-                                                    >
-                                                        Integrations
-                                                    </Link>
-                                                    .
+                                                    {tx(
+                                                        'Needs Stripe or PayPal, under <a>Integrations</a>.',
+                                                        {
+                                                            a: (words) => (
+                                                                <Link
+                                                                    href="/admin/integrations"
+                                                                    className={
+                                                                        textLink
+                                                                    }
+                                                                >
+                                                                    {' '}
+                                                                    {words}{' '}
+                                                                </Link>
+                                                            ),
+                                                        },
+                                                    )}
                                                 </>
                                             )
                                         }
                                         error={errors.payment}
                                         value={data.payment}
-                                        options={Object.entries(payments)}
+                                        options={Object.entries(payments())}
                                         onChange={(payment) =>
                                             form.setData({
                                                 ...data,
@@ -691,14 +768,16 @@ function Editor({
                                         <>
                                             <Choice
                                                 id="deposit"
-                                                label="The deposit is"
+                                                label={t('The deposit is')}
                                                 value={data.deposit}
                                                 options={[
                                                     [
                                                         'percent',
-                                                        'A part of the price',
+                                                        t(
+                                                            'A part of the price',
+                                                        ),
                                                     ],
-                                                    ['amount', 'An amount'],
+                                                    ['amount', t('An amount')],
                                                 ]}
                                                 onChange={(deposit) =>
                                                     form.setData({
@@ -711,10 +790,15 @@ function Editor({
                                                 id="deposit_percent"
                                                 label={
                                                     data.deposit === 'percent'
-                                                        ? 'Percent'
-                                                        : `Amount, ${currency}`
+                                                        ? t('Percent')
+                                                        : t(
+                                                              'Amount, :currency',
+                                                              { currency },
+                                                          )
                                                 }
-                                                hint="At least 0.50 is asked, and at most the price. The rest is paid on arrival, and you record it in the booking."
+                                                hint={t(
+                                                    'At least 0.50 is asked, and at most the price. The rest is paid on arrival, and you record it in the booking.',
+                                                )}
                                                 inputMode="decimal"
                                                 error={
                                                     errors.deposit_percent ??
@@ -740,8 +824,10 @@ function Editor({
 
                             <SectionCard
                                 icon={CalendarX}
-                                title="Cancellation"
-                                description="How much of what was paid online goes back. After the last step, or without any, nothing does. You confirm each refund."
+                                title={t('Cancellation')}
+                                description={t(
+                                    'How much of what was paid online goes back. After the last step, or without any, nothing does. You confirm each refund.',
+                                )}
                                 action={
                                     <Button
                                         type="button"
@@ -760,7 +846,7 @@ function Editor({
                                         }
                                     >
                                         <Plus aria-hidden="true" />
-                                        Add step
+                                        {t('Add step')}
                                     </Button>
                                 }
                             >
@@ -787,8 +873,12 @@ function Editor({
                                                                 label={
                                                                     name ===
                                                                     'hours'
-                                                                        ? 'Until hours before'
-                                                                        : 'Percent back'
+                                                                        ? t(
+                                                                              'Until hours before',
+                                                                          )
+                                                                        : t(
+                                                                              'Percent back',
+                                                                          )
                                                                 }
                                                                 inputMode="numeric"
                                                                 error={
@@ -826,7 +916,13 @@ function Editor({
                                                         size="icon"
                                                         variant="ghost"
                                                         className="mt-7"
-                                                        aria-label={`Remove step ${index + 1}`}
+                                                        aria-label={t(
+                                                            'Remove step :number',
+                                                            {
+                                                                number:
+                                                                    index + 1,
+                                                            },
+                                                        )}
                                                         onClick={() =>
                                                             thenFocus(
                                                                 () =>
@@ -856,7 +952,7 @@ function Editor({
 
                             <SectionCard
                                 icon={Scale}
-                                title="Right of withdrawal"
+                                title={t('Right of withdrawal')}
                             >
                                 <div className="space-y-4">
                                     <Tick
@@ -868,20 +964,14 @@ function Editor({
                                             })
                                         }
                                     >
-                                        Who booked it online can withdraw within
-                                        the days of the law
+                                        {t(
+                                            'Who booked it online can withdraw within the days of the law',
+                                        )}
                                     </Tick>
                                     <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
-                                        In the European Union there is no such
-                                        right for accommodation other than a
-                                        home, transport of goods, car rental,
-                                        catering and leisure that are for a
-                                        specific date or period (directive
-                                        2011/83/EU, article 16, point l). A
-                                        consultation, a lesson or a haircut is
-                                        not in that list only because it has a
-                                        date. Ask a lawyer before you turn it
-                                        off.
+                                        {t(
+                                            'In the European Union there is no such right for accommodation other than a home, transport of goods, car rental, catering and leisure that are for a specific date or period (directive 2011/83/EU, article 16, point l). A consultation, a lesson or a haircut is not in that list only because it has a date. Ask a lawyer before you turn it off.',
+                                        )}
                                     </p>
                                 </div>
                             </SectionCard>
@@ -952,7 +1042,6 @@ function PriceRow({
         ['resource_id', ...numbers, ...texts].some(
             (name) => errors[`prices.${index}.${name}`],
         );
-    const one = isByNight ? 'night' : 'time in a row';
 
     const isAlone = last === 0;
     const remove = (
@@ -961,7 +1050,7 @@ function PriceRow({
             size="icon"
             variant="ghost"
             className={isAlone ? 'mt-7' : undefined}
-            aria-label={`Remove row ${index + 1}`}
+            aria-label={t('Remove row :number', { number: index + 1 })}
             onClick={() => onMove(null)}
         >
             <X />
@@ -971,10 +1060,12 @@ function PriceRow({
     return (
         <div className="space-y-4">
             {isAlone ? (
-                <h3 className="sr-only">Row 1</h3>
+                <h3 className="sr-only">{t('Row :number', { number: 1 })}</h3>
             ) : (
                 <div className="flex items-center justify-between gap-4">
-                    <h3 className="text-sm font-semibold">Row {index + 1}</h3>
+                    <h3 className="text-sm font-semibold">
+                        {t('Row :number', { number: index + 1 })}
+                    </h3>
                     <div className="flex">
                         <Button
                             type="button"
@@ -982,7 +1073,9 @@ function PriceRow({
                             variant="ghost"
                             id={`price-${index}-up`}
                             disabled={index === 0}
-                            aria-label={`Move row ${index + 1} up`}
+                            aria-label={t('Move row :number up', {
+                                number: index + 1,
+                            })}
                             onClick={() => onMove(index - 1)}
                         >
                             <ArrowUp />
@@ -993,7 +1086,9 @@ function PriceRow({
                             variant="ghost"
                             id={`price-${index}-down`}
                             disabled={index === last}
-                            aria-label={`Move row ${index + 1} down`}
+                            aria-label={t('Move row :number down', {
+                                number: index + 1,
+                            })}
                             onClick={() => onMove(index + 1)}
                         >
                             <ArrowDown />
@@ -1004,16 +1099,30 @@ function PriceRow({
             )}
             <div className="flex items-start gap-4">
                 <div className={`${grid.two} min-w-0 flex-1`}>
-                    {line('amount', 'Amount')}
+                    {line('amount', t('Amount'))}
                     <Choice
                         id={`price-${index}-per`}
-                        label="For"
+                        label={t('For')}
                         value={row.per}
                         options={[
-                            ['booking', 'The whole booking'],
-                            ['unit', `Each ${one}`],
-                            ['person', 'Each person'],
-                            ['person_unit', `Each person and ${one}`],
+                            ['booking', t('The whole booking')],
+                            [
+                                'unit',
+                                t(
+                                    isByNight
+                                        ? 'Each night'
+                                        : 'Each time in a row',
+                                ),
+                            ],
+                            ['person', t('Each person')],
+                            [
+                                'person_unit',
+                                t(
+                                    isByNight
+                                        ? 'Each person and night'
+                                        : 'Each person and time in a row',
+                                ),
+                            ],
                         ]}
                         onChange={(per) =>
                             onChange({ per: per as StoredPrice['per'] })
@@ -1028,7 +1137,7 @@ function PriceRow({
                 open={isOpen}
             >
                 <summary className="cursor-pointer rounded-sm text-sm/6 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                    When it counts
+                    {t('When it counts')}
                 </summary>
                 <div className="mt-4 space-y-4">
                     <Weekdays
@@ -1036,25 +1145,26 @@ function PriceRow({
                         onChange={(weekdays) => onChange({ weekdays })}
                     />
                     <div className={grid.four}>
-                        {line('from_date', 'First day', 'date')}
-                        {line('until_date', 'Last day', 'date')}
-                        {!isByNight && line('from_time', 'Starts from', 'time')}
+                        {line('from_date', t('First day'), 'date')}
+                        {line('until_date', t('Last day'), 'date')}
                         {!isByNight &&
-                            line('until_time', 'Starts before', 'time')}
-                        {line('min_people', 'People, at least')}
-                        {line('max_people', 'People, at most')}
+                            line('from_time', t('Starts from'), 'time')}
+                        {!isByNight &&
+                            line('until_time', t('Starts before'), 'time')}
+                        {line('min_people', t('People, at least'))}
+                        {line('max_people', t('People, at most'))}
                         {line(
                             'min_units',
                             isByNight
-                                ? 'Nights, at least'
-                                : 'In a row, at least',
+                                ? t('Nights, at least')
+                                : t('In a row, at least'),
                         )}
                     </div>
                     {(resources.length > 1 || row.resource_id !== '') && (
                         <Choice
                             id={`price-${index}-resource_id`}
-                            label="Only for"
-                            none="Any resource"
+                            label={t('Only for')}
+                            none={t('Any resource')}
                             error={errors[`prices.${index}.resource_id`]}
                             value={row.resource_id}
                             options={[
@@ -1071,7 +1181,9 @@ function PriceRow({
                                     ? [
                                           [
                                               row.resource_id,
-                                              'One that the offer no longer has',
+                                              t(
+                                                  'One that the offer no longer has',
+                                              ),
                                           ] as [string, string],
                                       ]
                                     : []),
@@ -1088,5 +1200,5 @@ function PriceRow({
 }
 
 Terms.layout = ({ offer }: TermsProps) => ({
-    breadcrumbs: offerBreadcrumbs(offer, 'Prices and conditions'),
+    breadcrumbs: offerBreadcrumbs(offer, t('Prices and conditions')),
 });

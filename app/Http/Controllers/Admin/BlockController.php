@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\BlockPackageRequest;
 use App\Models\Page;
 use App\Models\Proposal;
 use App\Site;
+use App\StoredText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -206,12 +207,12 @@ class BlockController extends Controller
 
         foreach ($owners as $owner) {
             $page = $pages[$path($owner)] ?? null;
-            $named = $page === null ? '' : "\"$page->title\" ($page->path)";
+            $named = $page?->only(['title', 'path']) ?? [];
 
             $places[$owner] = match (true) {
-                str_ends_with($owner, '/'.BlockLoader::MANIFEST) => ['name' => 'block "'.dirname($owner).'"', 'href' => route('admin.blocks.show', explode('/', dirname($owner)), absolute: false)],
-                $page !== null && $owner === Proposal::owner($page->path) => ['name' => "proposed version of $named", 'href' => route('admin.pages.proposal.show', $page, absolute: false)],
-                $page !== null => ['name' => "page $named", 'href' => route('admin.pages.edit', $page, absolute: false)],
+                str_ends_with($owner, '/'.BlockLoader::MANIFEST) => ['name' => __('block ":type"', ['type' => dirname($owner)]), 'href' => route('admin.blocks.show', explode('/', dirname($owner)), absolute: false)],
+                $page !== null && $owner === Proposal::owner($page->path) => ['name' => __('proposed version of ":title" (:path)', $named), 'href' => route('admin.pages.proposal.show', $page, absolute: false)],
+                $page !== null => ['name' => __('page ":title" (:path)', $named), 'href' => route('admin.pages.edit', $page, absolute: false)],
                 default => Site::place($owner),
             };
         }
@@ -232,13 +233,16 @@ class BlockController extends Controller
         foreach ($violations as $violation) {
             $place = $places[$violation->file];
             // The Verifier adds the example after the sentence.
-            $message = (string) preg_replace('/\.(?= \(with fixture |$)/D', '', $violation->message);
+            [$message, $example] = [...explode(' (with fixture ', $violation->message, 2), null];
+            $message = (string) preg_replace('/\.$/D', '', StoredText::inPanel($message)).($example === null ? '' : ' '.StoredText::inPanel("(with fixture $example"));
             [$says, $href] = match (true) {
-                $violation->rule === 'in_use' => ["The {$place['name']} uses this block.", $place['href']],
-                $violation->file === 'package' => [$violation->message, null],
-                preg_match('~^(.+)/((?:block|fixtures)\.json)$~D', $violation->file, $file) === 1 => ["In the block \"$file[1]\": $message. See ".trim("$violation->path in $file[2]").'.', null],
+                $violation->rule === 'in_use' => [__('The :name uses this block.', ['name' => $place['name']]), $place['href']],
+                $violation->file === 'package' => [StoredText::inPanel($violation->message), null],
+                preg_match('~^(.+)/((?:block|fixtures)\.json)$~D', $violation->file, $file) === 1 => [$violation->path === ''
+                    ? __('In the block ":type": :message. See in :file.', ['type' => $file[1], 'message' => $message, 'file' => $file[2]])
+                    : __('In the block ":type": :message. See :path in :file.', ['type' => $file[1], 'message' => $message, 'path' => $violation->path, 'file' => $file[2]]), null],
                 // Something of the site that would break, which the message names as the Installer does.
-                default => [Str::replaceFirst($violation->file, $place['name'], $message).($violation->path === '' ? '.' : ". See $violation->path."), $place['href']],
+                default => [Str::replaceFirst($violation->file, $place['name'], $message).'.'.($violation->path === '' ? '' : ' '.__('See :path.', ['path' => $violation->path])), $place['href']],
             };
             // Once for a page that holds the block more than once.
             $reasons[$says] = $href;

@@ -7,7 +7,6 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 use Narvi\Core\Modules\Modules;
 
 class SeoServiceProvider extends ServiceProvider
@@ -15,6 +14,7 @@ class SeoServiceProvider extends ServiceProvider
     public function boot(Modules $modules): void
     {
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         Event::listen(function (AddressNotFound $event): void {
             $referrer = MissingAddress::referrer(request());
@@ -45,11 +45,11 @@ class SeoServiceProvider extends ServiceProvider
         $modules->structuredData('seo', StructuredData::nodes(...));
         $modules->summary('seo', 'Page reviews due', 'seo.reviews.index', fn (): array => [
             'total' => $due = Review::due()->count(),
-            'detail' => Str::plural('page', $due),
+            'detail' => trans_choice('page|pages', $due),
         ]);
         $modules->dashboardList('seo', 'missing', 'Missing addresses', 'The five addresses that visitors ask for most and that do not exist.', 'seo.missing', fn (): Collection => MissingAddress::open()->limit(5)->get()->map(fn (MissingAddress $address): array => [
             'title' => $address->path,
-            'detail' => "$address->hits ".Str::plural('visit', $address->hits),
+            'detail' => trans_choice(':count visit|:count visits', $address->hits),
             'at' => $address->last_seen_at,
         ]));
     }

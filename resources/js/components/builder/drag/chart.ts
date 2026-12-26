@@ -4,6 +4,7 @@ import type { ChartItem, Holder } from '@/components/builder/drag/aim';
 import { hasColumns, nameOf } from '@/components/builder/document';
 import { boxOf, isRowOf } from '@/components/builder/elements';
 import type { Box, Elements } from '@/components/builder/elements';
+import { t } from '@/lib/t';
 
 /** Measure the page once, when a drag begins. Left and top count from the origin. What is hidden is left out. */
 export function chartOf(
@@ -17,7 +18,7 @@ export function chartOf(
 
     return {
         id: undefined,
-        title: 'Page',
+        title: t('Page'),
         takes: ['*'],
         box,
         content: box,

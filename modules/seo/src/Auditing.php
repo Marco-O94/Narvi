@@ -64,7 +64,7 @@ final class Auditing
     public function leadsNowhere(string $path): void
     {
         foreach ($this->elsewhere[$path] ?? [] as ['broken' => $broken, 'page_id' => $pageId]) {
-            $this->add($broken, $pageId, name: 'A link leads nowhere', text: "Nothing of the site is at $path. Correct the link, or publish the page.");
+            $this->add($broken, $pageId, name: __('A link leads nowhere'), text: __('Nothing of the site is at :path. Correct the link, or publish the page.', ['path' => $path]));
         }
 
         unset($this->elsewhere[$path]);

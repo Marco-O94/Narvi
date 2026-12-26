@@ -48,7 +48,13 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { languageName } from '@/lib/language';
 import { cn } from '@/lib/utils';
-import { priced, said, typed, written } from '@/pages/modules/shop/amounts';
+import {
+    bare,
+    priced,
+    said,
+    typed,
+    written,
+} from '@/pages/modules/shop/amounts';
 import type { Asked } from '@/pages/modules/shop/amounts';
 import {
     Picture,
@@ -58,6 +64,7 @@ import {
     textLink,
 } from '@/pages/modules/shop/product-parts';
 import type { ProductHead } from '@/pages/modules/shop/product-parts';
+import { msg, t } from '@/lib/t';
 
 type Texts = {
     slug: string;
@@ -121,34 +128,34 @@ export type ProductProps = {
 const address = '/admin/shop/products';
 
 const details = {
-    color: 'Colour',
-    size: 'Size',
-    material: 'Material',
-    pattern: 'Pattern',
-    gender: 'For',
-    age_group: 'Age',
+    color: msg('Colour'),
+    size: msg('Size'),
+    material: msg('Material'),
+    pattern: msg('Pattern'),
+    gender: msg('For'),
+    age_group: msg('Age'),
 };
 
 const choices: Record<string, [string, string][]> = {
     gender: [
-        ['female', 'Women'],
-        ['male', 'Men'],
-        ['unisex', 'Everybody'],
+        ['female', msg('Women')],
+        ['male', msg('Men')],
+        ['unisex', msg('Everybody')],
     ],
     age_group: [
-        ['adult', 'Adults'],
-        ['kids', 'Children'],
-        ['toddler', 'Toddlers, 1 to 5 years'],
-        ['infant', 'Infants, 3 to 12 months'],
-        ['newborn', 'Newborns, up to 3 months'],
+        ['adult', msg('Adults')],
+        ['kids', msg('Children')],
+        ['toddler', msg('Toddlers, 1 to 5 years')],
+        ['infant', msg('Infants, 3 to 12 months')],
+        ['newborn', msg('Newborns, up to 3 months')],
     ],
 };
 
 const kinds: [string, string][] = [
-    ['size', 'A size'],
-    ['color', 'A colour'],
-    ['material', 'A material'],
-    ['pattern', 'A pattern'],
+    ['size', msg('A size')],
+    ['color', msg('A colour')],
+    ['material', msg('A material')],
+    ['pattern', msg('A pattern')],
 ];
 
 const units: [string, string][] = [
@@ -162,8 +169,11 @@ const units: [string, string][] = [
     ['m', 'm'],
     ['sqcm', 'cm²'],
     ['sqm', 'm²'],
-    ['piece', 'pieces'],
+    ['piece', msg('pieces')],
 ];
+
+const translated = (options: [string, string][]) =>
+    options.map(([value, text]): [string, string] => [value, t(text)]);
 
 /** A row of the form: a new one has no code yet that could name it. */
 let made = 0;
@@ -208,38 +218,38 @@ const withoutKey = <Row extends { key: number }>(
 
 /** In words, for the notice of a refused save. */
 const names: Record<string, string> = {
-    title: 'title',
-    description: 'description',
-    category: 'category',
-    brand: 'brand',
-    condition: 'condition',
-    vat_rate: 'VAT rate',
-    pictures: 'pictures',
-    options: 'options',
-    variants: 'variants',
-    manufacturer: 'manufacturer',
-    responsible_person: 'responsible person',
-    warnings: 'warnings',
-    withdrawal: 'returns',
-    slug: 'name in the address',
-    code: 'code of the product',
-    sku: 'code',
-    gtin: 'GTIN',
-    stock: 'stock',
-    price: 'price',
-    mpn: 'part number',
-    picture: 'picture',
-    when_sold_out: 'choice for when it is sold out',
-    available_on: 'day',
-    measure: 'quantity',
-    measure_unit: 'unit',
-    words: 'words of the choices',
-    ...Object.fromEntries(
-        Object.entries(details).map(([name, label]) => [
-            name,
-            label.toLowerCase(),
-        ]),
-    ),
+    title: msg('the title'),
+    description: msg('the description'),
+    category: msg('the category'),
+    brand: msg('the brand'),
+    condition: msg('the condition'),
+    vat_rate: msg('the VAT rate'),
+    pictures: msg('the pictures'),
+    options: msg('the options'),
+    variants: msg('the variants'),
+    manufacturer: msg('the manufacturer'),
+    responsible_person: msg('the responsible person'),
+    warnings: msg('the warnings'),
+    withdrawal: msg('the returns'),
+    slug: msg('the name in the address'),
+    code: msg('the code of the product'),
+    sku: msg('the code'),
+    gtin: msg('the GTIN'),
+    stock: msg('the stock'),
+    price: msg('the price'),
+    mpn: msg('the part number'),
+    picture: msg('the picture'),
+    when_sold_out: msg('the choice for when it is sold out'),
+    available_on: msg('the day'),
+    measure: msg('the quantity'),
+    measure_unit: msg('the unit'),
+    words: msg('the words of the choices'),
+    color: msg('the colour'),
+    size: msg('the size'),
+    material: msg('the material'),
+    pattern: msg('the pattern'),
+    gender: msg('the for'),
+    age_group: msg('the age'),
 };
 
 /** What is under "More" of a variant. */
@@ -252,12 +262,16 @@ const folded = [
     'measure_unit',
 ];
 
+/** "the title", for the notice too. One that has no name there keeps that of the server. */
+const theField = (name: string) =>
+    names[name] ? t(names[name]) : t('the :field', { field: name });
+
 /** Where an error of the server belongs: the id of its field, and what it is about. */
 function placeOf(key: string, nameOf: (variant: number) => string) {
     const [part, at, name, option] = key.split('.');
 
     if (at === undefined) {
-        return { id: part, label: `the ${names[part] ?? part}` };
+        return { id: part, label: theField(part) };
     }
 
     if (part === 'variants') {
@@ -269,18 +283,24 @@ function placeOf(key: string, nameOf: (variant: number) => string) {
 
         return {
             id,
-            label: `the ${name === 'options' ? 'choices' : (names[name] ?? name)} of ${nameOf(index)}`,
+            label: t(':field of :name', {
+                field: name === 'options' ? t('the choices') : theField(name),
+                name: nameOf(index),
+            }),
         };
     }
 
     if (part === 'pictures') {
-        return { id: `picture-alt-${at}`, label: `picture ${Number(at) + 1}` };
+        return {
+            id: `picture-alt-${at}`,
+            label: t('picture :number', { number: Number(at) + 1 }),
+        };
     }
 
     if (part === 'options') {
         return {
             id: name === 'kind' ? `kind-${at}` : `option-${at}`,
-            label: `option ${Number(at) + 1}`,
+            label: t('option :number', { number: Number(at) + 1 }),
         };
     }
 
@@ -288,9 +308,12 @@ function placeOf(key: string, nameOf: (variant: number) => string) {
         ? {
               id: name === undefined ? `${at}-title` : `${at}-${name}`,
               language: at,
-              label: `the ${names[name] ?? 'texts'} in ${languageName(at)}`,
+              label: t(':field in :language', {
+                  field: names[name] ? t(names[name]) : t('the texts'),
+                  language: languageName(at),
+              }),
           }
-        : { id: at, label: `the ${names[at] ?? at}` };
+        : { id: at, label: theField(at) };
 }
 
 /** To a field or a part of the screen, for who uses the keyboard too. */
@@ -567,13 +590,13 @@ function Editor({
 
     const saveButton = (
         <Button form="product" disabled={form.processing}>
-            {isPublic ? 'Save' : 'Save draft'}
+            {t(isPublic ? 'Save' : 'Save draft')}
         </Button>
     );
 
     return (
         <>
-            <Head title={product?.title ?? 'New product'} />
+            <Head title={product?.title ?? t('New product')} />
             {leaveDialog}
 
             <Page>
@@ -589,7 +612,7 @@ function Editor({
                                     onSelect={() => save('draft')}
                                 >
                                     <EyeOff aria-hidden="true" />
-                                    Unpublish
+                                    {t('Unpublish')}
                                 </DropdownMenuItem>
                             )
                         }
@@ -600,7 +623,7 @@ function Editor({
                                 disabled={form.processing}
                                 onClick={() => save('published')}
                             >
-                                Publish
+                                {t('Publish')}
                             </Button>
                         }
                         actions={saveButton}
@@ -608,7 +631,7 @@ function Editor({
                 ) : (
                     <PageHeader
                         sticky
-                        title="New product"
+                        title={t('New product')}
                         actions={saveButton}
                     />
                 )}
@@ -652,15 +675,17 @@ function Editor({
                                     <SectionCard
                                         id="address"
                                         icon={Link2}
-                                        title="Address and code"
+                                        title={t('Address and code')}
                                     >
                                         <div className={grid.two}>
                                             {field(
                                                 'slug',
-                                                'Name in the address',
-                                                isPublic
-                                                    ? 'The old address then leads to the new one.'
-                                                    : 'Such as wool-coat. Empty, it is made from the title.',
+                                                t('Name in the address'),
+                                                t(
+                                                    isPublic
+                                                        ? 'The old address then leads to the new one.'
+                                                        : 'Such as wool-coat. Empty, it is made from the title.',
+                                                ),
                                                 {
                                                     maxLength: 150,
                                                     autoCapitalize: 'none',
@@ -669,10 +694,12 @@ function Editor({
                                             )}
                                             {field(
                                                 'code',
-                                                'Code of the product',
+                                                t('Code of the product'),
                                                 product
                                                     ? undefined
-                                                    : 'It never changes. Empty, it is made from the title.',
+                                                    : t(
+                                                          'It never changes. Empty, it is made from the title.',
+                                                      ),
                                                 {
                                                     maxLength: 50,
                                                     spellCheck: false,
@@ -687,11 +714,14 @@ function Editor({
                                 {shown === language && (
                                     <OnThisPage
                                         parts={[
-                                            ['what', 'What it is'],
-                                            ['pictures', 'Pictures'],
-                                            ['variants', 'Variants and stock'],
-                                            ['details', 'Details'],
-                                            ['safety', 'Safety and returns'],
+                                            ['what', t('What it is')],
+                                            ['pictures', t('Pictures')],
+                                            [
+                                                'variants',
+                                                t('Variants and stock'),
+                                            ],
+                                            ['details', t('Details')],
+                                            ['safety', t('Safety and returns')],
                                         ]}
                                     />
                                 )}
@@ -700,7 +730,7 @@ function Editor({
                     >
                         {languages.length > 0 && (
                             <div className="flex overflow-x-auto p-0.5 [&_button]:flex-none">
-                                <Segments label="Language of the texts">
+                                <Segments label={t('Language of the texts')}>
                                     {[language, ...languages].map((tag) => (
                                         <SegmentButton
                                             key={tag}
@@ -729,7 +759,9 @@ function Editor({
                                                                 className="text-danger"
                                                             />
                                                             <span className="sr-only">
-                                                                has problems
+                                                                {t(
+                                                                    'has problems',
+                                                                )}
                                                             </span>
                                                         </>
                                                     )}
@@ -745,13 +777,15 @@ function Editor({
                                 <SectionCard
                                     id="what"
                                     icon={FileText}
-                                    title="What it is"
+                                    title={t('What it is')}
                                 >
                                     <div className="space-y-5">
                                         {field(
                                             'title',
-                                            'Title',
-                                            'Without the size, the colour or the price.',
+                                            t('Title'),
+                                            t(
+                                                'Without the size, the colour or the price.',
+                                            ),
                                             {
                                                 required: true,
                                                 maxLength: 150,
@@ -760,7 +794,7 @@ function Editor({
                                         )}
                                         {area(
                                             'description',
-                                            'Description',
+                                            t('Description'),
                                             undefined,
                                             5,
                                             5000,
@@ -769,8 +803,8 @@ function Editor({
                                         <div className={grid.four}>
                                             <Choice
                                                 id="category"
-                                                label="Category"
-                                                none="None"
+                                                label={t('Category')}
+                                                none={t('None', {}, 'category')}
                                                 error={errors.category}
                                                 value={data.category}
                                                 options={categories.map(
@@ -788,7 +822,7 @@ function Editor({
                                             />
                                             {field(
                                                 'brand',
-                                                'Brand',
+                                                t('Brand'),
                                                 undefined,
                                                 {
                                                     maxLength: 70,
@@ -796,16 +830,34 @@ function Editor({
                                             )}
                                             <Choice
                                                 id="condition"
-                                                label="Condition"
+                                                label={t('Condition')}
                                                 error={errors.condition}
                                                 value={data.condition}
                                                 options={[
-                                                    ['new', 'New'],
+                                                    [
+                                                        'new',
+                                                        t(
+                                                            'New',
+                                                            {},
+                                                            'condition',
+                                                        ),
+                                                    ],
                                                     [
                                                         'refurbished',
-                                                        'Refurbished',
+                                                        t(
+                                                            'Refurbished',
+                                                            {},
+                                                            'condition',
+                                                        ),
                                                     ],
-                                                    ['used', 'Used'],
+                                                    [
+                                                        'used',
+                                                        t(
+                                                            'Used',
+                                                            {},
+                                                            'condition',
+                                                        ),
+                                                    ],
                                                 ]}
                                                 onChange={(condition) =>
                                                     form.setData(
@@ -816,8 +868,8 @@ function Editor({
                                             />
                                             {field(
                                                 'vat_rate',
-                                                'VAT rate, %',
-                                                'Already in the prices.',
+                                                t('VAT rate, %'),
+                                                t('Already in the prices.'),
                                                 { inputMode: 'decimal' },
                                             )}
                                         </div>
@@ -850,14 +902,16 @@ function Editor({
                                 <SectionCard
                                     id="details"
                                     icon={List}
-                                    title="Details"
-                                    description="The same for every variant. Channels ask for them for clothes."
+                                    title={t('Details')}
+                                    description={t(
+                                        'The same for every variant. Channels ask for them for clothes.',
+                                    )}
                                 >
                                     <div className={grid.three}>
                                         {freeDetails.map(([name, label]) => {
                                             const own = {
                                                 id: name,
-                                                label,
+                                                label: t(label),
                                                 error: errors[
                                                     `details.${name}`
                                                 ],
@@ -873,8 +927,10 @@ function Editor({
                                                 <Choice
                                                     key={name}
                                                     {...own}
-                                                    none="Not said"
-                                                    options={choices[name]}
+                                                    none={t('Not said')}
+                                                    options={translated(
+                                                        choices[name],
+                                                    )}
                                                 />
                                             ) : (
                                                 <Line
@@ -890,37 +946,49 @@ function Editor({
                                 <SectionCard
                                     id="safety"
                                     icon={ShieldCheck}
-                                    title="Safety and returns"
-                                    description="The European rules on product safety ask for these in an offer to consumers."
+                                    title={t('Safety and returns')}
+                                    description={t(
+                                        'The European rules on product safety ask for these in an offer to consumers.',
+                                    )}
                                 >
                                     <div className="space-y-5">
                                         <div className={grid.two}>
                                             {area(
                                                 'manufacturer',
-                                                'Manufacturer',
-                                                'Name, postal address, and email or website.',
+                                                t('Manufacturer'),
+                                                t(
+                                                    'Name, postal address, and email or website.',
+                                                ),
                                                 3,
                                                 1000,
                                             )}
                                             {area(
                                                 'responsible_person',
-                                                'Responsible person in the European Union',
-                                                'When the manufacturer is elsewhere.',
+                                                t(
+                                                    'Responsible person in the European Union',
+                                                ),
+                                                t(
+                                                    'When the manufacturer is elsewhere.',
+                                                ),
                                                 3,
                                                 1000,
                                             )}
                                         </div>
                                         {area(
                                             'warnings',
-                                            'Warnings',
-                                            'As they are on the product.',
+                                            t('Warnings', {}, 'product'),
+                                            t('As they are on the product.'),
                                             2,
                                             5000,
                                         )}
                                         <div className="border-t pt-5">
                                             <CheckboxField
-                                                label="A buyer can send it back"
-                                                hint="Consumers have 14 days. Turn it off only for the few exceptions of the law, such as goods made to measure."
+                                                label={t(
+                                                    'A buyer can send it back',
+                                                )}
+                                                hint={t(
+                                                    'Consumers have 14 days. Turn it off only for the few exceptions of the law, such as goods made to measure.',
+                                                )}
                                                 checked={data.withdrawal}
                                                 onChange={(withdrawal) =>
                                                     form.setData(
@@ -976,7 +1044,7 @@ function InShop({
     );
     const prices = (
         <Link href={`${address}/${product.id}/prices`} className={textLink}>
-            Open the prices
+            {t('Open the prices')}
         </Link>
     );
     const checks: [state: 'waits' | 'improve', name: string, ReactNode][] = [
@@ -984,12 +1052,27 @@ function InShop({
             .filter((variant) => variant.waiting_price !== null)
             .map((variant): (typeof checks)[number] => [
                 'waits',
-                'Price to confirm',
+                t('Price to confirm'),
                 <>
-                    {nameOf(variant)},{' '}
-                    {variant.price !== null &&
-                        `from ${priced(variant.price, variant.currency ?? '')} `}
-                    to {said(variant.waiting_price!, variant.currency ?? '')}.{' '}
+                    {variant.price === null
+                        ? t(':name, to :asked.', {
+                              name: nameOf(variant),
+                              asked: said(
+                                  variant.waiting_price!,
+                                  variant.currency ?? '',
+                              ),
+                          })
+                        : t(':name, from :price to :asked.', {
+                              name: nameOf(variant),
+                              price: priced(
+                                  variant.price,
+                                  variant.currency ?? '',
+                              ),
+                              asked: said(
+                                  variant.waiting_price!,
+                                  variant.currency ?? '',
+                              ),
+                          })}{' '}
                     {prices}
                 </>,
             ]),
@@ -997,10 +1080,12 @@ function InShop({
             ? [
                   [
                       'improve',
-                      'No price',
+                      t('No price'),
                       <>
-                          {without.map(nameOf).join(', ')}. Visitors do not see
-                          it without one. {prices}
+                          {t(':names. Visitors do not see it without one.', {
+                              names: without.map(nameOf).join(', '),
+                          })}{' '}
+                          {prices}
                       </>,
                   ] as (typeof checks)[number],
               ]
@@ -1009,15 +1094,15 @@ function InShop({
             ? [
                   [
                       'improve',
-                      'No VAT rate yet',
+                      t('No VAT rate yet'),
                       <>
-                          A public product needs one.{' '}
+                          {t('A public product needs one.')}{' '}
                           <button
                               type="button"
                               className={textLink}
                               onClick={() => goTo('vat_rate')}
                           >
-                              Write the rate
+                              {t('Write the rate')}
                           </button>
                       </>,
                   ] as (typeof checks)[number],
@@ -1027,15 +1112,17 @@ function InShop({
             ? [
                   [
                       'improve',
-                      'Sold out',
+                      t('Sold out'),
                       <>
-                          {over.map(nameOf).join(', ')}. Nothing is left.{' '}
+                          {t(':names. Nothing is left.', {
+                              names: over.map(nameOf).join(', '),
+                          })}{' '}
                           <button
                               type="button"
                               className={textLink}
                               onClick={() => goTo('variants')}
                           >
-                              Change the stock
+                              {t('Change the stock')}
                           </button>
                       </>,
                   ] as (typeof checks)[number],
@@ -1045,22 +1132,28 @@ function InShop({
 
     return (
         <>
-            <SectionCard icon={Store} title="In the shop now">
+            <SectionCard icon={Store} title={t('In the shop now')}>
                 <dl className="space-y-3 text-sm/5">
                     {[
                         [
-                            'Price',
+                            t('Price'),
                             price === null
-                                ? 'None yet'
+                                ? t('None yet', {}, 'price')
                                 : price.from === price.to
                                   ? priced(price.from, price.currency)
-                                  : `${priced(price.from, price.currency).split(' ')[0]} to ${priced(price.to, price.currency)}`,
+                                  : t(':from to :to', {
+                                        from: bare(price.from, price.currency),
+                                        to: priced(price.to, price.currency),
+                                    }),
                         ],
                         ...(variants.length > 1
                             ? [
                                   [
-                                      'In stock',
-                                      `${stock} in ${variants.length} variants`,
+                                      t('In stock'),
+                                      t(':stock in :count variants', {
+                                          stock,
+                                          count: variants.length,
+                                      }),
                                   ],
                               ]
                             : []),
@@ -1075,7 +1168,7 @@ function InShop({
                 </dl>
             </SectionCard>
             {checks.length > 0 && (
-                <SectionCard icon={ListChecks} title="To look at" flush>
+                <SectionCard icon={ListChecks} title={t('To look at')} flush>
                     <ul className="divide-y text-sm/5">
                         {checks.map(([state, name, text], index) => (
                             <li
@@ -1102,7 +1195,7 @@ const OnThisPage = ({ parts }: { parts: [id: string, title: string][] }) => (
             id="on-this-page"
             className="mb-1 px-2 text-xs/4 font-medium text-muted-foreground"
         >
-            On this page
+            {t('On this page')}
         </h2>
         <ul>
             {parts.map(([id, title]) => (
@@ -1124,10 +1217,12 @@ type Option = { key: number; name: string; kind: string | null };
 type PictureRow = { key: number; src: string; alt: string };
 
 /** "Sand", or its code before it has a value. */
-const nameOf = (variant: VariantFields | undefined, options: Option[]) =>
+const ownNameOf = (variant: VariantFields | undefined, options: Option[]) =>
     variant?.options.slice(0, options.length).filter(Boolean).join(', ') ||
-    variant?.sku ||
-    'the new variant';
+    variant?.sku;
+
+const nameOf = (variant: VariantFields | undefined, options: Option[]) =>
+    ownNameOf(variant, options) || t('the new variant');
 
 function Variants({
     options,
@@ -1170,8 +1265,8 @@ function Variants({
         <SectionCard
             id="variants"
             icon={Package}
-            title="Variants and stock"
-            description="A code cannot change once it is saved."
+            title={t('Variants and stock')}
+            description={t('A code cannot change once it is saved.')}
             flush
             action={
                 options.length > 0 && (
@@ -1186,7 +1281,7 @@ function Variants({
                         }
                     >
                         <Plus aria-hidden="true" />
-                        Add variant
+                        {t('Add variant')}
                     </Button>
                 )
             }
@@ -1207,10 +1302,12 @@ function Variants({
                                     {`variants.${index}.stock` in errors &&
                                     variant.stock_was !== null &&
                                     stored !== variant.stock_was
-                                        ? `${name}: the stock changed while you were writing`
-                                        : name === 'the new variant'
-                                          ? 'New variant'
-                                          : name}
+                                        ? t(
+                                              ':name: the stock changed while you were writing',
+                                              { name },
+                                          )
+                                        : ownNameOf(variant, options) ||
+                                          t('New variant')}
                                 </AlertTitle>
                                 <AlertDescription>
                                     {refused.map(([key, message]) => (
@@ -1251,11 +1348,11 @@ function Variants({
                                     <div className="grid min-w-0 flex-1 items-end gap-3 sm:grid-cols-2">
                                         <Line
                                             id={`option-${index}`}
-                                            label={
+                                            label={t(
                                                 index === 0
                                                     ? 'Visitors choose'
-                                                    : 'And they choose'
-                                            }
+                                                    : 'And they choose',
+                                            )}
                                             error={
                                                 errors[`options.${index}.name`]
                                             }
@@ -1265,13 +1362,15 @@ function Variants({
                                         />
                                         <Choice
                                             id={`kind-${index}`}
-                                            label="For sales channels it is"
-                                            none="Something else"
+                                            label={t(
+                                                'For sales channels it is',
+                                            )}
+                                            none={t('Something else')}
                                             error={
                                                 errors[`options.${index}.kind`]
                                             }
                                             value={option.kind ?? ''}
-                                            options={kinds}
+                                            options={translated(kinds)}
                                             onChange={(kind) =>
                                                 set({ kind: kind || null })
                                             }
@@ -1281,7 +1380,10 @@ function Variants({
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        aria-label={`Remove the option ${option.name}`}
+                                        aria-label={t(
+                                            'Remove the option :name',
+                                            { name: option.name },
+                                        )}
                                         onClick={() => {
                                             flushSync(() =>
                                                 onChange({
@@ -1315,8 +1417,9 @@ function Variants({
                 )}
                 {options.length === 0 && (
                     <p className="min-w-0 flex-1 basis-60 self-center text-sm/5 text-muted-foreground">
-                        Add an option, such as the size, when there is more than
-                        one kind of it.
+                        {t(
+                            'Add an option, such as the size, when there is more than one kind of it.',
+                        )}
                     </p>
                 )}
                 {options.length < 4 && (
@@ -1334,7 +1437,7 @@ function Variants({
                         }
                     >
                         <Plus aria-hidden="true" />
-                        Add option
+                        {t('Add option')}
                     </Button>
                 )}
                 <InputError className="basis-full" message={errors.options} />
@@ -1351,15 +1454,15 @@ function Variants({
                                       (other, at) =>
                                           at < index && other.name === name,
                                   )
-                                      ? `${name || 'Option'} ${index + 1}`
-                                      : name || 'Option',
+                                      ? `${name || t('Option')} ${index + 1}`
+                                      : name || t('Option'),
                                   width:
                                       options.length === 1 ? '32%' : undefined,
                               }))),
-                        { title: 'Code (SKU), required' },
-                        { title: 'GTIN', width: '22%' },
-                        { title: 'In stock', width: '13%', numeric: true },
-                        { title: 'More', width: '14%', hidden: true },
+                        { title: t('Code (SKU), required') },
+                        { title: t('GTIN'), width: '22%' },
+                        { title: t('In stock'), width: '13%', numeric: true },
+                        { title: t('More'), width: '14%', hidden: true },
                     ].map((column) => ({ ...column, className: 'px-3' }))}
                 >
                     {variants.map((variant, index) => {
@@ -1394,7 +1497,7 @@ function Variants({
                         const code = variant.isStored ? (
                             <span className="wrap-anywhere">{variant.sku}</span>
                         ) : (
-                            input('sku', `Code (SKU) of ${name}`, {
+                            input('sku', t('Code (SKU) of :name', { name }), {
                                 required: true,
                                 maxLength: 50,
                             })
@@ -1407,7 +1510,19 @@ function Variants({
                                         const value = (
                                             <Input
                                                 id={`variant-${index}-${at}`}
-                                                aria-label={`${option.name || 'Option'} of ${variant.sku || 'the new variant'}`}
+                                                aria-label={t(
+                                                    ':option of :name',
+                                                    {
+                                                        option:
+                                                            option.name ||
+                                                            t('Option'),
+                                                        name:
+                                                            variant.sku ||
+                                                            t(
+                                                                'the new variant',
+                                                            ),
+                                                    },
+                                                )}
                                                 {...invalid(
                                                     errors,
                                                     `variants.${index}.options.${at}`,
@@ -1466,20 +1581,29 @@ function Variants({
                                         <td className="px-3 py-2.5">{code}</td>
                                     )}
                                     <td className="px-3 py-2.5">
-                                        {input('gtin', `GTIN of ${name}`, {
-                                            inputMode: 'numeric',
-                                            className: 'tabular-nums',
-                                        })}
+                                        {input(
+                                            'gtin',
+                                            t('GTIN of :name', { name }),
+                                            {
+                                                inputMode: 'numeric',
+                                                className: 'tabular-nums',
+                                            },
+                                        )}
                                     </td>
                                     <td className="px-3 py-2.5">
-                                        {input('stock', `In stock, ${name}`, {
-                                            inputMode: 'numeric',
-                                            className: cn(
-                                                'text-right tabular-nums',
-                                                variant.stock.trim() === '0' &&
-                                                    'font-semibold text-warning',
-                                            ),
-                                        })}
+                                        {input(
+                                            'stock',
+                                            t('In stock, :name', { name }),
+                                            {
+                                                inputMode: 'numeric',
+                                                className: cn(
+                                                    'text-right tabular-nums',
+                                                    variant.stock.trim() ===
+                                                        '0' &&
+                                                        'font-semibold text-warning',
+                                                ),
+                                            },
+                                        )}
                                     </td>
                                     <td className="px-3 py-2.5 text-right">
                                         <Button
@@ -1487,7 +1611,9 @@ function Variants({
                                             variant="ghost"
                                             size="sm"
                                             aria-expanded={variant.key === more}
-                                            aria-label={`More about ${name}`}
+                                            aria-label={t('More about :name', {
+                                                name,
+                                            })}
                                             className="aria-expanded:bg-muted"
                                             onClick={() =>
                                                 onMore(
@@ -1497,7 +1623,7 @@ function Variants({
                                                 )
                                             }
                                         >
-                                            More
+                                            {t('More')}
                                             <ChevronDown
                                                 aria-hidden="true"
                                                 className={cn(
@@ -1608,44 +1734,44 @@ function More({
 
     return (
         <section
-            aria-label={`More about ${name}`}
+            aria-label={t('More about :name', { name })}
             // As wide as the card, also where the table is wider and scrolls.
             className="sticky left-0 w-[100cqi] space-y-4 px-5 py-5 md:px-6"
         >
             <div className={grid.three}>
                 <Choice
                     id={`when_sold_out-${index}`}
-                    label="When it is sold out"
+                    label={t('When it is sold out')}
                     error={errors[`variants.${index}.when_sold_out`]}
                     value={variant.when_sold_out}
                     options={[
-                        ['stop', 'It is out of stock'],
-                        ['preorder', 'It can be ordered before it is out'],
-                        ['backorder', 'It can be ordered and comes later'],
+                        ['stop', t('It is out of stock')],
+                        ['preorder', t('It can be ordered before it is out')],
+                        ['backorder', t('It can be ordered and comes later')],
                     ]}
                     onChange={(when_sold_out) => change({ when_sold_out })}
                 />
-                {field('available_on', 'Sent on', {
+                {field('available_on', t('Sent on'), {
                     type: 'date',
-                    hint: 'For an order before that day.',
+                    hint: t('For an order before that day.'),
                 })}
-                {field('mpn', 'Part number (MPN)', { maxLength: 70 })}
-                {field('measure', 'Quantity in it', {
+                {field('mpn', t('Part number (MPN)'), { maxLength: 70 })}
+                {field('measure', t('Quantity in it'), {
                     inputMode: 'numeric',
-                    hint: 'For the price per litre or kilogram.',
+                    hint: t('For the price per litre or kilogram.'),
                 })}
                 <Choice
                     id={`measure_unit-${index}`}
-                    label="Unit"
-                    none="None"
+                    label={t('Unit')}
+                    none={t('None', {}, 'unit')}
                     error={errors[`variants.${index}.measure_unit`]}
                     value={variant.measure_unit}
-                    options={units}
+                    options={translated(units)}
                     onChange={(measure_unit) => change({ measure_unit })}
                 />
                 <div className="grid gap-2">
                     <span className="text-sm leading-none font-medium">
-                        Picture of this variant
+                        {t('Picture of this variant')}
                     </span>
                     <div className="flex items-center gap-3">
                         {variant.picture && (
@@ -1661,9 +1787,14 @@ function More({
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    aria-label={`${variant.picture ? 'Change' : 'Choose'} the picture of ${name}`}
+                                    aria-label={t(
+                                        variant.picture
+                                            ? 'Change the picture of :name'
+                                            : 'Choose the picture of :name',
+                                        { name },
+                                    )}
                                 >
-                                    {variant.picture ? 'Change' : 'Choose'}
+                                    {t(variant.picture ? 'Change' : 'Choose')}
                                 </Button>
                             }
                         />
@@ -1672,7 +1803,9 @@ function More({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                aria-label={`Remove the picture of ${name}`}
+                                aria-label={t('Remove the picture of :name', {
+                                    name,
+                                })}
                                 onClick={() => {
                                     flushSync(() => change({ picture: '' }));
                                     document
@@ -1700,7 +1833,7 @@ function More({
                     onClick={remove}
                 >
                     <Trash2 aria-hidden="true" />
-                    Remove variant
+                    {t('Remove variant')}
                 </Button>
             )}
         </section>
@@ -1725,8 +1858,10 @@ function Pictures({
         <SectionCard
             id="pictures"
             icon={Images}
-            title="Pictures"
-            description="Sales channels want 500 by 500 pixels or more, without text on them."
+            title={t('Pictures')}
+            description={t(
+                'Sales channels want 500 by 500 pixels or more, without text on them.',
+            )}
             action={
                 <ImageDialog
                     trigger={
@@ -1738,7 +1873,7 @@ function Pictures({
                             disabled={pictures.length >= 20}
                         >
                             <Plus aria-hidden="true" />
-                            Add picture
+                            {t('Add picture')}
                         </Button>
                     }
                     open={open}
@@ -1775,7 +1910,7 @@ function Pictures({
                                     />
                                     {index === 0 && (
                                         <span className="absolute top-2 left-2 rounded-full bg-card px-2 text-xs/6 font-medium">
-                                            Main
+                                            {t('Main')}
                                         </span>
                                     )}
                                 </div>
@@ -1783,7 +1918,7 @@ function Pictures({
                                     htmlFor={id}
                                     className="text-xs/4 font-normal text-muted-foreground"
                                 >
-                                    Alternative text
+                                    {t('Alternative text')}
                                 </Label>
                                 <Textarea
                                     id={id}
@@ -1831,9 +1966,12 @@ function Pictures({
                                                     ),
                                                 ])
                                             }
-                                            aria-label={`Make main: picture ${index + 1}`}
+                                            aria-label={t(
+                                                'Make main: picture :number',
+                                                { number: index + 1 },
+                                            )}
                                         >
-                                            Make main
+                                            {t('Make main')}
                                         </Button>
                                     )}
                                     <Button
@@ -1841,7 +1979,10 @@ function Pictures({
                                         variant="ghost"
                                         size="icon"
                                         className="ml-auto size-8"
-                                        aria-label={`Remove picture ${index + 1}`}
+                                        aria-label={t(
+                                            'Remove picture :number',
+                                            { number: index + 1 },
+                                        )}
                                         onClick={() => {
                                             flushSync(() =>
                                                 onChange(
@@ -1863,8 +2004,9 @@ function Pictures({
                 </AnimatedList>
             ) : (
                 <p className="text-sm/6 text-muted-foreground">
-                    No picture yet. Choose them from the library, the main one
-                    first.
+                    {t(
+                        'No picture yet. Choose them from the library, the main one first.',
+                    )}
                 </p>
             )}
             <InputError message={errors.pictures} />
@@ -1918,7 +2060,11 @@ function ByAi({
             <span className="flex items-center gap-1.5">
                 <Checkbox
                     id={id}
-                    aria-label={`An AI wrote it: the ${what}`}
+                    aria-label={t(
+                        what === 'title'
+                            ? 'An AI wrote it: the title'
+                            : 'An AI wrote it: the description',
+                    )}
                     checked={own[`${what}_by_ai`]}
                     onCheckedChange={(checked) =>
                         onChange({ [`${what}_by_ai`]: checked === true })
@@ -1928,7 +2074,7 @@ function ByAi({
                     htmlFor={id}
                     className="text-xs/4 font-normal text-muted-foreground"
                 >
-                    An AI wrote it
+                    {t('An AI wrote it')}
                 </Label>
             </span>
         )
@@ -1939,7 +2085,7 @@ function ByAi({
 const Progress = ({ title, description }: OwnTexts) =>
     (!title || !description) && (
         <span className="text-xs font-normal text-muted-foreground max-sm:sr-only">
-            {title ? 'no description' : 'not shown'}
+            {t(title ? 'no description' : 'not shown')}
         </span>
     );
 
@@ -1999,7 +2145,8 @@ function Translation({
                             original[field] === '' && 'text-muted-foreground',
                         )}
                     >
-                        {original[field] || `None in ${mainName}`}
+                        {original[field] ||
+                            t('None in :main_name', { main_name: mainName })}
                     </p>
                     <div className="grid gap-2 [&>:is(input,textarea)]:h-full">
                         {control({
@@ -2027,26 +2174,29 @@ function Translation({
         <>
             <SectionCard
                 icon={Languages}
-                title={`In ${name}`}
-                description={`Codes, stock and prices are the same. With every text empty, the product is not shown in ${name}.`}
+                title={t('In :name', { name })}
+                description={t(
+                    'Codes, stock and prices are the same. With every text empty, the product is not shown in :name.',
+                    { name },
+                )}
             >
                 <div className="space-y-5">
-                    {row('title', 'Title', (props) => (
+                    {row('title', t('Title'), (props) => (
                         <Input {...props} maxLength={150} />
                     ))}
-                    {row('description', 'Description', (props) => (
+                    {row('description', t('Description'), (props) => (
                         <Textarea {...props} rows={7} maxLength={5000} />
                     ))}
-                    {row('warnings', 'Warnings', (props) => (
+                    {row('warnings', t('Warnings', {}, 'product'), (props) => (
                         <Textarea {...props} rows={1} maxLength={5000} />
                     ))}
-                    {row('slug', 'Name in the address', (props) => (
+                    {row('slug', t('Name in the address'), (props) => (
                         <Input
                             {...props}
                             maxLength={150}
                             autoCapitalize="none"
                             spellCheck={false}
-                            placeholder="Made from the title"
+                            placeholder={t('Made from the title')}
                         />
                     ))}
                 </div>
@@ -2055,8 +2205,8 @@ function Translation({
                 <SectionCard
                     id={`${tag}-words`}
                     icon={Languages}
-                    title="Words of the choices"
-                    description="Leave one empty when it is the same."
+                    title={t('Words of the choices')}
+                    description={t('Leave one empty when it is the same.')}
                     flush
                 >
                     <div className="md:[&_:is(th,td):first-child]:pl-6 md:[&_:is(th,td):last-child]:pr-6">
@@ -2083,7 +2233,10 @@ function Translation({
                                         <Input
                                             id={`${tag}-word-${word}`}
                                             lang={tag}
-                                            aria-label={`${word} in ${name}`}
+                                            aria-label={t(':word in :name', {
+                                                word,
+                                                name,
+                                            })}
                                             maxLength={100}
                                             value={own.words[word] ?? ''}
                                             onChange={({ target }) =>

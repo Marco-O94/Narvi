@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { t } from '@/lib/t';
 
 type Props = {
     onSuccess: () => void;
@@ -38,7 +39,9 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
             { pattern: /Windows/, name: 'Windows' },
         ].find(({ pattern }) => pattern.test(ua))?.name;
 
-        return [browser, os].filter(Boolean).join(' on ') || '';
+        return browser && os
+            ? t(':browser on :system', { browser, system: os })
+            : (browser ?? os ?? '');
     });
 
     const [open, setOpen] = useState(false);
@@ -52,7 +55,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     if (!isSupported) {
         return (
             <p className="text-sm/6 text-muted-foreground">
-                This browser has no passkeys.
+                {t('This browser has no passkeys.')}
             </p>
         );
     }
@@ -60,13 +63,14 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline">Add passkey</Button>
+                <Button variant="outline">{t('Add passkey')}</Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Add a passkey</DialogTitle>
+                <DialogTitle>{t('Add a passkey')}</DialogTitle>
                 <DialogDescription>
-                    Your browser asks for your fingerprint, your face or the
-                    lock of this device.
+                    {t(
+                        'Your browser asks for your fingerprint, your face or the lock of this device.',
+                    )}
                 </DialogDescription>
                 <form
                     onSubmit={(event) => {
@@ -80,9 +84,9 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                 >
                     <FieldRow
                         id="passkey-name"
-                        label="Name"
+                        label={t('Name')}
                         required
-                        error={error ?? undefined}
+                        error={error ? t(error) : undefined}
                     >
                         {(control) => (
                             <Input
@@ -97,12 +101,12 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                         </DialogClose>
                         <Button disabled={isLoading || !name.trim()}>
                             {isLoading && <Spinner />}
-                            Add passkey
+                            {t('Add passkey')}
                         </Button>
                     </DialogFooter>
                 </form>

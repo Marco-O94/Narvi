@@ -39,6 +39,7 @@ import { Violations } from '@/components/violations';
 import { cn } from '@/lib/utils';
 import { downloadAll, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
+import { t, tn } from '@/lib/t';
 
 type Block = {
     type: string;
@@ -104,11 +105,11 @@ export default function BlockCatalogue({
 
     return (
         <Page>
-            <Head title="Blocks" />
+            <Head title={t('Blocks')} />
 
             <PageHeader
-                title="Blocks"
-                description="The pieces your pages are made of."
+                title={t('Blocks')}
+                description={t('The pieces your pages are made of.')}
                 actions={
                     <>
                         {blocks.some(
@@ -117,7 +118,7 @@ export default function BlockCatalogue({
                             <Button variant="outline" asChild>
                                 <a href={downloadAll.url()}>
                                     <Download />
-                                    Download installed
+                                    {t('Download installed')}
                                 </a>
                             </Button>
                         )}
@@ -129,15 +130,15 @@ export default function BlockCatalogue({
             <Toolbar>
                 <SearchField
                     ref={field}
-                    label="Search the blocks"
+                    label={t('Search the blocks')}
                     value={filters.search}
                     shortcut
                     className="sm:w-72"
                     onSearch={(search) => filter({ search })}
                 />
                 <Filter
-                    label="Source"
-                    all="All sources"
+                    label={t('Source')}
+                    all={t('All sources')}
                     options={sources.map((source) => [
                         source,
                         sourceName(source),
@@ -146,20 +147,24 @@ export default function BlockCatalogue({
                     onChange={(source) => filter({ source })}
                 />
                 <Filter
-                    label="Kind"
-                    all="All kinds"
-                    options={blockGroups.map((title) => [title, title])}
+                    label={t('Kind')}
+                    all={t('All kinds')}
+                    options={blockGroups.map((title) => [title, t(title)])}
                     value={filters.kind}
                     onChange={(kind) => filter({ kind })}
                 />
                 <p role="status" className="sr-only">
-                    {shown.length} {shown.length === 1 ? 'block' : 'blocks'}
+                    {tn(':count block|:count blocks', shown.length)}
                 </p>
             </Toolbar>
 
             {groups.map(({ title, blocks }) => (
-                <section key={title} aria-label={title} className="space-y-4">
-                    <h2 className="text-base/6 font-semibold">{title}</h2>
+                <section
+                    key={title}
+                    aria-label={t(title)}
+                    className="space-y-4"
+                >
+                    <h2 className="text-base/6 font-semibold">{t(title)}</h2>
                     <AnimatedList
                         className={cn(
                             'grid gap-6',
@@ -180,7 +185,7 @@ export default function BlockCatalogue({
             {shown.length === 0 && (
                 <EmptyState
                     icon={SearchX}
-                    title="No block matches"
+                    title={t('No block matches')}
                     action={
                         <Button
                             variant="outline"
@@ -189,7 +194,7 @@ export default function BlockCatalogue({
                                 field.current?.focus();
                             }}
                         >
-                            Clear filters
+                            {t('Clear filters')}
                         </Button>
                     }
                 />
@@ -259,7 +264,7 @@ function BlockTile({ block }: { block: Block }) {
                 ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2">
                         <Icon className="size-6" />
-                        No preview
+                        {t('No preview')}
                     </div>
                 )}
             </div>
@@ -271,10 +276,12 @@ function BlockTile({ block }: { block: Block }) {
                             href={show([namespace, name])}
                             className="wrap-anywhere outline-none after:absolute after:inset-0 after:rounded-lg after:ring-ring/50 after:ring-inset focus-visible:after:ring-[3px]"
                         >
-                            {block.title}
+                            {t(block.title)}
                         </Link>
                     </h3>
-                    {block.source === 'installed' && <Badge>Installed</Badge>}
+                    {block.source === 'installed' && (
+                        <Badge>{t('Installed')}</Badge>
+                    )}
                 </div>
                 <p className="line-clamp-2 text-sm/6 text-pretty text-muted-foreground">
                     {firstSentence(block.description)}
@@ -292,7 +299,7 @@ function InstallDialog({ isLocked }: { isLocked: boolean }) {
             <Button variant="outline" asChild>
                 <Link href={unlock()}>
                     <PackagePlus />
-                    Install blocks
+                    {t('Install blocks')}
                 </Link>
             </Button>
         );
@@ -303,14 +310,15 @@ function InstallDialog({ isLocked }: { isLocked: boolean }) {
             <DialogTrigger asChild>
                 <Button variant="outline">
                     <PackagePlus />
-                    Install blocks
+                    {t('Install blocks')}
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Install blocks</DialogTitle>
+                <DialogTitle>{t('Install blocks')}</DialogTitle>
                 <DialogDescription>
-                    Add blocks made for another site, or bring back the ones you
-                    downloaded.
+                    {t(
+                        'Add blocks made for another site, or bring back the ones you downloaded.',
+                    )}
                 </DialogDescription>
                 <Form
                     {...BlockController.store.form()}
@@ -324,23 +332,25 @@ function InstallDialog({ isLocked }: { isLocked: boolean }) {
                             {/* It is there from the start: nothing to interrupt a screen reader for. */}
                             <Alert variant="warning" role="note">
                                 <AlertDescription>
-                                    A block that is already installed is
-                                    replaced, and the pages that use it change
-                                    at once.
+                                    {t(
+                                        'A block that is already installed is replaced, and the pages that use it change at once.',
+                                    )}
                                 </AlertDescription>
                             </Alert>
                             <Violations
                                 id="package-errors"
-                                title="Nothing was installed."
+                                title={t('Nothing was installed.')}
                                 errors={errors}
                             />
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
-                                <Button disabled={processing}>Install</Button>
+                                <Button disabled={processing}>
+                                    {t('Install')}
+                                </Button>
                             </DialogFooter>
                         </>
                     )}
@@ -371,12 +381,12 @@ function FileDrop() {
                 className="text-sm/5 font-medium wrap-anywhere"
             >
                 <span className={cn(name && 'sr-only')}>
-                    Drop a package here, or choose a file
+                    {t('Drop a package here, or choose a file')}
                 </span>
                 {name && <span aria-hidden="true">{name}</span>}
             </label>
             <p id="package-hint" className="text-xs/5 text-muted-foreground">
-                A .zip of blocks built from other blocks, 2 MB at most.
+                {t('A .zip of blocks built from other blocks, 2 MB at most.')}
             </p>
             <input
                 id="package"
@@ -397,11 +407,11 @@ function FileDrop() {
     );
 }
 
-BlockCatalogue.layout = {
+BlockCatalogue.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Blocks',
+            title: t('Blocks'),
             href: index(),
         },
     ],
-};
+});

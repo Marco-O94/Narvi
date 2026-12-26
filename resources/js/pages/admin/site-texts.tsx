@@ -7,12 +7,14 @@ import { FieldRow } from '@/components/field-row';
 import { CardGrid, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
+import { inSentence } from '@/components/site/languages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { languageName } from '@/lib/language';
+
+import { msg, t } from '@/lib/t';
 import { edit } from '@/routes/admin/site';
 
 type Text = {
@@ -33,8 +35,8 @@ type Props = {
 };
 
 const parts = [
-    { name: 'header', title: 'Header', icon: PanelTop },
-    { name: 'footer', title: 'Footer', icon: PanelBottom },
+    { name: 'header', title: msg('Header'), icon: PanelTop },
+    { name: 'footer', title: msg('Footer'), icon: PanelBottom },
 ] as const;
 
 /** As save_site of the MCP server takes them: an empty one is no longer translated. */
@@ -51,7 +53,7 @@ const stored = ({ language, texts, revision }: Props) => ({
 /** The texts of the header and of the footer of the site in one of its other languages. */
 export default function SiteTexts(props: Props) {
     const { language, main, texts } = props;
-    const name = languageName(language);
+    const name = inSentence(language);
     const form = useForm(stored(props));
     const { revision } = form.data;
     const translations = form.data.texts[language];
@@ -70,17 +72,21 @@ export default function SiteTexts(props: Props) {
 
     return (
         <>
-            <Head title={`Header and footer in ${name}`} />
+            <Head
+                title={t('Header and footer in :language', { language: name })}
+            />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title={`Header and footer in ${name}`}
+                    title={t('Header and footer in :language', {
+                        language: name,
+                    })}
                     actions={
                         texts.length > 0 && (
                             <Button form="texts" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         )
                     }
@@ -103,14 +109,21 @@ export default function SiteTexts(props: Props) {
                 />
 
                 {texts.length === 0 ? (
-                    <EmptyState icon={Languages} title="Nothing to translate">
-                        The header and the footer of the site hold no text, or{' '}
-                        {name} has its own.
+                    <EmptyState
+                        icon={Languages}
+                        title={t('Nothing to translate')}
+                    >
+                        {t(
+                            'The header and the footer of the site hold no text, or :language has its own.',
+                            { language: name },
+                        )}
                     </EmptyState>
                 ) : (
                     <p className="max-w-[72ch] text-sm/6 text-pretty text-muted-foreground">
-                        An empty field shows the text of the site. Links lead to
-                        the pages in {name} that are public.
+                        {t(
+                            'An empty field shows the text of the site. Links lead to the pages in :language that are public.',
+                            { language: name },
+                        )}
                     </p>
                 )}
 
@@ -133,7 +146,7 @@ export default function SiteTexts(props: Props) {
                                     <SectionCard
                                         key={part.name}
                                         icon={part.icon}
-                                        title={part.title}
+                                        title={t(part.title)}
                                     >
                                         <div className="space-y-5">
                                             {own.map(({ text, inline }) => (
@@ -151,7 +164,9 @@ export default function SiteTexts(props: Props) {
                                                     hint={
                                                         inline &&
                                                         /[*[]/.test(text) &&
-                                                        'Keep the marks: **bold**, *italic* and [link](/path).'
+                                                        t(
+                                                            'Keep the marks: **bold**, *italic* and [link](/path).',
+                                                        )
                                                     }
                                                     error={
                                                         errors[
@@ -211,6 +226,6 @@ export default function SiteTexts(props: Props) {
     );
 }
 
-SiteTexts.layout = {
-    breadcrumbs: [{ title: 'Site', href: edit() }],
-};
+SiteTexts.layout = () => ({
+    breadcrumbs: [{ title: t('Site'), href: edit() }],
+});

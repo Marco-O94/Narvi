@@ -13,6 +13,7 @@ import { ListSearch, Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { t, tn } from '@/lib/t';
 import type { Paginated } from '@/types';
 
 export type ResourceItem = {
@@ -30,11 +31,12 @@ export type ResourceItem = {
 
 const address = '/admin/booking/resources';
 
-const states = [
-    ['all', 'All'],
-    ['active', 'In use'],
-    ['off', 'Off'],
-] as const;
+const states = () =>
+    [
+        ['all', t('All', {}, 'booking')],
+        ['active', t('In use')],
+        ['off', t('Off', {}, 'resource')],
+    ] as const;
 
 export default function Resources({
     resources,
@@ -42,35 +44,37 @@ export default function Resources({
     counts,
 }: {
     resources: Paginated<ResourceItem>;
-    state: (typeof states)[number][0];
+    state: ReturnType<typeof states>[number][0];
     counts: Record<string, number>;
 }) {
     const add = (
         <Link href={`${address}/create`}>
             <Plus aria-hidden="true" />
-            Add resource
+            {t('Add resource')}
         </Link>
     );
 
     return (
         <>
-            <Head title="Resources" />
+            <Head title={t('Resources')} />
 
             <Page>
                 <PageHeader
-                    title="Resources"
-                    description="The rooms, tables and people that can be booked."
+                    title={t('Resources')}
+                    description={t(
+                        'The rooms, tables and people that can be booked.',
+                    )}
                     actions={<Button asChild>{add}</Button>}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Resources"
+                        label={t('Resources')}
                         views={
                             <SectionNav
-                                label="Views of the resources"
+                                label={t('Views of the resources')}
                                 value={state}
-                                items={states.map(([id, title]) => ({
+                                items={states().map(([id, title]) => ({
                                     id,
                                     title,
                                     count: counts[id],
@@ -90,7 +94,7 @@ export default function Resources({
                         search={
                             <ListSearch
                                 list={resources}
-                                label="Search by name"
+                                label={t('Search by name')}
                                 filters={{ state }}
                             />
                         }
@@ -99,10 +103,10 @@ export default function Resources({
                             <DataTable
                                 className="min-w-150"
                                 columns={[
-                                    { title: 'Resource', width: '30%' },
-                                    { title: 'Offers', width: '34%' },
-                                    { title: 'People', numeric: true },
-                                    { title: 'State', width: '14%' },
+                                    { title: t('Resource'), width: '30%' },
+                                    { title: t('Offers'), width: '34%' },
+                                    { title: t('People'), numeric: true },
+                                    { title: t('State'), width: '14%' },
                                 ]}
                             >
                                 {resources.data.map((resource) => (
@@ -122,15 +126,23 @@ export default function Resources({
                                             alert={resource.offers.length === 0}
                                         >
                                             {resource.offers.join(', ') ||
-                                                'No offer yet'}
+                                                t('No offer yet')}
                                         </DataCell>
                                         <DataCell numeric quiet>
                                             {resource.max_people === null
-                                                ? `${resource.min_people} or more`
-                                                : `${resource.min_people} to ${resource.max_people}`}
+                                                ? t(':count or more', {
+                                                      count: resource.min_people,
+                                                  })
+                                                : t(':from to :until', {
+                                                      from: resource.min_people,
+                                                      until: resource.max_people,
+                                                  })}
                                             {resource.capacity > 1 && (
                                                 <span className="block text-xs/4">
-                                                    {resource.capacity} places
+                                                    {tn(
+                                                        ':count place|:count places',
+                                                        resource.capacity,
+                                                    )}
                                                 </span>
                                             )}
                                         </DataCell>
@@ -145,10 +157,10 @@ export default function Resources({
                                                 }
                                             >
                                                 {!resource.is_active
-                                                    ? 'Off'
+                                                    ? t('Off', {}, 'resource')
                                                     : resource.needs_look
-                                                      ? 'Check calendars'
-                                                      : 'In use'}
+                                                      ? t('Check calendars')
+                                                      : t('In use')}
                                             </StatusBadge>
                                         </DataCell>
                                     </DataTableRow>
@@ -159,33 +171,38 @@ export default function Resources({
                                 icon={SearchX}
                                 title={
                                     resources.search
-                                        ? `No resource matches “${resources.search}”`
-                                        : 'No resource here'
+                                        ? t('No resource matches “:search”', {
+                                              search: resources.search,
+                                          })
+                                        : t('No resource here')
                                 }
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Show all</Link>
+                                        <Link href={address}>
+                                            {t('Show all')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={DoorOpen}
-                                title="No resources yet"
+                                title={t('No resources yet')}
                             >
-                                Add each room, table or person that can be
-                                booked.
+                                {t(
+                                    'Add each room, table or person that can be booked.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={resources} label="Resources" />
+                    <Pagination list={resources} label={t('Resources')} />
                 </div>
             </Page>
         </>
     );
 }
 
-Resources.layout = {
-    breadcrumbs: [{ title: 'Resources', href: address }],
-};
+Resources.layout = () => ({
+    breadcrumbs: [{ title: t('Resources'), href: address }],
+});

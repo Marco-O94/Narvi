@@ -5,6 +5,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { t } from '@/lib/t';
 
 /** What a field does, for who asks. It stands at the right of the label, in an element that is "relative", after the field. */
 export const Tip = ({
@@ -27,7 +28,7 @@ export const Tip = ({
                     event.preventDefault();
                     setOpen(true);
                 }}
-                aria-label={`About ${label}`}
+                aria-label={t('About :label', { label })}
                 className="absolute -top-1 -right-1.5 rounded-sm p-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 <CircleHelp aria-hidden="true" className="size-3.5" />

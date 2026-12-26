@@ -44,6 +44,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { day, digitsOf, priced, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { language, t, tn } from '@/lib/t';
 import {
     AcceptDialog,
     AssignDialog,
@@ -54,7 +55,6 @@ import {
     RefuseDialog,
 } from '@/pages/modules/booking/booking-dialogs';
 import {
-    count,
     dayText,
     momentAt,
     moneys,
@@ -173,120 +173,131 @@ export type BookingProps = {
 
 const list = '/admin/booking/bookings';
 
-const problems: Record<string, [title: string, text: string]> = {
+const problems = (): Record<string, [title: string, text: string]> => ({
     no_place: [
-        'Paid, and its place was gone',
-        'It is not confirmed. Give the money back, or agree on another day and make a new booking.',
+        t('Paid, and its place was gone'),
+        t(
+            'It is not confirmed. Give the money back, or agree on another day and make a new booking.',
+        ),
     ],
     twice: [
-        'Paid twice',
-        'Two payments arrived for this booking. Give one back.',
+        t('Paid twice'),
+        t('Two payments arrived for this booking. Give one back.'),
     ],
     after_end: [
-        'Paid after it was cancelled',
-        'Give the money back, or agree with the guest.',
+        t('Paid after it was cancelled'),
+        t('Give the money back, or agree with the guest.'),
     ],
     amount: [
-        'Another amount arrived',
-        'It is not the amount or the currency that was asked, so the booking is not paid. Compare the payment with the provider, then give the money back or write to the guest.',
+        t('Another amount arrived'),
+        t(
+            'It is not the amount or the currency that was asked, so the booking is not paid. Compare the payment with the provider, then give the money back or write to the guest.',
+        ),
     ],
     refund: [
-        'A refund needs a look',
-        'It could not go back, or it is not known whether it did, or one that you recorded is here twice. Look at the refunds below.',
+        t('A refund needs a look'),
+        t(
+            'It could not go back, or it is not known whether it did, or one that you recorded is here twice. Look at the refunds below.',
+        ),
     ],
     dispute: [
-        'The guest, or their bank, wants the money back',
-        'Answer on the site of the provider: it does not wait long.',
+        t('The guest, or their bank, wants the money back'),
+        t('Answer on the site of the provider: it does not wait long.'),
     ],
     unreachable: [
-        'The provider does not answer',
-        'Somebody was paying, and for a day it did not say how that ended. Look at the connection under Integrations.',
+        t('The provider does not answer'),
+        t(
+            'Somebody was paying, and for a day it did not say how that ended. Look at the connection under Integrations.',
+        ),
     ],
     withdrawal: [
-        'The guest withdraws from the contract',
-        'Cancel the booking, and give back what the law asks.',
+        t('The guest withdraws from the contract'),
+        t('Cancel the booking, and give back what the law asks.'),
     ],
     clash: [
-        'The place is taken in another calendar too',
-        'Both were booked before one site read the other. Nothing was cancelled: move this booking, or cancel one of the two. If the other site only repeats what it read from here, it is settled.',
+        t('The place is taken in another calendar too'),
+        t(
+            'Both were booked before one site read the other. Nothing was cancelled: move this booking, or cancel one of the two. If the other site only repeats what it read from here, it is settled.',
+        ),
     ],
-};
+});
 
-const paymentStates: Record<string, string> = {
-    created: 'Not started',
-    open: 'Page open',
-    processing: 'On its way',
-    paid: 'Paid',
-    failed: 'Failed',
-    expired: 'Not paid in time',
-    review: 'Another amount',
-};
+const paymentStates = (): Record<string, string> => ({
+    created: t('Not started'),
+    open: t('Page open'),
+    processing: t('On its way'),
+    paid: t('Paid'),
+    failed: t('Failed'),
+    expired: t('Not paid in time'),
+    review: t('Another amount'),
+});
 
-const refundStates = {
-    created: ['waits', 'No answer yet'],
-    pending: ['waits', 'On its way'],
-    done: ['done', 'Done'],
-    failed: ['error', 'Failed'],
-} as const;
+const refundStates = () =>
+    ({
+        created: ['waits', t('No answer yet')],
+        pending: ['waits', t('On its way')],
+        done: ['done', t('Done')],
+        failed: ['error', t('Failed')],
+    }) as const;
 
-const reasons: Record<string, string> = {
-    cancelled: 'Cancelled booking',
-    withdrawal: 'Withdrawal',
-    no_place: 'The place was gone',
-    agreement: 'Agreement',
-    outside: 'Made on the site of the provider',
-    other: 'Other reason',
-};
+const reasons = (): Record<string, string> => ({
+    cancelled: t('Cancelled booking'),
+    withdrawal: t('Withdrawal'),
+    no_place: t('The place was gone'),
+    agreement: t('Agreement'),
+    outside: t('Made on the site of the provider'),
+    other: t('Other reason'),
+});
 
-const mailKinds: Record<string, string> = {
-    requested: 'Receipt of the request',
-    refused: 'News that it was refused',
-    unanswered: 'News that nobody answered in time',
-    unpaid: 'News that it was not paid in time',
-    taken_back: 'Receipt of the request taken back',
-    own_request: 'To you: a request to answer',
-    confirmation: 'Confirmation',
-    pay: 'Where to pay',
-    payment_failed: 'News that the payment did not arrive',
-    moved: 'News that it was moved',
-    cancelled: 'News that it was cancelled',
-    refunded: 'Refund',
-    no_place: 'News that the place was gone',
-    withdrawal: 'Receipt of the withdrawal',
-    own_booking: 'To you: a new booking',
-    own_cancelled: 'To you: a cancelled booking',
-    own_withdrawal: 'To you: a withdrawal',
-    own_problem: 'To you: a problem',
-};
+const mailKinds = (): Record<string, string> => ({
+    requested: t('Receipt of the request'),
+    refused: t('News that it was refused'),
+    unanswered: t('News that nobody answered in time'),
+    unpaid: t('News that it was not paid in time'),
+    taken_back: t('Receipt of the request taken back'),
+    own_request: t('To you: a request to answer'),
+    confirmation: t('Confirmation'),
+    pay: t('Where to pay'),
+    payment_failed: t('News that the payment did not arrive'),
+    moved: t('News that it was moved'),
+    cancelled: t('News that it was cancelled'),
+    refunded: t('Refund', {}, 'mail'),
+    no_place: t('News that the place was gone'),
+    withdrawal: t('Receipt of the withdrawal'),
+    own_booking: t('To you: a new booking'),
+    own_cancelled: t('To you: a cancelled booking'),
+    own_withdrawal: t('To you: a withdrawal'),
+    own_problem: t('To you: a problem'),
+});
 
-const story: Record<string, string> = {
-    accepted: 'The request was accepted',
-    pending: 'Waits for the payment',
-    refused: 'The request was refused',
-    confirmed: 'Confirmed',
-    completed: 'Its time is over',
-    cancelled: 'Cancelled',
-    expired: 'Ended by itself',
-    moved: 'Moved to another time',
-    assigned: 'Resource changed',
-    processing: 'The payment is on its way',
-    payment_failed: 'The payment did not arrive',
-    refunded: 'Money given back',
-    kept: 'Nothing more goes back',
-    paid_outside: 'Paid at the desk',
-    no_show: 'Marked as not come',
-    came: 'Came after all',
-    problem: 'A problem',
-    problem_ended: 'The problem was settled',
-    secret: 'The page of the booking got another address',
-};
+const story = (): Record<string, string> => ({
+    accepted: t('The request was accepted'),
+    pending: t('Waits for the payment'),
+    refused: t('The request was refused'),
+    confirmed: t('Confirmed', {}, 'booking'),
+    completed: t('Its time is over'),
+    cancelled: t('Cancelled', {}, 'booking'),
+    expired: t('Ended by itself'),
+    moved: t('Moved to another time'),
+    assigned: t('Resource changed'),
+    processing: t('The payment is on its way'),
+    payment_failed: t('The payment did not arrive'),
+    refunded: t('Money given back'),
+    kept: t('Nothing more goes back'),
+    paid_outside: t('Paid at the desk'),
+    no_show: t('Marked as not come'),
+    came: t('Came after all'),
+    problem: t('A problem'),
+    problem_ended: t('The problem was settled'),
+    secret: t('The page of the booking got another address'),
+});
 
-const per = {
-    booking: 'For the booking',
-    unit: 'Each',
-    person: 'Each person',
-    person_unit: 'Each person',
-};
+const per = () => ({
+    booking: t('For the booking'),
+    unit: t('Each'),
+    person: t('Each person'),
+    person_unit: t('Each person'),
+});
 
 export default function BookingPage({
     booking,
@@ -385,16 +396,18 @@ export default function BookingPage({
                                         variant="outline"
                                         onClick={() => show('refuse')}
                                     >
-                                        Refuse
+                                        {t('Refuse')}
                                     </Button>
                                     <Button onClick={() => show('accept')}>
-                                        Accept
+                                        {t('Accept')}
                                     </Button>
                                 </>
                             ) : (
                                 <>
                                     <RowMenu
-                                        label={`More actions for ${nameOf(booking)}`}
+                                        label={t('More actions for :name', {
+                                            name: nameOf(booking),
+                                        })}
                                         boxed
                                     >
                                         {trial && (
@@ -402,7 +415,7 @@ export default function BookingPage({
                                                 onSelect={() => show('move')}
                                             >
                                                 <CalendarClock aria-hidden="true" />
-                                                Move to another time
+                                                {t('Move to another time')}
                                             </DropdownMenuItem>
                                         )}
                                         {isOpen && resources.length > 0 && (
@@ -410,7 +423,7 @@ export default function BookingPage({
                                                 onSelect={() => show('assign')}
                                             >
                                                 <DoorOpen aria-hidden="true" />
-                                                Change resource
+                                                {t('Change resource')}
                                             </DropdownMenuItem>
                                         )}
                                         {canPay && due !== 'paid' && (
@@ -418,7 +431,7 @@ export default function BookingPage({
                                                 onSelect={() => show('paid')}
                                             >
                                                 <HandCoins aria-hidden="true" />
-                                                Paid at the desk
+                                                {t('Paid at the desk')}
                                             </DropdownMenuItem>
                                         )}
                                         {mayGiveBack && due !== 'refund' && (
@@ -426,7 +439,7 @@ export default function BookingPage({
                                                 onSelect={() => show('refund')}
                                             >
                                                 <Undo2 aria-hidden="true" />
-                                                Refund
+                                                {t('Refund', {}, 'action')}{' '}
                                             </DropdownMenuItem>
                                         )}
                                         {isFirm && booking.has_begun && (
@@ -435,8 +448,8 @@ export default function BookingPage({
                                             >
                                                 <UserX aria-hidden="true" />
                                                 {booking.no_show
-                                                    ? 'They came after all'
-                                                    : 'They did not come'}
+                                                    ? t('They came after all')
+                                                    : t('They did not come')}
                                             </DropdownMenuItem>
                                         )}
                                         {mayRenew && (
@@ -444,7 +457,9 @@ export default function BookingPage({
                                                 onSelect={() => show('secret')}
                                             >
                                                 <Link2 aria-hidden="true" />
-                                                Change the address of its page
+                                                {t(
+                                                    'Change the address of its page',
+                                                )}
                                             </DropdownMenuItem>
                                         )}
                                         {mayCancel ? (
@@ -453,7 +468,7 @@ export default function BookingPage({
                                                 onSelect={() => show('cancel')}
                                             >
                                                 <Ban aria-hidden="true" />
-                                                Cancel booking
+                                                {t('Cancel booking')}
                                             </DropdownMenuItem>
                                         ) : isOpen && mayRefund ? (
                                             // The password first.
@@ -463,15 +478,16 @@ export default function BookingPage({
                                             >
                                                 <Link href={`${url}/unlock`}>
                                                     <Ban aria-hidden="true" />
-                                                    Cancel booking
+                                                    {t('Cancel booking')}
                                                 </Link>
                                             </DropdownMenuItem>
                                         ) : (
                                             isOpen && (
                                                 <DropdownMenuItem disabled>
                                                     <Ban aria-hidden="true" />
-                                                    Cancel: money came for it,
-                                                    so ask an administrator
+                                                    {t(
+                                                        'Cancel: money came for it, so ask an administrator',
+                                                    )}
                                                 </DropdownMenuItem>
                                             )
                                         )}
@@ -480,20 +496,21 @@ export default function BookingPage({
                                         <Button variant="outline" asChild>
                                             <Link href={`${url}/unlock`}>
                                                 <KeyRound aria-hidden="true" />
-                                                Type your password to refund or
-                                                cancel
+                                                {t(
+                                                    'Type your password to refund or cancel',
+                                                )}
                                             </Link>
                                         </Button>
                                     )}
                                     {due === 'refund' && (
                                         <Button onClick={() => show('refund')}>
-                                            Refund
+                                            {t('Refund', {}, 'action')}{' '}
                                         </Button>
                                     )}
                                     {due === 'paid' && (
                                         <Button onClick={() => show('paid')}>
                                             <HandCoins aria-hidden="true" />
-                                            Paid at the desk
+                                            {t('Paid at the desk')}
                                         </Button>
                                     )}
                                 </>
@@ -540,45 +557,53 @@ export default function BookingPage({
                     {...dialog('came')}
                     title={
                         opened.booking.no_show
-                            ? 'Remove the mark?'
-                            : 'Mark that they did not come?'
+                            ? t('Remove the mark?')
+                            : t('Mark that they did not come?')
                     }
-                    description="Neither the place nor the money changes. Nobody gets a mail."
+                    description={t(
+                        'Neither the place nor the money changes. Nobody gets a mail.',
+                    )}
                     confirmLabel={
                         opened.booking.no_show
-                            ? 'Remove the mark'
-                            : 'Mark as not come'
+                            ? t('Remove the mark')
+                            : t('Mark as not come')
                     }
                     tone="default"
                     data={{
                         no_show: !opened.booking.no_show,
                         revision: opened.booking.revision,
                     }}
-                    conflictHint="Reload to see it as it is."
+                    conflictHint={t('Reload to see it as it is.')}
                     form={{ action: `${url}/no-show`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('secret')}
-                    title="Give the page of the booking another address?"
-                    description="Whoever has the old one, the guest too, sees the booking no more. Do it when somebody else got it."
-                    confirmLabel="Change address"
+                    title={t('Give the page of the booking another address?')}
+                    description={t(
+                        'Whoever has the old one, the guest too, sees the booking no more. Do it when somebody else got it.',
+                    )}
+                    confirmLabel={t('Change address')}
                     form={{ action: `${url}/secret`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('keep')}
-                    title="Keep the money?"
-                    description={`${price(opened.booking.left_to_give_back)} no longer waits to go back. Agree on it with the guest first.`}
-                    confirmLabel="Keep the money"
+                    title={t('Keep the money?')}
+                    description={t(
+                        ':amount no longer waits to go back. Agree on it with the guest first.',
+                        { amount: price(opened.booking.left_to_give_back) },
+                    )}
+                    confirmLabel={t('Keep the money')}
                     data={{ revision: opened.booking.revision }}
-                    conflictHint="Reload to see it as it is."
+                    conflictHint={t('Reload to see it as it is.')}
                     form={{ action: `${url}/keep`, method: 'post' }}
                 />
 
                 {booking.is_test && (isOpen || isAsked) && (
                     <Alert role="note">
                         <AlertDescription>
-                            No money moved, but this test takes a real place
-                            until you cancel it.
+                            {t(
+                                'No money moved, but this test takes a real place until you cancel it.',
+                            )}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -587,13 +612,18 @@ export default function BookingPage({
                     <Alert>
                         <Hourglass aria-hidden="true" />
                         <AlertTitle>
-                            The guest waits for your answer until{' '}
-                            {momentAt(booking.hold_until, booking.timezone)}
+                            {t('The guest waits for your answer until :day', {
+                                day: momentAt(
+                                    booking.hold_until,
+                                    booking.timezone,
+                                ),
+                            })}
                         </AlertTitle>
                         <AlertDescription>
                             <p>
-                                Without an answer it ends by itself, and the
-                                place is free.
+                                {t(
+                                    'Without an answer it ends by itself, and the place is free.',
+                                )}
                             </p>
                         </AlertDescription>
                     </Alert>
@@ -602,7 +632,9 @@ export default function BookingPage({
                 {booking.refusal && (
                     <Alert>
                         <Ban aria-hidden="true" />
-                        <AlertTitle>Refused. The guest read this</AlertTitle>
+                        <AlertTitle>
+                            {t('Refused. The guest read this')}
+                        </AlertTitle>
                         <AlertDescription>
                             <p className="whitespace-pre-line">
                                 {booking.refusal}
@@ -615,11 +647,11 @@ export default function BookingPage({
                     <Alert variant="destructive">
                         <OctagonAlert aria-hidden="true" />
                         <AlertTitle>
-                            {problems[booking.problem]?.[0] ?? 'A problem'}
+                            {problems()[booking.problem]?.[0] ?? t('A problem')}
                         </AlertTitle>
                         <AlertDescription>
                             <p>
-                                {problems[booking.problem]?.[1] ??
+                                {problems()[booking.problem]?.[1] ??
                                     booking.problem}
                             </p>
                             {booking.problem === 'clash' && (
@@ -639,12 +671,14 @@ export default function BookingPage({
                                         variant="outline"
                                         className="mt-1 text-foreground"
                                     >
-                                        Mark as settled
+                                        {t('Mark as settled')}
                                     </Button>
                                 }
-                                title="Is the problem settled?"
-                                description="Nothing else changes, and no money moves."
-                                confirmLabel="Mark as settled"
+                                title={t('Is the problem settled?')}
+                                description={t(
+                                    'Nothing else changes, and no money moves.',
+                                )}
+                                confirmLabel={t('Mark as settled')}
                                 tone="default"
                                 data={{ problem: booking.problem }}
                                 form={{
@@ -660,13 +694,17 @@ export default function BookingPage({
                     <Alert variant="warning">
                         <HandCoins aria-hidden="true" />
                         <AlertTitle>
-                            {price(booking.left_to_give_back)} to give back
+                            {t(':amount to give back', {
+                                amount: price(booking.left_to_give_back),
+                            })}
                         </AlertTitle>
                         <AlertDescription>
                             <p>
                                 {mayRefund
-                                    ? 'Nothing goes back by itself. Use Refund, where the amount is filled in.'
-                                    : 'An administrator gives it back.'}
+                                    ? t(
+                                          'Nothing goes back by itself. Use Refund, where the amount is filled in.',
+                                      )
+                                    : t('An administrator gives it back.')}
                             </p>
                             {mayRefund && !isLocked && (
                                 <Button
@@ -675,7 +713,7 @@ export default function BookingPage({
                                     className="mt-1 text-foreground"
                                     onClick={() => show('keep')}
                                 >
-                                    Keep the money
+                                    {t('Keep the money')}
                                 </Button>
                             )}
                         </AlertDescription>
@@ -685,12 +723,12 @@ export default function BookingPage({
                 <Columns
                     aside={
                         <>
-                            <SectionCard icon={UserRound} title="Guest">
+                            <SectionCard icon={UserRound} title={t('Guest')}>
                                 {booking.is_anonymised ? (
                                     <p className="text-sm/6">
-                                        The name and the contacts are gone,
-                                        because the years under Settings are
-                                        over.
+                                        {t(
+                                            'The name and the contacts are gone, because the years under Settings are over.',
+                                        )}
                                     </p>
                                 ) : (
                                     <div className="space-y-4 text-sm/6 wrap-anywhere">
@@ -710,13 +748,17 @@ export default function BookingPage({
                                                 </span>
                                             ) : (
                                                 <span className="block text-muted-foreground">
-                                                    Without an email, so no mail
-                                                    goes to them.
+                                                    {t(
+                                                        'Without an email, so no mail goes to them.',
+                                                    )}
                                                 </span>
                                             )}
                                             <span className="block text-muted-foreground">
-                                                Language:{' '}
-                                                {languageName(booking.language)}
+                                                {t('Language: :language', {
+                                                    language: languageName(
+                                                        booking.language,
+                                                    ),
+                                                })}
                                             </span>
                                         </p>
                                         {booking.note && (
@@ -728,53 +770,68 @@ export default function BookingPage({
                                 )}
                             </SectionCard>
 
-                            <SectionCard icon={CalendarX} title="Cancellation">
+                            <SectionCard
+                                icon={CalendarX}
+                                title={t('Cancellation')}
+                            >
                                 <ul className="space-y-1 text-sm/6">
                                     {booking.cancellation.map(
                                         ({ until, percent }) => (
                                             <li key={until}>
-                                                {percent}% back until{' '}
-                                                {momentAt(
-                                                    until,
-                                                    booking.timezone,
+                                                {t(
+                                                    ':percent% back until :day',
+                                                    {
+                                                        percent,
+                                                        day: momentAt(
+                                                            until,
+                                                            booking.timezone,
+                                                        ),
+                                                    },
                                                 )}
                                             </li>
                                         ),
                                     )}
                                     <li className="text-muted-foreground">
                                         {booking.cancellation.length > 0
-                                            ? 'Nothing after that.'
-                                            : 'Nothing goes back by its conditions.'}
+                                            ? t('Nothing after that.')
+                                            : t(
+                                                  'Nothing goes back by its conditions.',
+                                              )}
                                     </li>
                                 </ul>
                             </SectionCard>
                         </>
                     }
                 >
-                    <SectionCard icon={CalendarDays} title="What and when">
+                    <SectionCard icon={CalendarDays} title={t('What and when')}>
                         <dl className="grid gap-x-6 gap-y-3 text-sm/6 sm:grid-cols-2 [&_dt]:text-muted-foreground">
                             <div>
-                                <dt>When</dt>
+                                <dt>{t('When')}</dt>
                                 <dd className="font-medium tabular-nums">
                                     {whenOf(booking)}
                                     {booking.unit === 'night' && (
                                         <span className="block font-normal">
-                                            {count(booking.units, 'night')},
-                                            from {booking.starts} until{' '}
-                                            {booking.ends}
+                                            {tn(
+                                                ':count night, from :from until :until|:count nights, from :from until :until',
+                                                booking.units,
+                                                {
+                                                    from: booking.starts,
+                                                    until: booking.ends,
+                                                },
+                                            )}
                                         </span>
                                     )}
                                 </dd>
                             </div>
                             <div>
-                                <dt>Resource</dt>
+                                <dt>{t('Resource')}</dt>
                                 <dd className="font-medium">
                                     {booking.resources.join(', ') ||
-                                        'No resource'}
+                                        t('No resource')}
                                 </dd>
                             </div>
                             <div>
-                                <dt>People</dt>
+                                <dt>{t('People')}</dt>
                                 <dd className="tabular-nums">
                                     {booking.party ?? booking.people}
                                 </dd>
@@ -784,14 +841,14 @@ export default function BookingPage({
                                 Intl.DateTimeFormat().resolvedOptions()
                                     .timeZone && (
                                 <div>
-                                    <dt>Time zone</dt>
+                                    <dt>{t('Time zone')}</dt>
                                     <dd>{booking.timezone}</dd>
                                 </div>
                             )}
                             {booking.status === 'pending' &&
                                 booking.hold_until && (
                                     <div>
-                                        <dt>Held until</dt>
+                                        <dt>{t('Held until')}</dt>
                                         <dd>
                                             {momentAt(
                                                 booking.hold_until,
@@ -805,10 +862,10 @@ export default function BookingPage({
 
                     <SectionCard
                         icon={Tag}
-                        title="Price"
+                        title={t('Price')}
                         action={
                             <span className="text-sm text-muted-foreground">
-                                {moneys[booking.money]}
+                                {moneys()[booking.money]}
                             </span>
                         }
                         flush
@@ -816,11 +873,11 @@ export default function BookingPage({
                         <DataTable
                             className="min-w-0"
                             columns={[
-                                { title: 'For', width: '50%' },
+                                { title: t('For'), width: '50%' },
                                 ...(hasAmounts
-                                    ? [{ title: 'Amount', numeric: true }]
+                                    ? [{ title: t('Amount'), numeric: true }]
                                     : []),
-                                { title: 'Sum', numeric: true },
+                                { title: t('Sum'), numeric: true },
                             ]}
                         >
                             {booking.lines.map((line, index) => (
@@ -829,16 +886,31 @@ export default function BookingPage({
                                         title={[
                                             line.band ??
                                                 (line.per === 'unit'
-                                                    ? `Each ${booking.unit === 'night' ? 'night' : 'time'}`
+                                                    ? t(
+                                                          booking.unit ===
+                                                              'night'
+                                                              ? 'Each night'
+                                                              : 'Each time',
+                                                      )
                                                     : line.adults
-                                                      ? 'Each adult'
-                                                      : per[line.per]),
+                                                      ? t('Each adult')
+                                                      : per()[line.per]),
                                             line.people > 1 &&
-                                                `${line.people} ${line.band ? 'children' : line.adults ? 'adults' : 'people'}`,
+                                                tn(
+                                                    line.band
+                                                        ? ':count child|:count children'
+                                                        : line.adults
+                                                          ? ':count adult|:count adults'
+                                                          : ':count person|:count people',
+                                                    line.people,
+                                                ),
                                             line.units > 1 &&
-                                                (booking.unit === 'night'
-                                                    ? `${line.units} nights`
-                                                    : `${line.units} times`),
+                                                tn(
+                                                    booking.unit === 'night'
+                                                        ? ':count night|:count nights'
+                                                        : ':count time|:count times',
+                                                    line.units,
+                                                ),
                                         ]
                                             .filter(Boolean)
                                             .join(', ')}
@@ -859,28 +931,35 @@ export default function BookingPage({
                             ))}
                         </DataTable>
                         <dl className="border-t px-5 py-3 text-sm/6 tabular-nums md:px-6 [&>div]:ml-auto [&>div]:max-w-sm">
-                            <Amount label="Total" isStrong>
+                            <Amount label={t('Total')} isStrong>
                                 {price(booking.total)}
                             </Amount>
                             {booking.vat_rate !== null && (
                                 <Amount
-                                    label={`of which VAT ${Number(written(booking.vat_rate, digitsOf('EUR')))}%`}
+                                    label={t('of which VAT :rate%', {
+                                        rate: Number(
+                                            written(
+                                                booking.vat_rate,
+                                                digitsOf('EUR'),
+                                            ),
+                                        ).toLocaleString(language()),
+                                    })}
                                 >
                                     {price(booking.vat_total)}
                                 </Amount>
                             )}
                             {booking.paid_total > 0 && (
-                                <Amount label="Paid online">
+                                <Amount label={t('Paid online')}>
                                     {price(booking.paid_total)}
                                 </Amount>
                             )}
                             {booking.refunded_total > 0 && (
-                                <Amount label="Given back">
+                                <Amount label={t('Given back')}>
                                     -{price(booking.refunded_total)}
                                 </Amount>
                             )}
                             {booking.paid_outside > 0 && (
-                                <Amount label="Paid at the desk">
+                                <Amount label={t('Paid at the desk')}>
                                     {price(booking.paid_outside)}
                                 </Amount>
                             )}
@@ -889,15 +968,15 @@ export default function BookingPage({
                                 <Amount
                                     label={
                                         isAsked
-                                            ? 'To pay online once you accept'
-                                            : 'Asked online now'
+                                            ? t('To pay online once you accept')
+                                            : t('Asked online now')
                                     }
                                 >
                                     {price(booking.due_now)}
                                 </Amount>
                             )}
                             {isFirm && booking.left_to_pay > 0 && (
-                                <Amount label="Still to pay" isStrong>
+                                <Amount label={t('Still to pay')} isStrong>
                                     {price(booking.left_to_pay)}
                                 </Amount>
                             )}
@@ -907,7 +986,7 @@ export default function BookingPage({
                     {payments.length + refunds.length > 0 && (
                         <SectionCard
                             icon={CreditCard}
-                            title="Payments and refunds"
+                            title={t('Payments and refunds')}
                             flush
                         >
                             <ul className="divide-y text-sm/6">
@@ -926,7 +1005,7 @@ export default function BookingPage({
                                                               : 'off'
                                                     }
                                                 >
-                                                    {paymentStates[
+                                                    {paymentStates()[
                                                         payment.status
                                                     ] ?? payment.status}
                                                 </StatusBadge>
@@ -946,18 +1025,20 @@ export default function BookingPage({
                                         {payment.status === 'review' &&
                                             payment.received !== null && (
                                                 <p>
-                                                    Arrived:{' '}
-                                                    {priced(
-                                                        payment.received,
-                                                        payment.received_currency ??
-                                                            payment.currency,
-                                                    )}
+                                                    {t('Arrived: :amount', {
+                                                        amount: priced(
+                                                            payment.received,
+                                                            payment.received_currency ??
+                                                                payment.currency,
+                                                        ),
+                                                    })}
                                                 </p>
                                             )}
                                         {payment.charge && (
                                             <p className="wrap-anywhere text-muted-foreground">
-                                                At the provider:{' '}
-                                                {payment.charge}
+                                                {t('At the provider: :charge', {
+                                                    charge: payment.charge,
+                                                })}
                                             </p>
                                         )}
                                         {payment.error && (
@@ -995,7 +1076,7 @@ export default function BookingPage({
                                 ))}
                                 {refunds.map((refund) => {
                                     const [state, text] =
-                                        refundStates[refund.status];
+                                        refundStates()[refund.status];
 
                                     return (
                                         <li key={refund.id} className="py-3">
@@ -1006,27 +1087,31 @@ export default function BookingPage({
                                                     </StatusBadge>
                                                 }
                                             >
-                                                Refund of{' '}
-                                                {priced(
-                                                    refund.amount,
-                                                    refund.currency,
-                                                )}
-                                                ,{' '}
-                                                {day(
-                                                    refund.done_at ??
-                                                        refund.created_at,
-                                                )}
+                                                {t('Refund of :amount, :day', {
+                                                    amount: priced(
+                                                        refund.amount,
+                                                        refund.currency,
+                                                    ),
+                                                    day: day(
+                                                        refund.done_at ??
+                                                            refund.created_at,
+                                                    ),
+                                                })}
                                             </Row>
                                             <p className="text-muted-foreground">
                                                 {[
-                                                    reasons[refund.reason] ??
+                                                    reasons()[refund.reason] ??
                                                         refund.reason,
                                                     refund.is_outside &&
                                                         refund.reason !==
                                                             'outside' &&
-                                                        'given back in another way',
+                                                        t(
+                                                            'given back in another way',
+                                                        ),
                                                     !refund.is_of_booking &&
-                                                        'of a payment that is no part of the booking',
+                                                        t(
+                                                            'of a payment that is no part of the booking',
+                                                        ),
                                                 ]
                                                     .filter(Boolean)
                                                     .join(', ')}
@@ -1054,14 +1139,14 @@ export default function BookingPage({
                     {mails.length > 0 && (
                         <SectionCard
                             icon={Mail}
-                            title="Mails"
+                            title={t('Mails')}
                             action={moreMails}
                             flush
                         >
                             <ul className="divide-y text-sm/6">
                                 {shownMails.map((mail) => {
                                     const title =
-                                        mailKinds[mail.kind] ?? mail.kind;
+                                        mailKinds()[mail.kind] ?? mail.kind;
 
                                     return (
                                         <li key={mail.id} className="py-2">
@@ -1080,8 +1165,16 @@ export default function BookingPage({
                                                             >
                                                                 {mail.status ===
                                                                 'waiting'
-                                                                    ? 'Waiting'
-                                                                    : 'Failed'}
+                                                                    ? t(
+                                                                          'Waiting',
+                                                                          {},
+                                                                          'mail',
+                                                                      )
+                                                                    : t(
+                                                                          'Failed',
+                                                                          {},
+                                                                          'mail',
+                                                                      )}
                                                             </StatusBadge>
                                                         )}
                                                         {mail.status !==
@@ -1110,7 +1203,7 @@ export default function BookingPage({
 
                     <SectionCard
                         icon={HistoryIcon}
-                        title="What happened"
+                        title={t('What happened')}
                         action={moreEvents}
                     >
                         <ol className="space-y-2 text-sm/6">
@@ -1122,15 +1215,16 @@ export default function BookingPage({
                                     <span>
                                         {entry.what === 'placed'
                                             ? booking.source === 'panel'
-                                                ? 'Booked here'
+                                                ? t('Booked here')
                                                 : booking.is_request
-                                                  ? 'Asked for on the site'
-                                                  : 'Booked on the site'
-                                            : (story[entry.what] ?? entry.what)}
+                                                  ? t('Asked for on the site')
+                                                  : t('Booked on the site')
+                                            : (story()[entry.what] ??
+                                              entry.what)}
                                         {entry.data.amount !== undefined &&
                                             `, ${priced(entry.data.amount, entry.data.currency ?? booking.currency)}`}
                                         {entry.data.problem &&
-                                            `: ${(problems[entry.data.problem]?.[0] ?? entry.data.problem).toLowerCase()}`}
+                                            `: ${(problems()[entry.data.problem]?.[0] ?? entry.data.problem).toLowerCase()}`}
                                         {entry.user && `, ${entry.user}`}
                                     </span>
                                     <span className="text-muted-foreground">
@@ -1148,7 +1242,7 @@ export default function BookingPage({
 
 BookingPage.layout = ({ booking }: BookingProps) => ({
     breadcrumbs: [
-        { title: 'Bookings', href: list },
+        { title: t('Bookings'), href: list },
         { title: nameOf(booking), href: booking.url },
     ],
 });

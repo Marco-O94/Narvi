@@ -10,7 +10,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
 import type { BlockNode } from '@/blocks/render';
-import { blockLook } from '@/components/blocks/block-groups';
+import { blockLook, inSentences } from '@/components/blocks/block-groups';
 import { BlockStage } from '@/components/blocks/block-stage';
 import { DeviceSwitch, usePreviewWidth } from '@/components/blocks/preview';
 import { schemaType } from '@/components/blocks/schema';
@@ -36,6 +36,7 @@ import type { Use } from '@/components/used-at';
 import { cn } from '@/lib/utils';
 import { download, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
+import { t } from '@/lib/t';
 
 type Fixture = { name: string; tree: BlockNode | null };
 
@@ -84,11 +85,11 @@ export default function BlockDetail({
 }) {
     return (
         <Page>
-            <Head title={block.title} />
+            <Head title={t(block.title)} />
 
             <PageHeader
-                title={block.title}
-                description={block.description}
+                title={t(block.title)}
+                description={inSentences(block.description)}
                 actions={
                     block.source === 'installed' && (
                         <div className="space-y-1.5">
@@ -96,7 +97,7 @@ export default function BlockDetail({
                                 <Button variant="outline" asChild>
                                     <a href={download.url(route(block.type))}>
                                         <Download />
-                                        Download
+                                        {t('Download')}
                                     </a>
                                 </Button>
                                 {canManage && (
@@ -112,8 +113,9 @@ export default function BlockDetail({
                                     id="in-use"
                                     className="max-w-64 text-xs/5 text-pretty text-muted-foreground sm:text-right"
                                 >
-                                    It cannot be removed while something uses
-                                    it: see “Used in”.
+                                    {t(
+                                        'It cannot be removed while something uses it: see “Used in”.',
+                                    )}
                                 </p>
                             )}
                         </div>
@@ -158,7 +160,7 @@ function Remove({
             <Button {...look} asChild>
                 <Link href={unlock(route(block.type))}>
                     <Trash2 />
-                    Remove
+                    {t('Remove')}
                 </Link>
             </Button>
         );
@@ -177,12 +179,15 @@ function Remove({
                     aria-describedby={isUsed ? 'in-use' : undefined}
                 >
                     <Trash2 />
-                    Remove
+                    {t('Remove')}
                 </Button>
             }
-            title={`Remove “${block.title}”?`}
-            description={`${block.type} is deleted from this site. Download it first if you may need it again.`}
-            confirmLabel="Remove block"
+            title={t('Remove “:title”?', { title: t(block.title) })}
+            description={t(
+                ':type is deleted from this site. Download it first if you may need it again.',
+                { type: block.type },
+            )}
+            confirmLabel={t('Remove block')}
             // Nothing had it before a dialog that is open from the start.
             focusAfter={button}
             form={BlockController.destroy.form(route(block.type))}
@@ -203,14 +208,14 @@ function Examples({ block }: { block: Block }) {
 
     return (
         <section
-            aria-label="Preview"
+            aria-label={t('Preview')}
             className="overflow-hidden rounded-lg border bg-card shadow-card"
         >
             <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-                <h2 className="sr-only">Preview</h2>
+                <h2 className="sr-only">{t('Preview')}</h2>
                 <Select value={name} onValueChange={setName}>
                     <SelectTrigger
-                        aria-label="Example"
+                        aria-label={t('Example')}
                         className="min-w-0 sm:min-w-52"
                     >
                         <SelectValue />
@@ -218,15 +223,15 @@ function Examples({ block }: { block: Block }) {
                     <SelectContent>
                         {typical.map(({ name }) => (
                             <SelectItem key={name} value={name}>
-                                {words(name)}
+                                {t(words(name), {}, 'example')}
                             </SelectItem>
                         ))}
                         {limits.length > 0 && (
                             <SelectGroup>
-                                <SelectLabel>Limits</SelectLabel>
+                                <SelectLabel>{t('Limits')}</SelectLabel>
                                 {limits.map(({ name }) => (
                                     <SelectItem key={name} value={name}>
-                                        {words(name)}
+                                        {t(words(name), {}, 'example')}
                                     </SelectItem>
                                 ))}
                             </SelectGroup>
@@ -239,7 +244,7 @@ function Examples({ block }: { block: Block }) {
                 // It scrolls, and not every example holds something that takes the focus.
                 tabIndex={0}
                 role="group"
-                aria-label="Preview"
+                aria-label={t('Preview')}
                 className="max-h-[70svh] overflow-auto bg-muted p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:p-8"
             >
                 <Appear key={name}>
@@ -251,9 +256,9 @@ function Examples({ block }: { block: Block }) {
                         />
                     ) : (
                         <p className="max-w-prose text-sm/6 text-muted-foreground">
-                            This example has no preview. A block it uses is
-                            missing or has changed, or the examples of this
-                            block are too large together.
+                            {t(
+                                'This example has no preview. A block it uses is missing or has changed, or the examples of this block are too large together.',
+                            )}
                         </p>
                     )}
                 </Appear>
@@ -270,7 +275,7 @@ function Settings({ schema }: { schema: PropSchema }) {
     }
 
     return (
-        <SectionCard icon={SlidersHorizontal} title="Settings" flush>
+        <SectionCard icon={SlidersHorizontal} title={t('Settings')} flush>
             {/* On a phone the cells of a row stack. The roles stay: a browser drops those of a table that is not drawn as one. */}
             <table
                 role="table"
@@ -278,18 +283,21 @@ function Settings({ schema }: { schema: PropSchema }) {
             >
                 <thead role="rowgroup" className="max-md:sr-only">
                     <tr role="row" className="border-b">
-                        {['Name', 'What it does', 'Values', 'Default'].map(
-                            (title) => (
-                                <th
-                                    key={title}
-                                    role="columnheader"
-                                    scope="col"
-                                    className={cn(cell, 'py-3 font-medium')}
-                                >
-                                    {title}
-                                </th>
-                            ),
-                        )}
+                        {[
+                            t('Name'),
+                            t('What it does'),
+                            t('Values'),
+                            t('Default'),
+                        ].map((title) => (
+                            <th
+                                key={title}
+                                role="columnheader"
+                                scope="col"
+                                className={cn(cell, 'py-3 font-medium')}
+                            >
+                                {title}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
                 <tbody role="rowgroup" className="divide-y max-md:block">
@@ -309,7 +317,7 @@ function Settings({ schema }: { schema: PropSchema }) {
                                 </span>
                                 {schema.required?.includes(name) && (
                                     <span className="block text-xs/5 text-muted-foreground">
-                                        required
+                                        {t('required')}
                                     </span>
                                 )}
                             </th>
@@ -317,7 +325,8 @@ function Settings({ schema }: { schema: PropSchema }) {
                                 role="cell"
                                 className={cn(cell, 'max-w-prose text-pretty')}
                             >
-                                {prop.description}
+                                {prop.description &&
+                                    inSentences(prop.description)}
                             </td>
                             <td role="cell" className={cn(cell, 'md:w-44')}>
                                 {prop.enum ? (
@@ -342,7 +351,7 @@ function Settings({ schema }: { schema: PropSchema }) {
                                     aria-hidden="true"
                                     className="text-muted-foreground md:hidden"
                                 >
-                                    Default:{' '}
+                                    {t('Default:')}{' '}
                                 </span>
                                 {defaultText(prop)}
                             </td>
@@ -359,30 +368,30 @@ const cell = 'px-5 md:px-3 md:py-4 md:first:pl-6 md:last:pr-6';
 /** What an author gives for a prop, without the words of the schema. */
 function typeName(prop: PropSchema) {
     if (prop.format === 'image') {
-        return 'Image';
+        return t('Image');
     }
 
     switch (schemaType(prop)) {
         case 'string':
-            return 'Text';
+            return t('Text');
         case 'boolean':
-            return 'Yes or no';
+            return t('Yes or no');
         case 'array':
-            return `List, ${prop.maxItems} at most`;
+            return t('List, :count at most', { count: prop.maxItems ?? '' });
         case 'object':
-            return 'Group';
+            return t('Group');
         default:
-            return 'Number';
+            return t('Number');
     }
 }
 
 function defaultText({ default: value }: PropSchema): ReactNode {
     if (value === undefined) {
-        return <span className="text-muted-foreground">None</span>;
+        return <span className="text-muted-foreground">{t('None')}</span>;
     }
 
     if (typeof value === 'boolean') {
-        return value ? 'Yes' : 'No';
+        return t(value ? 'Yes' : 'No');
     }
 
     return (
@@ -403,8 +412,10 @@ function MadeOf({
     return (
         <SectionCard
             icon={ListTree}
-            title="Made of"
-            description="Each block with those inside it. Where it says “from”, the value is that of a setting of this block."
+            title={t('Made of')}
+            description={t(
+                'Each block with those inside it. Where it says “from”, the value is that of a setting of this block.',
+            )}
         >
             <ul>
                 <Part node={tree} parts={parts} />
@@ -433,10 +444,10 @@ function Part({
                 <div className="min-w-0 wrap-anywhere">
                     {parts[node.type] ? (
                         <TextLink href={show(route(node.type))}>
-                            {parts[node.type]}
+                            {t(parts[node.type])}
                         </TextLink>
                     ) : (
-                        `${node.type}, which is not installed`
+                        t(':type, which is not installed', { type: node.type })
                     )}
                     {props.length > 0 && (
                         <dl className="flex flex-wrap gap-x-4 text-xs/5 text-muted-foreground">
@@ -472,7 +483,7 @@ function given(value: unknown): string {
 
     if (value && typeof value === 'object') {
         return '$bind' in value
-            ? `from ${String(value.$bind)}`
+            ? t('from :name', { name: String(value.$bind) })
             : `{${Object.entries(value)
                   .map(([name, inner]) => `${name}: ${given(inner)}`)
                   .join(', ')}}`;
@@ -491,33 +502,36 @@ function About({
     usages: Use[];
 }) {
     return (
-        <SectionCard icon={Info} title="About">
+        <SectionCard icon={Info} title={t('About')}>
             <div className="space-y-5">
-                <CopyField label="Type" value={block.type} />
+                <CopyField label={t('Type')} value={block.type} />
                 <dl className="space-y-5 text-sm/6">
                     {block.source === 'installed' && (
-                        <Fact name="Source">Installed</Fact>
+                        <Fact name={t('Source')}>{t('Installed')}</Fact>
                     )}
                     {block.data && (
-                        <Fact name="Live data">
-                            Updated on each visit. The examples here are not
-                            real.
+                        <Fact name={t('Live data')}>
+                            {t(
+                                'Updated on each visit. The examples here are not real.',
+                            )}
                         </Fact>
                     )}
                     {block.children.length > 0 && (
-                        <Fact name="Can hold">
+                        <Fact name={t('Can hold')}>
                             {block.children.includes('*')
-                                ? 'Any block'
+                                ? t('Any block')
                                 : block.children
-                                      .map((type) => parts[type] ?? type)
+                                      .map((type) =>
+                                          parts[type] ? t(parts[type]) : type,
+                                      )
                                       .join(', ')}
                         </Fact>
                     )}
-                    <Fact name="Used in">
+                    <Fact name={t('Used in')}>
                         {usages.length > 0 ? (
                             <UsedIn uses={usages} />
                         ) : (
-                            'Not used yet.'
+                            t('Not used yet.')
                         )}
                     </Fact>
                 </dl>
@@ -538,7 +552,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 // An arrow function: Inertia calls it with the props of the page, and takes any other for a component.
 BlockDetail.layout = ({ block }: { block: Block }) => ({
     breadcrumbs: [
-        { title: 'Blocks', href: index() },
-        { title: block.title, href: show(route(block.type)) },
+        { title: t('Blocks'), href: index() },
+        { title: t(block.title), href: show(route(block.type)) },
     ],
 });

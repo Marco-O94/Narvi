@@ -20,6 +20,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { t } from '@/lib/t';
 import { edit } from '@/routes/profile';
 
 // oxfmt-ignore
@@ -31,13 +32,13 @@ type Props = {
 export default function Security(props: Props) {
     return (
         <>
-            <Head title="Security" />
+            <Head title={t('Security')} />
 
             {/* Two short cards in one column, beside the list of passkeys. */}
             <div className="grid gap-6">
                 <SectionCard
                     icon={LockKeyhole}
-                    title="Password"
+                    title={t('Password')}
                     action={
                         <ChangePassword passwordRules={props.passwordRules} />
                     }
@@ -66,12 +67,12 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline">Change password</Button>
+                <Button variant="outline">{t('Change password')}</Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Change password</DialogTitle>
+                <DialogTitle>{t('Change password')}</DialogTitle>
                 <DialogDescription>
-                    Use a long one that you use nowhere else.
+                    {t('Use a long one that you use nowhere else.')}
                 </DialogDescription>
                 <Form
                     {...SecurityController.update.form()}
@@ -96,7 +97,7 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
                         <>
                             <FieldRow
                                 id="current_password"
-                                label="Current password"
+                                label={t('Current password')}
                                 required
                                 error={errors.current_password}
                             >
@@ -112,7 +113,7 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
 
                             <FieldRow
                                 id="password"
-                                label="New password"
+                                label={t('New password')}
                                 required
                                 error={errors.password}
                             >
@@ -129,7 +130,7 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
 
                             <FieldRow
                                 id="password_confirmation"
-                                label="New password, again"
+                                label={t('New password, again')}
                                 required
                                 error={errors.password_confirmation}
                             >
@@ -146,14 +147,14 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button
                                     disabled={processing}
                                     data-test="update-password-button"
                                 >
-                                    Change password
+                                    {t('Change password')}
                                 </Button>
                             </DialogFooter>
                         </>
@@ -164,11 +165,11 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
     );
 }
 
-Security.layout = {
+Security.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Your account',
+            title: t('Your account'),
             href: edit(),
         },
     ],
-};
+});

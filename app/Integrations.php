@@ -105,7 +105,7 @@ final readonly class Integrations
 
         foreach ($violations === [] ? get_object_vars($settings) : [] as $name => $value) {
             if (! SchemaValidator::isStorable($value)) {
-                $violations[] = new Violation('arguments', '/settings'.SchemaValidator::pointer($name), 'storage', 'The value cannot be stored. Remove NUL characters.');
+                $violations[] = new Violation('arguments', '/settings'.SchemaValidator::pointer($name), 'storage', __('The value cannot be stored. Remove NUL characters.'));
             }
         }
 

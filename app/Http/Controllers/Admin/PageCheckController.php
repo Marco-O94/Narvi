@@ -7,11 +7,13 @@ use App\Http\Requests\Admin\PageRequest;
 use App\Models\Page;
 use App\PageWarnings;
 use App\Site;
+use App\StoredText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 class PageCheckController extends Controller
@@ -44,7 +46,7 @@ class PageCheckController extends Controller
                     array_keys($fields),
                 ))->errors()->messages(),
             )] : []),
-            'violations' => $violations,
+            'violations' => array_map(fn (Violation $violation): Violation => new Violation($violation->file, $violation->path, $violation->rule, StoredText::ofViolation($violation->message), $violation->found), $violations),
             'warnings' => $violations === [] ? PageWarnings::for($blocks, $registry, is_string($path) ? $path : null) : [],
         ]);
     }

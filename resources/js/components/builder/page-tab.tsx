@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { edit } from '@/routes/admin/site';
+import { t, tx } from '@/lib/t';
 
 /** What the public site uses for a page that says nothing else. */
 export type SiteDefaults = {
@@ -95,14 +96,14 @@ export function PageTab({
                 <button type="submit" hidden />
                 <Group
                     icon={FileText}
-                    title="General"
+                    title={t('General')}
                     summary={doc.path}
                     problem={problem('title', 'path')}
                     startsOpen
                 >
                     <FieldRow
                         id="title"
-                        label="Title"
+                        label={t('Title')}
                         required
                         error={errors.title}
                     >
@@ -121,7 +122,7 @@ export function PageTab({
                     <div className="space-y-3">
                         <FieldRow
                             id="path"
-                            label="Path"
+                            label={t('Path')}
                             required
                             error={errors.path}
                         >
@@ -141,7 +142,10 @@ export function PageTab({
                         {redirect && (
                             <div className="rounded-md bg-muted p-3">
                                 <CheckboxField
-                                    label={`Redirect ${redirect.from} here, so old links keep working`}
+                                    label={t(
+                                        'Redirect :path here, so old links keep working',
+                                        { path: redirect.from },
+                                    )}
                                     checked={redirect.keep}
                                     onChange={redirect.onKeep}
                                 />
@@ -172,8 +176,8 @@ export function PageTab({
                 <button type="submit" hidden />
                 <Group
                     icon={Share2}
-                    title="Search and sharing"
-                    summary={isHidden ? 'Hidden from search' : ''}
+                    title={t('Search and sharing')}
+                    summary={isHidden ? t('Hidden from search') : ''}
                     problem={problem(
                         'description',
                         'seo_title',
@@ -198,7 +202,7 @@ export function PageTab({
 
                     <FieldRow
                         id="description"
-                        label="Description"
+                        label={t('Description')}
                         error={errors.description}
                     >
                         {(control) => (
@@ -218,7 +222,7 @@ export function PageTab({
                     <div className="relative">
                         <FieldRow
                             id="seo-title"
-                            label="Title for search engines"
+                            label={t('Title for search engines')}
                             error={errors.seo_title}
                         >
                             {(control) => (
@@ -238,23 +242,32 @@ export function PageTab({
                         </FieldRow>
                         {title.length > shownTitle && (
                             <span className="absolute top-0 right-0 text-xs/4 text-muted-foreground tabular-nums">
-                                {title.length}
-                                <span className="sr-only"> characters</span> of
-                                about {shownTitle}
+                                {tx(
+                                    ':count<rest> characters</rest> of about :most',
+                                    {
+                                        count: title.length,
+                                        most: shownTitle,
+                                        rest: (words) => (
+                                            <span className="sr-only">
+                                                {words}
+                                            </span>
+                                        ),
+                                    },
+                                )}
                             </span>
                         )}
                     </div>
 
                     <ShareImageField
                         value={doc.share_image}
-                        hint="About 1200 × 630 pixels."
+                        hint={t('About 1200 × 630 pixels.')}
                         error={errors.share_image}
                         onChange={(src) => onChange({ share_image: src })}
                     />
 
                     <CheckboxField
-                        label="Hide from search engines"
-                        hint="Anyone with the link can still open it."
+                        label={t('Hide from search engines')}
+                        hint={t('Anyone with the link can still open it.')}
                         checked={doc.noindex}
                         onChange={(noindex) => onChange({ noindex })}
                     />
@@ -262,13 +275,13 @@ export function PageTab({
 
                 <Group
                     icon={LayoutTemplate}
-                    title="Layout"
-                    summary={doc.layout === 'blank' ? 'Blank page' : ''}
+                    title={t('Layout')}
+                    summary={doc.layout === 'blank' ? t('Blank page') : ''}
                     problem={problem('layout')}
                 >
                     <FieldRow
                         id="layout"
-                        label="Header and footer"
+                        label={t('Header and footer')}
                         error={errors.layout}
                     >
                         {(control) => (
@@ -285,10 +298,10 @@ export function PageTab({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="template">
-                                        Those of the site
+                                        {t('Those of the site')}
                                     </SelectItem>
                                     <SelectItem value="blank">
-                                        None (blank page)
+                                        {t('None (blank page)')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -296,7 +309,7 @@ export function PageTab({
                     </FieldRow>
                     {canEditSite && (
                         <TextLink href={edit()}>
-                            Change the header and the footer
+                            {t('Change the header and the footer')}
                         </TextLink>
                     )}
                 </Group>
