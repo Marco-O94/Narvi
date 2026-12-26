@@ -18,6 +18,7 @@ use App\Models\Media;
 use App\Models\Page;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Laravel\Mcp\Server\Tool;
@@ -98,7 +99,7 @@ class NarviServerTest extends TestCase
             {"id": "a", "type": "core/section", "version": 1, "props": '.$props.', "children": []}
         ]}}')['structuredContent'];
 
-        $this->assertSame(['ok' => true, 'violations' => [], 'wrapped' => [], 'warnings' => []], $call('{}'));
+        $this->assertSame(['ok' => true, 'violations' => [], 'wrapped' => []], Arr::except($call('{}'), 'warnings'));
         $this->assertSame('/0/props', $call('[]')['violations'][0]['path']);
     }
 

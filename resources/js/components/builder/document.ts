@@ -152,6 +152,106 @@ export const losesContent = (before: BlockInstance, after: BlockInstance) => {
     return inside(after) < inside(before);
 };
 
+/** Whether the blocks of a grid are its columns, as "2 columns" makes them: boxes for the others. */
+export const hasColumns = ({ type, children }: BlockInstance) =>
+    type === 'core/grid' &&
+    children.length > 1 &&
+    children.every((child) => child.type === 'core/box');
+
+/**
+ * What takes a new block of a type in a container. A grid with columns gives it to the first that is empty, or to the last: beside
+ * them it would break their row. Another box is one more column.
+ */
+export const takerOf = (holder: BlockInstance, type: string): BlockInstance =>
+    hasColumns(holder) && type !== 'core/box'
+        ? (holder.children.find(({ children }) => children.length === 0) ??
+          holder.children.at(-1)!)
+        : holder;
+
+/** Whether a move took a section off the page, because the block that moved was the last one in it. */
+export const losesSection = (
+    before: BlockInstance[],
+    after: BlockInstance[],
+) => {
+    const left = new Set(walk(after).map(({ id }) => id));
+
+    return before.some(({ id }) => !left.has(id));
+};
+
+type Holder = { type: string; place: string | undefined };
+
+const isInColumns = (parent: Holder | undefined) =>
+    parent?.type === 'core/grid' || parent?.type === 'core/columns';
+
+const columnAt = (siblings: BlockInstance[], index: number) =>
+    `column ${index + 1} of ${siblings.length}`;
+
+/** "Section 2 of 4" among others of its type, and else "Section". */
+function numbered(siblings: BlockInstance[], index: number, title: string) {
+    const alike = siblings.filter(({ type }) => type === siblings[index].type);
+
+    return alike.length > 1
+        ? `${title} ${alike.indexOf(siblings[index]) + 1} of ${alike.length}`
+        : title;
+}
+
+/**
+ * Where a container is, in words that no other one of the page has, for who does not see it: "column 2 of 3, Grid, Section 1 of 4".
+ * Undefined for a block that takes none.
+ */
+export function placeOf(
+    siblings: BlockInstance[],
+    index: number,
+    catalogue: BlockType[],
+    parent?: Holder,
+): string | undefined {
+    const own = typeOf(catalogue, siblings[index].type);
+
+    if (!own?.children.length) {
+        return undefined;
+    }
+
+    const name = isInColumns(parent)
+        ? columnAt(siblings, index)
+        : numbered(siblings, index, own.title);
+
+    return parent?.place ? `${name}, ${parent.place}` : name;
+}
+
+/** What a block is and where, for who does not have the page before them: "Heading" and "column 2 of 3, Grid, Section 1 of 4". */
+export function whereabouts(
+    blocks: BlockInstance[],
+    id: string,
+    catalogue: BlockType[],
+): { name: string; place: string } | undefined {
+    let siblings = blocks;
+    let parent: Holder | undefined;
+
+    for (const block of trail(blocks, id)) {
+        const index = siblings.indexOf(block);
+
+        if (block.id === id) {
+            const title = typeOf(catalogue, block.type)?.title ?? block.type;
+            const isColumn = isInColumns(parent);
+
+            return {
+                name: isColumn ? title : numbered(siblings, index, title),
+                place: [isColumn && columnAt(siblings, index), parent?.place]
+                    .filter(Boolean)
+                    .join(', '),
+            };
+        }
+
+        parent = {
+            type: block.type,
+            place: placeOf(siblings, index, catalogue, parent),
+        };
+        siblings = block.children;
+    }
+
+    return undefined;
+}
+
 /** The name of a block in the messages of the builder: what it says, or else what it is. */
 export function nameOf(block: BlockInstance, catalogue: BlockType[]): string {
     const text = textIn(block, catalogue);
@@ -304,7 +404,13 @@ export function movesOf(
     const place = locate(blocks, id);
     const { block, parent, siblings = [], index = 0 } = place ?? {};
     const above = siblings[index - 1];
-    const outer = parent && locate(blocks, parent.id);
+    const inside = above && block && takerOf(above, block.type);
+    const around = parent && locate(blocks, parent.id);
+    // Out of a column is out of its grid.
+    const outer =
+        around?.parent && takerOf(around.parent, block!.type) !== around.parent
+            ? locate(blocks, around.parent.id)
+            : around;
     const fits = (target: BlockInstance | undefined) =>
         block !== undefined &&
         (!target || accepts(typeOf(catalogue, target.type), block.type));
@@ -324,8 +430,8 @@ export function movesOf(
             above !== undefined &&
                 fits(above) &&
                 !isSection(block!.type, catalogue),
-            above?.id,
-            above?.children.length,
+            inside?.id,
+            inside?.children.length,
         ),
         out: to(
             outer !== undefined && fits(outer.parent),
@@ -373,9 +479,11 @@ export function endFor(
         [last] = last.children;
     }
 
+    const holder = last && takerOf(last, type);
+
     return {
-        parentId: last?.id,
-        index: (last?.children ?? blocks).length,
+        parentId: holder?.id,
+        index: (holder?.children ?? blocks).length,
     };
 }
 
@@ -417,7 +525,7 @@ export function spotFor(
                           parentId: holder.id,
                           index: holder.children.indexOf(next) + 1,
                       }
-                    : insideOf(holder);
+                    : insideOf(takerOf(holder, type));
             }
         }
     }

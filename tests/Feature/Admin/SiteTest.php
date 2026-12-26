@@ -35,6 +35,7 @@ class SiteTest extends TestCase
             $this->actingAs($user);
             $assertRefused($this->get(route('admin.site.edit')));
             $assertRefused($this->put(route('admin.site.update'), self::site()));
+            $assertRefused($this->get(route('admin.site.revision')));
             $assertRefused($this->get(route('admin.site.part.edit', 'footer')));
             $assertRefused($this->put(route('admin.site.part.update', 'footer'), ['revision' => 0, 'footer' => []]));
             $assertRefused($this->post(route('admin.site.restore', 0), ['revision' => 0]));
@@ -55,6 +56,16 @@ class SiteTest extends TestCase
             ->has('themeOptions.font', 8)
             ->where('rendering.status', 'warning')
             ->where('history', []));
+    }
+
+    public function test_an_open_editor_hears_who_changed_the_site(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(['name' => 'Ada']));
+        $this->getJson(route('admin.site.revision', ['revision' => 0]))->assertExactJson(['revision' => 0, 'change' => null]);
+
+        Site::current()->save(['name' => 'Oak']);
+
+        $this->getJson(route('admin.site.revision', ['revision' => 0]))->assertJson(['revision' => 1, 'change' => ['summary' => 'name changed', 'user' => ['name' => 'Ada'], 'token' => null]]);
     }
 
     public function test_the_builder_receives_the_header_or_the_footer_with_the_other_one_as_visitors_see_it(): void

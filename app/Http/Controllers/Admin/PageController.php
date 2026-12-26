@@ -38,6 +38,7 @@ class PageController extends Controller
         $languages = array_map(strval(...), array_keys((array) $site->languages));
         $views = [
             'check' => ['has_proposal', []],
+            'published' => ['has_public', []],
             'drafts' => ['has_draft', []],
             ...array_combine(array_map(fn (string $language): string => "without-$language", $languages), array_map(fn (string $language): array => ['? <> all(in_languages)', [$language]], $languages)),
         ];
@@ -133,6 +134,14 @@ class PageController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Page saved.')]);
 
         return redirect()->route('admin.pages.edit', $page);
+    }
+
+    /**
+     * Whether the page changed after the revision that an open editor holds, as JSON. The editor asks now and then.
+     */
+    public function revision(Request $request, int $id): JsonResponse
+    {
+        return response()->json(Revision::newer($id, $request->integer('revision'), Page::query()->whereKey($id)->value('revision')));
     }
 
     /**

@@ -8,7 +8,7 @@ import {
     typeOf,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { endFor } from '@/components/builder/document';
+import { endFor, takerOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { partOfProp } from '@/components/builder/edit-tab';
 import { defaultsOf, resolve } from '@/components/builder/expand';
@@ -63,7 +63,7 @@ export const useHeld = () =>
         () => none,
     );
 
-/** Where a copied block goes: into the selected one when that is an empty container, or else after it. Undefined when its parent refuses it. */
+/** Where a copied block goes: into the selected one when that is an empty container or a column, or else after it. Undefined when its parent refuses it. */
 export function pasteSpot(
     blocks: BlockInstance[],
     selected: string | null,
@@ -88,8 +88,12 @@ export function pasteSpot(
         return { parentId: undefined, index: blocks.indexOf(holder) + 1 };
     }
 
-    if (block.children.length === 0 && block.id !== copied.id && fits(block)) {
-        return { parentId: block.id, index: 0 };
+    const isEmpty = block.children.length === 0 && block.id !== copied.id;
+    // Beside it the copy would break the row of the columns.
+    const isColumn = parent && takerOf(parent, copied.type) !== parent;
+
+    if ((isEmpty || isColumn) && fits(block)) {
+        return { parentId: block.id, index: block.children.length };
     }
 
     return !parent || fits(parent)

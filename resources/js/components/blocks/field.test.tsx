@@ -5,17 +5,37 @@ import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vite-plus/test';
 import { ObjectFields } from '@/components/blocks/field';
 import { AnchorsContext } from '@/components/blocks/link-input';
-import { isBlank } from '@/components/blocks/schema';
+import { forPeople, isBlank, wordOf } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 const images = [
-    { id: 1, src: '/storage/media/chair.jpg', name: 'a.jpg', alt: 'A chair' },
+    {
+        id: 1,
+        src: '/storage/media/chair.jpg',
+        name: 'a.jpg',
+        alt: 'A chair',
+        digital_source_type: 'trainedAlgorithmicMedia',
+    },
     { id: 2, src: '/storage/media/table.jpg', name: 'b.jpg', alt: null },
 ];
 
-const submit = vi.fn(({ url }: { url: string }) => {
+type Answers = {
+    onSuccess: (answer: object) => void;
+    onError: (errors: object) => void;
+};
+
+const uploaded = vi.fn<(answers: Answers) => void>();
+const transform = vi.fn();
+const cancel = vi.fn();
+const submit = vi.fn(({ url }: { url: string }, answers?: Answers) => {
+    if (url === '/admin/media') {
+        uploaded(answers!);
+
+        return Promise.resolve();
+    }
+
     const search = new URLSearchParams(url.split('?')[1]).get('search') ?? '';
     const link = (label: string, to: string | null) => ({
         label,
@@ -63,7 +83,7 @@ const submit = vi.fn(({ url }: { url: string }) => {
 });
 
 vi.mock('@inertiajs/react', () => ({
-    useHttp: () => ({ submit, processing: false }),
+    useHttp: () => ({ submit, transform, cancel, processing: false }),
 }));
 
 function edit(
@@ -144,6 +164,129 @@ test('an optional object is added, also with its defaults, and removed', () => {
 
     editor.click('Remove Cta');
     expect(editor.value()).toEqual({});
+});
+
+test('the values of a choice are words for people', () => {
+    const sizes = ['sm', 'md', '2xl'];
+    expect(sizes.map((size) => wordOf(size, sizes))).toEqual([
+        'Small',
+        'Normal',
+        'Extra large 2',
+    ]);
+
+    const across = ['start', 'center', 'end'];
+    expect(across.map((side) => wordOf(side, across))).toEqual([
+        'Left',
+        'Centre',
+        'Right',
+    ]);
+    const down = ['stretch', ...across];
+    expect(wordOf('start', down)).toBe('Top');
+    expect(wordOf('start', ['baseline', ...down])).toBe('Left or top');
+
+    expect(wordOf('primary', ['none', 'primary'])).toBe('Brand colour');
+    expect(wordOf('primary', ['primary', 'secondary'])).toBe('Primary');
+    // Those that nobody listed, and those written for people already.
+    expect(wordOf('with-seconds', [])).toBe('With seconds');
+    expect(wordOf('constructor', [])).toBe('Constructor');
+    expect(wordOf('Dark red', [])).toBe('Dark red');
+    expect(wordOf(3, [])).toBe('3');
+});
+
+test('a choice shows its default as any other value, and is left out of the data with it', () => {
+    const editor = edit(
+        {
+            tone: {
+                type: 'string',
+                enum: ['default', 'muted'],
+                default: 'default',
+            },
+            level: { type: 'integer', enum: [1, 2] },
+        },
+        { tone: 'muted' },
+    );
+    const shown = () =>
+        [...editor.container.querySelectorAll('[role=combobox]')].map(
+            ({ textContent }) => textContent,
+        );
+    expect(shown()).toEqual(['Quiet', 'Not set']);
+
+    const other = edit({
+        tone: {
+            type: 'string',
+            enum: ['default', 'muted'],
+            default: 'default',
+        },
+    });
+    expect(other.container.querySelector('[role=combobox]')?.textContent).toBe(
+        'Normal',
+    );
+});
+
+test('a person reads only the first sentence of what a prop is, at any depth', () => {
+    const description =
+        'The links, most important first. Use "sm" in a header.';
+
+    expect(
+        forPeople({
+            type: 'array',
+            description,
+            items: {
+                type: 'object',
+                properties: { label: { type: 'string', description } },
+            },
+        }),
+    ).toEqual({
+        type: 'array',
+        description: 'The links, most important first.',
+        items: {
+            type: 'object',
+            properties: {
+                label: {
+                    type: 'string',
+                    description: 'The links, most important first.',
+                },
+            },
+        },
+    });
+});
+
+const shipped = Object.values(
+    import.meta.glob<{ type: string; props: PropSchema }>(
+        ['/blocks/core/*/block.json', '/modules/*/blocks/*/*/block.json'],
+        { eager: true, import: 'default' },
+    ),
+);
+
+test('the help of every block of Narvi is short, and names no value of a choice and no prop as the data does', () => {
+    const wrong: string[] = [];
+    const read = (schema: PropSchema, at: string, names: string[]) => {
+        const help = schema.description ?? '';
+
+        if (
+            help.length > 130 ||
+            help.includes('URL') ||
+            [...names, ...(schema.enum ?? [])].some((name) =>
+                help.includes(`"${String(name)}"`),
+            )
+        ) {
+            wrong.push(`${at}: ${help}`);
+        }
+
+        const properties = Object.entries(schema.properties ?? {});
+        const inside = [...names, ...properties.map(([name]) => name)];
+        properties.forEach(([name, property]) =>
+            read(property, `${at}/${name}`, inside),
+        );
+
+        if (schema.items) {
+            read(schema.items, `${at}/*`, names);
+        }
+    };
+    shipped.forEach(({ type, props }) => read(forPeople(props), type, []));
+
+    expect(shipped.length).toBeGreaterThan(30);
+    expect(wrong).toEqual([]);
 });
 
 test('one of a few numbers is a row of buttons, and pressing the chosen one keeps it', () => {
@@ -341,8 +484,7 @@ async function pick(editor: ReturnType<typeof edit>, name: string) {
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     act(() =>
         document
-            .querySelector<HTMLImageElement>(`img[alt="${name}"]`)!
-            .closest('button')!
+            .querySelector<HTMLButtonElement>(`button[title*="${name}"]`)!
             .click(),
     );
 }
@@ -361,6 +503,53 @@ test('an image from the library brings its alternative text when there is none',
         src: '/storage/media/table.jpg',
         alt: 'A chair',
     });
+});
+
+test('the picker names each image and says what it misses', async () => {
+    const editor = edit(image, {});
+    editor.click('Choose Image from the library');
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    const [chair, table] = document.querySelectorAll('button[title*=".jpg"]');
+
+    expect(chair.textContent).toContain('a.jpg');
+    expect(chair.textContent).toContain('Made with AI');
+    expect(chair.textContent).not.toContain('No alternative text');
+    expect(table.textContent).toContain('No alternative text');
+    act(() => (chair as HTMLButtonElement).click());
+});
+
+test('an image uploaded in the picker is chosen, and a refused one says why', async () => {
+    const editor = edit(image, {});
+    const input = () =>
+        document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const choose = (file: File) => {
+        Object.defineProperty(input(), 'files', { value: [file] });
+        act(() => {
+            input().dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    };
+    editor.click('Choose Image from the library');
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    const file = new File(['x'], 'sofa.jpg', { type: 'image/jpeg' });
+    choose(file);
+    expect(transform.mock.lastCall![0]()).toEqual({ file });
+    act(() =>
+        uploaded.mock.lastCall![0].onError({ file: 'The image has code.' }),
+    );
+    expect(document.querySelector('[role=dialog]')!.textContent).toContain(
+        'The image has code.',
+    );
+
+    act(() =>
+        uploaded.mock.lastCall![0].onSuccess({
+            image: { src: '/storage/media/sofa.jpg', alt: null },
+        }),
+    );
+    expect(editor.value()).toEqual({ src: '/storage/media/sofa.jpg' });
+    expect(document.querySelector('input[type=file]')).toBeNull();
+    // What still comes after it is closed chooses nothing.
+    expect(cancel).toHaveBeenCalled();
 });
 
 test('an image without a sibling for its alternative text sets only itself', async () => {
@@ -397,8 +586,8 @@ test('the picker searches and opens the other pages of the library', async () =>
     expect(submit.mock.lastCall![0].url).toBe(
         '/admin/media/library?search=b.jpg',
     );
-    expect(document.querySelector('img[alt="A chair"]')).toBeNull();
-    expect(document.querySelector('img[alt="b.jpg"]')).not.toBeNull();
+    expect(document.querySelector('button[title*="A chair"]')).toBeNull();
+    expect(document.querySelector('button[title*="b.jpg"]')).not.toBeNull();
 
     act(() =>
         document

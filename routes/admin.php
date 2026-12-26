@@ -37,6 +37,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     Route::get('pages/links', [PageController::class, 'links'])->middleware(LeaveSessionUnchanged::class)->name('pages.links');
     Route::get('pages/trash', [PageController::class, 'trash'])->name('pages.trash');
+    // Not the page itself, which this would read with all of its blocks. Up to 18 digits: a longer id does not fit the column.
+    Route::get('pages/{id}/revision', [PageController::class, 'revision'])->where('id', '[0-9]{1,18}')->middleware(LeaveSessionUnchanged::class.':idle')->name('pages.revision');
 
     // Up to 18 digits: a longer id does not fit the column.
     Route::where(['trashed' => '[0-9]{1,18}'])->group(function () {
@@ -67,6 +69,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::middleware('can:administer')->group(function () {
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
+        Route::get('site/revision', [SiteController::class, 'revision'])->middleware(LeaveSessionUnchanged::class.':idle')->name('site.revision');
         Route::whereIn('part', Site::BLOCKS)->group(function () {
             Route::get('site/{part}', [SiteController::class, 'editPart'])->name('site.part.edit');
             Route::put('site/{part}', [SiteController::class, 'updatePart'])->name('site.part.update');

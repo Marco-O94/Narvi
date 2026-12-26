@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
 import { RelativeTime } from '@/components/relative-time';
+import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { Button } from '@/components/ui/button';
 
 /** A state that was replaced, and the change that replaced it. */
@@ -16,8 +17,23 @@ export type HistoryEntry = {
     summary: string;
     user: { id: number; name: string } | null;
     token: string | null;
+    /** Made by the local MCP server, or by a command. */
+    local: boolean;
     replaced_at: string;
 };
+
+/** Who made a change. */
+export const changedBy = ({
+    user,
+    token,
+    local,
+}: Pick<HistoryEntry, 'user' | 'token' | 'local'>) =>
+    [
+        user?.name ?? (local ? 'Local agent' : 'A deleted account'),
+        token && `with the token “${token}”`,
+    ]
+        .filter(Boolean)
+        .join(' ');
 
 export function History({
     entries,
@@ -50,8 +66,7 @@ export function History({
                     meta={
                         <>
                             <RelativeTime date={entry.replaced_at} />
-                            {entry.user && `, ${entry.user.name}`}
-                            {entry.token && ` with the token “${entry.token}”`}
+                            {`, ${changedBy(entry)}`}
                         </>
                     }
                     actions={
@@ -79,6 +94,8 @@ export function History({
                                 options: { preserveState: 'errors' },
                             }}
                             data={{ revision }}
+                            conflictHint={reloadHint}
+                            conflictAction={<ReloadButton />}
                         />
                     }
                 />

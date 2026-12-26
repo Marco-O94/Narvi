@@ -1,14 +1,17 @@
 import { CircleAlert } from 'lucide-react';
 import { Fragment } from 'react';
 import { Appear } from '@/components/motion';
+import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { inWords } from '@/lib/error-words';
 
 /** Why the editor of a page or of the site did not save. */
 export function SaveErrors({
+    title = 'Not saved',
     errors,
     fields,
 }: {
+    title?: string;
     errors: Record<string, string>;
     /** The labels of the fields of a form, by id: those with an error are named, and each leads to its field. */
     fields?: Record<string, string>;
@@ -26,24 +29,14 @@ export function SaveErrors({
         <Appear from={{ y: 6 }}>
             <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" />
-                <AlertTitle>Not saved</AlertTitle>
+                <AlertTitle>{title}</AlertTitle>
                 <AlertDescription>
                     {errors.revision ? (
                         <>
                             <p>
-                                {errors.revision} Reload to see the current
-                                version. That discards what you have not saved:
-                                copy what you want to keep first.
+                                {errors.revision} {reloadHint}
                             </p>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="mt-1"
-                                onClick={() => window.location.reload()}
-                            >
-                                Reload
-                            </Button>
+                            <ReloadButton />
                         </>
                     ) : (
                         <p>
@@ -65,6 +58,10 @@ export function SaveErrors({
                                 </Fragment>
                             ))}
                             {refused.length > 0 && '.'}
+                            {/* Of the page as a whole, and not of a block: that it is public, so it cannot be saved unfinished. */}
+                            {errors.blocks &&
+                                Object.keys(errors).length > 1 &&
+                                ` ${inWords(errors.blocks)}`}
                         </p>
                     )}
                 </AlertDescription>

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Languages as LanguagesIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import { LinkInput } from '@/components/blocks/link-input';
@@ -104,6 +104,7 @@ export function Languages({
 
     return (
         <Group
+            icon={LanguagesIcon}
             title="Languages"
             summary={[
                 doc.language ?? '',
@@ -112,7 +113,6 @@ export function Languages({
                 .map(languageName)
                 .join(', ')}
             problem={problem}
-            startsOpen
         >
             {page ? (
                 <>

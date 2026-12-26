@@ -19,6 +19,7 @@ import {
     isBlank,
     itemName,
     schemaType,
+    wordOf,
 } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
@@ -271,13 +272,14 @@ function Field({ value: given, ...others }: FieldProps) {
         >
             {(control) => {
                 if (options) {
-                    const unset = hasDefault
-                        ? `Default (${placeholder})`
-                        : 'Not set';
+                    // Left out it is the default, and choosing the default leaves it out.
+                    const shown =
+                        value ?? (required ? undefined : schema.default);
                     const selected = options.findIndex(
                         (option) =>
-                            JSON.stringify(option) === JSON.stringify(value),
+                            JSON.stringify(option) === JSON.stringify(shown),
                     );
+                    const canBeUnset = !required && !hasDefault;
                     const { required: _, ...trigger } = control;
 
                     // A few numbers, one of which must be chosen, such as the level of a title.
@@ -301,7 +303,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         value={String(index)}
                                         className="flex-1 rounded-sm! hover:bg-transparent data-[state=on]:bg-card data-[state=on]:shadow-xs"
                                     >
-                                        {text(option)}
+                                        {wordOf(option, options)}
                                     </ToggleGroupItem>
                                 ))}
                             </ToggleGroup>
@@ -313,9 +315,9 @@ function Field({ value: given, ...others }: FieldProps) {
                             value={
                                 selected >= 0
                                     ? String(selected)
-                                    : required
-                                      ? ''
-                                      : 'unset'
+                                    : canBeUnset
+                                      ? 'unset'
+                                      : ''
                             }
                             onValueChange={(index) =>
                                 onChange(
@@ -333,9 +335,9 @@ function Field({ value: given, ...others }: FieldProps) {
                                 <SelectValue placeholder="Choose" />
                             </SelectTrigger>
                             <SelectContent avoidCollisions>
-                                {!required && (
+                                {canBeUnset && (
                                     <SelectItem value="unset">
-                                        {unset}
+                                        Not set
                                     </SelectItem>
                                 )}
                                 {options.map((option, index) => (
@@ -343,7 +345,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         key={text(option)}
                                         value={String(index)}
                                     >
-                                        {text(option)}
+                                        {wordOf(option, options)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

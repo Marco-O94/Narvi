@@ -31,7 +31,7 @@
                             "role": "image",
                             "format": "image",
                             "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
-                            "description": "Address of the image file, from the media library: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
+                            "description": "The image, chosen from the media library or by its address. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
                         },
                         "alt": {
                             "type": "string",
@@ -107,28 +107,28 @@
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Enlarge the image",
-                "description": "Only with \"enlarge\": what pressing an image does, for screen readers, in the language of the page."
+                "description": "What pressing an image does, for screen readers, in the language of the page. Only with \"enlarge\"."
             },
             "previousLabel": {
                 "type": "string",
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Previous image",
-                "description": "Only with \"enlarge\": name of the button to the previous image, for screen readers, in the language of the page."
+                "description": "Name of the button to the previous image, for screen readers, in the language of the page. Only with \"enlarge\"."
             },
             "nextLabel": {
                 "type": "string",
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Next image",
-                "description": "Only with \"enlarge\": name of the button to the next image, for screen readers, in the language of the page."
+                "description": "Name of the button to the next image, for screen readers, in the language of the page. Only with \"enlarge\"."
             },
             "closeLabel": {
                 "type": "string",
                 "pattern": "\\S",
                 "maxLength": 60,
                 "default": "Close",
-                "description": "Only with \"enlarge\": name of the button that closes the window, for screen readers, in the language of the page."
+                "description": "Name of the button that closes the window, for screen readers, in the language of the page. Only with \"enlarge\"."
             }
         }
     },

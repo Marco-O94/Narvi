@@ -1,13 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    CircleCheck,
-    ImageUp,
-    SearchX,
-    Sparkles,
-    TriangleAlert,
-} from 'lucide-react';
+import { CircleCheck, ImageUp, SearchX, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { DragEvent, ReactNode } from 'react';
+import type { DragEvent } from 'react';
 import MediaController from '@/actions/App/Http/Controllers/Admin/MediaController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
@@ -16,12 +10,12 @@ import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Form } from '@/components/form';
+import { fileSize, imageFiles, MediaPicture } from '@/components/media-picture';
 import { AnimatedItem, AnimatedList, Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { Refusal } from '@/components/refusal';
 import { SectionNav } from '@/components/section-nav';
-import { StatusBadge } from '@/components/status-badge';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,11 +30,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { useLastResult } from '@/hooks/use-last-result';
 import { index } from '@/routes/admin/media';
 import type { MediaItem, Paginated } from '@/types';
-
-const size = (bytes: number) =>
-    bytes < 1024 * 1024
-        ? `${Math.ceil(bytes / 1024)} KB`
-        : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const holdsFiles = (event: DragEvent) =>
     event.dataTransfer.types.includes('Files');
@@ -70,7 +59,7 @@ export default function MediaLibrary({
     const [dragging, setDragging] = useState(false);
     const { status, uploading, errors, upload } = useUpload(maxBytes);
 
-    const formats = `JPEG, PNG, WebP, GIF or AVIF, ${size(maxBytes)} at most each.`;
+    const formats = `JPEG, PNG, WebP, GIF or AVIF, ${fileSize(maxBytes)} at most each.`;
     const go = (view: string) =>
         router.get(
             index(),
@@ -130,7 +119,7 @@ export default function MediaLibrary({
                                 multiple
                                 hidden
                                 aria-label="Images to upload"
-                                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                                accept={imageFiles}
                                 onChange={({ target }) => {
                                     const files = [...(target.files ?? [])];
                                     target.value = '';
@@ -307,7 +296,7 @@ function useUpload(maxBytes: number) {
             setProgress(`Uploading ${position + 1} of ${files.length}…`);
 
             if (file.size > maxBytes) {
-                refuse(`The image must be ${size(maxBytes)} at most.`);
+                refuse(`The image must be ${fileSize(maxBytes)} at most.`);
                 continue;
             }
 
@@ -407,24 +396,11 @@ const madeBy: [string, string][] = [
     ['digitalCreation', 'Drawn or designed by a person'],
 ];
 
-/** The mark on a picture, of those in the view "Made with AI": Media::OF_AI. */
-const ofAi: Partial<Record<string, string>> = {
-    trainedAlgorithmicMedia: 'Made with AI',
-    compositeWithTrainedAlgorithmicMedia: 'In part with AI',
-};
-
 /** Those that a person chooses from, and the one that the file says when it is another. */
 const sourceTypes = (own: string | null) =>
     own === null || madeBy.some(([type]) => type === own)
         ? madeBy
         : [...madeBy, [own, own] as [string, string]];
-
-/** Written on the picture, so it has a ground and an edge of its own. */
-const Mark = ({ children }: { children: ReactNode }) => (
-    <span className="max-w-full rounded-full bg-card ring-1 ring-border">
-        {children}
-    </span>
-);
 
 function MediaTile({ item }: { item: MediaItem }) {
     const { flash } = usePage();
@@ -435,7 +411,6 @@ function MediaTile({ item }: { item: MediaItem }) {
     const reasons = useRef<HTMLDivElement>(null);
     const usedAt = flash.usedAt as Record<string, string> | undefined;
     const form = `image-${item.id}`;
-    const ai = item.digital_source_type && ofAi[item.digital_source_type];
 
     return (
         <DetailSheet
@@ -445,44 +420,13 @@ function MediaTile({ item }: { item: MediaItem }) {
                 setRefused(null);
             }}
             title={item.name}
-            description={`${item.width} × ${item.height} pixels, ${size(item.size)}`}
+            description={`${item.width} × ${item.height} pixels, ${fileSize(item.size)}`}
             trigger={
                 <button
                     type="button"
                     className="group relative block w-full rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                    <img
-                        src={item.thumbnail}
-                        alt=""
-                        loading="lazy"
-                        className="aspect-square w-full rounded-lg border bg-muted object-contain transition-colors group-hover:border-input"
-                    />
-                    <span className="mt-2 block truncate text-sm/5 font-medium">
-                        {item.name}
-                    </span>
-                    <span className="block text-xs/4 text-muted-foreground tabular-nums">
-                        {item.width} × {item.height}, {size(item.size)}
-                    </span>
-                    <span className="absolute top-2 right-1 left-2 flex flex-col items-start gap-1">
-                        {ai && (
-                            <Mark>
-                                <span className="flex h-6 items-center gap-1.5 px-2 text-xs font-medium">
-                                    <Sparkles
-                                        aria-hidden="true"
-                                        className="size-3.5 shrink-0"
-                                    />
-                                    {ai}
-                                </span>
-                            </Mark>
-                        )}
-                        {!item.alt && (
-                            <Mark>
-                                <StatusBadge state="improve">
-                                    No alternative text
-                                </StatusBadge>
-                            </Mark>
-                        )}
-                    </span>
+                    <MediaPicture item={item} />
                 </button>
             }
             footer={

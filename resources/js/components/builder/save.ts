@@ -168,7 +168,7 @@ export function useSave({
         isBusy,
         errors: ofBlocks(saving.errors, part),
         /** Why it did not save what is written about the page, for as long as it is still written. */
-        fields: useFreshErrors(saving.errors, doc),
+        fields: ofBlocks(useFreshErrors(saving.errors, doc), part),
         refusal: publishing.errors as Record<string, string>,
         revision,
         setRevision,

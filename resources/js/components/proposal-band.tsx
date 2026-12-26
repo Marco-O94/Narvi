@@ -32,7 +32,7 @@ export function Change({ from, to }: { from: ReactNode; to: ReactNode }) {
     );
 }
 
-/** An agent proposes, a person decides. Nothing else in the panel is navy. Above the list or the form that it is about, only while it waits. */
+/** An agent proposes, a person decides. Above the list or the form that it is about, only while it waits. */
 export function ProposalBand({
     title,
     media,
@@ -59,7 +59,7 @@ export function ProposalBand({
     return (
         <section
             aria-labelledby={id}
-            className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg band px-6 py-4 [&_[data-slot=button].border:not(:hover)]:bg-transparent"
+            className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg border border-input bg-card px-6 py-4 shadow-card"
         >
             {media}
             <div className="min-w-0 flex-1 basis-80 max-sm:basis-full">

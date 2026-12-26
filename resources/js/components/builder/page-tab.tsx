@@ -1,3 +1,4 @@
+import { FileText, LayoutTemplate, Share2 } from 'lucide-react';
 import type { ComponentProps, SubmitEvent } from 'react';
 import type { PageDocument } from '@/components/builder/document';
 import { Group } from '@/components/builder/group';
@@ -92,7 +93,13 @@ export function PageTab({
             <form {...form}>
                 {/* Enter in a field saves. */}
                 <button type="submit" hidden />
-                <div className="space-y-5 border-b px-4 pt-4 pb-5">
+                <Group
+                    icon={FileText}
+                    title="General"
+                    summary={doc.path}
+                    problem={problem('title', 'path')}
+                    startsOpen
+                >
                     <FieldRow
                         id="title"
                         label="Title"
@@ -142,7 +149,7 @@ export function PageTab({
                             </div>
                         )}
                     </div>
-                </div>
+                </Group>
 
                 {doc.language !== undefined && (
                     <Languages
@@ -165,6 +172,7 @@ export function PageTab({
             <form {...form}>
                 <button type="submit" hidden />
                 <Group
+                    icon={Share2}
                     title="Search and sharing"
                     summary={
                         isHidden ? 'Hidden from search' : 'Shown in search'
@@ -253,6 +261,7 @@ export function PageTab({
                 </Group>
 
                 <Group
+                    icon={LayoutTemplate}
                     title="Layout"
                     summary={
                         doc.layout === 'blank'

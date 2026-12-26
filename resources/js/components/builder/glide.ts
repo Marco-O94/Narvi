@@ -155,8 +155,9 @@ export function glide(
 ) {
     const { page, stage } = scene;
 
-    // Not in jsdom, and not one inside another.
-    if (isChanging || !page.animate) {
+    // Not in jsdom, and not one inside another. Nor in a tab that the browser does not paint: no movement ends there, and the copy of
+    // the page that fades over the new one, with all of its buttons, would stay.
+    if (isChanging || !page.animate || document.hidden) {
         change();
         scene.measure();
         flight?.land(flight.goal(), undefined);

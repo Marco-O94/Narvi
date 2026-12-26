@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 import { blockLook, firstSentence } from '@/components/blocks/block-groups';
 import { ObjectFields } from '@/components/blocks/field';
+import { forPeople } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type {
     BlockErrors,
@@ -182,7 +183,7 @@ export function EditTab({
                     <ObjectFields
                         // The fields of another block hold no state of this one.
                         key={block.id}
-                        schema={type.props}
+                        schema={forPeople(type.props)}
                         value={block.props}
                         path="/props"
                         errors={errors}

@@ -119,6 +119,7 @@ class Page extends Model
             string_agg(title || chr(10) || path, chr(10)) as words,
             array_agg(coalesce(language, '')) as in_languages,
             bool_or(published_at is null) as has_draft,
+            bool_or(published_at is not null) as has_public,
             bool_or(exists (select from proposals where proposals.page_id = pages.id)) as has_proposal
             SQL);
 

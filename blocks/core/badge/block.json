@@ -27,7 +27,7 @@
                     "outline"
                 ],
                 "default": "muted",
-                "description": "\"primary\" is filled with the brand colour: for the one that must be seen. \"muted\" is quiet and does not show on a \"muted\" background, \"outline\" shows on every one."
+                "description": "How much it stands out. \"primary\" is filled with the brand colour: for the one that must be seen. \"muted\" is quiet and does not show on a \"muted\" background, \"outline\" shows on every one."
             }
         }
     },

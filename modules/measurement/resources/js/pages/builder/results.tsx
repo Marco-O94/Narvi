@@ -1,3 +1,4 @@
+import { ChartColumn } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Group, More } from '@/components/builder/group';
 import TextLink from '@/components/text-link';
@@ -132,6 +133,7 @@ export default function Results({ note, sources, resultsUrl }: ResultsProps) {
 
     return (
         <Group
+            icon={ChartColumn}
             title="Results"
             summary={
                 first

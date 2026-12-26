@@ -18,7 +18,7 @@
                     "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                     "maxLength": 100
                 },
-                "description": "The codes of the offers to show, in this order: \"code\" in booking_list_offers. Leave it out for all, in the order of the panel. One that is not public is left out."
+                "description": "The codes of the offers to show, in this order. A code is \"code\" in booking_list_offers. Leave it out for all, in the order of the panel. One that is not public is left out."
             },
             "columns": {
                 "type": "integer",

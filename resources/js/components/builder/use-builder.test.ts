@@ -1,13 +1,16 @@
 import { expect, test } from 'vite-plus/test';
+import { locate } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import {
     arrange,
     changedPath,
     insideOf,
     losesContent,
+    losesSection,
     moveTo,
     movesOf,
     place,
+    placeOf,
     setProps,
     spotFor,
     startBlock,
@@ -232,6 +235,57 @@ test('a move takes the block to where the page shows it', () => {
     expect(to('s', 's', 0)).toBe(blocks);
 });
 
+test('a section that a move takes away is noticed, and one that stays is not', () => {
+    const blocks = [
+        block('s', 'section', [block('a', 'text')]),
+        block('t', 'section', [block('b', 'text'), block('c', 'text')]),
+    ];
+    const isLost = (id: string, parentId: string | undefined, index = 0) =>
+        losesSection(
+            blocks,
+            moveTo(blocks, id, { parentId, index }, catalogue),
+        );
+
+    expect(isLost('a', 't')).toBe(true);
+    expect(isLost('b', 's')).toBe(false);
+    // The section itself goes there, with its block.
+    expect(isLost('a', undefined, 2)).toBe(false);
+});
+
+test('each container has a place of its own in words', () => {
+    const types = [...catalogue, type('grid', { children: ['*'] })];
+    const names = (
+        siblings: BlockInstance[],
+        parent?: Parameters<typeof placeOf>[3],
+    ): (string | undefined)[] =>
+        siblings.flatMap((block, index) => {
+            const place = placeOf(siblings, index, types, parent);
+
+            return [
+                place,
+                ...names(block.children, { type: block.type, place }),
+            ];
+        });
+
+    expect(
+        names([
+            block('s', 'section', [
+                block('g', 'grid', [block('x', 'box'), block('a', 'text')]),
+                block('h', 'grid'),
+            ]),
+            block('t', 'section', [block('y', 'box')]),
+        ]),
+    ).toEqual([
+        'section 1 of 2',
+        'grid 1 of 2, section 1 of 2',
+        'column 1 of 2, grid 1 of 2, section 1 of 2',
+        undefined,
+        'grid 2 of 2, section 1 of 2',
+        'section 2 of 2',
+        'box, section 2 of 2',
+    ]);
+});
+
 test('a click in the library adds beside the selection, or inside a container', () => {
     const blocks = [
         block('s', 'section', [block('x', 'box', [block('a', 'text')])]),
@@ -245,6 +299,48 @@ test('a click in the library adds beside the selection, or inside a container', 
     expect(spot('x', 'text')).toEqual({ parentId: 'x', index: 1 });
     expect(spot('a', 'hero')).toEqual({ parentId: undefined, index: 1 });
     expect(spot('gone', 'text')).toEqual({ parentId: undefined, index: 2 });
+});
+
+test('a block that comes to a grid with columns goes into one of them, and out of one it leaves the grid', () => {
+    const types = [...catalogue, type('grid', { children: ['*'] })];
+    const page = (...columns: BlockInstance[]) => [
+        block('s', 'section', [
+            block('g', 'grid', columns),
+            block('t', 'text'),
+        ]),
+    ];
+    const full = (id: string) => block(id, 'box', [block(`in-${id}`, 'text')]);
+    const click = (blocks: BlockInstance[], name: string) =>
+        spotFor(blocks, 'g', `core/${name}`, types);
+
+    // The first that is empty, or the last.
+    expect(click(page(full('x'), block('y', 'box')), 'text')).toEqual({
+        parentId: 'y',
+        index: 0,
+    });
+    expect(click(page(full('x'), full('y')), 'text')).toEqual({
+        parentId: 'y',
+        index: 1,
+    });
+    // One more column, and a grid of other blocks.
+    expect(click(page(full('x'), full('y')), 'box')).toEqual({
+        parentId: 'g',
+        index: 2,
+    });
+    expect(click(page(full('x'), block('a', 'text')), 'text')).toEqual({
+        parentId: 'g',
+        index: 2,
+    });
+
+    const blocks = page(full('x'), full('y'));
+    const ids = (id: string, blocks: BlockInstance[] | undefined) =>
+        locate(blocks!, id)!.block.children.map(({ id }) => id);
+    const { into } = movesOf(blocks, 't', types);
+    expect(ids('g', into)).toEqual(['x', 'y']);
+    expect(ids('y', into)).toEqual(['in-y', 't']);
+    const { out } = movesOf(blocks, 'in-x', types);
+    expect(ids('g', out)).toEqual(['x', 'y']);
+    expect(ids('s', out)).toEqual(['g', 'in-x', 't']);
 });
 
 test('with nothing selected a block goes into the last section of a header, and under the ones of a page', () => {

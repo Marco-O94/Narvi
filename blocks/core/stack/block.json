@@ -16,7 +16,7 @@
                     "row"
                 ],
                 "default": "column",
-                "description": "\"column\" goes from top to bottom, \"row\" from start to end, on more lines when there is no room."
+                "description": "One under the other, or side by side. \"column\" goes from top to bottom, \"row\" from start to end, on more lines when there is no room."
             },
             "gap": {
                 "type": "string",
@@ -29,7 +29,7 @@
                     "xl"
                 ],
                 "default": "md",
-                "description": "Space between the blocks: \"xs\" for parts of one thing, \"md\" for most groups, \"xl\" for logos. The lines of a row that wraps are closer than that. When no block may end up alone on a line, use a core/grid with phoneColumns 2."
+                "description": "Space between the blocks. \"xs\" for parts of one thing, \"md\" for most groups, \"xl\" for logos. The lines of a row that wraps are closer than that. When no block may end up alone on a line, use a core/grid with phoneColumns 2."
             },
             "align": {
                 "type": "string",
@@ -51,7 +51,7 @@
                     "between"
                 ],
                 "default": "start",
-                "description": "Where the blocks of a row stand when there is room left: \"between\" puts the first and the last at the edges. A column rarely needs it."
+                "description": "Where the blocks of a row stand when there is room left. \"between\" puts the first and the last at the edges. A column rarely needs it."
             },
             "grow": {
                 "type": "string",
@@ -67,7 +67,7 @@
             "collapse": {
                 "type": "boolean",
                 "default": false,
-                "description": "true turns a row into a column on a small screen. Use it for a row of texts or boxes, not for buttons or logos, which go on more lines by themselves."
+                "description": "Turn a row into a column on a small screen. Use it for a row of texts or boxes, not for buttons or logos, which go on more lines by themselves."
             }
         }
     },

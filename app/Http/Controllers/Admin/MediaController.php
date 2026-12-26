@@ -56,9 +56,10 @@ class MediaController extends Controller
     }
 
     /**
-     * Store one image. The panel sends one request per file, so a refused file does not affect the others.
+     * Store one image. The panel sends one request per file, so a refused file does not affect the others. The image picker of the
+     * builder asks for JSON, and gets the image.
      */
-    public function store(MediaUploadRequest $request, MediaVariants $variants): RedirectResponse
+    public function store(MediaUploadRequest $request, MediaVariants $variants): JsonResponse|RedirectResponse
     {
         /** @var UploadedFile $file */
         $file = $request->file('file');
@@ -95,7 +96,7 @@ class MediaController extends Controller
         // Once the answer is sent. Until then, and when it fails, which goes to the log, the site shows the original.
         defer(fn () => $variants->generate($media));
 
-        return redirect()->route('admin.media.index');
+        return $request->expectsJson() ? response()->json(['image' => self::row($media)], 201) : redirect()->route('admin.media.index');
     }
 
     public function update(Request $request, Media $media, MediaVariants $variants): RedirectResponse
@@ -160,21 +161,31 @@ class MediaController extends Controller
     {
         return [
             'linked' => Checks::storageIsLinked(),
-            'media' => Listing::page($request, $images->latest('id'), ['name', 'alt'], fn (Media $media): array => [
-                'id' => $media->id,
-                'src' => $media->src(),
-                'thumbnail' => isset($media->variants[0]) ? "/storage/{$media->variants[0]['path']}" : $media->src(),
-                'name' => $media->name,
-                'alt' => $media->alt,
-                'creator' => $media->creator,
-                'credit' => $media->credit,
-                'taken_on' => $media->taken_on?->toDateString(),
-                'license_url' => $media->license_url,
-                'digital_source_type' => $media->digital_source_type,
-                'size' => $media->size,
-                'width' => $media->width,
-                'height' => $media->height,
-            ]),
+            'media' => Listing::page($request, $images->latest('id'), ['name', 'alt'], self::row(...)),
+        ];
+    }
+
+    /**
+     * An image as the panel shows it: MediaItem in resources/js/types/media.ts.
+     *
+     * @return array<string, mixed>
+     */
+    private static function row(Media $media): array
+    {
+        return [
+            'id' => $media->id,
+            'src' => $media->src(),
+            'thumbnail' => isset($media->variants[0]) ? "/storage/{$media->variants[0]['path']}" : $media->src(),
+            'name' => $media->name,
+            'alt' => $media->alt,
+            'creator' => $media->creator,
+            'credit' => $media->credit,
+            'taken_on' => $media->taken_on?->toDateString(),
+            'license_url' => $media->license_url,
+            'digital_source_type' => $media->digital_source_type,
+            'size' => $media->size,
+            'width' => $media->width,
+            'height' => $media->height,
         ];
     }
 

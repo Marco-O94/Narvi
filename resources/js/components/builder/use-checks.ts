@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import PageCheckController from '@/actions/App/Http/Controllers/Admin/PageCheckController';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
-import { forPerson } from '@/components/builder/findings';
+import { forPerson, unique } from '@/components/builder/findings';
 import type { Found } from '@/components/builder/findings';
 import type { Root } from '@/components/builder/root';
 import { useFreshErrors } from '@/hooks/use-form';
@@ -115,12 +115,15 @@ export function useChecks(
         failed,
         /** Show why the server refused to save or to publish these blocks: { "blocks/0/props/level": "…" }. */
         report: (blocks: BlockInstance[], errors: Record<string, string>) => {
-            const violations = Object.entries(errors)
+            const all = Object.entries(errors)
                 .filter(([key]) => /^blocks(\/|$)/.test(key))
                 .map(([key, message]) => ({
                     path: key.slice('blocks'.length),
                     message,
                 }));
+            // Beside what is wrong in a block, what is said of all of them is why that matters: the notice says it.
+            const ofBlocks = all.filter(({ path }) => path !== '');
+            const violations = ofBlocks.length > 0 ? ofBlocks : all;
 
             const refused = isPage
                 ? Object.fromEntries(
@@ -131,11 +134,19 @@ export function useChecks(
                 : {};
 
             if (violations.length > 0 || Object.keys(refused).length > 0) {
-                setChecked({
-                    blocks,
-                    violations,
-                    warnings: [],
-                    fields: refused,
+                setChecked((known) => {
+                    // A refusal names less than the checks: only what stops this save, and once for each field.
+                    const isSame = known.blocks === blocks;
+
+                    return {
+                        blocks,
+                        violations: unique([
+                            ...(isSame ? known.violations : []),
+                            ...violations,
+                        ]),
+                        warnings: isSame ? known.warnings : [],
+                        fields: refused,
+                    };
                 });
                 setWasRefused(true);
             }

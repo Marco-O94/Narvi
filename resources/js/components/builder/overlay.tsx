@@ -42,19 +42,19 @@ export function Overlay({
             <div data-part="places" />
             <Frame
                 part="hover"
-                className="border border-primary shadow-[0_0_0_1px_--alpha(var(--navy)/55%)] data-locked:border-dashed data-locked:bg-background/40"
+                className="border border-primary shadow-[0_0_0_1px_--alpha(var(--edge)/55%)] data-locked:border-dashed data-locked:bg-background/40"
             >
                 <Tag className="mb-px group-data-inside/frame:mb-0" />
             </Frame>
             <Frame
                 part="selected"
-                className="border-2 border-primary shadow-[0_0_0_1px_var(--navy)]"
+                className="border-2 border-primary shadow-[0_0_0_1px_var(--edge)]"
             />
             <div
                 data-part="line"
                 className={cn(
                     placed,
-                    'bg-primary shadow-[0_0_0_1px_var(--navy)]',
+                    'bg-primary shadow-[0_0_0_1px_var(--edge)]',
                 )}
             />
             {children}
@@ -158,8 +158,8 @@ export type Place = {
 };
 
 const kinds = {
-    open: 'outline-1 -outline-offset-1 outline-primary outline-dashed before:-inset-px before:border before:border-(--navy)/35',
-    target: 'outline-2 outline-primary before:-inset-[3px] before:border-3 before:border-(--navy)',
+    open: 'outline-1 -outline-offset-1 outline-primary outline-dashed before:-inset-px before:border before:border-(--edge)/35',
+    target: 'outline-2 outline-primary before:-inset-[3px] before:border-3 before:border-(--edge)',
     refused:
         'bg-danger/7 outline-2 outline-danger outline-dashed before:-inset-[3px] before:border-3 before:border-white',
 };
@@ -188,7 +188,8 @@ export function drawPlaces(overlay: HTMLElement, places: Place[]) {
         place.dataset.place = key;
         place.toggleAttribute('data-inside', box.top < 20);
         place.className = cn(
-            "group/frame absolute opacity-0 transition-opacity duration-180 ease-[ease] before:absolute before:content-[''] data-shown:opacity-100",
+            // The edge is under the outline, or it would hide it.
+            "group/frame absolute isolate opacity-0 transition-opacity duration-180 ease-[ease] before:absolute before:-z-1 before:content-[''] data-shown:opacity-100",
             kinds[kind],
             kind === 'target' && isEmpty && 'bg-primary/12',
         );
@@ -282,37 +283,125 @@ const GAP = 6;
 /** How far from the block a text can be hidden by its bar. */
 export const REACH = 60;
 
+type Size = { width: number; height: number };
+type Spot = { left: number; top: number };
+/** A line or a picture, and how much it matters that it can be seen. */
+type Text = Box & { weight: number };
+
+const overlap = (from: number, size: number, start: number, by: number) =>
+    Math.max(0, Math.min(from + size, start + by) - Math.max(from, start));
+
+/** How much of the texts a bar hides there. */
+const hidden = ({ left, top }: Spot, { width, height }: Size, texts: Text[]) =>
+    texts.reduce(
+        (sum, text) =>
+            sum +
+            (text.weight *
+                overlap(text.left, text.width, left, width) *
+                overlap(text.top, text.height, top, height)) /
+                (text.width * text.height),
+        0,
+    );
+
+const inView = (left: number, { width }: Size, view: Box) =>
+    Math.max(
+        view.left + GAP,
+        Math.min(left, view.left + view.width - width - 16),
+    );
+
 /**
- * The place of the bar around a block, where it hides the least of what is written. When none of them is in sight, as with a block
- * taller than the window, it is in the corner of the block.
+ * The place of the bar of the selected block. On another block it would seem to belong to that one: where there is no free room
+ * above, or beside a small block, it is inside the top edge of its own, or under a block that is too narrow to hold it.
+ */
+export function placeBlockBar(
+    bar: Size,
+    block: Box,
+    view: Box,
+    /** The width of the page. */
+    room: number,
+    /** The other blocks, without those that hold it. */
+    others: Box[],
+    /** What is written in the block. */
+    texts: Text[],
+): Spot & { isCorner: boolean } {
+    const { width, height } = bar;
+    const above = block.top - height - GAP;
+    const middle = block.top + (block.height - height) / 2;
+    const below = block.top + block.height + GAP;
+    const end = block.left + block.width;
+    // Inside it the bar would hide most of the block.
+    const isSmall = block.width < width * 2 && block.height < height * 2;
+    const isNarrow = block.width < width + 16;
+    const top =
+        block.height < height + 16
+            ? middle
+            : Math.max(
+                  block.top + 8,
+                  Math.min(view.top + 8, block.top + block.height - height - 8),
+              );
+    const [{ left }] = [end - width - 8, block.left + 8]
+        .map((left, index) => {
+            const spot = {
+                left: inView(isNarrow ? block.left : left, bar, view),
+                top,
+            };
+
+            return { ...spot, cost: hidden(spot, bar, texts) + index * 0.01 };
+        })
+        .sort((a, b) => a.cost - b.cost);
+    const inside = { left, top, isCorner: true };
+    const beside = (left: number, top: number) => ({
+        left,
+        top,
+        isCorner: false,
+    });
+    const free = [
+        beside(block.left, above),
+        beside(end - width, above),
+        ...(isSmall
+            ? [beside(end + 8, middle), beside(block.left - width - 8, middle)]
+            : [inside]),
+        ...(isNarrow
+            ? [beside(block.left, below), beside(end - width, below)]
+            : []),
+    ].find(
+        ({ left, top }) =>
+            left > -16 &&
+            left + width < room + 16 &&
+            left >= view.left &&
+            left + width <= view.left + view.width &&
+            top >= view.top + GAP &&
+            top + height <= view.top + view.height - GAP &&
+            others.every(
+                (other) =>
+                    overlap(other.left, other.width, left, width) < 2 ||
+                    overlap(other.top, other.height, top, height) < 2,
+            ),
+    );
+
+    return free ?? inside;
+}
+
+/**
+ * The place of the bar for the text that is being written, where it hides the least of what is written around it. When none of them
+ * is in sight, as with a text taller than the window, it is in the corner of the text.
  */
 export function placeBar(
-    { width, height }: { width: number; height: number },
+    bar: Size,
     block: Box,
     /** What the block is in. */
     holder: Box,
     view: Box,
     /** The width of the page. */
     room: number,
-    texts: (Box & { weight: number })[],
-): { left: number; top: number; isCorner: boolean } {
+    texts: Text[],
+): Spot & { isCorner: boolean } {
+    const { width, height } = bar;
     const above = block.top - height - GAP;
     const below = block.top + block.height + GAP;
     const middle = block.top + (block.height - height) / 2;
     const end = block.left + block.width;
     const farEnd = holder.left + holder.width - width;
-    const covered = (from: number, size: number, start: number, by: number) =>
-        Math.max(0, Math.min(from + size, start + by) - Math.max(from, start));
-    const hides = ({ left, top }: { left: number; top: number }) =>
-        texts.reduce(
-            (sum, text) =>
-                sum +
-                (text.weight *
-                    covered(text.left, text.width, left, width) *
-                    covered(text.top, text.height, top, height)) /
-                    (text.width * text.height),
-            0,
-        );
     const [best] = [
         { left: block.left, top: above },
         { left: end - width, top: above },
@@ -323,7 +412,10 @@ export function placeBar(
         { left: end + 8, top: middle },
         { left: block.left - width - 8, top: middle },
     ]
-        .map((spot, index) => ({ ...spot, cost: hides(spot) + index * 0.01 }))
+        .map((spot, index) => ({
+            ...spot,
+            cost: hidden(spot, bar, texts) + index * 0.01,
+        }))
         .filter(
             ({ left, top }) =>
                 // On the page, and not so far to the right that it seems to be about another block.
@@ -337,16 +429,11 @@ export function placeBar(
                 top + height <= view.top + view.height - GAP,
         )
         .sort((a, b) => a.cost - b.cost);
-    const inView = (left: number) =>
-        Math.max(
-            view.left + GAP,
-            Math.min(left, view.left + view.width - width - 16),
-        );
 
     return best
-        ? { left: inView(best.left), top: best.top, isCorner: false }
+        ? { left: inView(best.left, bar, view), top: best.top, isCorner: false }
         : {
-              left: inView(end - width - 8),
+              left: inView(end - width - 8, bar, view),
               top: Math.max(
                   block.top + 8,
                   Math.min(view.top + 8, block.top + block.height - height - 8),
@@ -355,12 +442,13 @@ export function placeBar(
           };
 }
 
-/** Put the bar there. In the corner of a tall block it goes along with the window. */
+/** Put the bar there. In the corner of a tall block it goes along with the window, and "isStill" says that the window moves. */
 export function putBar(
     bar: HTMLElement,
     spot: ReturnType<typeof placeBar> | null,
+    isStill: boolean,
 ) {
-    const stays = spot?.isCorner && bar.hasAttribute('data-corner');
+    const stays = isStill && spot?.isCorner && bar.hasAttribute('data-corner');
     appearAt(bar, spot !== null, stays ? 0 : time.slow);
 
     if (spot) {
@@ -370,7 +458,7 @@ export function putBar(
 }
 
 const barButton =
-    'grid size-7 place-items-center rounded-sm outline-none transition-[background-color,scale] duration-140 ease-[ease] hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset aria-disabled:opacity-35 lively:active:not-aria-disabled:scale-97 pointer-coarse:size-10';
+    'grid size-7 place-items-center rounded-sm outline-none transition-[background-color,scale] duration-140 ease-[ease] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-disabled:opacity-35 lively:active:not-aria-disabled:scale-97 pointer-coarse:size-10';
 
 /** What can be done with the selected block, beside it. */
 export function BlockBar({
@@ -396,7 +484,7 @@ export function BlockBar({
             aria-label={`${title}, selected`}
             className={cn(
                 placed,
-                'flex h-8 items-center rounded-md bg-(--navy) px-0.5 text-white shadow-floating outline outline-white/30 data-shown:pointer-events-auto pointer-coarse:h-11',
+                'flex h-8 items-center rounded-md bg-popover px-0.5 text-popover-foreground shadow-floating outline outline-border data-shown:pointer-events-auto pointer-coarse:h-11',
             )}
         >
             {/* Not a button: the keyboard moves a block with the arrows beside it. */}

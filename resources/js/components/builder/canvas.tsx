@@ -15,6 +15,7 @@ import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
 import { CanvasBlock, CanvasContext } from '@/components/builder/canvas-block';
 import type { CanvasTools } from '@/components/builder/canvas-block';
 import { ColumnHandle, seamOf } from '@/components/builder/column-handle';
+import { placeOf } from '@/components/builder/document';
 import { blockAt, boxOf } from '@/components/builder/elements';
 import type { Box } from '@/components/builder/elements';
 import { FormatBar } from '@/components/builder/format-bar';
@@ -29,6 +30,7 @@ import {
     Overlay,
     partOf,
     placeBar,
+    placeBlockBar,
     put,
     putBar,
     REACH,
@@ -195,22 +197,42 @@ export function Canvas({
             width: scroller.clientWidth,
             height: scroller.clientHeight,
         };
-        const spotFor = (part: HTMLElement | null, beside: Element[]) => {
+        const spotFor = (
+            part: HTMLElement | null,
+            beside: Element[],
+            isOfBlock = false,
+        ) => {
             const block = boxOf(beside, corner);
 
-            return part &&
-                block &&
-                block.top < view.top + view.height &&
-                block.top + block.height > view.top
-                ? placeBar(
-                      { width: part.offsetWidth, height: part.offsetHeight },
+            if (
+                !part ||
+                !block ||
+                block.top >= view.top + view.height ||
+                block.top + block.height <= view.top
+            ) {
+                return null;
+            }
+
+            const size = { width: part.offsetWidth, height: part.offsetHeight };
+            const texts = textsNear(stage, beside, block, corner, isOfBlock);
+
+            return isOfBlock
+                ? placeBlockBar(
+                      size,
+                      block,
+                      view,
+                      corner.width,
+                      othersAround(refs.page.current!, beside, corner),
+                      texts,
+                  )
+                : placeBar(
+                      size,
                       block,
                       boxOf([beside[0].parentElement!], corner) ?? block,
                       view,
                       corner.width,
-                      textsNear(stage, beside, block, corner),
-                  )
-                : null;
+                      texts,
+                  );
         };
 
         const written = stage.querySelector('[data-writing]');
@@ -218,16 +240,16 @@ export function Canvas({
         const format = partOf(overlay, 'format');
         drawnAt.current = scroller.scrollTop;
         // Read first, write after.
-        const barSpot = writing.current() ? null : spotFor(bar, chosen);
+        const barSpot = writing.current() ? null : spotFor(bar, chosen, true);
         const formatSpot =
             written?.getAttribute('data-format') === 'inline'
                 ? spotFor(format, [written])
                 : null;
         drawFrame(overlay, 'selected', box ?? null, isStill ? 0 : time.base);
-        putBar(bar, barSpot);
+        putBar(bar, barSpot, isStill);
 
         if (format) {
-            putBar(format, formatSpot);
+            putBar(format, formatSpot, isStill);
         }
 
         // Another block may be under the mouse now.
@@ -692,12 +714,17 @@ export function Canvas({
             );
     };
 
+    const places = blocks.map((_, index) => placeOf(blocks, index, catalogue));
     const built = (
         <>
             <BlockTextContext value={isPreview ? null : EditableText}>
                 <CanvasContext value={tools}>
-                    {blocks.map((block) => (
-                        <CanvasBlock key={block.id} block={block} />
+                    {blocks.map((block, index) => (
+                        <CanvasBlock
+                            key={block.id}
+                            block={block}
+                            place={places[index]}
+                        />
                     ))}
                 </CanvasContext>
             </BlockTextContext>
@@ -737,7 +764,8 @@ export function Canvas({
                     ref={refs.stage}
                     className={cn(
                         'relative mx-auto',
-                        !isPreview && 'mt-5 mb-16',
+                        // In the preview it is the room of the bar that floats there, so that nothing of the page stays under it.
+                        isPreview ? 'mb-20' : 'mt-5 mb-16',
                     )}
                     style={{
                         width: width * scale,
@@ -867,7 +895,10 @@ export function Canvas({
                             }
                         >
                             <Gaps
-                                names={blocks.map(({ type }) => titleOf(type))}
+                                names={blocks.map(
+                                    ({ type }, index) =>
+                                        places[index] ?? titleOf(type),
+                                )}
                                 hasLast={root !== 'page' && blocks.length > 0}
                                 onAdd={(index, button) =>
                                     onAdd(index, button.getBoundingClientRect())
@@ -909,12 +940,28 @@ const AnyPage = () => (
     </div>
 );
 
-/** The lines and the pictures around a block, that its bar could hide. A picture can bear that better. */
+/** The other blocks of the page, and the header and the footer around it. What holds the block is none of them. */
+const othersAround = (page: HTMLElement, block: Element[], corner: DOMRect) =>
+    [
+        ...page.querySelectorAll('[data-block]'),
+        lockedPart(page, 'header'),
+        lockedPart(page, 'footer'),
+    ].flatMap((other) =>
+        other === null ||
+        block.some(
+            (element) => element.contains(other) || other.contains(element),
+        )
+            ? []
+            : (boxOf([other], corner) ?? []),
+    );
+
+/** The lines and the pictures around a block, or inside it, that its bar could hide. A picture can bear that better. */
 function textsNear(
     stage: HTMLElement,
     block: Element[],
     { top, height }: Box,
     corner: DOMRect,
+    isInside: boolean,
 ) {
     const isNear = (box: DOMRect) =>
         box.width > 0 &&
@@ -926,7 +973,7 @@ function textsNear(
         ...stage.querySelectorAll('[data-text], [data-writing], a, img'),
     ].flatMap((text) => {
         if (
-            block.some((element) => element.contains(text)) ||
+            block.some((element) => element.contains(text)) !== isInside ||
             !isNear(text.getBoundingClientRect())
         ) {
             return [];

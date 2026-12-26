@@ -8,7 +8,7 @@ import { inlineUrl } from '@/lib/inline';
 import { cn } from '@/lib/utils';
 
 const button =
-    'grid size-[34px] place-items-center outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset aria-pressed:bg-white/25';
+    'grid size-[34px] place-items-center outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-accent aria-pressed:text-highlight';
 
 const watchSelection = (listener: () => void) => {
     document.addEventListener('selectionchange', listener);
@@ -115,7 +115,7 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
             aria-label="Format of the text"
             className={cn(
                 placed,
-                'flex items-center overflow-hidden rounded-md bg-(--navy) text-white shadow-floating outline outline-white/30 data-shown:pointer-events-auto',
+                'flex items-center overflow-hidden rounded-md bg-popover text-popover-foreground shadow-floating outline outline-border data-shown:pointer-events-auto',
             )}
             onBlur={(event) =>
                 !isPicking.current &&
@@ -176,7 +176,7 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
                                 type="button"
                                 aria-label="Choose a page of this site"
                                 title="Choose a page of this site"
-                                className="grid size-8 place-items-center rounded-sm outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
+                                className="grid size-8 place-items-center rounded-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 <FileText
                                     aria-hidden="true"
@@ -187,13 +187,13 @@ export function FormatBar({ onLeave }: { onLeave: () => void }) {
                     />
                     <button
                         type="button"
-                        className="h-8 rounded-sm px-2 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
+                        className="h-8 rounded-sm px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={apply}
                     >
                         {address.trim() === '' ? 'Remove' : 'Link'}
                     </button>
                     {refused && (
-                        <p role="alert" className="pr-2 text-xs">
+                        <p role="alert" className="pr-2 text-xs text-danger">
                             Start with / or https://
                         </p>
                     )}

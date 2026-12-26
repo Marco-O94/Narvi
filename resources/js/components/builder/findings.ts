@@ -66,6 +66,13 @@ const eachMissing = ({ path, message }: Found): Found[] =>
             message: 'This field is required.',
         })) ?? [{ path, message }];
 
+/** Two rules can ask for the same: it is one thing to look at. */
+export const unique = (found: Found[]) => [
+    ...new Map(
+        found.map((one) => [`${one.path} ${one.message}`, one]),
+    ).values(),
+];
+
 const isHolder = (value: unknown) =>
     typeof value === 'object' && value !== null;
 
@@ -76,20 +83,27 @@ export const forPerson = (
     blocks: BlockInstance[],
     catalogue: BlockType[],
 ) =>
-    found.flatMap(eachMissing).flatMap(({ path, message }) => {
-        const { block, prop } = targetOf(checked, path);
+    unique(
+        found.flatMap(eachMissing).flatMap(({ path, message }) => {
+            const { block, prop } = targetOf(checked, path);
 
-        if (!block || prop === '') {
-            return [{ path, message: inWords(message) }];
-        }
+            if (!block || prop === '') {
+                return [{ path, message: inWords(message) }];
+            }
 
-        const now = walk(blocks).find(({ id }) => id === block.id);
-        const before = valueAt(block.props, prop);
-        const after = valueAt(now?.props, prop);
-        const type = typeOf(catalogue, block.type);
+            const now = walk(blocks).find(({ id }) => id === block.id);
+            const before = valueAt(block.props, prop);
+            const after = valueAt(now?.props, prop);
+            const type = typeOf(catalogue, block.type);
 
-        // An error about a list or an object says nothing about the fields in it, which change at every letter.
-        return before === after || (isHolder(before) && isHolder(after))
-            ? [{ path, message: inWords(message, type && askOf(type, prop)) }]
-            : [];
-    });
+            // An error about a list or an object says nothing about the fields in it, which change at every letter.
+            return before === after || (isHolder(before) && isHolder(after))
+                ? [
+                      {
+                          path,
+                          message: inWords(message, type && askOf(type, prop)),
+                      },
+                  ]
+                : [];
+        }),
+    );

@@ -95,6 +95,13 @@ const isInside = (
     y >= area!.top &&
     y <= area!.bottom;
 
+const isOn = (box: Box | undefined, at: { x: number; y: number }) =>
+    box !== undefined &&
+    isInside(
+        { ...box, right: box.left + box.width, bottom: box.top + box.height },
+        at,
+    );
+
 const clamp = (value: number, least: number, most: number) =>
     Math.max(least, Math.min(value, most));
 
@@ -114,6 +121,7 @@ export function beginDrag(
         catalogue,
         root,
         onStart,
+        onClick,
         onDrop,
         onRefused,
         onEnd,
@@ -124,6 +132,8 @@ export function beginDrag(
         catalogue: BlockType[];
         root: Root;
         onStart: () => void;
+        /** It was a click after all, and the browser sends none. */
+        onClick: () => void;
         /** Put it there, and say which block it is. The one who dropped it in the navigator may not see it on the page. */
         onDrop: (spot: Spot, isInTree: boolean) => string;
         /** It was let go over a block that does not take it. */
@@ -162,6 +172,10 @@ export function beginDrag(
     let rows: RowBox[] = [];
     let rowElements: HTMLElement[] = [];
     let pace = 0;
+    /** Where the block or the tile was in the window when it was taken. */
+    let taken: Box | undefined;
+    /** Whether the pointer was ever outside that. A tile that it never left was clicked by a hand that shook, however slow. */
+    let hasLeft = false;
     let request = 0;
     let started = 0;
     let last = 0;
@@ -235,6 +249,7 @@ export function beginDrag(
         }
 
         state = 'held';
+        taken = seen;
 
         // The page is measured at rest, and what is on its way goes on.
         if (isMoving()) {
@@ -520,17 +535,7 @@ export function beginDrag(
             return false;
         }
 
-        const { box } = old;
-        const isOver =
-            box !== undefined &&
-            isInside(
-                {
-                    ...box,
-                    right: box.left + box.width,
-                    bottom: box.top + box.height,
-                },
-                pointer,
-            );
+        const isOver = isOn(old.box, pointer);
 
         if (isOver) {
             old.isEntered = true;
@@ -952,6 +957,8 @@ export function beginDrag(
             ) {
                 hold();
             }
+
+            hasLeft ||= taken !== undefined && !isOn(taken, pointer);
         },
         { signal, passive: true },
     );
@@ -963,9 +970,19 @@ export function beginDrag(
             }
 
             released = true;
+            // Where it is let go counts, also when no move led there.
+            pointer.x = event.clientX;
+            pointer.y = event.clientY;
 
             if (state === 'pressed') {
                 stop();
+            } else if (
+                source.id === undefined &&
+                !hasLeft &&
+                isOn(taken, pointer)
+            ) {
+                cancel();
+                onClick();
             } else {
                 drop();
             }

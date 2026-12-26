@@ -63,6 +63,20 @@ class MediaTest extends TestCase
         );
     }
 
+    public function test_the_picker_of_the_builder_gets_the_image_that_it_uploads(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $answer = $this->withHeader('Accept', 'application/json')->upload(self::image('png'), 'sofa.png')->assertCreated();
+        $media = Media::sole();
+        $this->assertSame(['sofa.png', $media->src(), null], [$answer['image']['name'], $answer['image']['src'], $answer['image']['alt']]);
+        // The same as the list has.
+        $this->get(route('admin.media.library'))->assertJsonPath('media.data.0.id', $answer['image']['id']);
+
+        $this->upload('text', 'text.png')->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->assertCount(1, Media::all());
+    }
+
     /**
      * @return list<array{string, string}>
      */

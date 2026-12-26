@@ -92,6 +92,7 @@ vi.mock('@/actions/App/Http/Controllers/Admin/PageController', () => ({
         translate: (id: number) => `translate ${id}`,
         publish: () => 'publish',
         unpublish: { form: () => ({}) },
+        revision: { url: () => '/revision' },
     },
 }));
 
@@ -318,11 +319,13 @@ test('a site with one language says nothing of it, and one with more shows the v
         'language',
     );
 
-    const { container, button, write, save } = open(false, false, [
+    const { container, button, group, write, save } = open(false, false, [
         'it',
         'en',
         'de',
     ]);
+    expect(group('Languages').textContent).toContain('Italian, English');
+    act(() => group('Languages').click());
     expect(container.textContent).toContain('EnglishDraft');
     act(() => button('Translate into German').click());
     expect(went).toHaveBeenCalledWith(
@@ -336,6 +339,54 @@ test('a site with one language says nothing of it, and one with more shows the v
     write('translation-of', '');
     expect(button('Translate into German').ariaDisabled).toBe('true');
     expect(save()).toMatchObject({ language: 'it', translation_of: '' });
+});
+
+test('every part of the Page tab has a title with its icon, and only the first one starts open', () => {
+    const { container, group } = open(false);
+    const titles = [...container.querySelectorAll('h3 > button')];
+
+    expect(titles.map((title) => title.ariaExpanded)).toEqual([
+        'true',
+        'false',
+        'false',
+    ]);
+    expect(titles.every((title) => title.querySelector('svg'))).toBe(true);
+    expect(titles[0].textContent).toContain('General');
+
+    act(() => group('General').click());
+    expect(container.querySelector('#title')).toBeNull();
+    // Closed it says where the page is.
+    expect(group('General').textContent).toContain('/about');
+});
+
+test('what the person wants of the agent goes into the sentence to copy, and stays when it is closed', () => {
+    const { container, button } = open(false);
+    act(() => button('Ask an agent').click());
+    const [wish, sentence] = container.querySelectorAll<HTMLTextAreaElement>(
+        '[role=dialog] textarea',
+    );
+    expect(sentence.value).toBe(
+        'On my Narvi site, change the page at /about (id 1):',
+    );
+
+    Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!.call(wish, 'a shorter title ');
+    act(() => {
+        wish.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(sentence.value).toBe(
+        'On my Narvi site, change the page at /about (id 1): a shorter title',
+    );
+
+    act(() => button('Ask an agent').click());
+    expect(container.querySelector('[role=dialog]')).toBeNull();
+    act(() => button('Ask an agent').click());
+    expect(
+        container.querySelector<HTMLTextAreaElement>('[role=dialog] textarea')
+            ?.value,
+    ).toBe('a shorter title ');
 });
 
 test('a group with something to fix opens when the save is refused, and stays as whoever closes it wants', () => {
@@ -352,4 +403,52 @@ test('a group with something to fix opens when the save is refused, and stays as
     act(() => group('Search and sharing').click());
     expect(field()).toBeNull();
     expect(group('Search and sharing').textContent).toContain('has problems');
+});
+
+test('a refused save of a public page says how to keep it unfinished, and one that is behind offers a reload once', () => {
+    const { container, button, save, write } = open(true);
+    state.errors = {
+        'blocks/0/props/text': 'The string must not be empty',
+        blocks: 'The page is public, so visitors would see this at once. Fix the violations.',
+    };
+    save();
+    expect(container.textContent).toContain(
+        'then save again. The page is public: to save it unfinished, unpublish it first.',
+    );
+
+    state.errors = { revision: 'This page was changed after you opened it.' };
+    save();
+    // The form of Inertia would draw again by itself.
+    write('path', '/about-us');
+    expect(button('Reload')).toBeDefined();
+    expect(container.textContent).toContain('discards what you have not saved');
+});
+
+test('the bar has the same buttons in the same order for a new page, a draft and a public one', () => {
+    const tools = (published: boolean, isNew = false) => {
+        const names = [
+            ...open(published, isNew).container.querySelectorAll(
+                '[aria-label=Builder] button',
+            ),
+        ].map((button) => button.ariaLabel ?? button.textContent.trim());
+
+        // From the first of the tools to the one before those that save.
+        return names.slice(
+            names.indexOf('Undo'),
+            names.indexOf('Keyboard shortcuts') + 1,
+        );
+    };
+
+    expect(tools(true)).toEqual([
+        'Undo',
+        'Redo',
+        'History of this visit',
+        'History',
+        'Checks0 to look at',
+        'Ask an agent',
+        'Preview',
+        'Keyboard shortcuts',
+    ]);
+    expect(tools(false)).toEqual(tools(true));
+    expect(tools(false, true)).toEqual(tools(true));
 });

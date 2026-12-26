@@ -22,7 +22,7 @@
                     "three-two"
                 ],
                 "default": "halves",
-                "description": "Columns on a large screen: 2, 3, 4 or 6 of equal width, or two in that proportion, so \"two-one\" is a wide one and then a narrow one. On a tablet \"thirds\" and \"quarters\" show 2 columns, three blocks alone in \"thirds\" show 1, and \"sixths\" shows 3: change that with tabletColumns."
+                "description": "Columns on a large screen. 2, 3, 4 or 6 of equal width, or two in that proportion, so \"two-one\" is a wide one and then a narrow one. On a tablet \"thirds\" and \"quarters\" show 2 columns, three blocks alone in \"thirds\" show 1, and \"sixths\" shows 3: change that with tabletColumns."
             },
             "phoneColumns": {
                 "type": "integer",

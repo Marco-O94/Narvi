@@ -47,6 +47,10 @@ test('without a label the field is the one that the server names', () => {
 
 test.each([
     [
+        'The page is public, so visitors would see this at once. Fix the violations, or turn the page back into a draft first: a draft can be saved unfinished.',
+        'The page is public: to save it unfinished, unpublish it first.',
+    ],
+    [
         'The license url field must be a valid URL.',
         'Start with https://, without spaces.',
     ],

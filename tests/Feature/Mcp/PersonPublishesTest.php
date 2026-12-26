@@ -187,7 +187,11 @@ class PersonPublishesTest extends TestCase
                     ['id' => 'more', 'type' => 'core/heading', 'change' => 'added', 'props' => [['name' => 'text', 'from' => null, 'to' => 'More </script><b>'], ['name' => 'level', 'from' => null, 'to' => '2']]],
                 ],
                 'moved' => true,
-            ]));
+            ])
+            // For the names of the blocks and their places.
+            ->where('catalogue', fn ($catalogue): bool => $catalogue->pluck('title', 'type')->get('core/heading') === 'Heading')
+            ->where('blocks.now.0.children.0.id', 'title')
+            ->where('blocks.proposed.0.children.0.id', 'link'));
 
         $this->post(route('admin.pages.proposal.accept', [$page, Proposal::query()->sole()]))->assertSessionHasNoErrors()->assertRedirect(route('admin.pages.edit', $page));
 

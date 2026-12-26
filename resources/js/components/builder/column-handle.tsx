@@ -113,8 +113,8 @@ export function ColumnHandle({
                 );
             }}
         >
-            <span className="h-12 max-h-full w-1.5 rounded-full bg-primary shadow-[0_0_0_1px_var(--navy)] group-hover/seam:h-full group-focus-visible/seam:h-full group-active/seam:h-full" />
-            <span className="absolute top-1/2 left-full hidden -translate-y-1/2 rounded-sm bg-(--navy) px-1.5 text-xs/5 whitespace-nowrap text-white group-hover/seam:block group-focus-visible/seam:block group-active/seam:block">
+            <span className="h-12 max-h-full w-1.5 rounded-full bg-primary shadow-[0_0_0_1px_var(--edge)] group-hover/seam:h-full group-focus-visible/seam:h-full group-active/seam:h-full" />
+            <span className="absolute top-1/2 left-full hidden -translate-y-1/2 rounded-sm bg-popover px-1.5 text-xs/5 whitespace-nowrap text-popover-foreground shadow-floating outline outline-border group-hover/seam:block group-focus-visible/seam:block group-active/seam:block">
                 {splits[at]?.words}
             </span>
         </div>

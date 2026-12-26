@@ -22,6 +22,8 @@ const sent = vi.fn();
 const answer = vi.hoisted(() => ({
     flash: {} as { revision?: number },
     errors: {} as Record<string, string>,
+    /** What the server says of the revision, to who asks. */
+    latest: { revision: 3, change: null } as object,
 }));
 
 vi.mock('@inertiajs/react', () => ({
@@ -31,6 +33,13 @@ vi.mock('@inertiajs/react', () => ({
         <a href={href}>{children}</a>
     ),
     router: { on: () => () => {} },
+    useHttp: () => ({
+        submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
+            on.onSuccess(answer.latest);
+
+            return Promise.resolve();
+        },
+    }),
     useForm: (initial: Record<string, unknown>) => {
         // eslint-disable-next-line react-hooks/rules-of-hooks
         const [data, setData] = useState(initial);
@@ -114,7 +123,10 @@ vi.mock('@/routes/admin/site/part', () => ({
     edit: (part: string) => `/admin/site/${part}`,
 }));
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
-    default: { update: () => ({}) },
+    default: {
+        update: () => ({}),
+        revision: { url: () => '/admin/site/revision' },
+    },
 }));
 
 let root: Root;
@@ -348,6 +360,43 @@ test('a save whose answer another request took does not count as saved', () => {
 
     press('Save');
     expect(sent.mock.lastCall![0].revision).toBe(3);
+});
+
+test('a change by somebody else is said when the window is used again, and stays when the fields go back', () => {
+    const use = () => act(() => void window.dispatchEvent(new Event('focus')));
+    use();
+    expect(screen.textContent).not.toContain('was changed');
+
+    answer.latest = {
+        revision: 5,
+        change: {
+            revision: 4,
+            summary: 'theme changed',
+            user: { id: 1, name: 'Ada' },
+            token: 'claude',
+            replaced_at: new Date().toISOString(),
+        },
+    };
+    rename('Oak & Co');
+    use();
+    expect(screen.textContent).toContain('This site was changed');
+    expect(screen.textContent).toContain(
+        'Ada with the token “claude”, just now: theme changed.',
+    );
+    expect(screen.textContent).toContain('discards what you have not saved');
+
+    // Nothing to lose any more, and the form is still behind.
+    rename('Oak');
+    expect(unsaved()).toBe(false);
+    expect(screen.textContent).toContain('This site was changed');
+    expect(screen.textContent).not.toContain('discards');
+    expect(button('Reload')).toBeDefined();
+
+    // The refusal of a save says the same, once.
+    answer.errors = { revision: 'This site was changed after you opened it.' };
+    press('Save');
+    expect(screen.textContent!.split('This site was changed')).toHaveLength(2);
+    expect(screen.querySelectorAll('[role=alert]')).toHaveLength(1);
 });
 
 test('the address opens a section', () => {

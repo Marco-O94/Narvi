@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vite-plus/test';
-import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { reloadAnyway, useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { watchTravel } from '@/lib/travel';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -143,4 +143,29 @@ test('Back and Forward ask too, and Leave goes where they went', () => {
     act(() => other.unmount());
     window.removeEventListener('popstate', inertia);
     vi.unstubAllGlobals();
+});
+
+test('a reload that was chosen in the panel is not asked about again by the browser', () => {
+    vi.useFakeTimers();
+    const asks = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+
+        return event.defaultPrevented;
+    };
+    const root = createRoot(document.createElement('div'));
+    act(() => root.render(<Screen dirty />));
+    expect(asks()).toBe(true);
+
+    // jsdom cannot reload, and says so.
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    reloadAnyway();
+    expect(asks()).toBe(false);
+
+    // The screen is still there: what is not saved is guarded again.
+    vi.advanceTimersByTime(1000);
+    expect(asks()).toBe(true);
+    said.mockRestore();
+    vi.useRealTimers();
+    act(() => root.unmount());
 });

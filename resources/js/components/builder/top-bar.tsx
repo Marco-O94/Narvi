@@ -5,6 +5,7 @@ import {
     Eye,
     GitCompare,
     History as HistoryIcon,
+    Keyboard,
     ListTree,
     Moon,
     PanelLeft,
@@ -22,10 +23,12 @@ import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { SitePart, StoredPage } from '@/components/builder/save';
 import { useRoot } from '@/components/builder/root';
 import { DeviceSegments } from '@/components/builder/segments';
+import { Shortcuts } from '@/components/builder/shortcuts';
 import { Steps } from '@/components/builder/steps';
 import type { Step as StepType } from '@/components/builder/use-builder';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DetailSheet } from '@/components/detail-sheet';
+import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { History } from '@/components/history';
 import type { HistoryEntry } from '@/components/history';
 import { StatusBadge } from '@/components/status-badge';
@@ -40,6 +43,9 @@ import { edit as editSite } from '@/routes/admin/site';
 
 /** A button that is only an icon is a square, larger on a phone. */
 const icon = 'md:has-[>svg]:px-2';
+
+/** As wide for a short title as for a long one, or the status after it would move. */
+const name = 'max-w-56 min-w-0 flex-1 xl:mr-1.5 xl:ml-1';
 
 export function TopBar({
     page,
@@ -110,24 +116,26 @@ export function TopBar({
 }) {
     const [showsHistory, setShowsHistory] = useState(false);
     const other = look === 'light' ? 'dark' : 'light';
-    // Where the bar is narrow there is room for the words only, and a draft has two of these buttons.
-    const narrow =
-        part || page?.published
-            ? 'max-[24rem]:[&>svg]:hidden'
-            : 'max-xl:[&>svg]:hidden';
+    const isDraft = !part && !page?.published;
+    const unsaved = isDirty && (
+        <span className="mr-1.5 text-warning">
+            Unsaved<span className="sr-only"> changes</span>
+        </span>
+    );
 
     return (
-        // Not a <header>: the page on the canvas has its own.
+        // Every button keeps its place in all the states of a page: what comes and goes is a word under the title, a button after
+        // the status, or one of the two that save, which share a room of one size. Not a <header>: the page on the canvas has its own.
         <section
             aria-label="Builder"
             data-side="top"
             className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-3 py-1.5 xl:gap-x-4"
         >
-            <div className="flex min-w-0 flex-1 items-center gap-1 max-md:basis-full">
+            <div className="flex min-w-0 flex-1 items-center gap-1 max-lg:basis-full">
                 <Button variant="ghost" size="sm" asChild>
                     <Link href={part ? editSite() : index()}>
                         <ArrowLeft aria-hidden="true" />
-                        <span className="max-lg:sr-only">
+                        <span className="max-xl:sr-only">
                             {part ? 'Site' : 'Pages'}
                         </span>
                     </Link>
@@ -155,11 +163,12 @@ export function TopBar({
                     <ListTree aria-hidden="true" />
                 </Button>
                 {part ? (
-                    <div className="min-w-0 px-1.5 py-0.5 max-sm:flex-1 xl:mr-1.5 xl:ml-1">
+                    <div className={cn(name, 'px-1.5 py-0.5')}>
                         <h1 className="truncate text-sm/5 font-semibold">
                             {humanise(part.name)}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
+                            {unsaved}
                             {part.language
                                 ? `On every page in ${languageName(part.language)}`
                                 : 'On every page'}
@@ -170,12 +179,16 @@ export function TopBar({
                         type="button"
                         title="Settings of the page"
                         onClick={onPage}
-                        className="min-w-0 rounded-sm px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-1 xl:mr-1.5 xl:ml-1"
+                        className={cn(
+                            name,
+                            'rounded-sm px-1.5 py-0.5 text-left transition-colors duration-140 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                        )}
                     >
-                        <h1 className="max-w-56 truncate text-sm/5 font-semibold">
+                        <h1 className="truncate text-sm/5 font-semibold">
                             {title || 'New page'}
                         </h1>
-                        <span className="block max-w-56 truncate text-xs/4 text-muted-foreground">
+                        <span className="block truncate text-xs/4 text-muted-foreground">
+                            {unsaved}
                             {path}
                         </span>
                     </button>
@@ -190,19 +203,20 @@ export function TopBar({
                     />
                 )}
                 {page?.proposed && (
-                    <Button variant="outline" size="sm" asChild>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        title="Proposed version"
+                        asChild
+                    >
                         <Link href={proposal(page.id)}>
                             <GitCompare aria-hidden="true" />
-                            <span className="max-xl:sr-only">
+                            {/* With the words on a smaller screen no room is left for the title of the page. */}
+                            <span className="max-[106rem]:sr-only">
                                 Proposed version
                             </span>
                         </Link>
                     </Button>
-                )}
-                {isDirty && (
-                    <span className="ml-2 text-xs text-warning">
-                        Unsaved<span className="max-xl:sr-only"> changes</span>
-                    </span>
                 )}
             </div>
 
@@ -211,8 +225,7 @@ export function TopBar({
                 <Button
                     variant="ghost"
                     size="sm"
-                    // The name of the page needs the room.
-                    className={cn(icon, 'max-[52rem]:hidden')}
+                    className={icon}
                     aria-label={`Show the site in its ${other} colours`}
                     title={`Show the site in its ${other} colours`}
                     onClick={onLook}
@@ -225,7 +238,7 @@ export function TopBar({
                 </Button>
             </div>
 
-            <div className="flex flex-1 items-center justify-end gap-1 max-md:gap-0">
+            <div className="flex flex-1 items-center justify-end gap-1 max-md:flex-wrap max-md:gap-0">
                 <Step
                     label="Undo"
                     step={past.at(-1)}
@@ -242,40 +255,40 @@ export function TopBar({
                 </Step>
                 <Steps past={past} future={future} onStep={onStep} />
                 <Divider />
-                {(page || part) && revision !== undefined && (
-                    <DetailSheet
-                        open={showsHistory}
-                        onOpenChange={setShowsHistory}
-                        title="History"
-                        description={
-                            part
-                                ? 'What was saved before of the site. Going back brings back all its settings: also the name, the theme and the rest.'
-                                : 'What was saved before, to go back to it.'
+                <DetailSheet
+                    open={showsHistory}
+                    onOpenChange={setShowsHistory}
+                    title="History"
+                    description={
+                        part
+                            ? 'What was saved before of the site. Going back brings back all its settings: also the name, the theme and the rest.'
+                            : 'What was saved before, to go back to it.'
+                    }
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            title="History"
+                            className="aria-expanded:bg-accent max-[90rem]:has-[>svg]:px-2"
+                        >
+                            <HistoryIcon aria-hidden="true" />
+                            <span className="max-[90rem]:sr-only">History</span>
+                        </Button>
+                    }
+                >
+                    <History
+                        entries={history}
+                        // A new page has none, and no entries.
+                        revision={revision ?? 0}
+                        restore={(restore) =>
+                            page
+                                ? PageController.restore([page.id, restore])
+                                : SiteController.restore(restore)
                         }
-                        trigger={
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="aria-expanded:bg-accent max-lg:has-[>svg]:px-2"
-                            >
-                                <HistoryIcon aria-hidden="true" />
-                                <span className="max-lg:sr-only">History</span>
-                            </Button>
-                        }
-                    >
-                        <History
-                            entries={history}
-                            revision={revision}
-                            restore={(restore) =>
-                                page
-                                    ? PageController.restore([page.id, restore])
-                                    : SiteController.restore(restore)
-                            }
-                        />
-                    </DetailSheet>
-                )}
+                    />
+                </DetailSheet>
                 {checks}
-                {(page || part) && <AskAgent page={page} revision={revision} />}
+                <AskAgent page={page} revision={revision} />
                 <Button
                     ref={previewButton}
                     variant="ghost"
@@ -287,40 +300,56 @@ export function TopBar({
                 >
                     <Eye aria-hidden="true" />
                 </Button>
+                <Shortcuts
+                    trigger={
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className={cn(icon, 'max-md:hidden')}
+                            aria-label="Keyboard shortcuts"
+                            title="Keyboard shortcuts (?)"
+                        >
+                            <Keyboard aria-hidden="true" />
+                        </Button>
+                    }
+                />
                 <Divider />
-                <Button
-                    ref={saveButton}
-                    size="sm"
-                    className={cn(narrow, 'max-md:mr-1')}
-                    variant={part || page?.published ? 'default' : 'outline'}
-                    disabled={isBusy}
-                    {...(part && {
-                        'aria-describedby': 'publish-hint',
-                        title:
-                            violations > 0
-                                ? `${violations} to fix first`
-                                : 'Visitors see it at once, on every page',
-                    })}
-                    onClick={onSave}
+                <div
+                    className={cn(
+                        'flex gap-2 *:grow max-md:gap-1',
+                        // What the two of a draft take, with their icons where there is room for them.
+                        !part && 'min-w-43 max-[26rem]:min-w-32 xl:min-w-56',
+                        isDraft && '*:max-xl:[&>svg]:hidden',
+                    )}
                 >
-                    {part
-                        ? 'Save and publish'
-                        : page?.published
-                          ? 'Save'
-                          : 'Save draft'}
-                </Button>
-                {part && (
-                    <span id="publish-hint" className="sr-only">
-                        {violations > 0
-                            ? `${violations} to fix first. Press it to see them.`
-                            : 'Visitors see it at once, on every page.'}
-                    </span>
-                )}
-                {!part && !page?.published && (
-                    <>
+                    <Button
+                        ref={saveButton}
+                        size="sm"
+                        className="max-[24rem]:[&>svg]:hidden"
+                        variant={isDraft ? 'outline' : 'default'}
+                        disabled={isBusy}
+                        {...(part && {
+                            'aria-describedby': 'publish-hint',
+                            title:
+                                violations > 0
+                                    ? `${violations} to fix first`
+                                    : 'Visitors see it at once, on every page',
+                        })}
+                        onClick={onSave}
+                    >
+                        {/* One child, or the gap of the icon would be between the words too. */}
+                        <span>
+                            Save
+                            {(part || isDraft) && (
+                                <span className="max-[26rem]:sr-only">
+                                    {part ? ' and publish' : ' draft'}
+                                </span>
+                            )}
+                        </span>
+                    </Button>
+                    {isDraft && (
                         <Button
                             size="sm"
-                            className={cn(narrow, 'md:ml-1')}
                             disabled={isBusy}
                             aria-describedby="publish-hint"
                             title={
@@ -332,12 +361,16 @@ export function TopBar({
                         >
                             Publish
                         </Button>
-                        <span id="publish-hint" className="sr-only">
-                            {violations > 0
-                                ? `${violations} to fix first. Press it to see them.`
-                                : 'Saves the page, and visitors see it at once.'}
-                        </span>
-                    </>
+                    )}
+                </div>
+                {(part || isDraft) && (
+                    <span id="publish-hint" className="sr-only">
+                        {violations > 0
+                            ? `${violations} to fix first. Press it to see them.`
+                            : part
+                              ? 'Visitors see it at once, on every page.'
+                              : 'Saves the page, and visitors see it at once.'}
+                    </span>
                 )}
             </div>
         </section>
@@ -513,6 +546,8 @@ function Status({
                     confirmLabel="Unpublish page"
                     tone="default"
                     data={revision === undefined ? {} : { revision }}
+                    conflictHint={reloadHint}
+                    conflictAction={<ReloadButton />}
                     form={{
                         ...PageController.unpublish.form(page.id),
                         onSuccess: ({ flash }) => {

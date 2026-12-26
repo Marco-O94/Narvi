@@ -28,7 +28,7 @@
                     "highlight"
                 ],
                 "default": "none",
-                "description": "\"default\" is a thin line, \"highlight\" a thicker one in a shade of the brand colour that shows on every background, for the one box of a group to recommend. A border takes a pixel of the box: give one to every box of a group or to none, or their contents do not line up."
+                "description": "The line around it. \"default\" is a thin line, \"highlight\" a thicker one in a shade of the brand colour that shows on every background, for the one box of a group to recommend. A border takes a pixel of the box: give one to every box of a group or to none, or their contents do not line up."
             },
             "rounded": {
                 "type": "string",
@@ -39,7 +39,7 @@
                     "lg"
                 ],
                 "default": "none",
-                "description": "Corners, on the scale of the site theme. Use \"lg\" for a large surface, \"md\" for a small one, \"none\" when the box has no background and no border. With padding \"none\" an image inside is cut to these corners."
+                "description": "How round the corners are, on the scale of the site theme. Use \"lg\" for a large surface, \"md\" for a small one, \"none\" when the box has no background and no border. With padding \"none\" an image inside is cut to these corners."
             },
             "shadow": {
                 "type": "string",
@@ -49,7 +49,7 @@
                     "md"
                 ],
                 "default": "none",
-                "description": "\"sm\" lifts a box a little, \"md\" makes it float. In dark mode surfaces have no shadow: do not rely on it alone to show an edge."
+                "description": "How much it seems to float. \"sm\" lifts a box a little, \"md\" makes it float. In dark mode surfaces have no shadow: do not rely on it alone to show an edge."
             },
             "padding": {
                 "type": "string",
@@ -88,7 +88,7 @@
                     "xl"
                 ],
                 "default": "auto",
-                "description": "The widest it gets: \"auto\" is the space there is, then 8, 16, 24, 36 and 48 rem. Use \"xs\" for a logo, \"lg\" for text."
+                "description": "The widest it gets. \"auto\" is the space there is, then 8, 16, 24, 36 and 48 rem. Use \"xs\" for a logo, \"lg\" for text."
             },
             "position": {
                 "type": "string",
@@ -109,7 +109,7 @@
                     "all"
                 ],
                 "default": "one",
-                "description": "Only directly inside a core/grid: how many columns it takes, never more than the grid has. On a small screen it takes what there is."
+                "description": "How many columns of the grid it takes. Only directly inside a core/grid, and never more than the grid has. On a small screen it takes what there is."
             },
             "rowSpan": {
                 "type": "integer",
@@ -118,7 +118,7 @@
                     2
                 ],
                 "default": 1,
-                "description": "Only directly inside a core/grid: how many rows it takes on a large screen."
+                "description": "How many rows of the grid it takes on a large screen. Only directly inside a core/grid."
             },
             "anchor": {
                 "type": "string",

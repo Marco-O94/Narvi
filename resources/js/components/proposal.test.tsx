@@ -3,6 +3,7 @@ import { act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vite-plus/test';
+import type { BlockInstance } from '@/components/blocks/tree';
 import Proposal from '@/pages/admin/pages/proposal';
 import type { ProposalProps } from '@/pages/admin/pages/proposal';
 
@@ -27,6 +28,40 @@ vi.mock('@/actions/App/Http/Controllers/Admin/ProposalController', () => ({
     },
 }));
 
+const catalogued = (name: string, title: string, children: string[] = []) => ({
+    type: `core/${name}`,
+    version: 1,
+    kind: 'primitive' as const,
+    title,
+    description: title,
+    props: { type: 'object' },
+    children,
+});
+const block = (
+    id: string,
+    name: string,
+    ...children: BlockInstance[]
+): BlockInstance => ({
+    id,
+    type: `core/${name}`,
+    version: 1,
+    props: {},
+    children,
+});
+const page = [
+    block('top', 'section'),
+    block(
+        'middle',
+        'section',
+        block(
+            'grid',
+            'grid',
+            block('left', 'box'),
+            block('right', 'box', block('call', 'button')),
+        ),
+    ),
+];
+
 const props: ProposalProps = {
     page: { id: 7, title: 'About', path: '/about', published: true },
     proposal: {
@@ -50,11 +85,28 @@ const props: ProposalProps = {
                         from: '/contact',
                         to: 'https://example.net',
                     },
+                    { name: 'size', from: null, to: 'lg' },
                 ],
             },
         ],
         moved: false,
     },
+    catalogue: [
+        catalogued('section', 'Section', ['*']),
+        catalogued('grid', 'Grid', ['*']),
+        catalogued('box', 'Box', ['*']),
+        {
+            ...catalogued('button', 'Button'),
+            props: {
+                type: 'object',
+                properties: {
+                    href: { type: 'string' },
+                    size: { type: 'string', enum: ['md', 'lg'] },
+                },
+            },
+        },
+    ],
+    blocks: { now: page, proposed: page },
 };
 
 const show = (changed: Partial<ProposalProps> = {}) => {
@@ -77,6 +129,12 @@ const show = (changed: Partial<ProposalProps> = {}) => {
 test('a person sees what a picture of the page hides, and accepts that version', () => {
     const { screen, accept } = show();
 
+    expect(screen.textContent).toContain('by Ada with the token “Agent”');
+    // Neither the type nor the id: the name of the block and where it is.
+    expect(screen.textContent).toContain(
+        'Button in column 2 of 2, Grid, Section 2 of 2 Changed',
+    );
+    expect(screen.textContent).toContain('After: Large');
     expect(screen.textContent).toContain('https://example.net');
     expect(screen.textContent).toContain('/about answers “not found”');
     expect(

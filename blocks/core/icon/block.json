@@ -97,7 +97,7 @@
                     "lg"
                 ],
                 "default": "md",
-                "description": "\"sm\" beside a line of text, \"md\" above the title of a card, \"lg\" alone."
+                "description": "How large it is. \"sm\" beside a line of text, \"md\" above the title of a card, \"lg\" alone."
             },
             "tone": {
                 "type": "string",
@@ -107,7 +107,7 @@
                     "muted"
                 ],
                 "default": "highlight",
-                "description": "Colour: \"highlight\" is that of the brand, \"default\" that of the text around it, \"muted\" the same and quieter."
+                "description": "Colour. \"highlight\" is that of the brand, \"default\" that of the text around it, \"muted\" the same and quieter."
             },
             "background": {
                 "type": "string",
@@ -117,7 +117,7 @@
                     "solid"
                 ],
                 "default": "none",
-                "description": "A rounded surface behind the icon: \"soft\" is a light tint, \"solid\" is filled with the colour of the tone."
+                "description": "A rounded surface behind the icon. \"soft\" is a light tint, \"solid\" is filled with the colour of the tone."
             },
             "align": {
                 "type": "string",

@@ -21,6 +21,7 @@ import {
     withStyle,
 } from '@/components/builder/clipboard';
 import {
+    losesSection,
     movesOf,
     moveTo,
     place,
@@ -40,6 +41,10 @@ export const undoable = (text: string, onUndo: () => void) =>
         icon: createElement(CircleCheck, { className: 'size-4' }),
         action: { label: 'Undo', onClick: onUndo },
     });
+
+/** A move that took the section away too: the button takes both back. */
+export const sayGone = (title: string, onUndo: () => void) =>
+    undoable(`${title} moved, and its empty section removed`, onUndo);
 
 /** What can be done to the blocks. The bar, the menu, the keys and the panel all call these, on the selected block. */
 export function useActions({
@@ -107,6 +112,10 @@ export function useActions({
             act(label, () => after, undefined, block.id);
             onReveal(block.id);
             say(`Moved: ${positionOf(after, block.id, catalogue, root)}`);
+
+            if (losesSection(blocks, after)) {
+                sayGone(titleOf(block), onUndo);
+            }
         }
     };
 

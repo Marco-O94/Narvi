@@ -10,6 +10,7 @@ export function Popover({
     open,
     onOpenChange,
     onCloseAutoFocus,
+    className,
     children,
 }: {
     trigger: ReactNode;
@@ -17,6 +18,8 @@ export function Popover({
     onOpenChange?: (open: boolean) => void;
     /** When the focus goes back to the trigger. Prevent it to send the focus elsewhere. */
     onCloseAutoFocus?: (event: Event) => void;
+    /** For another width. */
+    className?: string;
     /** With a PopoverTitle among them. */
     children: ReactNode;
 }) {
@@ -39,6 +42,7 @@ export function Popover({
                 className={cn(
                     menuLook,
                     'fixed z-50 max-h-[min(32rem,calc(100dvh-1rem))] w-80 max-w-[calc(100vw-1rem)] space-y-2 overflow-y-auto border bg-popover p-4 text-sm/5 wrap-anywhere text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:text-[13px]',
+                    className,
                 )}
                 // Not the first control: that can be the one that takes the page away from its visitors.
                 onOpenAutoFocus={(event) => {

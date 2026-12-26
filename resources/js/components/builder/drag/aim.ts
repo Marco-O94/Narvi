@@ -32,6 +32,8 @@ export type Holder = {
     content: Box;
     /** Whether its blocks stand beside each other. */
     isRow: boolean;
+    /** Whether each of them is a column, made to hold the others. */
+    isColumns?: boolean;
     items: ChartItem[];
 };
 
@@ -68,6 +70,23 @@ const bottom = ({ top, height }: Box) => top + height;
 const isIn = ({ left, top, width, height }: Box, x: number, y: number) =>
     x >= left && x <= left + width && y >= top && y <= top + height;
 
+/** Between two columns, or at the edge of one, a block goes into the nearest: beside them it would break the row. */
+const intoColumn = ({ isColumns }: Pick<Holder, 'isColumns'>, type: string) =>
+    isColumns && type !== 'core/box';
+
+function nearest(items: ChartItem[], x: number, y: number) {
+    const far = ({ box }: ChartItem) =>
+        Math.hypot(
+            Math.max(box.left - x, 0, x - right(box)),
+            Math.max(box.top - y, 0, y - bottom(box)),
+        );
+
+    return items.reduce<ChartItem | undefined>(
+        (best, item) => (best && far(best) <= far(item) ? best : item),
+        undefined,
+    );
+}
+
 /** The place for a block under a point. Everything is measured before: nothing here reads the page. */
 export function aimAt(
     page: Holder,
@@ -82,7 +101,10 @@ export function aimAt(
 
     // A section goes between the sections, wherever it is held.
     while (!dragged.isSection) {
-        const item = holder.items.find(({ box }) => isIn(box, x, y));
+        const isForColumn = intoColumn(holder, dragged.type);
+        const item = isForColumn
+            ? nearest(holder.items, x, y)
+            : holder.items.find(({ box }) => isIn(box, x, y));
 
         if (!item) {
             break;
@@ -114,7 +136,7 @@ export function aimAt(
             Math.max(LEAST, Math.min(MOST, size / 5)),
         );
 
-        if (from < edge || from > size - edge) {
+        if (!isForColumn && (from < edge || from > size - edge)) {
             break;
         }
 
@@ -237,10 +259,10 @@ function rowAt(items: ChartItem[], y: number): ChartItem[] {
 
 /** The place in words: "In Grid, between Prices and Hours". */
 export function describe(
-    holder: Pick<Holder, 'id' | 'title'>,
+    holder: Pick<Holder, 'id' | 'title' | 'isColumns'>,
     before: Pick<ChartItem, 'name'> | undefined,
     after: Pick<ChartItem, 'name'> | undefined,
-    { isSection, root = 'page' }: Dragged,
+    { type, isSection, root = 'page' }: Dragged,
 ): string {
     const place =
         before && after
@@ -252,7 +274,13 @@ export function describe(
                 : '';
 
     if (holder.id !== undefined) {
-        return [`In ${holder.title}`, place].filter(Boolean).join(', ');
+        return [
+            `In ${holder.title}`,
+            intoColumn(holder, type) && 'beside its columns',
+            place,
+        ]
+            .filter(Boolean)
+            .join(', ');
     }
 
     if (root !== 'page') {

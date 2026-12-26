@@ -290,7 +290,7 @@ $modules->pageTab('articles', 'article', ArticleController::props(...)); // fn (
 - **It saves on its own**, with a route of the module, and not with the page: the page, its revision and its history stay as they are. Keep a revision of your own row, and check it with `App\RevisionConflict`.
 - Put `data-save` on its form: Ctrl or Cmd with S inside a dialog then presses the button that submits it. In a dialog without it the keys do nothing, and never save the page.
 - It stays in place while another tab is open, so nothing typed is lost. The panel is 320 pixels wide: open a longer form with `DetailSheet`.
-- Put what it shows in a `Group` of `@/components/builder/group`, as the core does: it closes, says the essential when closed, and has a `note` that is always seen, for what is not saved.
+- Put what it shows in a `Group` of `@/components/builder/group`, with the icon of your module, as the core does: it is closed at first, says the essential then, and has a `note` that is always seen, for what is not saved.
 - It stands after the languages of the page. With `last: true` it is under all the rest: for a part that is only read, such as the results of a page.
 - A new page has no part until it is saved. The closure runs each time the builder opens.
 - One for each module.

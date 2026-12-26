@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import { ImageInput } from '@/components/blocks/image-input';
+import { ChangedOutside } from '@/components/changed-outside';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { History } from '@/components/history';
@@ -232,6 +233,14 @@ export default function Site({
                 />
 
                 <SaveErrors errors={errors} />
+                <ChangedOutside
+                    what="site"
+                    url={SiteController.revision.url({ query: { revision } })}
+                    revision={revision}
+                    isDirty={dirty}
+                    // The refusal of a save says it too.
+                    isQuiet={form.processing || 'revision' in errors}
+                />
 
                 <SectionNav
                     label="Sections of the site settings"

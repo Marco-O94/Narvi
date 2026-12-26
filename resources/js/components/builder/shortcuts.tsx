@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { keysOf } from '@/components/builder/keys';
 import { onRoot, useRoot } from '@/components/builder/root';
 import {
@@ -6,6 +7,7 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 
 const shortcuts: [what: string, ...keys: string[]][] = [
@@ -27,16 +29,20 @@ const shortcuts: [what: string, ...keys: string[]][] = [
     ['Show these keys', '?'],
 ];
 
+/** Opened by its own button, or without one by "open". */
 export const Shortcuts = ({
+    trigger,
     open,
     onClose,
     onCloseAutoFocus,
 }: {
-    open: boolean;
-    onClose: () => void;
-    onCloseAutoFocus: (event: Event) => void;
+    trigger?: ReactNode;
+    open?: boolean;
+    onClose?: () => void;
+    onCloseAutoFocus?: (event: Event) => void;
 }) => (
-    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(open) => !open && onClose?.()}>
+        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <DialogHeader>
                 <DialogTitle>Keyboard shortcuts</DialogTitle>

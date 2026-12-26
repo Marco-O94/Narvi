@@ -16,7 +16,7 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "maxLength": 100,
-                "description": "The code of the offer: \"code\" in booking_list_offers, and under the name for the address on the screen of the offer."
+                "description": "The code of the offer, which is under the name for the address on its screen. In booking_list_offers it is \"code\"."
             },
             "layout": {
                 "type": "string",
@@ -25,7 +25,7 @@
                     "whole"
                 ],
                 "default": "card",
-                "description": "\"card\" for the picture, the title, the summary, the price and a link. \"whole\" adds the description, what happens if one cancels and the next free times."
+                "description": "A short card, or all of it. \"card\" for the picture, the title, the summary, the price and a link. \"whole\" adds the description, what happens if one cancels and the next free times."
             },
             "level": {
                 "type": "integer",

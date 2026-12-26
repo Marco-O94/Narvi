@@ -148,6 +148,10 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
         () => 'Write a colour such as #1d4ed8.',
     ],
     [
+        /^The page is public, so visitors would see this at once\./,
+        () => 'The page is public: to save it unfinished, unpublish it first.',
+    ],
+    [
         / field format is invalid\.$|^The text does not have the expected form\. The string should match pattern/,
         () => 'This does not have the expected form.',
     ],

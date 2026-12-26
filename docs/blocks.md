@@ -77,13 +77,16 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - `"role": "heading"` and the like say what the prop is where nobody runs the component: see [The role of a prop](#the-role-of-a-prop);
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
-    - every top-level prop needs a `description`, and prop names are camelCase;
+    - every top-level prop needs a `description`, and prop names are camelCase. **Its first sentence is the help that a person reads under the
+      field in the builder**: what the prop is, short, without the values of an enum, which the builder shows in words, and with another prop
+      called by its label there, such as Paging and not `paging`. The sentences after it are for agents, which get all of them;
     - a top-level prop cannot be named `key`, `ref` or `children`: React keeps those names;
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
-- Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
+- Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
+  in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
 ## The role of a prop
 

@@ -19,7 +19,7 @@
                     "xl"
                 ],
                 "default": "md",
-                "description": "Height of the space, which follows the density of the site theme: from \"xs\", about a line of text, to \"xl\", about that between two sections."
+                "description": "Height of the space, which follows the density of the site theme. From \"xs\", about a line of text, to \"xl\", about that between two sections."
             }
         }
     },

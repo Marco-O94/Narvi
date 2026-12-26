@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_page_revisions')]
-#[Description('List the history of a page, newest first: at most 50 entries are kept. Answers with one page of the list: call again with "next_page" as "page" until it is null. Each entry is a state the page had: "revision" is its number, and summary, user, token (the access token, over HTTP) and replaced_at describe the change that replaced it. To undo that change, pass the number as "restore" to restore_page_revision. "current" is the revision the page is at now.')]
+#[Description('List the history of a page, newest first: at most 50 entries are kept. Answers with one page of the list: call again with "next_page" as "page" until it is null. Each entry is a state the page had: "revision" is its number, and summary, user, token (the access token, over HTTP), local (made by the local MCP server or a command, without an account) and replaced_at describe the change that replaced it. To undo that change, pass the number as "restore" to restore_page_revision. "current" is the revision the page is at now.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

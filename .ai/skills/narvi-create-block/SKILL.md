@@ -67,7 +67,9 @@ Replace the generated content in the steps below. Add no other file: the directo
 `props` accepts a subset of JSON Schema, defined in `schemas/props.json`.
 
 - Every schema has a `type`. Every top-level prop also has a `description`.
-- Write descriptions for the agent that will fill the prop: what goes in it and when to use each value.
+- Write descriptions for the agent that will fill the prop: what goes in it and when to use each value. Of each, the first
+  sentence is also the help under the field in the builder: make it short and for a person, without the values of an enum,
+  and call another prop by its label there, such as Paging and not `paging`.
   The block's own `description` (10 to 500 characters) is how an agent chooses the block.
 - Style choices are enums with a meaning (`"enum": ["sm", "md", "lg"]`), never CSS classes or raw CSS values.
 - Every object, nested ones included, has `properties` and `"additionalProperties": false`.

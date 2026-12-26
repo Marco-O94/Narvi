@@ -9,9 +9,26 @@ on one line and without markup, because a site shows them as plain text. The top
 
 - With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
 - With that module, Addresses lets an administrator choose the words in the addresses of the articles, the categories and the feed, for each language of the site, such as articoli and categoria. The old addresses of the categories and of the feed lead to the new ones. The articles that you have stay where they are.
+- The builder and the settings of the site say soon when somebody else or an agent has changed what you have open, with who it was and a button to reload, and no longer only when you save.
+- Checks names each section, grid, stack and box that holds nothing, because visitors see an empty space there. So do the warnings that an AI agent gets.
+- The window that chooses an image takes a new one from your device too, and chooses it at once. Under each picture is its name, and a mark says which are made with AI and which have no alternative text.
+- Ask an agent, in the builder, has a field for what you want to change, which goes into the sentence to copy.
+- The list of pages has a view of the published ones.
+- A button in the builder, with a keyboard on it, lists the keys. The question mark still does.
 
 ### Changed
 
+- In the builder the choices of a block are in words, such as Left, Small and Normal, in place of start, sm and Default (md), and the help under a field is one short sentence. The AI agents still get the values and all of the help.
+- The Page tab of the builder is all groups, each with its icon. General, with the title and the path, is the first and the only one open at first, also for a page in more languages and for an article.
+- The bar of the selected block and what the builder draws over the page have the colours of the panel, and no longer the dark blue of the site. So has the notice that an AI agent proposes something.
+- The bar of the selected block no longer lies on another block: without free room above, it is inside the top edge of its own, or under a block that is too narrow for it.
+- The preview of the builder leaves room under the page, so that its bar covers nothing at the end.
+- The page that compares a proposed version with the public one gives each block its name and its place, such as Heading in column 2 of 3, in place of a type and a code.
+- The history of a page and of the site always says who made a change: also Local agent, for an agent or a command on the server, and A deleted account, for a person who is no longer there. For changes from before this release it cannot tell those two apart, and says Local agent.
+- In the builder a block dropped between two columns goes into the nearest one, and no longer beside them on a row of its own. One that you click, paste or move to a grid with columns goes into a column too.
+- When a section goes away because its last block was moved, a message says so and has Undo.
+- The buttons at the top of the builder stay in their places in all the states of a page, and none is cut off or covered on a small screen. That you have not saved is said under the title.
+- For who uses a screen reader, each button that adds a block or a section in the builder says where, such as column 2 of 3.
 - Every page of the panel uses the whole width of the window. Your images and the blocks are in more columns on a large screen, and the settings of the site and of your account are cards side by side.
 - The main buttons of the panel say with an icon what they do, such as Save, Publish or Add, and each card has an icon beside its title.
 - In the trash, a page that was just deleted is removed in 30 days, and no longer in 29.
@@ -19,6 +36,12 @@ on one line and without markup, because a site shows them as plain text. The top
 - A search of the blocks, in their list and in the builder, shows first those with the words in their name, and then those that only speak of them in their description.
 - In the panel an error goes away as soon as you change the field that it is about, and what the last action came to, such as 7 of 7 uploaded, goes away when the next one starts.
 - The panel says what to do about a field, such as Write a title or Start with https://, in place of the rule of the server. The answers to the AI agents stay as they were.
+
+### Fixed
+
+- In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
+- Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
+- After a save that was refused, Checks counts only what there is to fix, and says each thing once.
 
 ## [0.3.0] - 2026-12-25
 

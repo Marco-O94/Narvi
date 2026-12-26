@@ -137,7 +137,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
-   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a section or a column with nothing in it.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `seo_title` only when the `title` and the name of the site do not say it. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
@@ -462,7 +462,7 @@ What you may not do, also when the user asks you to: connect a tool or type its 
 ## Undo a change
 
 1. Call `list_page_revisions` with the `id` of the page, or `list_site_revisions`. In each entry `summary`, `user` and `replaced_at` describe a change, and
-   `revision` is the state before it.
+   `revision` is the state before it. `local: true` is a change without a user: of an agent on the server, or of a command.
 2. Call `restore_page_revision` or `restore_site_revision` with that number as `restore`, the current one as `revision` and `dry_run: true`. For a page, check
    `path`, `title` and `status` in the result: a restore can also publish or unpublish it.
 3. Later changes are undone too: tell the user which ones, then call it again without `dry_run`.

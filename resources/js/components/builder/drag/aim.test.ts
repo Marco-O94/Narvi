@@ -126,6 +126,44 @@ test('a block outside a section stays there in a header', () => {
     expect(at(900, 100, text)).toEqual({ refusal: 'Drop it in the header' });
 });
 
+test('between two columns a block goes into the nearest, and a new column between them', () => {
+    const columns = holder(
+        'Columns',
+        box(100, 100, 600, 100),
+        [
+            container(0, holder('Left', box(100, 100, 290, 100), [])),
+            container(
+                1,
+                holder('Right', box(410, 100, 290, 100), [
+                    leaf(0, 'Text', box(410, 100, 290, 40)),
+                ]),
+            ),
+        ],
+        { isRow: true, isColumns: true },
+    );
+    const page = holder(undefined, box(0, 0, 800, 400), [
+        container(
+            0,
+            holder('Section', box(0, 0, 800, 400), [container(0, columns)]),
+        ),
+    ]);
+    const drop = (x: number, type = 'core/text') =>
+        aimAt(page, { x, y: 170 }, { type, title: 'It', isSection: false });
+
+    expect(drop(395)).toMatchObject({ spot: { parentId: 'Left', index: 0 } });
+    expect(drop(405)).toMatchObject({ spot: { parentId: 'Right', index: 1 } });
+    // Its edge is no way out of the column either.
+    expect(drop(412)).toMatchObject({ spot: { parentId: 'Right' } });
+    expect(drop(400, 'core/box')).toMatchObject({
+        spot: { parentId: 'Columns', index: 1 },
+        where: 'In Columns, between Left and Right',
+    });
+    // Above them it is beside the grid.
+    expect(
+        aimAt(page, { x: 400, y: 105 }, { ...text, isSection: false }),
+    ).toMatchObject({ spot: { parentId: 'Section', index: 0 } });
+});
+
 test('an empty container takes the first block', () => {
     expect(at(400, 850)).toMatchObject({
         spot: { parentId: 'Empty', index: 0 },

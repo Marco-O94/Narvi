@@ -47,6 +47,7 @@ export function ConfirmDialog({
     tone = 'danger',
     data,
     conflictHint,
+    conflictAction,
     disabled = false,
     fallbackFocus,
     focusAfter,
@@ -65,6 +66,8 @@ export function ConfirmDialog({
     data?: Record<string, string | number | boolean | null | number[]>;
     /** Added to the error about the revision: what to do when something else changed it. */
     conflictHint?: string;
+    /** Under that error, the button that does it. */
+    conflictAction?: ReactNode;
     /** While something in the children is still to be agreed to. */
     disabled?: boolean;
     /** What gets the focus when the button that opened the dialog went away with what was confirmed. */
@@ -115,6 +118,7 @@ export function ConfirmDialog({
                                     <Violations
                                         errors={explained(errors, conflictHint)}
                                     />
+                                    {errors.revision && conflictAction}
                                 </>
                             )}
                             <DialogFooter>

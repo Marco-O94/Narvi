@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
+import { Newspaper, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Group } from '@/components/builder/group';
@@ -175,6 +175,7 @@ export default function Article({
 
     return (
         <Group
+            icon={Newspaper}
             title="Article"
             summary={
                 isArticle
@@ -184,7 +185,6 @@ export default function Article({
                     : 'Not an article'
             }
             note={isDirty && 'You have changes here that are not saved.'}
-            startsOpen={isArticle}
         >
             {isArticle ? (
                 <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 wrap-anywhere [&>dt]:text-muted-foreground">

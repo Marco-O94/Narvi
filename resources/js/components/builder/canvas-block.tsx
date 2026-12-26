@@ -12,6 +12,7 @@ import { components } from '@/blocks/components';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { placeOf } from '@/components/builder/document';
 import type { Elements } from '@/components/builder/elements';
 import { drawable, expand } from '@/components/builder/expand';
 import type { Part } from '@/components/builder/expand';
@@ -46,8 +47,11 @@ type AnyBlock = ComponentType<Props & { children?: ReactNode }>;
 /** One block of the page, with no element around it: a grid gives its direct children their place. */
 export const CanvasBlock = memo(function CanvasBlock({
     block,
+    place,
 }: {
     block: BlockInstance;
+    /** From placeOf(). */
+    place?: string;
 }) {
     const { catalogue, elements } = useContext(CanvasContext)!;
     const { id, type } = block;
@@ -72,13 +76,19 @@ export const CanvasBlock = memo(function CanvasBlock({
                 block={block}
                 title={typeOf(catalogue, type)?.title ?? type}
             >
-                <Drawn block={block} />
+                <Drawn block={block} place={place} />
             </BlockBoundary>
         </Fragment>
     );
 });
 
-function Drawn({ block }: { block: BlockInstance }) {
+function Drawn({
+    block,
+    place,
+}: {
+    block: BlockInstance;
+    place: string | undefined;
+}) {
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, block.type);
 
@@ -127,15 +137,19 @@ function Drawn({ block }: { block: BlockInstance }) {
                     {(props) => (
                         <Block {...props}>
                             {block.children.length > 0
-                                ? block.children.map((child) => (
+                                ? block.children.map((child, index) => (
                                       <CanvasBlock
                                           key={child.id}
                                           block={child}
+                                          place={placeOf(
+                                              block.children,
+                                              index,
+                                              catalogue,
+                                              { type: block.type, place },
+                                          )}
                                       />
                                   ))
-                                : type.children.length > 0 && (
-                                      <Empty title={type.title} />
-                                  )}
+                                : place && <Empty place={place} />}
                         </Block>
                     )}
                 </Answered>
@@ -206,11 +220,11 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
 }
 
 /** Gives an empty container a size, to be seen and to be dropped into. */
-const Empty = ({ title }: { title: string }) => (
+const Empty = ({ place }: { place: string }) => (
     <button
         type="button"
         data-empty-block=""
-        aria-label={`Add a block in ${title}`}
+        aria-label={`Add a block in ${place}`}
         className="flex min-h-20 w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-dashed border-current/45 font-sans text-base/6 text-current opacity-75 outline-none hover:bg-current/6 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
         <Plus aria-hidden="true" className="size-4" />

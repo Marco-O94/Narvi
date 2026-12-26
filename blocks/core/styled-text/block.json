@@ -45,7 +45,7 @@
                     "4xl"
                 ],
                 "default": "md",
-                "description": "From a small label (\"xs\") to the largest title (\"4xl\"). The three largest are smaller on a phone. Use \"xs\" with spacing \"wide\" for a label, \"3xl\" for a price."
+                "description": "From a small label to the largest title. \"xs\" is the smallest and \"4xl\" the largest. The three largest are smaller on a phone. Use \"xs\" with spacing \"wide\" for a label, \"3xl\" for a price."
             },
             "weight": {
                 "type": "string",
@@ -55,7 +55,7 @@
                     "semibold"
                 ],
                 "default": "regular",
-                "description": "Use \"semibold\" for titles, prices and labels."
+                "description": "How bold the letters are. Use \"semibold\" for titles, prices and labels."
             },
             "tone": {
                 "type": "string",
@@ -65,7 +65,7 @@
                     "highlight"
                 ],
                 "default": "default",
-                "description": "\"muted\" for what matters less, \"highlight\" for the brand colour, in a shade that can be read on every background. Use \"highlight\" for one short text of a group."
+                "description": "Colour. \"muted\" for what matters less, \"highlight\" for the brand colour, in a shade that can be read on every background. Use \"highlight\" for one short text of a group."
             },
             "font": {
                 "type": "string",
@@ -83,7 +83,7 @@
                     "wide"
                 ],
                 "default": "normal",
-                "description": "Space between the letters: \"tight\" for size \"2xl\" and larger, \"wide\" for a label of size \"xs\" or \"sm\"."
+                "description": "Space between the letters. \"tight\" for size \"2xl\" and larger, \"wide\" for a label of size \"xs\" or \"sm\"."
             },
             "align": {
                 "type": "string",
@@ -100,7 +100,7 @@
                 "role": "link",
                 "pattern": "^((https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*|mailto:[^\\s\\p{Z}\ufeff@?&/\\\\]+@[^\\s\\p{Z}\ufeff@?&/\\\\]+|tel:\\+?[0-9-]+)$",
                 "maxLength": 500,
-                "description": "Makes the text a link: a path of this site such as \"/\" or \"/about#team\", an address that starts with \"https://\", \"mailto:info@example.com\" or \"tel:+441234567890\". Use it for the name of the site in the header, a title, an email address or a phone number. A text in the font \"body\" is underlined, one in the font \"heading\" only under the pointer. For the main action use core/button."
+                "description": "Makes the text a link, such as /contact, https://example.com or mailto:info@example.com. A path of this site such as \"/\" or \"/about#team\", an address that starts with \"https://\" or \"mailto:\", or \"tel:+441234567890\". Use it for the name of the site in the header, a title, an email address or a phone number. A text in the font \"body\" is underlined, one in the font \"heading\" only under the pointer. For the main action use core/button."
             }
         }
     },

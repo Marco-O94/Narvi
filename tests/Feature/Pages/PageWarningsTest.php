@@ -34,6 +34,16 @@ class PageWarningsTest extends TestCase
         ));
     }
 
+    public function test_an_empty_block_is_named_as_the_author_sees_it(): void
+    {
+        $blocks = [self::block('core/section'), self::block('core/section', [], [self::block('core/grid', [], [self::block('core/box')]), self::block('core/box')])];
+
+        $this->assertSame(['This section is empty', 'This column is empty', 'This box is empty'], array_map(
+            fn ($warning): string => strstr($warning->message, ',', true) ?: '',
+            PageWarnings::for($blocks, $this->app->make(BlockRegistry::class)),
+        ));
+    }
+
     public function test_the_links_and_headings_are_read_as_visitors_see_them(): void
     {
         $blocks = [
@@ -60,7 +70,7 @@ class PageWarningsTest extends TestCase
         $link = fn (string $href): stdClass => self::block('core/button', ['label' => 'Go', 'href' => $href]);
         $hero = fn (): stdClass => self::block('core/hero', ['title' => 'Hello', 'text' => 'Welcome.', 'buttonLabel' => 'Go', 'buttonHref' => '/services#nowhere']);
         $title = fn (): stdClass => self::block('core/styled-text', ['text' => 'Hello', 'level' => 1]);
-        $wide = fn (string $columns, string $span): stdClass => self::block('core/grid', ['columns' => $columns], [self::block('core/box'), self::block('core/box', ['columnSpan' => $span])]);
+        $wide = fn (string $columns, string $span): stdClass => self::block('core/grid', ['columns' => $columns], [self::block('core/box', [], [self::block('core/divider')]), self::block('core/box', ['columnSpan' => $span], [self::block('core/divider')])]);
 
         return [
             'nothing' => [[$title(), self::block('core/box', ['anchor' => 'prices']), $link('/services#prices'), $link('/services?a=1#prices'), $link('/about#team'), $link('/about'), $link('/later#x'), $link('https://example.com/#x')], []],
@@ -71,6 +81,14 @@ class PageWarningsTest extends TestCase
             'two boxes with one anchor' => [[self::block('core/box', ['anchor' => 'a']), self::block('core/section', [], [self::block('core/box', ['anchor' => 'a'])])], ['/1/children/0/props/anchor [anchor]']],
             'two titles of level 1, one in a composite' => [[$title(), $hero()], ['/1 [heading]', '/1 [anchor]']],
             'a box wider than its grid' => [[$wide('halves', 'three'), $wide('one-two', 'three'), $wide('thirds', 'three'), $wide('halves', 'two'), $wide('halves', 'all')], ['/0/children/1/props/columnSpan [columns]', '/1/children/1/props/columnSpan [columns]']],
+            'what holds blocks and has none' => [
+                [
+                    self::block('core/section'),
+                    self::block('core/section', [], [self::block('core/grid', [], [self::block('core/box', [], [self::block('core/divider')]), self::block('core/box')]), self::block('core/stack'), $hero()]),
+                    self::block('core/section', [], [self::block('core/box', ['anchor' => 'here']), self::block('core/spacer')]),
+                ],
+                ['/0 [empty]', '/1/children/0/children/1 [empty]', '/1/children/1 [empty]', '/1/children/2 [anchor]'],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],

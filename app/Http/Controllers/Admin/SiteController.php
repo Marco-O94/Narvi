@@ -63,6 +63,14 @@ class SiteController extends Controller
     }
 
     /**
+     * Whether the settings, the header or the footer changed after the revision that an open editor holds, as JSON.
+     */
+    public function revision(Request $request): JsonResponse
+    {
+        return response()->json(Revision::newer(null, $request->integer('revision'), Site::current()->revision));
+    }
+
+    /**
      * The builder of the header or of the footer.
      *
      * @param  'header'|'footer'  $part

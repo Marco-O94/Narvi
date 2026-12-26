@@ -21,12 +21,13 @@ use stdClass;
  * @property stdClass $content
  * @property string|null $public_path where visitors found the page in that state, from "content". Null for a draft and for the site
  * @property string $summary what the change that replaced it did
- * @property int|null $user_id who made that change, null for a command or the local MCP server
+ * @property int|null $user_id who made that change, null for a command, the local MCP server and an account that was deleted
  * @property string|null $token_name the access token that made it, over HTTP
+ * @property bool|null $is_local whether nobody was signed in: a command or the local MCP server made it. Null when that is not known, before 0.4.0
  * @property Carbon $created_at when that change was made
  * @property-read User|null $user
  */
-#[Fillable(['page_id', 'revision', 'content', 'summary', 'user_id', 'token_name'])]
+#[Fillable(['page_id', 'revision', 'content', 'summary', 'user_id', 'token_name', 'is_local'])]
 class Revision extends Model
 {
     public const int KEPT = 50;
@@ -39,7 +40,7 @@ class Revision extends Model
     protected function casts(): array
     {
         // Not "array": it would turn the empty props {} of a block into [], which no block accepts.
-        return ['content' => 'object'];
+        return ['content' => 'object', 'is_local' => 'boolean'];
     }
 
     /**
@@ -63,6 +64,7 @@ class Revision extends Model
             'content' => $content,
             'summary' => $summary,
             ...self::author(),
+            'is_local' => Auth::guest(),
         ]);
 
         self::query()->where('page_id', $pageId)->where('revision', '<=', $revision - self::KEPT)->delete();
@@ -128,6 +130,19 @@ class Revision extends Model
     }
 
     /**
+     * What an editor that holds a revision must know: the current one, and who made the last change when that is a newer one.
+     *
+     * @param  int|null  $current  null when the page is gone
+     * @return array{revision: int|null, change: array<string, mixed>|null}
+     */
+    public static function newer(?int $pageId, int $held, ?int $current): array
+    {
+        $last = $current > $held ? self::entries($pageId)->first() : null;
+
+        return ['revision' => $current, 'change' => $last === null ? null : self::row($last)];
+    }
+
+    /**
      * @return Builder<self>
      */
     public static function entries(?int $pageId): Builder
@@ -136,7 +151,7 @@ class Revision extends Model
             ->where('page_id', $pageId)
             ->with('user:id,name')
             ->latest('revision')
-            ->select(['page_id', 'revision', 'summary', 'user_id', 'token_name', 'created_at', 'content->path as path', 'content->title as title', 'content->published_at as published_at']);
+            ->select(['page_id', 'revision', 'summary', 'user_id', 'token_name', 'is_local', 'created_at', 'content->path as path', 'content->title as title', 'content->published_at as published_at']);
     }
 
     /**
@@ -156,6 +171,8 @@ class Revision extends Model
             'summary' => $revision->summary,
             'user' => $revision->user?->only(['id', 'name']),
             'token' => $revision->token_name,
+            // Of those before it was kept, nearly all: few accounts are deleted.
+            'local' => $revision->user_id === null && $revision->token_name === null && $revision->is_local !== false,
             'replaced_at' => $revision->created_at->toIso8601String(),
         ];
     }

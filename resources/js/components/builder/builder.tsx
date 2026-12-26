@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
+import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
+import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import type { BlockNode } from '@/blocks/render';
 import { ImageDialog } from '@/components/blocks/image-input';
 import { AnchorsContext } from '@/components/blocks/link-input';
@@ -41,9 +43,10 @@ import { Crumbs } from '@/components/builder/crumbs';
 import {
     arrange,
     changedPath,
+    hasColumns,
     imagePaths,
-    insideOf,
     losesContent,
+    losesSection,
     moveTo,
     nameOf,
     place,
@@ -86,7 +89,11 @@ import { inSections, isSection } from '@/components/builder/sections';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
 import { TopBar } from '@/components/builder/top-bar';
-import { undoable, useActions } from '@/components/builder/use-actions';
+import {
+    sayGone,
+    undoable,
+    useActions,
+} from '@/components/builder/use-actions';
 import { useBuilder } from '@/components/builder/use-builder';
 import type { Edit } from '@/components/builder/use-builder';
 import { useChecks } from '@/components/builder/use-checks';
@@ -94,6 +101,7 @@ import { useWriting } from '@/components/builder/use-writing';
 import { ViewMenu } from '@/components/builder/view';
 import type { Zoom } from '@/components/builder/view';
 import { createWriting } from '@/components/builder/writing';
+import { ChangedOutside } from '@/components/changed-outside';
 import type { HistoryEntry } from '@/components/history';
 import { Refusal } from '@/components/refusal';
 import { SaveErrors } from '@/components/save-errors';
@@ -303,10 +311,10 @@ export function Builder({
         }
     };
     // Not for the sections that a page got when it opened: nothing that anybody did is lost.
-    const leaveDialog = useUnsavedChanges(
+    const losesWork =
         Object.values(dirtyParts).includes(true) ||
-            (builder.dirty && builder.past.length + builder.future.length > 0),
-    );
+        (builder.dirty && builder.past.length + builder.future.length > 0);
+    const leaveDialog = useUnsavedChanges(losesWork);
 
     const errors = errorsByBlock(
         checks.blocks,
@@ -577,6 +585,7 @@ export function Builder({
             read: () => latest.current.blocks,
             catalogue,
             root,
+            onClick: () => add(typeOf(catalogue, source.type)!),
             onStart: () => {
                 finish(false);
                 setDrag({
@@ -617,13 +626,8 @@ export function Builder({
                 }
 
                 const { id } = source;
-                const moved = moveTo(
-                    latest.current.blocks,
-                    id,
-                    spot,
-                    catalogue,
-                    root,
-                );
+                const { blocks } = latest.current;
+                const moved = moveTo(blocks, id, spot, catalogue, root);
                 change(
                     `Move ${type?.title ?? source.type}`,
                     (doc) => ({ ...doc, blocks: moved }),
@@ -631,6 +635,15 @@ export function Builder({
                 );
                 setTab('edit');
                 say(`Moved: ${positionOf(moved, id, catalogue, root)}`);
+
+                if (losesSection(blocks, moved)) {
+                    // Once the page has changed, as for a tab that is lost.
+                    queueMicrotask(() =>
+                        sayGone(type?.title ?? source.type, () =>
+                            keys.current.step(-1),
+                        ),
+                    );
+                }
 
                 if (isInTree) {
                     unfoldTo(id, moved);
@@ -988,7 +1001,9 @@ export function Builder({
         );
     const notSaved = leftOf(saving.errors);
     const notPublished = leftOf(saving.refusal);
-    const isRefused = Object.keys({ ...notSaved, ...notPublished }).length > 0;
+    // They say already that the builder is behind.
+    const isOutdated = 'revision' in { ...notSaved, ...notPublished };
+    const held = { query: { revision: saving.revision } };
 
     // Its block may be gone since.
     const chosen =
@@ -1008,6 +1023,14 @@ export function Builder({
             ? chosen
             : spotFor(blocks, selected, type, catalogue, root);
     };
+
+    /** A click in the library. */
+    const add = (type: BlockType) =>
+        insert(
+            startBlock(type, catalogue),
+            spotOf(type.type),
+            `Add ${type.title}`,
+        );
 
     // The anchors of a header or a footer have the address of whichever page is open.
     const anchors = {
@@ -1031,7 +1054,8 @@ export function Builder({
                         {leaveDialog}
                         <div
                             data-builder=""
-                            className="flex h-svh flex-col overflow-hidden bg-background [--navy:#111f37]"
+                            // "--edge" goes around the orange lines over the page: they show on its light parts too.
+                            className="flex h-svh flex-col overflow-hidden bg-background [--edge:#1a1c22]"
                         >
                             <div className={isPreview ? 'hidden' : 'contents'}>
                                 <TopBar
@@ -1060,6 +1084,7 @@ export function Builder({
                                         <Checks
                                             checks={checks}
                                             refused={Object.values(pageErrors)}
+                                            isPublic={page?.published === true}
                                             catalogue={catalogue}
                                             open={showsChecks}
                                             onOpenChange={setShowsChecks}
@@ -1176,9 +1201,11 @@ export function Builder({
                                                         `where you chose ${onRoot(root)}`
                                                     ) : block ? (
                                                         <>
-                                                            {isContainer
-                                                                ? 'at the end of '
-                                                                : 'after '}
+                                                            {hasColumns(block)
+                                                                ? 'in a column of '
+                                                                : isContainer
+                                                                  ? 'at the end of '
+                                                                  : 'after '}
                                                             <b>
                                                                 {isContainer
                                                                     ? titleOf(
@@ -1194,16 +1221,7 @@ export function Builder({
                                                         'at the end'
                                                     )
                                                 }
-                                                onAdd={(type) =>
-                                                    insert(
-                                                        startBlock(
-                                                            type,
-                                                            catalogue,
-                                                        ),
-                                                        spotOf(type.type),
-                                                        `Add ${type.title}`,
-                                                    )
-                                                }
+                                                onAdd={add}
                                                 onGrab={(event, type) =>
                                                     grab(event.nativeEvent, {
                                                         type: type.type,
@@ -1227,12 +1245,9 @@ export function Builder({
                                                     part={part}
                                                     onPart={setPart}
                                                     onSelect={go}
-                                                    onAddInside={() => {
-                                                        openTab('add');
-                                                        setSpot(
-                                                            insideOf(block),
-                                                        );
-                                                    }}
+                                                    onAddInside={() =>
+                                                        openTab('add')
+                                                    }
                                                     catalogue={catalogue}
                                                     onMenu={(button) =>
                                                         setOpen({
@@ -1326,15 +1341,47 @@ export function Builder({
                                         usesTree.current = false;
                                     }}
                                 >
-                                    {isRefused && (
-                                        <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3">
-                                            <SaveErrors errors={notSaved} />
+                                    <div className="max-h-[40svh] shrink-0 space-y-2 overflow-auto border-b bg-background p-3 empty:hidden">
+                                        <SaveErrors errors={notSaved} />
+                                        {notPublished.revision ? (
+                                            <SaveErrors
+                                                title="Not published"
+                                                errors={notPublished}
+                                            />
+                                        ) : (
                                             <Refusal
                                                 title="Not published"
                                                 errors={notPublished}
                                             />
-                                        </div>
-                                    )}
+                                        )}
+                                        {/* A page that was never saved has nobody else who could change it. */}
+                                        {(page ?? sitePart) &&
+                                            saving.revision !== undefined && (
+                                                <ChangedOutside
+                                                    what={
+                                                        page ? 'page' : 'site'
+                                                    }
+                                                    url={
+                                                        page
+                                                            ? PageController.revision.url(
+                                                                  page.id,
+                                                                  held,
+                                                              )
+                                                            : SiteController.revision.url(
+                                                                  held,
+                                                              )
+                                                    }
+                                                    revision={saving.revision}
+                                                    isDirty={losesWork}
+                                                    isQuiet={
+                                                        saving.isBusy ||
+                                                        isOutdated
+                                                    }
+                                                    // The page must stay where it was measured.
+                                                    isPaused={drag.isOn}
+                                                />
+                                            )}
+                                    </div>
                                     <Canvas
                                         refs={refs}
                                         scene={scene}

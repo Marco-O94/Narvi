@@ -147,6 +147,7 @@ export default function Pages({
                                     items={[
                                         ['all', 'All'],
                                         ['check', 'To check'],
+                                        ['published', 'Published'],
                                         ['drafts', 'Drafts'],
                                         ...others.map((language) => [
                                             `without-${language}`,
@@ -233,9 +234,11 @@ export default function Pages({
                                 title={
                                     view === 'check'
                                         ? 'Nothing to check'
-                                        : view === 'drafts'
-                                          ? 'No drafts'
-                                          : `Every page is in ${languageName(view.replace('without-', ''))}`
+                                        : view === 'published'
+                                          ? 'Nothing is published yet'
+                                          : view === 'drafts'
+                                            ? 'No drafts'
+                                            : `Every page is in ${languageName(view.replace('without-', ''))}`
                                 }
                                 action={
                                     <Button

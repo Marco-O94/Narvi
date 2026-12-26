@@ -244,16 +244,23 @@ class RevisionsTest extends TestCase
 
         $who = ['id' => $ada->id, 'name' => 'Ada'];
         $expected = [
-            ['revision' => 4, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'path changed', 'user' => null, 'token' => null],
-            ['revision' => 3, 'path' => '/about', 'title' => 'Second', 'status' => 'published', 'summary' => 'unpublished', 'user' => $who, 'token' => 'Laptop'],
-            ['revision' => 2, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'published', 'user' => $who, 'token' => null],
-            ['revision' => 1, 'path' => '/about', 'title' => 'First', 'status' => 'draft', 'summary' => 'blocks, title changed', 'user' => $who, 'token' => null],
+            ['revision' => 4, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'path changed', 'user' => null, 'token' => null, 'local' => true],
+            ['revision' => 3, 'path' => '/about', 'title' => 'Second', 'status' => 'published', 'summary' => 'unpublished', 'user' => $who, 'token' => 'Laptop', 'local' => false],
+            ['revision' => 2, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'published', 'user' => $who, 'token' => null, 'local' => false],
+            ['revision' => 1, 'path' => '/about', 'title' => 'First', 'status' => 'draft', 'summary' => 'blocks, title changed', 'user' => $who, 'token' => null, 'local' => false],
         ];
         $history = Revision::history($page->id);
         $this->assertSame($expected, array_map(fn (array $entry): array => array_diff_key($entry, ['replaced_at' => null]), $history));
 
         NarviServer::tool(ListPageRevisions::class, ['id' => $page->id])->assertOk()->assertStructuredContent(['current' => 5, 'revisions' => $history, 'total' => 4, 'page' => 1, 'next_page' => null]);
         $this->actingAs($ada)->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia->where('page.revision', 5)->where('history', $history));
+
+        // What a person did is not taken for the work of an agent once their account is gone.
+        $ada->delete();
+        $this->assertSame([[4, null, true], [3, 'Laptop', false], [2, null, false], [1, null, false]], array_map(fn (array $entry): array => [$entry['revision'], $entry['token'], $entry['local']], Revision::history($page->id)));
+        // The release before did not say it.
+        Revision::query()->where('revision', 1)->update(['is_local' => null]);
+        $this->assertTrue(Revision::history($page->id)[3]['local']);
     }
 
     public function test_each_change_of_the_site_keeps_the_state_before_it_and_who_made_it(): void
@@ -268,8 +275,8 @@ class RevisionsTest extends TestCase
 
         $history = Revision::history(null);
         $this->assertSame([
-            ['revision' => 1, 'summary' => 'header changed', 'user' => null, 'token' => null],
-            ['revision' => 0, 'summary' => 'name, language changed', 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'token' => 'Laptop'],
+            ['revision' => 1, 'summary' => 'header changed', 'user' => null, 'token' => null, 'local' => true],
+            ['revision' => 0, 'summary' => 'name, language changed', 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'token' => 'Laptop', 'local' => false],
         ], array_map(fn (array $entry): array => array_diff_key($entry, ['replaced_at' => null]), $history));
 
         NarviServer::tool(ListSiteRevisions::class)->assertOk()->assertStructuredContent(['current' => 2, 'revisions' => $history, 'total' => 2, 'page' => 1, 'next_page' => null]);
