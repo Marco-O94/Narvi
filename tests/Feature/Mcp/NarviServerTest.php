@@ -412,7 +412,7 @@ class NarviServerTest extends TestCase
         $change = [...$arguments, 'id' => Page::sole()->id];
         NarviServer::tool(SavePage::class, [...$change, 'revision' => 1, 'appearance' => 'dark'])->assertOk()->assertStructuredContentPath('page.appearance', 'dark');
         NarviServer::tool(SavePage::class, [...$change, 'revision' => 2])->assertOk()->assertStructuredContentPath('page.appearance', 'dark');
-        NarviServer::tool(SavePage::class, [...$change, 'revision' => 2, 'appearance' => 'sepia'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/appearance');
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 2, 'appearance' => 'sepia'])->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/appearance', 'violations.0.message' => 'The appearance must be one of auto, light, dark.']);
         NarviServer::tool(ListPages::class)->assertOk()->assertStructuredContentPath('pages.0.appearance', 'dark');
     }
 
@@ -551,6 +551,10 @@ class NarviServerTest extends TestCase
 
         NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
             ->assertStructuredContentPaths(['ok' => false, 'violations.0.path' => '/0/props/src', 'violations.0.message' => 'The string must not be empty']);
+
+        $image->props->src = '#chairs';
+        NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])
+            ->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_ends_with($message, ' such as "/about#team".'));
 
         $image->props->src = 'chair.jpg';
         NarviServer::tool(ValidatePage::class, ['blocks' => [$image]])

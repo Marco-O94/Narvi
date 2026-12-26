@@ -110,9 +110,10 @@ final class SchemaValidator
                 $error->keyword() === 'enum' => 'The value must be one of '.implode(', ', array_map(fn (mixed $value): string => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $error->schema()->info()->data()->enum)).'.',
                 $error->keyword() === 'format' && $error->args()['format'] === 'inline' => (string) InlineText::violation((string) $error->data()->value()),
                 $error->keyword() !== 'pattern' => $this->formatter->formatErrorMessage($error),
-                $error->data()->value() === '' => 'The string must not be empty',
+                trim((string) $error->data()->value()) === '' => 'The string must not be empty',
                 ($error->args()['pattern'] ?? null) === self::ADDRESS => 'The text does not have the expected form. It must be a path of this site, such as "/contact", or an address that starts with "https://".'
-                    .(preg_match('/^(mailto|tel):/i', (string) $error->data()->value()) === 1 ? ' For an email or phone link use the "href" of core/styled-text.' : ''),
+                    .(preg_match('/^(mailto|tel):/i', (string) $error->data()->value()) === 1 ? ' For an email or phone link use the "href" of core/styled-text.' : '')
+                    .(str_starts_with((string) $error->data()->value(), '#') ? ' For a part of a page write the path of the page before the "#", such as "/about#team".' : ''),
                 default => 'The text does not have the expected form. '.$this->formatter->formatErrorMessage($error),
             },
             $error->data()->value(),

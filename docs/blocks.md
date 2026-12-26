@@ -206,7 +206,7 @@ Nobody writes the links. The source `core/languages`, which is `App\LanguageLink
 - The current language is there too, with `aria-current="true"`. Each link has `lang` and `hreflang`, and a code is read with the name of the language.
 - A language has its own name, from `schemas/language-own-names.json`. The name of the group, for screen readers, is in the language of the page: it is `languages` in `lang/<language>/site.php`.
 - There is no cookie, no storage in the browser and no redirect: the address alone decides the language.
-- The menu is a `<details>`, which opens without JavaScript. It closes with Escape, and when the focus goes to something outside it.
+- The menu is a `<details>`, which opens without JavaScript. It closes with Escape, when a link in it is pressed, and when the focus goes to something outside it.
 - `noindex` does not count: it says what search engines may list, and not where a visitor goes.
 - Another primitive can name the same source, for a look of its own, with the `data.schema` of this block.
 
@@ -351,13 +351,17 @@ What they cannot do yet:
 | `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                                                                                            |
 | `core/map`       | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
 | `core/countdown` | The time left until a date, and a sentence after it                                                                                                                                                          |
+| `core/nav`       | Links to pages. With `fold` they go behind a menu button where the page is narrower than 42rem                                                                                                               |
 | `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
 - The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
 - The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page.
+- The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
+  The links are in the HTML twice, and the width of the page around the block shows one of the two. In the builder choose the phone to see the button.
+- `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there, and it is off for visitors who asked for less movement.
 - The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.
-- The public site downloads the code of these blocks, except the spacer, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
+- The public site downloads the code of these blocks, except the spacer and the navigation, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
 
 ### The map
 

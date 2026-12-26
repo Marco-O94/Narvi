@@ -144,7 +144,7 @@ abstract class NarviTool extends Tool
                 : 'Unknown argument. Accepted: '.implode(', ', array_keys($rules)).'.');
         }
 
-        $errors = Validator::make($request->all(), $rules, $messages)->errors();
+        $errors = Validator::make($request->all(), $rules, ['in' => 'The :attribute must be one of :values.', ...$messages])->errors();
 
         // Laravel skips most rules on a blank string, so "" would pass as a boolean or as an id.
         foreach (array_intersect_key($request->all(), $rules) as $name => $value) {

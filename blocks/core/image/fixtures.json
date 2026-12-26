@@ -50,5 +50,15 @@
             "alt": "Diagram of a mortise and tenon joint",
             "aspect": "original"
         }
+    },
+    {
+        "name": "zoom",
+        "props": {
+            "src": "/images/example.svg",
+            "alt": "The workshop from the street",
+            "aspect": "landscape",
+            "rounded": "md",
+            "hover": "zoom"
+        }
     }
 ]

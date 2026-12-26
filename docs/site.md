@@ -235,6 +235,7 @@ as [the blocks of a page](pages.md#validation). An `id` is unique in its own lis
 - Set them once, and do not repeat them in the blocks of a page. Only a page with the [layout](pages.md#layout) `blank` does not show them.
 - Put a `core/nav` in them for the links, inside a `core/section` that gives the margins. Give each `core/nav` a different
   `label`. For several groups of links side by side use a `core/columns`.
+- With more than two links set `fold` of the `core/nav` to `phone`: on a phone they go behind a menu button, whose text is `menuLabel`. Write it on a site with more than one language, so that it is among the texts to translate.
 - On a site with more than one [language](#languages) write them once, [translate the texts](#one-header-for-all-the-languages), and add a `core/language-switch`, such as beside the links in a `core/stack` with the direction `row`.
 - Do not use a level 1 heading: that is the title of the page.
 - A block that is no longer valid is logged and left out, as in a page, and one of a [module](modules.md#on-and-off) that is off is left out. A block or an image used in the header or the

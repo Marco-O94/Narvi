@@ -50,6 +50,28 @@
         }
     },
     {
+        "name": "folded",
+        "props": {
+            "label": "Main",
+            "links": [
+                {
+                    "label": "Home",
+                    "href": "/"
+                },
+                {
+                    "label": "Our work",
+                    "href": "/work"
+                },
+                {
+                    "label": "Contact",
+                    "href": "/contact"
+                }
+            ],
+            "fold": "phone",
+            "menuLabel": "Browse"
+        }
+    },
+    {
         "name": "full",
         "props": {
             "label": "Every page of the site, with the longest name that fits here",
@@ -103,7 +125,9 @@
                     "href": "/pages/12"
                 }
             ],
-            "layout": "horizontal"
+            "layout": "horizontal",
+            "fold": "phone",
+            "menuLabel": "The menu of the whole site 30."
         }
     }
 ]

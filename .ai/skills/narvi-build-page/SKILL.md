@@ -119,6 +119,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
       Without an image from the user, ask for it, and meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
+      `hover: "zoom"` of `core/image` is for the photos of one group, such as three projects side by side. Leave it out for a single photo, a logo or a diagram.
     - A quotation in `core/quote` has only real words. When they are published somewhere, put that address in `source`.
     - To link to a part of a page, put the part in a `core/box` with an `anchor`, such as `prices`, and link to `/services#prices`.
     - An email address or a phone number is a `core/styled-text` with the `href` `mailto:info@example.com` or `tel:+441234567890`. A button takes neither.
@@ -345,7 +346,7 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
 1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
    `description` and `language`: ask the user when you do not know them.
 2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
-   different `label`, and use no level 1 heading. Link only to published pages. On a site with more than one language
+   different `label`, and use no level 1 heading. In a header with more than two links set `fold: "phone"`, so that they go behind a menu button on a phone, and write its `menuLabel` on a site that is not in English. Link only to published pages. On a site with more than one language
    add a `core/language-switch`, and translate the texts: see [Translate a page](#translate-a-page).
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.

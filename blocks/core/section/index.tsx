@@ -30,6 +30,9 @@ const overlays = {
     primary: 'veil-primary',
 };
 
+// The content stays over the photo, and an open menu over the next block that has one.
+const photo = 'relative isolate has-[nav_details[open]]:z-10';
+
 const heights = {
     none: '',
     half: 'min-h-[50svh]',
@@ -66,7 +69,7 @@ export default function Section({
 }: Props) {
     return (
         <section
-            className={`${own(paddings, padding)} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? 'relative isolate' : ''} ${minHeight !== 'none' ? 'flex flex-col' : ''} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
+            className={`${own(paddings, padding)} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${minHeight !== 'none' ? 'flex flex-col' : ''} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
             {backgroundImage && (
                 <Backdrop image={backgroundImage} overlay={overlay} />

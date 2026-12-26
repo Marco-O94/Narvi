@@ -71,6 +71,7 @@ class UploadMedia extends NarviTool
         ], [
             'data.required_without' => $either,
             'data.missing_with' => $either,
+            'filename.required_with' => 'Send the name of the file with "data", such as "workshop.jpg".',
             'filename.missing_with' => 'Send "filename" only with "data".',
         ]);
 

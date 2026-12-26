@@ -7,6 +7,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- The block Navigation can fold its links behind a menu button on a phone, with Fold in its settings. The text of the button is yours.
+- The block Image can grow a little under the pointer, inside its frame. It stays still for visitors who asked for less movement.
 - A page can always be light or always dark, whatever the visitor prefers, for a landing page with a design of its own. The choice is Colours, in the Page tab under Layout.
 - The theme has a texture: Paper puts a fine grain behind the pages, in light and in dark colours, and the texts stay as easy to read.
 - The theme has nine more fonts: Newsreader, Lora, Cormorant Garamond, DM Serif Display, DM Sans, Plus Jakarta Sans, Outfit, IBM Plex Sans and JetBrains Mono. The site serves them itself, and a page loads only the two of its theme.

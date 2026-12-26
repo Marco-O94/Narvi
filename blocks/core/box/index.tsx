@@ -17,6 +17,9 @@ const overlays = {
     primary: 'veil-primary',
 };
 
+// The content stays over the photo, and an open menu over the next block that has one.
+const photo = 'relative isolate has-[nav_details[open]]:z-10';
+
 const heights = {
     none: '',
     half: 'min-h-[50svh]',
@@ -127,7 +130,7 @@ export default function Box({
         // that a row makes equally high.
         <div
             id={anchor}
-            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! ${minHeight === 'none' && contentPosition === 'start' ? '[&>a:last-child]:mt-auto!' : ''} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? 'relative isolate' : ''} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
+            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! ${minHeight === 'none' && contentPosition === 'start' ? '[&>a:last-child]:mt-auto!' : ''} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
             {backgroundImage && (
                 <Backdrop image={backgroundImage} overlay={overlay} />

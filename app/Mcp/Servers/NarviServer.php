@@ -83,22 +83,22 @@ use Throwable;
     6. publish_page: only when the user wants the page public.
 
     For a design of its own, go in this order:
-    1. save_theme: colours, fonts, corners and spacing, for the whole site.
-    2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section.
+    1. save_theme: colours, fonts, corners, spacing and texture, for the whole site.
+    2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section. A photo behind a text is the "backgroundImage" of a core/section or a core/box.
     3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
-    4. Tabs, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
+    4. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
     When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and ask the user for the images that are missing.
 
-    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
+    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal. In a header with more than two links set "fold" of core/nav to "phone".
 
     A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. The header and the footer of the site are around the pages of every language: write their texts in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
-    The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
+    The colours, the fonts, the corners, the spacing and the texture of every page come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 

@@ -103,7 +103,7 @@ class UploadMediaTest extends TestCase
         return [
             'neither' => [[], '/data', 'Send one of the two'],
             'both' => [['data' => $image, 'url' => 'https://example.com/a.png'], '/data', 'Send one of the two'],
-            'no filename' => [['data' => $image], '/filename', 'required'],
+            'no filename' => [['data' => $image], '/filename', 'Send the name of the file'],
             'not base64' => [['data' => "data:image/png;base64,$image", 'filename' => 'a.png'], '/data', 'not base64'],
             'text with the name of an image' => [['data' => base64_encode('Hello'), 'filename' => 'a.png'], '/data', 'must be a JPEG'],
             'markup in an image' => [['data' => base64_encode(self::image().'<script>'), 'filename' => 'a.png'], '/data', 'HTML or code'],
