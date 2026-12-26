@@ -1,10 +1,7 @@
-import { Form, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, Search } from 'lucide-react';
-import { useId } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { SearchField } from '@/components/search-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import type { Paginated } from '@/types';
 
 type List = Paginated<unknown>;
@@ -105,74 +102,37 @@ export function ListSearch({
     label,
     name = 'search',
     filters = {},
+    shortcut = true,
 }: {
     list: List;
     label: string;
     name?: string;
     /** What the address says beside the search, which stays when that changes. */
     filters?: Record<string, string>;
+    /** Not for the second list of a screen. */
+    shortcut?: boolean;
 }) {
     const { url } = usePage();
-    const id = useId();
 
     if (list.total === 0 && list.search === '') {
         return null;
     }
 
-    const address = url.split('?')[0];
-
     return (
-        <Form
-            // Another search in the address, such as after Back, gives a new field.
-            key={list.search}
-            action={address}
-            method="get"
-            options={{ preserveScroll: true, preserveState: true }}
-            role="search"
-            aria-label={label}
-            className="flex min-w-0 flex-1 items-center gap-3"
-        >
-            {Object.entries(filters).map(([filter, value]) => (
-                <input key={filter} type="hidden" name={filter} value={value} />
-            ))}
-            <Label htmlFor={id} className="sr-only">
-                {label}
-            </Label>
-            <div className="relative w-full max-w-sm">
-                <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground"
-                />
-                <Input
-                    id={id}
-                    type="search"
-                    name={name}
-                    defaultValue={list.search}
-                    placeholder={label}
-                    maxLength={255}
-                    className="pr-10 pl-9"
-                />
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute inset-y-0 right-0 text-muted-foreground"
-                >
-                    <ArrowRight />
-                    <span className="sr-only">Search</span>
-                </Button>
-            </div>
-            {list.search !== '' && (
-                <Button variant="link" size="sm" className="px-0" asChild>
-                    <Link
-                        href={address}
-                        data={filters}
-                        preserveScroll
-                        preserveState
-                    >
-                        Clear
-                    </Link>
-                </Button>
-            )}
-        </Form>
+        <SearchField
+            label={label}
+            value={list.search}
+            onEnter
+            shortcut={shortcut}
+            results={list.total}
+            className="max-w-sm"
+            onSearch={(text) =>
+                router.get(
+                    url.split(/[?#]/)[0],
+                    { ...filters, ...(text && { [name]: text }) },
+                    { preserveScroll: true, preserveState: true },
+                )
+            }
+        />
     );
 }

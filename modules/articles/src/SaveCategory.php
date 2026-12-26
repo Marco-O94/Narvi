@@ -73,6 +73,6 @@ class SaveCategory extends NarviTool
         $dryRun = $request->get('dry_run', false);
         $category->fill(Arr::only($request->all(), array_keys($rules)))->saveAt($request->get('revision'), $dryRun);
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => $id === null ? 'create' : 'update', 'category' => $category->shown()]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => $id === null ? 'create' : 'update', 'revision' => $category->revision, 'category' => $category->shown()]);
     }
 }

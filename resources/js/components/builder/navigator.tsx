@@ -201,7 +201,7 @@ export function Navigator({
                     data-part="tree-line"
                     className={cn(
                         placed,
-                        'pointer-events-none z-10 bg-primary shadow-[0_0_0_1px_var(--navy)]',
+                        'pointer-events-none z-10 bg-primary shadow-[0_0_0_1px_var(--edge)]',
                     )}
                 />
             </ul>

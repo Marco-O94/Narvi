@@ -1,5 +1,5 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Pencil, Trash2, Truck } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Pencil, Store, Trash2, Truck } from 'lucide-react';
 import { useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -11,6 +11,7 @@ import {
 } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
@@ -132,6 +133,7 @@ export default function Delivery({
                         ))}
 
                         <SectionCard
+                            icon={Store}
                             title="Pickup at the shop"
                             description="Free, and with the VAT of your country, also for who lives elsewhere."
                             flush={pickups.length > 0}
@@ -185,6 +187,7 @@ function ZoneCard({
 
     return (
         <SectionCard
+            icon={Truck}
             title={zone.name}
             description={zone.countries
                 .map((code) => names[code] ?? code)

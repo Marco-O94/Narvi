@@ -2,16 +2,18 @@
 
 namespace Narvi\Booking;
 
-use App\Models\Media;
 use App\Site;
+use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Calendars\Calendar;
 use Narvi\Booking\Calendars\Calendars;
 use Narvi\Booking\Calendars\Clashes;
@@ -53,19 +55,16 @@ class BookingServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'booking');
 
-        // Media looks for its use in the pages, and not in a module.
-        Media::deleting(function (Media $media): void {
-            $uses = Offer::query()->whereRaw('pictures::text like ?', ['%'.addcslashes(basename($media->path), '\\%_').'%'])->orderBy('id')->get();
-
-            if ($uses->isNotEmpty()) {
-                throw ValidationException::withMessages($uses->mapWithKeys(fn (Offer $offer, int $index): array => ["booking/$index" => __('The offer ":title" uses this image.', ['title' => $offer->text('title', Site::current()->language)])])->all());
-            }
-        });
-
         $modules->blocks('booking', __DIR__.'/../blocks');
         $modules->source('booking', 'offer', Blocks::offer(...));
         $modules->source('booking', 'list', Blocks::list(...));
         $modules->sitemap('booking', BookController::addresses(...));
+        $modules->translations('booking', BookController::pathIn(...));
+        $modules->images('booking', fn (): Collection => Offer::query()->orderBy('id')->get(['id', 'texts', 'pictures'])->map(fn (Offer $offer): array => [
+            'name' => "offer \"{$offer->text('title', Site::current()->language)}\"",
+            'href' => route('booking.offers.edit', $offer, absolute: false),
+            'holds' => $offer->pictures,
+        ]));
         $modules->starterPage('booking', '/bookings', 'Book', __DIR__.'/../resources/starter/bookings.json');
 
         foreach ([ListOffers::class, GetOffer::class, SaveOffer::class, CheckAvailability::class, ListBookings::class, GetBooking::class, GetSetup::class] as $tool) {
@@ -86,20 +85,25 @@ class BookingServiceProvider extends ServiceProvider
         $modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'requests')->count(),
             'detail' => 'a person accepts or refuses them',
-        ]);
+        ], ['state' => 'requests']);
         $modules->summary('booking', 'Bookings with a problem', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'problem')->count(),
             'detail' => 'a person must look at them',
-        ]);
+        ], ['state' => 'problem']);
         $modules->summary('booking', 'To give back', 'booking.bookings.index', fn (): array => [
             // One with a problem is counted there, or the menu would say two.
             'total' => BookingsController::in(Booking::query(), 'back')->whereNull('problem')->count(),
-            'detail' => 'cancelled, and paid online',
-        ]);
+            'detail' => 'cancelled and paid online, without a problem',
+        ], ['state' => 'back']);
         $modules->summary('booking', 'Calendars to look at', 'booking.resources.index', fn (): array => [
             'total' => Calendar::query()->needsLook()->count(),
             'detail' => 'of other sites, not read for hours or only in part',
         ]);
+        $modules->dashboardList('booking', 'next', 'Next bookings', 'The five bookings that begin next, or that are going on, with who booked, what and when.', 'booking.bookings.index', fn (): Collection => BookingsController::in(Booking::query(), 'next')->orderBy('starts_at')->orderBy('id')->limit(5)->get()->map(fn (Booking $booking): array => [
+            'title' => $booking->name ?? 'No name',
+            'detail' => CarbonImmutable::parse($booking->first_date)->format('M j, Y').' at '.Clock::label($booking->starts_at, $booking->timezone).", $booking->title, {$booking->status->value}",
+            'href' => route('booking.bookings.show', $booking, absolute: false),
+        ]));
         $modules->setupStep('booking', 'Add what can be booked', 'booking.offers.index', fn (): bool => Offer::query()->exists());
 
         $modules->sharedRoutes('booking', 'booking.site.', OnlyWhenOpen::isTaken(...));

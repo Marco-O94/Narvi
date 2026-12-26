@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
+import { Fingerprint, KeyRound } from 'lucide-react';
 import { DataList } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
 import PasskeyItem from '@/components/passkey-item';
@@ -21,6 +21,7 @@ export default function ManagePasskeys(props: Props) {
 
     return (
         <SectionCard
+            icon={Fingerprint}
             title="Passkeys"
             description="Log in with your fingerprint or your face, without a password."
             action={<PasskeyRegistration onSuccess={() => router.reload()} />}

@@ -76,7 +76,7 @@ export function commandOf(event: {
     return key === 'F10' && shiftKey ? 'menu' : plain[key];
 }
 
-const isMac = () =>
+export const isMac = () =>
     typeof navigator !== 'undefined' &&
     /Mac|iP(hone|ad)/.test(navigator.platform);
 

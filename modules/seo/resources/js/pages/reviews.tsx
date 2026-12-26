@@ -1,4 +1,4 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { CalendarCheck, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
@@ -82,17 +83,17 @@ export default function Reviews({
 }) {
     return (
         <>
-            <Head title="Pages to check" />
+            <Head title="Page reviews" />
 
             <Page>
                 <PageHeader
-                    title="Pages to check"
+                    title="Page reviews"
                     description="Give a date to a page with prices, times or a season, and the dashboard tells you when to look at it again. Visitors and search engines do not see this date."
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Pages to check"
+                        label="Page reviews"
                         views={
                             <SectionNav
                                 label="Views of the pages"
@@ -298,5 +299,5 @@ function DateDialog({
 }
 
 Reviews.layout = {
-    breadcrumbs: [{ title: 'Pages to check', href: address }],
+    breadcrumbs: [{ title: 'Page reviews', href: address }],
 };

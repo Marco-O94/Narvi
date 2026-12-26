@@ -15,7 +15,7 @@
                 "role": "text",
                 "format": "inline",
                 "pattern": "\\S",
-                "description": "The text, not blank. A blank line (\"\\n\\n\") starts a new paragraph; a single line break is shown as a space. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
+                "description": "The text, with an empty line between two paragraphs. Not blank. \"\\n\\n\" starts a new paragraph; a single line break is shown as a space. Write **bold**, *italic* and [text](/path) for a link; HTML is shown as typed."
             },
             "size": {
                 "type": "string",

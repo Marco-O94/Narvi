@@ -63,6 +63,6 @@ class DeletePage extends NarviTool
             $page->delete();
         }
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'delete', 'page' => $this->summary($page)]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'delete', ...$this->written($page)]);
     }
 }

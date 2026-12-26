@@ -75,13 +75,14 @@ class SaveArticle extends NarviTool
         }
 
         $dryRun = $request->get('dry_run', false);
-        $article = Article::write($page, Arr::only($request->all(), array_keys($rules)), $request->get('revision'), $dryRun);
+        $article = ListArticles::row(Article::write($page, Arr::only($request->all(), array_keys($rules)), $request->get('revision'), $dryRun));
 
         return Response::structured([
             'ok' => true,
             'dry_run' => $dryRun,
             'action' => $request->get('revision') === 0 ? 'create' : 'update',
-            'article' => ListArticles::row($article),
+            'revision' => $article['revision'],
+            'article' => $article,
         ]);
     }
 }

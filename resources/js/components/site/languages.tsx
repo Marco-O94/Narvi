@@ -1,17 +1,17 @@
-import { Trash2, Undo2 } from 'lucide-react';
+import { Languages, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DataCell, DataTable, NameCell } from '@/components/data-table';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
+import { LanguageSelect } from '@/components/language-select';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { languageName } from '@/lib/language';
 import { edit as editPart } from '@/routes/admin/site/part';
+import { edit as editTexts } from '@/routes/admin/site/texts';
 
 const parts = ['header', 'footer'] as const;
 
@@ -20,6 +20,9 @@ export type SiteLanguages = Record<
     string,
     { header: boolean; footer: boolean }
 >;
+
+/** By language, how many texts of the header and of the footer of the site it shows, and how many of them are translated. */
+export type SiteTexts = Record<string, { all: number; translated: number }>;
 
 /** What a save sends, as save_site of the MCP server takes it: null removes. */
 export const changeOf = (saved: SiteLanguages, languages: SiteLanguages) => ({
@@ -52,41 +55,37 @@ export const withSaved = (
 
 export function LanguagesCard({
     main,
+    tags,
     saved,
     languages,
+    texts,
     errors,
     onChange,
 }: {
     /** The language of the site. */
     main: string;
+    /** Every language that there is to choose. */
+    tags: string[];
     /** Those that the site has now: only these have a header to open. */
     saved: SiteLanguages;
     languages: SiteLanguages;
+    texts: SiteTexts;
     errors: Record<string, string>;
     onChange: (languages: SiteLanguages) => void;
 }) {
-    const [tag, setTag] = useState('');
     const field = useRef<HTMLInputElement>(null);
-    const isKnown = [main, ...Object.keys(languages)].some(
-        (known) => known.toLowerCase() === tag.trim().toLowerCase(),
+    const [added, setAdded] = useState('');
+    // As the server compares them: a site may have "en-gb" from before the list.
+    const taken = [main, ...Object.keys(languages)].map((tag) =>
+        tag.toLowerCase(),
     );
-    const add = () => {
-        const added = tag.trim();
-
-        if (added !== '' && !isKnown) {
-            const removed = Object.keys(saved).find(
-                (known) => known.toLowerCase() === added.toLowerCase(),
-            );
-            onChange(
-                removed
-                    ? withSaved(saved, languages, [removed])
-                    : {
-                          ...languages,
-                          [added]: { header: false, footer: false },
-                      },
-            );
-            setTag('');
-        }
+    const add = (tag: string) => {
+        onChange(
+            tag in saved
+                ? withSaved(saved, languages, [tag])
+                : { ...languages, [tag]: { header: false, footer: false } },
+        );
+        setAdded(tag);
     };
     const remove = (language: string) => {
         const { [language]: _, ...others } = languages;
@@ -101,8 +100,9 @@ export function LanguagesCard({
 
     return (
         <SectionCard
+            icon={Languages}
             title="Other languages"
-            description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site until the language has its own."
+            description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site, with the texts you translate and links to the pages in that language, until it has its own."
         >
             <div className="space-y-5">
                 {Object.keys(languages).length > 0 && (
@@ -137,9 +137,33 @@ export function LanguagesCard({
                                                 </>
                                             }
                                             meta={
-                                                <InputError
-                                                    message={errorOf(language)}
-                                                />
+                                                <>
+                                                    {/* Only what is saved has texts to count. */}
+                                                    {saved[language] &&
+                                                        texts[language]?.all >
+                                                            0 && (
+                                                            <TextLink
+                                                                href={editTexts(
+                                                                    {
+                                                                        query: {
+                                                                            language,
+                                                                        },
+                                                                    },
+                                                                )}
+                                                                className="inline-block py-1"
+                                                            >
+                                                                {`${texts[language].translated} of ${texts[language].all} texts translated`}
+                                                                <span className="sr-only">
+                                                                    {`, header and footer in ${languageName(language)}`}
+                                                                </span>
+                                                            </TextLink>
+                                                        )}
+                                                    <InputError
+                                                        message={errorOf(
+                                                            language,
+                                                        )}
+                                                    />
+                                                </>
                                             }
                                         />
                                         {parts.map((part) => {
@@ -220,45 +244,30 @@ export function LanguagesCard({
                 <FieldRow
                     id="new-language"
                     label="Add a language"
-                    hint="A tag such as en, de or pt-BR. Press Add, then save."
+                    hint="Choose it from the list, then save."
                     error={
-                        isKnown
-                            ? 'The site already has this language.'
-                            : Object.entries(errors).find(
-                                  ([key]) =>
-                                      /^languages(\/|$)/.test(key) &&
-                                      !(key.split('/')[1] in languages),
-                              )?.[1]
+                        Object.entries(errors).find(
+                            ([key]) =>
+                                /^languages(\/|$)/.test(key) &&
+                                !(key.split('/')[1] in languages),
+                        )?.[1]
                     }
                 >
                     {(control) => (
-                        <div className="flex gap-2">
-                            <Input
-                                {...control}
-                                ref={field}
-                                maxLength={35}
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                value={tag}
-                                onChange={(event) => setTag(event.target.value)}
-                                onKeyDown={(event) => {
-                                    // Enter would save the site without it.
-                                    if (event.key === 'Enter') {
-                                        event.preventDefault();
-                                        add();
-                                    }
-                                }}
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={add}
-                            >
-                                Add
-                            </Button>
-                        </div>
+                        <LanguageSelect
+                            {...control}
+                            ref={field}
+                            tags={tags.filter(
+                                (tag) => !taken.includes(tag.toLowerCase()),
+                            )}
+                            value=""
+                            onChange={add}
+                        />
                     )}
                 </FieldRow>
+                <p role="status" className="sr-only">
+                    {added in languages && `${languageName(added)} added.`}
+                </p>
             </div>
         </SectionCard>
     );

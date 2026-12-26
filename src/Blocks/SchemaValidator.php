@@ -105,8 +105,9 @@ final class SchemaValidator
             $file,
             $pathPrefix.$path,
             $error->keyword(),
-            // The pattern alone says little to a person who filled in a field.
+            // The pattern alone says little to a person who filled in a field, and "one item from enum" nothing of which.
             match (true) {
+                $error->keyword() === 'enum' => 'The value must be one of '.implode(', ', array_map(fn (mixed $value): string => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $error->schema()->info()->data()->enum)).'.',
                 $error->keyword() === 'format' && $error->args()['format'] === 'inline' => (string) InlineText::violation((string) $error->data()->value()),
                 $error->keyword() !== 'pattern' => $this->formatter->formatErrorMessage($error),
                 $error->data()->value() === '' => 'The string must not be empty',

@@ -2,7 +2,10 @@ import { Head, Link } from '@inertiajs/react';
 import {
     ArrowDownRight,
     ArrowUpRight,
+    ChartColumn,
     ChartNoAxesColumn,
+    FileText,
+    History as HistoryIcon,
     Minus,
     OctagonAlert,
 } from 'lucide-react';
@@ -248,6 +251,7 @@ function SourceCard({
                 </Alert>
             )}
             <SectionCard
+                icon={ChartColumn}
                 title={title}
                 description={
                     <>
@@ -453,6 +457,7 @@ function Changes({
 }) {
     return (
         <ListCard
+            icon={HistoryIcon}
             label="Recent changes"
             description={
                 source
@@ -542,6 +547,7 @@ function Pages({ source, tools }: { source: SiteSource; tools: ReactNode }) {
 
     return (
         <ListCard
+            icon={FileText}
             label="Most viewed pages"
             description={`${shortDay(from)} to ${shortDay(to)}.`}
             views={tools}

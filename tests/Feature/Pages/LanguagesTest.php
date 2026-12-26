@@ -19,10 +19,15 @@ use App\PublicPage;
 use App\Site;
 use App\Sitemap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
+use RuntimeException;
 use Tests\TestCase;
 
 class LanguagesTest extends TestCase
@@ -82,7 +87,7 @@ class LanguagesTest extends TestCase
         Page::query()->where('path', '/pt')->sole()->forceDelete();
         Site::current()->save(['languages' => (object) array_diff_key((array) Site::current()->languages, ['pt-BR' => 0])]);
         $this->assertStringContainsString(
-            "## Pages\n\n- [Casa](https://oak.example/index.md): Pagina\n- [Pagina](https://oak.example/chi-siamo.md): Pagina\n\n## Pages in en\n\n- [Home](https://oak.example/en.md): Pagina\n- [About](https://oak.example/en/about.md)\n",
+            "## Pages\n\n- [Casa](https://oak.example/index.md): Pagina\n- [Pagina](https://oak.example/chi-siamo.md): Pagina\n\n## Pages in English\n\n- [Home](https://oak.example/en.md): Pagina\n- [About](https://oak.example/en/about.md)\n",
             (string) $this->get('/llms.txt')->assertOk()->getContent(),
         );
     }
@@ -121,6 +126,56 @@ class LanguagesTest extends TestCase
 
         Site::current()->save(['discourage_search' => true]);
         $this->assertSame([], $this->alternates('/de/uns'));
+    }
+
+    public function test_a_page_of_a_module_names_its_versions_to_search_engines_as_the_module_says(): void
+    {
+        Exceptions::fake();
+        $asked = [];
+        $this->app->make(Modules::class)->translations('demo', function (Page $page, string $language, bool $isListed) use (&$asked): ?string {
+            $asked[] = [$language, $isListed];
+
+            return $language === 'en' && ! str_contains($page->path, 'alone') ? "/en$page->path" : null;
+        });
+        $this->app->make(Modules::class)->translations('broken', fn (Page $page, string $language): ?string => $language === 'de' ? throw new RuntimeException('No German.') : null);
+        Route::middleware('web')->get('/chairs/{name}', fn (Request $request, string $name) => app(PublicPage::class)->show($request, new Page(['path' => "/chairs/$name", 'title' => $name, 'noindex' => $name === 'hidden'])));
+
+        $this->assertSame(['it' => '/chairs/red', 'en' => '/en/chairs/red', 'x-default' => '/chairs/red'], $this->alternates('/chairs/red'));
+        $this->assertContains(['en', true], $asked);
+        // The languages of the others stay when one module fails, and the log says so once.
+        Exceptions::assertReportedCount(1);
+        $this->assertSame([], $this->alternates('/chairs/alone'));
+
+        $asked = [];
+        $this->assertSame([], $this->alternates('/chairs/hidden'));
+        $this->assertNotContains(['en', true], $asked);
+        Site::current()->save(['discourage_search' => true]);
+        $this->assertSame([], $this->alternates('/chairs/red'));
+    }
+
+    public function test_the_browser_gets_what_it_needs_to_offer_another_language_whoever_asks(): void
+    {
+        $about = $this->page('/chi-siamo', null, ['noindex' => true]);
+        $this->page('/en/about', 'en', ['translation_group' => (string) $about->id]);
+        $german = $this->page('/de/uns', 'de', ['translation_group' => (string) $about->id, 'published_at' => null]);
+        $this->page('/altro');
+        $hint = fn (string $path, string $language = 'it'): ?array => $this->get($path, ['Accept-Language' => $language])->assertOk()->inertiaProps('alsoIn');
+        $english = ['language' => 'en', 'name' => 'English', 'href' => '/en/about'];
+
+        $this->assertSame(['words' => ['text' => 'Questa pagina è anche in :language', 'close' => 'Chiudi'], 'lang' => null, 'language' => 'it', 'versions' => [$english]], $hint('/chi-siamo'));
+        // The caches keep one answer for everybody.
+        $tag = fn (string $language): ?string => $this->get('/chi-siamo', ['Accept-Language' => $language])->headers->get('ETag');
+        $this->assertSame($tag('it'), $tag('en'));
+        $this->assertNull($hint('/altro', 'en'));
+
+        // Narvi has no German words, and says that these are in English.
+        $german->update(['published_at' => now()]);
+        $this->assertSame(['en', 'de', 'This page is also in :language'], [$hint('/de/uns')['lang'], $hint('/de/uns')['language'], $hint('/de/uns')['words']['text']]);
+        $this->assertEqualsCanonicalizing(['/chi-siamo', '/en/about'], array_column($hint('/de/uns')['versions'], 'href'));
+
+        // Nothing is around the blocks of a blank page.
+        $about->update(['layout' => 'blank']);
+        $this->assertNull($hint('/chi-siamo'));
     }
 
     public function test_an_address_without_a_page_answers_in_the_language_of_the_pages_near_it(): void
@@ -170,28 +225,32 @@ class LanguagesTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $page = $this->page('/chi-siamo');
-        $this->page('/en/chi-siamo', 'en');
 
         $this->post(route('admin.pages.translate', $page), ['language' => 'en'])->assertSessionHasNoErrors();
         $copy = Page::query()->latest('id')->first();
         $this->assertInstanceOf(Page::class, $copy);
-        $this->assertSame(['/en/chi-siamo/2', 'en', null, $page->group()], [$copy->path, $copy->language, $copy->published_at, $copy->group()]);
+        $this->assertSame(['/en/chi-siamo', 'en', null, $page->group()], [$copy->path, $copy->language, $copy->published_at, $copy->group()]);
         $this->assertEquals($page->blocks, $copy->blocks);
         $this->assertSame(1, $page->refresh()->revision);
 
         // One for each language, and only those of the site.
         $this->post(route('admin.pages.translate', $page), ['language' => 'en'])->assertSessionHasErrors('language');
         $this->post(route('admin.pages.translate', $page), ['language' => 'fr'])->assertSessionHasErrors('language');
+        // The usual path commands: when another page has it, nothing is made and the person hears why.
+        $other = $this->page('/altro');
+        $this->page('/en/altro', 'en');
+        $this->post(route('admin.pages.translate', $other), ['language' => 'en'])->assertSessionHasErrors('language');
+        $this->assertSame(4, Page::query()->count());
         // From the translation to a third language: the same group.
         $this->post(route('admin.pages.translate', $copy), ['language' => 'de'])->assertSessionHasNoErrors();
-        $this->assertSame('/de/chi-siamo/2', Page::query()->where('language', 'de')->sole()->path);
+        $this->assertSame('/de/chi-siamo', Page::query()->where('language', 'de')->sole()->path);
 
-        $this->get(route('admin.pages.index', ['search' => 'chi-siamo/2']))->assertInertia(fn (Assert $inertia) => $inertia
+        $this->get(route('admin.pages.index', ['search' => 'de/chi-siamo']))->assertInertia(fn (Assert $inertia) => $inertia
             ->has('pages.data', 1)
             ->where('pages.data.0.path', '/chi-siamo')
             ->where('pages.data.0.language', 'it')
             ->has('pages.data.0.versions', 2)
-            ->where('pages.data.0.versions.0', fn ($version): bool => [$version['path'], $version['language'], $version['published']] === ['/de/chi-siamo/2', 'de', false])
+            ->where('pages.data.0.versions.0', fn ($version): bool => [$version['path'], $version['language'], $version['published']] === ['/de/chi-siamo', 'de', false])
             ->where('pages.data.0.versions.1.id', $copy->id));
         $this->get(route('admin.pages.edit', $copy))->assertInertia(fn (Assert $inertia) => $inertia
             ->where('page.language', 'en')
@@ -254,6 +313,43 @@ class LanguagesTest extends TestCase
         $this->assertSame([['name' => 'versions in other languages', 'from' => '/en/about', 'to' => null]], $proposal->changes($page)['fields']);
         $this->actingAs(User::factory()->create())->post(route('admin.pages.proposal.accept', [$page, $proposal]))->assertSessionHasNoErrors();
         $this->assertNotSame($page->refresh()->group(), $copy->group());
+    }
+
+    public function test_an_agent_reads_the_usual_path_of_a_language_and_the_page_stays_where_it_asked(): void
+    {
+        $page = $this->page('/chi-siamo');
+        $new = fn (string $path, array $values = []) => NarviServer::tool(SavePage::class, ['path' => $path, 'title' => 'About', 'blocks' => $page->blocks, 'language' => 'en', ...$values]);
+        $says = fn (string $path) => fn (string $message): bool => str_contains($message, "\"$path\" for this page");
+
+        foreach ([true, false] as $dryRun) {
+            $new('/about', ['translation_of' => '/chi-siamo', 'dry_run' => $dryRun])->assertOk()->assertStructuredContentPaths([
+                'page.path' => '/about', 'warnings.0.file' => 'arguments', 'warnings.0.path' => '/path', 'warnings.0.rule' => 'path', 'warnings.0.found' => '/about',
+                'warnings.0.message' => $says('/en/about'),
+            ]);
+        }
+
+        $about = Page::query()->where('path', '/about')->sole();
+        $change = fn (array $values) => $new('/about', ['id' => $about->id, 'revision' => $about->refresh()->revision, ...$values]);
+        // What was there already is left alone, and a tie counts as a new translation.
+        $change(['title' => 'About us'])->assertOk()->assertStructuredContentPath('warnings', []);
+        $change(['translation_of' => null])->assertOk();
+        $change(['translation_of' => '/chi-siamo'])->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
+        $change(['path' => '/en/about'])->assertOk()->assertStructuredContentPath('warnings', []);
+        // The page itself does not take the place it leaves, and another one does.
+        $change(['dry_run' => true])->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
+        $new('/it/about')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
+
+        $new('/')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en'));
+        $new('/en')->assertOk()->assertStructuredContentPath('warnings', []);
+        $new('/english')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/english'));
+        $new('/altro', ['language' => 'it'])->assertOk()->assertStructuredContentPath('warnings', []);
+        // Also with blocks that are not finished, which have no warnings of their own yet.
+        $new('/draft', ['blocks' => [self::block('x', 'core/image')]])->assertOk()->assertStructuredContentPaths(['publishable' => false, 'warnings.0.message' => $says('/en/draft')]);
+
+        // Outside its tag a page speaks its language all the same, and so do the addresses under it.
+        Page::query()->where('path', '/english')->sole()->update(['published_at' => now()]);
+        $this->get('/english')->assertOk()->assertSee('<html lang="en"', false)->assertInertia(fn (Assert $inertia) => $inertia->where('header.0.props.text', 'en-top'));
+        $this->assertSame(['en', 'it'], [Site::current()->languageOf('/english/x'), Site::current()->languageOf('/en/x')]);
     }
 
     public function test_a_person_publishes_also_what_is_in_another_language(): void
@@ -320,8 +416,8 @@ class LanguagesTest extends TestCase
 
         $save(['languages' => (object) ['en' => null]])->assertHasErrors(['The site must keep the language \\"en\\": 1 page of the site is in it.']);
         $save(['language' => 'en'])->assertHasErrors(['is the language of the site, or is there twice']);
-        $save(['languages' => (object) ['EN' => (object) []]])->assertHasErrors(['is there twice']);
-        $save(['languages' => (object) ['english language' => (object) []]])->assertHasErrors(['not a language tag']);
+        $save(['languages' => (object) ['EN' => (object) []]])->assertHasErrors(['must be one of these language tags']);
+        $save(['languages' => (object) ['english language' => (object) []]])->assertHasErrors(['must be one of these language tags']);
         $save(['languages' => (object) ['fr' => (object) ['theme' => 1]]])->assertHasErrors(['holds only']);
         $save(['languages' => ['fr']])->assertHasErrors(['must be an object']);
         $save(['languages' => null])->assertHasErrors(['must be an object']);

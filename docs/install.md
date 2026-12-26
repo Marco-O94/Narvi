@@ -134,6 +134,7 @@ in a known leak.
 `php artisan narvi:starter` gives a new site something to edit: a header and a footer with links, and three draft pages, `/`,
 `/about` and `/contact`. The text is in English and says what to write in its place. The contact page has a form when the
 [contact module](modules.md#the-contact-module) is on. A module that is on can [add a draft of its own](modules.md#starterpagemodule-path-title-file), such as `/articles` of the [articles module](modules.md#the-articles-module).
+On a site with more than one [language](site.md#languages) the header ends with the [change of language](blocks.md#the-change-of-language).
 Everything is saved with the tools that an agent uses, so it passes
 the same checks.
 
@@ -170,7 +171,7 @@ Both commands exit with 1 when a check failed, and with 0 otherwise, also with a
 }
 ```
 
-`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today only `rendering` gives one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
+`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today `rendering`, `uploads` and `media_files` give one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
 the `fix` of each failure.
 
 ## Assets
@@ -328,7 +329,7 @@ It is optional and off by default, and recommended for a public site [deployed w
 
 **Without it**, PHP sends the title, the [tags for search engines and shared links](site.md#search-engines-and-shared-links) and the `lang` of each public page in the HTML, and the content of
 the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler: Google runs it, and
-[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators, and the Site page.
+[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators and not on a local site, and the Site page.
 
 **With it**, a Node process on the same server turns each page into HTML, blocks included, before it is sent. To turn it on:
 
@@ -368,6 +369,9 @@ By the name of the check that failed in `narvi:doctor`:
 - **`php`**: install PHP 8.5 or the extensions it names. The command line and the web server often have their own PHP and
   their own list of extensions: check both.
 - **`images`**: install and enable `gd` or `imagick` with WebP, for both PHPs, then run `php artisan narvi:media:variants`.
+- **`uploads`**: a warning when `upload_max_filesize` or `post_max_size` of PHP is under the 10 MB that Narvi accepts for an image. Raise both in the `php.ini` of the web server and restart its PHP. The command reads the one of the command line, so it can go on after that: the limit
+  that counts is on the Media page.
+- **`media_files`**: a warning about files of the media library that belong to no image. Run `php artisan narvi:media:orphans`: see [Files without an image](media.md#files-without-an-image).
 - **`rendering`**: a warning when [server-side rendering](#server-side-rendering) is off, and a failure when it is on and the process does not answer or `bootstrap/ssr` is missing. Build with
   `npm run build:ssr` and start the process, or set `INERTIA_SSR_ENABLED=false`.
 - **`app_key`**: with no key, run `narvi:install`. When there is a key and it is not valid, restore it from a backup: it is

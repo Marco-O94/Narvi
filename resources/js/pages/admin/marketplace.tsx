@@ -1,5 +1,12 @@
 import { Head } from '@inertiajs/react';
-import { ChevronRight, CircleCheck, Plus, Store } from 'lucide-react';
+import {
+    ChevronRight,
+    CircleCheck,
+    Plus,
+    Power,
+    PowerOff,
+    Store,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import MarketplaceController from '@/actions/App/Http/Controllers/Admin/MarketplaceController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -13,6 +20,7 @@ import {
 import { EmptyState } from '@/components/empty-state';
 import { moduleIcon } from '@/components/module-icon';
 import { Page, PageHeader } from '@/components/page';
+import { TitleIcon } from '@/components/section-card';
 import TextLink from '@/components/text-link';
 import { Switch } from '@/components/ui/switch';
 import { languageName } from '@/lib/language';
@@ -80,7 +88,7 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                 ) : (
                     <div className="flex flex-wrap items-start gap-6">
                         <div className="min-w-0 flex-[999_1_35rem] space-y-6">
-                            <ListCard label="On" count={on.length}>
+                            <ListCard icon={Power} label="On" count={on.length}>
                                 {on.length > 0 ? (
                                     <Modules modules={on} {...table} />
                                 ) : (
@@ -92,7 +100,11 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                                     </EmptyState>
                                 )}
                             </ListCard>
-                            <ListCard label="Off" count={off.length}>
+                            <ListCard
+                                icon={PowerOff}
+                                label="Off"
+                                count={off.length}
+                            >
                                 {off.length > 0 ? (
                                     <Modules modules={off} {...table} />
                                 ) : (
@@ -284,7 +296,8 @@ function Details({ module }: { module: Module }) {
 
     return (
         <>
-            <h2 className="border-b px-6 py-3 text-base/6 font-semibold">
+            <h2 className="flex items-start gap-2 border-b px-6 py-3 text-base/6 font-semibold">
+                <TitleIcon icon={moduleIcon(module.icon)} />
                 {module.title}
             </h2>
             {module.adds.length > 0 && (

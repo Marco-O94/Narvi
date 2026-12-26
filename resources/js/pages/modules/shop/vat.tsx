@@ -1,5 +1,5 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { Percent } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Info, Percent } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -15,6 +15,7 @@ import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dateOf, typed, written } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
@@ -121,7 +122,7 @@ export default function Vat({
 
                 <Columns
                     aside={
-                        <SectionCard title="Good to know">
+                        <SectionCard icon={Info} title="Good to know">
                             <div className="space-y-3 text-sm/6 text-muted-foreground">
                                 <p>
                                     Above 10,000 EUR a year of sales to
@@ -201,6 +202,7 @@ export default function Vat({
                             }}
                         >
                             <SectionCard
+                                icon={Percent}
                                 title="Rates"
                                 flush
                                 description={[

@@ -1,7 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { Eye, GitCompare } from 'lucide-react';
 import { useState } from 'react';
 import ProposalController from '@/actions/App/Http/Controllers/Admin/ProposalController';
-import { humanise } from '@/components/blocks/schema';
+import { humanise, wordOf } from '@/components/blocks/schema';
+import { typeOf } from '@/components/blocks/tree';
+import type { BlockInstance, BlockType } from '@/components/blocks/tree';
+import { whereabouts } from '@/components/builder/document';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Page, PageHeader } from '@/components/page';
 import { Refusal } from '@/components/refusal';
@@ -35,9 +39,18 @@ export type ProposalProps = {
         }[];
         moved: boolean;
     };
+    catalogue: BlockType[];
+    /** Of the two versions, to say where each block is. */
+    blocks: { now: BlockInstance[]; proposed: BlockInstance[] };
 };
 
-export default function Proposal({ page, proposal, changes }: ProposalProps) {
+export default function Proposal({
+    page,
+    proposal,
+    changes,
+    catalogue,
+    blocks: versions,
+}: ProposalProps) {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isBusy, setBusy] = useState(false);
     const { fields, blocks, moved } = changes;
@@ -55,13 +68,18 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
         <>
             <Head title={`Proposed version of ${page.title}`} />
 
-            <Page wide>
+            <Page>
                 <PageHeader
                     title={`Proposed version of “${page.title}”`}
                     description={
                         <>
                             Left <RelativeTime date={proposal.createdAt} />
-                            {proposal.user && ` by ${proposal.user}`}
+                            {` by ${
+                                proposal.user ??
+                                (proposal.token
+                                    ? 'a deleted account'
+                                    : 'the local agent')
+                            }`}
                             {proposal.token &&
                                 ` with the token “${proposal.token}”`}
                             . Visitors see it only if you accept it.
@@ -105,6 +123,7 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
                 )}
 
                 <SectionCard
+                    icon={GitCompare}
                     title="What changes"
                     description="Also what the pages below do not show, such as where a link leads."
                 >
@@ -135,18 +154,35 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
                                     another place.
                                 </li>
                             )}
-                            {blocks.map(({ id, type, change, props }) => (
-                                <li key={id} className="space-y-3">
-                                    <h3 className="flex flex-wrap items-center gap-2 text-sm/6 font-semibold wrap-anywhere">
-                                        {type}
-                                        <span className="font-normal text-muted-foreground">
-                                            {id}
-                                        </span>
-                                        <Badge>{humanise(change)}</Badge>
-                                    </h3>
-                                    <Differences items={props} />
-                                </li>
-                            ))}
+                            {blocks.map(({ id, type, change, props }) => {
+                                const block = typeOf(catalogue, type);
+                                const where = whereabouts(
+                                    change === 'removed'
+                                        ? versions.now
+                                        : versions.proposed,
+                                    id,
+                                    catalogue,
+                                );
+
+                                return (
+                                    <li key={id} className="space-y-3">
+                                        <h3 className="flex flex-wrap items-center gap-2 text-sm/6 font-semibold wrap-anywhere">
+                                            {where?.name ?? type}{' '}
+                                            {where?.place && (
+                                                <span className="font-normal text-muted-foreground">
+                                                    in {where.place}
+                                                </span>
+                                            )}{' '}
+                                            <Badge>{humanise(change)}</Badge>
+                                        </h3>
+                                        <Differences
+                                            items={props.map((item) =>
+                                                inWords(item, block),
+                                            )}
+                                        />
+                                    </li>
+                                );
+                            })}
                         </ul>
                     )}
                 </SectionCard>
@@ -165,6 +201,15 @@ export default function Proposal({ page, proposal, changes }: ProposalProps) {
             </Page>
         </>
     );
+}
+
+/** The values of a choice as the builder shows them. */
+function inWords(item: Difference, type: BlockType | undefined): Difference {
+    const options = type?.props.properties?.[item.name]?.enum;
+    const word = (value: string | null) =>
+        value === null || !options ? value : wordOf(value, options);
+
+    return { ...item, from: word(item.from), to: word(item.to) };
 }
 
 const Differences = ({ items }: { items: Difference[] }) => (
@@ -192,6 +237,7 @@ const Differences = ({ items }: { items: Difference[] }) => (
 /** The page as visitors see it. */
 const Version = ({ title, address }: { title: string; address: string }) => (
     <SectionCard
+        icon={Eye}
         title={title}
         flush
         action={

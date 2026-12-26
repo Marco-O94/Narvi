@@ -20,7 +20,7 @@
                 "type": "string",
                 "role": "link",
                 "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
-                "description": "Where the link goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
+                "description": "Where the link goes, such as /contact or https://example.com. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\" or \"/about#team\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\", \"javascript:\" or bare \"#anchor\". Encode spaces as %20."
             },
             "variant": {
                 "type": "string",

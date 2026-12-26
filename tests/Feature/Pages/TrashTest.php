@@ -54,7 +54,7 @@ class TrashTest extends TestCase
         $this->assertStringContainsString('/about', (string) $this->get('/sitemap.xml')->getContent());
         $this->assertSame(
             [[3, 'restored from the trash', $user->id], [2, 'moved to the trash', $user->id], [1, 'title changed', $user->id]],
-            array_map(fn (array $entry): array => [$entry['revision'], $entry['summary'], $entry['user']['id'] ?? $user->id], Revision::history($page->id)),
+            Revision::entries($page->id)->get()->map(fn (Revision $entry): array => [$entry->revision, $entry->summary, $entry->user_id ?? $user->id])->all(),
         );
     }
 

@@ -1,10 +1,13 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AnimatedRow, AnimatedRows } from '@/components/motion';
+import { TitleIcon } from '@/components/section-card';
 import { cn } from '@/lib/utils';
 
 /** A list on its own surface: its views and its search in a bar, then a DataTable or an EmptyState. The Pagination goes under it. */
 export function ListCard({
     label,
+    icon,
     count,
     description,
     views,
@@ -14,6 +17,8 @@ export function ListCard({
 }: {
     /** What the list holds, such as "Products". */
     label: string;
+    /** Beside the label where it is a visible heading. */
+    icon?: LucideIcon;
     /** How many there are. With it the label is a visible heading: for a screen with more than one list. */
     count?: number;
     /** One line under the label, which is then a visible heading too. */
@@ -33,10 +38,11 @@ export function ListCard({
         >
             {(count !== undefined || description) && (
                 <div className="border-b px-4 py-3">
-                    <h2 className="text-base/6 font-semibold">
+                    <h2 className="flex items-start gap-2 text-base/6 font-semibold">
+                        {icon && <TitleIcon icon={icon} />}
                         {label}
                         {count !== undefined && (
-                            <span className="ml-2 text-xs/4 font-normal text-muted-foreground tabular-nums">
+                            <span className="self-center text-xs/4 font-normal text-muted-foreground tabular-nums">
                                 {count}
                             </span>
                         )}

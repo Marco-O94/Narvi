@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
@@ -52,6 +53,8 @@ class PagesTest extends TestCase
             ->where('pages.data.1.published', true)
             ->has('pages.data.1.updatedAt')
             ->missing('pages.data.0.blocks'));
+        $this->get(route('admin.pages.index', ['view' => 'published']))->assertInertia(fn (Assert $page) => $page
+            ->where('view', 'published')->has('pages.data', 1)->where('pages.data.0.path', '/b')->where('counts.published', 1));
     }
 
     public function test_the_list_shows_each_page_once_with_its_languages(): void
@@ -70,7 +73,7 @@ class PagesTest extends TestCase
 
         $all = $list();
         $this->assertSame(['en', 'de', 'it'], $all['languages']);
-        $this->assertSame(['all' => 3, 'check' => 0, 'drafts' => 1, 'without-de' => 3, 'without-it' => 1], $all['counts']);
+        $this->assertSame(['all' => 3, 'check' => 0, 'published' => 3, 'drafts' => 1, 'without-de' => 3, 'without-it' => 1], $all['counts']);
         $this->assertSame(['/about', '/it/solo', '/team'], array_column($all['pages']['data'], 'path'));
         $this->assertSame([3, 'it'], [$all['pages']['total'], $all['pages']['data'][1]['language']]);
         $this->assertSame([], $all['pages']['data'][1]['versions']);
@@ -333,6 +336,23 @@ class PagesTest extends TestCase
             ->assertJsonPath('data', [['title' => 'Prices', 'path' => '/prices', 'published' => true, 'anchors' => []]]);
     }
 
+    public function test_an_open_editor_hears_who_changed_the_page(): void
+    {
+        $this->actingAs($user = User::factory()->create(['name' => 'Ada']));
+        $page = Page::factory()->create();
+        $ask = fn (int $revision): TestResponse => $this->getJson(route('admin.pages.revision', ['id' => $page->id, 'revision' => $revision]))->assertOk();
+
+        $ask(1)->assertExactJson(['revision' => 1, 'change' => null]);
+
+        $page->update(['title' => 'New']);
+        $ask(1)->assertJson(['revision' => 2, 'change' => ['summary' => 'title changed', 'user' => ['id' => $user->id, 'name' => 'Ada'], 'token' => null]]);
+        // The one who made the change knows it.
+        $ask(2)->assertExactJson(['revision' => 2, 'change' => null]);
+
+        $page->delete();
+        $ask(2)->assertExactJson(['revision' => null, 'change' => null]);
+    }
+
     public function test_what_the_panel_asks_for_in_the_background_does_not_take_what_a_save_left_for_the_next_screen(): void
     {
         config(['session.driver' => 'database']);
@@ -344,6 +364,11 @@ class PagesTest extends TestCase
         $this->withCookie(config('session.cookie'), $id);
         DB::table('sessions')->where('id', $id)->update(['last_activity' => $before = now()->subHour()->getTimestamp()]);
         $payload = DB::table('sessions')->where('id', $id)->value('payload');
+
+        // An editor asks this by itself for as long as it is open, so it is no sign that somebody is there.
+        $this->getJson(route('admin.pages.revision', $page))->assertOk();
+        $this->getJson(route('admin.site.revision'))->assertOk();
+        $this->assertSame([$payload, $before], array_values((array) DB::table('sessions')->where('id', $id)->sole(['payload', 'last_activity'])));
 
         $this->postJson(route('admin.pages.check'), ['blocks' => []])->assertOk();
         $this->postJson(route('admin.site.theme'))->assertUnprocessable();
@@ -382,6 +407,7 @@ class PagesTest extends TestCase
         $this->put(route('admin.pages.publish', $page))->assertRedirect($redirect);
         $this->delete(route('admin.pages.unpublish', $page))->assertRedirect($redirect);
         $this->post(route('admin.pages.check'), ['blocks' => []])->assertRedirect($redirect);
+        $this->get(route('admin.pages.revision', $page))->assertRedirect($redirect);
         $this->post(route('admin.pages.restore', [$page, 1]))->assertRedirect($redirect);
         $this->delete(route('admin.pages.destroy', $page))->assertRedirect($redirect);
 

@@ -1,4 +1,4 @@
-import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
@@ -7,7 +7,9 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import { ListSearch, Pagination } from '@/components/pagination';
+import { TitleIcon } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import TextLink from '@/components/text-link';
 import { Toolbar } from '@/components/toolbar';
@@ -37,12 +39,13 @@ export type Redirect = {
 /** The paths that send visitors to a page. A page adds one when its path changes. */
 export function Redirects({ redirects }: { redirects: Paginated<Redirect> }) {
     return (
-        <section
-            aria-labelledby="redirects-title"
-            className="max-w-5xl space-y-4"
-        >
+        <section aria-labelledby="redirects-title" className="space-y-4">
             <div className="space-y-1">
-                <h2 id="redirects-title" className="text-base/6 font-semibold">
+                <h2
+                    id="redirects-title"
+                    className="flex items-start gap-2 text-base/6 font-semibold"
+                >
+                    <TitleIcon icon={CornerDownRight} />
                     Redirects
                 </h2>
                 <p className="max-w-prose text-sm/6 text-muted-foreground">
@@ -208,6 +211,17 @@ function AddRedirect() {
                     options={{ preserveScroll: true }}
                     onSuccess={close}
                     noValidate
+                    // As in every field. The box is a button, and does nothing at Enter.
+                    onKeyDown={(event) => {
+                        if (
+                            event.key === 'Enter' &&
+                            (event.target as Element).matches('[role=checkbox]')
+                        ) {
+                            event.currentTarget
+                                .querySelector<HTMLElement>('[type=submit]')
+                                ?.click();
+                        }
+                    }}
                     className="space-y-5"
                 >
                     {({ processing, errors }) => (
@@ -259,7 +273,7 @@ function AddRedirect() {
                                         Cancel
                                     </Button>
                                 </DialogClose>
-                                <Button disabled={processing}>
+                                <Button type="submit" disabled={processing}>
                                     Add redirect
                                 </Button>
                             </DialogFooter>

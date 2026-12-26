@@ -94,6 +94,7 @@ class SaveOffer extends NarviTool
             'ok' => true,
             'dry_run' => $dryRun,
             'action' => $isNew ? 'create' : 'update',
+            'revision' => $shown['revision'],
             'offer' => [...$shown, ...$dryRun && $isNew ? ['id' => null] : []],
         ]);
     }

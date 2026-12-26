@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import axe from 'axe-core';
-import { act } from 'react';
+import { act, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { Builder } from '@/components/builder/builder';
+import type { BuilderProps } from '@/components/builder/builder';
 import { placeAt } from '@/components/builder/point-menu';
 import { settle as settleMotion } from '@/components/builder/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -37,12 +38,42 @@ const drawn = vi.hoisted(() => ({
     } | null,
     asked: null as unknown,
     refused: null as Record<string, string> | null,
+    isBusy: false,
+    /** What the server says of the revision, and the addresses that were asked. */
+    latest: { revision: 1, change: null } as object,
+    revisions: [] as string[],
+}));
+
+/** Each writes a word that is not saved. */
+vi.mock('@/components/builder/module-parts', () => ({
+    ModuleParts: ({
+        parts,
+        onDirty,
+    }: {
+        parts: { name: string }[];
+        onDirty: (parts: Record<string, boolean>) => void;
+    }) =>
+        parts.map(({ name }) => (
+            <button
+                key={name}
+                type="button"
+                onClick={() => onDirty({ [name]: true })}
+            >
+                Write in {name}
+            </button>
+        )),
 }));
 
 vi.mock('@/blocks/components', () => ({
     components: {
         'core/section': ({ children }: { children?: ReactNode }) => (
             <section>{children}</section>
+        ),
+        'core/grid': ({ children }: { children?: ReactNode }) => (
+            <div>{children}</div>
+        ),
+        'core/box': ({ children }: { children?: ReactNode }) => (
+            <div>{children}</div>
         ),
         'core/text': ({ text, note }: { text: string; note?: string }) => {
             drawn.texts.push(text);
@@ -101,8 +132,14 @@ vi.mock('@inertiajs/react', () => ({
     },
     usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
     useHttp: () => ({
-        submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
-            if (drawn.found) {
+        submit: (
+            { url }: { url: string },
+            on: { onSuccess: (found: object) => void },
+        ) => {
+            if (url.includes('/revision')) {
+                drawn.revisions.push(url);
+                on.onSuccess(drawn.latest);
+            } else if (drawn.found) {
                 on.onSuccess(drawn.found);
             }
 
@@ -115,11 +152,13 @@ vi.mock('@inertiajs/react', () => ({
     }),
     useForm: () => {
         let send = () => ({});
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const [errors, setErrors] = useState({});
 
         return {
-            errors: {},
+            errors,
             clearErrors: () => {},
-            processing: false,
+            processing: drawn.isBusy,
             transform: (callback: typeof send) => {
                 send = callback;
             },
@@ -130,6 +169,7 @@ vi.mock('@inertiajs/react', () => ({
                 drawn.sent.push(send());
 
                 if (drawn.refused) {
+                    setErrors(drawn.refused);
                     on.onError(drawn.refused);
                 }
             },
@@ -245,7 +285,7 @@ const openPart = (name: 'header' | 'footer', blocks: BlockInstance[]) =>
                 <Builder
                     page={null}
                     part={{ name, blocks, revision: 7 }}
-                    history={[]}
+                    history={null}
                     catalogue={catalogue}
                     frame={frame}
                     canEditSite
@@ -259,7 +299,11 @@ const frame = {
     footer: [{ type: 'core/text', props: { text: 'Bottom' }, children: [] }],
 };
 
-const open = (blocks: BlockInstance[], canEditSite = false) =>
+const open = (
+    blocks: BlockInstance[],
+    canEditSite = false,
+    more: Partial<BuilderProps> = {},
+) =>
     act(() =>
         root.render(
             <TooltipProvider>
@@ -277,10 +321,11 @@ const open = (blocks: BlockInstance[], canEditSite = false) =>
                         revision: 1,
                         blocks,
                     }}
-                    history={[]}
+                    history={null}
                     catalogue={catalogue}
                     frame={canEditSite ? frame : { header: [], footer: [] }}
                     canEditSite={canEditSite}
+                    {...more}
                 />
             </TooltipProvider>,
         ),
@@ -292,6 +337,9 @@ beforeEach(() => {
     drawn.visited = [];
     drawn.found = null;
     drawn.refused = null;
+    drawn.isBusy = false;
+    drawn.latest = { revision: 1, change: null };
+    drawn.revisions = [];
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
 });
@@ -851,6 +899,59 @@ test('a drag that begins while an empty item is written moves the block and does
         ['a', { text: 'two' }],
         ['c', { text: 'three' }],
     ]);
+    // Its section is empty and goes, with a word and a way back.
+    expect(stored()).toHaveLength(1);
+    const { title, action } = toast.getToasts().at(-1) as unknown as {
+        title: string;
+        action: { onClick: () => void };
+    };
+    expect(title).toBe('text moved, and its empty section removed');
+    act(() => action.onClick());
+    expect(stored().map(({ children }) => children.length)).toEqual([2, 1]);
+});
+
+test('each button that adds a block says where, and the copy of a page that fades is not read', () => {
+    open([
+        block('s', 'section', {}, [
+            block('g', 'grid', {}, [block('x', 'box'), block('y', 'box')]),
+        ]),
+        block('t', 'section'),
+    ]);
+    const names = (all = container.querySelectorAll('[data-empty-block]')) =>
+        [...all].map((element) => element.ariaLabel);
+    const expected = [
+        'Add a block in column 1 of 2, grid, section 1 of 2',
+        'Add a block in column 2 of 2, grid, section 1 of 2',
+        'Add a block in section 2 of 2',
+    ];
+    expect(names()).toEqual(expected);
+
+    // Another width: the old look fades over the new one, and it is a copy with the same buttons.
+    const boxes = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, 0, 100, 50));
+    Element.prototype.animate = () => ({ cancel: () => {} }) as Animation;
+    document.elementsFromPoint = () => [];
+    click(button('Phone'));
+    expect(names()).toEqual([...expected, ...expected]);
+    expect(
+        names(
+            container.querySelectorAll(
+                '[data-empty-block]:not([inert] *, [aria-hidden=true] *)',
+            ),
+        ),
+    ).toEqual(expected);
+    settleMotion();
+    expect(names()).toEqual(expected);
+
+    // Nothing moves in a tab that nobody sees, or the copy would stay there.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    click(button('Desktop'));
+    expect(names()).toEqual(expected);
+    hidden.mockRestore();
+    Reflect.deleteProperty(Element.prototype, 'animate');
+    Reflect.deleteProperty(document, 'elementsFromPoint');
+    boxes.mockRestore();
 });
 
 test('a tile has a plus and a grip, is a button with a name, and can be dragged onto the page', async () => {
@@ -892,6 +993,47 @@ test('a tile has a plus and a grip, is a button with a name, and can be dragged 
     expect(tile.hasAttribute('data-held')).toBe(false);
     expect(stored()[0].children.map(({ type }) => type)).toEqual([
         'core/button',
+    ]);
+});
+
+test('with a section selected a click in the library adds at its end, also with a hand that shakes', async () => {
+    // jsdom has no layout, and what has no size is not picked up. The page is under the panel, as in a narrow window.
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+            return this.hasAttribute('data-tile')
+                ? new DOMRect(20, 100, 130, 76)
+                : new DOMRect(0, 0, 1000, 800);
+        });
+    open([block('s', 'section'), block('t', 'section')]);
+    const inside = () =>
+        stored().map(({ id, children }) => [
+            id,
+            children.map(({ type }) => type),
+        ]);
+    // The first press on the empty one opens the library.
+    click(on('s', '[data-empty-block]'));
+    expect(container.textContent).toContain('at the end of section');
+    click(button('Add button'));
+    expect(inside()).toEqual([
+        ['s', ['core/button']],
+        ['t', []],
+    ]);
+
+    click(button('Undo'));
+    click(on('s', '[data-empty-block]'));
+    const tile = button('Add button');
+    press(tile, 'pointerdown', { x: 60, y: 110 });
+    press(document.body, 'pointermove', { x: 67, y: 112 });
+    expect(tile.hasAttribute('data-held')).toBe(true);
+    // A slow one too.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    press(document.body, 'pointerup', { x: 67, y: 112 });
+    await settle();
+    box.mockRestore();
+    expect(inside()).toEqual([
+        ['s', ['core/button']],
+        ['t', []],
     ]);
 });
 
@@ -1191,6 +1333,105 @@ test('a header with something to fix is not saved, and Checks says what', async 
     expect(drawn.sent).toHaveLength(1);
 });
 
+test('what is left to fix is said for people, at its field, until the field changes', async () => {
+    drawn.found = {
+        violations: [
+            {
+                path: '/0/children/0/props',
+                message: 'The required properties (text) are missing',
+            },
+            {
+                path: '/0/children/1/props/items/1',
+                message: 'The string must not be empty',
+            },
+        ],
+        warnings: [],
+        fields: {},
+    };
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text'),
+            block('b', 'list', { items: ['one', ''] }),
+        ]),
+    ]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(button('Checks').textContent).toContain('2 to look at');
+    click(button('Checks'));
+    await settle();
+    expect(document.body.textContent).toContain('text, TextWrite the text.');
+    expect(document.body.textContent).toContain(
+        'list, Item 2Write item 2 of the list.',
+    );
+    key('Escape');
+
+    press(on('a'), 'pointerdown');
+    click(on('a'));
+    const [field] = container.querySelectorAll<HTMLTextAreaElement>(
+        '[data-path="/props/text"] textarea',
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!.call(field, 'Hello');
+    act(() => {
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // At once, and not when the server has looked again.
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(button('Checks').textContent).toContain('1 to look at');
+});
+
+test('a refused save finds nothing more to fix than Checks does, and Checks says each thing once', async () => {
+    const message = 'The string must not be empty';
+    drawn.found = {
+        violations: [
+            { path: '/0/children/0/props/text', message },
+            // The words of another rule about the same field.
+            {
+                path: '/0/children/0/props/text',
+                message: 'This field is required.',
+            },
+            { path: '/0/children/1/props/items/0', message },
+        ],
+        warnings: [],
+        fields: {},
+    };
+    open([
+        block('s', 'section', {}, [
+            block('a', 'text', { text: '' }),
+            block('l', 'list', { items: [''] }),
+        ]),
+    ]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    const count = () => button('Checks').textContent;
+    expect(count()).toContain('2 to look at');
+
+    // The server names what stops this save, and why it matters on a public page.
+    drawn.refused = {
+        'blocks/0/children/0/props/text': message,
+        blocks: 'The page is public, so visitors would see this at once. Fix the violations.',
+    };
+    stored();
+    expect(count()).toContain('2 to look at');
+    click(button('Checks'));
+    await settle();
+    expect(document.querySelectorAll('[role=dialog] li')).toHaveLength(2);
+});
+
+test('a save that is refused for the path leaves what was found in the blocks', async () => {
+    drawn.found = {
+        violations: [],
+        warnings: [{ path: '/0', message: 'This section is empty.' }],
+        fields: {},
+    };
+    open([block('s', 'section')]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    drawn.refused = { path: 'Another page has this path.' };
+    stored();
+    expect(button('Checks').textContent).toContain('2 to look at');
+});
+
 test('why the server refused the footer is shown at the block', () => {
     drawn.refused = { 'footer/0/props/text': 'Too long.' };
     openPart('footer', [block('a', 'text', { text: 'one' })]);
@@ -1198,6 +1439,137 @@ test('why the server refused the footer is shown at the block', () => {
     expect(button('Checks').textContent).toContain('1 to look at');
     click(container.querySelector('main + footer [data-text]')!);
     expect(container.textContent).toContain('Too long.');
+});
+
+/** The window is used again, and the builder asks for the revision. */
+const comeBack = () => act(() => void window.dispatchEvent(new Event('focus')));
+const changedTo = (revision: number) => ({
+    revision,
+    change: {
+        revision: revision - 1,
+        summary: 'blocks changed',
+        user: null,
+        token: null,
+        local: true,
+        replaced_at: new Date().toISOString(),
+    },
+});
+const notices = () =>
+    [...container.querySelectorAll('[role=alert]')].map(
+        ({ textContent }) => textContent,
+    );
+
+test('a change by somebody else is said when it happens, with what a reload would lose', () => {
+    open(two(), false, {
+        moduleParts: [{ name: 'articles/article', props: {} }],
+    });
+    comeBack();
+    expect(notices()).toEqual([]);
+
+    drawn.latest = changedTo(2);
+    comeBack();
+    expect(drawn.revisions).toEqual(
+        Array(2).fill('/admin/pages/1/revision?revision=1'),
+    );
+    expect(notices()).toEqual([
+        'This page was changed after you opened itLocal agent, just now: blocks changed.Reload to see the current version.Reload',
+    ]);
+
+    // The fields of a module are saved apart from the page, and a reload takes them too.
+    click(button('Write in articles/article'));
+    expect(notices()[0]).toContain('discards what you have not saved');
+    expect(button('Reload')).toBeDefined();
+});
+
+test('the notice of a change waits for a save, and is not said twice', () => {
+    drawn.latest = changedTo(2);
+    open(two());
+    comeBack();
+    expect(notices()).toHaveLength(1);
+
+    drawn.isBusy = true;
+    open(two());
+    expect(notices()).toEqual([]);
+
+    drawn.isBusy = false;
+    drawn.refused = { revision: 'This page was changed.' };
+    open(two());
+    stored();
+    expect(notices()).toHaveLength(1);
+    expect(notices()[0]).toContain('Not saved');
+});
+
+test('the header hears of a change of the site, a page that is gone says so, and a new page has nobody to ask', () => {
+    drawn.latest = changedTo(8);
+    openPart('header', two());
+    comeBack();
+    expect(drawn.revisions).toEqual(['/admin/site/revision?revision=7']);
+    expect(notices()[0]).toContain('This site was changed');
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    drawn.latest = { revision: null, change: null };
+    open(two());
+    comeBack();
+    expect(notices()[0]).toContain('This page was deleted');
+    expect(notices()[0]).toContain('cannot be saved');
+    expect(button('Reload')).toBeUndefined();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    drawn.revisions = [];
+    open([], false, { page: null });
+    comeBack();
+    expect(drawn.revisions).toEqual([]);
+});
+
+test('during a drag no notice comes or goes: the page stays where it was measured', async () => {
+    // jsdom has no layout, and what has no size is not picked up.
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(20, 100, 130, 76));
+    open(two());
+    const take = () => {
+        const tile = button('Add button');
+        press(tile, 'pointerdown', { x: 60, y: 130 });
+        press(document.body, 'pointermove', { x: 300, y: 300 });
+        expect(tile.hasAttribute('data-held')).toBe(true);
+    };
+
+    const letGo = () => {
+        key('Escape');
+        press(document.body, 'pointerup', { x: 300, y: 300 });
+
+        return settle();
+    };
+
+    take();
+    drawn.latest = changedTo(2);
+    comeBack();
+    expect(notices()).toEqual([]);
+    await letGo();
+    comeBack();
+    expect(notices()).toHaveLength(1);
+
+    take();
+    expect(notices()).toHaveLength(1);
+    await letGo();
+    box.mockRestore();
+});
+
+test('an agent is asked for a page that is saved, and a new one says to save it first', async () => {
+    open([], false, { page: null });
+    click(button('Ask an agent'));
+    const shown = () => document.querySelector('[role=dialog]')!;
+    expect(shown().textContent).toContain('Save the page first');
+    expect(shown().querySelector('textarea')).toBeNull();
+    key('Escape');
+    await settle();
+
+    open(two());
+    click(button('Ask an agent'));
+    expect(shown().textContent).not.toContain('Save the page first');
+    expect(shown().querySelector('textarea')).not.toBeNull();
 });
 
 test('the locked parts lead to their own builder', () => {

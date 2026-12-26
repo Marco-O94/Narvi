@@ -125,6 +125,7 @@ export function ImageCredit({ src }: { src: string }) {
             {license ? (
                 <a
                     itemProp="license"
+                    rel="license noopener"
                     href={safeUrl(license)}
                     className="underline underline-offset-4"
                 >

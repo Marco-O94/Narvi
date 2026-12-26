@@ -2,6 +2,7 @@ import { OctagonAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Appear } from '@/components/motion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { inWords } from '@/lib/error-words';
 
 /** Why the server refused an action of a list or of a header, which has no field to show it at. */
 export function Refusal({
@@ -11,7 +12,13 @@ export function Refusal({
     title: string;
     errors: Record<string, ReactNode> | string[];
 }) {
-    const messages = Object.entries(errors);
+    const messages = Object.entries<ReactNode>(errors).map(
+        ([place, message]) =>
+            [
+                place,
+                typeof message === 'string' ? inWords(message) : message,
+            ] as const,
+    );
 
     if (messages.length === 0) {
         return null;

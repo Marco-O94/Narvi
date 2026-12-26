@@ -98,6 +98,8 @@ afterEach(async () => {
 
 test('what was changed stays when the fields are closed, and is saved on the revision that was read', async () => {
     await show({ article: stored });
+    // Closed at first, as every group but the one with the title.
+    await press('ArticleAnna, Water');
     expect(document.body.textContent).toContain(
         'AuthorAnnaPublishedMar 1, 2027CategoryWater',
     );

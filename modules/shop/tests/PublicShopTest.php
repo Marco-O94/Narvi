@@ -13,6 +13,7 @@ use Narvi\Payments\Money;
 use Narvi\Seo\Audit;
 use Narvi\Shop\Category;
 use Narvi\Shop\Product;
+use Narvi\Shop\PublicController;
 use Narvi\Shop\Shop;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -260,6 +261,37 @@ class PublicShopTest extends ShopTestCase
             $this->assertStringContainsString("https://example.com$path.md", $llms);
             $this->get("$path.md")->assertOk()->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
         }
+    }
+
+    public function test_a_visitor_who_changes_language_stays_on_the_same_product_category_or_cart(): void
+    {
+        Site::current()->save(['languages' => (object) ['it' => (object) [], 'de' => (object) []], 'header' => [(object) ['id' => 'languages', 'type' => 'core/language-switch', 'version' => 1, 'props' => (object) [], 'children' => []]]]);
+        Page::factory()->create(['path' => '/de', 'language' => 'de', 'translation_group' => Page::factory()->create(['path' => '/'])->group()]);
+        $category = Category::query()->create(['name' => 'Coats', 'slug' => 'coats']);
+        self::publicCoat(['category' => $category->slug, 'translations' => ['it' => ['title' => 'Cappotto', 'description' => 'Caldo.']]]);
+        $shown = function (string $path): array {
+            $paths = array_column($this->get($path)->assertOk()->inertiaProps('header.0.data.languages'), 'href', 'language');
+            ksort($paths);
+
+            return $paths;
+        };
+
+        // Nothing of the shop is in German, whose home page is there.
+        $product = ['de' => '/de', 'en' => '/products/wool-coat', 'it' => '/it/products/cappotto'];
+        $this->assertSame($product, $shown('/products/wool-coat'));
+        $this->assertSame($product, $shown('/it/products/cappotto'));
+        $this->assertSame(['de' => '/de', 'en' => '/products/category/coats', 'it' => '/it/products/category/coats'], $shown('/it/products/category/coats'));
+
+        // Search engines read the same, with the product in the language of the site for the others.
+        foreach (['en' => '/products/wool-coat', 'it' => '/it/products/cappotto', 'x-default' => '/products/wool-coat'] as $code => $address) {
+            $this->get('/it/products/cappotto')->assertSee('hreflang="'.$code.'" href="'.Site::url($address).'"', false);
+        }
+
+        $path = fn (string $path, string $language): ?string => PublicController::pathIn(new Page(['path' => $path]), $language);
+        $this->assertSame(['/it/shop/cart', '/shop/cart'], [$path('/shop/cart', 'it'), $path('/it/shop/cart', 'en')]);
+        // An order belongs to one visitor.
+        $this->assertNull($path('/shop/orders/'.str_repeat('a', 48), 'it'));
+        $this->assertSame([null, null], [$path('/about', 'it'), $path('/book/shop/cart', 'it')]);
     }
 
     public function test_the_markdown_says_what_the_page_shows(): void

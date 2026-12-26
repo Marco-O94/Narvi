@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +120,7 @@ class Page extends Model
             string_agg(title || chr(10) || path, chr(10)) as words,
             array_agg(coalesce(language, '')) as in_languages,
             bool_or(published_at is null) as has_draft,
+            bool_or(published_at is not null) as has_public,
             bool_or(exists (select from proposals where proposals.page_id = pages.id)) as has_proposal
             SQL);
 
@@ -159,6 +161,49 @@ class Page extends Model
     public function versions(Site $site): array
     {
         return self::versionsOf([$this->id => $this->group()], $site)[$this->id];
+    }
+
+    /**
+     * Where visitors find each version of this page, itself included when it is public.
+     *
+     * @return array<string, string> the paths, by language
+     */
+    public function publicPaths(Site $site): array
+    {
+        $own = ['path' => $this->path, 'language' => $this->language ?? $site->language, 'published' => $this->published_at !== null];
+
+        return array_column(array_filter([$own, ...$this->versions($site)], fn (array $version): bool => $version['published']), 'path', 'language');
+    }
+
+    /**
+     * Where visitors find the version of each of these pages in one of the other languages of the site.
+     *
+     * @param  list<string>  $paths
+     * @return array<string, string|null> by path, without those that no page has. Null when there is no public version
+     */
+    public static function pathsIn(array $paths, string $language): array
+    {
+        return self::query()
+            ->leftJoin('pages as versions', fn (JoinClause $join) => $join
+                ->whereRaw('coalesce(versions.translation_group, versions.id::text) = coalesce(pages.translation_group, pages.id::text)')
+                ->where('versions.language', $language)
+                ->whereNotNull('versions.published_at')
+                ->whereNull('versions.deleted_at'))
+            ->whereIn('pages.path', $paths)
+            ->selectRaw('pages.path as source, versions.path as target')
+            ->pluck('target', 'source')
+            ->all();
+    }
+
+    /**
+     * Where visitors find the home page of each language: the public versions of the page at "/".
+     *
+     * @return array<string, string> the paths, by language
+     */
+    public static function homePaths(Site $site): array
+    {
+        // Without the blocks: every page with the change of language asks this.
+        return self::query()->select(['id', 'path', 'language', 'published_at', 'translation_group'])->firstWhere('path', '/')?->publicPaths($site) ?? [];
     }
 
     /**
@@ -233,27 +278,28 @@ class Page extends Model
 
     /**
      * A draft that starts as a copy of this page, tied to it, for a person to translate. Not stored yet.
-     *
-     * Its path gets the language in front, such as /en/about, which is only a convention: any other path works too.
      */
     public function translation(string $language): self
     {
-        $site = Site::current();
-        $copy = new self(['language' => $language, ...$this->only(['title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
+        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'blocks'])]);
         $copy->tie($this);
-
-        $own = '/'.strtolower($this->language ?? $site->language);
-        $path = str_starts_with("$this->path/", "$own/") ? substr($this->path, strlen($own)) : $this->path;
-        $path = rtrim(($copy->language === null ? '' : '/'.strtolower($language)).substr($path, 0, 200), '/');
-        $free = $path === '' ? '/' : $path;
-
-        for ($number = 2; self::query()->where('path', $free)->exists() || ($free !== '/' && PagePath::isTaken($free)); $number++) {
-            $free = "$path/$number";
-        }
-
-        $copy->path = $free;
+        $copy->path = $copy->usualPath();
 
         return $copy;
+    }
+
+    /**
+     * The path to propose for this page by its language: at the root in that of the site, and under the tag of any other, such as /en/about.
+     * Only a convention: any other path works too. usualPath() of resources/js/lib/language.ts proposes the same in the builder. A path that
+     * another page has is proposed too: the save refuses it with the reason, and a person or an agent chooses another.
+     */
+    public function usualPath(): string
+    {
+        $first = explode('/', $this->path)[1];
+        $path = in_array($first, array_map(strtolower(...), Site::current()->allLanguages()), true) ? substr($this->path, strlen("/$first")) : $this->path;
+        $path = rtrim(($this->language === null ? '' : '/'.strtolower($this->language)).substr($path, 0, 200), '/');
+
+        return $path === '' ? '/' : $path;
     }
 
     /**

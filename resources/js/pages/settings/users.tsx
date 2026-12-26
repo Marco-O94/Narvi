@@ -1,10 +1,11 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import { KeyRound, SearchX } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { KeyRound, SearchX, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import UsersController from '@/actions/App/Http/Controllers/Settings/UsersController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
+import { Form } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
@@ -58,8 +59,9 @@ export default function Users({
                     description="Who can open this panel, and with which tokens."
                 />
 
-                <div className="max-w-5xl space-y-8">
+                <div className="space-y-8">
                     <SectionCard
+                        icon={UserPlus}
                         title="New registrations"
                         action={
                             registrationOpen !== null && (
@@ -282,6 +284,7 @@ function Tokens({ tokens }: { tokens: Paginated<OwnedToken> }) {
                     list={tokens}
                     label="Search by token or owner"
                     name="tokens_search"
+                    shortcut={false}
                 />
             </Toolbar>
 

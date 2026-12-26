@@ -49,7 +49,7 @@
                     "city"
                 ],
                 "default": "street",
-                "description": "How much is around the place: \"street\" a few streets, \"area\" a district, \"city\" a whole city."
+                "description": "How much is around the place. \"street\" shows a few streets, \"area\" a district, \"city\" a whole city."
             },
             "aspect": {
                 "type": "string",

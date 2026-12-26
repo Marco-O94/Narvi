@@ -2,6 +2,7 @@
 
 namespace Narvi\Seo;
 
+use App\LanguageLinks;
 use App\Models\Page;
 use App\Models\Redirect;
 use App\PageWarnings;
@@ -25,7 +26,7 @@ final class Audit
     /** @var list<array{link: string, at: string, file: string, page: Page|null}> */
     private array $links = [];
 
-    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame) {}
+    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame, private readonly LanguageLinks $languages) {}
 
     /**
      * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}>
@@ -42,7 +43,10 @@ final class Audit
             $this->read($part, $blocks);
         }
 
-        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'blocks'])->cursor() as $page) {
+        // Only there it is around every page, and not in the blocks of one.
+        $changesLanguage = isset($this->found->types['core/language-switch']);
+
+        foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'translation_group', 'blocks'])->cursor() as $page) {
             $this->headings($page, $this->read("page $page->path", $page->blocks, $page));
             // A site of a thousand pages: only the texts stay.
             $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
@@ -61,6 +65,13 @@ final class Audit
         }
 
         $this->contacts($business);
+
+        // Where visitors can change language, who finds one version of a page finds the others.
+        if ($changesLanguage) {
+            $reached = array_filter($pages, fn (Page $page): bool => $page->path === '/' || isset($this->found->linked[$page->path]));
+            $groups = array_map(fn (Page $page): string => $page->group(), $reached);
+            $listed = array_filter($listed, fn (Page $page): bool => ! in_array($page->group(), $groups, true));
+        }
 
         foreach ($listed as $path => $page) {
             if ($path !== '/' && ! isset($this->found->linked[$path])) {
@@ -156,10 +167,12 @@ final class Audit
         $redirects = Redirect::query()->join('pages', 'pages.id', '=', 'redirects.page_id')->whereNotNull('pages.published_at')->whereNull('pages.deleted_at')
             ->selectRaw('redirects.path as source, pages.path as target')->pluck('target', 'source')->all();
         $home = Site::url('/');
+        $site = Site::current();
+        $around = [];
         $taken = [];
 
         // The pages as Markdown, which no route has.
-        foreach (Site::current()->offersMarkdown() ? $pages : [] as $path => $page) {
+        foreach ($site->offersMarkdown() ? $pages : [] as $path => $page) {
             $taken[$path === '/' ? '/index.md' : "$path.md"] = ! $page->noindex;
         }
 
@@ -174,6 +187,7 @@ final class Audit
 
             $path = Redirect::form((string) preg_replace('/[?#].*/s', '', $address)) ?? $address;
             $target = isset($pages[$path]) ? $path : $redirects[$path] ?? null;
+            $around[$file][] = $path;
 
             if ($target !== null) {
                 if ($target !== $page?->path) {
@@ -191,6 +205,13 @@ final class Audit
 
             if (! $taken[$path] ??= PagePath::isTaken($path)) {
                 $this->found->leadsNowhere($path);
+            }
+        }
+
+        // Around the pages in a language without a header of its own, the links of the one of the site lead to their versions in it.
+        foreach ($site->allLanguages() as $language) {
+            foreach ($site->in($language)->borrowed() as $part) {
+                array_map($this->found->linked(...), $this->languages->paths(array_values(array_unique($around[$part] ?? [])), $language));
             }
         }
     }
@@ -224,7 +245,7 @@ final class Audit
     private function reviews(): void
     {
         foreach (Review::due()->get(['pages.id', 'pages.path', 'check_by']) as $page) {
-            $this->found->add(new Violation("page {$page->getAttribute('path')}", '', 'review', 'Is the page still right? It was to be checked again by '.$page->check_by.'. When it is, say so in the admin panel, under Pages to check.', $page->check_by), $page->getAttribute('id'), isQuestion: true);
+            $this->found->add(new Violation("page {$page->getAttribute('path')}", '', 'review', 'Is the page still right? It was to be checked again by '.$page->check_by.'. When it is, say so in the admin panel, under Page reviews.', $page->check_by), $page->getAttribute('id'), isQuestion: true);
         }
     }
 

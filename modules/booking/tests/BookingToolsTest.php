@@ -70,7 +70,7 @@ class BookingToolsTest extends SiteTestCase
         $trip = Offer::query()->sole();
 
         // What is left out stays, and null takes away.
-        $save(['id' => $trip->id, 'revision' => 1, 'texts' => ['it' => ['title' => 'Gita in barca', 'summary' => 'Due ore sul lago.']]])->assertHasNoErrors();
+        $save(['id' => $trip->id, 'revision' => 1, 'texts' => ['it' => ['title' => 'Gita in barca', 'summary' => 'Due ore sul lago.']]])->assertHasNoErrors()->assertStructuredContentPaths(['revision' => 2, 'offer.revision' => 2]);
         $save(['id' => $trip->id, 'revision' => 2, 'texts' => ['en' => ['description' => 'Bring a hat.'], 'it' => ['summary' => null]]])->assertHasNoErrors();
         $this->assertSame(['en' => ['title' => 'Boat trip', 'summary' => 'Two hours on the lake.', 'description' => 'Bring a hat.'], 'it' => ['title' => 'Gita in barca']], $trip->refresh()->texts);
         $save(['id' => $trip->id, 'revision' => 2, 'slug' => 'boat'])->assertHasErrors(['conflict']);

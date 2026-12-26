@@ -33,7 +33,7 @@ export const Steps = ({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="-ml-1 w-5 has-[>svg]:px-0 aria-expanded:bg-accent max-[52rem]:hidden"
+                    className="-ml-1 w-5 has-[>svg]:px-0 aria-expanded:bg-accent max-md:hidden"
                     aria-label="History of this visit"
                     title="History of this visit"
                 >

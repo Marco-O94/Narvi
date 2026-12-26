@@ -1,10 +1,11 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import AuthenticationController from '@/actions/App/Http/Controllers/Settings/AuthenticationController';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
 import { DetailSheet } from '@/components/detail-sheet';
 import { FieldRow } from '@/components/field-row';
+import { Form } from '@/components/form';
 import InputError from '@/components/input-error';
 import { Page, PageHeader } from '@/components/page';
 import PasswordInput from '@/components/password-input';
@@ -41,16 +42,14 @@ export default function Authentication({
                     description="Let people log in with an account they already have elsewhere. Only email addresses from the domains you allow get in, and a new address gets an account the first time."
                 />
 
-                <div className="max-w-5xl">
-                    <DataList>
-                        {providers.map((provider) => (
-                            <ProviderRow
-                                key={provider.driver}
-                                provider={provider}
-                            />
-                        ))}
-                    </DataList>
-                </div>
+                <DataList>
+                    {providers.map((provider) => (
+                        <ProviderRow
+                            key={provider.driver}
+                            provider={provider}
+                        />
+                    ))}
+                </DataList>
             </Page>
         </>
     );

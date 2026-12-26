@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { Share2, Wrench } from 'lucide-react';
 import {
     DataCell,
     DataTable,
@@ -74,6 +75,7 @@ export default function ProductChannels({
                 />
 
                 <SectionCard
+                    icon={Share2}
                     title="Where it goes"
                     description={
                         <>
@@ -140,6 +142,7 @@ export default function ProductChannels({
                 </SectionCard>
 
                 <SectionCard
+                    icon={Wrench}
                     title="What to repair"
                     description="The check of Narvi, before the channel says it. An error leaves the product out of the file, a warning does not."
                     flush={rows.length > 0}

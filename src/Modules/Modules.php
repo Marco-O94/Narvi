@@ -48,11 +48,14 @@ final class Modules
     /** @var array<string, array<string, array{title: string, route: string, gate: string|null}>> by module and route */
     public private(set) array $navigation = [];
 
-    /** @var array<string, array<string, array{title: string, route: string, value: Closure(): array{total: int, detail: string}}>> by module and title */
+    /** @var array<string, array<string, array{title: string, route: string, value: Closure(): array{total: int, detail: string}, query: array<string, string>}>> by module and title */
     public private(set) array $summaries = [];
 
     /** @var array<string, array<string, array{label: string, route: string, done: Closure(): bool}>> by module and label */
     public private(set) array $setupSteps = [];
+
+    /** @var array<string, array<string, array{title: string, description: string, route: string, rows: Closure(): iterable<array{title: string, detail: string, href?: string|null, at?: DateTimeInterface|null}>, gate: string|null}>> by module and name */
+    public private(set) array $dashboardLists = [];
 
     /** @var array<string, class-string<AccountPolicy>> at most one */
     public private(set) array $accountPolicy = [];
@@ -89,6 +92,12 @@ final class Modules
 
     /** @var array<string, array{answer: Closure(Request): (Response|null), isTaken: Closure(string): bool}> by module */
     public private(set) array $publicAddresses = [];
+
+    /** @var array<string, Closure(Page, string, bool): (string|null)> by module */
+    public private(set) array $translations = [];
+
+    /** @var array<string, Closure(): iterable<array{name: string, href: string|null, holds: mixed}>> by module */
+    public private(set) array $images = [];
 
     /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
     public private(set) array $turningOff = [];
@@ -127,7 +136,8 @@ final class Modules
     }
 
     /**
-     * For what looks at the code and not at the site: a release holds the blocks and the pages of every module, on or off.
+     * For a command that looks at every module, on or off: a release holds the blocks and the pages of all of them, and one that is off
+     * still needs its images. Never while a visitor or a person of the panel waits: the module would be on for them.
      */
     public function loadAll(Application $app): void
     {
@@ -238,11 +248,12 @@ final class Modules
      * for the same route.
      *
      * @param  Closure(): array{total: int, detail: string}  $value
+     * @param  array<string, string>  $query  what makes the screen show those that are counted, such as ['state' => 'requests']
      */
-    public function summary(string $module, string $title, string $route, Closure $value): void
+    public function summary(string $module, string $title, string $route, Closure $value, array $query = []): void
     {
         $this->refuseUnless(! isset($this->summaries[$this->name($module)][$title]), $module, "the summary \"$title\"");
-        $this->summaries[$module][$title] = ['title' => $title, 'route' => $route, 'value' => $value];
+        $this->summaries[$module][$title] = ['title' => $title, 'route' => $route, 'value' => $value, 'query' => $query];
     }
 
     /**
@@ -254,6 +265,22 @@ final class Modules
     {
         $this->refuseUnless(! isset($this->setupSteps[$this->name($module)][$label]), $module, "the setup step \"$label\"");
         $this->setupSteps[$module][$label] = ['label' => $label, 'route' => $route, 'done' => $done];
+    }
+
+    /**
+     * Add a list that administrators can place on the dashboard, such as the latest orders. It is not there until they do. The core shows it: a
+     * module gives texts, never HTML.
+     *
+     * @param  string  $name  "<module>/<name>" is what the layout of the dashboard calls it from then on, so never change it
+     * @param  string  $description  what it shows, for the administrator or the agent that chooses it
+     * @param  string  $route  the name of the route of the screen with all of them, without parameters
+     * @param  Closure(): iterable<array{title: string, detail: string, href?: string|null, at?: DateTimeInterface|null}>  $rows  the first five. Only asked while the list is on the dashboard
+     * @param  string|null  $gate  who sees it
+     */
+    public function dashboardList(string $module, string $name, string $title, string $description, string $route, Closure $rows, ?string $gate = null): void
+    {
+        $this->refuseUnless(! isset($this->dashboardLists[$this->name($module)][$name]), $module, "the list \"$name\" of the dashboard");
+        $this->dashboardLists[$module][$name] = ['title' => $title, 'description' => $description, 'route' => $route, 'rows' => $rows, 'gate' => $gate];
     }
 
     /**
@@ -377,6 +404,19 @@ final class Modules
     }
 
     /**
+     * Say where a public page of the module is in another language, for the visitors who change it and for search engines. The core knows the versions
+     * of the pages of the site, and leads to the home page of a language when nobody says where.
+     *
+     * @param  Closure(Page, string, bool): (string|null)  $pathIn  gets the page that a module gave to App\PublicPage, one of the other languages of the site, and whether search engines ask. Null when
+     *                                                              the page is not of this module, visitors do not find it in that language, or search engines ask and may not list it there
+     */
+    public function translations(string $module, Closure $pathIn): void
+    {
+        $this->refuseUnless(! isset($this->translations[$this->name($module)]), $module, 'where its pages are in another language');
+        $this->translations[$module] = $pathIn;
+    }
+
+    /**
      * Add a tool that measures the visits. A page names its script only while the adapter gives settings, and loads it once the visitor agrees: see
      * consentPolicy().
      *
@@ -411,6 +451,18 @@ final class Modules
 
         $this->refuseUnless(! isset($this->integrations[$this->name($module)][$name]), $module, "the integration \"$name\"");
         $this->integrations[$module][$name] = $adapter;
+    }
+
+    /**
+     * Say which images of the media library the module uses outside the pages, so that the Media page tells where each one is and nobody deletes it.
+     *
+     * @param  Closure(): iterable<array{name: string, href: string|null, holds: mixed}>  $uses  each thing of the module that can have images: what it is, such as 'product "Chair"', the address of the
+     *                                                                                           screen that changes it, and the addresses of its images, inside anything that json_encode() can write
+     */
+    public function images(string $module, Closure $uses): void
+    {
+        $this->refuseUnless(! isset($this->images[$this->name($module)]), $module, 'the images it uses');
+        $this->images[$module] = $uses;
     }
 
     /**
@@ -464,7 +516,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->translations, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

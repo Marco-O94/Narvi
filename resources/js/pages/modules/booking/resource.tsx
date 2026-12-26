@@ -1,5 +1,13 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { Trash2, TriangleAlert } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    BedDouble,
+    Clock,
+    ConciergeBell,
+    FileText,
+    Power,
+    Trash2,
+    TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FieldRow } from '@/components/field-row';
@@ -12,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
@@ -297,7 +306,7 @@ function Editor({
                     <Columns
                         aside={
                             <>
-                                <SectionCard title="In use">
+                                <SectionCard icon={Power} title="In use">
                                     <Tick
                                         checked={data.is_active}
                                         onChange={(is_active) =>
@@ -320,7 +329,10 @@ function Editor({
                                     </Tick>
                                 </SectionCard>
                                 {resource && (
-                                    <SectionCard title="Serves">
+                                    <SectionCard
+                                        icon={ConciergeBell}
+                                        title="Serves"
+                                    >
                                         {resource.offers.length > 0 ? (
                                             <ul className="space-y-1 text-sm/6">
                                                 {resource.offers.map(
@@ -352,7 +364,7 @@ function Editor({
                                         )}
                                     </SectionCard>
                                 )}
-                                <SectionCard title="Time zone">
+                                <SectionCard icon={Clock} title="Time zone">
                                     <Choice
                                         id="timezone"
                                         label="Where it is"
@@ -369,7 +381,7 @@ function Editor({
                             </>
                         }
                     >
-                        <SectionCard title="What it is">
+                        <SectionCard icon={FileText} title="What it is">
                             <div className="space-y-5">
                                 {line(
                                     'name',
@@ -407,7 +419,7 @@ function Editor({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="Room">
+                        <SectionCard icon={BedDouble} title="Room">
                             <div className="space-y-5">
                                 <div className={grid.four}>
                                     {line(

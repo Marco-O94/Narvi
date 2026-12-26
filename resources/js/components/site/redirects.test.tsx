@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEventHandler, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
@@ -26,13 +26,16 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
     Form: ({
         onSuccess,
+        onKeyDown,
         children,
     }: {
         onSuccess: () => void;
+        onKeyDown: KeyboardEventHandler<HTMLFormElement>;
         children: (state: object) => ReactNode;
     }) => (
         <form
             noValidate
+            onKeyDown={onKeyDown}
             onSubmit={(event) => {
                 event.preventDefault();
                 onSuccess();
@@ -104,4 +107,26 @@ test('the old path leaves the address once its redirect is there', () => {
             url: '/admin/site?redirects_page=2#redirects',
         }),
     );
+});
+
+test('Enter sends the form also from the box, which only Space ticks', () => {
+    pathField('/admin/site?redirect_from=%2Fold');
+    const box = document.querySelector<HTMLElement>('[role=checkbox]')!;
+    const press = (key: string) =>
+        act(
+            () =>
+                void box.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key,
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+        );
+
+    press(' ');
+    expect(document.querySelector('[name=path]')).not.toBeNull();
+    press('Enter');
+    expect(box.ariaChecked).toBe('false');
+    expect(document.querySelector('[name=path]')).toBeNull();
 });

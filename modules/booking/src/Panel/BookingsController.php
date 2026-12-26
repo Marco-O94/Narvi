@@ -219,7 +219,7 @@ class BookingsController extends Controller
             // Busy in the calendar of another place at the same time.
             'clashes' => Clashes::of($booking, 100),
             'mayRefund' => $request->user()?->can('administer') === true,
-            'isLocked' => now()->getTimestamp() - (int) $request->session()->get('auth.password_confirmed_at', 0) >= (int) config('auth.password_timeout', 10800),
+            'isLocked' => self::isLocked($request),
         ]);
     }
 

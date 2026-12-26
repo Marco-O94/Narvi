@@ -15,14 +15,15 @@ class LeaveSessionUnchanged
 {
     /**
      * @param  Closure(Request): Response  $next
-     * @param  string|null  $only  "prefetch" on routes that people also open: only what the panel loads ahead of a click
+     * @param  string|null  $kind  "prefetch" on routes that people also open: only what the panel loads ahead of a click. "idle" on
+     *                             what a screen asks for by itself, with nobody there: the session ends in time all the same
      */
-    public function handle(Request $request, Closure $next, ?string $only = null): Response
+    public function handle(Request $request, Closure $next, ?string $kind = null): Response
     {
         $response = $next($request);
 
         // A redirect, such as the one to the password, leaves in the session the address to come back to.
-        if ($only === 'prefetch' && (! $request->prefetch() || $response->isRedirection())) {
+        if ($kind === 'prefetch' && (! $request->prefetch() || $response->isRedirection())) {
             return $response;
         }
 
@@ -30,7 +31,7 @@ class LeaveSessionUnchanged
         $request->attributes->set('precognitive', true);
 
         // The session still counts as used: who only edits must not be signed out. The other drivers cannot do it in one step.
-        if (config('session.driver') === 'database') {
+        if ($kind !== 'idle' && config('session.driver') === 'database') {
             DB::connection(config('session.connection'))->table(config('session.table'))
                 ->where('id', $request->session()->getId())
                 ->update(['last_activity' => now()->getTimestamp()]);

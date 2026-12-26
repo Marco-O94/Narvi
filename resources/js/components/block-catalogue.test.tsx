@@ -4,18 +4,49 @@ import type { ReactElement, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
+import type { Use } from '@/components/used-at';
 import Catalogue from '@/pages/admin/blocks/index';
 import BlockPage from '@/pages/admin/blocks/show';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-vi.mock('@inertiajs/react', async () => ({
-    Head: () => null,
-    Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>,
-    Form: () => null,
-    useHttp: () => ({}),
-    useRemember: (await import('react')).useState,
+const { page, refused } = vi.hoisted(() => ({
+    page: { flash: {} as Record<string, unknown> },
+    refused: { 'violations/0': 'The page "Team" (/team) uses this block.' },
 }));
+
+vi.mock('@inertiajs/react', async () => {
+    const { useState } = await import('react');
+
+    return {
+        Head: () => null,
+        Link: ({ href, children }: { href: string; children: ReactNode }) => (
+            <a href={href}>{children}</a>
+        ),
+        // The server refuses whatever is sent.
+        Form: ({ children }: { children: (state: object) => ReactNode }) => {
+            const [errors, setErrors] = useState({});
+
+            return (
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setErrors(refused);
+                    }}
+                >
+                    {children({
+                        errors,
+                        processing: false,
+                        getData: () => ({}),
+                    })}
+                </form>
+            );
+        },
+        usePage: () => page,
+        useHttp: () => ({}),
+        useRemember: useState,
+    };
+});
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 // It measures itself, which jsdom cannot do.
 vi.mock('@/components/blocks/block-stage', () => ({
@@ -25,7 +56,8 @@ vi.mock('@/components/blocks/block-stage', () => ({
 }));
 vi.mock('@/routes/admin/blocks', () => ({
     index: () => '',
-    show: () => '',
+    show: () => '/block',
+    unlock: () => '/unlock',
     download: { url: () => '' },
     downloadAll: { url: () => '' },
 }));
@@ -51,7 +83,43 @@ function render(element: ReactElement) {
 afterEach(() => {
     act(() => root.unmount());
     document.body.replaceChildren();
+    page.flash = {};
 });
+
+const heading = {
+    type: 'core/heading',
+    kind: 'primitive' as const,
+    source: 'shipped' as const,
+    title: 'Heading',
+    description: 'A title.',
+    children: ['*'],
+    data: null,
+    tree: null,
+    fixtures: [example('minimal'), example('page-title')],
+    props: {
+        type: 'object',
+        required: ['text'],
+        properties: {
+            text: { type: 'string', description: 'The words.' },
+            wide: { type: 'boolean', default: false },
+            level: { type: 'integer', enum: [1, 2], default: 2 },
+        },
+    },
+};
+
+const own = {
+    ...heading,
+    type: 'site/title',
+    kind: 'composite' as const,
+    source: 'installed' as const,
+    title: 'Page title',
+};
+
+/** What is on the page with this text, a button or a link. */
+const control = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>('button, a')].find(
+        ({ textContent }) => textContent === text,
+    );
 
 test('the catalogue finds a block by its type, and gives all of them back', () => {
     const block = (type: string, title: string) => ({
@@ -64,6 +132,7 @@ test('the catalogue finds a block by its type, and gives all of them back', () =
     const container = render(
         <Catalogue
             canManage={false}
+            isLocked={false}
             blocks={[block('core/text', 'Text'), block('site/x', 'Banner')]}
         />,
     );
@@ -99,26 +168,13 @@ test('the page of a block opens on a usual example, and says its settings and us
     const container = render(
         <BlockPage
             canManage={false}
-            usages={['page /about', 'header', 'core/hero/block.json']}
-            block={{
-                type: 'core/heading',
-                kind: 'primitive',
-                source: 'shipped',
-                title: 'Heading',
-                description: 'A title.',
-                children: ['*'],
-                data: null,
-                fixtures: [example('minimal'), example('page-title')],
-                props: {
-                    type: 'object',
-                    required: ['text'],
-                    properties: {
-                        text: { type: 'string', description: 'The words.' },
-                        wide: { type: 'boolean', default: false },
-                        level: { type: 'integer', enum: [1, 2], default: 2 },
-                    },
-                },
-            }}
+            isLocked={false}
+            parts={{}}
+            usages={[
+                { name: 'page "About" (/about)', href: '/admin/pages/7/edit' },
+                { name: 'header of the site', href: null },
+            ]}
+            block={heading}
         />,
     );
     const rows = [...container.querySelectorAll('tbody tr')].map((row) =>
@@ -137,5 +193,152 @@ test('the page of a block opens on a usual example, and says its settings and us
         [...container.querySelectorAll('dd li')].map(
             ({ textContent }) => textContent,
         ),
-    ).toEqual(['Page /about', 'The header of the site', 'Block core/hero']);
+    ).toEqual(['Page "About" (/about)', 'Header of the site']);
+    expect(control('Page "About" (/about)')?.getAttribute('href')).toBe(
+        '/admin/pages/7/edit',
+    );
+    expect(container.textContent).not.toContain('Made of');
+});
+
+test.each([
+    ['before the password is asked', true],
+    ['when somebody used it while the password was asked', false],
+])(
+    'a block in use cannot be removed, and the reason is there before the click, %s',
+    (_, isLocked) => {
+        page.flash = isLocked ? {} : { unlocked: true };
+        render(
+            <BlockPage
+                canManage
+                isLocked={isLocked}
+                parts={{}}
+                usages={[{ name: 'header of the site', href: null }]}
+                block={own}
+            />,
+        );
+        const remove = control('Remove')!;
+
+        expect(remove.getAttribute('aria-disabled')).toBe('true');
+        expect(
+            document.getElementById(remove.getAttribute('aria-describedby')!)
+                ?.textContent,
+        ).toContain('cannot be removed while something uses it');
+
+        act(() => remove.click());
+        expect(document.querySelector('[role=dialog]')).toBeNull();
+    },
+);
+
+test('the password comes first, and then the dialog that needs it is open', () => {
+    const screens = (isLocked: boolean) => [
+        <Catalogue key="all" canManage isLocked={isLocked} blocks={[]} />,
+        <BlockPage
+            key="one"
+            canManage
+            isLocked={isLocked}
+            parts={{}}
+            usages={[]}
+            block={own}
+        />,
+    ];
+    const names = ['Install blocks', 'Remove'];
+
+    screens(true).forEach((screen, index) => {
+        render(screen);
+        expect(control(names[index])?.getAttribute('href')).toBe('/unlock');
+        act(() => root.unmount());
+    });
+
+    page.flash = { unlocked: true };
+    screens(false).forEach((screen) => {
+        render(screen);
+        expect(document.querySelector('[role=dialog]')).not.toBeNull();
+        act(() => root.unmount());
+    });
+
+    page.flash = {};
+    screens(false).forEach((screen, index) => {
+        render(screen);
+        expect(document.querySelector('[role=dialog]')).toBeNull();
+        act(() => control(names[index])!.click());
+        expect(document.querySelector('[role=dialog]')).not.toBeNull();
+        act(() => root.unmount());
+    });
+});
+
+test('a refusal leads to the page that uses the block since the dialog opened', async () => {
+    const screen = (usages: Use[]) => (
+        <BlockPage
+            canManage
+            isLocked={false}
+            parts={{}}
+            usages={usages}
+            block={own}
+        />
+    );
+    const href = '/admin/pages/7/edit';
+
+    page.flash = { unlocked: true };
+    render(screen([]));
+
+    // The refusal comes back together with what uses the block now.
+    page.flash = { usedAt: { 'violations/0': href } };
+    act(() => {
+        control('Remove block')!.click();
+        root.render(screen([{ name: 'page "Team" (/team)', href }]));
+    });
+
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+        'The page "Team" (/team) uses this block. Open the page',
+    );
+    expect(control('Open the page')?.getAttribute('href')).toBe(href);
+
+    act(() => control('Cancel')!.click());
+    await vi.waitFor(() =>
+        expect(document.activeElement).toBe(control('Remove')),
+    );
+    expect(control('Remove')?.getAttribute('aria-disabled')).toBe('true');
+});
+
+test('a composite shows the blocks it is made of, and which settings they take', () => {
+    const container = render(
+        <BlockPage
+            canManage={false}
+            isLocked={false}
+            parts={{ 'core/section': 'Section' }}
+            usages={[]}
+            block={{
+                ...own,
+                tree: {
+                    type: 'core/section',
+                    props: { width: 'wide', links: [{ $bind: 'link' }] },
+                    children: [
+                        {
+                            type: 'site/gone',
+                            props: { text: { $bind: 'text' }, level: 1 },
+                            children: [],
+                        },
+                    ],
+                },
+            }}
+        />,
+    );
+    const list = [...container.querySelectorAll('section')].find(
+        ({ textContent }) => textContent?.startsWith('Made of'),
+    )!;
+
+    expect(
+        [...list.querySelectorAll('dl > div')].map(
+            ({ textContent }) => textContent,
+        ),
+    ).toEqual([
+        'width: “wide”',
+        'links: [from link]',
+        'text: from text',
+        'level: 1',
+    ]);
+    expect(list.querySelector('li li')?.textContent).toContain(
+        'site/gone, which is not installed',
+    );
+    expect(control('Section')?.getAttribute('href')).toBe('/block');
 });

@@ -118,10 +118,7 @@ export default function Products({
                     description="Each one described once, for the site and for the sales channels."
                     actions={
                         <Button asChild>
-                            <Link href={`${address}/create`}>
-                                <Plus aria-hidden="true" />
-                                Add product
-                            </Link>
+                            <Link href={`${address}/create`}>Add product</Link>
                         </Button>
                     }
                 />

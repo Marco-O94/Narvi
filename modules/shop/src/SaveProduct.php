@@ -139,6 +139,7 @@ class SaveProduct extends NarviTool
             'ok' => true,
             'dry_run' => $dryRun,
             'action' => $id === null ? 'create' : 'update',
+            'revision' => $row['revision'],
             'product' => [...$row, ...$dryRun && $id === null ? ['id' => null] : []],
             'waiting_channels' => $waiting,
         ]);

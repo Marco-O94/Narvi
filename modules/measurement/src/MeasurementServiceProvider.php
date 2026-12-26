@@ -6,6 +6,7 @@ use App\Events\EventConfirmed;
 use App\Measurement;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Narvi\Core\Modules\Modules;
@@ -64,6 +65,14 @@ class MeasurementServiceProvider extends ServiceProvider
 
         $modules->navigation('measurement', 'Results', 'measurement.results');
         $modules->pageTab('measurement', 'results', ResultsController::tab(...), last: true);
+        $modules->dashboardList('measurement', 'pages', 'Most viewed pages', 'The five pages with the most views in the last 28 days, by the statistics tool that is connected, or by the first of them.', 'measurement.results', function (): Collection {
+            $sources = array_slice((new Results)->sources(), 0, 1);
+
+            return Results::pages($sources)->limit(5)->get()->map(fn (Count $count): array => [
+                'title' => $count->path,
+                'detail' => number_format(json_decode((string) $count->getAttribute('events'))->page_view ?? 0)." views in {$sources[0]['title']}",
+            ]);
+        });
         $modules->navigation('measurement', 'Consent', 'measurement.consent.edit', 'administer');
         $modules->tool('measurement', ListEvents::class);
         $modules->tool('measurement', GetResults::class);

@@ -1,6 +1,6 @@
 import { accepts, locate, trail, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { nameOf } from '@/components/builder/document';
+import { hasColumns, nameOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { describe } from '@/components/builder/drag/aim';
 import type { Dragged } from '@/components/builder/drag/aim';
@@ -61,7 +61,11 @@ export function aimInRows(
         return {
             spot: { parentId: holder?.id, index },
             where: describe(
-                { id: holder?.id, title: type?.title ?? '' },
+                {
+                    id: holder?.id,
+                    title: type?.title ?? '',
+                    isColumns: holder && hasColumns(holder),
+                },
                 named(others(siblings.slice(0, index)).at(-1)),
                 named(others(siblings.slice(index))[0]),
                 dragged,

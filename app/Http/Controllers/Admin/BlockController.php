@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BlockPackageRequest;
+use App\Models\Page;
+use App\Models\Proposal;
+use App\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +36,7 @@ class BlockController extends Controller
 
         return Inertia::render('admin/blocks/index', [
             'canManage' => $request->user()?->can('administer') === true,
+            'isLocked' => self::isLocked($request),
             'blocks' => array_map(function (BlockDefinition $block) use ($registry, &$budget, &$bytes): array {
                 return [
                     'type' => $block->type,
@@ -55,9 +60,11 @@ class BlockController extends Controller
 
         $budget = BlockRegistry::MAX_BLOCKS;
         $bytes = BlockRegistry::MAX_BYTES;
+        $types = $block->tree === null ? [] : self::types($block->tree);
 
         return Inertia::render('admin/blocks/show', [
             'canManage' => $request->user()?->can('administer') === true,
+            'isLocked' => self::isLocked($request),
             'block' => [
                 'type' => $block->type,
                 'kind' => $block->kind,
@@ -67,10 +74,23 @@ class BlockController extends Controller
                 'props' => $block->props,
                 'children' => $block->children,
                 'data' => $block->data->source ?? null,
+                'tree' => $block->tree,
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
-            'usages' => array_values(array_unique(array_column($installer->usages($block->type), 'file'))),
+            // The blocks of the tree that are there, for their names.
+            'parts' => (object) array_map(fn (BlockDefinition $part): string => $part->title, array_intersect_key($registry->blocks, array_flip($types))),
+            'usages' => array_values(self::places(array_values(array_unique(array_column($installer->usages($block->type), 'file'))))),
         ]);
+    }
+
+    /**
+     * Behind the middleware that asks for the password: whoever is here typed it, and finds the dialog open that needed it.
+     */
+    public function unlock(?string $namespace = null, ?string $name = null): RedirectResponse
+    {
+        Inertia::flash('unlocked', true);
+
+        return $name === null ? redirect()->route('admin.blocks.index') : redirect()->route('admin.blocks.show', [$namespace, $name]);
     }
 
     public function store(BlockPackageRequest $request, Installer $installer): RedirectResponse
@@ -166,18 +186,69 @@ class BlockController extends Controller
     }
 
     /**
-     * One key per violation: Inertia sends the browser only the first message of a key.
+     * @return non-empty-list<string> the types in the tree of a composite
+     */
+    private static function types(stdClass $node): array
+    {
+        return array_values(array_unique([$node->type, ...array_merge([], ...array_map(self::types(...), $node->children))]));
+    }
+
+    /**
+     * What uses a block, for a person: by each owner as Installer::usages() names it, a name and the screen that changes it.
+     *
+     * @param  list<string>  $owners
+     * @return array<string, array{name: string, href: string|null}>
+     */
+    private static function places(array $owners): array
+    {
+        $path = fn (string $owner): string => Str::after($owner, 'page ');
+        $pages = Page::query()->whereIn('path', array_map($path, $owners))->get(['id', 'title', 'path'])->keyBy('path');
+        $places = [];
+
+        foreach ($owners as $owner) {
+            $page = $pages[$path($owner)] ?? null;
+            $named = $page === null ? '' : "\"$page->title\" ($page->path)";
+
+            $places[$owner] = match (true) {
+                str_ends_with($owner, '/'.BlockLoader::MANIFEST) => ['name' => 'block "'.dirname($owner).'"', 'href' => route('admin.blocks.show', explode('/', dirname($owner)), absolute: false)],
+                $page !== null && $owner === Proposal::owner($page->path) => ['name' => "proposed version of $named", 'href' => route('admin.pages.proposal.show', $page, absolute: false)],
+                $page !== null => ['name' => "page $named", 'href' => route('admin.pages.edit', $page, absolute: false)],
+                default => Site::place($owner),
+            };
+        }
+
+        return $places;
+    }
+
+    /**
+     * Say why in sentences for a person, each with the address of what has to change first as "usedAt", as the media library does.
      *
      * @param  non-empty-list<Violation>  $violations
      */
     private function refuse(array $violations): never
     {
-        $messages = [];
+        $places = self::places(array_values(array_unique(array_column($violations, 'file'))));
+        $reasons = [];
 
-        foreach ($violations as $index => $violation) {
-            $messages["violations/$index"] = trim("$violation->file $violation->path").": $violation->message";
+        foreach ($violations as $violation) {
+            $place = $places[$violation->file];
+            // The Verifier adds the example after the sentence.
+            $message = (string) preg_replace('/\.(?= \(with fixture |$)/D', '', $violation->message);
+            [$says, $href] = match (true) {
+                $violation->rule === 'in_use' => ["The {$place['name']} uses this block.", $place['href']],
+                $violation->file === 'package' => [$violation->message, null],
+                preg_match('~^(.+)/((?:block|fixtures)\.json)$~D', $violation->file, $file) === 1 => ["In the block \"$file[1]\": $message. See ".trim("$violation->path in $file[2]").'.', null],
+                // Something of the site that would break, which the message names as the Installer does.
+                default => [Str::replaceFirst($violation->file, $place['name'], $message).($violation->path === '' ? '.' : ". See $violation->path."), $place['href']],
+            };
+            // Once for a page that holds the block more than once.
+            $reasons[$says] = $href;
         }
 
-        throw ValidationException::withMessages($messages);
+        // One key per reason: Inertia sends the browser only the first message of a key.
+        $keys = array_map(fn (int $index): string => "violations/$index", array_keys(array_keys($reasons)));
+        Inertia::flash('usedAt', array_filter(array_combine($keys, array_values($reasons))));
+
+        throw ValidationException::withMessages(array_combine($keys, array_keys($reasons)));
     }
 }

@@ -1,0 +1,71 @@
+{
+    "contract": 1,
+    "type": "core/language-switch",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Change of language",
+    "description": "The languages of the site, each a link to the page that the visitor is on. Narvi finds the addresses: a language without a public version of the page leads to its home page, and one without a public home page is left out. Use it once, in the header of the site or else in the footer. On a site with one language visitors do not see it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "look": {
+                "type": "string",
+                "enum": ["names", "codes", "menu"],
+                "default": "names",
+                "description": "How the languages are shown. \"names\" writes each in its own language, as in Italiano / English, and suits two or three. \"codes\" writes IT / EN, for a header with little room. \"menu\" shows the current one, which opens the list, for four or more."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "core/languages",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "labelLanguage", "languages"],
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "role": "none",
+                    "description": "What the links are, for screen readers, in the language of the page."
+                },
+                "labelLanguage": {
+                    "type": "string",
+                    "description": "The tag of the language of the label: that of the page, or \"en\" when Narvi does not have the word in it."
+                },
+                "languages": {
+                    "type": "array",
+                    "role": "list",
+                    "maxItems": 300,
+                    "description": "The languages that visitors can read, that of the page included.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["language", "name", "href", "current"],
+                        "properties": {
+                            "language": {
+                                "type": "string",
+                                "description": "Its tag, such as \"pt-BR\"."
+                            },
+                            "name": {
+                                "type": "string",
+                                "role": "label",
+                                "description": "Its name in that language, such as \"Italiano\"."
+                            },
+                            "href": {
+                                "type": "string",
+                                "role": "link",
+                                "description": "The path of the page in that language, or of its home page."
+                            },
+                            "current": {
+                                "type": "boolean",
+                                "description": "Whether it is the language of the page."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

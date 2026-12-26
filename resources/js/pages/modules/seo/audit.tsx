@@ -209,9 +209,7 @@ function FindingItem({
                     {reviewsUrl && (
                         <>
                             {' '}
-                            <TextLink href={reviewsUrl}>
-                                Pages to check
-                            </TextLink>
+                            <TextLink href={reviewsUrl}>Page reviews</TextLink>
                         </>
                     )}
                 </p>

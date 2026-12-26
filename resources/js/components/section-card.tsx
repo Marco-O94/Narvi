@@ -1,10 +1,30 @@
+import type { LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** Beside the title of a card, in a heading that is "flex items-start gap-2". */
+export const TitleIcon = ({
+    icon: Icon,
+    className,
+}: {
+    icon: LucideIcon;
+    className?: string;
+}) => (
+    <Icon
+        aria-hidden="true"
+        // In the middle of the first line.
+        className={cn(
+            'mt-0.5 size-5 shrink-0 text-muted-foreground',
+            className,
+        )}
+    />
+);
+
 /** A part of a screen on its own surface, with its title and its actions. */
 export function SectionCard({
     id,
+    icon,
     media,
     title,
     description,
@@ -15,8 +35,6 @@ export function SectionCard({
     children,
 }: {
     id?: string;
-    /** Before the title: a small picture of what it is about. */
-    media?: ReactNode;
     title: string;
     description?: ReactNode;
     /** At the right of the title. */
@@ -27,7 +45,18 @@ export function SectionCard({
     /** The body goes to the edges: for a DataList or a table. */
     flush?: boolean;
     children?: ReactNode;
-}) {
+} & (
+    | {
+          /** Beside the title. */
+          icon: LucideIcon;
+          media?: undefined;
+      }
+    | {
+          icon?: undefined;
+          /** In place of the icon: a small picture of what it is about. */
+          media: ReactNode;
+      }
+)) {
     const headingId = useId();
 
     return (
@@ -55,10 +84,20 @@ export function SectionCard({
                     <h2
                         id={headingId}
                         className={cn(
-                            'text-base/6 font-semibold',
+                            'flex items-start gap-2 text-base/6 font-semibold',
                             tone === 'danger' && 'text-danger',
                         )}
                     >
+                        {icon && (
+                            <TitleIcon
+                                icon={icon}
+                                className={
+                                    tone === 'danger'
+                                        ? 'text-danger'
+                                        : undefined
+                                }
+                            />
+                        )}
                         {title}
                     </h2>
                     {description && (

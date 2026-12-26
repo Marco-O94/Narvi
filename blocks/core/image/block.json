@@ -18,7 +18,7 @@
                 "role": "image",
                 "format": "image",
                 "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
-                "description": "Address of the image file: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
+                "description": "The image, chosen from the media library or by its address. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Nothing else is accepted, \"http:\" and \"data:\" included. Encode spaces as %20."
             },
             "alt": {
                 "type": "string",

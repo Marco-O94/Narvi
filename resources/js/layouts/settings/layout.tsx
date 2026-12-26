@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
-import { Page, PageHeader } from '@/components/page';
+import { CardGrid, Page, PageHeader } from '@/components/page';
 import { SectionNav } from '@/components/section-nav';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
@@ -30,7 +30,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 items={sections}
                 value={component}
             />
-            <div className="max-w-2xl space-y-6">{children}</div>
+            <CardGrid>{children}</CardGrid>
         </Page>
     );
 }

@@ -1,3 +1,4 @@
+import { UserX } from 'lucide-react';
 import { useId, useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -12,6 +13,7 @@ export default function DeleteUser() {
 
     return (
         <SectionCard
+            icon={UserX}
             title="Delete account"
             tone="danger"
             description="Removes your account, your access tokens and your passkeys for good. The pages and the images you made stay on the site."

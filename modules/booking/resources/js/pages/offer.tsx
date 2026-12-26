@@ -1,5 +1,16 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { EyeOff, Plus, X } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    CalendarCheck,
+    DoorOpen,
+    EyeOff,
+    FileText,
+    Images,
+    LayoutTemplate,
+    Link2,
+    ListChecks,
+    Plus,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { ImageDialog } from '@/components/blocks/image-input';
 import { SegmentButton, Segments } from '@/components/builder/segments';
@@ -13,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
@@ -395,7 +407,10 @@ function Editor({
                     aside={
                         <>
                             {todo && todo.length > 0 && (
-                                <SectionCard title="Before you publish it">
+                                <SectionCard
+                                    icon={ListChecks}
+                                    title="Before you publish it"
+                                >
                                     <ul className="list-disc space-y-1 pl-5 text-sm/6">
                                         {todo.map((step) => (
                                             <li key={step}>{step}</li>
@@ -406,7 +421,7 @@ function Editor({
                             {trial && offer?.has_price && (
                                 <TryCard offer={trial} />
                             )}
-                            <SectionCard title="Address">
+                            <SectionCard icon={Link2} title="Address">
                                 <Line
                                     id="slug"
                                     label="Name in the address"
@@ -439,6 +454,7 @@ function Editor({
                     >
                         {offer === null && (
                             <SectionCard
+                                icon={LayoutTemplate}
                                 title="Start from"
                                 description="It only fills in the form. Everything can be changed."
                             >
@@ -464,7 +480,7 @@ function Editor({
                             </SectionCard>
                         )}
 
-                        <SectionCard title="What it is">
+                        <SectionCard icon={FileText} title="What it is">
                             <div className="space-y-5">
                                 {languages.length > 0 && (
                                     <div className="flex overflow-x-auto p-0.5 [&_button]:flex-none [&_button]:px-3">
@@ -518,7 +534,10 @@ function Editor({
                             }
                         />
 
-                        <SectionCard title="How it is booked">
+                        <SectionCard
+                            icon={CalendarCheck}
+                            title="How it is booked"
+                        >
                             <div className="space-y-5">
                                 <div className={grid.two}>
                                     <Choice
@@ -638,6 +657,7 @@ function Editor({
 
                         <SectionCard
                             id="resources"
+                            icon={DoorOpen}
                             title="What serves it"
                             description="Any of these can serve a booking, and one can serve many offers: what is taken by one is taken for all."
                             action={
@@ -755,6 +775,7 @@ function Pictures({
 
     return (
         <SectionCard
+            icon={Images}
             title="Pictures"
             action={
                 <ImageDialog

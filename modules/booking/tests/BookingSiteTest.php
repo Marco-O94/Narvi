@@ -16,6 +16,7 @@ use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Reservations\Holds;
+use Narvi\Booking\Site\BookController;
 use Narvi\Payments\PaymentStatus;
 use Narvi\Payments\SeenStatus;
 use Narvi\Payments\Tests\PretendProvider;
@@ -466,6 +467,16 @@ class BookingSiteTest extends SiteTestCase
         $rooms = self::rooms(['texts' => ['en' => ['title' => 'Double room'], 'it' => ['title' => 'Camera doppia']]]);
         $this->get('/it/book')->assertInertia(fn ($page) => $page->where('offers.0.title', 'Camera doppia')->where('offers.0.href', '/it/book/double-room')->where('words.title', 'Prenota'));
         $this->get('/it/book/double-room?date=2027-06-24&units=2')->assertInertia(fn ($page) => $page->where('free.title', 'giugno 2027')->where('free.chosen.starts.0.when.0', 'Arrivo: giovedì 24 giugno 2027, dalle 15:00'));
+
+        // Who changes language stays on the page, but on that of a booking, which has its own.
+        $path = fn (string $path, string $language): ?string => BookController::pathIn(new Page(['path' => $path]), $language);
+        $this->assertSame(['/book', '/it/book/double-room', '/it/book/book', '/booking/find'], [$path('/it/book', 'en'), $path('/book/double-room', 'it'), $path('/book/book', 'it'), $path('/it/booking/find', 'en')]);
+        $this->assertNull($path('/booking/reservations/'.str_repeat('a', 48), 'it'));
+        // The product "book" of the shop, and a language that the site does not have.
+        $this->assertSame([null, null], [$path('/products/book', 'it'), $path('/de/book', 'it')]);
+        Site::current()->save(['header' => [(object) ['id' => 'languages', 'type' => 'core/language-switch', 'version' => 1, 'props' => (object) [], 'children' => []]]]);
+        $this->get('/it/book/double-room')->assertInertia(fn ($page) => $page->where('header.0.data.languages.0.href', '/book/double-room')->where('header.0.data.languages.1.current', true))
+            ->assertSee('hreflang="en" href="'.Site::url('/book/double-room').'"', false);
 
         $booking = $this->book(self::checkout($rooms, '2027-06-24', 2, 2, start: '/it'));
         $this->assertSame(['it', 'Camera doppia'], [$booking->language, $booking->title]);

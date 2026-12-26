@@ -19,18 +19,39 @@ vi.stubGlobal(
 );
 
 const sent = vi.fn();
+const visit = vi.hoisted(() => vi.fn());
 const answer = vi.hoisted(() => ({
-    flash: {} as { revision?: number },
+    flash: {} as { revision?: number; section?: string },
     errors: {} as Record<string, string>,
+    /** What the server says of the revision, to who asks. */
+    latest: { revision: 3, change: null } as object,
 }));
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Form: () => null,
-    Link: ({ href, children }: { href: string; children: ReactNode }) => (
-        <a href={href}>{children}</a>
+    Link: ({
+        href,
+        children,
+        'aria-current': current,
+    }: {
+        href: string;
+        children: ReactNode;
+        'aria-current'?: 'page';
+    }) => (
+        <a href={href} aria-current={current}>
+            {children}
+        </a>
     ),
-    router: { on: () => () => {} },
+    router: { on: () => () => {}, visit },
+    usePage: () => ({ flash: answer.flash }),
+    useHttp: () => ({
+        submit: (_: unknown, on: { onSuccess: (found: object) => void }) => {
+            on.onSuccess(answer.latest);
+
+            return Promise.resolve();
+        },
+    }),
     useForm: (initial: Record<string, unknown>) => {
         // eslint-disable-next-line react-hooks/rules-of-hooks
         const [data, setData] = useState(initial);
@@ -113,8 +134,16 @@ vi.mock('@/routes/admin/site', () => ({ edit: () => '/admin/site' }));
 vi.mock('@/routes/admin/site/part', () => ({
     edit: (part: string) => `/admin/site/${part}`,
 }));
+vi.mock('@/routes/admin/site/texts', () => ({
+    edit: ({ query }: { query: { language: string } }) =>
+        `/admin/site/texts?language=${query.language}`,
+}));
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
-    default: { update: () => ({}) },
+    default: {
+        update: () => ({}),
+        revision: { url: () => '/admin/site/revision' },
+        restore: () => ({}),
+    },
 }));
 
 let root: Root;
@@ -136,14 +165,41 @@ const type = (id: string, text: string) => {
     });
 };
 const rename = (name: string) => type('name', name);
+/** Of what the drop-down of a language finds, the first one. */
+const chooseLanguage = (id: string, text: string) => {
+    type(id, text);
+    act(() => screen.querySelector<HTMLElement>('[role=option]')!.click());
+};
+const lists = {
+    texts: { it: { all: 5, translated: 2 }, de: { all: 0, translated: 0 } },
+    redirects: {} as never,
+    history: {
+        data: [],
+        links: [],
+        from: null,
+        to: null,
+        total: 0,
+        search: '',
+        authors: [],
+        filters: { from: '', to: '', by: '' },
+    },
+    crawlers: {
+        allow_ai_search: ['PerplexityBot'],
+        allow_ai_training: ['GPTBot', 'CCBot'],
+    },
+    rendering: null,
+    themeOptions: {} as never,
+    defaultTheme: {} as never,
+};
 const current = () => screen.querySelector('[aria-current]')?.textContent;
 const unsaved = () => screen.textContent?.includes('Unsaved changes');
 
 beforeEach(() => {
-    window.location.hash = '';
+    window.history.replaceState(null, '', '/');
     answer.flash = { revision: 4 };
     answer.errors = {};
     sent.mockClear();
+    visit.mockClear();
     screen = document.body.appendChild(document.createElement('div'));
     root = createRoot(screen);
     act(() =>
@@ -165,11 +221,7 @@ beforeEach(() => {
                     theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
-                redirects={{} as never}
-                history={[]}
-                rendering={null}
-                themeOptions={{} as never}
-                defaultTheme={{} as never}
+                {...lists}
             />,
         ),
     );
@@ -233,11 +285,18 @@ test('a save sends only what changes of the other languages', () => {
         ),
     ).toEqual({ de: null, en: { header: null }, fr: {} });
 
-    type('new-language', 'it');
-    press('Add');
-    expect(screen.textContent).toContain('Italian');
+    chooseLanguage('new-language', 'it');
+    expect(screen.textContent).toContain('Italian added.');
     press('Save');
     expect(sent.mock.lastCall![0].languages).toEqual({ it: {} });
+
+    // What the site has is no longer there to add.
+    type('new-language', 'italian');
+    expect(
+        [...screen.querySelectorAll('[role=option]')].map(
+            ({ textContent }) => textContent,
+        ),
+    ).toEqual(['Italian (Italy)it-IT', 'Italian (Switzerland)it-CH']);
 });
 
 test('a language that comes back before it is saved, or that the site must keep, has its own header still', () => {
@@ -255,11 +314,7 @@ test('a language that comes back before it is saved, or that the site must keep,
                         revision: 3,
                     } as never
                 }
-                redirects={{} as never}
-                history={[]}
-                rendering={null}
-                themeOptions={{} as never}
-                defaultTheme={{} as never}
+                {...lists}
             />,
         ),
     );
@@ -276,11 +331,23 @@ test('a language that comes back before it is saved, or that the site must keep,
             ({ textContent }) => textContent,
         );
 
+    // German has no text of the site to translate.
+    expect(
+        [...screen.querySelectorAll('a[href*=texts]')].map((link) => [
+            link.getAttribute('href'),
+            link.textContent,
+        ]),
+    ).toEqual([
+        [
+            '/admin/site/texts?language=it',
+            '2 of 5 texts translated, header and footer in Italian',
+        ],
+    ]);
+
     removeItalian();
     expect(names()).toEqual(['German de']);
     expect(document.activeElement?.id).toBe('new-language');
-    type('new-language', 'IT');
-    press('Add');
+    chooseLanguage('new-language', 'it');
     expect(unsaved()).toBe(false);
     press('Save');
     expect(sent.mock.lastCall![0].languages).toEqual({ it: {}, de: {} });
@@ -301,6 +368,51 @@ test('a language that comes back before it is saved, or that the site must keep,
     expect(screen.textContent).toContain('That of the site, header in Italian');
 });
 
+test('a language from before the list is shown as it is and can be chosen again', () => {
+    act(() => root.unmount());
+    root = createRoot(screen);
+    act(() =>
+        root.render(
+            <Site
+                site={{ language: 'italiano', languages: {} } as never}
+                {...lists}
+            />,
+        ),
+    );
+    const language = screen.querySelector<HTMLInputElement>('#language')!;
+    expect(language.value).toBe('italiano');
+
+    chooseLanguage('language', 'it');
+    expect(language.value).toBe('Italian (it)');
+    chooseLanguage('language', 'italiano');
+    expect(language.value).toBe('italiano');
+});
+
+test('a language that the site has in other letters is not there to add again', () => {
+    act(() => root.unmount());
+    root = createRoot(screen);
+    act(() =>
+        root.render(
+            <Site
+                site={
+                    {
+                        language: 'en-gb',
+                        languages: {
+                            'pt-br': { header: false, footer: false },
+                        },
+                    } as never
+                }
+                {...lists}
+            />,
+        ),
+    );
+
+    type('new-language', 'en-gb');
+    expect(screen.querySelector('[role=option]')).toBeNull();
+    type('new-language', 'pt-br');
+    expect(screen.querySelector('[role=option]')).toBeNull();
+});
+
 test('a refused save opens the first section with an error and marks each one', () => {
     answer.errors = { description: 'Too long.', 'theme/radius': 'Unknown.' };
     press('Save');
@@ -309,6 +421,35 @@ test('a refused save opens the first section with an error and marks each one', 
     expect(button('Search and sharing')!.textContent).toContain('has problems');
     expect(button('Identity')!.textContent).toBe('Identity');
     expect(window.location.hash).toBe('#theme');
+});
+
+test('an error goes away when its field changes, in the form and in the row of sections', () => {
+    answer.errors = {
+        name: 'The name field is required.',
+        description: 'Too long.',
+    };
+    rename('');
+    press('Save');
+    expect(screen.querySelector('#name-error')?.textContent).toBe(
+        'Write a name.',
+    );
+
+    rename('Oak');
+    expect(screen.querySelector('#name-error')).toBeNull();
+    expect(button('Identity')!.textContent).toBe('Identity');
+    expect(button('Search and sharing')!.textContent).toContain('has problems');
+    expect(screen.textContent).toContain('Not saved');
+
+    press('Search and sharing');
+    const description = screen.querySelector('textarea')!;
+    Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!.call(description, 'Short');
+    act(() => {
+        description.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(screen.textContent).not.toContain('Not saved');
 });
 
 test('a save whose answer another request took does not count as saved', () => {
@@ -321,34 +462,106 @@ test('a save whose answer another request took does not count as saved', () => {
     expect(sent.mock.lastCall![0].revision).toBe(3);
 });
 
-test('the address opens a section', () => {
+test('a change by somebody else is said when the window is used again, and stays when the fields go back', () => {
+    const use = () => act(() => void window.dispatchEvent(new Event('focus')));
+    use();
+    expect(screen.textContent).not.toContain('was changed');
+
+    answer.latest = {
+        revision: 5,
+        change: {
+            revision: 4,
+            summary: 'theme changed',
+            user: { id: 1, name: 'Ada' },
+            token: 'claude',
+            replaced_at: new Date().toISOString(),
+        },
+    };
+    rename('Oak & Co');
+    use();
+    expect(screen.textContent).toContain('This site was changed');
+    expect(screen.textContent).toContain(
+        'Ada with the token “claude”, just now: theme changed.',
+    );
+    expect(screen.textContent).toContain('discards what you have not saved');
+
+    // Nothing to lose any more, and the form is still behind.
+    rename('Oak');
+    expect(unsaved()).toBe(false);
+    expect(screen.textContent).toContain('This site was changed');
+    expect(screen.textContent).not.toContain('discards');
+    expect(button('Reload')).toBeDefined();
+
+    // The refusal of a save says the same, once.
+    answer.errors = { revision: 'This site was changed after you opened it.' };
+    press('Save');
+    expect(screen.textContent!.split('This site was changed')).toHaveLength(2);
+    expect(screen.querySelectorAll('[role=alert]')).toHaveLength(1);
+});
+
+const openAt = (hash: string) => {
     act(() => root.unmount());
-    window.location.hash = '#history';
+    window.history.replaceState(null, '', hash);
     root = createRoot(screen);
     act(() =>
         root.render(
             <Site
                 site={{ language: 'en', languages: {} } as never}
-                redirects={{} as never}
-                history={[]}
-                rendering={null}
-                themeOptions={{} as never}
-                defaultTheme={{} as never}
+                {...lists}
             />,
         ),
     );
+};
 
+test('a restore opens the section of what it brought back', () => {
+    answer.flash = { section: 'allow_ai_training' };
+    openAt('/admin/site');
+    expect(current()).toBe('Search and sharing');
+    expect(screen.textContent).toContain(
+        'asked to stay out: GPTBot, CCBot. Search engines',
+    );
+
+    // Of what no section holds.
+    answer.flash = { section: 'history' };
+    openAt('/admin/site');
     expect(current()).toBe('History');
 });
 
-test('the header and the footer open in the builder', () => {
-    expect(
-        [...screen.querySelectorAll('nav a')].map((link) => [
-            link.textContent,
-            link.getAttribute('href'),
-        ]),
-    ).toEqual([
-        ['Header', '/admin/site/header'],
-        ['Footer', '/admin/site/footer'],
-    ]);
+test('the address opens a section', () => {
+    openAt('#history');
+    expect(current()).toBe('History');
+    expect(visit).not.toHaveBeenCalled();
+});
+
+test('the address of the header or of the footer leads to its builder', () => {
+    openAt('#footer');
+    expect(visit).toHaveBeenCalledExactlyOnceWith('/admin/site/footer', {
+        // Or Back would lead here again.
+        replace: true,
+    });
+    expect(current()).toBe('Footer opens the Builder');
+    expect(screen.querySelector('#name')).toBeNull();
+});
+
+test('an address typed by hand opens its section', async () => {
+    const typeAddress = (hash: string) =>
+        act(
+            () =>
+                new Promise((done) => {
+                    window.addEventListener('hashchange', done, { once: true });
+                    window.location.hash = hash;
+                }),
+        );
+
+    await typeAddress('#redirects');
+    expect(current()).toBe('Redirects');
+
+    await typeAddress('#nothing');
+    expect(current()).toBe('Redirects');
+
+    await typeAddress('#header');
+    expect(visit).toHaveBeenCalledExactlyOnceWith('/admin/site/header');
+    // Where Back leads, and where somebody is who stays because of what is not saved.
+    expect(window.location.hash).toBe('#redirects');
+    expect(current()).toBe('Redirects');
 });

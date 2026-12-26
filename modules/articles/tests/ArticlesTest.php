@@ -157,11 +157,11 @@ class ArticlesTest extends TestCase
     public function test_a_person_manages_the_authors(): void
     {
         $this->actingAs(User::factory()->create());
-        Media::query()->create(['name' => 'anna.jpg', 'path' => 'media/anna.jpg', 'alt' => '', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 400, 'height' => 400]);
+        Media::query()->create(['name' => 'anna-rossi.jpg', 'path' => 'media/anna-rossi.jpg', 'alt' => '', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 400, 'height' => 400]);
         $about = Page::factory()->create(['path' => '/team/anna']);
         $sent = [
             'kind' => 'person', 'name' => 'Anna Rossi', 'role' => 'Head gardener', 'about' => "Twenty years of roses.\nAnd a garden.", 'qualifications' => ['Degree in agronomy'],
-            'subjects' => ['Roses'], 'picture' => '/storage/media/anna.jpg', 'profiles' => ['https://example.com/anna'], 'page' => '/team/anna',
+            'subjects' => ['Roses'], 'picture' => '/storage/media/anna-rossi.jpg', 'profiles' => ['https://example.com/anna'], 'page' => '/team/anna',
         ];
 
         $this->post('/admin/articles/authors', $sent)->assertSessionHasNoErrors()->assertRedirect('/admin/articles/authors');
@@ -171,6 +171,10 @@ class ArticlesTest extends TestCase
         $this->get('/admin/articles/authors')->assertInertia(fn (Assert $inertia) => $inertia->component('modules/articles/authors')->where('authors.data.0.name', 'Anna Rossi')->where('authors.data.0.articles', 0)->where('authors.data.0.missing', []));
         $this->get('/admin/articles/authors/create')->assertOk();
         $this->get("/admin/articles/authors/$anna->id")->assertInertia(fn (Assert $inertia) => $inertia->where('author', ['id' => $anna->id, ...$sent, 'revision' => 1])->where('articles', 0));
+
+        $picture = Media::query()->sole();
+        $this->delete("/admin/media/$picture->id")->assertSessionHasErrors(['usages/0' => 'The author "Anna Rossi" uses this image.'])->assertInertiaFlash('usedAt', ['usages/0' => "/admin/articles/authors/$anna->id"]);
+        $this->assertModelExists($picture);
 
         $this->put("/admin/articles/authors/$anna->id", [...$sent, 'revision' => 1])->assertSessionHasNoErrors();
         $this->assertSame(1, $anna->refresh()->revision, 'Nothing changed.');
@@ -259,7 +263,7 @@ class ArticlesTest extends TestCase
         $this->tool(SaveAuthor::class, ['name' => ' Anna ', 'subjects' => ['Roses']])->assertOk();
         $anna = Author::query()->sole();
         // What is left out stays.
-        $this->tool(SaveAuthor::class, ['id' => $anna->id, 'revision' => 1, 'role' => 'Gardener'])->assertOk();
+        $this->tool(SaveAuthor::class, ['id' => $anna->id, 'revision' => 1, 'role' => 'Gardener'])->assertOk()->assertStructuredContentPaths(['revision' => 2, 'author.revision' => 2]);
         $this->tool(SaveAuthor::class, ['id' => $anna->id, 'revision' => 1, 'role' => 'Cook'])->assertHasErrors()->assertSee('conflict');
         $this->tool(SaveAuthor::class, ['id' => 999, 'revision' => 1])->assertHasErrors()->assertSee('exists');
         $this->tool(ListAuthors::class, ['search' => 'gard'])->assertStructuredContent(['authors' => [[
@@ -268,7 +272,7 @@ class ArticlesTest extends TestCase
 
         $this->tool(SaveCategory::class, ['name' => 'Garden'])->assertOk();
         $category = Category::query()->sole();
-        $this->tool(SaveCategory::class, ['id' => $category->id, 'revision' => 1, 'name' => 'Gardens'])->assertOk();
+        $this->tool(SaveCategory::class, ['id' => $category->id, 'revision' => 1, 'name' => 'Gardens'])->assertOk()->assertStructuredContentPaths(['revision' => 2, 'category.revision' => 2]);
         $this->tool(ListCategories::class)->assertStructuredContent(['categories' => [['id' => $category->id, 'name' => 'Gardens', 'slug' => 'garden', 'revision' => 2, 'articles' => 0]], 'total' => 1, 'page' => 1, 'next_page' => null, 'addresses' => ['en' => ['articles' => '/articles', 'category' => '/articles/category/<slug>', 'feed' => '/articles/feed.xml']]]);
 
         // Without an author, as the proposal asks.
@@ -276,7 +280,7 @@ class ArticlesTest extends TestCase
         $this->assertDatabaseCount('articles', 0);
         $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => 0])->assertOk();
         $first = Article::query()->sole()->revision;
-        $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => $first, 'author_id' => $anna->id, 'categories' => [$category->id]])->assertOk();
+        $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => $first, 'author_id' => $anna->id, 'categories' => [$category->id]])->assertOk()->assertStructuredContentPaths(['revision' => $first + 1, 'article.revision' => $first + 1]);
         $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => $first, 'author_id' => null])->assertHasErrors()->assertSee('conflict');
         $this->tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => $first + 1, 'updated_on' => '2027-02-01'])->assertHasErrors()->assertSee('/updated_on');
         $this->tool(SaveArticle::class, ['page_id' => 999, 'revision' => 0])->assertHasErrors()->assertSee('exists');

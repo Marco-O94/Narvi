@@ -16,6 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Contact\ContactServiceProvider;
 use Narvi\Contact\ListContactMessages;
 use Narvi\Contact\Message;
+use Narvi\Core\Modules\Modules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -212,7 +213,20 @@ class ContactTest extends TestCase
         Message::query()->create(self::MESSAGE)->forceFill(['read_at' => now()])->save();
 
         $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page
-            ->where('moduleSummaries', [['title' => 'Messages', 'href' => '/admin/contact/messages', 'total' => 1, 'detail' => 'unread']]));
+            ->where('moduleSummaries', [['title' => 'Messages', 'icon' => 'inbox', 'href' => '/admin/contact/messages', 'total' => 1, 'detail' => 'unread']]));
+    }
+
+    public function test_the_dashboard_can_list_the_latest_messages_without_spam(): void
+    {
+        $this->travelTo('2026-12-24 10:00:00');
+        Message::query()->create(self::MESSAGE)->forceFill(['read_at' => now()])->save();
+        Message::query()->create(['name' => 'Bob'] + self::MESSAGE);
+        Message::query()->create(self::MESSAGE)->forceFill(['is_spam' => true])->save();
+
+        $this->assertEquals([
+            ['title' => 'Bob', 'detail' => 'Unread: Hello. Are you open?', 'at' => now()],
+            ['title' => 'Ada', 'detail' => 'Hello. Are you open?', 'at' => now()],
+        ], collect(app(Modules::class)->dashboardLists['contact']['messages']['rows']())->all());
     }
 
     public function test_an_agent_reads_the_messages_with_any_scope(): void

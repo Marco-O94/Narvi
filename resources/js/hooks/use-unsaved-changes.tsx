@@ -11,6 +11,18 @@ import {
 } from '@/components/ui/dialog';
 import { guardTravel } from '@/lib/travel';
 
+let isReloading = false;
+
+/** Reload without the question of the browser: whoever chose it was told that what is not saved is lost. */
+export function reloadAnyway() {
+    isReloading = true;
+    window.location.reload();
+    // What fails leaves the screen open, and it must ask again.
+    setTimeout(() => {
+        isReloading = false;
+    }, 1000);
+}
+
 /**
  * Asks before leaving a screen with changes that are not saved. Render what it returns: it is the dialog that asks.
  *
@@ -43,7 +55,7 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
             }
         });
         const warn = (event: BeforeUnloadEvent) => {
-            if (!leaving.current) {
+            if (!leaving.current && !isReloading) {
                 event.preventDefault();
             }
         };

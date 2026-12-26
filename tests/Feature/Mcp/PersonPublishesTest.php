@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Mcp;
 
+use App\Dashboard;
 use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\AddRedirects;
 use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
+use App\Mcp\Tools\DescribeMedia;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\InstallBlock;
@@ -16,6 +18,7 @@ use App\Mcp\Tools\RemoveBlock;
 use App\Mcp\Tools\RestoreDeletedPage;
 use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
+use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
@@ -49,6 +52,7 @@ class PersonPublishesTest extends TestCase
         $trashed = Page::factory()->create();
         $trashed->delete();
         Redirect::add('/old', '/about');
+        $image = Media::query()->create(['path' => 'media/chair.jpg', 'name' => 'chair.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 10, 'height' => 10]);
 
         $content = ['path' => '/about', 'title' => 'New', 'blocks' => []];
         $refused = [
@@ -93,6 +97,10 @@ class PersonPublishesTest extends TestCase
             [PurgeDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/other')],
             [RemoveBlock::class, ['type' => 'site/other']],
+            // The text that a block gets when a person adds the image later.
+            [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],
+            // Only who uses the panel sees it.
+            [SaveDashboard::class, ['revision' => 2, 'sections' => Dashboard::DEFAULT]],
         ];
 
         foreach ($allowed as [$tool, $arguments]) {
@@ -161,7 +169,7 @@ class PersonPublishesTest extends TestCase
         NarviServer::tool(GetPage::class, ['id' => $page->id])->assertStructuredContentPaths(['title' => 'About', 'proposal.title' => 'About us', 'proposal.outdated' => false]);
 
         $this->actingAs($person);
-        $this->get('/admin')->assertInertia(fn (Assert $inertia) => $inertia->where('proposals', [['id' => $page->id, 'title' => 'About']]));
+        $this->get('/admin')->assertInertia(fn (Assert $inertia) => $inertia->where('proposals', [['id' => $page->id, 'title' => 'About']])->where('counts.proposals', 1));
         Page::factory()->create(['path' => '/']);
         // First, whatever its path.
         $this->get('/admin/pages')->assertInertia(fn (Assert $inertia) => $inertia
@@ -187,7 +195,11 @@ class PersonPublishesTest extends TestCase
                     ['id' => 'more', 'type' => 'core/heading', 'change' => 'added', 'props' => [['name' => 'text', 'from' => null, 'to' => 'More </script><b>'], ['name' => 'level', 'from' => null, 'to' => '2']]],
                 ],
                 'moved' => true,
-            ]));
+            ])
+            // For the names of the blocks and their places.
+            ->where('catalogue', fn ($catalogue): bool => $catalogue->pluck('title', 'type')->get('core/heading') === 'Heading')
+            ->where('blocks.now.0.children.0.id', 'title')
+            ->where('blocks.proposed.0.children.0.id', 'link'));
 
         $this->post(route('admin.pages.proposal.accept', [$page, Proposal::query()->sole()]))->assertSessionHasNoErrors()->assertRedirect(route('admin.pages.edit', $page));
 

@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { CalendarOff, Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -18,6 +18,7 @@ import { SectionNav } from '@/components/section-nav';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Violations } from '@/components/violations';
+import { useForm } from '@/hooks/use-form';
 import {
     Choice,
     count,

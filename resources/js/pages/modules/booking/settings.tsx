@@ -1,4 +1,12 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    CalendarArrowDown,
+    CreditCard,
+    FileText,
+    ListChecks,
+    MapPin,
+    Store,
+} from 'lucide-react';
 import { FieldRow } from '@/components/field-row';
 import { NoAdvice } from '@/components/no-advice';
 import { Columns, Page, PageHeader } from '@/components/page';
@@ -7,6 +15,7 @@ import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { typed } from '@/lib/amounts';
 import { Choice, grid, Line, textLink } from '@/pages/modules/booking/parts';
@@ -222,6 +231,7 @@ export default function Settings({
                         aside={
                             <>
                                 <SectionCard
+                                    icon={ListChecks}
                                     title={
                                         missing.length === 0
                                             ? 'Visitors can book'
@@ -253,7 +263,10 @@ export default function Settings({
                                         </ol>
                                     )}
                                 </SectionCard>
-                                <SectionCard title="Also sold elsewhere?">
+                                <SectionCard
+                                    icon={CalendarArrowDown}
+                                    title="Also sold elsewhere?"
+                                >
                                     <p className="text-sm/6">
                                         Open the room under{' '}
                                         <Link
@@ -273,7 +286,7 @@ export default function Settings({
                             </>
                         }
                     >
-                        <SectionCard title="The place">
+                        <SectionCard icon={MapPin} title="The place">
                             <div className={grid.two}>
                                 <Choice
                                     id="timezone"
@@ -314,6 +327,7 @@ export default function Settings({
                         </SectionCard>
 
                         <SectionCard
+                            icon={Store}
                             title="Who sells"
                             description="One fact of the whole site: the shop, when it is on, shows the same. Visitors read it before they book, and in their mails."
                         >
@@ -340,6 +354,7 @@ export default function Settings({
                         </SectionCard>
 
                         <SectionCard
+                            icon={FileText}
                             title="Pages"
                             description="Narvi writes none of these texts. Each field takes the path of a page, such as /conditions. The shop, when it is on, uses the same."
                         >
@@ -359,7 +374,7 @@ export default function Settings({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="Klarna">
+                        <SectionCard icon={CreditCard} title="Klarna">
                             <div className="space-y-4">
                                 <div className="flex items-start gap-3">
                                     <Switch

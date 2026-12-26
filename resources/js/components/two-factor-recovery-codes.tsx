@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form } from '@/components/form';
 import { Refusal } from '@/components/refusal';
 import { Button } from '@/components/ui/button';
 import {

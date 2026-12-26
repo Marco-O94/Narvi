@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
+import { askFor } from '@/lib/error-words';
 
 /** What the control of a field takes, so that its label, its hint and its error belong to it. */
 export type FieldControl = {
@@ -56,12 +57,16 @@ export function FieldRow({
             {hint && (
                 <p
                     id={`${id}-hint`}
-                    className="text-xs/5 text-pretty text-muted-foreground"
+                    className="max-w-[72ch] text-xs/5 text-pretty text-muted-foreground"
                 >
                     {hint}
                 </p>
             )}
-            <InputError id={`${id}-error`} message={error} />
+            <InputError
+                id={`${id}-error`}
+                message={error}
+                ask={typeof label === 'string' ? askFor(label) : undefined}
+            />
         </div>
     );
 }

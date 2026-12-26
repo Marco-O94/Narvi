@@ -6,9 +6,11 @@ use App\PublicPage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Narvi\Core\Modules\Modules;
 use Narvi\Seo\Auditing;
@@ -41,5 +43,10 @@ class ContactServiceProvider extends ServiceProvider
             'total' => Message::query()->where('is_spam', false)->whereNull('read_at')->count(),
             'detail' => 'unread',
         ]);
+        $modules->dashboardList('contact', 'messages', 'Latest messages', 'The last five messages of visitors, but for suspected spam, and which of them nobody has read.', 'contact.messages.index', fn (): Collection => Message::query()->where('is_spam', false)->latest('id')->limit(5)->get()->map(fn (Message $message): array => [
+            'title' => $message->name,
+            'detail' => ($message->read_at === null ? 'Unread: ' : '').Str::limit(Str::squish($message->message), 100),
+            'at' => $message->created_at,
+        ]));
     }
 }

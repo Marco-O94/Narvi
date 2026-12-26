@@ -20,8 +20,11 @@ use App\Models\Revision;
 use App\Models\User;
 use App\RevisionConflict;
 use App\Site;
+use App\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Mcp\Server\Tool;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -244,16 +247,29 @@ class RevisionsTest extends TestCase
 
         $who = ['id' => $ada->id, 'name' => 'Ada'];
         $expected = [
-            ['revision' => 4, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'path changed', 'user' => null, 'token' => null],
-            ['revision' => 3, 'path' => '/about', 'title' => 'Second', 'status' => 'published', 'summary' => 'unpublished', 'user' => $who, 'token' => 'Laptop'],
-            ['revision' => 2, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'published', 'user' => $who, 'token' => null],
-            ['revision' => 1, 'path' => '/about', 'title' => 'First', 'status' => 'draft', 'summary' => 'blocks, title changed', 'user' => $who, 'token' => null],
+            ['revision' => 4, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'path changed', 'user' => null, 'token' => null, 'local' => true],
+            ['revision' => 3, 'path' => '/about', 'title' => 'Second', 'status' => 'published', 'summary' => 'unpublished', 'user' => $who, 'token' => 'Laptop', 'local' => false],
+            ['revision' => 2, 'path' => '/about', 'title' => 'Second', 'status' => 'draft', 'summary' => 'published', 'user' => $who, 'token' => null, 'local' => false],
+            ['revision' => 1, 'path' => '/about', 'title' => 'First', 'status' => 'draft', 'summary' => 'blocks, title changed', 'user' => $who, 'token' => null, 'local' => false],
         ];
-        $history = Revision::history($page->id);
+        $history = self::history($page->id);
         $this->assertSame($expected, array_map(fn (array $entry): array => array_diff_key($entry, ['replaced_at' => null]), $history));
 
-        NarviServer::tool(ListPageRevisions::class, ['id' => $page->id])->assertOk()->assertStructuredContent(['current' => 5, 'revisions' => $history, 'total' => 4, 'page' => 1, 'next_page' => null]);
-        $this->actingAs($ada)->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia->where('page.revision', 5)->where('history', $history));
+        NarviServer::tool(ListPageRevisions::class, ['id' => $page->id])->assertOk()->assertStructuredContent(fn ($json) => $json
+            ->where('current', 5)->where('total', 4)->where('page', 1)->where('next_page', null)
+            // For who reads "user" as the author of the state.
+            ->where('revisions.0.replaced_by', ['revision' => 5, 'who' => 'Local agent', 'change' => 'path changed'])
+            ->where('revisions.1.replaced_by', ['revision' => 4, 'who' => 'Ada, with the token "Laptop"', 'change' => 'unpublished'])
+            ->where('revisions.2.replaced_by', ['revision' => 3, 'who' => 'Ada', 'change' => 'published'])
+            ->where('revisions', fn ($entries): bool => $entries->map(fn ($entry): array => Arr::except($entry, 'replaced_by'))->all() === $history));
+        $this->actingAs($ada)->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia->where('page.revision', 5)->where('history.data', $history));
+
+        // What a person did is not taken for the work of an agent once their account is gone.
+        $ada->delete();
+        $this->assertSame([[4, null, true], [3, 'Laptop', false], [2, null, false], [1, null, false]], array_map(fn (array $entry): array => [$entry['revision'], $entry['token'], $entry['local']], self::history($page->id)));
+        // The release before did not say it.
+        Revision::query()->where('revision', 1)->update(['is_local' => null]);
+        $this->assertTrue(self::history($page->id)[3]['local']);
     }
 
     public function test_each_change_of_the_site_keeps_the_state_before_it_and_who_made_it(): void
@@ -266,14 +282,29 @@ class RevisionsTest extends TestCase
         // Nothing to change: no entry.
         NarviServer::tool(SaveSite::class, ['name' => 'Oak', 'revision' => 2])->assertOk()->assertStructuredContentPath('revision', 2);
 
-        $history = Revision::history(null);
+        $history = self::history(null);
         $this->assertSame([
-            ['revision' => 1, 'summary' => 'header changed', 'user' => null, 'token' => null],
-            ['revision' => 0, 'summary' => 'name, language changed', 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'token' => 'Laptop'],
+            ['revision' => 1, 'summary' => 'header changed', 'user' => null, 'token' => null, 'local' => true],
+            ['revision' => 0, 'summary' => 'name, language changed', 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'token' => 'Laptop', 'local' => false],
         ], array_map(fn (array $entry): array => array_diff_key($entry, ['replaced_at' => null]), $history));
 
-        NarviServer::tool(ListSiteRevisions::class)->assertOk()->assertStructuredContent(['current' => 2, 'revisions' => $history, 'total' => 2, 'page' => 1, 'next_page' => null]);
-        $this->actingAs($ada)->get(route('admin.site.edit'))->assertInertia(fn (Assert $inertia) => $inertia->where('site.revision', 2)->where('history', $history));
+        NarviServer::tool(ListSiteRevisions::class)->assertOk()->assertStructuredContent(fn ($json) => $json
+            ->where('current', 2)->where('total', 2)->where('page', 1)->where('next_page', null)
+            ->where('revisions.0.replaced_by', ['revision' => 2, 'who' => 'Local agent', 'change' => 'header changed'])
+            ->where('revisions.1', fn ($entry): bool => Arr::except(collect($entry)->all(), 'replaced_by') === $history[1]));
+        $this->actingAs($ada)->get(route('admin.site.edit'))->assertInertia(fn (Assert $inertia) => $inertia->where('site.revision', 2)->where('history.data', $history));
+    }
+
+    public function test_the_history_names_the_settings_for_people(): void
+    {
+        Site::current()->save(['person_publishes' => true, 'discourage_search' => true, 'allow_ai_training' => false, 'name' => 'Oak']);
+        $page = Page::factory()->draft()->create();
+        $page->update(['seo_title' => 'Oak', 'noindex' => true, 'published_at' => now()]);
+        $page->fill(['title' => 'New'])->save(['summary' => 'accepted a proposed version of "a, noindex changed"']);
+
+        $this->assertSame('who may publish, hiding from search engines, permission to train AI models, name changed', self::history(null)[0]['summary']);
+        $this->assertSame(['accepted a proposed version of "a, noindex changed"', 'title for search engines, hiding from search engines changed, published'], array_column(self::history($page->id), 'summary'));
+        NarviServer::tool(ListPageRevisions::class, ['id' => $page->id])->assertStructuredContentPath('revisions.1.replaced_by.change', 'title for search engines, hiding from search engines changed, published');
     }
 
     public function test_the_same_blocks_with_their_keys_in_another_order_are_no_change(): void
@@ -287,10 +318,10 @@ class RevisionsTest extends TestCase
         $page->update(['blocks' => Page::findOrFail($page->id)->blocks]);
         Site::current()->save(['header' => $blocks]);
         $this->assertSame([1, 1], [Page::findOrFail($page->id)->revision, Site::current()->revision]);
-        $this->assertSame([], Revision::history($page->id));
+        $this->assertSame([], self::history($page->id));
 
         Page::findOrFail($page->id)->update(['blocks' => $blocks, 'title' => 'Second']);
-        $this->assertSame('title changed', Revision::history($page->id)[0]['summary']);
+        $this->assertSame('title changed', Revision::entries($page->id)->value('summary'));
 
         // The order of a list, an empty object and the type of a value do count.
         foreach ([['[1,2]', '[2,1]'], ['{}', '[]'], ['{"a":"1"}', '{"a":1}'], ['{"a":"1"}', '{"a":"01"}'], ['{"a":null}', '{}']] as [$one, $other]) {
@@ -308,13 +339,61 @@ class RevisionsTest extends TestCase
             Site::current()->save(['name' => "Edit $i"]);
         }
 
-        $this->assertSame(range(52, 3), array_column(Revision::history($page->id), 'revision'));
-        $this->assertSame(range(51, 2), array_column(Revision::history(null), 'revision'));
-        $this->assertCount(1, Revision::history($other->id));
+        $this->assertSame(range(52, 3), array_column(self::history($page->id), 'revision'));
+        $this->assertSame(range(51, 2), array_column(self::history(null), 'revision'));
+        $this->assertCount(1, self::history($other->id));
 
         $page->forceDelete();
-        $this->assertSame([], Revision::history($page->id));
+        $this->assertSame([], self::history($page->id));
         $this->assertDatabaseCount('revisions', 51);
+    }
+
+    public function test_the_panel_filters_the_history_by_day_and_by_who_and_shows_it_in_pages(): void
+    {
+        [$ada, $bob] = [User::factory()->create(['name' => 'Ada']), User::factory()->create(['name' => 'Bob'])];
+        $page = $this->changedPage();
+        Revision::query()->delete();
+        // One a day from 1 December, at 23:30 in London.
+        foreach (range(1, 25) as $day) {
+            Revision::query()->create(['page_id' => $page->id, 'revision' => $day, 'content' => (object) ['title' => 'A', 'path' => '/a'], 'summary' => 'title changed', ...match (true) {
+                $day <= 3 => ['user_id' => $ada->id],
+                $day === 4 => ['user_id' => $ada->id, 'token_name' => 'Laptop'],
+                $day === 5 => ['is_local' => false],
+                default => ['is_local' => true],
+            }])->forceFill(['created_at' => "2026-12-$day 23:30:00"])->save();
+        }
+        Revision::query()->create(['page_id' => null, 'revision' => 1, 'content' => (object) [], 'summary' => 'name changed', 'user_id' => $bob->id]);
+        $this->actingAs($ada);
+        $assertShown = function (array $revisions, array $filters, array $shown = []) use ($page): void {
+            $names = array_combine(array_map(fn (string $name): string => "history_$name", array_keys($filters)), $filters);
+            $this->get(route('admin.pages.edit', [$page, ...$names]))->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('history.data', fn ($entries): bool => $entries->pluck('revision')->all() === $revisions)
+                ->where('history.filters', ['by' => '', 'from' => '', 'to' => '', ...$shown]));
+        };
+
+        $assertShown(range(25, 6), []);
+        $assertShown(range(5, 1), ['page' => '2']);
+        $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia->where('history.total', 25)->where('history.authors', [
+            ['local' => false, 'token' => null, 'user' => null, 'value' => ':'],
+            ['local' => true, 'token' => null, 'user' => null, 'value' => 'local'],
+            ['local' => false, 'token' => null, 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'value' => "$ada->id:"],
+            ['local' => false, 'token' => 'Laptop', 'user' => ['id' => $ada->id, 'name' => 'Ada'], 'value' => "$ada->id:Laptop"],
+        ]));
+
+        $assertShown([3, 2, 1], ['by' => "$ada->id:"], ['by' => "$ada->id:"]);
+        $assertShown([4], ['by' => "$ada->id:Laptop"], ['by' => "$ada->id:Laptop"]);
+        $assertShown([5], ['by' => ':'], ['by' => ':']);
+        $assertShown([8, 7, 6], ['by' => 'local', 'to' => '2026-12-08'], ['by' => 'local', 'to' => '2026-12-08']);
+
+        // Both days are in. In Rome it was the day after already.
+        $days = ['from' => '2026-12-10', 'to' => '2026-12-11'];
+        $assertShown([11, 10], $days, $days);
+        $assertShown([10, 9], [...$days, 'zone' => 'Europe/Rome'], $days);
+        $assertShown([], ['from' => '2027-01-01'], ['from' => '2027-01-01']);
+
+        // Somebody typed it.
+        $assertShown(range(25, 6), ['from' => '0000-01-01', 'to' => '20x', 'by' => "\0", 'zone' => 'Nowhere']);
+        $this->get(route('admin.pages.edit', $page).'?history_from[]=2026-12-10&history_by[]=local&history_zone[]=UTC')->assertOk();
     }
 
     public function test_a_page_is_restored_as_it_was_and_the_restore_can_be_undone(): void
@@ -329,7 +408,7 @@ class RevisionsTest extends TestCase
         $this->assertSame(['/about', 'First', null, 3], [$page->path, $page->title, $page->description, $page->revision]);
         $this->assertEquals([self::node('core/section')], $page->blocks);
         $this->assertNotNull($page->published_at);
-        $this->assertSame('restored revision 1', Revision::history($page->id)[0]['summary']);
+        $this->assertSame('restored revision 1', Revision::entries($page->id)->value('summary'));
 
         NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 2, 'revision' => 3])
             ->assertOk()
@@ -350,6 +429,45 @@ class RevisionsTest extends TestCase
 
         NarviServer::tool(RestoreSiteRevision::class, ['restore' => 2, 'revision' => 3])->assertOk()->assertStructuredContentPaths(['action' => 'restore', 'revision' => 4]);
         $this->assertSame('Trees.', Site::current()->description);
+    }
+
+    public function test_a_restore_of_the_site_leads_to_where_the_change_was_made(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $blocks = [self::node('core/section')];
+        $places = [
+            [['name' => 'Oak', 'person_publishes' => true], 'name'],
+            [['theme' => (object) [...(array) Theme::defaults(), 'radius' => 'lg']], 'theme'],
+            [['header' => $blocks], 'header'],
+            [['languages' => (object) ['it' => (object) []]], 'languages'],
+            [['languages' => (object) ['it' => (object) ['footer' => $blocks]]], 'languages/it/footer'],
+            [['languages' => (object) []], 'languages'],
+            // A restore brings none of these back: the language that came since stays, and so do who may publish and the modules.
+            [['languages' => (object) ['fr' => (object) []]], 'languages'],
+            [['person_publishes' => false], 'person_publishes'],
+            [['modules' => ['contact' => false]], null],
+        ];
+
+        foreach ($places as [$change]) {
+            Site::current()->save($change);
+        }
+
+        $this->assertSame(array_column($places, 1), array_map(Site::changedAfter(...), array_keys($places)));
+
+        $restore = function (int $revision): TestResponse {
+            // The browser is on a screen, which took what the last answer said.
+            $this->get(route('admin.site.part.edit', 'footer'))->assertOk();
+
+            return $this->from(route('admin.site.part.edit', 'footer'))->post(route('admin.site.restore', $revision), ['revision' => Site::current()->revision])->assertSessionHasNoErrors();
+        };
+        foreach ([8 => 'history', 7 => 'person_publishes', 6 => 'languages'] as $revision => $section) {
+            $restore($revision)->assertRedirect(route('admin.site.edit'))->assertInertiaFlash('section', $section)->assertInertiaFlash('toast.type', 'info');
+        }
+        $this->assertSame(9, Site::current()->revision);
+
+        $restore(4)->assertRedirect(route('admin.site.part.edit', ['part' => 'footer', 'language' => 'it']))->assertInertiaFlashMissing('section')->assertInertiaFlash('toast.type', 'success');
+        $restore(2)->assertRedirect(route('admin.site.part.edit', 'header'));
+        $restore(1)->assertRedirect(route('admin.site.edit'))->assertInertiaFlash('section', 'theme');
     }
 
     public function test_a_state_that_is_no_longer_valid_is_not_restored(): void
@@ -388,6 +506,16 @@ class RevisionsTest extends TestCase
         $this->post(route('admin.site.restore', 1), ['revision' => 0])->assertNotFound();
         NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 1])->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/restore', 'violations.0.rule' => 'exists']);
         NarviServer::tool(RestoreSiteRevision::class, ['restore' => 1, 'revision' => 0])->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/restore', 'violations.0.rule' => 'exists']);
+    }
+
+    /**
+     * All of it, as the panel shows it.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function history(?int $pageId): array
+    {
+        return Revision::entries($pageId)->get()->map(Revision::row(...))->all();
     }
 
     /** A published page at revision 2. */

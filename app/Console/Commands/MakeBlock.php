@@ -23,7 +23,7 @@ use Throwable;
     {--kind=primitive : primitive (a React component) or composite (a tree of other blocks)}
     {--title= : Defaults to the name in words}
     {--description= : What the block is for; an agent chooses blocks by reading it}
-    {--directory=blocks : Directory holding the blocks}
+    {--directory=blocks : Directory holding the blocks. Outside this repository a primitive does not pass narvi:verify, which needs the npm packages installed here}
     {--json : Print the result as JSON}')]
 #[Description('Create a block that already passes narvi:verify, to edit from there')]
 class MakeBlock extends Command

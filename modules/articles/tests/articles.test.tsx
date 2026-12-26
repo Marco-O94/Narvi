@@ -158,7 +158,7 @@ test('a refusal is under its field, and beside the button', async () => {
     await show();
     await press('New article');
     expect(document.querySelector('#path-error')?.textContent).toBe(
-        'The path has already been taken.',
+        'It is already in use: write another.',
     );
     expect(field('#path').getAttribute('aria-invalid')).toBe('true');
 

@@ -239,10 +239,7 @@ export default function Calendar(props: CalendarProps) {
                     actions={
                         props.hasOffers && (
                             <Button asChild>
-                                <Link href={create({ date })}>
-                                    <Plus aria-hidden="true" />
-                                    New booking
-                                </Link>
+                                <Link href={create({ date })}>New booking</Link>
                             </Button>
                         )
                     }

@@ -17,7 +17,9 @@ import {
     humanise,
     initialValue,
     isBlank,
+    itemName,
     schemaType,
+    wordOf,
 } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
@@ -83,7 +85,6 @@ export function ObjectFields({
         }
 
         const required = schema.required?.includes(name) ?? false;
-        const missing = required && value[name] === undefined && errors[path];
 
         return (
             // The builder finds the field of a problem by its path.
@@ -103,16 +104,7 @@ export function ObjectFields({
                     value={value[name]}
                     required={required}
                     path={`${path}/${name}`}
-                    // The server reports a missing prop on the object that lacks it.
-                    errors={
-                        missing
-                            ? {
-                                  ...errors,
-                                  [`${path}/${name}`]:
-                                      'This field is required.',
-                              }
-                            : errors
-                    }
+                    errors={errors}
                     onChange={(next, { alt, order } = {}) => {
                         const { [name]: _, ...others } = value;
 
@@ -280,13 +272,14 @@ function Field({ value: given, ...others }: FieldProps) {
         >
             {(control) => {
                 if (options) {
-                    const unset = hasDefault
-                        ? `Default (${placeholder})`
-                        : 'Not set';
+                    // Left out it is the default, and choosing the default leaves it out.
+                    const shown =
+                        value ?? (required ? undefined : schema.default);
                     const selected = options.findIndex(
                         (option) =>
-                            JSON.stringify(option) === JSON.stringify(value),
+                            JSON.stringify(option) === JSON.stringify(shown),
                     );
+                    const canBeUnset = !required && !hasDefault;
                     const { required: _, ...trigger } = control;
 
                     // A few numbers, one of which must be chosen, such as the level of a title.
@@ -310,7 +303,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         value={String(index)}
                                         className="flex-1 rounded-sm! hover:bg-transparent data-[state=on]:bg-card data-[state=on]:shadow-xs"
                                     >
-                                        {text(option)}
+                                        {wordOf(option, options)}
                                     </ToggleGroupItem>
                                 ))}
                             </ToggleGroup>
@@ -322,9 +315,9 @@ function Field({ value: given, ...others }: FieldProps) {
                             value={
                                 selected >= 0
                                     ? String(selected)
-                                    : required
-                                      ? ''
-                                      : 'unset'
+                                    : canBeUnset
+                                      ? 'unset'
+                                      : ''
                             }
                             onValueChange={(index) =>
                                 onChange(
@@ -342,9 +335,9 @@ function Field({ value: given, ...others }: FieldProps) {
                                 <SelectValue placeholder="Choose" />
                             </SelectTrigger>
                             <SelectContent avoidCollisions>
-                                {!required && (
+                                {canBeUnset && (
                                     <SelectItem value="unset">
-                                        {unset}
+                                        Not set
                                     </SelectItem>
                                 )}
                                 {options.map((option, index) => (
@@ -352,7 +345,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         key={text(option)}
                                         value={String(index)}
                                     >
-                                        {text(option)}
+                                        {wordOf(option, options)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -475,7 +468,7 @@ function Items(props: FieldProps) {
     return (
         <>
             {items.map((item, index) => {
-                const itemLabel = `${itemSchema.title ?? label} ${index + 1}`;
+                const itemLabel = `${itemName(itemSchema, label)} ${index + 1}`;
                 const itemPath = `${path}/${index}`;
                 const grip = items.length > 1 && (
                     // Not a button: the keyboard moves an item with the arrows beside it.

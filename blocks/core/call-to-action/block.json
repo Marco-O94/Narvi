@@ -37,7 +37,7 @@
             "buttonHref": {
                 "type": "string",
                 "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
-                "description": "Where the button goes: an absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\" or bare \"#anchor\". Encode spaces as %20."
+                "description": "Where the button goes, such as /contact or https://example.com. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\", such as \"/contact\". Nothing else is accepted: no \"http:\", \"mailto:\", \"tel:\" or bare \"#anchor\". Encode spaces as %20."
             }
         }
     },

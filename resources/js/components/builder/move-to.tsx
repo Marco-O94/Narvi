@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { blockLook } from '@/components/blocks/block-groups';
 import { accepts, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { nameOf } from '@/components/builder/document';
+import { nameOf, takerOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { useRoot } from '@/components/builder/root';
 import { isSection } from '@/components/builder/sections';
@@ -51,12 +51,13 @@ export function MoveTo({
                         <Target
                             key={holder.id}
                             depth={depth}
-                            onClick={() =>
+                            onClick={() => {
+                                const taker = takerOf(holder, block.type);
                                 onMove({
-                                    parentId: holder.id,
-                                    index: holder.children.length,
-                                })
-                            }
+                                    parentId: taker.id,
+                                    index: taker.children.length,
+                                });
+                            }}
                         >
                             <Icon aria-hidden="true" />
                             <span className="shrink-0">

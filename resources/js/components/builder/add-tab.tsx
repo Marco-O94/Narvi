@@ -1,19 +1,19 @@
-import { Plus, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import {
     blockLook,
+    findBlocks,
     firstSentence,
-    groupBlocks,
 } from '@/components/blocks/block-groups';
 import type { BlockType } from '@/components/blocks/tree';
 import { useRoot } from '@/components/builder/root';
 import { hasThumb, Thumb } from '@/components/builder/thumb';
-import { Input } from '@/components/ui/input';
+import { SearchField } from '@/components/search-field';
 import { cn } from '@/lib/utils';
 
 const tile =
-    "group/tile relative isolate flex h-full min-h-19 w-full cursor-grab touch-pan-y flex-col items-center justify-center gap-2 rounded-md border bg-card px-2 pt-3 pb-2.5 text-center text-[13px]/4.25 outline-(--navy) select-none [transition:opacity_180ms,border-color_140ms,background-color_140ms,translate_180ms_var(--ease-motion),scale_140ms_var(--ease-motion)] before:absolute before:-inset-px before:-z-1 before:rounded-[inherit] before:opacity-0 before:shadow-[0_1px_2px_rgb(26_28_34/0.08),0_8px_16px_-8px_rgb(26_28_34/0.3)] before:transition-opacity before:duration-180 before:ease-[ease] before:content-[''] hover:border-input hover:bg-background hover:before:opacity-100 focus-visible:border-input focus-visible:bg-background focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:before:opacity-100 data-held:opacity-30 lively:hover:-translate-y-0.5 lively:active:translate-y-0 lively:active:scale-98";
+    "group/tile relative isolate flex h-full min-h-19 w-full cursor-grab touch-pan-y flex-col items-center justify-center gap-2 rounded-md border bg-card px-2 pt-3 pb-2.5 text-center text-[13px]/4.25 outline-ring select-none [transition:opacity_180ms,border-color_140ms,background-color_140ms,translate_180ms_var(--ease-motion),scale_140ms_var(--ease-motion)] before:absolute before:-inset-px before:-z-1 before:rounded-[inherit] before:opacity-0 before:shadow-[0_1px_2px_rgb(26_28_34/0.08),0_8px_16px_-8px_rgb(26_28_34/0.3)] before:transition-opacity before:duration-180 before:ease-[ease] before:content-[''] hover:border-input hover:bg-background hover:before:opacity-100 focus-visible:border-input focus-visible:bg-background focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:before:opacity-100 data-held:opacity-30 lively:hover:-translate-y-0.5 lively:active:translate-y-0 lively:active:scale-98";
 
 /** Shown when the tile is pointed at or has the focus. The tile itself is what is pressed and dragged. */
 const hint =
@@ -34,37 +34,26 @@ export function AddTab({
 }) {
     const root = useRoot();
     const [search, setSearch] = useState('');
-    const words = search.toLowerCase().trim();
-    const groups = groupBlocks(
-        catalogue.filter(({ type, title, description }) =>
-            `${title} ${type} ${description}`.toLowerCase().includes(words),
-        ),
-    );
+    const groups = findBlocks(catalogue, search);
 
     return (
         <div className="space-y-5 p-4">
             <div className="space-y-3">
-                <div className="relative">
-                    <Search
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        type="search"
-                        aria-label="Search blocks"
-                        placeholder="Search blocks"
-                        value={search}
-                        className="pl-9"
-                        onChange={(event) => setSearch(event.target.value)}
-                    />
-                </div>
+                <SearchField
+                    size="sm"
+                    label="Search blocks"
+                    value={search}
+                    shortcut
+                    results={groups.flatMap(({ blocks }) => blocks).length}
+                    onSearch={setSearch}
+                />
                 <p className="text-xs/4.5 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
                     Drag a block {root === 'page' ? 'onto' : 'into'} the {root},
                     or click it to add it {place}.
                 </p>
             </div>
             {groups.length === 0 && (
-                <p role="status" className="text-sm/6 text-muted-foreground">
+                <p className="text-sm/6 text-muted-foreground">
                     No block matches the search.
                 </p>
             )}

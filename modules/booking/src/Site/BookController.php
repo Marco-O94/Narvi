@@ -290,6 +290,16 @@ class BookController extends Controller
     }
 
     /**
+     * Where visitors find a page of the module in another language: only the start changes. Null for the page of a reservation, which belongs to one of them.
+     */
+    public static function pathIn(Page $page, string $language): ?string
+    {
+        return preg_match('~^(?:/([a-z]{2,3}(?:-[a-z0-9]+)*))?(/book(?:/[a-z0-9-]+)?|/booking/[a-z]+)$~D', $page->path, $match, PREG_UNMATCHED_AS_NULL) === 1 && Bookings::languageOf($match[1]) !== null
+            ? Bookings::start($language).$match[2]
+            : null;
+    }
+
+    /**
      * For the sitemap. They have no Markdown, so no title.
      *
      * @return Generator<int, array{path: string, changed_at?: Carbon|null}>

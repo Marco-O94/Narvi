@@ -18,7 +18,8 @@ export function relativeTime(date: Date, now: Date): string {
 
     for (const [unit, length] of units) {
         if (Math.abs(seconds) >= length) {
-            return relative.format(Math.trunc(seconds / length), unit);
+            // Up: 29 days and 23 hours from now are "in 30 days". In the past the same is down.
+            return relative.format(Math.ceil(seconds / length), unit);
         }
     }
 

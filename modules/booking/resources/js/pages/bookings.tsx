@@ -1,5 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarCheck, Plus, SearchX } from 'lucide-react';
+import {
+    CalendarCheck,
+    ClipboardList,
+    FileSpreadsheet,
+    Plus,
+    SearchX,
+} from 'lucide-react';
 import {
     DataCell,
     DataTable,
@@ -336,6 +342,7 @@ export default function Bookings({
                 {mayExport && (
                     <>
                         <SectionCard
+                            icon={FileSpreadsheet}
                             title="File for the books"
                             description="A row for each amount that came in, online or at the desk, and one with minus signs for each that went back, on its own day. It names nobody. It is no invoice and no declaration."
                         >
@@ -368,6 +375,7 @@ export default function Bookings({
                             </form>
                         </SectionCard>
                         <SectionCard
+                            icon={ClipboardList}
                             title="List of who comes"
                             description="All the bookings to come, with names, emails and telephone numbers: for the desk, and for the time while the module is off. Delete the file when you no longer need it."
                             action={

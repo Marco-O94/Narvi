@@ -24,7 +24,9 @@ export function EmptyState({
                 <Icon aria-hidden="true" className="size-6" />
             </span>
             <div className="max-w-[44ch] space-y-1">
-                <p className="text-base/6 font-semibold">{title}</p>
+                <p className="text-base/6 font-semibold wrap-anywhere">
+                    {title}
+                </p>
                 {children && (
                     <div className="text-pretty text-muted-foreground">
                         {children}

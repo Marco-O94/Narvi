@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Modules\Modules;
+use Narvi\Payments\Money;
 use Narvi\Payments\PaymentStatus;
 use Narvi\Payments\RefundStatus;
 use Narvi\Payments\SeenStatus;
@@ -104,6 +105,7 @@ class OrdersPanelTest extends SellingTestCase
         $this->assertSame([1002, 1001], $numbers('?state=all'));
         $this->assertSame([], $numbers('?state=problem'));
         $this->assertSame(['send' => 1, 'sent' => 1, 'problem' => 0, 'all' => 2, 'test' => 0], $this->get('/admin/shop/orders')->viewData('page')['props']['counts']);
+        $this->assertSame([['#1001, Anna Rossi', Money::shown($sent->total, 'EUR', 'en')]], collect(app(Modules::class)->dashboardLists['shop']['orders']['rows']())->map(fn (array $row): array => [$row['title'], $row['detail']])->all());
         $this->assertSame([1002], $numbers('?search=1002'));
         $this->assertSame([1002], $numbers('?search=OTHER@example.com'));
         $this->assertSame([], $numbers('?search=other@example'));

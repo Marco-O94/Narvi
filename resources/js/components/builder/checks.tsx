@@ -1,9 +1,10 @@
 import { CircleAlert, ListChecks, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import { humanise } from '@/components/blocks/schema';
-import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { errorsByBlock, locate, typeOf } from '@/components/blocks/tree';
+import type { BlockType } from '@/components/blocks/tree';
+import { typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
+import { targetOf } from '@/components/builder/findings';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import { useRoot } from '@/components/builder/root';
 import type { useChecks } from '@/components/builder/use-checks';
@@ -12,22 +13,11 @@ import { cn } from '@/lib/utils';
 
 const heading = 'text-[15px]/5.5 font-semibold';
 
-/** The block that a pointer is about, and the prop in it. */
-function targetOf(blocks: BlockInstance[], path: string) {
-    const [[id, errors] = []] = Object.entries(
-        errorsByBlock(blocks, { [`blocks${path}`]: '' }),
-    );
-
-    return {
-        block: id === undefined ? undefined : locate(blocks, id)?.block,
-        prop: /^\/props\/(.*)/.exec(Object.keys(errors ?? {})[0])?.[1] ?? '',
-    };
-}
-
 /** What stops the page from being published, or the header or the footer from being saved, and what is likely a mistake. */
 export function Checks({
     checks: { blocks, violations, warnings, failed },
     refused,
+    isPublic,
     catalogue,
     open,
     onOpenChange: setOpen,
@@ -37,6 +27,8 @@ export function Checks({
     checks: ReturnType<typeof useChecks>;
     /** Why the page itself, such as its path, cannot be saved. */
     refused: string[];
+    /** Visitors see what is saved, as they do of the header and the footer. */
+    isPublic: boolean;
     catalogue: BlockType[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -47,6 +39,7 @@ export function Checks({
 }) {
     const root = useRoot();
     const isPage = root === 'page';
+    const isDraft = isPage && !isPublic;
     const hasChosen = useRef(false);
     const ofPage = refused.map((message) => ({ path: '', message }));
     const toFix = ofPage.length + violations.length;
@@ -67,13 +60,15 @@ export function Checks({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="aria-expanded:bg-accent max-lg:px-2"
+                    title="Checks"
+                    className="aria-expanded:bg-accent max-xl:px-2"
                 >
                     <ListChecks aria-hidden="true" />
-                    <span className="max-lg:sr-only">Checks</span>
+                    <span className="max-xl:sr-only">Checks</span>
                     <span
                         className={cn(
-                            'grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold',
+                            // As wide for one digit as for two.
+                            'grid h-5 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold',
                             toFix > 0
                                 ? 'bg-destructive text-white'
                                 : warnings.length > 0
@@ -106,13 +101,13 @@ export function Checks({
             {[
                 {
                     title: 'To fix before saving',
-                    found: isPage ? ofPage : [...ofPage, ...violations],
+                    found: isDraft ? ofPage : [...ofPage, ...violations],
                     icon: CircleAlert,
                     tone: 'text-danger',
                 },
                 {
                     title: 'To fix before publishing',
-                    found: isPage ? violations : [],
+                    found: isDraft ? violations : [],
                     icon: CircleAlert,
                     tone: 'text-danger',
                 },
@@ -182,9 +177,9 @@ export function Checks({
             {count > 0 && (
                 <p className="pt-1 text-xs/4.5 text-muted-foreground">
                     The {root} is checked as you work.{' '}
-                    {isPage
+                    {isDraft
                         ? 'The blocks of a draft can be saved unfinished. To publish it, nothing may be left to fix.'
-                        : 'Visitors see what you save at once, so nothing may be left to fix.'}
+                        : `Visitors see what you save at once, so nothing may be left to fix.${isPage ? ' To save it unfinished, unpublish it first.' : ''}`}
                 </p>
             )}
         </Popover>

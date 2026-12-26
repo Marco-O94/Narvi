@@ -2,6 +2,7 @@
 
 namespace App\Installation;
 
+use App\Http\Requests\Admin\MediaUploadRequest;
 use App\MediaVariants;
 use App\Models\Media;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Narvi;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Ssr\BundleDetector;
@@ -47,6 +49,10 @@ final readonly class Checks
             $run('storage_link', $this->storageLink(...)),
             $run('assets', $this->assets(...)),
             $run('images', $this->images(...)),
+            $run('uploads', fn (): Check => self::uploads(UploadedFile::getMaxFilesize())),
+            $migrations->status === 'ok'
+                ? $run('media_files', $this->mediaFiles(...))
+                : new Check('media_files', 'skipped', 'Needs "migrations", which did not pass.'),
             $run('rendering', self::rendering(...)),
             $migrations->status === 'ok'
                 ? $run('administrator', $this->administrator(...))
@@ -145,6 +151,33 @@ final readonly class Checks
         return array_intersect($unread, ['image/jpeg', 'image/png']) === []
             ? new Check('images', 'ok', 'Uploaded images get smaller copies'.($unread === [] ? '.' : ', except '.implode(', ', $unread).', shown as uploaded.'))
             : new Check('images', 'failed', 'No PHP extension can make smaller copies of the uploaded images, so visitors download the originals.', 'Install and enable gd or imagick, with support for JPEG, PNG and WebP, for the command line and for the web server. Then run "php artisan narvi:media:variants".');
+    }
+
+    /**
+     * @param  int|float  $bytes  the most that this PHP takes in one file
+     */
+    public static function uploads(int|float $bytes): Check
+    {
+        $accepted = MediaUploadRequest::MAX_KILOBYTES / 1024;
+
+        return $bytes >= $accepted * 1024 ** 2
+            ? new Check('uploads', 'ok', "PHP accepts images of $accepted MB, the most that Narvi takes.")
+            : new Check(
+                'uploads',
+                'warning',
+                'This PHP refuses images over '.round($bytes / 1024 ** 2, 1).' MB, and many photos of a phone are larger: upload_max_filesize is '.ini_get('upload_max_filesize').' and post_max_size is '.ini_get('post_max_size').". Narvi takes images of $accepted MB.",
+                "Set upload_max_filesize to {$accepted}M and post_max_size to ".($accepted + 2).'M in the php.ini of the web server, then restart its PHP. The php.ini of this command line can be another file: the Media page shows the limit that counts.',
+            );
+    }
+
+    private function mediaFiles(): Check
+    {
+        // From the configuration, because asking the disk creates its directory.
+        $count = is_dir(config('filesystems.disks.public.root')) ? count(MediaVariants::orphans()) : 0;
+
+        return $count === 0
+            ? new Check('media_files', 'ok', 'Every file of the media library belongs to an image.')
+            : new Check('media_files', 'warning', ($count === 1 ? '1 file' : "$count files").' of storage/app/public/media '.($count === 1 ? 'belongs' : 'belong').' to no image of the library, and anyone with the address can still see '.($count === 1 ? 'it' : 'them').'.', 'Run "php artisan narvi:media:orphans" to list them, and with --delete to delete those that nothing uses.');
     }
 
     private function appKey(): Check

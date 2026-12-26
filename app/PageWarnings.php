@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\Media;
 use App\Models\Page;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\InlineText;
@@ -19,6 +20,9 @@ final class PageWarnings
 
     private const array SPANS = ['two' => 2, 'three' => 3];
 
+    /** The blocks that show nothing of their own, and what each is called. */
+    private const array HOLDERS = ['core/section' => 'section', 'core/grid' => 'grid', 'core/columns' => 'group of columns', 'core/stack' => 'stack', 'core/box' => 'box'];
+
     /** @var list<Violation> */
     private array $warnings = [];
 
@@ -30,6 +34,9 @@ final class PageWarnings
 
     /** @var list<array{int, string}> the level of each heading and where it is */
     private array $headings = [];
+
+    /** @var list<array{string, string}> the address of each image and where it is */
+    private array $images = [];
 
     /** @var list<string> where an alternative text is empty */
     private array $emptyAlts = [];
@@ -56,7 +63,31 @@ final class PageWarnings
             $found->follow($link, $path, $page);
         }
 
+        $missing = Media::missing(array_column($found->images, 0));
+
+        foreach ($found->images as [$src, $path]) {
+            if (in_array($src, $missing, true)) {
+                $found->warn($path, 'image', 'The media library has no image with this address, so visitors see an empty frame. Choose one of the library, or upload it there again.', $src);
+            }
+        }
+
         return $found->warnings;
+    }
+
+    /**
+     * What to propose when a page gets a path or a language, and is in another language than the site but not under its tag. One that stays
+     * where it was is left alone: nobody has to move a page.
+     *
+     * @param  Page  $page  with the change, and not stored yet
+     * @return list<Violation> with "arguments" as the file
+     */
+    public static function ofPath(Page $page): array
+    {
+        if ($page->language === null || str_starts_with("$page->path/", '/'.strtolower($page->language).'/') || ! $page->isDirty(['path', 'language', 'translation_group'])) {
+            return [];
+        }
+
+        return [new Violation('arguments', '/path', 'path', "The page is in \"$page->language\", and the addresses in that language usually start with its tag: \"{$page->usualPath()}\" for this page. This one works too. Take the usual one for a new page, unless the user chose this one. Before you move a page that was there already ask the user, and send \"keep_redirect\" when it is public.", $page->path)];
     }
 
     /**
@@ -79,8 +110,9 @@ final class PageWarnings
 
     /**
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
+     * @param  bool  $isColumn  the block is a column of what holds it
      */
-    private function visit(stdClass $node, string $path, bool $isInside = false): void
+    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false): void
     {
         // One that is not there, or is of a module that is off, shows nothing.
         if (! isset($this->registry->blocks[$node->type])) {
@@ -129,6 +161,11 @@ final class PageWarnings
             );
         }
 
+        // Nobody who writes the page can fill one inside a composite, and an empty box with an anchor can be there for the links to it.
+        if ($node->children === [] && isset(self::HOLDERS[$node->type]) && ! $isInside && ! isset($props->anchor)) {
+            $this->warn($path, 'empty', 'This '.($isColumn ? 'column' : self::HOLDERS[$node->type]).' is empty, and visitors see only the space it takes. Put blocks in it, or remove it.', []);
+        }
+
         $this->readTexts($props, $this->registry->blocks[$node->type]->props, $at('/props'), $isInside);
 
         foreach ($node->children as $index => $child) {
@@ -136,7 +173,7 @@ final class PageWarnings
                 $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
             }
 
-            $this->visit($child, $at("/children/$index"), $isInside);
+            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true));
         }
     }
 
@@ -157,7 +194,7 @@ final class PageWarnings
     }
 
     /**
-     * Collect the links of the props, those inside a text included, and look for HTML where Markdown is meant.
+     * Collect the links of the props, those inside a text included, and the images, and look for HTML where Markdown is meant.
      */
     private function readTexts(mixed $value, ?stdClass $schema, string $path, bool $isInside): void
     {
@@ -169,6 +206,10 @@ final class PageWarnings
             if (preg_match('~</?[a-z][a-z0-9]*(\s[^<>]*)?/?>~i', $value, $tag) === 1) {
                 $this->warn($path, 'html', 'HTML is shown as it is typed. For bold write **text**, for italic *text*, and for a link [text](/path).', $tag[0]);
             }
+        }
+
+        if (is_string($value) && ($schema->format ?? null) === 'image') {
+            $this->images[] = [$value, $path];
         }
 
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {

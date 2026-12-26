@@ -1,6 +1,8 @@
 import { createInertiaApp } from '@inertiajs/react';
 import type { ComponentType } from 'react';
 import type { BlockNode } from '@/blocks/render';
+import type { actionIcon } from '@/components/action-icon';
+import { ButtonIconContext } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -18,6 +20,9 @@ const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 /** The pages for visitors, of the core and of the modules. The others are of the panel. */
 const isPublic = (name: string) => /^(site|modules\/[^/]+\/site)\//.test(name);
+
+/** Loaded with the first page of the panel, so that the public site does not download it. */
+let pickIcon: typeof actionIcon | undefined;
 
 watchTravel();
 
@@ -57,6 +62,11 @@ void createInertiaApp({
             }
         }
 
+        if (!isPublic(name)) {
+            ({ actionIcon: pickIcon } =
+                await import('@/components/action-icon'));
+        }
+
         return Page;
     },
     title: (title, page) => {
@@ -86,7 +96,9 @@ void createInertiaApp({
     withApp(app) {
         return (
             <TooltipProvider delayDuration={0}>
-                {app}
+                <ButtonIconContext value={(...button) => pickIcon?.(...button)}>
+                    {app}
+                </ButtonIconContext>
                 <Toaster />
             </TooltipProvider>
         );

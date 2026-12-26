@@ -86,17 +86,19 @@ const tokens = (primary: string) => ({
 let root: Root;
 let screen: HTMLElement;
 let current: Theme;
+let preview: ReturnType<typeof useThemePreview>;
 
 function Editor() {
     const [theme, setTheme] = useState(saved);
     current = theme;
+    preview = useThemePreview(theme);
 
     return (
         <ThemeEditor
             theme={theme}
             options={options}
             defaults={defaults}
-            preview={useThemePreview(theme)}
+            preview={preview}
             onChange={setTheme}
         />
     );
@@ -178,6 +180,81 @@ test('a refused colour is marked at its field, and the last valid theme stays', 
     expect(screen.querySelector('[role="status"]')!.textContent).toContain(
         'last valid theme',
     );
+
+    // The answer was about the colour that is gone.
+    type('band-light', '#b92020');
+    expect(field('band-light').ariaInvalid).toBeNull();
+    expect(screen.querySelector('[role="status"]')!.textContent).toBe('');
+    answer(({ onSuccess }) => onSuccess(tokens('#b92020')));
+    expect(shown()).toBe('#b92020');
+});
+
+test('a button takes the shade that passes, and leaves the keyboard at its colour', () => {
+    type('band-light', '#808080');
+    answer(({ onError }) =>
+        onError({
+            'theme/band/light':
+                'Text on this colour has a contrast of 3.2:1 and needs 4.5:1. The nearest shade that passes is #616161.',
+        }),
+    );
+    press('Use #616161 for Band colour, light theme');
+
+    expect(current.band).toEqual({ dark: '#1a2a47', light: '#616161' });
+    expect(field('band-light').ariaInvalid).toBeNull();
+    expect(screen.textContent).not.toContain('Use #');
+    expect(document.activeElement?.ariaLabel).toBe(
+        'Pick: Band colour, light theme',
+    );
+});
+
+test('the wheel over the preview moves the page to its end first', () => {
+    const page = document.documentElement;
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(page, 'clientHeight', 'get').mockReturnValue(600);
+    const turn = (deltaY: number, isZoom = false) => {
+        const event = new WheelEvent('wheel', {
+            deltaY,
+            ctrlKey: isZoom,
+            bubbles: true,
+            cancelable: true,
+        });
+        screen.querySelector('[aria-label=Preview]')!.dispatchEvent(event);
+
+        return event.defaultPrevented;
+    };
+
+    expect(turn(50)).toBe(true);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 50);
+    expect(turn(-50)).toBe(false);
+    expect(turn(50, true)).toBe(false);
+
+    page.scrollTop = 400;
+    expect(turn(50)).toBe(false);
+    expect(scrollBy).toHaveBeenCalledOnce();
+    page.scrollTop = 0;
+    vi.restoreAllMocks();
+});
+
+test('the reasons of a refused save go away with the colour they are about', () => {
+    act(() =>
+        preview.report({
+            name: 'The name field is required.',
+            'theme/band/light':
+                'The text does not have the expected form. The string should match pattern: ^#[0-9a-fA-F]{6}$',
+        }),
+    );
+    expect(screen.querySelector('#theme-band-light-error')!.textContent).toBe(
+        'Write a colour such as #1d4ed8.',
+    );
+    type('primary-light', '#0f766e');
+    expect(field('band-light').ariaInvalid).toBe('true');
+    type('band-light', '#111f37');
+    // The same colour again, so it is refused still.
+    expect(field('band-light').ariaInvalid).toBe('true');
+    type('band-light', '#101010');
+    expect(field('band-light').ariaInvalid).toBeNull();
 });
 
 test('the default comes back in the order of the saved theme, so the same theme is no change', () => {

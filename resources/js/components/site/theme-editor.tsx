@@ -1,6 +1,6 @@
 import { useHttp } from '@inertiajs/react';
-import { Moon, Sun } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Moon, Palette, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import {
     DeviceSwitch,
@@ -23,6 +23,8 @@ import {
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
+import { useFreshErrors } from '@/hooks/use-form';
+import { inWords } from '@/lib/error-words';
 
 type Mode = keyof SiteTokens;
 type Colours = Record<Mode, string>;
@@ -77,7 +79,8 @@ export function useThemePreview(theme: Theme) {
         { tokens: SiteTokens }
     >({});
     const [tokens, setTokens] = useState<SiteTokens>();
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [refused, setRefused] = useState<Record<string, string>>({});
+    const errors = useFreshErrors(refused, { theme });
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -86,11 +89,11 @@ export function useThemePreview(theme: Theme) {
             submit(SiteController.previewTheme(), {
                 onSuccess: (response) => {
                     setTokens(response.tokens);
-                    setErrors({});
+                    setRefused({});
                     setFailed(false);
                 },
                 onError: (errors) => {
-                    setErrors(errors);
+                    setRefused(errors);
                     setFailed(false);
                 },
                 onHttpException: () => setFailed(true),
@@ -116,10 +119,10 @@ export function useThemePreview(theme: Theme) {
         failed,
         invalid: Object.keys(errors).length > 0,
         /** Show the errors of a refused save that belong to the theme. */
-        report: (refused: Record<string, string>) =>
-            setErrors(
+        report: (errors: Record<string, string>) =>
+            setRefused(
                 Object.fromEntries(
-                    Object.entries(refused).filter(
+                    Object.entries(errors).filter(
                         ([key]) => key.split('/')[0] === 'theme',
                     ),
                 ),
@@ -144,9 +147,10 @@ export function ThemeEditor({
     const { errors } = preview;
 
     return (
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-            <div className="max-w-2xl min-w-0">
+        <div className="grid items-start gap-6 @[44rem]:grid-cols-[min(26rem,50%-0.75rem)_minmax(0,1fr)]">
+            <div className="min-w-0">
                 <SectionCard
+                    icon={Palette}
                     title="Theme"
                     description="The look of every block of the public site. This panel keeps its own."
                     footer={
@@ -186,7 +190,7 @@ export function ThemeEditor({
                                 >
                                     {hint}
                                 </p>
-                                <div className="mt-3 grid items-start gap-4 sm:grid-cols-2">
+                                <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-start gap-4">
                                     {modes.map((mode) => (
                                         <ColourField
                                             key={mode.mode}
@@ -283,36 +287,65 @@ function ColourField({
     error?: string;
     onChange: (value: string) => void;
 }) {
+    const picker = useRef<HTMLInputElement>(null);
+    // As App\Theme says it.
+    const shade = error?.match(/nearest shade that passes is (#\w{6})/)?.[1];
+
     return (
-        <FieldRow id={id} label={label} error={error}>
-            {(control) => (
-                <div className="flex gap-2">
-                    <input
-                        type="color"
-                        aria-label={`Pick: ${name}`}
-                        // It takes only a whole colour, and while someone types there is none.
-                        value={
-                            /^#[0-9a-f]{6}$/i.test(value)
-                                ? value.toLowerCase()
-                                : '#000000'
-                        }
-                        onChange={(event) => onChange(event.target.value)}
-                        className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9"
-                    />
-                    <Input
-                        {...control}
-                        value={value}
-                        maxLength={7}
-                        autoCapitalize="none"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="#1d4ed8"
-                        className="font-mono"
-                        onChange={(event) => onChange(event.target.value)}
-                    />
-                </div>
+        <div className="grid min-w-0 gap-2">
+            <FieldRow
+                id={id}
+                label={label}
+                error={
+                    error && inWords(error, 'Write a colour such as #1d4ed8.')
+                }
+            >
+                {(control) => (
+                    <div className="flex gap-2">
+                        <input
+                            ref={picker}
+                            type="color"
+                            aria-label={`Pick: ${name}`}
+                            // It takes only a whole colour, and while someone types there is none.
+                            value={
+                                /^#[0-9a-f]{6}$/i.test(value)
+                                    ? value.toLowerCase()
+                                    : '#000000'
+                            }
+                            onChange={(event) => onChange(event.target.value)}
+                            className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9"
+                        />
+                        <Input
+                            {...control}
+                            value={value}
+                            maxLength={7}
+                            autoCapitalize="none"
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder="#1d4ed8"
+                            className="font-mono"
+                            onChange={(event) => onChange(event.target.value)}
+                        />
+                    </div>
+                )}
+            </FieldRow>
+            {shade && (
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="justify-self-start"
+                    onClick={() => {
+                        onChange(shade);
+                        // This button goes away with the error, and the focus would go with it.
+                        picker.current?.focus();
+                    }}
+                >
+                    Use {shade}
+                    <span className="sr-only"> for {name}</span>
+                </Button>
             )}
-        </FieldRow>
+        </div>
     );
 }
 
@@ -324,12 +357,38 @@ function ThemePreview({
     const { resolvedAppearance } = useAppearance();
     const [mode, setMode] = useState<Mode>(resolvedAppearance);
     const [width, setWidth] = usePreviewWidth();
+    const section = useRef<HTMLElement>(null);
+
+    // Down, the wheel moves the page to its end before the example: otherwise the choices below the window look missing. Up, the
+    // browser already does the contrary.
+    useEffect(() => {
+        const element = section.current!;
+        const movePage = (event: WheelEvent) => {
+            const { scrollTop, scrollHeight, clientHeight } =
+                document.documentElement;
+
+            // With Ctrl it is a zoom.
+            if (
+                event.deltaY > 0 &&
+                !event.ctrlKey &&
+                scrollHeight - clientHeight - scrollTop >= 1
+            ) {
+                event.preventDefault();
+                window.scrollBy(0, event.deltaY);
+            }
+        };
+        // Not onWheel, with which React may not stop it.
+        element.addEventListener('wheel', movePage, { passive: false });
+
+        return () => element.removeEventListener('wheel', movePage);
+    }, []);
 
     return (
         <section
+            ref={section}
             aria-label="Preview of the theme"
-            // As high as the previews of the blocks.
-            className="flex max-h-[max(24rem,calc(100svh-var(--above-preview,11.5rem)))] min-w-0 flex-col gap-3 xl:sticky xl:top-40"
+            // What the bars of the screen and the end of the page leave, so that it stays where it is down to there.
+            className="flex max-h-[max(24rem,calc(100svh-14.5rem))] min-w-0 flex-col gap-3 @[44rem]:sticky @[44rem]:top-40"
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base/6 font-semibold">Preview</h2>

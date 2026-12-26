@@ -25,12 +25,18 @@ vi.mock('@inertiajs/react', () => ({
         children: (state: {
             errors: Record<string, string>;
             processing: boolean;
+            getData: () => object;
         }) => ReactNode;
     }) => (
         <form>
-            {children({ errors: { revision: 'Changed.' }, processing: false })}
+            {children({
+                errors: { revision: 'Changed.' },
+                processing: false,
+                getData: () => ({}),
+            })}
         </form>
     ),
+    usePage: () => ({ flash: {} }),
 }));
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve)));
@@ -60,6 +66,7 @@ function Row() {
                 description="It goes to the trash."
                 confirmLabel="Delete page"
                 conflictHint="Reload the page."
+                conflictAction={<button type="button">Reload</button>}
                 form={{ action: '/', method: 'post' }}
             />
         </>
@@ -81,7 +88,7 @@ test('a dialog opened from a menu gives the focus back to the menu', async () =>
 
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(dialog.textContent).toContain('Changed. Reload the page.');
+    expect(dialog.textContent).toContain('Changed. Reload the page.Reload');
 
     await press('Escape');
     expect(document.querySelector('[role="dialog"]')).toBeNull();

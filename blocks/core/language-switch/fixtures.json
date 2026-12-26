@@ -1,0 +1,414 @@
+[
+    {
+        "name": "names",
+        "props": {},
+        "data": {
+            "label": "Lingue",
+            "labelLanguage": "it",
+            "languages": [
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/chi-siamo",
+                    "current": true
+                },
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/en/about",
+                    "current": false
+                }
+            ]
+        }
+    },
+    {
+        "name": "codes",
+        "props": {
+            "look": "codes"
+        },
+        "data": {
+            "label": "Languages",
+            "labelLanguage": "en",
+            "languages": [
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/about",
+                    "current": false
+                },
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/en/about",
+                    "current": true
+                },
+                {
+                    "language": "de",
+                    "name": "Deutsch",
+                    "href": "/de/about",
+                    "current": false
+                }
+            ]
+        }
+    },
+    {
+        "name": "menu",
+        "props": {
+            "look": "menu"
+        },
+        "data": {
+            "label": "Languages",
+            "labelLanguage": "en",
+            "languages": [
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/about",
+                    "current": false
+                },
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/en/about",
+                    "current": true
+                },
+                {
+                    "language": "de",
+                    "name": "Deutsch",
+                    "href": "/de/about",
+                    "current": false
+                },
+                {
+                    "language": "fr",
+                    "name": "Français",
+                    "href": "/fr/about",
+                    "current": false
+                }
+            ]
+        }
+    },
+    {
+        "name": "many-names",
+        "props": {
+            "look": "names"
+        },
+        "data": {
+            "label": "Languages",
+            "labelLanguage": "en",
+            "languages": [
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/about",
+                    "current": false
+                },
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/it/about",
+                    "current": false
+                },
+                {
+                    "language": "de",
+                    "name": "Deutsch",
+                    "href": "/de/about",
+                    "current": false
+                },
+                {
+                    "language": "fr",
+                    "name": "Français",
+                    "href": "/fr/about",
+                    "current": false
+                },
+                {
+                    "language": "es",
+                    "name": "Español",
+                    "href": "/es/about",
+                    "current": false
+                },
+                {
+                    "language": "pt-BR",
+                    "name": "Português (Brasil)",
+                    "href": "/pt-br/about",
+                    "current": false
+                },
+                {
+                    "language": "nl",
+                    "name": "Nederlands",
+                    "href": "/nl/about",
+                    "current": false
+                },
+                {
+                    "language": "el",
+                    "name": "Ελληνικά",
+                    "href": "/el/about",
+                    "current": false
+                },
+                {
+                    "language": "ar",
+                    "name": "العربية",
+                    "href": "/ar/about",
+                    "current": true
+                },
+                {
+                    "language": "he",
+                    "name": "עברית",
+                    "href": "/he/about",
+                    "current": false
+                },
+                {
+                    "language": "hi",
+                    "name": "हिन्दी",
+                    "href": "/hi/about",
+                    "current": false
+                },
+                {
+                    "language": "th",
+                    "name": "ไทย",
+                    "href": "/th/about",
+                    "current": false
+                },
+                {
+                    "language": "ja",
+                    "name": "日本語",
+                    "href": "/ja/about",
+                    "current": false
+                },
+                {
+                    "language": "zh-Hans",
+                    "name": "中文（简体）",
+                    "href": "/zh-hans/about",
+                    "current": false
+                },
+                {
+                    "language": "zh-Hant",
+                    "name": "中文（繁體）",
+                    "href": "/zh-hant/about",
+                    "current": false
+                },
+                {
+                    "language": "sr-Latn",
+                    "name": "Srpski (latinica)",
+                    "href": "/sr-latn/about",
+                    "current": false
+                }
+            ]
+        }
+    },
+    {
+        "name": "many-codes",
+        "props": {
+            "look": "codes"
+        },
+        "data": {
+            "label": "Languages",
+            "labelLanguage": "en",
+            "languages": [
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/about",
+                    "current": false
+                },
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/it/about",
+                    "current": false
+                },
+                {
+                    "language": "de",
+                    "name": "Deutsch",
+                    "href": "/de/about",
+                    "current": false
+                },
+                {
+                    "language": "fr",
+                    "name": "Français",
+                    "href": "/fr/about",
+                    "current": false
+                },
+                {
+                    "language": "es",
+                    "name": "Español",
+                    "href": "/es/about",
+                    "current": false
+                },
+                {
+                    "language": "pt-BR",
+                    "name": "Português (Brasil)",
+                    "href": "/pt-br/about",
+                    "current": false
+                },
+                {
+                    "language": "nl",
+                    "name": "Nederlands",
+                    "href": "/nl/about",
+                    "current": false
+                },
+                {
+                    "language": "el",
+                    "name": "Ελληνικά",
+                    "href": "/el/about",
+                    "current": false
+                },
+                {
+                    "language": "ar",
+                    "name": "العربية",
+                    "href": "/ar/about",
+                    "current": false
+                },
+                {
+                    "language": "he",
+                    "name": "עברית",
+                    "href": "/he/about",
+                    "current": false
+                },
+                {
+                    "language": "hi",
+                    "name": "हिन्दी",
+                    "href": "/hi/about",
+                    "current": false
+                },
+                {
+                    "language": "th",
+                    "name": "ไทย",
+                    "href": "/th/about",
+                    "current": false
+                },
+                {
+                    "language": "ja",
+                    "name": "日本語",
+                    "href": "/ja/about",
+                    "current": false
+                },
+                {
+                    "language": "zh-Hans",
+                    "name": "中文（简体）",
+                    "href": "/zh-hans/about",
+                    "current": true
+                },
+                {
+                    "language": "zh-Hant",
+                    "name": "中文（繁體）",
+                    "href": "/zh-hant/about",
+                    "current": false
+                },
+                {
+                    "language": "sr-Latn",
+                    "name": "Srpski (latinica)",
+                    "href": "/sr-latn/about",
+                    "current": false
+                }
+            ]
+        }
+    },
+    {
+        "name": "many-in-a-menu",
+        "props": {
+            "look": "menu"
+        },
+        "data": {
+            "label": "Languages",
+            "labelLanguage": "en",
+            "languages": [
+                {
+                    "language": "en",
+                    "name": "English",
+                    "href": "/about",
+                    "current": false
+                },
+                {
+                    "language": "it",
+                    "name": "Italiano",
+                    "href": "/it/about",
+                    "current": false
+                },
+                {
+                    "language": "de",
+                    "name": "Deutsch",
+                    "href": "/de/about",
+                    "current": false
+                },
+                {
+                    "language": "fr",
+                    "name": "Français",
+                    "href": "/fr/about",
+                    "current": false
+                },
+                {
+                    "language": "es",
+                    "name": "Español",
+                    "href": "/es/about",
+                    "current": false
+                },
+                {
+                    "language": "pt-BR",
+                    "name": "Português (Brasil)",
+                    "href": "/pt-br/about",
+                    "current": true
+                },
+                {
+                    "language": "nl",
+                    "name": "Nederlands",
+                    "href": "/nl/about",
+                    "current": false
+                },
+                {
+                    "language": "el",
+                    "name": "Ελληνικά",
+                    "href": "/el/about",
+                    "current": false
+                },
+                {
+                    "language": "ar",
+                    "name": "العربية",
+                    "href": "/ar/about",
+                    "current": false
+                },
+                {
+                    "language": "he",
+                    "name": "עברית",
+                    "href": "/he/about",
+                    "current": false
+                },
+                {
+                    "language": "hi",
+                    "name": "हिन्दी",
+                    "href": "/hi/about",
+                    "current": false
+                },
+                {
+                    "language": "th",
+                    "name": "ไทย",
+                    "href": "/th/about",
+                    "current": false
+                },
+                {
+                    "language": "ja",
+                    "name": "日本語",
+                    "href": "/ja/about",
+                    "current": false
+                },
+                {
+                    "language": "zh-Hans",
+                    "name": "中文（简体）",
+                    "href": "/zh-hans/about",
+                    "current": false
+                },
+                {
+                    "language": "zh-Hant",
+                    "name": "中文（繁體）",
+                    "href": "/zh-hant/about",
+                    "current": false
+                },
+                {
+                    "language": "sr-Latn",
+                    "name": "Srpski (latinica)",
+                    "href": "/sr-latn/about",
+                    "current": false
+                }
+            ]
+        }
+    }
+]

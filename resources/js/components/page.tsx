@@ -1,23 +1,16 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** What every screen of the panel is in: its width, its padding and the space between its regions. */
-export function Page({
-    wide = false,
-    children,
-}: {
-    /** For an editor, which takes the whole width. */
-    wide?: boolean;
-    children: ReactNode;
-}) {
+/**
+ * What every screen of the panel is in: the whole width of the window, its padding and the space between its regions.
+ * Only a text to read is narrower: it has "max-w-[72ch]" of its own.
+ */
+export function Page({ children }: { children: ReactNode }) {
     return (
         <div
             // Where the keyboard goes when what it was on is gone: see Leave.
             tabIndex={-1}
-            className={cn(
-                'mx-auto w-full space-y-6 px-4 pt-6 pb-16 outline-none md:px-8',
-                !wide && 'max-w-7xl',
-            )}
+            className="w-full space-y-6 px-4 pt-6 pb-16 outline-none md:px-8"
         >
             {children}
         </div>
@@ -107,6 +100,13 @@ export function PageHeader({
         </div>
     );
 }
+
+/** Cards side by side, as many as there is room for, each as high as what it holds. Two fit beside the column of Site in a window of 1440 px. */
+export const CardGrid = ({ children }: { children: ReactNode }) => (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6">
+        {children}
+    </div>
+);
 
 /** A form longer than the window: its fields at the left, and at the right what follows from them, such as a state, a preview or checks. */
 export function Columns({

@@ -59,6 +59,7 @@ php artisan narvi:make:block <type> [--kind=primitive|composite] [--title=] [--d
 - `<type>` is `namespace/name`, each part matching `[a-z][a-z0-9-]*`. Use `core` for a block shipped with
   Narvi itself, in this repository, and `site` for a block that belongs to one site. The name of a module is for its
   blocks: create one with `--directory=modules/<module>/blocks`, then run `php artisan narvi:modules:publish`.
+- Keep the directory of a primitive inside the repository: elsewhere it does not pass `narvi:verify`, whose types and render need the npm packages of the repository.
 
 Replace the generated content in the steps below. Add no other file: the directory may not hold any.
 
@@ -67,7 +68,9 @@ Replace the generated content in the steps below. Add no other file: the directo
 `props` accepts a subset of JSON Schema, defined in `schemas/props.json`.
 
 - Every schema has a `type`. Every top-level prop also has a `description`.
-- Write descriptions for the agent that will fill the prop: what goes in it and when to use each value.
+- Write descriptions for the agent that will fill the prop: what goes in it and when to use each value. Of each, the first
+  sentence is also the help under the field in the builder: make it short and for a person, without the values of an enum,
+  and call another prop by its label there, such as Paging and not `paging`.
   The block's own `description` (10 to 500 characters) is how an agent chooses the block.
 - Style choices are enums with a meaning (`"enum": ["sm", "md", "lg"]`), never CSS classes or raw CSS values.
 - Every object, nested ones included, has `properties` and `"additionalProperties": false`.
@@ -86,7 +89,7 @@ Replace the generated content in the steps below. Add no other file: the directo
 - `$ref`, `$defs`, `allOf`, `anyOf`, `oneOf`, `not` and `patternProperties` are refused.
 
 A primitive that shows what a module knows now, such as its products, names a source in `data`: see "Blocks with live data" in `docs/blocks.md`. Its props are the
-question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block.
+question, the component gets the answer as the prop `data`, and each fixture needs a `data` too. The module registers the source, or `narvi:verify` refuses the block. The core has one source, `core/languages`: this page in the other languages of the site.
 
 `children` lists the child types the block accepts: `[]` for none, `["*"]` for any. For a block with
 several areas, make each area its own child block and accept only those types.

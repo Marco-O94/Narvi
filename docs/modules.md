@@ -79,6 +79,7 @@ A module has nothing to check. It does everything in its provider, and nothing i
   not call `loadMigrationsFrom()`. The migrations follow [the rules of the releases](updates.md#making-a-release) like those of the core.
 - **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete-says).
 - **Its files are in every build**: `narvi:modules:publish`, `narvi:modules` and `narvi:verify` look at every included module, because nothing is built on a server.
+- **Its images are safe from `narvi:media:orphans`**, the one other command that registers every provider, for as long as it runs: it asks each module which [images](#imagesmodule-uses) it uses before it deletes a file.
 - **A page that uses one of its blocks** keeps it, and visitors see the rest: a block that holds nothing else, such as a section around the form, goes with it. The builder shows a notice in its place. Until
   the block is taken out or the module is on again, a public page cannot be saved, and a draft can. The same holds for a block of the site that shows [data of the module](#sourcemodule-name-answer). The panel and the command say which pages, drafts, proposed versions, blocks and parts of the site these are before they turn a module off.
 - **Its namespace stays reserved**: no block can be installed there.
@@ -153,6 +154,11 @@ The Inertia pages of the module. `messages.tsx` in the directory is rendered wit
 For a list whose items come and go use `AnimatedList` and `AnimatedItem` of `@/components/motion`, which do nothing for who asked for less movement. A block cannot
 import it.
 
+For a form use `Form` of `@/components/form`, or `useForm` of `@/hooks/use-form` when its values are in a state, and not those of Inertia: they are the same, and an error goes away when its field changes.
+Show each field with `FieldRow` of `@/components/field-row`, which says the messages of Laravel in words for people. When the values are elsewhere, give them to `useFreshErrors` of `@/hooks/use-form` with the errors.
+
+A `Button` of `@/components/ui/button` takes its icon from the first word of its label, such as Save or Add. Put another icon before the label and it shows that one, and a `Spinner` while the label says that it works.
+
 Send the addresses of the module to the page as props, with `route(..., absolute: false)`. Do not import them from `@/routes` or
 `@/actions`: those files are generated from the installed routes, so without the module the build would fail.
 
@@ -161,7 +167,7 @@ Send the addresses of the module to the page as props, with `route(..., absolute
 An entry in the menu of the panel, for the approved users that pass the gate. The route has a name and no parameters.
 
 The entries of a module that adds more than one are in a group, with the `title` and the `icon` of the module, so keep their names short: "Categories", not "Shop categories". When the address of one entry starts with that of another, the longest one that fits is the current one. The only entry of a module stands with those of
-the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value) has the same route.
+the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value-query--) has the same route.
 
 The gate only hides the entry. **The route protects itself**, with the same middleware as the routes of the core:
 
@@ -202,10 +208,19 @@ A list that grows with the site comes in [pages](mcp.md#paging): merge `self::PA
 schema, and answer with `paginate()`. For the same list in the panel use `App\Listing::page()` with the components of
 `@/components/pagination`. `ListContactMessages` and `MessageController` do both.
 
-### `summary($module, $title, $route, $value)`
+### `summary($module, $title, $route, $value, $query = [])`
 
 A number on the dashboard, for every approved user: how many of something wait for a person, never how many there are. The menu shows it next to the [entry](#navigationmodule-title-route-gate--null) with the same route, the sum when more
 than one has it. The closure runs each time a screen of the panel opens: keep it to one query, on an index.
+
+On the dashboard it is a counter with the icon of the module, and a link to `$route`. When that screen shows something else until a person chooses, `$query` makes it show those that are counted:
+
+```php
+$modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
+    'total' => Booking::query()->waiting()->count(),
+    'detail' => 'a person accepts or refuses them',
+], ['state' => 'requests']);
+```
 
 ### `setupStep($module, $label, $route, $done)`
 
@@ -215,6 +230,25 @@ would:
 ```php
 $modules->setupStep('shop', 'Connect a payment provider', 'shop.payments.edit', fn (): bool => Payments::areReady());
 ```
+
+### `dashboardList($module, $name, $title, $description, $route, $rows, $gate = null)`
+
+A list that an administrator can place on the [dashboard](site.md#the-dashboard-of-the-panel), such as the latest orders. It is not there until somebody places it:
+
+```php
+$modules->dashboardList('shop', 'orders', 'Orders to send', 'The five orders that wait the longest, with who bought.', 'shop.orders.index',
+    fn (): Collection => Order::query()->toSend()->oldest()->limit(5)->get()->map(fn (Order $order): array => [
+        'title' => "#$order->number, $order->name",
+        'detail' => 'Paid', // one line of text
+        'href' => route('shop.orders.show', $order, absolute: false), // can be left out
+        'at' => $order->placed_at, // the same
+    ]));
+```
+
+- `shop/orders` is its name in the layout from then on: never change it. `$title` and `$description` are for who chooses it, a person or an agent.
+- The core draws it, with the icon of the module and a link to `$route` for all of them. Give text, never HTML.
+- The closure runs each time the dashboard opens, only while the list is on it, and only for who passes `$gate`. Give five rows at most, from one query. When it throws, the log says so and the dashboard is shown without the list.
+- While the module is off its lists cannot be placed. One that is already on the dashboard shows nothing and keeps its place, also when somebody changes the rest, and is back with the module. **Customise** and `get_dashboard` name it, as off, so that a person or an agent can take it away.
 
 ### `structuredData($module, $data)`
 
@@ -285,7 +319,7 @@ $modules->pageTab('articles', 'article', ArticleController::props(...)); // fn (
 - **It saves on its own**, with a route of the module, and not with the page: the page, its revision and its history stay as they are. Keep a revision of your own row, and check it with `App\RevisionConflict`.
 - Put `data-save` on its form: Ctrl or Cmd with S inside a dialog then presses the button that submits it. In a dialog without it the keys do nothing, and never save the page.
 - It stays in place while another tab is open, so nothing typed is lost. The panel is 320 pixels wide: open a longer form with `DetailSheet`.
-- Put what it shows in a `Group` of `@/components/builder/group`, as the core does: it closes, says the essential when closed, and has a `note` that is always seen, for what is not saved.
+- Put what it shows in a `Group` of `@/components/builder/group`, with the icon of your module, as the core does: it is closed at first, says the essential then, and has a `note` that is always seen, for what is not saved.
 - It stands after the languages of the page. With `last: true` it is under all the rest: for a part that is only read, such as the results of a page.
 - A new page has no part until it is saved. The closure runs each time the builder opens.
 - One for each module.
@@ -321,6 +355,19 @@ $modules->publicAddresses('shop', PublicController::answer(...), PublicControlle
 ```
 
 `$answer` gets the request and gives the response, or null for what is not of the module. It is asked for each address that no route answers, before the pages and the redirects of the site, so look at the form of the path before any query. `$isTaken` gets a path and says whether visitors find something of the module there: then no page and no redirect can get it, and the [SEO check](#seo-check) knows that a link to it leads somewhere. One for each module.
+
+### `translations($module, $pathIn)`
+
+Says where a [public page of the module](#a-public-page-of-the-module) is in another language, so that [`core/language-switch`](blocks.md#the-change-of-language) leads a visitor to the same product and not to the home page, the [hint about the language](site.md#languages) offers it, and search engines get its `hreflang`:
+
+```php
+$modules->translations('shop', fn (Page $page, string $language): ?string => Product::at($page->path)?->pathIn($language));
+```
+
+- `$page` is the page that a module gave to `App\PublicPage`, and `$language` one of the other languages of the site. For a link in the [header of the site](site.md#one-header-for-all-the-languages), which leads there too, it is a page with only its `path`. A page of the site has its [versions](pages.md#languages), and is never asked about.
+- Every module is asked, and the first path counts. Answer `null` for a page of another module, for what visitors do not find in that language and for a page that belongs to one visitor, such as that of an order.
+- It runs on the views of a page that has the block, once for each language, and of one in another language, once for each link to an address of no page. On a site with more than one language it also runs on every view of a page of a module, twice for each other language. When it throws, it counts as `null`, and the log says so once an hour.
+- For `hreflang` the closure gets `true` as a third argument, which one that needs it can take. Answer `null` then for what visitors find and search engines may not list, as the category of articles that are all `noindex`. A page that has `noindex` itself is not asked about. The answers must agree: when a page names another, that one must name it too, or search engines ignore both.
 
 ### `measurement($module, $adapter, $script)`
 
@@ -430,6 +477,22 @@ $answer->successful() ? $connection->worked() : $connection->failed('Acme refuse
 - One class can also be the adapter of [`measurement()`](#measurementmodule-adapter-script), with the same `title()` and `schema()`. Its `settings()` is then `null` until someone connects it: `return ($connection = Integration::connected('stats/counter')) === null ? null : (array) $connection->settings;`.
 - The secrets are encrypted with `APP_KEY`. When that changes they are asked again.
 
+### `images($module, $uses)`
+
+Says which images of the [media library](media.md#where-an-image-is-used) the module uses outside the pages, such as the pictures of a product. The details of an image then name it under "Used in", the image is not deleted, and it is not in the list of those that nothing uses.
+
+```php
+$modules->images('shop', fn (): Collection => Product::query()->get()->map(fn (Product $product): array => [
+    'name' => "product \"$product->title\"",
+    'href' => route('shop.products.edit', $product, absolute: false),
+    'holds' => $product->pictures,
+]));
+```
+
+- Give one entry for each thing of the module. `name` reads well after "The", as in "The product "Chair" uses this image", and `href` is the screen of the panel that changes it, or `null`.
+- `holds` is anything that `json_encode()` can write, with the addresses of the images somewhere in it. Count what was deleted and can come back.
+- It is called each time a person opens the details of an image or deletes one: select only the columns that you need.
+
 ### `turningOff($module, $delete, $says)`
 
 Deletes what must not stay while the module is off, in the transaction that turns it off. The schedule of a module that is off does not run, so personal data that it deletes after some days would stay without a limit.
@@ -519,6 +582,7 @@ A site can have [more than one](site.md#languages). Where a module meets it:
 | Any path, such as that of a route                               | `Site::current()->languageOf($path)`                                                                                                        |
 | A page of the site                                              | `$page->language ?? Site::current()->language`. The column is null for the language of the site                                             |
 | All those of the site                                           | `Site::current()->allLanguages()`, that of the site first                                                                                   |
+| The same page in another one                                    | [`translations()`](#translationsmodule-pathin) says where                                                                                   |
 
 A form request of a module takes the messages for `required`, `email` and `max` from `app(PublicPage::class)->formMessages()`, in the language of the page that the visitor sent it from, and `too_many` for a limit. Other words of a module are props of its blocks, written on each page.
 
@@ -623,20 +687,20 @@ every approved user.
 **SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header and the footer each time, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
 1.6 seconds and 44 MB on a laptop.
 
-| Rule          | Says that                                                                                                            |          |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `description` | A page has no description of its own, or that of another page                                                        |          |
-| `title`       | Two pages have the same title for search engines                                                                     |          |
-| `heading`     | A page has no heading of level 1, or skips a level                                                                   |          |
-| `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                  |          |
-| `orphan`      | No page, header or footer links to the page. The home page is left out                                               |          |
-| `alt`         | An image has an empty alternative text                                                                               | question |
-| `telephone`   | A link calls another number than that of the facts                                                                   | question |
-| `about`       | The facts name no published page about who runs the site                                                             | question |
-| `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number | question |
-| `review`      | The day to check a page again has come                                                                               | question |
-| `author`      | An article names no author. From [the articles module](#the-articles-module), while it is on                         | question |
-| `module`      | The rules of another module failed, and are not in the list                                                          |          |
+| Rule          | Says that                                                                                                                 |          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `description` | A page has no description of its own, or that of another page                                                             |          |
+| `title`       | Two pages have the same title for search engines                                                                          |          |
+| `heading`     | A page has no heading of level 1, or skips a level                                                                        |          |
+| `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                       |          |
+| `orphan`      | No page, header or footer leads to the page, nor the change of language in one of the last two. The home page is left out |          |
+| `alt`         | An image has an empty alternative text                                                                                    | question |
+| `telephone`   | A link calls another number than that of the facts                                                                        | question |
+| `about`       | The facts name no published page about who runs the site                                                                  | question |
+| `contact`     | There is no contact page in the facts, no contact form on a public page, and no link to an email address or a number      | question |
+| `review`      | The day to check a page again has come                                                                                    | question |
+| `author`      | An article names no author. From [the articles module](#the-articles-module), while it is on                              | question |
+| `module`      | The rules of another module failed, and are not in the list                                                               |          |
 
 A question may be right as it is. A page with `noindex` is not asked for a description, a title or a link to it. `core/heading`, `core/styled-text` and `core/card` count as headings, and so does a primitive block of a module or of the site with a prop named `level`, which is that of the title it writes.
 
@@ -669,7 +733,7 @@ browser and no query, and is written after the response. **Create redirect** ope
 - It holds 1000 addresses. Beyond them the 500 asked for the most stay, and of the others the one not asked for the longest goes, so a new one always gets in. One that nobody asks for in 90 days is deleted by the [scheduler](install.md#requirements).
 - An address with a public page or a redirect that works by now is not shown. When a draft has the path, or the page that its redirect leads to is a draft, the list names the draft and offers no redirect: publish the page.
 
-### Pages to check
+### Page reviews
 
 An approved user gives a page the day by which to check it again. When it comes the dashboard counts the page, and **Still right** gives it another day. Nothing of the page changes: not its content, its history, or the date it was changed.
 The day is in a table of the module and visitors never see it. A draft is not counted.
@@ -1528,7 +1592,6 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 ## Not built
 
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page tells an agent in the browser what it can do there, such as sending a form: it is still on trial in Chrome. `BlockForm` is the one place to add it.
-- `hreflang` for the public pages of a module: each says its language, and not where the other versions are.
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
 - In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a filter of the list in the panel by author or category, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
@@ -1543,6 +1606,6 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 - A redirect to an address of a module: a redirect leads only to a page.
 - In the sales channels of the shop: updates between two files through the API of a channel, shipping costs, energy labels and other certifications, a statement that a product has no GTIN, the age group for TikTok, more than one language or file for a channel, a check that opens the pages and the pictures as a channel does, and what the channel itself says about a product.
 - In the shop module, of what buying needs: other payment providers, a mail when a cart is left, one about stock that came back, a text of the mails that you can change, a delivery slip, a reply to a buyer from the panel, a password for customers, a change of the address of an order by its buyer, a guess of the day of delivery, means of payment inside the page of the shop, invoices, an answer to a dispute, which is given on the site of the provider, and a change of an order after it was paid. Delivery outside the European Union, a price of the delivery by weight or by region, a tracking of parcels, sales to a business without VAT, a sum of the sales abroad and a file of them for the One Stop Shop, another rate abroad for two products that have the same one at home, the rates of the Azores, of Madeira and of Jungholz and Mittelberg, a discount on some products only or by itself, and two codes in one order. A history of the products other than their prices, a file to import them from, more than one currency, price or stock, a price without VAT, a weight, and a tool that deletes a product or changes the categories and the settings. A preview of the page of a draft, a redirect from the old address of a category, filters and a search for visitors, the words around the products in languages other than English and Italian, and square or enlarged copies of the pictures.
-- The media library does not know which images a module uses: the module refuses to delete them with `Media::deleting()`, as the shop does.
+- The Media page and `list_media` do not know which images a module that is off uses.
 - In the bookings module: prices and texts sent to a portal such as Booking.com or Airbnb, and one place of many given to it, a search in the list of offers that knows children, the ages of the children, several rooms or offers in one booking, extras, discount codes, gift cards, the tourist tax, a shortest stay or days of arrival by season, paying the rest online, another date chosen by the visitor, two resources that the module picks for one booking (a person can assign them), waiting lists, appointments that repeat, reminders, a calendar file in the mail to who booked, a block that searches, an account for visitors, invoices, the registration of guests, structured data, and words in languages other than English and Italian.
 - In the panel of the bookings module: the order of offers and resources, bringing back an offer that was deleted, and dragging a booking in the calendar.

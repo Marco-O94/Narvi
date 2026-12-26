@@ -8,12 +8,17 @@ import Pages from '@/pages/admin/pages/index';
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 const visited = vi.hoisted(() => vi.fn());
+/** Why the server refuses every action. */
+const refusal = vi.hoisted(() => ({
+    errors: { revision: 'This page was changed.' } as Record<string, string>,
+}));
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
     Form: () => null,
     router: {
+        on: () => () => {},
         visit: (
             address: unknown,
             options: {
@@ -22,9 +27,7 @@ vi.mock('@inertiajs/react', () => ({
             },
         ) => {
             visited(address, options.data);
-            options.onError({
-                revision: 'This page was changed.',
-            });
+            options.onError(refusal.errors);
         },
     },
 }));
@@ -128,6 +131,33 @@ test('a conflict in the list says that the same action works now', () => {
         '“Page 1” is still a draftThis page was changed. The list is now up to date: check the page, then try again.',
     );
     expect(container.textContent).not.toContain('English');
+});
+
+test('a draft that cannot be published says why, and Checks lists what is about its blocks', () => {
+    const { container, press } = show(['en'], {
+        ...version(1, 'en', false),
+        versions: [],
+    });
+    const reasons = () => {
+        press('Publish');
+
+        return container.querySelector('[role=alert]')!.textContent;
+    };
+    const taken =
+        'Another page uses this path now. Save the page at another path.';
+
+    refusal.errors = { path: taken };
+    expect(reasons()).toBe(`“Page 1” is still a draft${taken}`);
+
+    refusal.errors = {
+        path: taken,
+        'blocks/0/props/text': 'The string must not be empty',
+        'blocks/1/props/src': 'The string must not be empty',
+    };
+    expect(reasons()).toBe(
+        `“Page 1” is still a draft${taken}2 things are left to fix in its blocks. Open the page: Checks lists what.`,
+    );
+    refusal.errors = { revision: 'This page was changed.' };
 });
 
 test('each page has its languages beside it, and what is missing can be translated', () => {

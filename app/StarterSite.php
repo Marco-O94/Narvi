@@ -48,7 +48,7 @@ final readonly class StarterSite
         $start = $language === null ? '' : '/'.strtolower($language);
         $own = $language === null ? null : $site->languages->{$language};
         $lists = array_filter(
-            ['header' => $this->blocks('header', $start), 'footer' => $this->blocks('footer', $start)],
+            ['header' => $this->header($start, $site), 'footer' => $this->blocks('footer', $start)],
             fn (string $list): bool => $own === null ? $site->{$list} === [] : ! property_exists($own, $list),
             ARRAY_FILTER_USE_KEY,
         );
@@ -125,6 +125,26 @@ final readonly class StarterSite
     private function call(SavePage|SaveSite $tool, array $arguments): array
     {
         return app()->call([$tool, 'run'], ['request' => new Request($arguments)])->getStructuredContent()['violations'] ?? [];
+    }
+
+    /**
+     * The header, which on a site with more than one language ends with the change of language.
+     *
+     * @return list<stdClass>
+     */
+    private function header(string $start, Site $site): array
+    {
+        $blocks = $this->blocks('header', $start);
+
+        if ((array) $site->languages !== []) {
+            $row = $blocks[0]->children[0];
+            // Columns would give the languages as much room as the links.
+            $row->type = 'core/stack';
+            $row->props = (object) ['direction' => 'row', 'gap' => 'lg', 'grow' => 'first'];
+            $row->children[] = (object) ['id' => 'languages', 'type' => 'core/language-switch', 'version' => 1, 'props' => new stdClass, 'children' => []];
+        }
+
+        return $blocks;
     }
 
     /**

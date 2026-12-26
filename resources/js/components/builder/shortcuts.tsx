@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { keysOf } from '@/components/builder/keys';
 import { onRoot, useRoot } from '@/components/builder/root';
 import {
@@ -6,6 +7,7 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 
 const shortcuts: [what: string, ...keys: string[]][] = [
@@ -21,21 +23,26 @@ const shortcuts: [what: string, ...keys: string[]][] = [
     ['Undo, redo', 'Mod+Z', 'Shift+Mod+Z'],
     ['Bold, italic, link, while you write', 'Mod+B', 'Mod+I', 'Mod+K'],
     ['Save', 'Mod+S'],
+    ['Search the blocks, while Add is open', 'Mod+K'],
     ['Open the menu of the block', 'Shift+F10'],
     ['Cancel a drag, or leave the preview', 'Escape'],
     ['Show these keys', '?'],
 ];
 
+/** Opened by its own button, or without one by "open". */
 export const Shortcuts = ({
+    trigger,
     open,
     onClose,
     onCloseAutoFocus,
 }: {
-    open: boolean;
-    onClose: () => void;
-    onCloseAutoFocus: (event: Event) => void;
+    trigger?: ReactNode;
+    open?: boolean;
+    onClose?: () => void;
+    onCloseAutoFocus?: (event: Event) => void;
 }) => (
-    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(open) => !open && onClose?.()}>
+        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <DialogHeader>
                 <DialogTitle>Keyboard shortcuts</DialogTitle>

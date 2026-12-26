@@ -14,7 +14,7 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "maxLength": 255,
-                "description": "Only the products of this category: its \"slug\" in shop_list_products, such as \"coats\". Leave it out for all."
+                "description": "Only the products of this category, by its name in addresses, such as \"coats\". In shop_list_products it is the \"slug\". Leave it out for all."
             },
             "order": {
                 "type": "string",
@@ -25,14 +25,14 @@
                     "dearest"
                 ],
                 "default": "newest",
-                "description": "\"newest\" by the day on which each was published, \"name\" by the alphabet, \"cheapest\" and \"dearest\" by the price now, from the lowest or from the highest."
+                "description": "Which come first. \"newest\" by the day on which each was published, \"name\" by the alphabet, \"cheapest\" and \"dearest\" by the price now, from the lowest or from the highest."
             },
             "count": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 48,
                 "default": 12,
-                "description": "How many products at most, or on each page of the list with \"paging\"."
+                "description": "How many products at most, or on each page of the list when Paging is on."
             },
             "paging": {
                 "type": "boolean",

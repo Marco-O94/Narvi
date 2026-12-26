@@ -11,6 +11,8 @@ test('a recent moment is told from now, and an old one by its date', () => {
     expect(at('2026-06-15T10:00:00Z')).toBe('2 hours ago');
     expect(at('2026-06-14T12:00:00Z')).toBe('yesterday');
     expect(at('2026-06-17T12:00:00Z')).toBe('in 2 days');
+    // A page just deleted, which stays in the trash for 30 days.
+    expect(at('2026-07-15T11:59:58Z')).toBe('in 30 days');
     expect(at('2026-01-10T12:00:00Z')).toBe('Jan 10, 2026');
 });
 

@@ -2,6 +2,11 @@
 
 return [
     'skip' => 'Vai al contenuto',
+    'languages' => 'Lingue',
+    'also_in' => [
+        'text' => 'Questa pagina è anche in :language',
+        'close' => 'Chiudi',
+    ],
     'form' => [
         'required' => 'Compila questo campo.',
         'email' => 'Scrivi un indirizzo email valido.',

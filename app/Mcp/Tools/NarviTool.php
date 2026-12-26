@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Listing;
 use App\Mcp\Servers\NarviServer;
 use App\Models\Page;
+use App\Models\Revision;
 use App\RevisionConflict;
 use App\Site;
 use Closure;
@@ -26,6 +27,7 @@ use Narvi\Core\Blocks\BlockLoader;
 use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
+use stdClass;
 use Throwable;
 
 abstract class NarviTool extends Tool
@@ -38,6 +40,9 @@ abstract class NarviTool extends Tool
         'page' => ['nullable', 'integer:strict', 'between:1,'.Listing::MAX_PAGE],
         'per_page' => ['nullable', 'integer:strict', 'between:1,100'],
     ];
+
+    /** Of the value in a violation: the caller sent it, so the start is enough to know it again. */
+    private const int MAX_FOUND = 200;
 
     protected const array SEARCH = ['search' => ['nullable', 'string', 'max:255', self::NO_NUL]];
 
@@ -187,10 +192,27 @@ abstract class NarviTool extends Tool
      */
     protected function refuse(array $violations): ResponseFactory
     {
-        $result = ['ok' => false, 'violations' => $violations];
+        $result = ['ok' => false, 'violations' => self::brief($violations)];
 
         return Response::make(Response::error((string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)))
             ->withStructuredContent($result);
+    }
+
+    /**
+     * Violations without the whole of a large value, such as a block with all that is inside it.
+     *
+     * @param  list<Violation>  $violations
+     * @return list<Violation>
+     */
+    protected static function brief(array $violations): array
+    {
+        return array_map(function (Violation $violation): Violation {
+            $found = is_string($violation->found) ? $violation->found : (string) json_encode($violation->found, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+            return mb_strlen($found) <= self::MAX_FOUND
+                ? $violation
+                : new Violation($violation->file, $violation->path, $violation->rule, $violation->message, Str::limit($found, self::MAX_FOUND));
+        }, $violations);
     }
 
     protected function refuseMissingPage(string $argument, int|string $value): ResponseFactory
@@ -238,6 +260,59 @@ abstract class NarviTool extends Tool
     }
 
     /**
+     * Give blocks what they miss and nobody has to choose: an id in a page, the version, and no children. They change in place and
+     * before any check, so what is stored passes the same ones as ever.
+     *
+     * @param  mixed  $blocks  a list as it was sent, or one block by the name of what holds it
+     * @param  string  $path  a JSON Pointer to it in the arguments
+     * @param  bool  $inPage  not those of a composite, which have no id
+     * @return list<array{path: string, added: array<string, mixed>}> for the answer
+     */
+    protected static function complete(mixed $blocks, string $path, bool $inPage = true): array
+    {
+        $filled = [];
+
+        foreach (is_array($blocks) ? $blocks : [] as $index => $block) {
+            if (! $block instanceof stdClass) {
+                continue;
+            }
+
+            $at = $path.SchemaValidator::pointer($index);
+            $added = array_diff_key([...$inPage ? ['id' => (string) Str::uuid()] : [], 'version' => 1, 'children' => []], (array) $block);
+
+            foreach ($added as $name => $value) {
+                $block->{$name} = $value;
+            }
+
+            array_push($filled, ...$added === [] ? [] : [['path' => $at, 'added' => $added]], ...self::complete($block->children, "$at/children", $inPage));
+        }
+
+        return $filled;
+    }
+
+    /**
+     * The same for the definition of a composite and the blocks of its tree.
+     *
+     * @return list<array{path: string, added: array<string, mixed>}>
+     */
+    protected static function completeComposite(mixed $block, string $path): array
+    {
+        return [...self::complete(['block' => $block], $path, false), ...self::complete(['tree' => $block->tree ?? null], "$path/block", false)];
+    }
+
+    /**
+     * A page that a tool wrote, for its answer. The revision is also at the top, where every tool that writes gives it.
+     *
+     * @return array{revision: int|null, page: array<string, mixed>}
+     */
+    protected function written(Page $page): array
+    {
+        $summary = $this->summary($page);
+
+        return ['revision' => $summary['revision'], 'page' => $summary];
+    }
+
+    /**
      * @param  Site|null  $site  for a list, so that the settings are read once
      * @return array{id: int|null, path: string, title: string, language: string, layout: string, status: 'draft'|'published', revision: int|null, updated_at: string|null}
      */
@@ -256,22 +331,43 @@ abstract class NarviTool extends Tool
         ];
     }
 
+    /**
+     * An entry of the history. Beside "revision", a "user" reads as who wrote that state, and is who replaced it: "replaced_by" says it in full.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function revisionEntry(Revision $revision): array
+    {
+        $entry = Revision::row($revision);
+        $who = $entry['user']['name'] ?? ($entry['local'] ? 'Local agent' : 'A deleted account');
+
+        return [
+            'revision' => $revision->revision,
+            'replaced_by' => [
+                'revision' => $revision->revision + 1,
+                'who' => $entry['token'] === null ? $who : "$who, with the token \"{$entry['token']}\"",
+                'change' => $entry['summary'],
+            ],
+            ...$entry,
+        ];
+    }
+
     protected function blocksSchema(JsonSchema $schema): ArrayType
     {
         return $schema->array()
             ->description('The blocks of the page, from top to bottom. An empty list is an empty page.')
             ->max(200)
             ->items($schema->object([
-                'id' => $schema->string()->required()->pattern('^[A-Za-z0-9_-]{1,64}$')
-                    ->description('Unique in the whole list, at any depth. Keep it when you edit or move the block.'),
+                'id' => $schema->string()->pattern('^[A-Za-z0-9_-]{1,64}$')
+                    ->description('Unique in the whole list, at any depth. Keep it when you edit or move the block. Leave it out of a new block, which gets one.'),
                 'type' => $schema->string()->required()
                     ->description('A type from list_blocks, such as "core/section".'),
-                'version' => $schema->integer()->required()
+                'version' => $schema->integer()->default(1)
                     ->description('The version list_blocks gives for that type.'),
                 'props' => $schema->object()->required()
                     ->description('The props, valid against the schema get_block gives. Use {} for none.'),
-                'children' => $schema->array()->required()->max(200)->items($schema->object())
-                    ->description('Blocks inside this one, with these same five fields, of the types its "children" accepts. Use [] for none.'),
+                'children' => $schema->array()->max(200)->items($schema->object())
+                    ->description('Blocks inside this one, with these same five fields, of the types its "children" accepts. Leave it out for none.'),
             ])->withoutAdditionalProperties());
     }
 

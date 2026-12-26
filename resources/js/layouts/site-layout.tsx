@@ -12,6 +12,7 @@ export default function SiteLayout({
     images,
     lead,
     skip,
+    alsoIn,
     measurement = null,
     children,
 }: FrameProps & {
@@ -20,7 +21,7 @@ export default function SiteLayout({
     children: ReactNode;
 }) {
     return (
-        <Frame {...{ header, footer, images, lead, skip, measurement }}>
+        <Frame {...{ header, footer, images, lead, skip, alsoIn, measurement }}>
             <Head title={title}>
                 {description && (
                     <meta

@@ -101,6 +101,7 @@ class ModulesTest extends TestCase
             'navigation' => [fn (Modules $modules, string $name) => $modules->navigation($name, 'Orders', 'home')],
             'summary' => [fn (Modules $modules, string $name) => $modules->summary($name, 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new'])],
             'setup step' => [fn (Modules $modules, string $name) => $modules->setupStep($name, 'Add a product', 'home', fn (): bool => false)],
+            'dashboard list' => [fn (Modules $modules, string $name) => $modules->dashboardList($name, 'orders', 'Latest orders', 'The last five.', 'home', fn (): array => [])],
             'structured data' => [fn (Modules $modules, string $name) => $modules->structuredData($name, fn (): array => [])],
             'head' => [fn (Modules $modules, string $name) => $modules->head($name, fn (): array => [])],
             'starter page' => [fn (Modules $modules, string $name) => $modules->starterPage($name, '/shop', 'Shop', '/tmp/shop.json')],
@@ -108,9 +109,11 @@ class ModulesTest extends TestCase
             'page tab' => [fn (Modules $modules, string $name) => $modules->pageTab($name, 'product', fn (): array => [])],
             'sitemap' => [fn (Modules $modules, string $name) => $modules->sitemap($name, fn (): array => [])],
             'public addresses' => [fn (Modules $modules, string $name) => $modules->publicAddresses($name, fn (): null => null, fn (): bool => false)],
+            'translations' => [fn (Modules $modules, string $name) => $modules->translations($name, fn (): null => null)],
             'shared routes' => [fn (Modules $modules, string $name) => $modules->sharedRoutes($name, "$name.site.", fn (): bool => false)],
             'measurement' => [fn (Modules $modules, string $name) => $modules->measurement($name, Counter::class, '/tmp/counter.ts')],
             'integration' => [fn (Modules $modules, string $name) => $modules->integration($name, 'statistics', DemoStatistics::class)],
+            'images' => [fn (Modules $modules, string $name) => $modules->images($name, fn (): array => [])],
             'account policy' => [fn (Modules $modules, string $name) => $modules->accountPolicy($name, DemoAccounts::class)],
             'consent policy' => [fn (Modules $modules, string $name) => $modules->consentPolicy($name, DemoConsent::class)],
         ];
@@ -234,6 +237,7 @@ class ModulesTest extends TestCase
         $this->modules->navigation('demo', 'Orders', 'home', 'administer');
         $this->modules->summary('demo', 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new']);
         $this->modules->setupStep('demo', 'Add a product', 'home', fn (): bool => false);
+        $this->modules->dashboardList('demo', 'latest', 'Latest orders', 'The last five.', 'home', fn (): array => []);
         $this->modules->accountPolicy('demo', DemoAccounts::class);
         $this->modules->source('demo', 'products', fn (): array => []);
         File::put("$this->package/counter.ts", 'script');
@@ -259,6 +263,7 @@ class ModulesTest extends TestCase
             'navigation' => [['title' => 'Orders', 'route' => 'home', 'gate' => 'administer']],
             'summaries' => ['Orders'],
             'setup_steps' => ['Add a product'],
+            'dashboard_lists' => ['latest'],
             'account_policy' => DemoAccounts::class,
             'consent_policy' => null,
             'structured_data' => false,
@@ -276,9 +281,9 @@ class ModulesTest extends TestCase
     {
         $this->modules->navigation('demo', 'Orders', 'admin.pages.index');
         $this->modules->navigation('demo', 'Payments', 'admin.site.edit', 'administer');
-        $this->modules->summary('demo', 'Orders', 'admin.pages.index', fn (): array => ['total' => 3, 'detail' => 'to ship']);
+        $this->modules->summary('demo', 'Orders', 'admin.pages.index', fn (): array => ['total' => 3, 'detail' => 'to ship'], ['view' => 'drafts']);
         $this->modules->setupStep('demo', 'Add a product', 'admin.pages.index', fn (): bool => false);
-        $orders = ['title' => 'Orders', 'href' => '/admin/pages'];
+        $orders = ['title' => 'Orders', 'icon' => null, 'href' => '/admin/pages?view=drafts'];
         $entry = fn (string $title, string $href, int $waiting): array => ['title' => $title, 'href' => $href, 'group' => 'Demo', 'icon' => null, 'waiting' => $waiting];
 
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('moduleNavigation', []));

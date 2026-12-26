@@ -100,6 +100,19 @@ class AddressesTest extends TestCase
         $this->get('/rose')->assertOk();
     }
 
+    public function test_a_visitor_who_changes_language_stays_on_the_same_category(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->change(['en' => ['base' => 'blog']])->assertSessionHasNoErrors();
+        Site::current()->save(['header' => [(object) ['id' => 'languages', 'type' => 'core/language-switch', 'version' => 1, 'props' => (object) [], 'children' => []]]]);
+        $shown = fn (string $path): array => array_column($this->get($path)->assertOk()->inertiaProps('header.0.data.languages'), 'href', 'language');
+
+        $this->assertSame(['it' => '/articles/category/garden', 'en' => '/en/blog/category/garden', 'pt-BR' => '/pt-br/articles/category/garden'], $shown('/articles/category/garden'));
+        // Without an article in it nobody finds the category in that language, which has no home page either.
+        Page::query()->where('path', '/pt-br/rosas')->sole()->delete();
+        $this->assertSame(['it' => '/articles/category/garden', 'en' => '/en/blog/category/garden'], $shown('/en/blog/category/garden'));
+    }
+
     public function test_old_addresses_lead_to_the_present_ones_in_one_step(): void
     {
         Addresses::save(['it' => ['base' => 'blog'], 'en' => ['base' => 'news']], 0);

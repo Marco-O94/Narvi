@@ -50,7 +50,7 @@ final class Listing
      * @param  string  $prefix  of the names in the address, for a second list on the same screen
      * @return array<string, mixed>
      */
-    public static function page(Request $request, Builder $query, array $columns, Closure $row, string $prefix = ''): array
+    public static function page(Request $request, Builder $query, array $columns, Closure $row, string $prefix = '', int $perPage = self::PER_PAGE): array
     {
         $search = $request->query("{$prefix}search");
         // PostgreSQL refuses NUL characters and text that is not UTF-8.
@@ -59,10 +59,10 @@ final class Listing
         $number = is_string($number) ? min(max((int) $number, 1), self::MAX_PAGE) : 1;
 
         $query = self::search($query, $search, $columns);
-        $page = $query->paginate(self::PER_PAGE, pageName: "{$prefix}page", page: $number);
+        $page = $query->paginate($perPage, pageName: "{$prefix}page", page: $number);
 
         if ($number > $page->lastPage()) {
-            $page = $query->paginate(self::PER_PAGE, pageName: "{$prefix}page", page: $page->lastPage());
+            $page = $query->paginate($perPage, pageName: "{$prefix}page", page: $page->lastPage());
         }
 
         // Without the host: behind a proxy that ends TLS it would start with http://.

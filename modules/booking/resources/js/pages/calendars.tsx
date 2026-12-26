@@ -1,5 +1,7 @@
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import {
+    CalendarArrowDown,
+    CalendarArrowUp,
     CalendarSync,
     Pencil,
     Plus,
@@ -28,7 +30,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 import { Violations } from '@/components/violations';
+import { useForm } from '@/hooks/use-form';
 import { count, Line, otherErrors } from '@/pages/modules/booking/parts';
 
 export type OtherCalendar = {
@@ -81,6 +85,7 @@ export function Calendars({
             className="scroll-mt-24 space-y-6 outline-none"
         >
             <SectionCard
+                icon={CalendarArrowDown}
                 title="Busy on other sites"
                 description="Is it also sold on Booking.com, Airbnb or another site? Add the iCal address that the site gives. What is busy there cannot be booked here. It is read every 15 minutes."
                 action={canAdd && read.length > 0 && add}
@@ -121,6 +126,7 @@ export function Calendars({
             </SectionCard>
 
             <SectionCard
+                icon={CalendarArrowUp}
                 title="Its calendar for other sites"
                 description="Give this address to each site that sells it too. It says when it is taken by a booking, somebody who is paying or a closing day, and never by whom."
             >
@@ -355,6 +361,7 @@ function CalendarForm({
                     </Button>
                 </DialogClose>
                 <Button disabled={form.processing}>
+                    {form.processing && <Spinner />}
                     {form.processing
                         ? 'Reading it'
                         : calendar

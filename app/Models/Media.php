@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\MediaUses;
 use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use stdClass;
@@ -56,12 +58,43 @@ class Media extends Model
     /** Those that the Media page calls made with AI, all of it or a part. */
     public const array OF_AI = ['trainedAlgorithmicMedia', 'compositeWithTrainedAlgorithmicMedia'];
 
+    /** The parts of the library that the Media page and list_media show. The first is the usual one. */
+    public const array VIEWS = ['all', 'without-alt', 'ai', 'unused'];
+
+    /** The orders of the same lists. The first is the usual one. */
+    public const array SORTS = ['newest', 'oldest', 'name', 'size'];
+
+    /** Of the alternative text, in characters. */
+    public const int MAX_ALT = 1000;
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return ['variants' => 'array', 'share' => 'array', 'taken_on' => 'date'];
+    }
+
+    /**
+     * The images of one of VIEWS in the order of one of SORTS, which ends with something unique.
+     *
+     * @return Builder<self>
+     */
+    public static function listed(string $view = 'all', string $sort = 'newest'): Builder
+    {
+        $images = match ($view) {
+            'without-alt' => self::query()->whereRaw("coalesce(alt, '') = ''"),
+            'ai' => self::query()->whereIn('digital_source_type', self::OF_AI),
+            'unused' => self::query()->whereIntegerInRaw('id', app(MediaUses::class)->unused()),
+            default => self::query(),
+        };
+
+        return match ($sort) {
+            'oldest' => $images->oldest('id'),
+            'name' => $images->orderByRaw('lower(name)')->oldest('id'),
+            'size' => $images->orderByDesc('size')->latest('id'),
+            default => $images->latest('id'),
+        };
     }
 
     /**
@@ -100,6 +133,29 @@ class Media extends Model
     public static function findBySrc(?string $src): ?self
     {
         return preg_match('~^/storage/(media/[\w.-]+)$~D', $src ?? '', $match) === 1 ? self::query()->firstWhere('path', $match[1]) : null;
+    }
+
+    /**
+     * Those of these addresses that are under /storage/media/ and lead to no image of the library, nor to a copy of one.
+     *
+     * @param  list<string>  $addresses
+     * @return list<string>
+     */
+    public static function missing(array $addresses): array
+    {
+        $paths = [];
+
+        foreach ($addresses as $address) {
+            // The browser asks for the same file when its characters are percent-encoded.
+            if (str_starts_with($decoded = rawurldecode($address), '/storage/media/')) {
+                $paths[$address] = preg_match('~^/storage/(media/[\w.-]+)(?:[?#]|$)~D', $decoded, $match) === 1 ? $match[1] : '';
+            }
+        }
+
+        $known = $paths === [] ? [] : self::query()->whereIn('path', $paths)->pluck('path')->all();
+
+        return array_map(strval(...), array_keys(array_filter($paths, fn (string $path): bool => ! in_array($path, $known, true)
+            && self::query()->whereJsonContains('variants', [['path' => $path]])->orWhere('share->path', $path)->doesntExist())));
     }
 
     /**

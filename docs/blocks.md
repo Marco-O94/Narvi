@@ -77,13 +77,16 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - `"role": "heading"` and the like say what the prop is where nobody runs the component: see [The role of a prop](#the-role-of-a-prop);
     - every object, nested ones included, declares `properties` and `"additionalProperties": false`;
     - every array declares `items` and `maxItems` (1000 at most);
-    - every top-level prop needs a `description`, and prop names are camelCase;
+    - every top-level prop needs a `description`, and prop names are camelCase. **Its first sentence is the help that a person reads under the
+      field in the builder**: what the prop is, short, without the values of an enum, which the builder shows in words, and with another prop
+      called by its label there, such as Paging and not `paging`. The sentences after it are for agents, which get all of them;
     - a top-level prop cannot be named `key`, `ref` or `children`: React keeps those names;
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
-- Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data.
+- Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
+  in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
 ## The role of a prop
 
@@ -178,7 +181,7 @@ the function that answers and describes the answer:
 
 - **The page stores the props, which are the question, and never the answer.** On each view the server asks the source, and the component gets the answer as the prop
   `data`, with the types of `schema`. No prop of the block can have that name.
-- `source` is `<module>/<name>`, which the module adds with [`source()`](modules.md#sourcemodule-name-answer). `schema` is in the subset of `props`, and its `type` is `object`.
+- `source` is `<module>/<name>`, which the module adds with [`source()`](modules.md#sourcemodule-name-answer), or [`core/languages`](#the-change-of-language), the only one of the core. `narvi:verify` refuses any other with the rule `source`. `schema` is in the subset of `props`, and its `type` is `object`.
 - Each fixture needs `data`: what the source could answer to its props. Give one with an empty list too. The catalogue and `narvi:verify` show the block with it, and never ask the source.
 - When the source fails, is not registered or answers something else, visitors get the page without the block, and without a section that holds nothing else, and the log says why, at most once an hour. While the module of the source is off the log says nothing.
   An empty list is an answer: the component decides what to show. A source that answers `null` has nothing to show there: the same happens, and nothing is logged.
@@ -189,6 +192,23 @@ the function that answers and describes the answer:
   way in for code: only the primitive and the module decide what is asked.
 
 The block in `tests/fixtures/modules/demo/` is a whole example.
+
+### The change of language
+
+`core/language-switch` shows the languages of the site, each a link to the page that the visitor is on. It is made for the header, and works in any place. Its only prop is `look`: `names` as in "Italiano / English", `codes` as in "IT / EN", or `menu`.
+Nobody writes the links. The source `core/languages`, which is `App\LanguageLinks`, gives them on each view, by the first of these that there is:
+
+1. The public version of the page in that language, by the [group of its translations](pages.md#languages). For a [page of a module](modules.md#a-public-page-of-the-module), what the module says with [`translations()`](modules.md#translationsmodule-pathin).
+2. The public home page of that language, when it is tied to the one at `/`.
+3. Nothing: the language is left out. When no other language is left, as on a site with one, visitors do not see the block.
+
+- The builder of the header and of the footer shows every language of the site, also one with no public page: which of them a visitor finds depends on the page. Around a page the builder shows those of that page.
+- The current language is there too, with `aria-current="true"`. Each link has `lang` and `hreflang`, and a code is read with the name of the language.
+- A language has its own name, from `schemas/language-own-names.json`. The name of the group, for screen readers, is in the language of the page: it is `languages` in `lang/<language>/site.php`.
+- There is no cookie, no storage in the browser and no redirect: the address alone decides the language.
+- The menu is a `<details>`, which opens without JavaScript. It closes with Escape, and when the focus goes to something outside it.
+- `noindex` does not count: it says what search engines may list, and not where a visitor goes.
+- Another primitive can name the same source, for a look of its own, with the `data.schema` of this block.
 
 ## Composite blocks
 
@@ -423,7 +443,7 @@ php artisan narvi:make:block site/timeline --json  # the same result, for an age
 It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
 wrapper around the first valid primitive in the directory, one of `core` when there is one, with every prop bound, so create a primitive
 first. `--directory` works on a directory other than `blocks/`, such as `modules/contact/blocks`. In `blocks/` the namespace
-of an installed module is refused.
+of an installed module is refused. Outside the repository only a composite passes `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
 
 An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
 where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
@@ -729,7 +749,8 @@ There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
-  its examples, its settings and where it is used. Only an administrator installs and removes, after confirming their password;
+  its examples, its settings, the tree of a composite to read, and where it is used. Only an administrator installs and removes, after confirming their password, which
+  is asked for before the window opens. A block that something uses cannot be removed;
 - the `install_block` and `remove_block` tools of the [MCP server](mcp.md);
 - `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 

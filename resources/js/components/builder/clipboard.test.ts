@@ -62,6 +62,21 @@ test('a copy goes after the selection, into an empty container, and never where 
     ).toEqual({ parentId: 't', index: 0 });
 });
 
+test('a copy goes into the selected column, and a box beside it', () => {
+    const columns = [
+        block('g', 'grid', [
+            block('one', 'box', [block('a', 'text')]),
+            block('two', 'box'),
+        ]),
+    ];
+    const types = [...catalogue, type('grid', { children: ['*'] })];
+    const spot = (copied: string) =>
+        pasteSpot(columns, 'one', block('new', copied), types);
+
+    expect(spot('text')).toEqual({ parentId: 'one', index: 1 });
+    expect(spot('box')).toEqual({ parentId: 'g', index: 1 });
+});
+
 test('a copied style takes only the choices that the other block has', () => {
     const look = (tones: string[]): BlockType =>
         type('text', {
@@ -143,6 +158,43 @@ test('a row of the navigator has a place above, one inside and one below', () =>
     expect(aim(15, 's', 'section')).toHaveProperty('refusal');
     expect(aim(99, 'a', 'text')).toMatchObject({
         spot: { parentId: undefined, index: 2 },
+    });
+});
+
+test('a row between two columns says that the block goes beside them', () => {
+    const page = [
+        block('s', 'section', [
+            block('g', 'grid', [block('one', 'box'), block('two', 'box')]),
+        ]),
+    ];
+    const types = [...catalogue, type('grid', { children: ['*'] })];
+    const rows = ['s', 'g', 'one', 'two'].map((id, index) => ({
+        id,
+        depth: index,
+        top: index * 10,
+        height: 10,
+        isOpen: true,
+    }));
+    const drop = (name: string) =>
+        aimInRows(
+            rows,
+            31,
+            {
+                id: undefined,
+                type: `core/${name}`,
+                title: name,
+                isSection: false,
+            },
+            page,
+            types,
+        );
+
+    expect(drop('text')).toMatchObject({
+        spot: { parentId: 'g', index: 1 },
+        where: 'In grid, beside its columns, between box and box',
+    });
+    expect(drop('box')).toMatchObject({
+        where: 'In grid, between box and box',
     });
 });
 

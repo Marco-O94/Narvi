@@ -1,6 +1,6 @@
 ---
 name: narvi-build-page
-description: 'Design, build, change, publish or delete a page of a Narvi site, also with a custom design, or its shared header, footer, theme and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, colours, fonts, name or language of a Narvi site, or to translate a page.'
+description: 'Design, build, change, publish or delete a page of a Narvi site, also with a custom design, or its shared header, footer, theme and settings, through the tools of its MCP server. Use when asked to create or edit a page, its content, or the header, footer, colours, fonts, name or language of a Narvi site, to translate a page, or to change what the dashboard of its admin panel shows.'
 license: MIT
 metadata:
     author: narvi
@@ -76,12 +76,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
 ## Build a page
 
 1. **See what exists.** When the site or the design is new, start from [the look](#set-the-look). Call `list_pages`, so that you do not build a page twice, `get_site` and `list_blocks`.
-   `list_pages` and `list_media` give 50 entries at a time: while `next_page` is not null there is more. Use `search` to find one.
+   `list_pages` and `list_media` give 50 entries at a time: while `next_page` is not null there is more. Use `search` to find one. `view` of `list_media` keeps the images `without-alt`, those made with `ai` or the `unused` ones, and `sort` orders them.
    Drafts that tell you what to write come from `narvi:starter`: change them instead of adding pages.
 2. **Read the blocks you need** with `get_block`, all in one call with `types`. `props` is the JSON Schema: follow the descriptions in it, they say
    when to use each value. `fixtures` are valid examples. Do not guess a prop.
    A block with `data` shows what the site knows each time the page is opened: its props only ask for it. Never send `data`, and do not copy what it shows into other blocks.
-3. **Draft the blocks**, from top to bottom. Each one has these five fields, also when empty:
+3. **Draft the blocks**, from top to bottom. Each one has these five fields. In a new block you can leave out `id`, `version` and `children`: it gets them, and `filled` in the answer says which:
 
     ```json
     {
@@ -101,14 +101,16 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     }
     ```
 
-    - `id` is unique in the whole page, at any depth: letters, digits, `-` and `_`.
+    - `id` is unique in the whole page, at any depth: letters, digits, `-` and `_`. A block that is in the page already keeps its own: always send it.
     - Limits: 200 blocks in one list, 64 levels, and 5000 blocks and 1 MB of props in the page once its composites are expanded.
     - `version` is the one `list_blocks` gives.
     - Use a child only where the parent accepts its type: see `children` in `list_blocks`.
     - The `title` of a page is not printed on it. Add one `core/heading` with level 1, unless a
       hero opens the page: it has one.
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
-      `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. You cannot upload an
+      `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. When the library has none (`"alt": null`), look at the picture at its `url` and write
+      what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. An image that
+      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. You cannot upload an
       image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
@@ -137,7 +139,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
-   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a section or a column with nothing in it.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `seo_title` only when the `title` and the name of the site do not say it. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
@@ -334,9 +336,12 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
 1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
    `description` and `language`: ask the user when you do not know them.
 2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
-   different `label`, and use no level 1 heading. Link only to published pages.
+   different `label`, and use no level 1 heading. Link only to published pages. On a site with more than one language
+   add a `core/language-switch`, and translate the texts: see [Translate a page](#translate-a-page).
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
+
+A text that you change in the header or the footer loses its translations: `untranslated` of `get_site` then has it, for each other language.
 
 When you publish a page that visitors should find, ask whether to add it to the navigation of the header.
 
@@ -360,13 +365,13 @@ Before you say that a site is ready, go through the pages of `list_pages` and `g
 
 Each language of a site has pages of its own, and the versions of a page are tied together. **You write the translation**: Narvi has no model and translates nothing.
 
-1. Call `get_site`. `language` is that of the site, and `languages` holds the others. If the one you need is not there, add it with `save_site`: `{"languages": {"en": {}}}`, with the `revision`. It needs the scope `admin`.
+1. Call `get_site`. `language` is that of the site, and `languages` holds the others. If the one you need is not there, add it with `save_site`: `{"languages": {"en": {}}}`, with the `revision`. A language is a tag of ISO 639-1, some with a region or a script, such as `pt-BR`: another is refused, and the answer lists them all. It needs the scope `admin`.
 2. Read the page with `get_page`. `versions` says which languages it has already: change that version instead of making another.
 3. Write every text in the other language, also those that are easy to miss: the `alt` of the images, the labels of buttons, of tabs and of forms, the `title`, the `seo_title` and the `description`. Take the props with an English default, such as `buttonLabel`, and write them too.
    Keep the blocks, their order and their ids. Say what the page says: no new fact, and names, numbers, prices and dates as they are. **Never translate a quotation or a review as if the person had said it**: keep the original words, or ask the user.
 4. Make the links lead to the versions in the same language: `versions` of each page that a link names gives its path. Where there is none, keep the link and tell the user.
-5. Call `save_page` without an `id`, with a `path` in that language, such as `/en/about`, `language` and `translation_of`, the path of the page you translated. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
-6. The header and the footer are for each language too. Send them in `languages` of `save_site`, such as `{"languages": {"en": {"header": [...], "footer": [...]}}}`, with links to the pages in that language and one to the home page of each other language, so that visitors can change it.
+5. Call `save_page` without an `id`, with a `path` under the tag of that language, such as `/en/about`, or `/en` for the home page, `language` and `translation_of`, the path of the page you translated. Another path is saved as you ask, and a warning with the rule `path` gives the usual one: take it, unless the user chose the other. Do not move a page that was there already without asking the user, and send `keep_redirect: true` when it is public. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
+6. The header and the footer are there once, for every language. Read `untranslated` of `get_site`, and send what they say with `texts` of `save_site`, such as `{"texts": {"en": {"Chi siamo": "About us"}}}`: each text exactly as the list has it, and only those that change with the language, not a name or a telephone number. `warnings` in the answer names what is no text there, such as one with another capital letter: send it again as the list has it. Leave the links alone: each leads to the public version of its page by itself. Give a language a header of its own, with `languages`, such as `{"languages": {"en": {"header": [...]}}}`, only when it needs other links or other blocks: from then on it no longer follows that of the site. Put a `core/language-switch` in the header, and in each that a language has of its own, so that visitors can change language: it finds the same page in the others by itself, so write no such links. `look` is `names` for two or three languages, `codes` where there is little room and `menu` for four or more. It leads only to public pages, and a language without the page nor a public home page tied to the one at `/` is left out: translate the home page first.
 7. The new page is a draft. Ask the user to have it read by someone who knows the language before it is public.
 
 A change to a page is not made in its translations: after one, ask the user whether to change those in `versions` too.
@@ -437,7 +442,7 @@ If the page is published, visitors see the change at once, and it is refused wit
 
 Someone changed the page, or the site, after you read it. Nothing was written.
 
-1. Read it again with `get_page`, `get_site` or `get_theme`.
+1. Read it again with `get_page`, `get_site`, `get_theme` or `get_dashboard`.
 2. Apply your change again to what you just read. If it touches what the other person changed, ask the user.
 3. Send it with the new `revision`.
 
@@ -459,10 +464,32 @@ Only when the site has the tools that begin with `measurement_`. Use them before
 
 What you may not do, also when the user asks you to: connect a tool or type its key, state that a tool needs no consent, change the question about consent, or put a script or the code of a tool in a page. Propose the settings of a tool with `propose_integration`, without the key, and tell the user where to finish in the panel. Whether a tool needs consent is a decision of the owner, and you give no legal advice. Never put the data of a person in an event, a path or the settings of a tool.
 
+## Change the dashboard of the panel
+
+Only when the user asks. It is what everybody who uses the panel sees first, and visitors never see it.
+
+1. Call `get_dashboard`. `components` is all that can be on it, with what each one shows: there are no others, and you cannot make one. One of a module that is off is not there: an administrator turns the module on. When it was placed before that, it is there, says that it shows nothing now, and keeps its place: leave it in `sections`.
+2. Call `save_dashboard` with **all** the `sections`, the `revision` from `get_dashboard` and `dry_run: true`. A component that is in none of them goes away, so keep those the user did not name. Then call it again without `dry_run`.
+
+```json
+{
+    "revision": 7,
+    "sections": [
+        { "columns": [["core/at-a-glance"]] },
+        {
+            "columns": [["core/recent-pages"], ["core/needs-attention"]],
+            "wide": true
+        }
+    ]
+}
+```
+
+Each section has 1 to 3 columns, and `wide` makes the first of two twice as wide. To go back to the start, send the `default` of `get_dashboard`.
+
 ## Undo a change
 
-1. Call `list_page_revisions` with the `id` of the page, or `list_site_revisions`. In each entry `summary`, `user` and `replaced_at` describe a change, and
-   `revision` is the state before it.
+1. Call `list_page_revisions` with the `id` of the page, or `list_site_revisions`. Each entry is a state, and its `replaced_by` is the change that ended it: `who` made it, and what `change` it was. "Local agent" is an
+   agent or a command on the server. `who` did not write that state, but the next one. To undo that change, take the `revision` of the entry.
 2. Call `restore_page_revision` or `restore_site_revision` with that number as `restore`, the current one as `revision` and `dry_run: true`. For a page, check
    `path`, `title` and `status` in the result: a restore can also publish or unpublish it.
 3. Later changes are undone too: tell the user which ones, then call it again without `dry_run`.
@@ -502,7 +529,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
   A `conflict` has the file `page` or `site` and an empty `path`.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
   block.
-- `found` is the value there, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
+- `found` is the value there, only its start when it is long, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
 | Rule                  | What to do                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -521,6 +548,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
 | `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                         |
+| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
 | `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
 | `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |

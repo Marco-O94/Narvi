@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\LiveData;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -26,7 +27,7 @@ class VerifyBlocks extends Command
             $directory,
             ! $this->option('no-execute'),
             composites: realpath($directory) === realpath(base_path('blocks')) ? array_merge([], ...array_values(array_filter($modules->composites()))) : [],
-            sources: $modules->sourceNames(),
+            sources: [...array_keys(LiveData::SOURCES), ...$modules->sourceNames()],
         );
 
         if ($this->option('json')) {

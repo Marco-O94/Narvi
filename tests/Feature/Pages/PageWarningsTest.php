@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Models\Media;
 use App\Models\Page;
 use App\PageWarnings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +35,36 @@ class PageWarningsTest extends TestCase
         ));
     }
 
+    public function test_an_empty_block_is_named_as_the_author_sees_it(): void
+    {
+        $blocks = [self::block('core/section'), self::block('core/section', [], [self::block('core/grid', [], [self::block('core/box')]), self::block('core/box')])];
+
+        $this->assertSame(['This section is empty', 'This column is empty', 'This box is empty'], array_map(
+            fn ($warning): string => strstr($warning->message, ',', true) ?: '',
+            PageWarnings::for($blocks, $this->app->make(BlockRegistry::class)),
+        ));
+    }
+
+    public function test_an_image_that_the_library_does_not_have_is_said(): void
+    {
+        Media::query()->create([
+            'path' => 'media/oak.png', 'name' => 'oak.png', 'mime_type' => 'image/png', 'size' => 1, 'width' => 900, 'height' => 900,
+        ])->forceFill(['variants' => [['width' => 480, 'path' => 'media/oak-480.webp', 'bytes' => 1]], 'share' => ['path' => 'media/oak-share.jpg', 'width' => 900, 'height' => 900, 'bytes' => 1]])->save();
+        $image = fn (string $src): stdClass => self::block('core/image', ['src' => $src, 'alt' => 'x']);
+        $blocks = [
+            ...array_map($image, ['/storage/media/oak.png', '/storage/media/oak-480.webp', '/storage/media/oak-share.jpg', '/storage/media/%6Fak%2Epng', '/images/oak.png', 'https://example.com/storage/media/none.png']),
+            ...array_map($image, ['/storage/media/none.png', '/storage/media/oak-960.webp', '/storage/media/%00%FF.png']),
+            self::block('core/section', [], [self::block('core/gallery', ['images' => [['src' => '/storage/media/oak.png', 'alt' => 'x'], ['src' => '/storage/media/none.png', 'alt' => 'x']]])]),
+        ];
+        $registry = $this->app->make(BlockRegistry::class);
+        $this->assertSame([], (new PageValidator($registry))->check($blocks));
+
+        $warnings = PageWarnings::for($blocks, $registry);
+
+        $this->assertSame(['/6/props/src', '/7/props/src', '/8/props/src', '/9/children/0/props/images/1/src'], array_column($warnings, 'path'));
+        $this->assertSame([['image'], '/storage/media/none.png'], [array_values(array_unique(array_column($warnings, 'rule'))), $warnings[0]->found]);
+    }
+
     public function test_the_links_and_headings_are_read_as_visitors_see_them(): void
     {
         $blocks = [
@@ -60,7 +91,7 @@ class PageWarningsTest extends TestCase
         $link = fn (string $href): stdClass => self::block('core/button', ['label' => 'Go', 'href' => $href]);
         $hero = fn (): stdClass => self::block('core/hero', ['title' => 'Hello', 'text' => 'Welcome.', 'buttonLabel' => 'Go', 'buttonHref' => '/services#nowhere']);
         $title = fn (): stdClass => self::block('core/styled-text', ['text' => 'Hello', 'level' => 1]);
-        $wide = fn (string $columns, string $span): stdClass => self::block('core/grid', ['columns' => $columns], [self::block('core/box'), self::block('core/box', ['columnSpan' => $span])]);
+        $wide = fn (string $columns, string $span): stdClass => self::block('core/grid', ['columns' => $columns], [self::block('core/box', [], [self::block('core/divider')]), self::block('core/box', ['columnSpan' => $span], [self::block('core/divider')])]);
 
         return [
             'nothing' => [[$title(), self::block('core/box', ['anchor' => 'prices']), $link('/services#prices'), $link('/services?a=1#prices'), $link('/about#team'), $link('/about'), $link('/later#x'), $link('https://example.com/#x')], []],
@@ -71,6 +102,14 @@ class PageWarningsTest extends TestCase
             'two boxes with one anchor' => [[self::block('core/box', ['anchor' => 'a']), self::block('core/section', [], [self::block('core/box', ['anchor' => 'a'])])], ['/1/children/0/props/anchor [anchor]']],
             'two titles of level 1, one in a composite' => [[$title(), $hero()], ['/1 [heading]', '/1 [anchor]']],
             'a box wider than its grid' => [[$wide('halves', 'three'), $wide('one-two', 'three'), $wide('thirds', 'three'), $wide('halves', 'two'), $wide('halves', 'all')], ['/0/children/1/props/columnSpan [columns]', '/1/children/1/props/columnSpan [columns]']],
+            'what holds blocks and has none' => [
+                [
+                    self::block('core/section'),
+                    self::block('core/section', [], [self::block('core/grid', [], [self::block('core/box', [], [self::block('core/divider')]), self::block('core/box')]), self::block('core/stack'), $hero()]),
+                    self::block('core/section', [], [self::block('core/box', ['anchor' => 'here']), self::block('core/spacer')]),
+                ],
+                ['/0 [empty]', '/1/children/0/children/1 [empty]', '/1/children/1 [empty]', '/1/children/2 [anchor]'],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],

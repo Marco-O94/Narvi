@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AiController;
 use App\Http\Controllers\Admin\BlockController;
 use App\Http\Controllers\Admin\BlockDataController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\MarketplaceController;
 use App\Http\Controllers\Admin\MediaController;
@@ -37,6 +38,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     Route::get('pages/links', [PageController::class, 'links'])->middleware(LeaveSessionUnchanged::class)->name('pages.links');
     Route::get('pages/trash', [PageController::class, 'trash'])->name('pages.trash');
+    // Not the page itself, which this would read with all of its blocks. Up to 18 digits: a longer id does not fit the column.
+    Route::get('pages/{id}/revision', [PageController::class, 'revision'])->where('id', '[0-9]{1,18}')->middleware(LeaveSessionUnchanged::class.':idle')->name('pages.revision');
 
     // Up to 18 digits: a longer id does not fit the column.
     Route::where(['trashed' => '[0-9]{1,18}'])->group(function () {
@@ -48,9 +51,11 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::get('media', [MediaController::class, 'index'])->name('media.index');
     Route::get('media/library', [MediaController::class, 'library'])->middleware(LeaveSessionUnchanged::class)->name('media.library');
     Route::post('media', [MediaController::class, 'store'])->name('media.store');
+    Route::delete('media', [MediaController::class, 'destroyMany'])->name('media.destroy-many');
 
     // Up to 18 digits: a longer id does not fit the column.
     Route::where(['media' => '[0-9]{1,18}'])->group(function () {
+        Route::get('media/{media}/uses', [MediaController::class, 'uses'])->middleware(LeaveSessionUnchanged::class)->name('media.uses');
         Route::put('media/{media}', [MediaController::class, 'update'])->name('media.update');
         Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
     });
@@ -63,10 +68,17 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     Route::get('ai', AiController::class)->name('ai');
 
-    // The header and the footer are shown to every visitor, on every page.
     Route::middleware('can:administer')->group(function () {
+        // One layout for everybody who uses the panel.
+        Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
+        Route::delete('dashboard/{component}', [DashboardController::class, 'close'])->where('component', '[a-z0-9-]+/[a-z0-9-]+')->name('dashboard.close');
+
+        // The header and the footer are shown to every visitor, on every page.
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
+        Route::get('site/revision', [SiteController::class, 'revision'])->middleware(LeaveSessionUnchanged::class.':idle')->name('site.revision');
+        Route::get('site/texts', [SiteController::class, 'editTexts'])->name('site.texts.edit');
+        Route::put('site/texts', [SiteController::class, 'updateTexts'])->name('site.texts.update');
         Route::whereIn('part', Site::BLOCKS)->group(function () {
             Route::get('site/{part}', [SiteController::class, 'editPart'])->name('site.part.edit');
             Route::put('site/{part}', [SiteController::class, 'updatePart'])->name('site.part.update');
@@ -92,6 +104,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     // A block is shown to every visitor, on every page that uses it.
     Route::middleware(['can:administer', RequirePassword::class])->group(function () {
+        // Not under blocks/, where it would be the address of a block.
+        Route::get('blocks-unlock/{namespace?}/{name?}', [BlockController::class, 'unlock'])->name('blocks.unlock');
         Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
         Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
     });

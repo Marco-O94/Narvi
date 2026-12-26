@@ -1,17 +1,18 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, SearchX, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
+import { Form } from '@/components/form';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
 import { Refusal } from '@/components/refusal';
 import { RelativeTime } from '@/components/relative-time';
 import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
+import { useLastResult } from '@/hooks/use-last-result';
 import { index, trash } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 
@@ -35,9 +36,8 @@ export default function Trash({
     days: number;
 }) {
     const { auth } = usePage().props;
-    const [refused, setRefused] = useState<ComponentProps<
-        typeof Refusal
-    > | null>(null);
+    const [refused, setRefused] =
+        useLastResult<ComponentProps<typeof Refusal>>();
 
     return (
         <>
@@ -100,9 +100,6 @@ export default function Trash({
                                                 options={{
                                                     preserveScroll: true,
                                                 }}
-                                                onSuccess={() =>
-                                                    setRefused(null)
-                                                }
                                                 onError={(errors) =>
                                                     setRefused({
                                                         title: `“${page.title}” is still in the trash`,

@@ -213,7 +213,9 @@ class PublicArticlesTest extends TestCase
             ->assertSee('<html lang="it"', false)
             ->assertSee('<link rel="canonical" href="https://example.com/it/articles/category/garden">', false)
             ->assertSee('<link rel="alternate" type="application/rss+xml" title="Roses" href="https://example.com/it/articles/feed.xml">', false)
-            ->assertSee('<meta property="og:type" content="website">', false);
+            ->assertSee('<meta property="og:type" content="website">', false)
+            ->assertSee('hreflang="en" href="https://example.com/articles/category/garden"', false)
+            ->assertSee('hreflang="x-default" href="https://example.com/articles/category/garden"', false);
         $this->assertNotNull(self::node($response, 'CollectionPage'));
         $this->assertStringContainsString("# Garden\n\n- [Rose](/it/rose)", (string) $this->get('/it/articles/category/garden.md')->assertOk()->getContent());
 
@@ -228,6 +230,7 @@ class PublicArticlesTest extends TestCase
         $italian->update(['noindex' => true]);
         $this->get('/it/articles/category/garden')->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
         $this->assertArrayNotHasKey('/it/articles/category/garden', app(Sitemap::class)->addresses);
+        $this->get('/articles/category/garden')->assertOk()->assertDontSee('hreflang', false)->assertInertia(fn (Assert $inertia) => $inertia->where('alsoIn.versions.0.href', '/it/articles/category/garden'));
         $italian->update(['published_at' => null]);
         $this->get('/it/articles/category/garden')->assertNotFound();
     }

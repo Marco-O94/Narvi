@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Languages as LanguagesIcon, Plus } from 'lucide-react';
+import { useRef } from 'react';
 import { toast } from 'sonner';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import { LinkInput } from '@/components/blocks/link-input';
@@ -7,17 +8,11 @@ import type { PageDocument } from '@/components/builder/document';
 import { Group, More } from '@/components/builder/group';
 import type { StoredPage } from '@/components/builder/save';
 import { FieldRow } from '@/components/field-row';
+import { LanguageSelect } from '@/components/language-select';
 import { StatusBadge } from '@/components/status-badge';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { languageName } from '@/lib/language';
+import { languageName, usualPath } from '@/lib/language';
 import { edit } from '@/routes/admin/pages';
 
 /** The language of the page and its versions in the others, for a site with more than one. */
@@ -41,6 +36,20 @@ export function Languages({
 }) {
     const versions = page?.versions ?? [];
     const others = languages.filter((language) => language !== page?.language);
+    const select = useRef<HTMLInputElement>(null);
+
+    const language = doc.language ?? '';
+    const stored = {
+        path: page?.path ?? '/',
+        language: page?.language ?? languages[0],
+    };
+    /** The path in a language for as long as nobody writes another one. */
+    const pathIn = (language: string) =>
+        language === stored.language
+            ? stored.path
+            : usualPath(stored.path, language, languages);
+    const usual = usualPath(doc.path, language, languages);
+    const isOther = language !== stored.language;
 
     const translate = (page: StoredPage, language: string) =>
         router.visit(PageController.translate(page.id), {
@@ -51,30 +60,56 @@ export function Languages({
 
     const fields = (
         <>
-            <FieldRow
-                id="language"
-                label="Language of this page"
-                hint="It decides which header and footer visitors see."
-                error={errors.language}
-            >
-                {(control) => (
-                    <Select
-                        value={doc.language}
-                        onValueChange={(language) => onChange({ language })}
+            <div>
+                <FieldRow
+                    id="language"
+                    label="Language of this page"
+                    hint="It decides which header and footer visitors see."
+                    error={errors.language}
+                >
+                    {(control) => (
+                        <LanguageSelect
+                            {...control}
+                            ref={select}
+                            tags={languages}
+                            value={language}
+                            onChange={(chosen) =>
+                                onChange({
+                                    language: chosen,
+                                    // One that somebody wrote stays.
+                                    ...(doc.path === pathIn(language) && {
+                                        path: pathIn(chosen),
+                                    }),
+                                })
+                            }
+                        />
+                    )}
+                </FieldRow>
+                <p
+                    role="status"
+                    className="text-xs/5 wrap-anywhere text-muted-foreground not-empty:mt-2"
+                >
+                    {isOther &&
+                        (doc.path === usual
+                            ? `Path: ${usual}. You can change it under General.`
+                            : `A page in ${languageName(language)} is usually at ${usual}.`)}
+                </p>
+                {isOther && doc.path !== usual && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => {
+                            onChange({ path: usual });
+                            // The button goes away with the focus.
+                            select.current?.focus();
+                        }}
                     >
-                        <SelectTrigger {...control} className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {languages.map((language) => (
-                                <SelectItem key={language} value={language}>
-                                    {languageName(language)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                        Use this path
+                    </Button>
                 )}
-            </FieldRow>
+            </div>
 
             <FieldRow
                 id="translation-of"
@@ -104,6 +139,7 @@ export function Languages({
 
     return (
         <Group
+            icon={LanguagesIcon}
             title="Languages"
             summary={[
                 doc.language ?? '',
@@ -112,7 +148,6 @@ export function Languages({
                 .map(languageName)
                 .join(', ')}
             problem={problem}
-            startsOpen
         >
             {page ? (
                 <>

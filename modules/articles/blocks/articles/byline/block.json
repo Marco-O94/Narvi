@@ -18,7 +18,7 @@
                     "categories"
                 ],
                 "default": "all",
-                "description": "\"people\" for who wrote and reviewed it, with the days, \"categories\" for the links to its categories alone, to put above the title, and \"all\" for both in one block."
+                "description": "Which part of it to show. \"people\" for who wrote and reviewed it, with the days, \"categories\" for the links to its categories alone, to put above the title, and \"all\" for both in one block."
             },
             "showPicture": {
                 "type": "boolean",

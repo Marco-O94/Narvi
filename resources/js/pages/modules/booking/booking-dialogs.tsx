@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Violations } from '@/components/violations';
+import { useFreshErrors } from '@/hooks/use-form';
 import { digitsOf, priced, typed, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
 import type { Booking } from '@/pages/modules/booking/booking';
@@ -359,6 +360,7 @@ function MoveForm({
     );
     const [start, setStart] = useState<Tried | null>(null);
     const form = useForm({});
+    const errors = useFreshErrors(form.errors, { asked, start });
 
     return (
         <form
@@ -393,7 +395,7 @@ function MoveForm({
                 onChoose={setStart}
             />
             <Beyond start={start} />
-            <Violations errors={form.errors as Record<string, string>} />
+            <Violations errors={errors} />
             <DialogFooter>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">

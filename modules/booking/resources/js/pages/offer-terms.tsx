@@ -1,5 +1,16 @@
-import { Head, useForm } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import {
+    ArrowDown,
+    ArrowUp,
+    Baby,
+    CalendarX,
+    CreditCard,
+    Plus,
+    Scale,
+    Tag,
+    UserRound,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { AnimatedItem, AnimatedList } from '@/components/motion';
@@ -9,6 +20,7 @@ import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { digitsOf, typed, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
@@ -244,6 +256,7 @@ function Editor({
                     >
                         <fieldset disabled={!mayChange} className="space-y-6">
                             <SectionCard
+                                icon={Tag}
                                 title={`Prices, in ${currency}`}
                                 description={`With VAT. From the top, the first row that fits counts, so the special ones stand first and the usual one last.${isByNight ? ' Each night looks for its own row.' : ''} When none fits, it cannot be booked.`}
                                 action={
@@ -332,6 +345,7 @@ function Editor({
                             </SectionCard>
 
                             <SectionCard
+                                icon={Baby}
                                 title="Children"
                                 description="Without a row everybody is one of the people and pays the same. With one, visitors say how many adults come, and how many of each kind of children. At least one adult comes."
                                 action={
@@ -562,6 +576,7 @@ function Editor({
                             </SectionCard>
 
                             <SectionCard
+                                icon={UserRound}
                                 title="Who books"
                                 description="A booking by hand in the panel needs no answer."
                             >
@@ -576,7 +591,7 @@ function Editor({
                                         }
                                     >
                                         A person answers each request
-                                        <span className="block text-xs/5 text-muted-foreground">
+                                        <span className="block max-w-[72ch] text-xs/5 text-muted-foreground">
                                             Visitors ask and pay nothing yet.
                                             The place is taken until you accept
                                             or refuse, under Bookings. What is
@@ -606,6 +621,7 @@ function Editor({
                             </SectionCard>
 
                             <SectionCard
+                                icon={CreditCard}
                                 title="Payment"
                                 description="Online needs Stripe or PayPal, under Integrations."
                             >
@@ -687,6 +703,7 @@ function Editor({
                             </SectionCard>
 
                             <SectionCard
+                                icon={CalendarX}
                                 title="Who cancels"
                                 description="Until so many hours before the start, this part of what was paid online goes back. After the last step nothing does, and without any step nothing ever does. You confirm each refund."
                                 action={
@@ -801,7 +818,10 @@ function Editor({
                                 <InputError message={errors.cancellation} />
                             </SectionCard>
 
-                            <SectionCard title="Right of withdrawal">
+                            <SectionCard
+                                icon={Scale}
+                                title="Right of withdrawal"
+                            >
                                 <div className="space-y-4">
                                     <Tick
                                         checked={data.withdrawal}

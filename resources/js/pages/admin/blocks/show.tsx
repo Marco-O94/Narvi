@@ -1,9 +1,16 @@
-import { Head, Link } from '@inertiajs/react';
-import { Download, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    Download,
+    Info,
+    ListTree,
+    SlidersHorizontal,
+    Trash2,
+} from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
 import type { BlockNode } from '@/blocks/render';
+import { blockLook } from '@/components/blocks/block-groups';
 import { BlockStage } from '@/components/blocks/block-stage';
 import { DeviceSwitch, usePreviewWidth } from '@/components/blocks/preview';
 import { schemaType } from '@/components/blocks/schema';
@@ -13,6 +20,7 @@ import { CopyField } from '@/components/copy-field';
 import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { SectionCard } from '@/components/section-card';
+import TextLink from '@/components/text-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,8 +32,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { UsedIn } from '@/components/used-at';
+import type { Use } from '@/components/used-at';
 import { cn } from '@/lib/utils';
-import { download, index, show } from '@/routes/admin/blocks';
+import { download, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
 
 type Fixture = { name: string; tree: BlockNode | null };
@@ -40,6 +50,8 @@ type Block = {
     children: string[];
     /** The function of a module that says what the block shows. */
     data: string | null;
+    /** What a composite is made of, with {"$bind": "name"} where one of its settings goes. */
+    tree: BlockNode | null;
     fixtures: Fixture[];
 };
 
@@ -60,12 +72,17 @@ const isLimit = ({ name }: Fixture) => /^(longest|full|minimal)\b/.test(name);
 export default function BlockDetail({
     block,
     canManage,
+    isLocked,
+    parts,
     usages,
 }: {
     block: Block;
     canManage: boolean;
-    /** The owner of each use, as the server names it: "page /about", "header" or "core/hero/block.json". */
-    usages: string[];
+    /** Whether the password was not typed for a while. */
+    isLocked: boolean;
+    /** The titles of the blocks in the tree, by type. One that is not there is not installed. */
+    parts: Record<string, string>;
+    usages: Use[];
 }) {
     return (
         <Page>
@@ -76,33 +93,32 @@ export default function BlockDetail({
                 description={block.description}
                 actions={
                     block.source === 'installed' && (
-                        <>
-                            <Button variant="outline" asChild>
-                                <a href={download.url(route(block.type))}>
-                                    <Download />
-                                    Download
-                                </a>
-                            </Button>
-                            {canManage && (
-                                <ConfirmDialog
-                                    trigger={
-                                        <Button
-                                            variant="ghost"
-                                            className="text-danger hover:text-danger"
-                                        >
-                                            <Trash2 />
-                                            Remove
-                                        </Button>
-                                    }
-                                    title={`Remove “${block.title}”?`}
-                                    description={`${block.type} is deleted from this site. Download it first if you may need it again. A block that is in use is not removed.`}
-                                    confirmLabel="Remove block"
-                                    form={BlockController.destroy.form(
-                                        route(block.type),
-                                    )}
-                                />
+                        <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                <Button variant="outline" asChild>
+                                    <a href={download.url(route(block.type))}>
+                                        <Download />
+                                        Download
+                                    </a>
+                                </Button>
+                                {canManage && (
+                                    <Remove
+                                        block={block}
+                                        isLocked={isLocked}
+                                        isUsed={usages.length > 0}
+                                    />
+                                )}
+                            </div>
+                            {canManage && usages.length > 0 && (
+                                <p
+                                    id="in-use"
+                                    className="max-w-64 text-xs/5 text-pretty text-muted-foreground sm:text-right"
+                                >
+                                    It cannot be removed while something uses
+                                    it: see “Used in”.
+                                </p>
                             )}
-                        </>
+                        </div>
                     )
                 }
             />
@@ -111,10 +127,68 @@ export default function BlockDetail({
             <Examples key={block.type} block={block} />
 
             <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-                <Settings schema={block.props} />
+                <div className="space-y-6">
+                    <Settings schema={block.props} />
+                    {block.tree && <MadeOf tree={block.tree} parts={parts} />}
+                </div>
                 <About block={block} usages={usages} />
             </div>
         </Page>
+    );
+}
+
+function Remove({
+    block,
+    isLocked,
+    isUsed,
+}: {
+    block: Block;
+    isLocked: boolean;
+    isUsed: boolean;
+}) {
+    const [open, setOpen] = useState(
+        usePage().flash.unlocked === true && !isUsed,
+    );
+    const button = useRef<HTMLButtonElement>(null);
+    const look = {
+        variant: 'ghost',
+        className: 'text-danger hover:text-danger',
+    } as const;
+
+    if (isLocked && !isUsed) {
+        return (
+            <Button {...look} asChild>
+                <Link href={unlock(route(block.type))}>
+                    <Trash2 />
+                    Remove
+                </Link>
+            </Button>
+        );
+    }
+
+    return (
+        // Also for a block in use: when that is known only from the refusal, the dialog stays and says it.
+        <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={
+                <Button
+                    {...look}
+                    ref={button}
+                    disabled={isUsed}
+                    aria-describedby={isUsed ? 'in-use' : undefined}
+                >
+                    <Trash2 />
+                    Remove
+                </Button>
+            }
+            title={`Remove “${block.title}”?`}
+            description={`${block.type} is deleted from this site. Download it first if you may need it again.`}
+            confirmLabel="Remove block"
+            // Nothing had it before a dialog that is open from the start.
+            focusAfter={button}
+            form={BlockController.destroy.form(route(block.type))}
+        />
     );
 }
 
@@ -195,7 +269,7 @@ function Settings({ schema }: { schema: PropSchema }) {
 
     if (props.length === 0) {
         return (
-            <SectionCard title="Settings">
+            <SectionCard icon={SlidersHorizontal} title="Settings">
                 <p className="text-sm/6 text-muted-foreground">
                     This block has no settings.
                 </p>
@@ -204,7 +278,7 @@ function Settings({ schema }: { schema: PropSchema }) {
     }
 
     return (
-        <SectionCard title="Settings" flush>
+        <SectionCard icon={SlidersHorizontal} title="Settings" flush>
             {/* On a phone the cells of a row stack. The roles stay: a browser drops those of a table that is not drawn as one. */}
             <table
                 role="table"
@@ -338,9 +412,98 @@ function defaultText({ default: value }: PropSchema): ReactNode {
     );
 }
 
-function About({ block, usages }: { block: Block; usages: string[] }) {
+/** The tree of a composite, to read. */
+function MadeOf({
+    tree,
+    parts,
+}: {
+    tree: BlockNode;
+    parts: Record<string, string>;
+}) {
     return (
-        <SectionCard title="About">
+        <SectionCard
+            icon={ListTree}
+            title="Made of"
+            description="Each block with those inside it. Where it says “from”, the value is that of a setting of this block."
+        >
+            <ul>
+                <Part node={tree} parts={parts} />
+            </ul>
+        </SectionCard>
+    );
+}
+
+function Part({
+    node,
+    parts,
+}: {
+    node: BlockNode;
+    parts: Record<string, string>;
+}) {
+    const { icon: Icon } = blockLook(node.type);
+    const props = Object.entries(node.props);
+
+    return (
+        <li>
+            <div className="flex gap-2.5 py-1.5 text-sm/6">
+                <Icon
+                    aria-hidden="true"
+                    className="mt-1 size-4 shrink-0 text-muted-foreground"
+                />
+                <div className="min-w-0 wrap-anywhere">
+                    {parts[node.type] ? (
+                        <TextLink href={show(route(node.type))}>
+                            {parts[node.type]}
+                        </TextLink>
+                    ) : (
+                        `${node.type}, which is not installed`
+                    )}
+                    {props.length > 0 && (
+                        <dl className="flex flex-wrap gap-x-4 text-xs/5 text-muted-foreground">
+                            {props.map(([name, value]) => (
+                                <div key={name}>
+                                    <dt className="inline font-mono">
+                                        {name}:
+                                    </dt>{' '}
+                                    <dd className="inline">{given(value)}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
+                </div>
+            </div>
+            {node.children.length > 0 && (
+                <ul className="ml-2 border-l pl-3 sm:pl-5">
+                    {node.children.map((child, index) => (
+                        // A tree to read: its order never changes.
+                        <Part key={index} node={child} parts={parts} />
+                    ))}
+                </ul>
+            )}
+        </li>
+    );
+}
+
+/** The value of a prop in the tree of a composite. */
+function given(value: unknown): string {
+    if (Array.isArray(value)) {
+        return `[${value.map(given).join(', ')}]`;
+    }
+
+    if (value && typeof value === 'object') {
+        return '$bind' in value
+            ? `from ${String(value.$bind)}`
+            : `{${Object.entries(value)
+                  .map(([name, inner]) => `${name}: ${given(inner)}`)
+                  .join(', ')}}`;
+    }
+
+    return typeof value === 'string' ? `“${value}”` : String(value);
+}
+
+function About({ block, usages }: { block: Block; usages: Use[] }) {
+    return (
+        <SectionCard icon={Info} title="About">
             <div className="space-y-5">
                 <CopyField label="Type" value={block.type} />
                 <dl className="space-y-5 text-sm/6">
@@ -367,13 +530,7 @@ function About({ block, usages }: { block: Block; usages: string[] }) {
                     </Fact>
                     <Fact name="Used in">
                         {usages.length > 0 ? (
-                            <ul className="max-h-80 overflow-y-auto">
-                                {usages.map((usage) => (
-                                    <li key={usage} className="wrap-anywhere">
-                                        <Usage owner={usage} />
-                                    </li>
-                                ))}
-                            </ul>
+                            <UsedIn uses={usages} />
                         ) : (
                             'Not used yet.'
                         )}
@@ -391,30 +548,6 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
             <dd>{children}</dd>
         </div>
     );
-}
-
-function Usage({ owner }: { owner: string }) {
-    if (owner.startsWith('page ')) {
-        return <>Page {owner.slice('page '.length)}</>;
-    }
-
-    if (owner.endsWith('/block.json')) {
-        const type = owner.slice(0, -'/block.json'.length);
-
-        return (
-            <>
-                Block{' '}
-                <Link
-                    href={show(route(type))}
-                    className="underline underline-offset-4"
-                >
-                    {type}
-                </Link>
-            </>
-        );
-    }
-
-    return <>The {owner} of the site</>;
 }
 
 // An arrow function: Inertia calls it with the props of the page, and takes any other for a component.

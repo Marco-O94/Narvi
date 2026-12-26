@@ -4,6 +4,7 @@ import { components } from '@/blocks/components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
 import { useSiteTheme } from '@/components/blocks/site-theme';
+import { ButtonIconContext } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Blocks as the public site shows them on a page of this width, made smaller to fit in the space there is. */
@@ -103,16 +104,18 @@ export function BlockStage({
                     )}
                 >
                     <StageBoundary tree={tree}>
-                        {tree.map((node, index) => (
-                            // The expanded tree carries no ids.
-                            // eslint-disable-next-line react/no-array-index-key
-                            <div key={index}>
-                                <RenderBlock
-                                    node={node}
-                                    components={components}
-                                />
-                            </div>
-                        ))}
+                        <ButtonIconContext value={null}>
+                            {tree.map((node, index) => (
+                                // The expanded tree carries no ids.
+                                // eslint-disable-next-line react/no-array-index-key
+                                <div key={index}>
+                                    <RenderBlock
+                                        node={node}
+                                        components={components}
+                                    />
+                                </div>
+                            ))}
+                        </ButtonIconContext>
                     </StageBoundary>
                 </div>
             </div>

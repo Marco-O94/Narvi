@@ -1,6 +1,7 @@
-import { Form } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Form } from '@/components/form';
 import { SectionCard } from '@/components/section-card';
 import { StatusBadge } from '@/components/status-badge';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
@@ -52,6 +53,7 @@ export default function ManageTwoFactor(props: Props) {
 
     return (
         <SectionCard
+            icon={ShieldCheck}
             title="Two-factor authentication"
             action={
                 <StatusBadge state={twoFactorEnabled ? 'done' : 'off'}>

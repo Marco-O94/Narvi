@@ -7,8 +7,78 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- Translate no longer adds a number to a path that another page has: it says that the path is taken, and the path proposed to agents has no number either.
+- A visitor whose browser prefers another language of the site reads, above the header, that the page is also in that language, with a link to it. The line can be closed, and stays closed until the tab is. It uses no cookie, and it is not on pages with the blank layout.
+- Search engines are told where the page of a product, of a category of products or articles, or of what can be booked is in the other languages of the site, as they are for the pages that you build.
+- At a glance, on the dashboard, counts the versions that AI agents propose and that wait for a person, as AI changes to check, and opens the list of their pages.
+- A site with more than one language needs only one header and one footer. Each language shows those of the site with the texts that you translate, under Other languages in the settings of the site, and each link leads to the page in that language when it is public. An AI agent reads the texts that miss a translation and writes them. A language that has a header or a footer of its own keeps it.
+- The addresses of a site with more than one language are proposed in order: the language of the site at the root, and the others under their tag, such as /it/chi-siamo, and /it for the home page. The builder fills in the path when you choose the language of a page, as Translate does already, and you can change it. An AI agent that saves a page elsewhere is told the usual path. No page is moved by itself.
+- The new block Change of language, for the header, leads visitors to the same page in each other language of the site, or to its home page when that version is not public. It finds the addresses by itself, also of the products, the categories and what can be booked, and shows the languages by name, by code or in a menu. It uses no cookie. The first header that narvi:starter makes has it on a site with more than one language.
+- Customise, on the dashboard, lets an administrator choose what it shows and where, for everybody who uses the panel: sections of one, two or three columns, with components that you drag or move with the keyboard. Reset to the default brings back the layout that every site starts with.
+- The modules offer lists for the dashboard while they are on: the latest messages and articles, the orders to send, the next bookings, the addresses that visitors did not find and the most viewed pages. They appear when an administrator places them.
+- An AI agent with the scope admin can read the layout of the dashboard and change it, from the same closed list of components.
+- In Media, several images can be selected and deleted at once. Those in use stay, and each is named with a link to what uses it. The images can be sorted by age, name or size, and a new view shows those that are not used anywhere.
+- The details of an image say where it is used, with links to the pages, the header, the footer, the blocks, the products, the offers and the authors.
+- An agent can write the alternative text of an image of the library, and nothing else of it. It replaces a text that is there only when it says so. It can also list the images without one, and those that nothing uses.
+- The checks of a page warn about an image that is no longer in the media library.
+- The command narvi:media:orphans lists the files of the media library that belong to no image, and deletes them only with --delete and only when nothing uses them, not even a module that is off. narvi:doctor says how many there are.
+- narvi:doctor warns when PHP accepts smaller images than Narvi does.
+- The page of a block that is built from others shows what it is made of: each block in it, with the values it has and the settings it takes.
 - With the module Articles, the menu has a list of the articles, with their author, categories, state and day. New article asks for a title and a path, and opens a draft that is an article already.
 - With that module, Addresses lets an administrator choose the words in the addresses of the articles, the categories and the feed, for each language of the site, such as articoli and categoria. The old addresses of the categories and of the feed lead to the new ones. The articles that you have stay where they are.
+- The builder and the settings of the site say soon when somebody else or an agent has changed what you have open, with who it was and a button to reload, and no longer only when you save.
+- Checks names each section, grid, stack and box that holds nothing, because visitors see an empty space there. So do the warnings that an AI agent gets.
+- The window that chooses an image takes a new one from your device too, and chooses it at once. Under each picture is its name, and a mark says which are made with AI and which have no alternative text.
+- Ask an agent, in the builder, has a field for what you want to change, which goes into the sentence to copy.
+- The list of pages has a view of the published ones.
+- A button in the builder, with a keyboard on it, lists the keys. The question mark still does.
+- When text could not be read on a colour of the theme, a button takes the nearest shade that passes, such as Use #616161.
+- The history of the site and of a page is in pages, and shows only the changes of some days, or those that one person, one token or a local agent made, when you ask.
+
+### Changed
+
+- At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
+- An administrator can close Set up your site and the warning about pages that have no text without JavaScript, on the dashboard. Customise brings them back. A local site starts without that warning.
+- What the module Search engines called Pages to check is now Page reviews, in the menu and on its screen, and on the dashboard Page reviews due counts the pages whose review day has come. Give the site a header, on the dashboard, opens the builder of the header.
+- The link to the license under an image tells search engines what it is.
+- A block that something uses can no longer be chosen for removal, and its page says so. What uses it is named with its title, such as the page Our team, and leads there. So do the reasons why blocks were not installed, which are sentences now and name the entry of the package that does not belong there.
+- The history says each change in words, such as who may publish, hiding from search engines or permission to train AI models, in place of the names of the fields. So it does for the AI agents.
+- An AI agent can leave out the id, the version and the children of a new block: the block gets them, and the answer lists what was added. The answer to a change of a page, an article, a product or an offer also gives the new revision at its top.
+- When an AI agent sends a block that is code, the refusal says only that, and no refusal repeats a whole block any more.
+- You choose a language from a list that you search by name or by tag, and no longer type its tag: the language of the site, the others that you add, and that of a page. The AI agents choose from the same list. A language that a site has already keeps working, also when it is not there.
+- After you restore an old state of the site, the panel opens where the change was that you undid, such as the theme or the builder of the header. The window that asks says that the languages added since stay, and when there is nothing else to bring back the panel says that nothing changed.
+- Without Let the content train AI models, /robots.txt also asks Google-Extended, CCBot, Applebot-Extended, Bytespider and meta-externalagent to stay out, beside GPTBot and ClaudeBot. A site that has it off already asks them too from this release. The panel names them all.
+- In /llms.txt the title over the pages of another language has its name, such as Pages in Italian.
+- The AI agents read in the history who made each change and what it was, also Local agent, and a choice that is refused, such as a font of the theme, comes with the values that are accepted.
+- The sections of the settings of the site, such as Identity, Theme and History, are always in sight, each with its icon: in a column beside the content, or on a phone in a row under the title. Header and Footer say that they open the builder.
+- In the theme the wheel over the preview moves the page first, so that the fonts, the corners and the space below are not missed, and the preview stays where it is.
+- In the builder the choices of a block are in words, such as Left, Small and Normal, in place of start, sm and Default (md), and the help under a field is one short sentence. The AI agents still get the values and all of the help.
+- The Page tab of the builder is all groups, each with its icon. General, with the title and the path, is the first and the only one open at first, also for a page in more languages and for an article.
+- The bar of the selected block and what the builder draws over the page have the colours of the panel, and no longer the dark blue of the site. So has the notice that an AI agent proposes something.
+- The bar of the selected block no longer lies on another block: without free room above, it is inside the top edge of its own, or under a block that is too narrow for it.
+- The preview of the builder leaves room under the page, so that its bar covers nothing at the end.
+- The page that compares a proposed version with the public one gives each block its name and its place, such as Heading in column 2 of 3, in place of a type and a code.
+- The history of a page and of the site always says who made a change: also Local agent, for an agent or a command on the server, and A deleted account, for a person who is no longer there. For changes from before this release it cannot tell those two apart, and says Local agent.
+- In the builder a block dropped between two columns goes into the nearest one, and no longer beside them on a row of its own. One that you click, paste or move to a grid with columns goes into a column too.
+- When a section goes away because its last block was moved, a message says so and has Undo.
+- The buttons at the top of the builder stay in their places in all the states of a page, and none is cut off or covered on a small screen. That you have not saved is said under the title.
+- For who uses a screen reader, each button that adds a block or a section in the builder says where, such as column 2 of 3.
+- Every page of the panel uses the whole width of the window. Your images and the blocks are in more columns on a large screen, and the settings of the site and of your account are cards side by side.
+- The main buttons of the panel say with an icon what they do, such as Save, Publish or Add, and each card has an icon beside its title.
+- In the trash, a page that was just deleted is removed in 30 days, and no longer in 29.
+- Every search of the panel looks and works the same: a button clears it, and Cmd or Ctrl with K goes to it. The window that chooses an image or a page no longer moves while it searches.
+- A search of the blocks, in their list and in the builder, shows first those with the words in their name, and then those that only speak of them in their description.
+- In the panel an error goes away as soon as you change the field that it is about, and what the last action came to, such as 7 of 7 uploaded, goes away when the next one starts.
+- The panel says what to do about a field, such as Write a title or Start with https://, in place of the rule of the server. The answers to the AI agents stay as they were.
+
+### Fixed
+
+- Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
+- An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
+- When you add a redirect, Enter sends the form also from the box Gone for good.
+- In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
+- Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
+- After a save that was refused, Checks counts only what there is to fix, and says each thing once.
 
 ## [0.3.0] - 2026-12-25
 

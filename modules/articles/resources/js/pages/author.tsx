@@ -1,5 +1,11 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Building2, ExternalLink, Trash2, UserRound } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import {
+    BadgeCheck,
+    Building2,
+    ExternalLink,
+    Trash2,
+    UserRound,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ImageDialog } from '@/components/blocks/image-input';
@@ -15,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { AuthorPreview, Face } from './author-preview';
 import { DeleteAuthor } from './delete-author';
@@ -257,7 +264,7 @@ export default function Author({
                             save();
                         }}
                     >
-                        <SectionCard title="Who they are">
+                        <SectionCard icon={UserRound} title="Who they are">
                             <div className="space-y-5">
                                 <div className="space-y-2">
                                     <p
@@ -373,7 +380,10 @@ export default function Author({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="Why to trust them">
+                        <SectionCard
+                            icon={BadgeCheck}
+                            title="Why to trust them"
+                        >
                             <div className="space-y-5">
                                 {area(
                                     'about',
@@ -393,7 +403,10 @@ export default function Author({
                             </div>
                         </SectionCard>
 
-                        <SectionCard title="Where to read more">
+                        <SectionCard
+                            icon={ExternalLink}
+                            title="Where to read more"
+                        >
                             <div className={pair}>
                                 {field(
                                     'page',

@@ -4,6 +4,7 @@ import PageController from '@/actions/App/Http/Controllers/Admin/PageController'
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import type { BlockInstance } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
+import { useFreshErrors } from '@/hooks/use-form';
 
 export type StoredPage = {
     id: number;
@@ -166,6 +167,8 @@ export function useSave({
         },
         isBusy,
         errors: ofBlocks(saving.errors, part),
+        /** Why it did not save what is written about the page, for as long as it is still written. */
+        fields: ofBlocks(useFreshErrors(saving.errors, doc), part),
         refusal: publishing.errors as Record<string, string>,
         revision,
         setRevision,

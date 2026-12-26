@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useHttp } from '@inertiajs/react';
+import { ImageUp } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import MediaController from '@/actions/App/Http/Controllers/Admin/MediaController';
 import { Library } from '@/components/blocks/library';
+import InputError from '@/components/input-error';
+import { imageFiles, MediaPicture } from '@/components/media-picture';
 import { StorageLinkAlert } from '@/components/storage-link-alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,22 +71,88 @@ export function ImageDialog({
     onOpenChange: (open: boolean) => void;
     onPick: OnPick;
 }) {
+    const pick: OnPick = (src, alt) => {
+        onPick(src, alt);
+        onOpenChange(false);
+    };
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent className="sm:max-w-3xl">
                 <DialogTitle>Choose an image</DialogTitle>
-                <DialogDescription>
-                    The images uploaded on the Media page.
-                </DialogDescription>
-                <Images
-                    onPick={(src, alt) => {
-                        onPick(src, alt);
-                        onOpenChange(false);
-                    }}
-                />
+                <Upload onPick={pick} />
+                <Images onPick={pick} />
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** Uploads one image and chooses it. Closing the window before the answer chooses nothing. */
+function Upload({ onPick }: { onPick: OnPick }) {
+    const input = useRef<HTMLInputElement>(null);
+    const [refused, setRefused] = useState('');
+    const { submit, transform, cancel, processing } = useHttp<
+        { file: File | null },
+        { image: MediaItem }
+    >({ file: null });
+
+    useEffect(() => cancel, [cancel]);
+
+    const upload = (file: File) => {
+        setRefused('');
+        transform(() => ({ file }));
+        const fail = () =>
+            setRefused(
+                'The upload did not finish. The file may be larger than the server takes.',
+            );
+        submit(MediaController.store(), {
+            onSuccess: ({ image }) => onPick(image.src, image.alt),
+            onError: (errors) => setRefused(Object.values(errors)[0]),
+            onHttpException: fail,
+            onNetworkError: fail,
+        }).catch(() => {
+            // Said above, or the window was closed.
+        });
+    };
+
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <DialogDescription>
+                    Those of the library, or a new one from this device.
+                </DialogDescription>
+                <input
+                    ref={input}
+                    type="file"
+                    hidden
+                    aria-label="Image to upload"
+                    accept={imageFiles}
+                    onChange={({ target }) => {
+                        const file = target.files?.[0];
+                        target.value = '';
+
+                        if (file) {
+                            upload(file);
+                        }
+                    }}
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={processing}
+                    onClick={() => input.current?.click()}
+                >
+                    <ImageUp aria-hidden="true" />
+                    {processing ? 'Uploading…' : 'Upload an image'}
+                </Button>
+            </div>
+            {refused && (
+                <div role="alert">
+                    <InputError message={refused} />
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -93,7 +164,7 @@ const Images = ({ onPick }: { onPick: OnPick }) => (
         hint="File name or alternative text"
         empty={{
             search: 'No image matches the search.',
-            all: 'No images yet. Upload one on the Media page.',
+            all: 'No images yet. Upload the first one.',
         }}
         address={(search) =>
             library.url(search ? { query: { search } } : undefined)
@@ -103,21 +174,19 @@ const Images = ({ onPick }: { onPick: OnPick }) => (
         {({ linked, media }) => (
             <>
                 {!linked && <StorageLinkAlert />}
-                <ul className="grid max-h-[50svh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-4">
-                    {media.data.map(({ id, src, thumbnail, name, alt }) => (
-                        <li key={id}>
+                <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+                    {media.data.map((item) => (
+                        <li key={item.id} className="min-w-0">
                             <button
                                 type="button"
-                                title={name}
-                                onClick={() => onPick(src, alt)}
-                                className="block w-full overflow-hidden rounded-lg border bg-muted transition-colors outline-none hover:border-foreground/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                // What is not all in sight: a long name, and what the picture shows.
+                                title={[item.name, item.alt]
+                                    .filter(Boolean)
+                                    .join('\n')}
+                                onClick={() => onPick(item.src, item.alt)}
+                                className="group relative block w-full rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >
-                                <img
-                                    src={thumbnail}
-                                    alt={alt ?? name}
-                                    loading="lazy"
-                                    className="aspect-square w-full object-contain text-xs"
-                                />
+                                <MediaPicture item={item} />
                             </button>
                         </li>
                     ))}

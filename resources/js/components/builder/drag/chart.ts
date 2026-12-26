@@ -1,7 +1,7 @@
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { ChartItem, Holder } from '@/components/builder/drag/aim';
-import { nameOf } from '@/components/builder/document';
+import { hasColumns, nameOf } from '@/components/builder/document';
 import { boxOf, isRowOf } from '@/components/builder/elements';
 import type { Box, Elements } from '@/components/builder/elements';
 
@@ -56,6 +56,7 @@ const itemsOf = (
                           id: block.id,
                           title: type.title,
                           takes: type.children,
+                          isColumns: hasColumns(block),
                           box,
                           ...contentOf(block, elements, box, origin),
                           items,

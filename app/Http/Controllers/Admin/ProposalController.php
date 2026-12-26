@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class ProposalController extends Controller
 {
-    public function show(Page $page): Response
+    public function show(Page $page, BlockRegistry $registry): Response
     {
         $proposal = $page->proposal()->with('user:id,name')->firstOrFail();
 
@@ -34,6 +35,9 @@ class ProposalController extends Controller
                 'createdAt' => $proposal->created_at,
             ],
             'changes' => $proposal->changes($page),
+            // To say what each block is, and where.
+            'catalogue' => $registry->catalogue(),
+            'blocks' => ['now' => $page->blocks, 'proposed' => $proposal->content->blocks],
         ]);
     }
 

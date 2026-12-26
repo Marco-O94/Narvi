@@ -43,6 +43,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useLastResult } from '@/hooks/use-last-result';
 import { languageName } from '@/lib/language';
 import { create, edit, index, trash } from '@/routes/admin/pages';
 import { show as proposal } from '@/routes/admin/pages/proposal';
@@ -71,6 +72,10 @@ const COLUMNS = 3;
 /** After a conflict, which can be with a change of one's own: Back shows the list as it was before it. */
 const refreshed = 'The list is now up to date: check the page, then try again.';
 
+/** The server names the places of the blocks as an agent does. Checks of the builder says them for people. */
+const unfinished = (count: number) =>
+    `${count === 1 ? '1 thing is' : `${count} things are`} left to fix in its blocks. Open the page: Checks lists what.`;
+
 export default function Pages({
     pages,
     view,
@@ -87,7 +92,7 @@ export default function Pages({
     /** The first pages with a proposed version. */
     proposed: { id: number; title: string }[];
 }) {
-    const [refused, setRefused] = useState<Refused | null>(null);
+    const [refused, setRefused] = useLastResult<Refused>();
     const [main, ...others] = languages;
     const filters: Record<string, string> = view === 'all' ? {} : { view };
     const see = (view: string) =>
@@ -119,10 +124,7 @@ export default function Pages({
                                 </Link>
                             </Button>
                             <Button asChild>
-                                <Link href={create()}>
-                                    <Plus aria-hidden="true" />
-                                    New page
-                                </Link>
+                                <Link href={create()}>New page</Link>
                             </Button>
                         </>
                     }
@@ -145,6 +147,7 @@ export default function Pages({
                                     items={[
                                         ['all', 'All'],
                                         ['check', 'To check'],
+                                        ['published', 'Published'],
                                         ['drafts', 'Drafts'],
                                         ...others.map((language) => [
                                             `without-${language}`,
@@ -231,9 +234,11 @@ export default function Pages({
                                 title={
                                     view === 'check'
                                         ? 'Nothing to check'
-                                        : view === 'drafts'
-                                          ? 'No drafts'
-                                          : `Every page is in ${languageName(view.replace('without-', ''))}`
+                                        : view === 'published'
+                                          ? 'Nothing is published yet'
+                                          : view === 'drafts'
+                                            ? 'No drafts'
+                                            : `Every page is in ${languageName(view.replace('without-', ''))}`
                                 }
                                 action={
                                     <Button
@@ -320,7 +325,7 @@ function PageRow({
 }: {
     page: PageItem;
     languages: string[];
-    onRefused: (refused: Refused | null) => void;
+    onRefused: (refused: Refused) => void;
 }) {
     const [asking, setAsking] = useState<'unpublish' | 'delete' | null>(null);
     // It stays while a dialog closes.
@@ -348,19 +353,24 @@ function PageRow({
             data: { revision: version.revision },
             preserveScroll: true,
             preserveState: true,
-            onSuccess: () => onRefused(null),
-            onError: ({ revision, ...others }) =>
+            onError: ({ revision, ...errors }) => {
+                const others = Object.entries(errors);
+                // Its path or its language can be the reason too, which the server says for people.
+                const ofPage = others.filter(
+                    ([place]) => !place.startsWith('blocks'),
+                );
+                const count = others.length - ofPage.length;
+
                 onRefused({
                     title: `“${version.title}” is still a draft`,
                     errors: revision
                         ? { revision: `${revision} ${refreshed}` }
-                        : Object.fromEntries(
-                              Object.entries(others).map(([place, message]) => [
-                                  place,
-                                  `${place}: ${message}`,
-                              ]),
-                          ),
-                }),
+                        : {
+                              ...Object.fromEntries(ofPage),
+                              ...(count > 0 && { blocks: unfinished(count) }),
+                          },
+                });
+            },
         });
 
     const ask = (name: typeof asking, version: Version) => {
@@ -514,20 +524,14 @@ function PageRow({
                     description={`Visitors who open ${asked.path} get “not found”. The page stays here as a draft, and you can publish it again.`}
                     confirmLabel="Unpublish page"
                     tone="default"
-                    form={{
-                        ...PageController.unpublish.form(asked.id),
-                        onSuccess: () => onRefused(null),
-                    }}
+                    form={PageController.unpublish.form(asked.id)}
                 />
                 <ConfirmDialog
                     {...dialog('delete')}
                     title={`Delete “${asked.title}”?`}
                     description={`The page at ${asked.path} goes to the trash: visitors stop seeing it, and another page can take its path. You can restore it from there for 30 days.`}
                     confirmLabel="Delete page"
-                    form={{
-                        ...PageController.destroy.form(asked.id),
-                        onSuccess: () => onRefused(null),
-                    }}
+                    form={PageController.destroy.form(asked.id)}
                 />
             </DataCell>
         </DataTableRow>

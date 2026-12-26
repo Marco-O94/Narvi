@@ -38,7 +38,7 @@ php artisan narvi:verify --json
             "file": "blocks/acme/checklist/fixtures.json",
             "path": "/0/props/size",
             "rule": "enum",
-            "message": "The data should match one item from enum",
+            "message": "The value must be one of \"sm\", \"md\", \"lg\".",
             "found": "xl"
         }
     ],
@@ -127,7 +127,7 @@ bound prop required in the composite.
 | `children`  | A block sits under a parent that does not accept it                                              | Move it, or add its type to the parent's `children` when the parent should hold it |
 | `shipped`   | A composite of a module has the type of a block in `blocks/`                                     | Remove one of the two                                                              |
 | `cycle`     | A composite contains itself, directly or through others                                          | Break the loop named in the message                                                |
-| `source`    | No installed module answers the `data.source` of the block                                       | Correct the name, or register it in the module with `Modules::source()`            |
+| `source`    | Neither an installed module nor the core answers the `data.source` of the block                  | Correct the name, or register it in the module with `Modules::source()`            |
 | `size`      | Once expanded, an instance is over 5000 blocks or 1 MB of props, or nested deeper than 64 levels | Use fewer or flatter blocks                                                        |
 
 ### Component source

@@ -25,7 +25,7 @@
             "videoId": {
                 "type": "string",
                 "pattern": "^([A-Za-z0-9_-]{11}|[0-9]{1,11})$",
-                "description": "The id alone, never an address. YouTube: the 11 characters after \"watch?v=\" or \"youtu.be/\", such as \"aqz-KE-bpKQ\". Vimeo: the number after \"vimeo.com/\", such as \"76979871\". An id of the other provider shows an error in place of the video."
+                "description": "The last part of the address of the video, such as aqz-KE-bpKQ in youtube.com/watch?v=aqz-KE-bpKQ. The id alone, never an address. YouTube: the 11 characters after \"watch?v=\" or \"youtu.be/\", such as \"aqz-KE-bpKQ\". Vimeo: the number after \"vimeo.com/\", such as \"76979871\". An id of the other provider shows an error in place of the video."
             },
             "title": {
                 "type": "string",

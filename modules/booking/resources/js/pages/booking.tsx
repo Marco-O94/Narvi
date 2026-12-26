@@ -2,14 +2,20 @@ import { Head, Link } from '@inertiajs/react';
 import {
     Ban,
     CalendarClock,
-    Check,
+    CalendarDays,
+    CalendarX,
+    CreditCard,
     DoorOpen,
     HandCoins,
+    History as HistoryIcon,
     Hourglass,
     KeyRound,
     Link2,
+    Mail,
     OctagonAlert,
+    Tag,
     Undo2,
+    UserRound,
     UserX,
 } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
@@ -374,7 +380,6 @@ export default function BookingPage({
                                         Refuse
                                     </Button>
                                     <Button onClick={() => show('accept')}>
-                                        <Check aria-hidden="true" />
                                         Accept
                                     </Button>
                                 </>
@@ -652,7 +657,7 @@ export default function BookingPage({
                 <Columns
                     aside={
                         <>
-                            <SectionCard title="Guest">
+                            <SectionCard icon={UserRound} title="Guest">
                                 {booking.is_anonymised ? (
                                     <p className="text-sm/6">
                                         The name and the contacts are gone,
@@ -695,7 +700,10 @@ export default function BookingPage({
                                 )}
                             </SectionCard>
 
-                            <SectionCard title="When they cancel">
+                            <SectionCard
+                                icon={CalendarX}
+                                title="When they cancel"
+                            >
                                 <ul className="space-y-1 text-sm/6">
                                     {booking.cancellation.map(
                                         ({ until, percent }) => (
@@ -718,7 +726,7 @@ export default function BookingPage({
                         </>
                     }
                 >
-                    <SectionCard title="What and when">
+                    <SectionCard icon={CalendarDays} title="What and when">
                         <dl className="grid gap-x-6 gap-y-3 text-sm/6 sm:grid-cols-2 [&_dt]:text-muted-foreground">
                             <div>
                                 <dt>When</dt>
@@ -767,6 +775,7 @@ export default function BookingPage({
                     </SectionCard>
 
                     <SectionCard
+                        icon={Tag}
                         title="Price"
                         action={
                             <span className="text-sm text-muted-foreground">
@@ -862,7 +871,11 @@ export default function BookingPage({
                     </SectionCard>
 
                     {payments.length + refunds.length > 0 && (
-                        <SectionCard title="Payments and refunds" flush>
+                        <SectionCard
+                            icon={CreditCard}
+                            title="Payments and refunds"
+                            flush
+                        >
                             <ul className="divide-y text-sm/6">
                                 {payments.map((payment) => (
                                     <li key={payment.id} className="py-3">
@@ -1005,7 +1018,7 @@ export default function BookingPage({
                     )}
 
                     {mails.length > 0 && (
-                        <SectionCard title="Mails" flush>
+                        <SectionCard icon={Mail} title="Mails" flush>
                             <ul className="divide-y text-sm/6">
                                 {mails.map((mail) => (
                                     <li key={mail.id} className="py-3">
@@ -1042,7 +1055,7 @@ export default function BookingPage({
                         </SectionCard>
                     )}
 
-                    <SectionCard title="What happened">
+                    <SectionCard icon={HistoryIcon} title="What happened">
                         <ol className="space-y-2 text-sm/6">
                             {history.map((entry) => (
                                 <li

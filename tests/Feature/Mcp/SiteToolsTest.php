@@ -19,7 +19,7 @@ class SiteToolsTest extends TestCase
     {
         NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => ' Oak ', 'description' => 'Furniture.', 'language' => 'it', 'footer' => [self::heading()]])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer'], 'revision' => 1]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer'], 'revision' => 1, 'filled' => [], 'warnings' => []]);
 
         NarviServer::tool(SaveSite::class, ['revision' => 1, 'header' => [self::heading()], 'description' => null])->assertOk();
 
@@ -30,6 +30,19 @@ class SiteToolsTest extends TestCase
             'header.0.type' => 'core/heading',
             'footer.0.type' => 'core/heading',
         ]);
+    }
+
+    public function test_the_blocks_of_the_header_the_footer_and_a_language_get_what_they_miss(): void
+    {
+        $section = fn (): object => (object) ['type' => 'core/section', 'props' => (object) []];
+
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'header' => [$section()], 'footer' => [$section()], 'languages' => (object) ['it' => (object) ['header' => [$section()]]]])
+            ->assertOk()
+            ->assertStructuredContentPath('filled', fn ($filled): bool => collect($filled)->pluck('path')->all() === ['/header/0', '/footer/0', '/languages/it/header/0']);
+
+        $site = Site::current();
+        $this->assertSame([1, []], [$site->header[0]->version, $site->languages->it->header[0]->children]);
+        $this->assertCount(3, array_unique([$site->header[0]->id, $site->footer[0]->id, $site->languages->it->header[0]->id]));
     }
 
     public function test_a_description_of_zero_is_a_description(): void
@@ -66,7 +79,7 @@ class SiteToolsTest extends TestCase
     {
         NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => 'Oak', 'dry_run' => true])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name'], 'revision' => 0]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name'], 'revision' => 0, 'filled' => [], 'warnings' => []]);
 
         $this->assertDatabaseEmpty('settings');
     }

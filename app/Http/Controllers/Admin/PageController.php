@@ -9,13 +9,14 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
-use App\Rules\LanguageTag;
+use App\Rules\PagePath;
 use App\Site;
 use App\SiteFrame;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,6 +39,7 @@ class PageController extends Controller
         $languages = array_map(strval(...), array_keys((array) $site->languages));
         $views = [
             'check' => ['has_proposal', []],
+            'published' => ['has_public', []],
             'drafts' => ['has_draft', []],
             ...array_combine(array_map(fn (string $language): string => "without-$language", $languages), array_map(fn (string $language): array => ['? <> all(in_languages)', [$language]], $languages)),
         ];
@@ -102,9 +104,9 @@ class PageController extends Controller
         ));
     }
 
-    public function create(BlockRegistry $registry, SiteFrame $frame): Response
+    public function create(Request $request, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        return $this->editor(null, $registry, $frame);
+        return $this->editor($request, null, $registry, $frame);
     }
 
     public function store(PageRequest $request): RedirectResponse
@@ -117,9 +119,9 @@ class PageController extends Controller
         return redirect()->route('admin.pages.edit', $page);
     }
 
-    public function edit(Page $page, BlockRegistry $registry, SiteFrame $frame): Response
+    public function edit(Request $request, Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
-        return $this->editor($page, $registry, $frame);
+        return $this->editor($request, $page, $registry, $frame);
     }
 
     public function update(PageRequest $request, Page $page): RedirectResponse
@@ -136,13 +138,26 @@ class PageController extends Controller
     }
 
     /**
+     * Whether the page changed after the revision that an open editor holds, as JSON. The editor asks now and then.
+     */
+    public function revision(Request $request, int $id): JsonResponse
+    {
+        return response()->json(Revision::newer($id, $request->integer('revision'), Page::query()->whereKey($id)->value('revision')));
+    }
+
+    /**
      * Start the version of a page in another language, as a draft that holds a copy of what is saved.
      */
     public function translate(Request $request, Page $page): RedirectResponse
     {
-        ['language' => $language] = $request->validate(['language' => ['required', new LanguageTag]]);
+        ['language' => $language] = $request->validate(['language' => ['required', Rule::in(Site::current()->allLanguages())]]);
         $copy = $page->translation($language);
         self::refuse($copy->languageViolations());
+
+        if (Page::query()->where('path', $copy->path)->exists() || ($copy->path !== '/' && PagePath::isTaken($copy->path))) {
+            throw ValidationException::withMessages(['language' => __('The path :path is taken. Move what is there, or choose it as the same page in another language.', ['path' => $copy->path])]);
+        }
+
         $copy->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Draft created. Its text is a copy: translate it.')]);
@@ -281,7 +296,7 @@ class PageController extends Controller
         }
     }
 
-    private function editor(?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
+    private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
         $modules = app(Modules::class);
         $main = Site::current();
@@ -310,9 +325,9 @@ class PageController extends Controller
                 array_keys($modules->pageTabs),
                 $modules->pageTabs,
             ),
-            'history' => $page === null ? [] : Revision::history($page->id),
+            'history' => $page === null ? null : Revision::listing($request, $page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site),
+            'frame' => $frame->of($site, $page),
             // For the preview of what search engines and shared links show.
             'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),

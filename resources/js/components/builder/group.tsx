@@ -1,4 +1,5 @@
 import { ChevronRight, CircleAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -35,6 +36,7 @@ const Content = ({ children }: { children: ReactNode }) => (
 
 /** A part of the Page tab. Closed it still says the essential. */
 export function Group({
+    icon: Icon,
     title,
     summary,
     note,
@@ -42,6 +44,8 @@ export function Group({
     startsOpen = false,
     children,
 }: {
+    /** Beside the title. */
+    icon: LucideIcon;
     title: string;
     /** Seen while it is closed, such as "English, Italian". */
     summary: string;
@@ -49,6 +53,7 @@ export function Group({
     note?: ReactNode;
     /** The errors of its fields, as one text. */
     problem?: string;
+    /** For the first one of the tab. */
     startsOpen?: boolean;
     children: ReactNode;
 }) {
@@ -58,6 +63,10 @@ export function Group({
         <Collapsible open={open} onOpenChange={setOpen} className="border-b">
             <h3>
                 <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-4 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+                    <Icon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                    />
                     <span className="text-sm/5 font-semibold whitespace-nowrap">
                         {title}
                     </span>

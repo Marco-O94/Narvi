@@ -21,8 +21,8 @@ class CoreBlocksTest extends TestCase
         $this->assertSame(
             [
                 'badge', 'box', 'button', 'call-to-action', 'card', 'carousel', 'columns', 'countdown', 'divider', 'faq', 'feature-grid', 'gallery',
-                'grid', 'heading', 'hero', 'hero-with-image', 'icon', 'image', 'list', 'map', 'nav', 'quote', 'section', 'spacer', 'stack',
-                'styled-text', 'tabs', 'text', 'video',
+                'grid', 'heading', 'hero', 'hero-with-image', 'icon', 'image', 'language-switch', 'list', 'map', 'nav', 'quote', 'section', 'spacer',
+                'stack', 'styled-text', 'tabs', 'text', 'video',
             ],
             // The others are copies of the blocks of modules.
             array_map(basename(...), array_values(array_filter($report->blocks, fn (string $block): bool => str_starts_with($block, 'blocks/core/')))),
