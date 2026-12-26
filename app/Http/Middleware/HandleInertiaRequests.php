@@ -4,8 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Http\PanelErrorPage;
 use App\Integrations;
+use App\Languages;
 use App\Models\Page;
 use App\Models\User;
+use App\PanelLanguage;
 use App\Site;
 use App\Theme;
 use Closure;
@@ -79,7 +81,11 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             // Only the panel shows it.
             'name' => $site->name ?? config('app.name'),
-            ...PanelErrorPage::isPanel($request) ? ['panelLanguage' => app()->getLocale()] : [],
+            ...PanelErrorPage::isPanel($request) ? [
+                'panelLanguage' => app()->getLocale(),
+                // For the menu of the account: each in its own words.
+                'panelLanguages' => collect(PanelLanguage::ALL)->mapWithKeys(fn (string $tag): array => [$tag => Languages::ownName($tag)]),
+            ] : [],
             'auth' => [
                 'user' => $user,
             ],
