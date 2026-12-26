@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             name: string;
             /** Of the panel, on its screens only. */
             panelLanguage?: string;
+            panelLanguages?: Record<string, string>;
             auth: Auth;
             /** The menu entries of the modules that the user may see, in the order of the menu. */
             moduleNavigation: ModuleEntry[];
