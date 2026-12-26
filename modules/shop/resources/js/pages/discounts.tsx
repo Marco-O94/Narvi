@@ -10,6 +10,7 @@ import {
     ListCard,
     NameCell,
 } from '@/components/data-table';
+import { MomentField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Form } from '@/components/form';
@@ -363,19 +364,22 @@ function DiscountDialog({
                             required={name === 'value'}
                             error={errors[name]}
                         >
-                            {(control) => (
-                                <Input
-                                    {...control}
-                                    name={name}
-                                    type={
-                                        name.endsWith('_at')
-                                            ? 'datetime-local'
-                                            : 'text'
-                                    }
-                                    inputMode="decimal"
-                                    defaultValue={value}
-                                />
-                            )}
+                            {(control) =>
+                                name.endsWith('_at') ? (
+                                    <MomentField
+                                        {...control}
+                                        name={name}
+                                        defaultValue={value}
+                                    />
+                                ) : (
+                                    <Input
+                                        {...control}
+                                        name={name}
+                                        inputMode="decimal"
+                                        defaultValue={value}
+                                    />
+                                )
+                            }
                         </FieldRow>
                     );
 

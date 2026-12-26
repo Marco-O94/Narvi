@@ -8,6 +8,7 @@ import {
     DataTableRow,
     NameCell,
 } from '@/components/data-table';
+import { MomentField } from '@/components/date-field';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Appear, Leave } from '@/components/motion';
@@ -77,7 +78,7 @@ const names: Record<string, string> = {
     sale_until: msg('the end of the reduction of :name'),
 };
 
-/** A moment as the field of a browser wants it, in the time zone of the person. */
+/** A moment as MomentField wants it, in the time zone of the person. */
 export const local = (moment: string | null): string => {
     if (moment === null) {
         return '';
@@ -221,19 +222,27 @@ function PriceForm({
             hint={hint}
             error={errorOf(variant, name)}
         >
-            {(control) => (
-                <Input
-                    {...control}
-                    type={name === 'sale_price' ? 'text' : 'datetime-local'}
-                    inputMode={name === 'sale_price' ? 'decimal' : undefined}
-                    className="tabular-nums"
-                    disabled={!mayChange}
-                    value={row[name]}
-                    onChange={({ target }) =>
-                        set(chosen, { [name]: target.value })
-                    }
-                />
-            )}
+            {(control) =>
+                name === 'sale_price' ? (
+                    <Input
+                        {...control}
+                        inputMode="decimal"
+                        className="tabular-nums"
+                        disabled={!mayChange}
+                        value={row[name]}
+                        onChange={({ target }) =>
+                            set(chosen, { [name]: target.value })
+                        }
+                    />
+                ) : (
+                    <MomentField
+                        {...control}
+                        disabled={!mayChange}
+                        value={row[name]}
+                        onChange={(value) => set(chosen, { [name]: value })}
+                    />
+                )
+            }
         </FieldRow>
     );
 

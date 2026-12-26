@@ -1,10 +1,16 @@
-import { Link, router } from '@inertiajs/react';
-import { LogOut, SunMoon, UserRound } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Languages, LogOut, SunMoon, UserRound } from 'lucide-react';
+import AppearanceController from '@/actions/App/Http/Controllers/Settings/AppearanceController';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { t } from '@/lib/t';
@@ -19,6 +25,7 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const { panelLanguages = {} } = usePage().props;
 
     const handleLogout = () => {
         cleanup();
@@ -54,6 +61,36 @@ export function UserMenuContent({ user }: Props) {
                         {t('Appearance')}
                     </Link>
                 </DropdownMenuItem>
+                <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="gap-2 max-md:min-h-10 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground">
+                        <Languages />
+                        {t('Language')}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                        {/* The server answers with a full load: the words of the panel are loaded once. */}
+                        <DropdownMenuRadioGroup
+                            value={user.language ?? ''}
+                            onValueChange={(language) =>
+                                router.put(AppearanceController.update.url(), {
+                                    language: language || null,
+                                })
+                            }
+                        >
+                            {Object.entries({
+                                '': t('Browser language'),
+                                ...panelLanguages,
+                            }).map(([tag, name]) => (
+                                <DropdownMenuRadioItem
+                                    key={tag}
+                                    value={tag}
+                                    lang={tag || undefined}
+                                >
+                                    {name}
+                                </DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                </DropdownMenuSub>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

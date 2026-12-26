@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { chooseDay } from '@/components/date-field.testing';
 import { act, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -211,7 +212,8 @@ test('prices are sent in cents on the revision that was read, and the errors com
     await act(async () => root.render(<Prices {...prices} />));
     await press('Reduction and history of M');
     await type('sale_price-1', '99,5');
-    await type('sale_from-1', '2027-03-02T10:00');
+    await chooseDay('sale_from-1', '2027-03-02');
+    await type('sale_from-1-time', '10:00');
 
     // Somebody else changed it meanwhile.
     await act(async () =>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dayIn } from '@/components/date-field.testing';
 import { act, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -269,7 +270,9 @@ test('a code keeps its name and its moments, and one that was used stays', async
     expect(names(edit)).toEqual(['Edit']);
     await act(async () => edit[0].click());
     expect(field('code').disabled).toBe(true);
-    expect(field('ends_at').value).toBe(local(discount.ends_at));
+    expect(`${dayIn('ends_at')}T${field('ends_at-time').value}`).toBe(
+        local(discount.ends_at),
+    );
     await type(field('max_uses'), '');
     await press('Save');
     expect(sent.mock.calls[0]).toEqual([

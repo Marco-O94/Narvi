@@ -7,6 +7,7 @@ import {
     ListCard,
     NameCell,
 } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Page, PageHeader } from '@/components/page';
@@ -15,7 +16,6 @@ import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { day, priced } from '@/pages/modules/shop/amounts';
 import { nameOf, statesOf } from '@/pages/modules/shop/order-parts';
 import type { OrderRow } from '@/pages/modules/shop/order-parts';
@@ -230,12 +230,7 @@ export default function Orders({
                                     required
                                 >
                                     {(control) => (
-                                        <Input
-                                            {...control}
-                                            type="date"
-                                            name={name}
-                                            required
-                                        />
+                                        <DateField {...control} name={name} />
                                     )}
                                 </FieldRow>
                             ))}

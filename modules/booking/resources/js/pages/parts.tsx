@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { DateField } from '@/components/date-field';
 import { FieldRow } from '@/components/field-row';
 import { StatusBadge } from '@/components/status-badge';
 import type { State } from '@/components/status-badge';
@@ -107,9 +108,6 @@ export function useTyped(value: string) {
         (typed: string) => setOwn({ value, typed }),
     ] as const;
 }
-
-/** While a year is typed it is 0002, then 0020. */
-export const isDate = (typed: string) => /^20\d\d-\d\d-\d\d$/.test(typed);
 
 export const nameOf = ({ code, is_test }: BookingRow) =>
     is_test ? t('Test booking') : (code ?? t('Not confirmed'));
@@ -223,14 +221,18 @@ export function Line({
             error={error}
             required={required}
         >
-            {(control) => (
-                <Input
-                    {...control}
-                    {...input}
-                    value={value}
-                    onChange={({ target }) => onChange(target.value)}
-                />
-            )}
+            {(control) =>
+                input.type === 'date' ? (
+                    <DateField {...control} value={value} onChange={onChange} />
+                ) : (
+                    <Input
+                        {...control}
+                        {...input}
+                        value={value}
+                        onChange={({ target }) => onChange(target.value)}
+                    />
+                )
+            }
         </FieldRow>
     );
 }
