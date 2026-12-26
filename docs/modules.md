@@ -77,7 +77,7 @@ A module has nothing to check. It does everything in its provider, and nothing i
 
 - **Its tables always exist.** Narvi runs `database/migrations/` of every included module, on or off, so an update has one set of migrations for every site, and turning a module on changes only a setting. It finds them next to `src/`, so **the provider lies directly in `src/`**: from `src/Providers/` they are not found, and nothing says so. Do
   not call `loadMigrationsFrom()`. The migrations follow [the rules of the releases](updates.md#making-a-release) like those of the core.
-- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete-says).
+- **Its data stays**, and is there again when it is turned back on. What its schedule would delete waits too, such as the suspected spam of the contact form, unless the module deletes it with [`turningOff()`](#turningoffmodule-delete-deleted-stays-notes).
 - **Its files are in every build**: `narvi:modules:publish`, `narvi:modules` and `narvi:verify` look at every included module, because nothing is built on a server.
 - **Its images are safe from `narvi:media:orphans`**, the one other command that registers every provider, for as long as it runs: it asks each module which [images](#imagesmodule-uses) it uses before it deletes a file.
 - **A page that uses one of its blocks** keeps it, and visitors see the rest: a block that holds nothing else, such as a section around the form, goes with it. The builder shows a notice in its place. Until
@@ -496,7 +496,7 @@ $modules->images('shop', fn (): Collection => Product::query()->get()->map(fn (P
 - `holds` is anything that `json_encode()` can write, with the addresses of the images somewhere in it. Count what was deleted and can come back.
 - It is called each time a person opens the details of an image or deletes one: select only the columns that you need.
 
-### `turningOff($module, $delete, $says)`
+### `turningOff($module, $delete, $deleted, $stays, $notes)`
 
 Deletes what must not stay while the module is off, in the transaction that turns it off. The schedule of a module that is off does not run, so personal data that it deletes after some days would stay without a limit.
 
@@ -506,7 +506,21 @@ $modules->turningOff('stats', fn () => WaitingEvent::query()->delete());
 
 Delete only that. What a person wrote or set stays, for when the module is turned on again.
 
-The panel asks before it turns a module off, and says "Its data stays, and is there again when you turn it back on". When a person would miss something of what you delete, give `$says`, which takes the place of that sentence: what is deleted for good, and what stays.
+The panel asks before it turns a module off, and says "Its data stays, and is there again when you turn it back on". When a person would miss something of what you delete, give the lists that take the place of that sentence. `narvi:modules:turn` prints them too.
+
+```php
+$modules->turningOff(
+    'stats',
+    fn () => WaitingEvent::query()->delete(),
+    deleted: ['The events that still wait'],
+    stays: ['The results'],
+    notes: ['Nothing is measured.'],
+);
+```
+
+- `$deleted` is what is deleted for good, `$stays` what is there again when the module is turned back on, and `$notes` what to know while it is off.
+- Each item is a short text of its own: a thing in the first two, a sentence in `$notes`. A person reads them before a deletion that cannot be undone.
+- They are texts of the panel that [the check cannot find](panel-language.md#where-the-translations-are): add each to a file in `lang/keys/`.
 
 ### `staysOn($module, $reason)`
 
