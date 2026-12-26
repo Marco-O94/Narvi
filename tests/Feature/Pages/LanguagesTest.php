@@ -225,28 +225,32 @@ class LanguagesTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $page = $this->page('/chi-siamo');
-        $this->page('/en/chi-siamo', 'en');
 
         $this->post(route('admin.pages.translate', $page), ['language' => 'en'])->assertSessionHasNoErrors();
         $copy = Page::query()->latest('id')->first();
         $this->assertInstanceOf(Page::class, $copy);
-        $this->assertSame(['/en/chi-siamo/2', 'en', null, $page->group()], [$copy->path, $copy->language, $copy->published_at, $copy->group()]);
+        $this->assertSame(['/en/chi-siamo', 'en', null, $page->group()], [$copy->path, $copy->language, $copy->published_at, $copy->group()]);
         $this->assertEquals($page->blocks, $copy->blocks);
         $this->assertSame(1, $page->refresh()->revision);
 
         // One for each language, and only those of the site.
         $this->post(route('admin.pages.translate', $page), ['language' => 'en'])->assertSessionHasErrors('language');
         $this->post(route('admin.pages.translate', $page), ['language' => 'fr'])->assertSessionHasErrors('language');
+        // The usual path commands: when another page has it, nothing is made and the person hears why.
+        $other = $this->page('/altro');
+        $this->page('/en/altro', 'en');
+        $this->post(route('admin.pages.translate', $other), ['language' => 'en'])->assertSessionHasErrors('language');
+        $this->assertSame(4, Page::query()->count());
         // From the translation to a third language: the same group.
         $this->post(route('admin.pages.translate', $copy), ['language' => 'de'])->assertSessionHasNoErrors();
-        $this->assertSame('/de/chi-siamo/2', Page::query()->where('language', 'de')->sole()->path);
+        $this->assertSame('/de/chi-siamo', Page::query()->where('language', 'de')->sole()->path);
 
-        $this->get(route('admin.pages.index', ['search' => 'chi-siamo/2']))->assertInertia(fn (Assert $inertia) => $inertia
+        $this->get(route('admin.pages.index', ['search' => 'de/chi-siamo']))->assertInertia(fn (Assert $inertia) => $inertia
             ->has('pages.data', 1)
             ->where('pages.data.0.path', '/chi-siamo')
             ->where('pages.data.0.language', 'it')
             ->has('pages.data.0.versions', 2)
-            ->where('pages.data.0.versions.0', fn ($version): bool => [$version['path'], $version['language'], $version['published']] === ['/de/chi-siamo/2', 'de', false])
+            ->where('pages.data.0.versions.0', fn ($version): bool => [$version['path'], $version['language'], $version['published']] === ['/de/chi-siamo', 'de', false])
             ->where('pages.data.0.versions.1.id', $copy->id));
         $this->get(route('admin.pages.edit', $copy))->assertInertia(fn (Assert $inertia) => $inertia
             ->where('page.language', 'en')
@@ -333,7 +337,7 @@ class LanguagesTest extends TestCase
         $change(['path' => '/en/about'])->assertOk()->assertStructuredContentPath('warnings', []);
         // The page itself does not take the place it leaves, and another one does.
         $change(['dry_run' => true])->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
-        $new('/it/about')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about/2'));
+        $new('/it/about')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en/about'));
 
         $new('/')->assertOk()->assertStructuredContentPath('warnings.0.message', $says('/en'));
         $new('/en')->assertOk()->assertStructuredContentPath('warnings', []);

@@ -9,6 +9,7 @@ use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
+use App\Rules\PagePath;
 use App\Site;
 use App\SiteFrame;
 use Illuminate\Http\JsonResponse;
@@ -152,6 +153,11 @@ class PageController extends Controller
         ['language' => $language] = $request->validate(['language' => ['required', Rule::in(Site::current()->allLanguages())]]);
         $copy = $page->translation($language);
         self::refuse($copy->languageViolations());
+
+        if (Page::query()->where('path', $copy->path)->exists() || ($copy->path !== '/' && PagePath::isTaken($copy->path))) {
+            throw ValidationException::withMessages(['language' => __('The path :path is taken. Move what is there, or choose it as the same page in another language.', ['path' => $copy->path])]);
+        }
+
         $copy->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Draft created. Its text is a copy: translate it.')]);

@@ -290,23 +290,16 @@ class Page extends Model
 
     /**
      * The path to propose for this page by its language: at the root in that of the site, and under the tag of any other, such as /en/about.
-     * Only a convention: any other path works too. usualPath() of resources/js/lib/language.ts proposes the same in the builder, but does not know
-     * which paths are taken.
-     *
-     * @return string one that no other page has, with a number at its end when the usual one is taken
+     * Only a convention: any other path works too. usualPath() of resources/js/lib/language.ts proposes the same in the builder. A path that
+     * another page has is proposed too: the save refuses it with the reason, and a person or an agent chooses another.
      */
     public function usualPath(): string
     {
         $first = explode('/', $this->path)[1];
         $path = in_array($first, array_map(strtolower(...), Site::current()->allLanguages()), true) ? substr($this->path, strlen("/$first")) : $this->path;
         $path = rtrim(($this->language === null ? '' : '/'.strtolower($this->language)).substr($path, 0, 200), '/');
-        $free = $path === '' ? '/' : $path;
 
-        for ($number = 2; self::query()->where('path', $free)->whereKeyNot($this->id ?? 0)->exists() || ($free !== '/' && PagePath::isTaken($free)); $number++) {
-            $free = "$path/$number";
-        }
-
-        return $free;
+        return $path === '' ? '/' : $path;
     }
 
     /**

@@ -7,6 +7,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- Translate no longer adds a number to a path that another page has: it says that the path is taken, and the path proposed to agents has no number either.
 - A visitor whose browser prefers another language of the site reads, above the header, that the page is also in that language, with a link to it. The line can be closed, and stays closed until the tab is. It uses no cookie, and it is not on pages with the blank layout.
 - Search engines are told where the page of a product, of a category of products or articles, or of what can be booked is in the other languages of the site, as they are for the pages that you build.
 - At a glance, on the dashboard, counts the versions that AI agents propose and that wait for a person, as AI changes to check, and opens the list of their pages.

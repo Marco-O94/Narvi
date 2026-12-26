@@ -48,7 +48,7 @@ A site has one language, and an administrator can [add others](site.md#languages
 In the panel, on a site with more than one language:
 
 - The Page tab has the **language**, **The same page in another language**, which takes the path of any version of an existing group, and the other languages with a link to each version. **Translate** makes the missing one: a draft with a copy of the saved page, ready to be written in the other language. Its links still lead to
-  the pages of the first one. It is at the usual path of its language, or at that path with a number when another page is there.
+  the pages of the first one. It is at the usual path of its language. When that path is taken, nothing is made and the panel says so: no number is added.
 - When you choose the language of a page, also of a new one, its path becomes the usual one of that language, and you can change it before you save. A public page then offers to [redirect the old path](#changing-the-path). A path that you wrote since you opened the page stays: **Use this path** takes the usual one.
   Unlike Translate, the builder does not look whether another page is there: saving is then refused, and you write another path.
 - The list of pages shows each page once, with its version in each language beside it.
