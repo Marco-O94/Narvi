@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AiController;
 use App\Http\Controllers\Admin\BlockController;
 use App\Http\Controllers\Admin\BlockDataController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\MarketplaceController;
 use App\Http\Controllers\Admin\MediaController;
@@ -67,8 +68,12 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
 
     Route::get('ai', AiController::class)->name('ai');
 
-    // The header and the footer are shown to every visitor, on every page.
     Route::middleware('can:administer')->group(function () {
+        // One layout for everybody who uses the panel.
+        Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
+        Route::delete('dashboard/{component}', [DashboardController::class, 'close'])->where('component', '[a-z0-9-]+/[a-z0-9-]+')->name('dashboard.close');
+
+        // The header and the footer are shown to every visitor, on every page.
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
         Route::get('site/revision', [SiteController::class, 'revision'])->middleware(LeaveSessionUnchanged::class.':idle')->name('site.revision');

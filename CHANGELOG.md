@@ -7,6 +7,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- Customise, on the dashboard, lets an administrator choose what it shows and where, for everybody who uses the panel: sections of one, two or three columns, with components that you drag or move with the keyboard. Reset to the default brings back the layout that every site starts with.
+- The modules offer lists for the dashboard while they are on: the latest messages and articles, the orders to send, the next bookings, the addresses that visitors did not find and the most viewed pages. They appear when an administrator places them.
+- An AI agent with the scope admin can read the layout of the dashboard and change it, from the same closed list of components.
 - In Media, several images can be selected and deleted at once. Those in use stay, and each is named with a link to what uses it. The images can be sorted by age, name or size, and a new view shows those that are not used anywhere.
 - The details of an image say where it is used, with links to the pages, the header, the footer, the blocks, the products, the offers and the authors.
 - An agent can write the alternative text of an image of the library, and nothing else of it. It can also list the images without one, and those that nothing uses.
@@ -27,6 +30,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
+- An administrator can close Set up your site and the warning about pages that have no text without JavaScript, on the dashboard. Customise brings them back. A local site starts without that warning.
+- On the dashboard Pages to check says that it counts the pages whose review day has come, and Give the site a header opens the builder of the header.
 - The link to the license under an image tells search engines what it is.
 - A block that something uses can no longer be chosen for removal, and its page says so. What uses it is named with its title, such as the page Our team, and leads there. So do the reasons why blocks were not installed, which are sentences now and name the entry of the package that does not belong there.
 - The history says each change in words, such as who may publish, hiding from search engines or permission to train AI models, in place of the names of the fields. So it does for the AI agents.

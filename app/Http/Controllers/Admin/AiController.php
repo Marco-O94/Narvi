@@ -21,6 +21,7 @@ class AiController extends Controller
         'redirect' => 'Redirects',
         'revision' => 'History',
         'module' => 'Modules',
+        'dashboard' => 'Dashboard',
         'integration' => 'Integrations',
         'update' => 'Updates',
     ];

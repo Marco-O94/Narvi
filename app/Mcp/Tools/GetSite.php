@@ -25,6 +25,6 @@ class GetSite extends NarviTool
             return $this->refuse($violations);
         }
 
-        return Response::structured(array_diff_key(get_object_vars(Site::current()), ['modules' => null]));
+        return Response::structured(array_diff_key(get_object_vars(Site::current()), ['modules' => null, 'dashboard' => null]));
     }
 }

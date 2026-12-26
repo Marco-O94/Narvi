@@ -167,7 +167,7 @@ Send the addresses of the module to the page as props, with `route(..., absolute
 An entry in the menu of the panel, for the approved users that pass the gate. The route has a name and no parameters.
 
 The entries of a module that adds more than one are in a group, with the `title` and the `icon` of the module, so keep their names short: "Categories", not "Shop categories". When the address of one entry starts with that of another, the longest one that fits is the current one. The only entry of a module stands with those of
-the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value) has the same route.
+the core. An entry shows how many wait for a person when a [`summary`](#summarymodule-title-route-value-query--) has the same route.
 
 The gate only hides the entry. **The route protects itself**, with the same middleware as the routes of the core:
 
@@ -208,10 +208,19 @@ A list that grows with the site comes in [pages](mcp.md#paging): merge `self::PA
 schema, and answer with `paginate()`. For the same list in the panel use `App\Listing::page()` with the components of
 `@/components/pagination`. `ListContactMessages` and `MessageController` do both.
 
-### `summary($module, $title, $route, $value)`
+### `summary($module, $title, $route, $value, $query = [])`
 
 A number on the dashboard, for every approved user: how many of something wait for a person, never how many there are. The menu shows it next to the [entry](#navigationmodule-title-route-gate--null) with the same route, the sum when more
 than one has it. The closure runs each time a screen of the panel opens: keep it to one query, on an index.
+
+On the dashboard it is a counter with the icon of the module, and a link to `$route`. When that screen shows something else until a person chooses, `$query` makes it show those that are counted:
+
+```php
+$modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
+    'total' => Booking::query()->waiting()->count(),
+    'detail' => 'a person accepts or refuses them',
+], ['state' => 'requests']);
+```
 
 ### `setupStep($module, $label, $route, $done)`
 
@@ -221,6 +230,25 @@ would:
 ```php
 $modules->setupStep('shop', 'Connect a payment provider', 'shop.payments.edit', fn (): bool => Payments::areReady());
 ```
+
+### `dashboardList($module, $name, $title, $description, $route, $rows, $gate = null)`
+
+A list that an administrator can place on the [dashboard](site.md#the-dashboard-of-the-panel), such as the latest orders. It is not there until somebody places it:
+
+```php
+$modules->dashboardList('shop', 'orders', 'Orders to send', 'The five orders that wait the longest, with who bought.', 'shop.orders.index',
+    fn (): Collection => Order::query()->toSend()->oldest()->limit(5)->get()->map(fn (Order $order): array => [
+        'title' => "#$order->number, $order->name",
+        'detail' => 'Paid', // one line of text
+        'href' => route('shop.orders.show', $order, absolute: false), // can be left out
+        'at' => $order->placed_at, // the same
+    ]));
+```
+
+- `shop/orders` is its name in the layout from then on: never change it. `$title` and `$description` are for who chooses it, a person or an agent.
+- The core draws it, with the icon of the module and a link to `$route` for all of them. Give text, never HTML.
+- The closure runs each time the dashboard opens, only while the list is on it, and only for who passes `$gate`. Give five rows at most, from one query. When it throws, the log says so and the dashboard is shown without the list.
+- While the module is off its lists cannot be placed. One that is already on the dashboard shows nothing and keeps its place, also when somebody changes the rest, and is back with the module. **Customise** and `get_dashboard` name it, as off, so that a person or an agent can take it away.
 
 ### `structuredData($module, $data)`
 

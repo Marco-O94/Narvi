@@ -42,6 +42,12 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->navigation('articles', 'Authors', 'articles.authors.index');
         $modules->navigation('articles', 'Categories', 'articles.categories.index');
         $modules->navigation('articles', 'Addresses', 'articles.addresses.edit', 'administer');
+        $modules->dashboardList('articles', 'articles', 'Latest articles', 'Five articles, first the drafts without a day and then the last published, with their author.', 'articles.index', fn (): Collection => Article::query()->whereHas('page')->with(['page:id,title,published_at', 'author:id,name'])->orderByRaw(Article::DAY.' desc nulls first')->orderByDesc('page_id')->limit(5)->get()->map(fn (Article $article): array => [
+            'title' => $article->page->title,
+            'detail' => implode(', ', array_filter([$article->author?->name, $article->page->published_at === null ? 'draft' : 'published'])),
+            'href' => route('admin.pages.edit', $article->page_id, absolute: false),
+            'at' => $article->page->published_at,
+        ]));
         $modules->pageTab('articles', 'article', ArticleController::props(...));
         $modules->tool('articles', ListAuthors::class);
         $modules->tool('articles', SaveAuthor::class);

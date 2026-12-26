@@ -48,11 +48,14 @@ final class Modules
     /** @var array<string, array<string, array{title: string, route: string, gate: string|null}>> by module and route */
     public private(set) array $navigation = [];
 
-    /** @var array<string, array<string, array{title: string, route: string, value: Closure(): array{total: int, detail: string}}>> by module and title */
+    /** @var array<string, array<string, array{title: string, route: string, value: Closure(): array{total: int, detail: string}, query: array<string, string>}>> by module and title */
     public private(set) array $summaries = [];
 
     /** @var array<string, array<string, array{label: string, route: string, done: Closure(): bool}>> by module and label */
     public private(set) array $setupSteps = [];
+
+    /** @var array<string, array<string, array{title: string, description: string, route: string, rows: Closure(): iterable<array{title: string, detail: string, href?: string|null, at?: DateTimeInterface|null}>, gate: string|null}>> by module and name */
+    public private(set) array $dashboardLists = [];
 
     /** @var array<string, class-string<AccountPolicy>> at most one */
     public private(set) array $accountPolicy = [];
@@ -242,11 +245,12 @@ final class Modules
      * for the same route.
      *
      * @param  Closure(): array{total: int, detail: string}  $value
+     * @param  array<string, string>  $query  what makes the screen show those that are counted, such as ['state' => 'requests']
      */
-    public function summary(string $module, string $title, string $route, Closure $value): void
+    public function summary(string $module, string $title, string $route, Closure $value, array $query = []): void
     {
         $this->refuseUnless(! isset($this->summaries[$this->name($module)][$title]), $module, "the summary \"$title\"");
-        $this->summaries[$module][$title] = ['title' => $title, 'route' => $route, 'value' => $value];
+        $this->summaries[$module][$title] = ['title' => $title, 'route' => $route, 'value' => $value, 'query' => $query];
     }
 
     /**
@@ -258,6 +262,22 @@ final class Modules
     {
         $this->refuseUnless(! isset($this->setupSteps[$this->name($module)][$label]), $module, "the setup step \"$label\"");
         $this->setupSteps[$module][$label] = ['label' => $label, 'route' => $route, 'done' => $done];
+    }
+
+    /**
+     * Add a list that administrators can place on the dashboard, such as the latest orders. It is not there until they do. The core shows it: a
+     * module gives texts, never HTML.
+     *
+     * @param  string  $name  "<module>/<name>" is what the layout of the dashboard calls it from then on, so never change it
+     * @param  string  $description  what it shows, for the administrator or the agent that chooses it
+     * @param  string  $route  the name of the route of the screen with all of them, without parameters
+     * @param  Closure(): iterable<array{title: string, detail: string, href?: string|null, at?: DateTimeInterface|null}>  $rows  the first five. Only asked while the list is on the dashboard
+     * @param  string|null  $gate  who sees it
+     */
+    public function dashboardList(string $module, string $name, string $title, string $description, string $route, Closure $rows, ?string $gate = null): void
+    {
+        $this->refuseUnless(! isset($this->dashboardLists[$this->name($module)][$name]), $module, "the list \"$name\" of the dashboard");
+        $this->dashboardLists[$module][$name] = ['title' => $title, 'description' => $description, 'route' => $route, 'rows' => $rows, 'gate' => $gate];
     }
 
     /**
@@ -480,7 +500,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

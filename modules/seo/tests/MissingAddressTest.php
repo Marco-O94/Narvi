@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
 use Narvi\Seo\ListMissing;
 use Narvi\Seo\MissingAddress;
 use Tests\TestCase;
@@ -142,6 +143,8 @@ class MissingAddressTest extends TestCase
             ->assertStructuredContentPaths(['addresses.0.path' => '/100%25 wool%3F', 'addresses.0.hits' => 2, 'addresses.1.path' => '/once', 'total' => 2, 'next_page' => null]);
         // What the tool gives is what a redirect takes.
         $this->assertSame('/100% wool?', Redirect::add('/100%25 wool%3F', '/about')->path);
+
+        $this->assertSame([['/once', '1 visit']], collect(app(Modules::class)->dashboardLists['seo']['missing']['rows']())->map(fn (array $row): array => [$row['title'], $row['detail']])->all());
 
         $this->actingAs(User::factory()->create())->get('/admin/seo/missing')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('modules/seo/missing')

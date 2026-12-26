@@ -22,8 +22,8 @@ use stdClass;
 /**
  * What every page of the public site shares, stored in the settings table.
  *
- * Every writer checks the text with rules() and the lists of blocks and the theme with violations(), and first compares the
- * revision its change is based on with App\RevisionConflict.
+ * Every writer checks the text with rules(), the lists of blocks and the theme with violations(), and the dashboard with App\Dashboard, and first
+ * compares the revision its change is based on with App\RevisionConflict.
  */
 final readonly class Site
 {
@@ -61,6 +61,7 @@ final readonly class Site
      * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
      * @param  bool  $person_publishes  refuses every call of the MCP server that would change what visitors see
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
+     * @param  list<stdClass>|null  $dashboard  the sections of the dashboard of the panel, which App\Dashboard reads and checks. Null until somebody changes them
      * @param  int  $revision  goes up by one with each change, 0 before the first
      */
     private function __construct(
@@ -80,6 +81,7 @@ final readonly class Site
         public array $footer,
         public stdClass $languages,
         public stdClass $theme,
+        public ?array $dashboard,
         public int $revision,
     ) {}
 
@@ -108,6 +110,7 @@ final readonly class Site
             // An empty object comes back from the history as it was written, and from a release before this one as a list.
             languages: (object) ($stored['site.languages'] ?? []),
             theme: Theme::fromStored($stored['site.theme'] ?? null),
+            dashboard: ($stored['site.dashboard'] ?? '') ?: null,
             revision: $stored['site.revision'] ?? 0,
         );
     }
@@ -371,6 +374,7 @@ final readonly class Site
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
         return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
             'theme' => Theme::defaults(),
+            'dashboard' => null,
             'icon' => null,
             'google_verification' => null,
             'bing_verification' => null,

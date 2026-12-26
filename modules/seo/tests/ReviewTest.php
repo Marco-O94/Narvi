@@ -33,7 +33,7 @@ class ReviewTest extends TestCase
 
         $this->assertSame(0, $summary()['total']);
         $this->travelTo('2027-03-05 10:00:00');
-        $this->assertSame(['title' => 'Pages to check', 'href' => '/admin/seo/reviews', 'total' => 1, 'detail' => 'due'], $summary());
+        $this->assertSame(['title' => 'Pages to check', 'icon' => 'text-search', 'href' => '/admin/seo/reviews', 'total' => 1, 'detail' => 'whose review day has come'], $summary());
         $this->get('/admin/seo/reviews')->assertInertia(fn (Assert $inertia) => $inertia
             ->component('modules/seo/reviews')
             ->where('pages.data.0.due', true)

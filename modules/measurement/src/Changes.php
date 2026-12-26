@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 final class Changes
 {
     /** What App\Site writes in the history when nothing but these settings changed: neither visitors nor search engines meet them. */
-    private const string UNSEEN = '^((person publishes|google verification|bing verification)(, | changed$))+$';
+    private const string UNSEEN = '^((person publishes|google verification|bing verification|dashboard)(, | changed$))+$';
 
     /**
      * Without the changes of a draft, which nobody saw. The history keeps the last 50 of each page.

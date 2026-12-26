@@ -274,15 +274,38 @@ They work as [those of a page](pages.md#revisions-and-history): each write carri
 site has changed since, and stores the state before it. The last 50 are kept. All the settings share one revision, so a change
 of the footer conflicts with one of the name.
 
-An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together,
-and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
-After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes` leaves nothing to bring back: the panel says so, and opens Identity.
+An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together, with the [dashboard](#the-dashboard-of-the-panel),
+and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the dashboard, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
+After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, the dashboard for its layout, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes` leaves nothing to bring back: the panel says so, and opens Identity.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
 
+## The dashboard of the panel
+
+What `/admin` shows, and where, is a setting too, `site.dashboard`: **one layout for everybody who uses the panel**, and visitors never see it. An administrator changes it with **Customise** on the dashboard, an agent with `get_dashboard` and `save_dashboard`. It is data, and never code:
+
+```json
+[
+    { "columns": [["core/needs-attention", "core/setup"]] },
+    { "columns": [["core/recent-pages"], ["shop/orders"]], "wide": true }
+]
+```
+
+- **Sections** from top to bottom, 1 to 12, each with 1, 2 or 3 columns. With `wide` the first of two columns is twice as wide as the other. In a window under 1280 pixels the columns are one below the other.
+- **Components from a closed list**, by name, each once: those of the core in `App\Dashboard`, and the [lists of the modules](modules.md#dashboardlistmodule-name-title-description-route-rows-gate--null) that are on. A component has no settings. Everything else is refused with its reason: an unknown name, a new one of a module that is off, markup, an address.
+- A list whose module is turned off shows nothing and keeps its place, which **Customise** and `get_dashboard` show, until somebody takes it away or the module is on again.
+- A component with nothing to show to a person is not there, such as **Set up your site** once all is done, or what only administrators see. The others take its room.
+- An administrator closes **Set up your site**, and the warning about [rendering](install.md#server-side-rendering), with a button on them. That takes them off the layout for everybody, as **Customise** does, which brings them back. It is a change of the layout like the others: the site keeps it, and no longer follows that of its release.
+- A site with `APP_ENV=local` starts without that warning. It is there once an administrator places it.
+- Until somebody changes it, and after **Reset to the default**, nothing is stored, and the site follows the layout of its release: `Dashboard::default()`, with the counters of **At a glance** in a row at the top.
+- In the panel components are dragged by their grip, also from and to the list of those that are not on the dashboard. With the keyboard, the arrows of each one take it through every place, from one column to the next. Nothing changes before **Save**.
+
+`Dashboard::violations()` is the only check, for the panel and the tools. `resources/js/components/dashboard/components.tsx` shows the components of the core: one more needs its name in both files.
+
 ## Not built
 
+- A dashboard for each person, settings of its components, and a component written by a module: a module gives the rows of a list.
 - More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
 - A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
 - `hreflang` for the pages of a module, or towards another site, and for the second and later parts of a list.

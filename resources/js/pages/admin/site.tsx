@@ -641,7 +641,7 @@ export default function Site({
                         {section === 'history' && (
                             <History
                                 list={history}
-                                description="The last changes of these settings, with the theme, the header and the footer. Redirects have none."
+                                description="The last changes of these settings, with the theme, the header, the footer and the dashboard. Redirects have none."
                                 revision={revision}
                                 restore={(restore) =>
                                     SiteController.restore(restore)

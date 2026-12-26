@@ -13,6 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Articles\Article;
 use Narvi\Articles\Author;
 use Narvi\Articles\Category;
+use Narvi\Core\Modules\Modules;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -55,6 +56,7 @@ class ArticlesPanelTest extends TestCase
         $this->assertSame([$rows[1]], $this->listed('ROSES'));
         $this->assertSame([$rows[0]], $this->listed('/it/'));
         $this->assertSame([], $this->listed('lilies'));
+        $this->assertSame([['Tulipani', 'draft', "/admin/pages/$tulips->id/edit"], ['Roses', 'Anna, published', "/admin/pages/$roses->id/edit"]], collect(app(Modules::class)->dashboardLists['articles']['articles']['rows']())->map(fn (array $row): array => [$row['title'], $row['detail'], $row['href'] ?? null])->all());
         $this->get('/admin/articles')->assertInertia(fn (Assert $inertia) => $inertia
             ->where('bases', ['en' => '/articles', 'it' => '/it/articles'])
             ->where('moduleNavigation', fn (Collection $entries): bool => $entries->where('group', 'Articles')->pluck('title')->all() === ['Articles', 'Authors', 'Categories']));

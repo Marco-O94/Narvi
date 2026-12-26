@@ -185,6 +185,28 @@ class BookingsPanelTest extends PanelTestCase
         $this->travelTo('2027-03-02 23:45:00');
         $this->assertSame(2, $value('Arrivals today'));
         $this->assertTrue((app(Modules::class)->setupSteps['booking']['Add what can be booked']['done'])());
+        $this->assertSame(array_fill(0, 2, 'Mar 3, 2027 at 15:00, Double-room, confirmed'), collect(app(Modules::class)->dashboardLists['booking']['next']['rows']())->pluck('detail')->all());
+    }
+
+    public function test_each_number_of_the_dashboard_leads_to_the_bookings_that_it_counts(): void
+    {
+        $rooms = self::rooms();
+        self::pay(self::take($rooms, '2027-06-24', 2, 2));
+        $problem = self::pay(self::take($rooms, '2027-06-25', 2, 2));
+        $problem->update(['problem' => 'dispute']);
+        Cancelling::cancel($back = self::pay(self::take($rooms, '2027-07-01', 2, 2)), isByVisitor: false);
+        $this->signIn();
+
+        $summaries = array_column($this->get('/admin')->assertOk()->viewData('page')['props']['moduleSummaries'], null, 'title');
+        $shown = fn (string $title): array => array_column($this->get($summaries[$title]['href'])->assertOk()->viewData('page')['props']['bookings']['data'], 'id');
+
+        $this->assertSame([[], [$problem->id], [$back->id]], [$shown('Requests to answer'), $shown('Bookings with a problem'), $shown('To give back')]);
+        $this->assertSame([0, 1, 1], [$summaries['Requests to answer']['total'], $summaries['Bookings with a problem']['total'], $summaries['To give back']['total']]);
+        // One with a problem is in that list too, and is counted once.
+        $back->update(['problem' => 'dispute']);
+        $this->assertSame([[$back->id], 0], [$shown('To give back'), app(Modules::class)->summaries['booking']['To give back']['value']()['total']]);
+        // The same address twice was the same key twice for React.
+        $this->assertSame($addresses = array_column($summaries, 'href'), array_unique($addresses));
     }
 
     public function test_moving_and_assigning(): void

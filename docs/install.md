@@ -328,7 +328,7 @@ It is optional and off by default, and recommended for a public site [deployed w
 
 **Without it**, PHP sends the title, the [tags for search engines and shared links](site.md#search-engines-and-shared-links) and the `lang` of each public page in the HTML, and the content of
 the page as JSON. The browser needs JavaScript to show the blocks, and so does a crawler: Google runs it, and
-[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators, and the Site page.
+[a study of December 2024](https://vercel.com/blog/the-rise-of-the-ai-crawler) found that the crawlers of OpenAI, Anthropic and Perplexity did not. `narvi:doctor` says it with the warning `rendering`, and so do the dashboard, to administrators and not on a local site, and the Site page.
 
 **With it**, a Node process on the same server turns each page into HTML, blocks included, before it is sent. To turn it on:
 

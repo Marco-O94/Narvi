@@ -14,6 +14,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Narvi\Core\Modules\Modules;
+use Narvi\Payments\Money;
 use Narvi\Payments\PaymentChanged;
 use Narvi\Payments\PaymentStatus;
 use Narvi\Payments\Providers;
@@ -80,11 +81,17 @@ class ShopServiceProvider extends ServiceProvider
         $modules->summary('shop', 'Prices to confirm', 'shop.products.index', fn (): array => [
             'total' => WaitingPrice::query()->count(),
             'detail' => 'that an agent asked for',
-        ]);
+        ], ['price' => 'waiting']);
         $modules->summary('shop', 'Sales channels', 'shop.channels.index', fn (): array => [
             'total' => ChannelChoice::query()->where('waits', true)->count() + Feed::query()->whereNotNull('held_rows')->count(),
             'detail' => 'to decide',
         ]);
+        $modules->dashboardList('shop', 'orders', 'Orders to send', 'The five orders that wait the longest to be sent, with who bought and the amount.', 'shop.orders.index', fn (): Collection => OrdersController::in(Order::query(), 'send')->with('addresses')->oldest('id')->limit(5)->get()->map(fn (Order $order): array => [
+            'title' => implode(', ', array_filter(["#$order->number", $order->addresses->firstWhere('kind', 'billing')?->data['name']])),
+            'detail' => Money::shown($order->total, $order->currency, 'en'),
+            'href' => route('shop.orders.show', $order, absolute: false),
+            'at' => $order->placed_at,
+        ]));
         $modules->setupStep('shop', 'Add a product', 'shop.products.index', fn (): bool => Product::query()->exists());
         $modules->tool('shop', ListProducts::class);
         $modules->tool('shop', GetProduct::class);

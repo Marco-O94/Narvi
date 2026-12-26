@@ -4,8 +4,10 @@ namespace Narvi\Seo;
 
 use App\Events\AddressNotFound;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Narvi\Core\Modules\Modules;
 
 class SeoServiceProvider extends ServiceProvider
@@ -43,7 +45,12 @@ class SeoServiceProvider extends ServiceProvider
         $modules->structuredData('seo', StructuredData::nodes(...));
         $modules->summary('seo', 'Pages to check', 'seo.reviews.index', fn (): array => [
             'total' => Review::due()->count(),
-            'detail' => 'due',
+            'detail' => 'whose review day has come',
         ]);
+        $modules->dashboardList('seo', 'missing', 'Missing addresses', 'The five addresses that visitors ask for most and that do not exist.', 'seo.missing', fn (): Collection => MissingAddress::open()->limit(5)->get()->map(fn (MissingAddress $address): array => [
+            'title' => $address->path,
+            'detail' => "$address->hits ".Str::plural('visit', $address->hits),
+            'at' => $address->last_seen_at,
+        ]));
     }
 }

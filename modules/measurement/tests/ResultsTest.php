@@ -19,6 +19,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
 use Narvi\Measurement\Count;
 use Narvi\Measurement\GetResults;
 use Narvi\Measurement\ListChanges;
@@ -298,6 +299,7 @@ class ResultsTest extends TestCase
     {
         Site::current()->save(['person_publishes' => true]);
         Site::current()->save(['person_publishes' => false, 'google_verification' => 'abc']);
+        Site::current()->save(['dashboard' => [['columns' => [['core/setup']]]]]);
         NarviServer::tool(ListChanges::class)->assertOk()->assertStructuredContentPath('total', 0);
 
         Site::current()->save(['person_publishes' => true, 'name' => 'Oak']);
@@ -339,6 +341,7 @@ class ResultsTest extends TestCase
             ->where('moduleParts.0.name', 'measurement/results')
             ->where('moduleParts.0.last', true)
             ->where('moduleParts.0.props.sources.0.events.0.count', 12));
+        $this->assertSame([['title' => '/about', 'detail' => '12 views in Plausible']], collect(app(Modules::class)->dashboardLists['measurement']['pages']['rows']())->all());
     }
 
     public function test_the_test_of_the_panel_says_whether_the_key_works(): void

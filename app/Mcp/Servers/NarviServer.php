@@ -10,6 +10,7 @@ use App\Mcp\Tools\DeletePage;
 use App\Mcp\Tools\DeleteRedirect;
 use App\Mcp\Tools\DescribeMedia;
 use App\Mcp\Tools\GetBlock;
+use App\Mcp\Tools\GetDashboard;
 use App\Mcp\Tools\GetPage;
 use App\Mcp\Tools\GetSite;
 use App\Mcp\Tools\GetTheme;
@@ -32,6 +33,7 @@ use App\Mcp\Tools\RemoveBlock;
 use App\Mcp\Tools\RestoreDeletedPage;
 use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
+use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
@@ -106,7 +108,7 @@ use Throwable;
 
     When person_publishes in get_site is true, a person publishes on this site: a call that would change what visitors see is refused with the rule "person". Save drafts, propose changes of public pages, and tell the user what is left for them to do in the admin panel.
 
-    People and other agents work on the same site. get_page, list_pages, get_site and get_theme give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
+    People and other agents work on the same site. get_page, list_pages, get_site, get_theme and get_dashboard give a revision, which goes up with each change, and every write to a page or to the site carries the one it is based on. The rule "conflict" means that someone changed it since you read it, and nothing was written: read it again, apply your change to what you read, and send the new revision. Never send only a newer number: that would remove the other change.
 
     A list that grows with the site comes one page at a time: list_pages, list_media and the lists of revisions give "next_page", and while it is not null there is more. Use "search" in list_pages and list_media, and "view" in list_media, instead of reading everything.
 
@@ -119,6 +121,8 @@ use Throwable;
     get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
 
     list_modules says which optional functions come with the site and which are on. When the user asks for something that a module does and it is off, say so: an administrator turns it on in the admin panel, under Marketplace. You cannot.
+
+    The dashboard of the admin panel is configuration too: get_dashboard gives its sections and the closed list of components that can be on it, and save_dashboard changes where they are, for everybody who uses the panel. Visitors never see it, so change it only when the user asks. You cannot add a component of your own.
 
     A refused call changes nothing and returns {"ok": false, "violations": [...]}: fix what each violation names and call again. Every tool that writes accepts dry_run: true, which checks everything and writes nothing.
 
@@ -161,6 +165,8 @@ class NarviServer extends Server
         DeleteRedirect::class,
         GetUpdates::class,
         ListModules::class,
+        GetDashboard::class,
+        SaveDashboard::class,
     ];
 
     private string $rawMessage = '';
@@ -461,6 +467,7 @@ class NarviServer extends Server
             'settings' => match (true) {
                 $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS, 'languages'], array_keys((array) $arguments))),
                 $tool instanceof SaveTheme => 'theme',
+                $tool instanceof SaveDashboard => 'dashboard',
                 default => null,
             },
         ];

@@ -84,6 +84,8 @@ class NarviServerTest extends TestCase
             'delete_redirect' => $write,
             'get_updates' => $readOnly,
             'list_modules' => $readOnly,
+            'get_dashboard' => $readOnly,
+            'save_dashboard' => $write,
         ];
 
         $tools = array_column($this->send('tools/list')['tools'], null, 'name');

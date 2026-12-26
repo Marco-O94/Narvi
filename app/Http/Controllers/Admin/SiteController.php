@@ -33,7 +33,7 @@ class SiteController extends Controller
 
         return Inertia::render('admin/site', [
             'site' => [
-                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'modules'])),
+                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'modules', 'dashboard'])),
                 // Whether each has a header and a footer of its own.
                 'languages' => (object) array_map(fn (stdClass $own): array => ['header' => isset($own->header), 'footer' => isset($own->footer)], (array) $site->languages),
             ],
@@ -138,9 +138,13 @@ class SiteController extends Controller
             ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and who may publish stay as they are.', ['revision' => $restore])]
             : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
-        // Where the change was made that is undone now: the builder of a header or of a footer, or a section of the settings.
+        // Where the change was made that is undone now: the builder of a header or of a footer, the dashboard, or a section of the settings.
         if (in_array(end($changed), Site::BLOCKS, true)) {
             return redirect()->route('admin.site.part.edit', ['part' => end($changed), ...isset($changed[1]) ? ['language' => $changed[1]] : []]);
+        }
+
+        if ($changed[0] === 'dashboard') {
+            return redirect()->route('dashboard');
         }
 
         // Not in the address: the visit that follows an address with a "#" would ask again about what is not saved.

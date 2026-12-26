@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mcp;
 
+use App\Dashboard;
 use App\Mcp\Servers\NarviServer;
 use App\Mcp\Tools\AddRedirect;
 use App\Mcp\Tools\AddRedirects;
@@ -17,6 +18,7 @@ use App\Mcp\Tools\RemoveBlock;
 use App\Mcp\Tools\RestoreDeletedPage;
 use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
+use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
@@ -97,6 +99,8 @@ class PersonPublishesTest extends TestCase
             [RemoveBlock::class, ['type' => 'site/other']],
             // The text that a block gets when a person adds the image later.
             [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],
+            // Only who uses the panel sees it.
+            [SaveDashboard::class, ['revision' => 2, 'sections' => Dashboard::DEFAULT]],
         ];
 
         foreach ($allowed as [$tool, $arguments]) {
