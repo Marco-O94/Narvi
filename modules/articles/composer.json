@@ -1,7 +1,7 @@
 {
     "name": "narvi/articles",
     "description": "Articles for Narvi: who wrote a page, when it was published and updated, who reviewed it, its sources and its categories.",
-    "version": "0.1.2",
+    "version": "0.1.4",
     "license": "FSL-1.1-MIT",
     "require": {
         "php": "^8.5"
@@ -21,10 +21,11 @@
                     "position": 1,
                     "description": "A blog or a guide: who wrote each page, when, and where its facts come from.",
                     "adds": [
+                        "The list of the articles, where you start a new one",
                         "The authors, with what they know, their qualifications and the page of the site about them",
                         "For each page that is an article: its author, its dates, who reviewed it, its sources and its categories",
                         "Blocks that show who wrote an article and when, its sources, its author, and a list of articles that is always up to date",
-                        "A page for each category and an RSS feed, in each language of the site",
+                        "A page for each category and an RSS feed, in each language of the site, with the words that you choose for their addresses",
                         "Tools with which an AI agent reads and fills in all of this",
                         "With the module Search engines, a question in the SEO check for each article without an author"
                     ],

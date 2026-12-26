@@ -73,7 +73,7 @@ final class StructuredData
                 'article:published_time' => $hasByline ? $article->published_on : null,
                 'article:modified_time' => $hasByline ? $article->updated_on : null,
             ]),
-            'feeds' => PublicController::listed($site->language)->exists() ? [Category::start($site->language).'/articles/feed.xml' => $site->name] : [],
+            'feeds' => PublicController::listed($site->language)->exists() ? [Addresses::current()->feed($site->language) => $site->name] : [],
         ];
     }
 

@@ -32,7 +32,8 @@ class PagePath implements ValidationRule
     }
 
     /**
-     * Whether a route or a file answers at this path, which is not percent-encoded. A route of a module can say that nothing is there: see Modules::sharedRoutes().
+     * Whether a route or a file answers at this path, which is not percent-encoded. A route of a module can say that nothing is there: see Modules::sharedRoutes(). Other
+     * addresses of a module have no route: see Modules::publicAddresses().
      */
     public static function isTaken(string $path): bool
     {
@@ -42,9 +43,14 @@ class PagePath implements ValidationRule
             return true;
         }
 
-        $request = Request::create(implode('/', array_map(rawurlencode(...), explode('/', $path))));
+        $modules = app(Modules::class);
 
-        $shared = array_merge([], ...array_values(app(Modules::class)->sharedRoutes));
+        if (array_any($modules->publicAddresses, fn (array $addresses): bool => $addresses['isTaken']($path))) {
+            return true;
+        }
+
+        $request = Request::create(implode('/', array_map(rawurlencode(...), explode('/', $path))));
+        $shared = array_merge([], ...array_values($modules->sharedRoutes));
 
         // Any method counts: a page at /logout would share its address with the form that signs people out.
         return array_any(

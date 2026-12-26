@@ -14,10 +14,13 @@ class CategoryController extends Controller
 {
     public function index(Request $request): Response
     {
+        $language = Site::current()->language;
+        $addresses = Addresses::current();
+
         return Inertia::render('modules/articles/categories', [
             'categories' => Listing::page($request, Category::query()->withCount('articles')->orderBy('name')->orderBy('id'), ['name', 'slug'], fn (Category $category): array => [
                 ...$category->shown(),
-                'path' => $category->pathIn(Site::current()->language),
+                'path' => $addresses->category($category->slug, $language),
                 'articles' => $category->articles_count,
                 'url' => route('articles.categories.update', $category, absolute: false),
             ]),

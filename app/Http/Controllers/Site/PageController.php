@@ -14,19 +14,26 @@ use App\Theme;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Inertia\Inertia;
+use Narvi\Core\Modules\Modules;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class PageController extends Controller
 {
-    public function __construct(private readonly PublicPage $public, private readonly SiteFrame $frame) {}
+    public function __construct(private readonly PublicPage $public, private readonly SiteFrame $frame, private readonly Modules $modules) {}
 
     /**
      * Show the published page at the requested path. A route of a module calls it too, for an address where it has nothing.
      */
     public function __invoke(Request $request): Response
     {
+        foreach ($this->modules->publicAddresses as ['answer' => $answer]) {
+            if (($response = $answer($request)) !== null) {
+                return $response;
+            }
+        }
+
         $path = '/'.ltrim($request->path(), '/');
         // An old site may have had a page at "/?p=12", and "/" has one of its own: only here a redirect comes first.
         $old = $path === '/' ? '/?'.Arr::query(Arr::only($request->query(), Redirect::QUERIES)) : '';

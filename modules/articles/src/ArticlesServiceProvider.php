@@ -29,11 +29,13 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->structuredData('articles', StructuredData::nodes(...));
         $modules->head('articles', StructuredData::head(...));
         $modules->sitemap('articles', PublicController::addresses(...));
-        $modules->sharedRoutes('articles', 'articles.site.', PublicController::answers(...));
+        $modules->publicAddresses('articles', PublicController::answer(...), PublicController::answers(...));
         $modules->starterPage('articles', '/articles', 'Articles', __DIR__.'/../resources/starter/articles.json');
         $modules->pages('articles', __DIR__.'/../resources/js/pages');
+        $modules->navigation('articles', 'Articles', 'articles.index');
         $modules->navigation('articles', 'Authors', 'articles.authors.index');
         $modules->navigation('articles', 'Categories', 'articles.categories.index');
+        $modules->navigation('articles', 'Addresses', 'articles.addresses.edit', 'administer');
         $modules->pageTab('articles', 'article', ArticleController::props(...));
         $modules->tool('articles', ListAuthors::class);
         $modules->tool('articles', SaveAuthor::class);

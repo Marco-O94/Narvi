@@ -2,7 +2,6 @@
 
 namespace Narvi\Articles;
 
-use App\Site;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -74,22 +73,6 @@ class Category extends Model
         return is_string($values['name'] ?? null) && ($values['slug'] ?? null) === null
             ? [...$values, 'slug' => Str::limit(Str::slug(mb_scrub($values['name'])), 255, '')]
             : $values;
-    }
-
-    /**
-     * The page with its articles in a language. See PublicController.
-     */
-    public function pathIn(string $language): string
-    {
-        return self::start($language)."/articles/category/$this->slug";
-    }
-
-    /**
-     * What the addresses of the module in a language begin with: nothing in that of the site.
-     */
-    public static function start(string $language): string
-    {
-        return $language === Site::current()->language ? '' : '/'.strtolower($language);
     }
 
     public function isPublic(): bool

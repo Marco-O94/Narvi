@@ -8,12 +8,14 @@ use Closure;
 use DateTimeInterface;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Laravel\Mcp\Server\Tool;
 use LogicException;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * What the installed modules add to Narvi. A module calls these methods from the boot() of its service provider,
@@ -84,6 +86,9 @@ final class Modules
 
     /** @var array<string, array<string, Closure(string): bool>> by module and how the names of the routes start */
     public private(set) array $sharedRoutes = [];
+
+    /** @var array<string, array{answer: Closure(Request): (Response|null), isTaken: Closure(string): bool}> by module */
+    public private(set) array $publicAddresses = [];
 
     /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
     public private(set) array $turningOff = [];
@@ -359,6 +364,19 @@ final class Modules
     }
 
     /**
+     * Answer public addresses that no route of the module can name, because somebody chooses their words in the panel: a route is registered
+     * without the database. Asked for each address that no route answers, before the pages of the site.
+     *
+     * @param  Closure(Request): (Response|null)  $answer  null for what is not of the module. It runs on most visits: look at the form of the path before any query
+     * @param  Closure(string): bool  $isTaken  whether visitors find something of the module at a path, so that no page and no redirect gets it
+     */
+    public function publicAddresses(string $module, Closure $answer, Closure $isTaken): void
+    {
+        $this->refuseUnless(! isset($this->publicAddresses[$this->name($module)]), $module, 'public addresses');
+        $this->publicAddresses[$module] = ['answer' => $answer, 'isTaken' => $isTaken];
+    }
+
+    /**
      * Add a tool that measures the visits. A page names its script only while the adapter gives settings, and loads it once the visitor agrees: see
      * consentPolicy().
      *
@@ -446,7 +464,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->measurement, ...$this->integrations, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

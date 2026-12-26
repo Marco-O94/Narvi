@@ -26,7 +26,8 @@ export function Breadcrumbs({
     return (
         <Breadcrumb className="min-w-0">
             <BreadcrumbList>
-                {place && (
+                {/* The first screen of a module can have its name. */}
+                {place && place !== breadcrumbs[0]?.title && (
                     <>
                         <BreadcrumbItem className={outer(-1)}>
                             {place}
