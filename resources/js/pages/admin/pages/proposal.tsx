@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, GitCompare } from 'lucide-react';
+import { Eye, GitCompare, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import ProposalController from '@/actions/App/Http/Controllers/Admin/ProposalController';
 import { humanise, wordOf } from '@/components/blocks/schema';
@@ -11,7 +11,7 @@ import { Page, PageHeader } from '@/components/page';
 import { Refusal } from '@/components/refusal';
 import { RelativeTime } from '@/components/relative-time';
 import { SectionCard } from '@/components/section-card';
-import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { edit, index } from '@/routes/admin/pages';
 import { preview } from '@/routes/admin/pages/proposal';
@@ -70,21 +70,8 @@ export default function Proposal({
 
             <Page>
                 <PageHeader
+                    sticky
                     title={`Proposed version of “${page.title}”`}
-                    description={
-                        <>
-                            Left <RelativeTime date={proposal.createdAt} />
-                            {` by ${
-                                proposal.user ??
-                                (proposal.token
-                                    ? 'a deleted account'
-                                    : 'the local agent')
-                            }`}
-                            {proposal.token &&
-                                ` with the token “${proposal.token}”`}
-                            . Visitors see it only if you accept it.
-                        </>
-                    }
                     actions={
                         <>
                             <ConfirmDialog
@@ -111,21 +98,42 @@ export default function Proposal({
                 <Refusal title="Nothing was published" errors={errors} />
 
                 {proposal.outdated && (
-                    <p className="max-w-prose text-sm/6 text-warning">
-                        The page has changed since this version was made, and to
-                        accept it would undo that change. Ask the agent to read
-                        the page again and to propose a new version, or{' '}
-                        <Link href={edit(page.id)} className="underline">
-                            change the page yourself
-                        </Link>
-                        .
-                    </p>
+                    <Alert variant="warning">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle>This version is out of date</AlertTitle>
+                        <AlertDescription>
+                            <p>
+                                The page has changed since, and accepting it
+                                would undo that change. Ask the agent for a new
+                                version, or{' '}
+                                <Link
+                                    href={edit(page.id)}
+                                    className="underline underline-offset-4"
+                                >
+                                    change the page yourself
+                                </Link>
+                                .
+                            </p>
+                        </AlertDescription>
+                    </Alert>
                 )}
 
                 <SectionCard
                     icon={GitCompare}
                     title="What changes"
-                    description="Also what the pages below do not show, such as where a link leads."
+                    description={
+                        <>
+                            Left <RelativeTime date={proposal.createdAt} />
+                            {` by ${
+                                proposal.user ??
+                                (proposal.token
+                                    ? 'a deleted account'
+                                    : 'the local agent')
+                            }`}
+                            {proposal.token &&
+                                ` with the token “${proposal.token}”`}
+                        </>
+                    }
                 >
                     {fields.length === 0 && blocks.length === 0 && !moved ? (
                         <p className="text-sm/6">
@@ -166,14 +174,14 @@ export default function Proposal({
 
                                 return (
                                     <li key={id} className="space-y-3">
-                                        <h3 className="flex flex-wrap items-center gap-2 text-sm/6 font-semibold wrap-anywhere">
-                                            {where?.name ?? type}{' '}
-                                            {where?.place && (
-                                                <span className="font-normal text-muted-foreground">
-                                                    in {where.place}
-                                                </span>
-                                            )}{' '}
-                                            <Badge>{humanise(change)}</Badge>
+                                        <h3 className="text-sm/6 font-semibold wrap-anywhere">
+                                            {where?.name ?? type}
+                                            <span className="font-normal text-muted-foreground">
+                                                {where?.place &&
+                                                    ` in ${where.place}`}
+                                                {change !== 'changed' &&
+                                                    `, ${change}`}
+                                            </span>
                                         </h3>
                                         <Differences
                                             items={props.map((item) =>

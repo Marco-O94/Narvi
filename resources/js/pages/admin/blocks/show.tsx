@@ -21,7 +21,6 @@ import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Select,
@@ -42,7 +41,6 @@ type Fixture = { name: string; tree: BlockNode | null };
 
 type Block = {
     type: string;
-    kind: 'primitive' | 'composite';
     source: 'shipped' | 'installed';
     title: string;
     description: string;
@@ -80,7 +78,7 @@ export default function BlockDetail({
     canManage: boolean;
     /** Whether the password was not typed for a while. */
     isLocked: boolean;
-    /** The titles of the blocks in the tree, by type. One that is not there is not installed. */
+    /** The titles of the blocks in the tree and of those it can hold, by type. One that is not there is not installed. */
     parts: Record<string, string>;
     usages: Use[];
 }) {
@@ -127,11 +125,11 @@ export default function BlockDetail({
             <Examples key={block.type} block={block} />
 
             <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-                <div className="space-y-6">
+                <div className="space-y-6 empty:hidden">
                     <Settings schema={block.props} />
                     {block.tree && <MadeOf tree={block.tree} parts={parts} />}
                 </div>
-                <About block={block} usages={usages} />
+                <About block={block} parts={parts} usages={usages} />
             </div>
         </Page>
     );
@@ -268,13 +266,7 @@ function Settings({ schema }: { schema: PropSchema }) {
     const props = Object.entries(schema.properties ?? {});
 
     if (props.length === 0) {
-        return (
-            <SectionCard icon={SlidersHorizontal} title="Settings">
-                <p className="text-sm/6 text-muted-foreground">
-                    This block has no settings.
-                </p>
-            </SectionCard>
-        );
+        return null;
     }
 
     return (
@@ -329,21 +321,9 @@ function Settings({ schema }: { schema: PropSchema }) {
                             </td>
                             <td role="cell" className={cn(cell, 'md:w-44')}>
                                 {prop.enum ? (
-                                    <ul className="flex flex-wrap gap-1">
-                                        {prop.enum.map((value) => (
-                                            <li
-                                                key={String(value)}
-                                                className="flex"
-                                            >
-                                                <Badge
-                                                    variant="outline"
-                                                    className="font-mono"
-                                                >
-                                                    {String(value)}
-                                                </Badge>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                    <span className="font-mono text-[0.8125rem]/6 wrap-anywhere">
+                                        {prop.enum.join(', ')}
+                                    </span>
                                 ) : (
                                     typeName(prop)
                                 )}
@@ -501,33 +481,38 @@ function given(value: unknown): string {
     return typeof value === 'string' ? `“${value}”` : String(value);
 }
 
-function About({ block, usages }: { block: Block; usages: Use[] }) {
+function About({
+    block,
+    parts,
+    usages,
+}: {
+    block: Block;
+    parts: Record<string, string>;
+    usages: Use[];
+}) {
     return (
         <SectionCard icon={Info} title="About">
             <div className="space-y-5">
                 <CopyField label="Type" value={block.type} />
                 <dl className="space-y-5 text-sm/6">
-                    <Fact name="Kind">
-                        {block.kind === 'primitive'
-                            ? 'Component'
-                            : 'Built from other blocks'}
-                    </Fact>
-                    <Fact name="Source">
-                        {block.source === 'shipped'
-                            ? 'Shipped with Narvi'
-                            : 'Installed'}
-                    </Fact>
+                    {block.source === 'installed' && (
+                        <Fact name="Source">Installed</Fact>
+                    )}
                     {block.data && (
                         <Fact name="Live data">
-                            From {block.data}, on each view of a page. The
-                            examples here are not real.
+                            Updated on each visit. The examples here are not
+                            real.
                         </Fact>
                     )}
-                    <Fact name="Children">
-                        {block.children.includes('*')
-                            ? 'Any block'
-                            : block.children.join(', ') || 'None'}
-                    </Fact>
+                    {block.children.length > 0 && (
+                        <Fact name="Can hold">
+                            {block.children.includes('*')
+                                ? 'Any block'
+                                : block.children
+                                      .map((type) => parts[type] ?? type)
+                                      .join(', ')}
+                        </Fact>
+                    )}
                     <Fact name="Used in">
                         {usages.length > 0 ? (
                             <UsedIn uses={usages} />

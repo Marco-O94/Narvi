@@ -241,8 +241,6 @@ const booking: Shown & BookingProps['booking'] = {
     source: 'site',
     is_request: false,
     refusal: null,
-    placed_at: '2027-03-01T10:00:00Z',
-    made_by: null,
     is_anonymised: false,
     resource_ids: [1],
 };
@@ -270,6 +268,7 @@ const newBooking = (canAskToPay = true) => (
         preset={{ offer: null, resource: '2', date: '2027-06-19', time: null }}
         languages={['en']}
         canAskToPay={canAskToPay}
+        needsTimeZone={false}
         formKey="key"
     />
 );
@@ -337,6 +336,7 @@ test('children are counted apart from the adults, and sent by their kind', async
             }}
             languages={['en']}
             canAskToPay
+            needsTimeZone={false}
             formKey="key"
         />,
     );
@@ -582,9 +582,7 @@ const portal: Elsewhere = {
 
 test('the calendar shows what another site sold, and where both did', async () => {
     await show(<Calendar {...month} elsewhere={[portal]} />);
-    expect(document.querySelector('h2')!.textContent).toContain(
-        '1 booking and 1 from another calendar',
-    );
+    expect(document.querySelector('h2')!.textContent).toBe('June 2027');
     const bar = document.querySelector(`td a[href="${portal.url}"]`)!;
     expect(bar.getAttribute('aria-label')).toBe(
         'Busy in Portal, Thu, Jun 10, 15:00, until free again on Sat, Jun 12',
@@ -636,7 +634,7 @@ test('the calendars of a resource say what is wrong, and hide the address from w
     expect(document.querySelector('input')!.value).toBe(
         'https://example.com/a.ics',
     );
-    expect(document.body.textContent).toContain('What was read before');
+    expect(document.body.textContent).toMatch(/What was read .+ still counts/);
     await click(
         document.querySelector<HTMLElement>('[aria-label="Read now: Portal"]'),
     );
@@ -899,26 +897,27 @@ test('the focus stays in the card when a row goes', async () => {
         );
     };
     await show(<Rows />);
-    expect(container.textContent).toContain('Times of the place, Europe/Rome.');
+    expect(container.textContent).toContain('Times in Europe/Rome.');
     await click(
         document.querySelector<HTMLElement>('[aria-label="Remove row 1"]'),
     );
     expect(document.activeElement?.textContent).toBe('Add hours');
 });
 
+const anyPrice = {
+    resource_id: null,
+    from_date: null,
+    until_date: null,
+    weekdays: null,
+    from_time: null,
+    until_time: null,
+    min_people: null,
+    max_people: null,
+    min_units: null,
+    per: 'booking' as const,
+};
+
 test('the prices keep the focus on an arrow that works', async () => {
-    const row = {
-        resource_id: null,
-        from_date: null,
-        until_date: null,
-        weekdays: null,
-        from_time: null,
-        until_time: null,
-        min_people: null,
-        max_people: null,
-        min_units: null,
-        per: 'booking' as const,
-    };
     await show(
         <Terms
             offer={{
@@ -942,7 +941,7 @@ test('the prices keep the focus on an arrow that works', async () => {
                 bands: [],
             }}
             languages={['en']}
-            prices={[1, 2, 3].map((amount) => ({ ...row, amount }))}
+            prices={[1, 2, 3].map((amount) => ({ ...anyPrice, amount }))}
             resources={[]}
             currency="EUR"
             trial={dinner}
@@ -972,7 +971,129 @@ test('the prices keep the focus on an arrow that works', async () => {
     );
 });
 
-test('the chosen days are said in words', async () => {
+test('the weekdays say what none of them means', async () => {
+    await show(<Weekdays value={[]} onChange={() => {}} />);
+    expect(container.textContent).toContain('None chosen: every day.');
     await show(<Weekdays value={[1, 5]} onChange={() => {}} />);
-    expect(container.textContent).toContain('Only Monday, Friday.');
+    expect(container.textContent).not.toContain('every day');
+    expect(
+        [...container.querySelectorAll('[aria-pressed=true]')].map((day) =>
+            day.getAttribute('aria-label'),
+        ),
+    ).toEqual(['Monday', 'Friday']);
+});
+
+test('a price that stands alone has no arrows', async () => {
+    const terms = (prices: number[]) => (
+        <Terms
+            key={prices.length}
+            offer={{
+                id: 3,
+                title: 'Dinner',
+                code: 'dinner',
+                slug: 'dinner',
+                published: false,
+                revision: 1,
+                picture: null,
+                has_price: false,
+                unit: 'slot',
+                payment: 'arrival',
+                deposit_percent: null,
+                deposit_amount: null,
+                cancellation: [],
+                vat_rate: null,
+                withdrawal: false,
+                by_request: false,
+                answer_hours: 48,
+                bands: [],
+            }}
+            languages={['en']}
+            prices={prices.map((amount) => ({ ...anyPrice, amount }))}
+            resources={[]}
+            currency="EUR"
+            trial={dinner}
+            mayChange
+        />
+    );
+    const arrows = () =>
+        document.querySelectorAll('[aria-label^="Move row"]').length;
+    await show(terms([1]));
+    expect(arrows()).toBe(0);
+    expect(document.querySelector('[aria-label="Remove row 1"]')).toBeTruthy();
+    // It is paid at the desk.
+    expect(document.querySelector('#payment-hint')).toBeNull();
+    await show(terms([1, 2]));
+    expect(arrows()).toBe(4);
+});
+
+test('a long history shows the last ones, and a mail that failed however old it is', async () => {
+    const at = '2027-03-01T10:00:00Z';
+    await show(
+        page({
+            history: Array.from({ length: 7 }, (_, id) => ({
+                id,
+                at,
+                what: id === 0 ? 'placed' : 'moved',
+                user: null,
+                data: {},
+            })),
+            mails: Array.from({ length: 7 }, (_, id) => ({
+                id,
+                kind: id === 0 ? 'pay' : 'moved',
+                status: id === 0 ? ('failed' as const) : ('sent' as const),
+                error: null,
+                at,
+            })),
+        }),
+    );
+    expect(container.textContent).not.toContain('Booked on the site');
+    expect(container.textContent).toContain('Failed');
+    expect(
+        document.querySelectorAll('[aria-label^="Send again: "]'),
+    ).toHaveLength(6);
+    await click(button('Show all events'));
+    expect(container.textContent).toContain('Booked on the site');
+    expect(button('Show fewer events')!.getAttribute('aria-expanded')).toBe(
+        'true',
+    );
+});
+
+test('the bookings hide a filter that chooses nothing', async () => {
+    const list = (state: 'next' | 'all', filters: object) => (
+        <Bookings
+            bookings={
+                {
+                    data: [booking],
+                    search: '',
+                    links: [],
+                    total: 1,
+                } as unknown as Parameters<typeof Bookings>[0]['bookings']
+            }
+            state={state}
+            filters={filters}
+            counts={{ all: 1, back: 0 }}
+            requests={0}
+            offers={[{ id: 1, title: 'Dinner' }]}
+            resources={[]}
+            mayExport={false}
+        />
+    );
+    const shown = () =>
+        ['offer', 'resource', 'status'].filter((id) =>
+            document.getElementById(id),
+        );
+    await show(list('next', {}));
+    expect(shown()).toEqual([]);
+    expect(container.textContent).not.toContain('To give back');
+    // One that is set can be taken away.
+    await show(list('next', { offer: '1' }));
+    expect(shown()).toEqual(['offer']);
+    await show(list('all', { status: 'confirmed', from: '2027-06-19' }));
+    expect(shown()).toEqual(['status']);
+    await click(button('To come'));
+    expect(visit).toHaveBeenCalledWith(
+        '/admin/booking/bookings',
+        { from: '2027-06-19', state: 'next' },
+        expect.anything(),
+    );
 });

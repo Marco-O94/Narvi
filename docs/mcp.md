@@ -44,7 +44,7 @@ already do anything to the site: shell access is the trust boundary. Do not expo
 The server answers at `POST /mcp`, on the address of the site, to requests with an access token. **Use HTTPS**: whoever
 reads the token on the way can use it.
 
-1. A person signs in to the admin panel, opens **Your account, Tokens** from the user menu (`/settings/tokens`), confirms their password, and
+1. A person signs in to the admin panel, opens **Your account, Access tokens** from the user menu (`/settings/tokens`), confirms their password, and
    creates a token with a name, a scope and, if they want, the last day it works (UTC).
 2. The token is shown once. Copy it: only its hash is stored.
 3. Give the client the address and the header. For Claude Code, in `.mcp.json`:

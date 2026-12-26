@@ -59,7 +59,7 @@ export default function Resources({
             <Page>
                 <PageHeader
                     title="Resources"
-                    description="What a booking occupies: rooms, tables, people, a dining room. None is given twice."
+                    description="The rooms, tables and people that can be booked."
                     actions={<Button asChild>{add}</Button>}
                 />
 
@@ -100,8 +100,7 @@ export default function Resources({
                                 className="min-w-150"
                                 columns={[
                                     { title: 'Resource', width: '30%' },
-                                    { title: 'Serves', width: '34%' },
-                                    { title: 'Places', numeric: true },
+                                    { title: 'Offers', width: '34%' },
                                     { title: 'People', numeric: true },
                                     { title: 'State', width: '14%' },
                                 ]}
@@ -125,13 +124,15 @@ export default function Resources({
                                             {resource.offers.join(', ') ||
                                                 'No offer yet'}
                                         </DataCell>
-                                        <DataCell numeric>
-                                            {resource.capacity}
-                                        </DataCell>
                                         <DataCell numeric quiet>
                                             {resource.max_people === null
                                                 ? `${resource.min_people} or more`
                                                 : `${resource.min_people} to ${resource.max_people}`}
+                                            {resource.capacity > 1 && (
+                                                <span className="block text-xs/4">
+                                                    {resource.capacity} places
+                                                </span>
+                                            )}
                                         </DataCell>
                                         <DataCell>
                                             <StatusBadge
@@ -171,15 +172,9 @@ export default function Resources({
                             <EmptyState
                                 icon={DoorOpen}
                                 title="No resources yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        {add}
-                                    </Button>
-                                }
                             >
                                 Add each room, table or person that can be
-                                booked. A dining room that is not divided in
-                                tables is one, with as many places as seats.
+                                booked.
                             </EmptyState>
                         )}
                     </ListCard>

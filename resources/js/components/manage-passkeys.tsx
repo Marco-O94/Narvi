@@ -25,7 +25,7 @@ export default function ManagePasskeys(props: Props) {
             title="Passkeys"
             description="Log in with your fingerprint or your face, without a password."
             action={<PasskeyRegistration onSuccess={() => router.reload()} />}
-            flush={passkeys.length > 0}
+            flush
         >
             {passkeys.length > 0 ? (
                 <DataList>

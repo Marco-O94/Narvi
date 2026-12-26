@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import {
     BookOpen,
-    Info,
+    ChevronRight,
     ListChecks,
     MessageSquareText,
     Plug,
@@ -12,7 +12,11 @@ import { CopyField } from '@/components/copy-field';
 import { Page, PageHeader } from '@/components/page';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
-import { Badge } from '@/components/ui/badge';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { ai } from '@/routes/admin';
 import { index as tokens } from '@/routes/tokens';
 
@@ -88,6 +92,7 @@ export default function Ai({
     connect,
 }: Props) {
     const guardrails = [
+        ['Drafts', 'A new page stays a draft until it is published.'],
         ['Checked', 'Every change is validated. One that fails saves nothing.'],
         [
             'Recorded',
@@ -109,57 +114,13 @@ export default function Ai({
 
     return (
         <>
-            <Head title="AI development" />
+            <Head title="AI" />
 
             <Page>
                 <PageHeader
-                    title="Narvi works better with AI"
-                    description="An agent builds the site through checked tools: it writes configuration, never code. A new page stays a draft until it is published."
+                    title="AI"
+                    description="Connect an AI agent to build and change this site."
                 />
-
-                <SectionCard icon={ShieldCheck} title="Safeguards">
-                    <dl className="divide-y border-t text-sm/6">
-                        {guardrails.map(([name, text]) => (
-                            <div
-                                key={name}
-                                className="grid py-3 last:pb-0 lg:grid-cols-[15rem_1fr]"
-                            >
-                                <dt className="font-medium">{name}</dt>
-                                <dd className="max-w-[72ch] text-muted-foreground">
-                                    {text}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </SectionCard>
-
-                <SectionCard icon={Info} title="How it works">
-                    <ol className="divide-y border-t text-sm/6">
-                        <Step number={1} title="Connect an agent">
-                            Copy a command from Connect, below, and run it in a
-                            terminal.
-                        </Step>
-                        <Step number={2} title="It reads the site">
-                            <ToolName name="get_site" /> and{' '}
-                            <ToolName name="get_theme" /> say what is there,{' '}
-                            <ToolName name="list_blocks" /> and{' '}
-                            <ToolName name="get_block" /> what a page can hold.
-                        </Step>
-                        <Step number={3} title="It checks its draft">
-                            <ToolName name="validate_page" /> names each
-                            mistake, and the agent fixes it.
-                        </Step>
-                        <Step number={4} title="It saves">
-                            <ToolName name="save_page" /> stores a new page as a
-                            draft, which visitors cannot see.
-                        </Step>
-                        <Step number={5} title="You publish">
-                            Review the draft in Pages and publish it there, or
-                            ask the agent to call{' '}
-                            <ToolName name="publish_page" />.
-                        </Step>
-                    </ol>
-                </SectionCard>
 
                 <SectionCard
                     icon={Plug}
@@ -235,27 +196,57 @@ export default function Ai({
                     </p>
                 </SectionCard>
 
+                <SectionCard icon={ShieldCheck} title="Safeguards">
+                    <dl className="divide-y border-t text-sm/6">
+                        {guardrails.map(([name, text]) => (
+                            <div
+                                key={name}
+                                className="grid py-3 last:pb-0 lg:grid-cols-[15rem_1fr]"
+                            >
+                                <dt className="font-medium">{name}</dt>
+                                <dd className="max-w-[72ch] text-muted-foreground">
+                                    {text}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </SectionCard>
+
                 <SectionCard
                     icon={ListChecks}
                     title="What an agent can do"
-                    description="The badge is the scope that a token needs. Write includes read, and admin includes both. A tool that changes something can first do a dry run: it says what would change and saves nothing."
+                    description="The word at the end of a row is the scope that a token needs. Write includes read, and admin includes both. A tool that changes something can first do a dry run: it says what would change and saves nothing."
                     flush
                 >
                     <div className="@container divide-y">
                         {groups.map(({ title, tools }) => (
-                            <div
-                                key={title}
-                                className="grid gap-x-8 gap-y-1 px-5 py-4 md:px-6 @4xl:grid-cols-[10rem_1fr]"
-                            >
-                                <h3 className="py-2 text-sm/6 font-semibold">
-                                    {title}
+                            <Collapsible key={title}>
+                                <h3 className="text-sm/6 font-semibold">
+                                    <CollapsibleTrigger className="group flex w-full items-center gap-2 px-5 py-3 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:px-6">
+                                        <ChevronRight
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+                                        />
+                                        {title}
+                                        <span className="ml-auto font-normal text-muted-foreground tabular-nums">
+                                            {tools.length}{' '}
+                                            {tools.length === 1
+                                                ? 'tool'
+                                                : 'tools'}
+                                        </span>
+                                    </CollapsibleTrigger>
                                 </h3>
-                                <ul className="min-w-0 divide-y">
-                                    {tools.map((tool) => (
-                                        <ToolRow key={tool.name} tool={tool} />
-                                    ))}
-                                </ul>
-                            </div>
+                                <CollapsibleContent>
+                                    <ul className="divide-y px-5 pb-3 pl-11 md:px-6 md:pl-12">
+                                        {tools.map((tool) => (
+                                            <ToolRow
+                                                key={tool.name}
+                                                tool={tool}
+                                            />
+                                        ))}
+                                    </ul>
+                                </CollapsibleContent>
+                            </Collapsible>
                         ))}
                     </div>
                 </SectionCard>
@@ -309,40 +300,6 @@ export default function Ai({
     );
 }
 
-function Step({
-    number,
-    title,
-    children,
-}: {
-    number: number;
-    title: string;
-    children: ReactNode;
-}) {
-    return (
-        <li className="grid grid-cols-[1.5rem_1fr] gap-x-3 py-3 last:pb-0 lg:grid-cols-[1.5rem_12rem_1fr]">
-            <span
-                aria-hidden="true"
-                className="text-muted-foreground tabular-nums"
-            >
-                {number}
-            </span>
-            <h3 className="font-medium">{title}</h3>
-            <p className="max-w-[72ch] text-muted-foreground max-lg:col-start-2">
-                {children}
-            </p>
-        </li>
-    );
-}
-
-/** AiTest checks that the server has each name written here. */
-function ToolName({ name }: { name: string }) {
-    return (
-        <code className="font-mono text-[0.8125rem] text-foreground">
-            {name}
-        </code>
-    );
-}
-
 function Way({ title, children }: { title: string; children: ReactNode }) {
     return (
         <div className="space-y-1 text-sm/6">
@@ -358,18 +315,15 @@ function ToolRow({ tool }: { tool: McpTool }) {
             <code className="font-mono text-[0.8125rem]/6 wrap-anywhere">
                 {tool.name}
             </code>
-            <Badge
-                variant={tool.scope === 'read' ? 'secondary' : 'outline'}
-                className="@2xl:order-last"
-            >
+            <span className="text-muted-foreground @2xl:order-last">
                 <span className="sr-only">Scope: </span>
                 {tool.scope}
-            </Badge>
+            </span>
             <p className="max-w-[72ch] text-muted-foreground @max-2xl:col-span-2">
                 {tool.description}.
                 {tool.installs &&
                     ' Needs admin if the page comes with new blocks.'}
-                {/* Only what the badge and the text above the list do not say. */}
+                {/* Only what the scope and the text above the list do not say. */}
                 {!tool.writes && tool.scope !== 'read' && ' Only reads.'}
                 {tool.writes && !tool.dryRun && ' Has no dry run.'}
             </p>

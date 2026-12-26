@@ -27,7 +27,14 @@ import {
     NameCell,
 } from '@/components/data-table';
 import { useDialogs } from '@/components/form-dialog';
-import { Amount, AskAgain, GiveBack, Row } from '@/components/money-parts';
+import {
+    Amount,
+    AskAgain,
+    GiveBack,
+    Row,
+    SendAgain,
+    useLast,
+} from '@/components/money-parts';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
 import { SectionCard } from '@/components/section-card';
@@ -102,8 +109,6 @@ export type Booking = BookingRow & {
     is_request: boolean;
     /** Why it was refused. */
     refusal: string | null;
-    placed_at: string;
-    made_by: string | null;
     is_anonymised: boolean;
     resource_ids: number[];
 };
@@ -187,7 +192,7 @@ const problems: Record<string, [title: string, text: string]> = {
     ],
     refund: [
         'A refund needs a look',
-        'It could not go back, or it is not known whether it did, or one that you wrote down is here twice. Look at the refunds below.',
+        'It could not go back, or it is not known whether it did, or one that you recorded is here twice. Look at the refunds below.',
     ],
     dispute: [
         'The guest, or their bank, wants the money back',
@@ -233,12 +238,6 @@ const reasons: Record<string, string> = {
     other: 'Other reason',
 };
 
-const mailStates = {
-    waiting: ['waits', 'Waiting'],
-    sent: ['done', 'Sent'],
-    failed: ['error', 'Failed'],
-} as const;
-
 const mailKinds: Record<string, string> = {
     requested: 'Receipt of the request',
     refused: 'News that it was refused',
@@ -261,7 +260,6 @@ const mailKinds: Record<string, string> = {
 };
 
 const story: Record<string, string> = {
-    placed: 'Booked',
     accepted: 'The request was accepted',
     pending: 'Waits for the payment',
     refused: 'The request was refused',
@@ -270,7 +268,7 @@ const story: Record<string, string> = {
     cancelled: 'Cancelled',
     expired: 'Ended by itself',
     moved: 'Moved to another time',
-    assigned: 'Another place',
+    assigned: 'Resource changed',
     processing: 'The payment is on its way',
     payment_failed: 'The payment did not arrive',
     refunded: 'Money given back',
@@ -304,6 +302,16 @@ export default function BookingPage({
     isLocked,
 }: BookingProps) {
     const { url } = booking;
+    // For one person and one time the sum says it already.
+    const isCounted = ({ people, units }: Booking['lines'][number]) =>
+        people * units !== 1;
+    const hasAmounts = booking.lines.some(isCounted);
+    const [events, moreEvents] = useLast(history, 'events');
+    const [shownMails, moreMails] = useLast(
+        mails,
+        'mails',
+        ({ status }) => status === 'failed',
+    );
     const price = (amount: number) => priced(amount, booking.currency);
     const isOpen = ['pending', 'confirmed'].includes(booking.status);
     // Once its time is over nobody can answer, also before it says that it has ended.
@@ -368,7 +376,7 @@ export default function BookingPage({
                                 ? `${booking.name}, ${nameOf(booking)}`
                                 : nameOf(booking)
                         }
-                        description={`${booking.title}. ${booking.source === 'panel' ? `Made here${booking.made_by ? ` by ${booking.made_by}` : ''}` : booking.is_request ? 'Asked for on the site' : 'Booked on the site'} on ${day(booking.placed_at)}${booking.is_test ? ', with test keys: no money moved, and it takes a real place until you cancel it' : ''}.`}
+                        description={booking.title}
                         status={<StateOf booking={booking} />}
                         actions={
                             isAsked ? (
@@ -402,7 +410,7 @@ export default function BookingPage({
                                                 onSelect={() => show('assign')}
                                             >
                                                 <DoorOpen aria-hidden="true" />
-                                                Give it another place
+                                                Change resource
                                             </DropdownMenuItem>
                                         )}
                                         {canPay && due !== 'paid' && (
@@ -447,13 +455,23 @@ export default function BookingPage({
                                                 <Ban aria-hidden="true" />
                                                 Cancel booking
                                             </DropdownMenuItem>
+                                        ) : isOpen && mayRefund ? (
+                                            // The password first.
+                                            <DropdownMenuItem
+                                                variant="destructive"
+                                                asChild
+                                            >
+                                                <Link href={`${url}/unlock`}>
+                                                    <Ban aria-hidden="true" />
+                                                    Cancel booking
+                                                </Link>
+                                            </DropdownMenuItem>
                                         ) : (
                                             isOpen && (
                                                 <DropdownMenuItem disabled>
                                                     <Ban aria-hidden="true" />
-                                                    {mayRefund
-                                                        ? 'Cancel: type your password first'
-                                                        : 'Cancel: money came for it, so ask an administrator'}
+                                                    Cancel: money came for it,
+                                                    so ask an administrator
                                                 </DropdownMenuItem>
                                             )
                                         )}
@@ -522,11 +540,15 @@ export default function BookingPage({
                     {...dialog('came')}
                     title={
                         opened.booking.no_show
-                            ? 'Take the mark back?'
+                            ? 'Remove the mark?'
                             : 'Mark that they did not come?'
                     }
                     description="Neither the place nor the money changes. Nobody gets a mail."
-                    confirmLabel={opened.booking.no_show ? 'They came' : 'Mark'}
+                    confirmLabel={
+                        opened.booking.no_show
+                            ? 'Remove the mark'
+                            : 'Mark as not come'
+                    }
                     tone="default"
                     data={{
                         no_show: !opened.booking.no_show,
@@ -539,18 +561,27 @@ export default function BookingPage({
                     {...dialog('secret')}
                     title="Give the page of the booking another address?"
                     description="Whoever has the old one, the guest too, sees the booking no more. Do it when somebody else got it."
-                    confirmLabel="Change it"
+                    confirmLabel="Change address"
                     form={{ action: `${url}/secret`, method: 'post' }}
                 />
                 <ConfirmDialog
                     {...dialog('keep')}
-                    title="Nothing more goes back?"
-                    description={`${price(opened.booking.left_to_give_back)} waits to go back. The booking leaves the list of those, and you keep the money. Agree on it with the guest first.`}
-                    confirmLabel="Keep it"
+                    title="Keep the money?"
+                    description={`${price(opened.booking.left_to_give_back)} no longer waits to go back. Agree on it with the guest first.`}
+                    confirmLabel="Keep the money"
                     data={{ revision: opened.booking.revision }}
                     conflictHint="Reload to see it as it is."
                     form={{ action: `${url}/keep`, method: 'post' }}
                 />
+
+                {booking.is_test && (isOpen || isAsked) && (
+                    <Alert role="note">
+                        <AlertDescription>
+                            No money moved, but this test takes a real place
+                            until you cancel it.
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {isAsked && booking.hold_until && (
                     <Alert>
@@ -561,9 +592,6 @@ export default function BookingPage({
                         </AlertTitle>
                         <AlertDescription>
                             <p>
-                                {booking.due_now > 0
-                                    ? `Nothing is paid yet. When you accept, they get a mail with the page to pay ${price(booking.due_now)}, and it is booked once the money is there.`
-                                    : 'When you accept, it is booked at once, and nothing is paid online.'}{' '}
                                 Without an answer it ends by itself, and the
                                 place is free.
                             </p>
@@ -611,12 +639,12 @@ export default function BookingPage({
                                         variant="outline"
                                         className="mt-1 text-foreground"
                                     >
-                                        It is settled
+                                        Mark as settled
                                     </Button>
                                 }
                                 title="Is the problem settled?"
-                                description="The booking leaves the list of those with a problem. Nothing else changes, and no money moves."
-                                confirmLabel="It is settled"
+                                description="Nothing else changes, and no money moves."
+                                confirmLabel="Mark as settled"
                                 tone="default"
                                 data={{ problem: booking.problem }}
                                 form={{
@@ -647,7 +675,7 @@ export default function BookingPage({
                                     className="mt-1 text-foreground"
                                     onClick={() => show('keep')}
                                 >
-                                    Nothing more goes back
+                                    Keep the money
                                 </Button>
                             )}
                         </AlertDescription>
@@ -700,10 +728,7 @@ export default function BookingPage({
                                 )}
                             </SectionCard>
 
-                            <SectionCard
-                                icon={CalendarX}
-                                title="When they cancel"
-                            >
+                            <SectionCard icon={CalendarX} title="Cancellation">
                                 <ul className="space-y-1 text-sm/6">
                                     {booking.cancellation.map(
                                         ({ until, percent }) => (
@@ -742,9 +767,10 @@ export default function BookingPage({
                                 </dd>
                             </div>
                             <div>
-                                <dt>Where or with whom</dt>
+                                <dt>Resource</dt>
                                 <dd className="font-medium">
-                                    {booking.resources.join(', ') || 'Nowhere'}
+                                    {booking.resources.join(', ') ||
+                                        'No resource'}
                                 </dd>
                             </div>
                             <div>
@@ -753,13 +779,16 @@ export default function BookingPage({
                                     {booking.party ?? booking.people}
                                 </dd>
                             </div>
-                            <div>
-                                <dt>Time zone</dt>
-                                <dd>{booking.timezone}</dd>
-                            </div>
-                            {['requested', 'pending'].includes(
-                                booking.status,
-                            ) &&
+                            {/* The normal one says nothing to who is there. */}
+                            {booking.timezone !==
+                                Intl.DateTimeFormat().resolvedOptions()
+                                    .timeZone && (
+                                <div>
+                                    <dt>Time zone</dt>
+                                    <dd>{booking.timezone}</dd>
+                                </div>
+                            )}
+                            {booking.status === 'pending' &&
                                 booking.hold_until && (
                                     <div>
                                         <dt>Held until</dt>
@@ -788,8 +817,10 @@ export default function BookingPage({
                             className="min-w-0"
                             columns={[
                                 { title: 'For', width: '50%' },
-                                { title: 'Amount', numeric: true },
-                                { title: 'Together', numeric: true },
+                                ...(hasAmounts
+                                    ? [{ title: 'Amount', numeric: true }]
+                                    : []),
+                                { title: 'Sum', numeric: true },
                             ]}
                         >
                             {booking.lines.map((line, index) => (
@@ -815,9 +846,12 @@ export default function BookingPage({
                                             .map(dayText)
                                             .join('; ')}
                                     />
-                                    <DataCell numeric quiet>
-                                        {price(line.amount)}
-                                    </DataCell>
+                                    {hasAmounts && (
+                                        <DataCell numeric quiet>
+                                            {isCounted(line) &&
+                                                price(line.amount)}
+                                        </DataCell>
+                                    )}
                                     <DataCell numeric>
                                         {price(line.total)}
                                     </DataCell>
@@ -1018,54 +1052,80 @@ export default function BookingPage({
                     )}
 
                     {mails.length > 0 && (
-                        <SectionCard icon={Mail} title="Mails" flush>
+                        <SectionCard
+                            icon={Mail}
+                            title="Mails"
+                            action={moreMails}
+                            flush
+                        >
                             <ul className="divide-y text-sm/6">
-                                {mails.map((mail) => (
-                                    <li key={mail.id} className="py-3">
-                                        <Row
-                                            badge={
-                                                <StatusBadge
-                                                    state={
-                                                        mailStates[
-                                                            mail.status
-                                                        ][0]
-                                                    }
-                                                >
-                                                    {mailStates[mail.status][1]}
-                                                </StatusBadge>
-                                            }
-                                        >
-                                            {mailKinds[mail.kind] ?? mail.kind},{' '}
-                                            {day(mail.at)}
-                                        </Row>
-                                        {mail.error && (
-                                            <p className="text-danger">
-                                                {mail.error}
-                                            </p>
-                                        )}
-                                        {mail.status !== 'waiting' && (
-                                            <AskAgain
-                                                action={`${url}/mails/${mail.id}/again`}
-                                                label="Send again"
-                                            />
-                                        )}
-                                    </li>
-                                ))}
+                                {shownMails.map((mail) => {
+                                    const title =
+                                        mailKinds[mail.kind] ?? mail.kind;
+
+                                    return (
+                                        <li key={mail.id} className="py-2">
+                                            <Row
+                                                badge={
+                                                    <div className="flex min-h-8 flex-wrap items-center gap-x-3">
+                                                        {mail.status !==
+                                                            'sent' && (
+                                                            <StatusBadge
+                                                                state={
+                                                                    mail.status ===
+                                                                    'waiting'
+                                                                        ? 'waits'
+                                                                        : 'error'
+                                                                }
+                                                            >
+                                                                {mail.status ===
+                                                                'waiting'
+                                                                    ? 'Waiting'
+                                                                    : 'Failed'}
+                                                            </StatusBadge>
+                                                        )}
+                                                        {mail.status !==
+                                                            'waiting' && (
+                                                            <SendAgain
+                                                                action={`${url}/mails/${mail.id}/again`}
+                                                                title={title}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                }
+                                            >
+                                                {title}, {day(mail.at)}
+                                            </Row>
+                                            {mail.error && (
+                                                <p className="text-danger">
+                                                    {mail.error}
+                                                </p>
+                                            )}
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         </SectionCard>
                     )}
 
-                    <SectionCard icon={HistoryIcon} title="What happened">
+                    <SectionCard
+                        icon={HistoryIcon}
+                        title="What happened"
+                        action={moreEvents}
+                    >
                         <ol className="space-y-2 text-sm/6">
-                            {history.map((entry) => (
+                            {events.map((entry) => (
                                 <li
                                     key={entry.id}
                                     className="flex flex-wrap justify-between gap-x-6"
                                 >
                                     <span>
-                                        {entry.what === 'placed' &&
-                                        booking.is_request
-                                            ? 'Asked for'
+                                        {entry.what === 'placed'
+                                            ? booking.source === 'panel'
+                                                ? 'Booked here'
+                                                : booking.is_request
+                                                  ? 'Asked for on the site'
+                                                  : 'Booked on the site'
                                             : (story[entry.what] ?? entry.what)}
                                         {entry.data.amount !== undefined &&
                                             `, ${priced(entry.data.amount, entry.data.currency ?? booking.currency)}`}

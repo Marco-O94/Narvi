@@ -1,21 +1,20 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { KeyRound, SearchX, UserPlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { KeyRound, SearchX } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import UsersController from '@/actions/App/Http/Controllers/Settings/UsersController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
+import { ListCard } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
 import { Form } from '@/components/form';
-import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
 import { ListSearch, Pagination } from '@/components/pagination';
-import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import TokenList from '@/components/token-list';
-import { Toolbar } from '@/components/toolbar';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { index } from '@/routes/users';
 import type { Paginated, Token } from '@/types';
@@ -32,158 +31,163 @@ type UserRow = {
 
 type OwnedToken = Token & { owner: string };
 
-export default function Users({
-    registrationOpen,
-    users,
-    tokens,
-}: {
+type Props = {
     /** Null when a module decides who may register. */
     registrationOpen: boolean | null;
     users: Paginated<UserRow>;
     tokens: Paginated<OwnedToken>;
-}) {
+};
+
+/** What the address says while the tokens are shown. */
+const tokensView = { view: 'tokens' };
+
+export default function Users({ registrationOpen, users, tokens }: Props) {
     const { url } = usePage();
-    // The address holds the search of only one of the two lists.
-    const [section, setSection] = useState(
-        /[?&]tokens_/.test(url) ? 'tokens' : 'accounts',
-    );
-    const [firstSection] = useState(section);
+    const isTokens =
+        new URLSearchParams(url.split('?')[1]).get('view') === 'tokens';
 
     return (
         <>
             <Head title="Users" />
 
             <Page>
-                <PageHeader
-                    title="Users"
-                    description="Who can open this panel, and with which tokens."
-                />
+                <PageHeader title="Users" />
 
-                <div className="space-y-8">
-                    <SectionCard
-                        icon={UserPlus}
-                        title="New registrations"
-                        action={
-                            registrationOpen !== null && (
-                                <Switch
-                                    checked={registrationOpen}
-                                    aria-label="Allow new registrations"
-                                    className="mt-0.5"
-                                    onCheckedChange={(open) =>
-                                        router.visit(
-                                            UsersController.registration(),
-                                            {
-                                                data: { open },
-                                                preserveScroll: true,
-                                                preserveState: true,
-                                            },
-                                        )
-                                    }
+                <div className="space-y-4">
+                    <ListCard
+                        label={isTokens ? 'Access tokens' : 'Accounts'}
+                        views={
+                            <SectionNav
+                                label="Users"
+                                value={isTokens ? 'tokens' : 'accounts'}
+                                onSelect={(view) =>
+                                    router.get(
+                                        index(),
+                                        view === 'tokens' ? tokensView : {},
+                                        {
+                                            preserveScroll: true,
+                                            preserveState: true,
+                                        },
+                                    )
+                                }
+                                items={[
+                                    {
+                                        id: 'accounts',
+                                        title: 'Accounts',
+                                        count: users.total,
+                                    },
+                                    {
+                                        id: 'tokens',
+                                        title: 'Access tokens',
+                                        count: tokens.total,
+                                    },
+                                ]}
+                            />
+                        }
+                        search={
+                            isTokens ? (
+                                <ListSearch
+                                    key="tokens"
+                                    list={tokens}
+                                    label="Search by token or owner"
+                                    name="tokens_search"
+                                    filters={tokensView}
+                                />
+                            ) : (
+                                <ListSearch
+                                    key="accounts"
+                                    list={users}
+                                    label="Search by name or email"
                                 />
                             )
                         }
                     >
-                        <p className="max-w-prose text-sm/6 text-muted-foreground">
-                            {registrationOpen === null
-                                ? 'A module decides who can create an account.'
-                                : 'While this is on, anyone can create an account.'}{' '}
-                            A new account cannot open the panel until you
-                            approve it.
-                        </p>
-                    </SectionCard>
-
-                    <SectionNav
-                        label="Users"
-                        value={section}
-                        onSelect={setSection}
-                        items={[
-                            {
-                                id: 'accounts',
-                                title: 'Accounts',
-                                count: users.total,
-                            },
-                            {
-                                id: 'tokens',
-                                title: 'Access tokens',
-                                count: tokens.total,
-                            },
-                        ]}
-                    />
-
-                    <Appear
-                        key={section}
-                        {...(section === firstSection && { initial: false })}
-                        className="space-y-4"
-                    >
-                        {section === 'accounts' ? (
-                            <Accounts users={users} />
-                        ) : (
+                        {isTokens ? (
                             <Tokens tokens={tokens} />
+                        ) : (
+                            <>
+                                <Registration isOpen={registrationOpen} />
+                                <Accounts users={users} />
+                            </>
                         )}
-                    </Appear>
+                    </ListCard>
+
+                    {isTokens ? (
+                        <Pagination list={tokens} label="Access tokens" />
+                    ) : (
+                        <Pagination list={users} label="Accounts" />
+                    )}
                 </div>
             </Page>
         </>
     );
 }
 
-function Accounts({ users }: { users: Paginated<UserRow> }) {
+function Registration({ isOpen }: { isOpen: Props['registrationOpen'] }) {
+    if (isOpen === null) {
+        return (
+            <p className="border-b px-4 py-3 text-sm/6 text-muted-foreground">
+                A module decides who can create an account.
+            </p>
+        );
+    }
+
     return (
-        <>
-            <Toolbar>
-                <ListSearch list={users} label="Search by name or email" />
-            </Toolbar>
-
-            {users.data.length > 0 ? (
-                <DataList>
-                    {users.data.map((user) => (
-                        <DataRow
-                            key={user.id}
-                            title={
-                                <span className="flex items-center gap-x-2 gap-y-1 max-sm:flex-wrap">
-                                    <span className="truncate">
-                                        {user.name}
-                                    </span>
-                                    <AccountStatus user={user} />
-                                </span>
-                            }
-                            meta={
-                                <>
-                                    <span className="block truncate">
-                                        {user.email}
-                                    </span>
-                                    {unconfirmed(user) && (
-                                        // At the right it would leave no room for the name.
-                                        <span className="block sm:hidden">
-                                            Waiting for email confirmation
-                                        </span>
-                                    )}
-                                </>
-                            }
-                            actions={<AccountAction user={user} />}
-                        />
-                    ))}
-                </DataList>
-            ) : (
-                <EmptyState
-                    icon={SearchX}
-                    title="No account matches the search"
-                    action={
-                        <Button variant="outline" asChild>
-                            <Link href={index()}>Clear search</Link>
-                        </Button>
-                    }
-                />
-            )}
-
-            <Pagination list={users} label="Accounts" />
-        </>
+        <div className="flex items-start justify-between gap-6 border-b px-4 py-3">
+            <div>
+                <Label htmlFor="registration">Allow new registrations</Label>
+                <p
+                    id="registration-hint"
+                    className="text-sm/6 text-muted-foreground"
+                >
+                    A new account cannot open the panel until you approve it.
+                </p>
+            </div>
+            <Switch
+                id="registration"
+                aria-describedby="registration-hint"
+                checked={isOpen}
+                onCheckedChange={(open) =>
+                    router.visit(UsersController.registration(), {
+                        data: { open },
+                        preserveScroll: true,
+                        preserveState: true,
+                    })
+                }
+            />
+        </div>
     );
 }
 
-/** Nobody can approve it yet. */
-const unconfirmed = (user: UserRow) =>
-    !user.isAdmin && !user.approved && !user.verified;
+function Accounts({ users }: Pick<Props, 'users'>) {
+    return users.data.length > 0 ? (
+        <DataList>
+            {users.data.map((user) => (
+                <DataRow
+                    key={user.id}
+                    title={
+                        <span className="flex items-center gap-x-2 gap-y-1 max-sm:flex-wrap">
+                            <span className="truncate">{user.name}</span>
+                            <AccountStatus user={user} />
+                        </span>
+                    }
+                    meta={user.email}
+                    actions={<AccountAction user={user} />}
+                />
+            ))}
+        </DataList>
+    ) : (
+        <EmptyState
+            icon={SearchX}
+            title="No account matches the search"
+            action={
+                <Button variant="outline" asChild>
+                    <Link href={index()}>Clear search</Link>
+                </Button>
+            }
+        />
+    );
+}
 
 function AccountStatus({ user }: { user: UserRow }) {
     if (user.isAdmin) {
@@ -195,7 +199,9 @@ function AccountStatus({ user }: { user: UserRow }) {
     }
 
     return user.needsApproval ? (
-        <StatusBadge state="waits">Pending</StatusBadge>
+        <StatusBadge state="waits">
+            {user.verified ? 'Pending' : 'Email not confirmed'}
+        </StatusBadge>
     ) : (
         <StatusBadge state="off">Not for the panel</StatusBadge>
     );
@@ -221,7 +227,8 @@ function AccountAction({ user }: { user: UserRow }) {
 }
 
 function AccountButton({ user }: { user: UserRow }) {
-    if (user.isAdmin) {
+    // Nobody can approve an account whose address is not confirmed.
+    if (user.isAdmin || (!user.approved && !user.verified)) {
         return null;
     }
 
@@ -245,14 +252,6 @@ function AccountButton({ user }: { user: UserRow }) {
         );
     }
 
-    if (unconfirmed(user)) {
-        return (
-            <span className="text-xs/5 text-muted-foreground max-sm:hidden">
-                Waiting for email confirmation
-            </span>
-        );
-    }
-
     return (
         <Form
             {...UsersController.approve.form(user.id)}
@@ -272,50 +271,30 @@ function AccountButton({ user }: { user: UserRow }) {
     );
 }
 
-function Tokens({ tokens }: { tokens: Paginated<OwnedToken> }) {
-    return (
-        <>
-            <p className="max-w-prose text-sm/6 text-muted-foreground">
-                The tokens of every account, newest first. Revoke one that
-                nobody uses, or that someone else may have seen.
-            </p>
-            <Toolbar>
-                <ListSearch
-                    list={tokens}
-                    label="Search by token or owner"
-                    name="tokens_search"
-                    shortcut={false}
-                />
-            </Toolbar>
-
-            {tokens.data.length > 0 ? (
-                <TokenList
-                    tokens={tokens.data}
-                    revoke={UsersController.revokeToken}
-                />
-            ) : tokens.search ? (
-                <EmptyState
-                    icon={SearchX}
-                    title="No token matches the search"
-                    action={
-                        <Button variant="outline" asChild>
-                            <Link href={index()} preserveState>
-                                Clear search
-                            </Link>
-                        </Button>
-                    }
-                />
-            ) : (
-                <EmptyState icon={KeyRound} title="Nobody has a token" />
-            )}
-
-            <Pagination
-                list={tokens}
-                label="Access tokens"
-                // A link would go back to the list of the accounts.
-                onSelect={(url) => router.visit(url, { preserveState: true })}
+function Tokens({ tokens }: Pick<Props, 'tokens'>) {
+    if (tokens.data.length > 0) {
+        return (
+            <TokenList
+                tokens={tokens.data}
+                revoke={UsersController.revokeToken}
             />
-        </>
+        );
+    }
+
+    return tokens.search ? (
+        <EmptyState
+            icon={SearchX}
+            title="No token matches the search"
+            action={
+                <Button variant="outline" asChild>
+                    <Link href={index({ query: tokensView })}>
+                        Clear search
+                    </Link>
+                </Button>
+            }
+        />
+    ) : (
+        <EmptyState icon={KeyRound} title="Nobody has a token" />
     );
 }
 

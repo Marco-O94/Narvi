@@ -132,7 +132,7 @@ test('a person sees what a picture of the page hides, and accepts that version',
     expect(screen.textContent).toContain('by Ada with the token “Agent”');
     // Neither the type nor the id: the name of the block and where it is.
     expect(screen.textContent).toContain(
-        'Button in column 2 of 2, Grid, Section 2 of 2 Changed',
+        'Button in column 2 of 2, Grid, Section 2 of 2Link',
     );
     expect(screen.textContent).toContain('After: Large');
     expect(screen.textContent).toContain('https://example.net');

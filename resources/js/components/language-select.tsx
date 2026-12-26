@@ -5,7 +5,6 @@ import { placeAt } from '@/components/builder/point-menu';
 import type { FieldControl } from '@/components/field-row';
 import { Input } from '@/components/ui/input';
 import { languageName } from '@/lib/language';
-import { cn } from '@/lib/utils';
 
 type Language = { tag: string; name: string };
 
@@ -204,15 +203,12 @@ export function LanguageSelect({
                                 id={`${id}-${tag}`}
                                 role="option"
                                 aria-selected={index === active}
-                                className={cn(
-                                    'relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 select-none hover:bg-accent/50 aria-selected:bg-accent aria-selected:text-accent-foreground md:min-h-8',
-                                    tag === value && 'font-medium',
-                                )}
+                                className="relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 select-none hover:bg-accent/50 aria-selected:bg-accent aria-selected:text-accent-foreground md:min-h-8"
                                 onClick={() => choose(tag)}
                             >
                                 <span>{name}</span>
                                 {name !== tag && (
-                                    <span className="font-normal text-muted-foreground">
+                                    <span className="text-muted-foreground">
                                         {tag}
                                     </span>
                                 )}

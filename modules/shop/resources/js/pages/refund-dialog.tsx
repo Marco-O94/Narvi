@@ -298,7 +298,7 @@ function RefundForm({
                     <FieldRow
                         id="free"
                         label={`Another amount, in ${order.currency}`}
-                        hint="Such as a reduction after a complaint. It belongs to no article."
+                        hint="Such as a reduction after a complaint. It belongs to no product."
                         error={errors.free}
                     >
                         {(control) => (

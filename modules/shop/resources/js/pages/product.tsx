@@ -16,7 +16,7 @@ import {
     Trash2,
     X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageDialog } from '@/components/blocks/image-input';
@@ -609,7 +609,6 @@ function Editor({
                     <PageHeader
                         sticky
                         title="New product"
-                        description="Written once, for the site, for search engines and for sales channels. Write only what is true."
                         actions={saveButton}
                     />
                 )}
@@ -647,17 +646,7 @@ function Editor({
                         aside={
                             <>
                                 {product && head && (
-                                    <InShop
-                                        product={product}
-                                        head={head}
-                                        category={
-                                            categories.find(
-                                                ({ slug }) =>
-                                                    slug === product.category,
-                                            )?.name
-                                        }
-                                        language={language}
-                                    />
+                                    <InShop product={product} head={head} />
                                 )}
                                 {shown === language && (
                                     <SectionCard
@@ -681,7 +670,9 @@ function Editor({
                                             {field(
                                                 'code',
                                                 'Code of the product',
-                                                `It groups the variants in the sales channels, and never changes.${product ? '' : ' Empty, it is made from the title.'}`,
+                                                product
+                                                    ? undefined
+                                                    : 'It never changes. Empty, it is made from the title.',
                                                 {
                                                     maxLength: 50,
                                                     spellCheck: false,
@@ -697,16 +688,8 @@ function Editor({
                                     <OnThisPage
                                         parts={[
                                             ['what', 'What it is'],
-                                            [
-                                                'pictures',
-                                                'Pictures',
-                                                data.pictures.length,
-                                            ],
-                                            [
-                                                'variants',
-                                                'Variants and stock',
-                                                data.variants.length,
-                                            ],
+                                            ['pictures', 'Pictures'],
+                                            ['variants', 'Variants and stock'],
                                             ['details', 'Details'],
                                             ['safety', 'Safety and returns'],
                                         ]}
@@ -726,15 +709,13 @@ function Editor({
                                         >
                                             <span className="flex items-center gap-2 px-3 whitespace-nowrap">
                                                 {languageName(tag)}{' '}
-                                                <span className="text-xs font-normal text-muted-foreground max-sm:sr-only">
-                                                    {tag === language
-                                                        ? 'main'
-                                                        : progress(
-                                                              data.translations[
-                                                                  tag
-                                                              ],
-                                                          )}
-                                                </span>
+                                                {tag !== language && (
+                                                    <Progress
+                                                        {...data.translations[
+                                                            tag
+                                                        ]}
+                                                    />
+                                                )}
                                                 {tag !== language &&
                                                     Object.keys(errors).some(
                                                         (key) =>
@@ -980,18 +961,13 @@ function Editor({
 function InShop({
     product,
     head,
-    category,
-    language,
 }: {
     product: StoredProduct;
     head: ProductHead;
-    category: string | undefined;
-    language: string;
 }) {
     const { price } = head;
     const { variants } = product;
     const stock = variants.reduce((sum, variant) => sum + variant.stock, 0);
-    const written = Object.keys(product.translations);
     const nameOf = ({ sku, options }: StoredVariant) =>
         options.join(', ') || sku;
     const without = variants.filter((variant) => variant.price === null);
@@ -1080,17 +1056,14 @@ function InShop({
                                   ? priced(price.from, price.currency)
                                   : `${priced(price.from, price.currency).split(' ')[0]} to ${priced(price.to, price.currency)}`,
                         ],
-                        [
-                            'In stock',
-                            variants.length === 1
-                                ? stock
-                                : `${stock} in ${variants.length} variants`,
-                        ],
-                        ['Category', category ?? 'None'],
-                        [
-                            'Languages',
-                            [language, ...written].map(languageName).join(', '),
-                        ],
+                        ...(variants.length > 1
+                            ? [
+                                  [
+                                      'In stock',
+                                      `${stock} in ${variants.length} variants`,
+                                  ],
+                              ]
+                            : []),
                     ].map(([name, value]) => (
                         <div key={name} className="flex justify-between gap-4">
                             <dt className="text-muted-foreground">{name}</dt>
@@ -1120,11 +1093,7 @@ function InShop({
     );
 }
 
-const OnThisPage = ({
-    parts,
-}: {
-    parts: [id: string, title: string, count?: number][];
-}) => (
+const OnThisPage = ({ parts }: { parts: [id: string, title: string][] }) => (
     <nav
         aria-labelledby="on-this-page"
         className="px-2 text-sm/5 max-xl:hidden xl:sticky xl:top-38"
@@ -1136,19 +1105,14 @@ const OnThisPage = ({
             On this page
         </h2>
         <ul>
-            {parts.map(([id, title, count]) => (
+            {parts.map(([id, title]) => (
                 <li key={id}>
                     <button
                         type="button"
-                        className="flex h-8 w-full items-center justify-between rounded-md px-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        className="flex h-8 w-full items-center rounded-md px-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         onClick={() => goTo(id)}
                     >
                         {title}
-                        {count !== undefined && (
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                                {count}
-                            </span>
-                        )}
                     </button>
                 </li>
             ))}
@@ -1201,14 +1165,13 @@ function Variants({
         Object.entries(errors).filter(([key]) =>
             key.startsWith(`variants.${index}.`),
         );
-    const open = variants.findIndex(({ key }) => key === more);
 
     return (
         <SectionCard
             id="variants"
             icon={Package}
             title="Variants and stock"
-            description="A code never changes: every channel and every order knows the variant by it."
+            description="A code cannot change once it is saved."
             flush
             action={
                 options.length > 0 && (
@@ -1245,7 +1208,9 @@ function Variants({
                                     variant.stock_was !== null &&
                                     stored !== variant.stock_was
                                         ? `${name}: the stock changed while you were writing`
-                                        : name}
+                                        : name === 'the new variant'
+                                          ? 'New variant'
+                                          : name}
                                 </AlertTitle>
                                 <AlertDescription>
                                     {refused.map(([key, message]) => (
@@ -1350,8 +1315,8 @@ function Variants({
                 )}
                 {options.length === 0 && (
                     <p className="min-w-0 flex-1 basis-60 self-center text-sm/5 text-muted-foreground">
-                        Nothing to choose. Add an option, such as the size, when
-                        there is more than one kind of it.
+                        Add an option, such as the size, when there is more than
+                        one kind of it.
                     </p>
                 )}
                 {options.length < 4 && (
@@ -1374,7 +1339,7 @@ function Variants({
                 )}
                 <InputError className="basis-full" message={errors.options} />
             </div>
-            <div className="md:[&_:is(th,td):first-child]:pl-6 md:[&_:is(th,td):last-child]:pr-6">
+            <div className="@container md:[&_:is(th,td):first-child]:pl-6 md:[&_:is(th,td):last-child]:pr-6">
                 <DataTable
                     className="min-w-165"
                     columns={[
@@ -1391,7 +1356,7 @@ function Variants({
                                   width:
                                       options.length === 1 ? '32%' : undefined,
                               }))),
-                        { title: 'Code (SKU)' },
+                        { title: 'Code (SKU), required' },
                         { title: 'GTIN', width: '22%' },
                         { title: 'In stock', width: '13%', numeric: true },
                         { title: 'More', width: '14%', hidden: true },
@@ -1436,144 +1401,161 @@ function Variants({
                         );
 
                         return (
-                            <AnimatedRow
-                                key={variant.key}
-                                className="border-b last:border-0"
-                            >
-                                {options.map((option, at) => {
-                                    const value = (
-                                        <Input
-                                            id={`variant-${index}-${at}`}
-                                            aria-label={`${option.name || 'Option'} of ${variant.sku || 'the new variant'}`}
-                                            {...invalid(
-                                                errors,
-                                                `variants.${index}.options.${at}`,
-                                            )}
-                                            maxLength={100}
-                                            value={variant.options[at] ?? ''}
-                                            onChange={({ target }) =>
-                                                change(variant, {
-                                                    options: options.map(
-                                                        (_, other) =>
-                                                            other === at
-                                                                ? target.value
-                                                                : (variant
-                                                                      .options[
-                                                                      other
-                                                                  ] ?? ''),
-                                                    ),
-                                                })
-                                            }
-                                        />
-                                    );
+                            <Fragment key={variant.key}>
+                                <AnimatedRow className="border-b last:border-0">
+                                    {options.map((option, at) => {
+                                        const value = (
+                                            <Input
+                                                id={`variant-${index}-${at}`}
+                                                aria-label={`${option.name || 'Option'} of ${variant.sku || 'the new variant'}`}
+                                                {...invalid(
+                                                    errors,
+                                                    `variants.${index}.options.${at}`,
+                                                )}
+                                                maxLength={100}
+                                                value={
+                                                    variant.options[at] ?? ''
+                                                }
+                                                onChange={({ target }) =>
+                                                    change(variant, {
+                                                        options: options.map(
+                                                            (_, other) =>
+                                                                other === at
+                                                                    ? target.value
+                                                                    : (variant
+                                                                          .options[
+                                                                          other
+                                                                      ] ?? ''),
+                                                        ),
+                                                    })
+                                                }
+                                            />
+                                        );
 
-                                    return at === 0 ? (
+                                        return at === 0 ? (
+                                            <th
+                                                key={option.key}
+                                                scope="row"
+                                                className="px-3 py-2.5 text-left font-normal"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    {picture}
+                                                    {value}
+                                                </div>
+                                            </th>
+                                        ) : (
+                                            <td
+                                                key={option.key}
+                                                className="px-3 py-2.5"
+                                            >
+                                                {value}
+                                            </td>
+                                        );
+                                    })}
+                                    {options.length === 0 ? (
                                         <th
-                                            key={option.key}
                                             scope="row"
                                             className="px-3 py-2.5 text-left font-normal"
                                         >
                                             <div className="flex items-center gap-3">
                                                 {picture}
-                                                {value}
+                                                {code}
                                             </div>
                                         </th>
                                     ) : (
-                                        <td
-                                            key={option.key}
-                                            className="px-3 py-2.5"
+                                        <td className="px-3 py-2.5">{code}</td>
+                                    )}
+                                    <td className="px-3 py-2.5">
+                                        {input('gtin', `GTIN of ${name}`, {
+                                            inputMode: 'numeric',
+                                            className: 'tabular-nums',
+                                        })}
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                        {input('stock', `In stock, ${name}`, {
+                                            inputMode: 'numeric',
+                                            className: cn(
+                                                'text-right tabular-nums',
+                                                variant.stock.trim() === '0' &&
+                                                    'font-semibold text-warning',
+                                            ),
+                                        })}
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-expanded={variant.key === more}
+                                            aria-label={`More about ${name}`}
+                                            className="aria-expanded:bg-muted"
+                                            onClick={() =>
+                                                onMore(
+                                                    variant.key === more
+                                                        ? null
+                                                        : variant.key,
+                                                )
+                                            }
                                         >
-                                            {value}
+                                            More
+                                            <ChevronDown
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'transition-transform',
+                                                    variant.key === more &&
+                                                        'rotate-180',
+                                                )}
+                                            />
+                                        </Button>
+                                    </td>
+                                </AnimatedRow>
+                                {variant.key === more && (
+                                    <tr className="border-b bg-muted/50 last:border-0">
+                                        <td
+                                            colSpan={options.length + 4}
+                                            className="p-0!"
+                                        >
+                                            <More
+                                                variant={variant}
+                                                index={index}
+                                                name={name}
+                                                problems={problems}
+                                                errors={errors}
+                                                change={(values) =>
+                                                    change(variant, values)
+                                                }
+                                                remove={
+                                                    variants.length > 1
+                                                        ? () => {
+                                                              flushSync(() => {
+                                                                  onMore(null);
+                                                                  onChange({
+                                                                      variants:
+                                                                          variants.filter(
+                                                                              (
+                                                                                  other,
+                                                                              ) =>
+                                                                                  other !==
+                                                                                  variant,
+                                                                          ),
+                                                                  });
+                                                              });
+                                                              (
+                                                                  add.current ??
+                                                                  addOption.current
+                                                              )?.focus();
+                                                          }
+                                                        : undefined
+                                                }
+                                            />
                                         </td>
-                                    );
-                                })}
-                                {options.length === 0 ? (
-                                    <th
-                                        scope="row"
-                                        className="px-3 py-2.5 text-left font-normal"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            {picture}
-                                            {code}
-                                        </div>
-                                    </th>
-                                ) : (
-                                    <td className="px-3 py-2.5">{code}</td>
+                                    </tr>
                                 )}
-                                <td className="px-3 py-2.5">
-                                    {input('gtin', `GTIN of ${name}`, {
-                                        inputMode: 'numeric',
-                                        className: 'tabular-nums',
-                                    })}
-                                </td>
-                                <td className="px-3 py-2.5">
-                                    {input('stock', `In stock, ${name}`, {
-                                        inputMode: 'numeric',
-                                        className: cn(
-                                            'text-right tabular-nums',
-                                            variant.stock.trim() === '0' &&
-                                                'font-semibold text-warning',
-                                        ),
-                                    })}
-                                </td>
-                                <td className="px-3 py-2.5 text-right">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        aria-expanded={variant.key === more}
-                                        aria-label={`More about ${name}`}
-                                        className="aria-expanded:bg-muted"
-                                        onClick={() =>
-                                            onMore(
-                                                variant.key === more
-                                                    ? null
-                                                    : variant.key,
-                                            )
-                                        }
-                                    >
-                                        More
-                                        <ChevronDown
-                                            aria-hidden="true"
-                                            className={cn(
-                                                'transition-transform',
-                                                variant.key === more &&
-                                                    'rotate-180',
-                                            )}
-                                        />
-                                    </Button>
-                                </td>
-                            </AnimatedRow>
+                            </Fragment>
                         );
                     })}
                 </DataTable>
             </div>
-            {open !== -1 && (
-                <More
-                    key={more}
-                    variant={variants[open]}
-                    index={open}
-                    name={nameOf(variants[open], options)}
-                    problems={problems}
-                    errors={errors}
-                    change={(values) => change(variants[open], values)}
-                    remove={
-                        variants.length > 1
-                            ? () => {
-                                  flushSync(() => {
-                                      onMore(null);
-                                      onChange({
-                                          variants: variants.filter(
-                                              (_, index) => index !== open,
-                                          ),
-                                      });
-                                  });
-                                  (add.current ?? addOption.current)?.focus();
-                              }
-                            : undefined
-                    }
-                />
-            )}
         </SectionCard>
     );
 }
@@ -1605,13 +1587,6 @@ function More({
     remove?: () => void;
 }) {
     const [choosing, setChoosing] = useState(false);
-    const section = useRef<HTMLElement>(null);
-
-    // Under a long table it opens out of sight.
-    useEffect(
-        () => section.current?.scrollIntoView?.({ block: 'nearest' }),
-        [],
-    );
 
     const field = (
         field: 'mpn' | 'available_on' | 'measure',
@@ -1633,27 +1608,10 @@ function More({
 
     return (
         <section
-            ref={section}
-            aria-labelledby="more-about"
-            className="space-y-4 border-t bg-muted/50 px-5 py-5 md:px-6"
+            aria-label={`More about ${name}`}
+            // As wide as the card, also where the table is wider and scrolls.
+            className="sticky left-0 w-[100cqi] space-y-4 px-5 py-5 md:px-6"
         >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="more-about" className="text-sm/5 font-semibold">
-                    More about {name}
-                </h3>
-                {remove && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="-mr-2.5 text-danger hover:bg-danger-soft hover:text-danger"
-                        onClick={remove}
-                    >
-                        <Trash2 aria-hidden="true" />
-                        Remove variant
-                    </Button>
-                )}
-            </div>
             <div className={grid.three}>
                 <Choice
                     id={`when_sold_out-${index}`}
@@ -1733,6 +1691,18 @@ function More({
                     />
                 </div>
             </div>
+            {remove && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2.5 text-danger hover:bg-danger-soft hover:text-danger"
+                    onClick={remove}
+                >
+                    <Trash2 aria-hidden="true" />
+                    Remove variant
+                </Button>
+            )}
         </section>
     );
 }
@@ -1813,7 +1783,7 @@ function Pictures({
                                     htmlFor={id}
                                     className="text-xs/4 font-normal text-muted-foreground"
                                 >
-                                    What it shows
+                                    Alternative text
                                 </Label>
                                 <Textarea
                                     id={id}
@@ -1965,13 +1935,13 @@ function ByAi({
     );
 }
 
-/** How far a language is, for the button that opens it. */
-const progress = ({ title, description }: OwnTexts) =>
-    title && description
-        ? 'title and description written'
-        : title
-          ? 'title written'
-          : 'not shown';
+/** What a language misses, for the button that opens it. */
+const Progress = ({ title, description }: OwnTexts) =>
+    (!title || !description) && (
+        <span className="text-xs font-normal text-muted-foreground max-sm:sr-only">
+            {title ? 'no description' : 'not shown'}
+        </span>
+    );
 
 function Translation({
     tag,

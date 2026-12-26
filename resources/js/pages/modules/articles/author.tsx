@@ -16,7 +16,6 @@ import { Columns, Page, PageHeader } from '@/components/page';
 import { RowMenu } from '@/components/row-menu';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
-import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -139,7 +138,7 @@ export default function Author({
 
     const area = (
         name: 'about' | (typeof lists)[number],
-        hint: string,
+        hint?: string,
         textarea?: ComponentProps<typeof Textarea>,
     ) => (
         <FieldRow
@@ -176,16 +175,9 @@ export default function Author({
                 <PageHeader
                     sticky
                     title={title}
-                    description="Visitors and search engines can read all of this, so write only what is true."
+                    description="Visitors and search engines can read all of this."
                     actions={
                         <>
-                            <span role="status" className="empty:hidden">
-                                {form.isDirty && (
-                                    <StatusBadge state="draft" quiet>
-                                        Not saved yet
-                                    </StatusBadge>
-                                )}
-                            </span>
                             {author.id !== null && (
                                 <RowMenu
                                     ofScreen
@@ -295,18 +287,14 @@ export default function Author({
                                         </Segments>
                                     </div>
                                     <p className="text-xs/5 text-pretty text-muted-foreground">
-                                        Never sign with a person who does not
-                                        exist: when nobody signs, use your
+                                        When nobody signs, use your
                                         organization.
                                     </p>
                                     <InputError message={errors.kind} />
                                 </div>
                                 <div className={pair}>
                                     {field('name')}
-                                    {field(
-                                        'role',
-                                        'What they do, such as Head gardener.',
-                                    )}
+                                    {field('role', 'Such as Head gardener.')}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-4">
                                     <Face
@@ -385,20 +373,13 @@ export default function Author({
                             title="Why to trust them"
                         >
                             <div className="space-y-5">
-                                {area(
-                                    'about',
-                                    'A few sentences on what they know, and how they know it.',
-                                    { maxLength: 2000 },
-                                )}
+                                {area('about', undefined, { maxLength: 2000 })}
                                 <div className={pair}>
                                     {area(
                                         'qualifications',
-                                        'Degrees, licences and the like. One on each line.',
+                                        'One on each line.',
                                     )}
-                                    {area(
-                                        'subjects',
-                                        'What they write about, such as Roses. One on each line.',
-                                    )}
+                                    {area('subjects', 'One on each line.')}
                                 </div>
                             </div>
                         </SectionCard>
@@ -408,18 +389,14 @@ export default function Author({
                             title="Where to read more"
                         >
                             <div className={pair}>
-                                {field(
-                                    'page',
-                                    'The path of the page of this site about them.',
-                                    {
-                                        autoCapitalize: 'none',
-                                        spellCheck: false,
-                                        placeholder: '/team/anna',
-                                    },
-                                )}
+                                {field('page', undefined, {
+                                    autoCapitalize: 'none',
+                                    spellCheck: false,
+                                    placeholder: '/team/anna',
+                                })}
                                 {area(
                                     'profiles',
-                                    'Their pages on other sites. One address on each line, starting with https://.',
+                                    'One address on each line, starting with https://.',
                                     {
                                         autoCapitalize: 'none',
                                         spellCheck: false,

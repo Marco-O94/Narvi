@@ -1,7 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import {
     BedDouble,
-    Clock,
     ConciergeBell,
     FileText,
     Power,
@@ -171,9 +170,6 @@ function Editor({
                 <PageHeader
                     sticky
                     title={resource?.name ?? 'New resource'}
-                    description={
-                        resource ? undefined : 'A room, a table, a person.'
-                    }
                     status={
                         resource &&
                         !resource.is_active && (
@@ -313,25 +309,16 @@ function Editor({
                                             form.setData({ ...data, is_active })
                                         }
                                     >
-                                        It can be booked
+                                        Can be booked
                                         <span className="block text-xs/5 text-muted-foreground">
-                                            Off, nobody can book it, and its
-                                            bookings stay. For some days only,
-                                            use{' '}
-                                            <Link
-                                                href="/admin/booking/closings"
-                                                className={textLink}
-                                            >
-                                                Closing days
-                                            </Link>
-                                            .
+                                            When off, its bookings stay.
                                         </span>
                                     </Tick>
                                 </SectionCard>
                                 {resource && (
                                     <SectionCard
                                         icon={ConciergeBell}
-                                        title="Serves"
+                                        title="Offers"
                                     >
                                         {resource.offers.length > 0 ? (
                                             <ul className="space-y-1 text-sm/6">
@@ -352,32 +339,19 @@ function Editor({
                                             </ul>
                                         ) : (
                                             <p className="text-sm/6 text-muted-foreground">
-                                                No offer yet. Choose it in the{' '}
+                                                In no offer yet. Choose it in
+                                                one of the{' '}
                                                 <Link
                                                     href="/admin/booking/offers"
                                                     className={textLink}
                                                 >
                                                     offers
-                                                </Link>{' '}
-                                                that it serves.
+                                                </Link>
+                                                .
                                             </p>
                                         )}
                                     </SectionCard>
                                 )}
-                                <SectionCard icon={Clock} title="Time zone">
-                                    <Choice
-                                        id="timezone"
-                                        label="Where it is"
-                                        none={`As in the settings, ${timezone}`}
-                                        hint="All that serves one offer must be in one time zone."
-                                        error={errors.timezone}
-                                        value={data.timezone}
-                                        options={zones(data.timezone)}
-                                        onChange={(timezone) =>
-                                            form.setData({ ...data, timezone })
-                                        }
-                                    />
-                                </SectionCard>
                             </>
                         }
                     >
@@ -394,12 +368,19 @@ function Editor({
                                             key={tag}
                                             id={`name-${tag}`}
                                             label={`Name for visitors${languages.length > 1 ? `, ${languageName(tag)}` : ''}`}
-                                            hint="Read where they choose it. Empty, they read the name above."
                                             error={errors[`texts.${tag}.name`]}
                                         >
                                             {(control) => (
                                                 <Input
                                                     {...control}
+                                                    aria-describedby={[
+                                                        control[
+                                                            'aria-describedby'
+                                                        ],
+                                                        'names-hint',
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' ')}
                                                     lang={tag}
                                                     maxLength={150}
                                                     value={data.texts[tag].name}
@@ -416,10 +397,28 @@ function Editor({
                                         </FieldRow>
                                     ))}
                                 </div>
+                                <p
+                                    id="names-hint"
+                                    className="-mt-3 text-xs/5 text-muted-foreground"
+                                >
+                                    Empty, visitors read the name above.
+                                </p>
+                                <Choice
+                                    id="timezone"
+                                    label="Time zone"
+                                    none={`As in the settings, ${timezone}`}
+                                    hint="All resources of one offer must be in one time zone."
+                                    error={errors.timezone}
+                                    value={data.timezone}
+                                    options={zones(data.timezone)}
+                                    onChange={(timezone) =>
+                                        form.setData({ ...data, timezone })
+                                    }
+                                />
                             </div>
                         </SectionCard>
 
-                        <SectionCard icon={BedDouble} title="Room">
+                        <SectionCard icon={BedDouble} title="Places and people">
                             <div className="space-y-5">
                                 <div className={grid.four}>
                                     {line(

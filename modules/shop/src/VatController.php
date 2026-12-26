@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\RevisionConflict;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -28,7 +27,6 @@ class VatController extends Controller
             'countries' => array_map(fn (string $code, string $name): array => ['code' => $code, 'name' => $name], array_keys($countries), $countries),
             'homeRates' => self::homeRates(),
             'rates' => self::stored(),
-            'confirmedAt' => ($moment = DB::table('shop_vat_rates')->max('confirmed_at')) === null ? null : Carbon::parse($moment)->toIso8601String(),
             'country' => $selling['country'],
             'isUsed' => $selling['vat_mode'] === 'destination',
             'standard' => Vat::STANDARD,

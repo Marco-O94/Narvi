@@ -63,7 +63,6 @@ export function Hours({
     onChange: (rows: HoursRow[]) => void;
 }) {
     const isByNight = of === 'night';
-    const times = ` Times of the place, ${zone}.`;
 
     return (
         <SectionCard
@@ -71,13 +70,7 @@ export function Hours({
             icon={Clock}
             title={isByNight ? 'Nights' : 'Hours'}
             description={
-                of === 'resource'
-                    ? 'When it is there, such as the days on which somebody works. Without any row it is there whenever the offer is.' +
-                      times
-                    : isByNight
-                      ? 'Without any row every night can be booked. Days off, such as the winter, go under Closing days.'
-                      : 'Without any row it follows the hours of what serves it, and without those it can be booked day and night.' +
-                        times
+                !isByNight && rows.length > 0 ? `Times in ${zone}.` : undefined
             }
             action={
                 <div className="flex flex-wrap gap-2">
@@ -107,7 +100,15 @@ export function Hours({
                 </div>
             }
         >
-            {rows.length > 0 && (
+            {rows.length === 0 ? (
+                <p className="text-sm/6 text-muted-foreground">
+                    {isByNight
+                        ? 'No nights set. Every night can be booked.'
+                        : of === 'resource'
+                          ? 'No hours set. It is there whenever the offer is.'
+                          : 'No hours set. It follows the hours of its resources, and without those it can be booked day and night.'}
+                </p>
+            ) : (
                 <AnimatedList className="divide-y">
                     {rows.map((row, index) => {
                         const change = (changed: Partial<HoursRow>) =>

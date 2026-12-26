@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownRight,
     ArrowUpRight,
@@ -107,27 +107,13 @@ export default function Results({
     connectUrl: string | null;
 }) {
     const rows = numbered(changes, sources);
-    const [tool, setTool] = useState(sources[0]?.tool);
+    const tool = new URLSearchParams(
+        usePage().url.split('#')[0].split('?')[1],
+    ).get('tool');
     const chosen = sources.find((source) => source.tool === tool) ?? sources[0];
-    // The newest one that made a clear difference says the most.
-    const [picked, setPicked] = useState(
-        () =>
-            rows.find((row) => {
-                const change = pageViews(around(row, chosen?.tool))?.change;
-
-                return row.mark && (change === 'more' || change === 'less');
-            })?.mark?.number ?? null,
-    );
+    const [picked, setPicked] = useState<number | null>(null);
     const pick = (number: number) =>
         setPicked((current) => (current === number ? null : number));
-    const tools = sources.length > 1 && (
-        <SectionNav
-            label="Tools"
-            value={chosen.tool}
-            items={sources.map(({ tool, title }) => ({ id: tool, title }))}
-            onSelect={setTool}
-        />
-    );
 
     return (
         <>
@@ -136,7 +122,7 @@ export default function Results({
             <Page>
                 <PageHeader
                     title="Results"
-                    description="What your statistics tools counted, read once a day, next to what changed on the site."
+                    description="Read once a day from your statistics tools."
                 />
 
                 <div className="space-y-6">
@@ -185,18 +171,42 @@ export default function Results({
                         />
                     ))}
 
-                    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+                    {sources.length > 1 && (
+                        <SectionNav
+                            label="Tools"
+                            value={chosen.tool}
+                            items={sources.map(({ tool, title }) => ({
+                                id: tool,
+                                title,
+                            }))}
+                            onSelect={(tool) =>
+                                router.replace({
+                                    url: `${address}?${new URLSearchParams({ tool })}`,
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                })
+                            }
+                        />
+                    )}
+                    <div
+                        className={cn(
+                            'grid gap-6',
+                            // The changes take the whole width while no page was viewed.
+                            chosen &&
+                                chosen.pages.length > 0 &&
+                                'xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]',
+                        )}
+                    >
                         {rows.length > 0 && (
                             <Changes
                                 rows={rows}
                                 source={chosen}
-                                tools={tools}
                                 picked={picked}
                                 onPick={pick}
                             />
                         )}
                         {chosen && chosen.pages.length > 0 && (
-                            <Pages source={chosen} tools={tools} />
+                            <Pages source={chosen} />
                         )}
                     </div>
                 </div>
@@ -310,15 +320,15 @@ function SourceCard({
                                     className="flex flex-col justify-between gap-1 text-muted-foreground"
                                 >
                                     <dt>{label(event)}</dt>
-                                    <dd className="space-y-1 tabular-nums">
-                                        <p>
-                                            <span className="text-lg/6 font-semibold text-foreground">
-                                                {number(count)}
-                                            </span>
-                                            {before !== null &&
-                                                ` ${number(before)} before`}
-                                        </p>
-                                        <Movement change={change} />
+                                    <dd className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                                        <span className="text-lg/6 font-semibold text-foreground">
+                                            {number(count)}
+                                        </span>{' '}
+                                        {change !== 'no clear change' && (
+                                            <Movement change={change} />
+                                        )}{' '}
+                                        {before !== null &&
+                                            `${number(before)} before`}
                                     </dd>
                                 </div>
                             ))}
@@ -445,13 +455,11 @@ function DaysTable({ source: { title, days, from } }: { source: SiteSource }) {
 function Changes({
     rows,
     source,
-    tools,
     picked,
     onPick,
 }: {
     rows: Numbered[];
     source: SiteSource | undefined;
-    tools: ReactNode;
     picked: number | null;
     onPick: (number: number) => void;
 }) {
@@ -464,7 +472,6 @@ function Changes({
                     ? 'Page views of the 7 days before and after. The change need not be the cause.'
                     : 'What visitors see differently since that day.'
             }
-            views={tools}
         >
             <DataTable
                 className={source ? 'min-w-160' : 'min-w-0'}
@@ -537,10 +544,9 @@ function Changes({
     );
 }
 
-function Pages({ source, tools }: { source: SiteSource; tools: ReactNode }) {
+function Pages({ source }: { source: SiteSource }) {
     const { pages, from, to } = source;
     const viewsOf = (events: Record<string, number>) => events.page_view ?? 0;
-    const most = Math.max(...pages.map(({ events }) => viewsOf(events)), 1);
     const others = [
         ...new Set(pages.flatMap(({ events }) => Object.keys(events))),
     ].filter((event) => event !== 'page_view');
@@ -550,7 +556,6 @@ function Pages({ source, tools }: { source: SiteSource; tools: ReactNode }) {
             icon={FileText}
             label="Most viewed pages"
             description={`${shortDay(from)} to ${shortDay(to)}.`}
-            views={tools}
         >
             <DataTable
                 className="min-w-0"
@@ -558,6 +563,7 @@ function Pages({ source, tools }: { source: SiteSource; tools: ReactNode }) {
                     {
                         title: 'Page',
                         width: others.length > 0 ? undefined : '74%',
+                        className: 'min-w-40',
                     },
                     { title: label('page_view'), numeric: true },
                     ...others.map((event) => ({
@@ -568,19 +574,7 @@ function Pages({ source, tools }: { source: SiteSource; tools: ReactNode }) {
             >
                 {pages.map(({ path, events }) => (
                     <DataTableRow key={path}>
-                        <th
-                            scope="row"
-                            className="min-w-40 px-4 py-2 text-left font-normal"
-                        >
-                            <span className="wrap-anywhere">{path}</span>
-                            <span
-                                aria-hidden="true"
-                                className="mt-1 block h-1 rounded-full bg-ring"
-                                style={{
-                                    width: `${(viewsOf(events) / most) * 100}%`,
-                                }}
-                            />
-                        </th>
+                        <NameCell title={path} />
                         <DataCell numeric>{number(viewsOf(events))}</DataCell>
                         {others.map((event) => (
                             <DataCell key={event} numeric>

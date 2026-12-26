@@ -34,12 +34,12 @@ export default function Authentication({
 }) {
     return (
         <>
-            <Head title="Sign-in" />
+            <Head title="Login" />
 
             <Page>
                 <PageHeader
-                    title="Sign-in"
-                    description="Let people log in with an account they already have elsewhere. Only email addresses from the domains you allow get in, and a new address gets an account the first time."
+                    title="Login"
+                    description="Anyone with an email address of a domain you allow can log in, and gets an account the first time."
                 />
 
                 <DataList>
@@ -57,47 +57,68 @@ export default function Authentication({
 
 function ProviderRow({ provider }: { provider: Provider }) {
     const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
     const isSetUp = provider.clientId !== null;
 
     return (
         <DataRow
             leading={<ProviderIcon driver={provider.driver} />}
             title={
-                <span className="flex items-center gap-2">
-                    {provider.label}
-                    <StatusBadge state={provider.enabled ? 'done' : 'off'}>
-                        {provider.enabled ? 'On' : 'Off'}
-                    </StatusBadge>
-                </span>
-            }
-            meta={
-                isSetUp
-                    ? provider.allowedDomains.length > 0
-                        ? `For ${provider.allowedDomains.join(', ')}`
-                        : 'No domain is allowed yet'
-                    : 'Not set up'
-            }
-            actions={
                 <DetailSheet
                     open={open}
                     onOpenChange={setOpen}
                     title={`Log in with ${provider.label}`}
                     description={`Register this site as an application at ${provider.label}, then copy here what it gives you.`}
+                    footer={
+                        <>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => setOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                form={`provider-${provider.driver}`}
+                                disabled={busy}
+                            >
+                                Save
+                            </Button>
+                        </>
+                    }
                     trigger={
-                        <Button
-                            size="sm"
-                            variant="outline"
+                        <button
+                            type="button"
                             aria-label={`${isSetUp ? 'Edit' : 'Set up'} ${provider.label}`}
                         >
-                            {isSetUp ? 'Edit' : 'Set up'}
-                        </Button>
+                            {provider.label}
+                        </button>
                     }
                 >
                     <ProviderForm
                         provider={provider}
                         onSaved={() => setOpen(false)}
+                        onBusy={setBusy}
                     />
                 </DetailSheet>
+            }
+            meta={
+                isSetUp &&
+                (provider.allowedDomains.length > 0
+                    ? `For ${provider.allowedDomains.join(', ')}`
+                    : 'No domain is allowed yet')
+            }
+            actions={
+                isSetUp ? (
+                    <StatusBadge state={provider.enabled ? 'done' : 'off'}>
+                        {provider.enabled ? 'On' : 'Off'}
+                    </StatusBadge>
+                ) : (
+                    <span className="text-sm text-muted-foreground">
+                        Set up
+                    </span>
+                )
             }
         />
     );
@@ -107,18 +128,24 @@ function ProviderRow({ provider }: { provider: Provider }) {
 function ProviderForm({
     provider,
     onSaved,
+    onBusy,
 }: {
     provider: Provider;
     onSaved: () => void;
+    /** The buttons are in the footer of the sheet. */
+    onBusy: (busy: boolean) => void;
 }) {
     return (
         <Form
             {...AuthenticationController.update.form(provider.driver)}
             options={{ preserveScroll: true }}
             onSuccess={onSaved}
+            onStart={() => onBusy(true)}
+            onFinish={() => onBusy(false)}
+            id={`provider-${provider.driver}`}
             className="space-y-5"
         >
-            {({ processing, errors }) => (
+            {({ errors }) => (
                 <>
                     <CopyField
                         label="Callback address"
@@ -197,8 +224,6 @@ function ProviderForm({
                         </div>
                         <InputError message={errors.enabled} />
                     </div>
-
-                    <Button disabled={processing}>Save</Button>
                 </>
             )}
         </Form>
@@ -208,7 +233,7 @@ function ProviderForm({
 Authentication.layout = {
     breadcrumbs: [
         {
-            title: 'Sign-in',
+            title: 'Login',
             href: edit(),
         },
     ],

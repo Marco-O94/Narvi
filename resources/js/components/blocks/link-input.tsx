@@ -99,7 +99,7 @@ export function LinkDialog({
             <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogTitle>Choose a page</DialogTitle>
                 <DialogDescription>
-                    The pages of this site. Visitors cannot open a draft.
+                    Visitors cannot open a draft.
                 </DialogDescription>
                 <Library<Paginated<LinkedPage>>
                     label="Pages"

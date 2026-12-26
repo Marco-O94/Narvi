@@ -2,7 +2,6 @@ import { CircleCheck } from 'lucide-react';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
-import { humanise } from '@/components/blocks/schema';
 import {
     copyOf,
     insertAt,
@@ -136,9 +135,7 @@ export function useActions({
     const copy = () => {
         if (block) {
             hold({ block });
-            toast.info(
-                `${titleOf(block)} copied. Paste it after a block, or in an empty one.`,
-            );
+            toast.info(`${titleOf(block)} copied`);
         }
     };
 
@@ -213,7 +210,7 @@ export function useActions({
             block && type && Object.keys(styleOf(block, type)).length > 0
                 ? () => {
                       hold({ style: styleOf(block, type) });
-                      toast.info(`Style of ${titleOf(block)} copied.`);
+                      toast.info(`Style of ${titleOf(block)} copied`);
                   }
                 : undefined,
         pasteStyle:
@@ -225,11 +222,7 @@ export function useActions({
                               withStyle(props, style, type),
                           ),
                       );
-                      toast.info(
-                          `Style pasted: ${fitting(style, type)
-                              .map((name) => humanise(name).toLowerCase())
-                              .join(', ')}.`,
-                      );
+                      toast.info('Style pasted');
                   }
                 : undefined,
         separate:

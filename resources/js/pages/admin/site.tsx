@@ -41,6 +41,7 @@ import { Redirects } from '@/components/site/redirects';
 import type { Redirect } from '@/components/site/redirects';
 import { ThemeEditor, useThemePreview } from '@/components/site/theme-editor';
 import type { Theme, ThemeOptions } from '@/components/site/theme-editor';
+import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -77,6 +78,8 @@ type Props = {
     themeOptions: ThemeOptions;
     defaultTheme: Theme;
 };
+
+const savesAtOnce = 'Saving changes the public site at once.';
 
 type Section = SectionNavItem & { settings: string[] };
 
@@ -251,7 +254,7 @@ export default function Site({
                 <PageHeader
                     sticky
                     title="Site"
-                    description="What every page shares."
+                    description={savesAtOnce}
                     actions={
                         <>
                             <p
@@ -278,6 +281,11 @@ export default function Site({
                         </>
                     }
                 />
+
+                {/* The header has no room for it on a phone. */}
+                <p className="text-sm/6 text-muted-foreground sm:hidden">
+                    {savesAtOnce}
+                </p>
 
                 <SaveErrors errors={errors} />
                 <ChangedOutside
@@ -326,16 +334,7 @@ export default function Site({
                         >
                             {section === 'identity' && (
                                 <CardGrid>
-                                    <SectionCard
-                                        icon={IdCard}
-                                        title="Identity"
-                                        footer={
-                                            <p className="mr-auto text-sm/6 text-muted-foreground">
-                                                Saving changes the public site
-                                                at once.
-                                            </p>
-                                        }
-                                    >
+                                    <SectionCard icon={IdCard} title="Identity">
                                         <div className="space-y-5">
                                             <FieldRow
                                                 id="name"
@@ -362,7 +361,6 @@ export default function Site({
                                             <FieldRow
                                                 id="language"
                                                 label="Language"
-                                                hint="The language of the content."
                                                 error={errors.language}
                                                 required
                                             >
@@ -385,7 +383,7 @@ export default function Site({
                                             <FieldRow
                                                 id="icon"
                                                 label="Icon"
-                                                hint="Shown in browser tabs, in search results and on the home screen of a phone. Choose a square image from the library, best a PNG of 512 × 512 pixels."
+                                                hint="A square image, best a PNG of 512 × 512 pixels."
                                                 error={errors.icon}
                                             >
                                                 {(control) => (
@@ -433,7 +431,7 @@ export default function Site({
                                         >
                                             <CheckboxField
                                                 label="Only a person changes what visitors see"
-                                                hint="An agent can still save drafts, and propose a new version of a public page that you accept or refuse. Publishing, the header, the theme and the rest are left to people, in this panel."
+                                                hint="Agents can still save drafts and propose changes that you accept or refuse."
                                                 checked={
                                                     form.data.person_publishes
                                                 }
@@ -471,7 +469,7 @@ export default function Site({
                                                 <FieldRow
                                                     id="description"
                                                     label="Description"
-                                                    hint="One or two sentences about the site, for search engines and shared links."
+                                                    hint="One or two sentences."
                                                     error={errors.description}
                                                 >
                                                     {(control) => (
@@ -497,7 +495,7 @@ export default function Site({
                                                     value={
                                                         form.data.share_image
                                                     }
-                                                    hint="Shown with a link on social networks and in chats. Choose an image from the library, about 1200 × 630 pixels. Used by the pages that have none of their own."
+                                                    hint="About 1200 × 630 pixels."
                                                     error={errors.share_image}
                                                     onChange={(src) =>
                                                         form.setData(
@@ -508,7 +506,7 @@ export default function Site({
                                                 />
                                                 <CheckboxField
                                                     label="Hide the whole site from search engines"
-                                                    hint="Asks them to leave every page out of their results: for a site that is not ready. Visitors still see it."
+                                                    hint="For a site that is not ready. Visitors still see it."
                                                     checked={
                                                         form.data
                                                             .discourage_search
@@ -531,56 +529,19 @@ export default function Site({
                                             <SectionCard
                                                 icon={ScanSearch}
                                                 title="AI crawlers"
-                                                description="What /robots.txt asks of the crawlers of AI services. A page that a person asks an assistant to open is not affected."
-                                            >
-                                                <div className="space-y-5">
-                                                    <CheckboxField
-                                                        label="Let AI search read the site"
-                                                        hint={`Without it, these are asked to stay out: ${crawlers.allow_ai_search.join(', ')}. The site is then less visible, or absent, in the answers of AI assistants, and /llms.txt is not there.`}
-                                                        checked={
-                                                            form.data
-                                                                .allow_ai_search
-                                                        }
-                                                        onChange={(checked) =>
-                                                            form.setData(
-                                                                'allow_ai_search',
-                                                                checked,
-                                                            )
-                                                        }
-                                                    />
-                                                    <CheckboxField
-                                                        label="Let the content train AI models"
-                                                        hint={`Without it, those that collect text for future models are asked to stay out: ${crawlers.allow_ai_training.join(', ')}. Search engines still list the site.`}
-                                                        checked={
-                                                            form.data
-                                                                .allow_ai_training
-                                                        }
-                                                        onChange={(checked) =>
-                                                            form.setData(
-                                                                'allow_ai_training',
-                                                                checked,
-                                                            )
-                                                        }
-                                                    />
-                                                </div>
-                                            </SectionCard>
-                                            <SectionCard
-                                                icon={BadgeCheck}
-                                                title="Ownership of the site"
-                                                description="Proves to a search engine that the site is yours. From the tag it gives you, copy only what is between the quotes of content."
                                             >
                                                 <div className="space-y-5">
                                                     {(
                                                         [
                                                             [
-                                                                'google_verification',
-                                                                'Google Search Console code',
-                                                                'From the method called HTML tag.',
+                                                                'allow_ai_search',
+                                                                'Let AI search read the site',
+                                                                'Without it the site is less visible, or absent, in the answers of AI assistants.',
                                                             ],
                                                             [
-                                                                'bing_verification',
-                                                                'Bing Webmaster Tools code',
-                                                                'From the method called HTML meta tag.',
+                                                                'allow_ai_training',
+                                                                'Let the content train AI models',
+                                                                'Without it, crawlers that collect text for AI models are asked to stay out.',
                                                             ],
                                                         ] as const
                                                     ).map(
@@ -589,44 +550,94 @@ export default function Site({
                                                             label,
                                                             hint,
                                                         ]) => (
-                                                            <FieldRow
+                                                            <div
                                                                 key={name}
-                                                                id={name}
-                                                                label={label}
-                                                                hint={hint}
-                                                                error={
-                                                                    errors[name]
-                                                                }
+                                                                className="relative pr-6"
                                                             >
-                                                                {(control) => (
-                                                                    <Input
-                                                                        {...control}
-                                                                        autoCapitalize="none"
-                                                                        autoComplete="off"
-                                                                        spellCheck={
-                                                                            false
-                                                                        }
-                                                                        value={
-                                                                            form
-                                                                                .data[
-                                                                                name
-                                                                            ]
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            form.setData(
-                                                                                name,
-                                                                                event
-                                                                                    .target
-                                                                                    .value,
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                )}
-                                                            </FieldRow>
+                                                                <CheckboxField
+                                                                    label={
+                                                                        label
+                                                                    }
+                                                                    hint={hint}
+                                                                    checked={
+                                                                        form
+                                                                            .data[
+                                                                            name
+                                                                        ]
+                                                                    }
+                                                                    onChange={(
+                                                                        checked,
+                                                                    ) =>
+                                                                        form.setData(
+                                                                            name,
+                                                                            checked,
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <Tip
+                                                                    label={
+                                                                        label
+                                                                    }
+                                                                >
+                                                                    {`Asked in /robots.txt: ${crawlers[name].join(', ')}.`}
+                                                                </Tip>
+                                                            </div>
                                                         ),
                                                     )}
+                                                </div>
+                                            </SectionCard>
+                                            <SectionCard
+                                                icon={BadgeCheck}
+                                                title="Ownership of the site"
+                                                description="Choose the HTML tag method of the search engine, then copy only what is between the quotes after content=."
+                                            >
+                                                <div className="space-y-5">
+                                                    {(
+                                                        [
+                                                            [
+                                                                'google_verification',
+                                                                'Google Search Console code',
+                                                            ],
+                                                            [
+                                                                'bing_verification',
+                                                                'Bing Webmaster Tools code',
+                                                            ],
+                                                        ] as const
+                                                    ).map(([name, label]) => (
+                                                        <FieldRow
+                                                            key={name}
+                                                            id={name}
+                                                            label={label}
+                                                            error={errors[name]}
+                                                        >
+                                                            {(control) => (
+                                                                <Input
+                                                                    {...control}
+                                                                    autoCapitalize="none"
+                                                                    autoComplete="off"
+                                                                    spellCheck={
+                                                                        false
+                                                                    }
+                                                                    value={
+                                                                        form
+                                                                            .data[
+                                                                            name
+                                                                        ]
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        form.setData(
+                                                                            name,
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                />
+                                                            )}
+                                                        </FieldRow>
+                                                    ))}
                                                 </div>
                                             </SectionCard>
                                         </CardGrid>
@@ -651,7 +662,7 @@ export default function Site({
                         {section === 'history' && (
                             <History
                                 list={history}
-                                description="The last changes of these settings, with the theme, the header, the footer and the dashboard. Redirects have none."
+                                description="The last changes of these settings, the theme, the header, the footer and the dashboard."
                                 revision={revision}
                                 restore={(restore) =>
                                     SiteController.restore(restore)

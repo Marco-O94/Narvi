@@ -50,8 +50,6 @@ export function ResultsChart({
     const lines = scaleOf(Math.max(...days.map(({ count }) => count), 0));
     const top = lines[lines.length - 1];
     const start = days.findIndex(({ day }) => day >= from);
-    const sum = (some: Day[]) =>
-        number(some.reduce((total, { count }) => total + count, 0));
     const at = (slot: number) => `${(slot / slots) * 100}%`;
 
     const lanes: number[] = [];
@@ -92,11 +90,7 @@ export function ResultsChart({
         >
             <div className="min-w-170 px-5 text-xs/4 text-muted-foreground tabular-nums md:px-6">
                 <div className="relative ml-10 h-6">
-                    {start > 0 && (
-                        <span>
-                            The 28 days before, {sum(days.slice(0, start))}
-                        </span>
-                    )}
+                    {start > 0 && <span>The 28 days before</span>}
                     <span
                         className={cn(
                             'absolute top-0 font-medium text-foreground',
@@ -104,8 +98,7 @@ export function ResultsChart({
                         )}
                         style={{ left: at(start) }}
                     >
-                        Last {days.length - start} days,{' '}
-                        {sum(days.slice(start))}
+                        Last {days.length - start} days
                     </span>
                 </div>
                 <div className="relative ml-10 h-55">

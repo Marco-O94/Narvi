@@ -125,7 +125,7 @@ test('the words are saved with the version they are based on', async () => {
 
 test('a person signs that a tool needs no consent, by name and after a tick', async () => {
     show([tool()]);
-    await press('It needs no consent');
+    await press('State no consent needed');
 
     expect(document.body.textContent).toContain('I, Marta, state that Visits');
     expect(button('Sign')?.getAttribute('aria-disabled')).toBe('true');
@@ -153,7 +153,7 @@ test('a tool for advertising cannot be exempted, and a statement on old settings
 
     expect(
         [...document.querySelectorAll('button')].filter(
-            ({ textContent }) => textContent === 'It needs no consent',
+            ({ textContent }) => textContent === 'State no consent needed',
         ),
     ).toHaveLength(1);
     expect(document.body.textContent).toContain('Its settings have changed');

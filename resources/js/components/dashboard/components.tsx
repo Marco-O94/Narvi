@@ -17,6 +17,7 @@ import type { ComponentType } from 'react';
 import { CopyField } from '@/components/copy-field';
 import { DataList, DataRow } from '@/components/data-list';
 import { EmptyState } from '@/components/empty-state';
+import { IconButton } from '@/components/icon-button';
 import { moduleIcon } from '@/components/module-icon';
 import { RelativeTime } from '@/components/relative-time';
 import { RenderingAlert } from '@/components/rendering-alert';
@@ -117,7 +118,6 @@ const setupSteps: Record<SetupStep, Step> = {
     },
     header: {
         title: 'Give the site a header',
-        text: 'The links to your pages, at the top of each of them.',
         href: editPart.url('header'),
     },
     registrationClosed: {
@@ -127,7 +127,6 @@ const setupSteps: Record<SetupStep, Step> = {
     },
     storageLink: {
         title: 'Let visitors see the images',
-        text: 'Run this command on the server.',
         command: 'php artisan storage:link --force',
     },
 };
@@ -139,16 +138,14 @@ const CloseButton = ({
     title: string;
     onClose: () => void;
 }) => (
-    <Button
-        variant="ghost"
-        size="icon"
+    <IconButton
+        label={`Close ${title}`}
+        tip="Close for everybody. Customise brings it back."
         className="size-8 shrink-0 text-foreground pointer-coarse:size-10"
-        aria-label={`Close ${title}`}
-        title="Close for everybody. Customise brings it back."
         onClick={onClose}
     >
         <X />
-    </Button>
+    </IconButton>
 );
 
 function NeedsAttention({
@@ -168,7 +165,6 @@ function NeedsAttention({
                           failed: `The update to Narvi ${update.version} failed`,
                       }[update.state],
                       href: updates.url(),
-                      action: 'Review',
                   },
               ]
             : []),
@@ -180,14 +176,12 @@ function NeedsAttention({
                               ? '1 account is waiting for approval'
                               : `${pending} accounts are waiting for approval`,
                       href: users.url(),
-                      action: 'Review',
                   },
               ]
             : []),
         ...proposals.map(({ id, title }) => ({
             title: `“${title}” has a proposed version`,
             href: proposal.url(id),
-            action: 'Review',
         })),
         // shortcut: the detail is all that a summary says about its number. Give it a flag when another module needs one.
         ...moduleSummaries
@@ -195,7 +189,6 @@ function NeedsAttention({
             .map(({ title, href, total }) => ({
                 title: `${title}: ${total} unread`,
                 href,
-                action: 'Read',
             })),
     ];
 
@@ -213,19 +206,11 @@ function NeedsAttention({
                 Needs attention
             </h2>
             <DataList>
-                {waiting.map(({ title, href, action }) => (
+                {waiting.map(({ title, href }) => (
                     <DataRow
                         // Two of them can lead to the same screen, and two pages can have the same title.
                         key={`${title} ${href}`}
-                        title={title}
-                        actions={
-                            <Button size="sm" variant="outline" asChild>
-                                <Link href={href}>
-                                    {action}
-                                    <span className="sr-only">: {title}</span>
-                                </Link>
-                            </Button>
-                        }
+                        title={<Link href={href}>{title}</Link>}
                     />
                 ))}
             </DataList>
@@ -239,7 +224,7 @@ const ServerRendering = ({ administration, onClose }: ComponentProps) =>
             {...administration.rendering}
             action={
                 <CloseButton
-                    title="the warning about pages without JavaScript"
+                    title="the warning about pages without text"
                     onClose={onClose}
                 />
             }
@@ -249,8 +234,20 @@ const ServerRendering = ({ administration, onClose }: ComponentProps) =>
 const Setup = ({ administration, onClose }: ComponentProps) =>
     administration && <SetupChecklist {...administration} onClose={onClose} />;
 
+const SeeAll = ({ href, title }: { href: string; title: string }) => (
+    <TextLink href={href} className="text-sm/6">
+        See all
+        <span className="sr-only">: {title}</span>
+    </TextLink>
+);
+
 const RecentPages = ({ recentPages }: DashboardData) => (
-    <SectionCard icon={FileText} title="Recent pages" flush>
+    <SectionCard
+        icon={FileText}
+        title="Recent pages"
+        action={<SeeAll href={pages.url()} title="Recent pages" />}
+        flush
+    >
         {recentPages.length > 0 ? (
             <DataList>
                 {recentPages.map((page) => (
@@ -266,27 +263,23 @@ const RecentPages = ({ recentPages }: DashboardData) => (
                             </>
                         }
                         actions={
-                            <StatusBadge
-                                state={page.published ? 'done' : 'draft'}
-                            >
-                                {page.published ? 'Published' : 'Draft'}
-                            </StatusBadge>
+                            !page.published && (
+                                <StatusBadge state="draft">Draft</StatusBadge>
+                            )
                         }
                     />
                 ))}
             </DataList>
         ) : (
-            <div className="p-5 md:p-6">
-                <EmptyState
-                    icon={FileText}
-                    title="No pages yet"
-                    action={
-                        <Button variant="outline" asChild>
-                            <Link href={create()}>Create the first page</Link>
-                        </Button>
-                    }
-                />
-            </div>
+            <EmptyState
+                icon={FileText}
+                title="No pages yet"
+                action={
+                    <Button variant="outline" asChild>
+                        <Link href={create()}>Create the first page</Link>
+                    </Button>
+                }
+            />
         )}
     </SectionCard>
 );
@@ -411,28 +404,11 @@ function SetupChecklist({
                 title="Set up your site"
                 action={
                     <>
-                        <div className="w-full space-y-2 sm:mr-10 sm:w-40">
-                            <p className="text-sm/6 text-muted-foreground tabular-nums sm:text-right">
-                                {done.length} of {steps.length} done
-                            </p>
-                            <div
-                                role="progressbar"
-                                aria-label="Steps done"
-                                aria-valuemin={0}
-                                aria-valuemax={steps.length}
-                                aria-valuenow={done.length}
-                                className="h-1 overflow-hidden rounded-full bg-muted"
-                            >
-                                <div
-                                    className="h-full rounded-full bg-primary"
-                                    style={{
-                                        width: `${(done.length / steps.length) * 100}%`,
-                                    }}
-                                />
-                            </div>
-                        </div>
+                        <p className="text-sm/6 text-muted-foreground tabular-nums sm:mr-10">
+                            {done.length} of {steps.length} done
+                        </p>
                         {/* In the corner also where the steps done are under the title. */}
-                        <div className="absolute top-4 right-4">
+                        <div className="absolute top-4 right-4 md:top-5">
                             <CloseButton
                                 title="Set up your site"
                                 onClose={onClose}
@@ -448,17 +424,12 @@ function SetupChecklist({
                             <li key={key} className="flex gap-3 px-4 py-4">
                                 <StepStatus step={key} done={false} />
                                 <div className="min-w-0 flex-1 space-y-3">
-                                    <div>
-                                        <p className="text-sm/5 font-medium">
-                                            {title}
-                                        </p>
-                                        <p className="text-sm/6 text-muted-foreground">
-                                            {text}
-                                        </p>
-                                    </div>
+                                    <p className="text-sm/5 font-medium">
+                                        {title}
+                                    </p>
                                     <div className="max-w-xl">
                                         <CopyField
-                                            label="Command"
+                                            label="Run on the server"
                                             value={command}
                                         />
                                     </div>
@@ -470,12 +441,6 @@ function SetupChecklist({
                                 leading={<StepStatus step={key} done={false} />}
                                 title={<Link href={href}>{title}</Link>}
                                 meta={text}
-                                actions={
-                                    <ChevronRight
-                                        aria-hidden="true"
-                                        className="pointer-events-none size-4 text-muted-foreground"
-                                    />
-                                }
                             />
                         ),
                     )}
@@ -500,12 +465,7 @@ function ModuleList({ title, icon, href, rows }: ModuleListData) {
         <SectionCard
             icon={moduleIcon(icon)}
             title={title}
-            action={
-                <TextLink href={href} className="text-sm/6">
-                    See all
-                    <span className="sr-only">: {title}</span>
-                </TextLink>
-            }
+            action={<SeeAll href={href} title={title} />}
             flush
         >
             {rows.length > 0 ? (

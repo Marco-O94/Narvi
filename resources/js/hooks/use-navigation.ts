@@ -24,7 +24,7 @@ import { index as media } from '@/routes/admin/media';
 import { index as pages } from '@/routes/admin/pages';
 import { edit as site } from '@/routes/admin/site';
 import { index as updates } from '@/routes/admin/updates';
-import { edit as signIn } from '@/routes/authentication';
+import { edit as login } from '@/routes/authentication';
 import { index as users } from '@/routes/users';
 import type { NavGroup, NavItem, NavSection } from '@/types';
 
@@ -98,7 +98,7 @@ export function useNavigation() {
                     icon: Users,
                     waiting: waiting?.users,
                 },
-                { title: 'Sign-in', href: signIn(), icon: KeyRound },
+                { title: 'Login', href: login(), icon: KeyRound },
                 { title: 'Updates', href: updates(), icon: CircleArrowUp },
             ],
         });

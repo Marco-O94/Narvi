@@ -35,24 +35,15 @@ import type { LucideIcon } from 'lucide-react';
 
 /** The groups of blocks, in the order in which the panel lists them. */
 export const blockGroups = [
-    {
-        title: 'Ready-made sections',
-        description: 'Whole parts of a page. Add one and change its text.',
-    },
-    {
-        title: 'Layout',
-        description: 'What holds other blocks and gives them their place.',
-    },
-    { title: 'Text', description: 'What visitors read.' },
-    { title: 'Media', description: 'Pictures, films and maps.' },
-    { title: 'Links and forms', description: 'What visitors press.' },
-    {
-        title: 'Modules and this site',
-        description: 'What the modules add, and what is made for this site.',
-    },
+    'Ready-made sections',
+    'Layout',
+    'Text',
+    'Media',
+    'Links and forms',
+    'Modules and this site',
 ] as const;
 
-export type BlockGroup = (typeof blockGroups)[number]['title'];
+export type BlockGroup = (typeof blockGroups)[number];
 
 /** How the panel shows a type of block that it knows nothing else about. */
 type BlockLook = {
@@ -114,10 +105,10 @@ const order = Object.keys(looks);
 /** The blocks under the group each is in, in the order of the groups, without the empty ones. */
 export const groupBlocks = <T extends { type: string }>(blocks: T[]) =>
     blockGroups
-        .map((group) => ({
-            ...group,
+        .map((title) => ({
+            title,
             blocks: blocks
-                .filter(({ type }) => blockLook(type).group === group.title)
+                .filter(({ type }) => blockLook(type).group === title)
                 .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type)),
         }))
         .filter(({ blocks }) => blocks.length > 0);
@@ -151,13 +142,7 @@ export function findBlocks<
     return [
         ...groupBlocks(blocks.filter(isNamed)),
         ...(told.length > 0
-            ? [
-                  {
-                      title: 'In the description',
-                      description: `Other blocks that speak of “${search.trim()}”.`,
-                      blocks: told,
-                  },
-              ]
+            ? [{ title: 'In the description', blocks: told }]
             : []),
     ];
 }

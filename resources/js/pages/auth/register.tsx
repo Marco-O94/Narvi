@@ -111,5 +111,6 @@ export default function Register({ passwordRules }: Props) {
 
 Register.layout = {
     title: 'Create an account',
-    description: 'To work on this site.',
+    description:
+        'An administrator has to approve it before you can open the panel.',
 };

@@ -61,7 +61,6 @@ export default function Categories({
             <Page>
                 <PageHeader
                     title="Product categories"
-                    description="Each product has one. They group the products for visitors, and for the channels that show them."
                     actions={
                         <Button ref={add} onClick={() => show('add')}>
                             Add category
@@ -226,7 +225,11 @@ function CategoryDialog({
         <FormDialog
             {...dialog}
             title={category ? `Edit ${category.name}` : 'Add a category'}
-            description="Visitors read its name. Add one only when several products will have it."
+            description={
+                category
+                    ? undefined
+                    : 'Add one only when several products will have it.'
+            }
         >
             <CategoryForm
                 category={category}

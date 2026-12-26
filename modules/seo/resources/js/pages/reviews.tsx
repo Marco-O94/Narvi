@@ -51,13 +51,13 @@ const views = [
 
 type View = (typeof views)[number][0];
 
-const nothing: Record<View, [title: string, text: string]> = {
+const nothing: Record<View, [title: string, text?: string]> = {
     due: [
         'No page is due',
-        'When the day of a page comes, you find it here and in the menu.',
+        'Under “No date”, choose a day for a page with prices, times or a season.',
     ],
     later: ['No page has a date to come', 'Give one under “No date”.'],
-    none: ['No page without a date', 'A new page starts here.'],
+    none: ['No page without a date'],
 };
 
 /** A day has no time zone: the one of the browser could show the day before. */
@@ -88,7 +88,7 @@ export default function Reviews({
             <Page>
                 <PageHeader
                     title="Page reviews"
-                    description="Give a date to a page with prices, times or a season, and the dashboard tells you when to look at it again. Visitors and search engines do not see this date."
+                    description="The dashboard tells you when a page is due. Visitors and search engines do not see the date."
                 />
 
                 <div className="space-y-4">
@@ -243,8 +243,7 @@ function DateDialog({
                         : `Check “${page.title}” again`}
                 </DialogTitle>
                 <DialogDescription>
-                    Only this date changes. The page and its dates stay as they
-                    are.
+                    The page itself does not change.
                 </DialogDescription>
                 <Form
                     action={page.updateUrl}

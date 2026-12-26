@@ -1,4 +1,4 @@
-import { Head, Link, usePage, useRemember } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Download, PackagePlus, SearchX, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
@@ -68,8 +68,27 @@ export default function BlockCatalogue({
     /** Whether the password was not typed for a while. */
     isLocked: boolean;
 }) {
-    // Kept in the history: Back from the page of a block finds the same blocks.
-    const [filters, setFilters] = useRemember(everything);
+    const { url } = usePage();
+    const [filters, setFilters] = useState({
+        ...everything,
+        ...Object.fromEntries(new URLSearchParams(url.split('?')[1])),
+    });
+    // In the address: a link, a reload and Back from the page of a block find the same blocks.
+    const filter = (changed: Partial<typeof everything>) => {
+        const next = { ...filters, ...changed };
+        setFilters(next);
+        router.replace({
+            url: index.url({
+                query: Object.fromEntries(
+                    Object.entries(next).filter(
+                        ([, value]) => value && value !== 'all',
+                    ),
+                ),
+            }),
+            preserveScroll: true,
+            preserveState: true,
+        });
+    };
     const field = useRef<HTMLInputElement>(null);
 
     const groups = findBlocks(
@@ -107,20 +126,14 @@ export default function BlockCatalogue({
                 }
             />
 
-            <Toolbar
-                end={
-                    <p role="status" className="tabular-nums">
-                        {shown.length} {shown.length === 1 ? 'block' : 'blocks'}
-                    </p>
-                }
-            >
+            <Toolbar>
                 <SearchField
                     ref={field}
                     label="Search the blocks"
                     value={filters.search}
                     shortcut
                     className="sm:w-72"
-                    onSearch={(search) => setFilters({ ...filters, search })}
+                    onSearch={(search) => filter({ search })}
                 />
                 <Filter
                     label="Source"
@@ -130,25 +143,23 @@ export default function BlockCatalogue({
                         sourceName(source),
                     ])}
                     value={filters.source}
-                    onChange={(source) => setFilters({ ...filters, source })}
+                    onChange={(source) => filter({ source })}
                 />
                 <Filter
                     label="Kind"
                     all="All kinds"
-                    options={blockGroups.map(({ title }) => [title, title])}
+                    options={blockGroups.map((title) => [title, title])}
                     value={filters.kind}
-                    onChange={(kind) => setFilters({ ...filters, kind })}
+                    onChange={(kind) => filter({ kind })}
                 />
+                <p role="status" className="sr-only">
+                    {shown.length} {shown.length === 1 ? 'block' : 'blocks'}
+                </p>
             </Toolbar>
 
-            {groups.map(({ title, description, blocks }) => (
+            {groups.map(({ title, blocks }) => (
                 <section key={title} aria-label={title} className="space-y-4">
-                    <div>
-                        <h2 className="text-base/6 font-semibold">{title}</h2>
-                        <p className="text-sm/6 text-muted-foreground">
-                            {description}
-                        </p>
-                    </div>
+                    <h2 className="text-base/6 font-semibold">{title}</h2>
                     <AnimatedList
                         className={cn(
                             'grid gap-6',
@@ -174,7 +185,7 @@ export default function BlockCatalogue({
                         <Button
                             variant="outline"
                             onClick={() => {
-                                setFilters(everything);
+                                filter(everything);
                                 field.current?.focus();
                             }}
                         >

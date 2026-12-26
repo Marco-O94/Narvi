@@ -164,7 +164,7 @@ export function CancelDialog({ booking, ...opened }: Own) {
             {booking.paid_outside > 0 && (
                 <p className="text-sm/6">
                     {priced(booking.paid_outside, currency)} was paid at the
-                    desk. Give it back there, and write it down first.
+                    desk. Give it back there, and record it first.
                 </p>
             )}
         </ConfirmDialog>
@@ -206,7 +206,7 @@ export function RefundDialog({
             confirmLabel={
                 back === null
                     ? 'Give back'
-                    : `${elsewhere ? 'Write down' : 'Give back'} ${priced(back, currency)}`
+                    : `${elsewhere ? 'Record' : 'Give back'} ${priced(back, currency)}`
             }
             data={{ seen, amount: back, reason, elsewhere }}
             disabled={back === null || back < 1 || back > refundable}
@@ -244,8 +244,8 @@ export function PaidDialog({ booking, ...opened }: Own) {
         <ConfirmDialog
             {...opened}
             title="Paid at the desk"
-            description="It only writes it down. An online payment counts by itself, once its provider has it."
-            confirmLabel="Write down"
+            description="It only records it. An online payment counts by itself, once its provider has it."
+            confirmLabel="Record payment"
             tone="default"
             data={{ amount: paid, revision: booking.revision }}
             disabled={paid === null || paid > most}
@@ -256,7 +256,7 @@ export function PaidDialog({ booking, ...opened }: Own) {
                 id="paid-amount"
                 label={`All that was paid there, ${currency}`}
                 inputMode="decimal"
-                hint={`At most ${priced(most, currency)}.${booking.paid_outside > 0 ? ` Written down until now: ${priced(booking.paid_outside, currency)}.` : ''}`}
+                hint={`At most ${priced(most, currency)}.${booking.paid_outside > 0 ? ` Recorded until now: ${priced(booking.paid_outside, currency)}.` : ''}`}
                 value={amount}
                 onChange={setAmount}
             />
@@ -285,13 +285,13 @@ export function AssignDialog({
     return (
         <ConfirmDialog
             {...opened}
-            title="Give it another place"
+            title="Change resource"
             description={
                 isOne
                     ? 'It must have room at that time. The price stays.'
                     : 'Such as another room, or two tables for one party. All must be free at that time. The price stays.'
             }
-            confirmLabel="Save"
+            confirmLabel="Change resource"
             tone="default"
             data={{ resources: chosen, revision: booking.revision }}
             disabled={chosen.length === 0}

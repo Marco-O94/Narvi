@@ -223,7 +223,7 @@ test('a choice shows its default as any other value, and is left out of the data
     );
 });
 
-test('a person reads only the first sentence of what a prop is, at any depth', () => {
+test('a person reads only the first sentence of what a prop is, at any depth, and that of a choice in a tooltip', () => {
     const description =
         'The links, most important first. Use "sm" in a header.';
 
@@ -233,7 +233,10 @@ test('a person reads only the first sentence of what a prop is, at any depth', (
             description,
             items: {
                 type: 'object',
-                properties: { label: { type: 'string', description } },
+                properties: {
+                    label: { type: 'string', description },
+                    size: { type: 'string', enum: ['sm', 'md'], description },
+                },
             },
         }),
     ).toEqual({
@@ -245,6 +248,11 @@ test('a person reads only the first sentence of what a prop is, at any depth', (
                 label: {
                     type: 'string',
                     description: 'The links, most important first.',
+                },
+                size: {
+                    type: 'string',
+                    enum: ['sm', 'md'],
+                    tip: 'The links, most important first.',
                 },
             },
         },

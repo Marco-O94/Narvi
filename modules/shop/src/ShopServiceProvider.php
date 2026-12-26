@@ -77,7 +77,7 @@ class ShopServiceProvider extends ServiceProvider
         ]);
         $modules->summary('shop', 'Withdrawals to settle', 'shop.withdrawals.index', fn (): array => [
             'total' => Withdrawal::query()->whereNull('handled_at')->count(),
-            'detail' => ($failed = Mail::query()->where('status', 'failed')->count()) === 0 ? 'no mail failed' : "$failed of the mails of the shop could not be sent",
+            'detail' => ($failed = Mail::query()->where('status', 'failed')->count()) === 0 ? 'from buyers' : "$failed of the mails of the shop could not be sent",
         ]);
         $modules->summary('shop', 'Prices to confirm', 'shop.products.index', fn (): array => [
             'total' => WaitingPrice::query()->count(),

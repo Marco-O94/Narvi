@@ -130,6 +130,30 @@ test('what was changed stays when the fields are closed, and is saved on the rev
     });
 });
 
+test('the question about an article that goes takes the place of its fields, and the focus comes back', async () => {
+    await show({ article: stored });
+    await press('ArticleAnna, Water');
+    await press('Edit the article');
+    await press('Not an article');
+    const open = () => [
+        ...document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
+    ];
+    await vi.waitFor(() => expect(open()).toHaveLength(1));
+    expect(open()[0].textContent).toContain('Turn it back into a page?');
+    // Radix moves the focus a moment after the fields are gone.
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+    expect(open()[0].contains(document.activeElement)).toBe(true);
+
+    await act(async () =>
+        document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        ),
+    );
+    await vi.waitFor(() =>
+        expect(document.activeElement?.textContent).toBe('Edit the article'),
+    );
+});
+
 test('the builder finds the part by the name that the module gives', async () => {
     await act(async () =>
         root.render(

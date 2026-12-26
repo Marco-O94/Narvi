@@ -1,13 +1,7 @@
 import { Head } from '@inertiajs/react';
-import {
-    ChevronRight,
-    CircleCheck,
-    Plus,
-    Power,
-    PowerOff,
-    Store,
-} from 'lucide-react';
+import { ChevronRight, Power, PowerOff, Store } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import MarketplaceController from '@/actions/App/Http/Controllers/Admin/MarketplaceController';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
@@ -78,7 +72,7 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
             <Page>
                 <PageHeader
                     title="Marketplace"
-                    description="What this site can do besides its pages. Everything here comes with Narvi: turning something on downloads nothing."
+                    description="Modules that add to what this site can do."
                 />
 
                 {!chosen ? (
@@ -88,35 +82,16 @@ export default function Marketplace({ modules }: { modules: Module[] }) {
                 ) : (
                     <div className="flex flex-wrap items-start gap-6">
                         <div className="min-w-0 flex-[999_1_35rem] space-y-6">
-                            <ListCard icon={Power} label="On" count={on.length}>
-                                {on.length > 0 ? (
+                            {on.length > 0 && (
+                                <ListCard heading icon={Power} label="On">
                                     <Modules modules={on} {...table} />
-                                ) : (
-                                    <EmptyState
-                                        icon={Store}
-                                        title="Nothing is on"
-                                    >
-                                        The site has its pages and nothing else.
-                                    </EmptyState>
-                                )}
-                            </ListCard>
-                            <ListCard
-                                icon={PowerOff}
-                                label="Off"
-                                count={off.length}
-                            >
-                                {off.length > 0 ? (
+                                </ListCard>
+                            )}
+                            {off.length > 0 && (
+                                <ListCard heading icon={PowerOff} label="Off">
                                     <Modules modules={off} {...table} />
-                                ) : (
-                                    <EmptyState
-                                        icon={CircleCheck}
-                                        title="Nothing is off"
-                                    >
-                                        All that comes with Narvi is on this
-                                        site.
-                                    </EmptyState>
-                                )}
-                            </ListCard>
+                                </ListCard>
+                            )}
                         </div>
                         <section
                             ref={card}
@@ -287,75 +262,90 @@ const Screens = ({
     </ul>
 );
 
-/** How many of the places that use a module are there at once. */
+/** How many items of a list are there at once. */
 const SHOWN = 6;
 
-function Details({ module }: { module: Module }) {
+function Capped({
+    items,
+    className,
+    children: show,
+}: {
+    items: string[];
+    className: string;
+    children: (item: string) => ReactNode;
+}) {
     const [all, setAll] = useState(false);
-    const more = module.usages.length - SHOWN;
+    const more = items.length - SHOWN;
+    // One more takes no more room than the button.
+    const isWhole = all || more <= 1;
 
     return (
-        <>
-            <h2 className="flex items-start gap-2 border-b px-6 py-3 text-base/6 font-semibold">
-                <TitleIcon icon={moduleIcon(module.icon)} />
-                {module.title}
-            </h2>
-            {module.adds.length > 0 && (
-                <div className="space-y-3 px-6 pt-4 pb-5">
-                    <h3 className="text-xs/4 font-medium text-muted-foreground">
-                        What it adds
-                    </h3>
-                    <ul className="space-y-3">
-                        {module.adds.map((item) => (
-                            <li key={item} className="flex gap-2.5">
-                                <Plus
-                                    aria-hidden="true"
-                                    className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                                />
-                                <span className="text-pretty">{item}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+        <ul tabIndex={-1} className={cn('outline-none', className)}>
+            {items.slice(0, isWhole ? undefined : SHOWN).map((item) => (
+                <li key={item} className="text-pretty wrap-anywhere">
+                    {show(item)}
+                </li>
+            ))}
+            {!isWhole && (
+                <li className="list-none">
+                    <button
+                        type="button"
+                        onClick={({ currentTarget }) => {
+                            // This button goes away, and the focus would go with it.
+                            currentTarget.closest('ul')!.focus();
+                            setAll(true);
+                        }}
+                        className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                        and {more} more
+                    </button>
+                </li>
             )}
-            {/* The server looks only for those of a module that can be turned off now. */}
-            {module.on && module.switchable && (
-                <div className="space-y-3 border-t px-6 pt-4 pb-5">
-                    <h3 className="text-xs/4 font-medium text-muted-foreground">
-                        Where the site uses it
-                    </h3>
-                    {module.usages.length > 0 ? (
-                        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                            {module.usages
-                                .slice(0, all ? undefined : SHOWN)
-                                .map((usage) => (
-                                    <li key={usage} className="wrap-anywhere">
-                                        {place(usage)}
-                                    </li>
-                                ))}
-                            {more > 0 && !all && (
-                                <li>
-                                    <button
-                                        type="button"
-                                        onClick={() => setAll(true)}
-                                        className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                    >
-                                        and {more} more
-                                    </button>
-                                </li>
-                            )}
-                        </ul>
-                    ) : (
-                        <p className="text-pretty text-muted-foreground">
-                            No page holds a block of it. Turning it off changes
-                            nothing that visitors see on a page.
-                        </p>
-                    )}
-                </div>
-            )}
-        </>
+        </ul>
     );
 }
+
+const Details = ({ module }: { module: Module }) => (
+    <>
+        <h2 className="flex items-start gap-2 border-b px-6 py-3 text-base/6 font-semibold">
+            <TitleIcon icon={moduleIcon(module.icon)} />
+            {module.title}
+        </h2>
+        {module.adds.length > 0 && (
+            <div className="space-y-3 px-6 pt-4 pb-5">
+                <h3 className="text-xs/4 font-medium text-muted-foreground">
+                    What it adds
+                </h3>
+                <Capped
+                    items={module.adds}
+                    className="list-disc space-y-2 pl-5"
+                >
+                    {(item) => item}
+                </Capped>
+            </div>
+        )}
+        {/* The server looks only for those of a module that can be turned off now. */}
+        {module.on && module.switchable && (
+            <div className="space-y-3 border-t px-6 pt-4 pb-5">
+                <h3 className="text-xs/4 font-medium text-muted-foreground">
+                    Where the site uses it
+                </h3>
+                {module.usages.length > 0 ? (
+                    <Capped
+                        items={module.usages}
+                        className="flex flex-wrap gap-x-4 gap-y-1"
+                    >
+                        {place}
+                    </Capped>
+                ) : (
+                    <p className="text-muted-foreground">
+                        No page uses its blocks.
+                    </p>
+                )}
+            </div>
+        )}
+    </>
+);
 
 const proposed = 'proposed version of page ';
 

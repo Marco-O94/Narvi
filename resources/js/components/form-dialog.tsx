@@ -30,7 +30,8 @@ export function FormDialog({
     children,
 }: Opened & {
     title: string;
-    description: ReactNode;
+    /** Only what the title and the fields cannot say. */
+    description?: ReactNode;
     /** The form, with its buttons. */
     children: ReactNode;
 }) {
@@ -40,6 +41,7 @@ export function FormDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 className="max-h-[90dvh] overflow-y-auto"
+                {...(!description && { 'aria-describedby': undefined })}
                 onOpenAutoFocus={() => {
                     returnTo.current = opener();
                 }}
@@ -49,7 +51,9 @@ export function FormDialog({
                 }}
             >
                 <DialogTitle>{title}</DialogTitle>
-                <DialogDescription>{description}</DialogDescription>
+                {description && (
+                    <DialogDescription>{description}</DialogDescription>
+                )}
                 {children}
             </DialogContent>
         </Dialog>

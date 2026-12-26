@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { dateOf, typed, written } from '@/pages/modules/shop/amounts';
+import { typed, written } from '@/pages/modules/shop/amounts';
 import { NoAdvice } from '@/components/no-advice';
 
 export type VatProps = {
@@ -26,8 +26,6 @@ export type VatProps = {
     /** Those of the products, in hundredths of a percent as every rate. */
     homeRates: number[];
     rates: { country: string; home_rate: number; rate: number }[];
-    /** The moment of the last save. */
-    confirmedAt: string | null;
     country: string | null;
     /** The shop charges the rates of the country of the buyer. */
     isUsed: boolean;
@@ -44,7 +42,6 @@ export default function Vat({
     countries,
     homeRates,
     rates,
-    confirmedAt,
     country,
     isUsed,
     standard,
@@ -122,14 +119,17 @@ export default function Vat({
 
                 <Columns
                     aside={
-                        <SectionCard icon={Info} title="Good to know">
+                        <SectionCard
+                            icon={Info}
+                            title="Rules of the VAT abroad"
+                        >
                             <div className="space-y-3 text-sm/6 text-muted-foreground">
                                 <p>
                                     Above 10,000 EUR a year of sales to
-                                    consumers in the other countries, all
-                                    together, the VAT is that of the country
-                                    where it goes. You can declare it at home
-                                    with the{' '}
+                                    consumers in other countries of the European
+                                    Union, all together, the VAT is that of the
+                                    country of the buyer. You can declare it at
+                                    home with the{' '}
                                     <a
                                         href="https://vat-one-stop-shop.ec.europa.eu/index_en"
                                         target="_blank"
@@ -138,8 +138,8 @@ export default function Vat({
                                     >
                                         One Stop Shop (OSS)
                                     </a>
-                                    . Below it you may charge that of your
-                                    country, and you say so on the page{' '}
+                                    . Below it you may charge your own: choose
+                                    it under{' '}
                                     <Link
                                         href="/admin/shop/selling"
                                         className="font-medium text-foreground underline underline-offset-4"
@@ -149,22 +149,17 @@ export default function Vat({
                                     .
                                 </p>
                                 <p>
-                                    <strong className="font-medium text-foreground">
-                                        Visitors see the same price in every
-                                        country.
-                                    </strong>{' '}
-                                    Only the part that is VAT changes, so a
-                                    higher rate leaves you less. An article
-                                    whose rate is missing here cannot be ordered
-                                    to that country.
+                                    The price is the same in every country, so a
+                                    higher rate leaves you less. A product
+                                    without a rate here cannot be ordered to
+                                    that country.
                                 </p>
                                 <p>
-                                    Two articles with one rate at home and
-                                    different ones abroad do not fit in this
-                                    table. Do not send them to that country. The
-                                    Azores, Madeira and some valleys of Austria
-                                    have rates of their own, which are not here
-                                    either.
+                                    The table does not cover two products with
+                                    one rate at home and different ones abroad,
+                                    nor the Azores, Madeira and some valleys of
+                                    Austria. Do not send there what does not
+                                    fit.
                                 </p>
                             </div>
                         </SectionCard>
@@ -205,13 +200,9 @@ export default function Vat({
                                 icon={Percent}
                                 title="Rates"
                                 flush
-                                description={[
-                                    missing > 0 && `${missing} missing.`,
-                                    confirmedAt &&
-                                        `Last saved on ${dateOf(confirmedAt)}.`,
-                                ]
-                                    .filter(Boolean)
-                                    .join(' ')}
+                                description={
+                                    missing > 0 && `${missing} missing.`
+                                }
                                 action={
                                     own !== undefined &&
                                     homeRates.includes(own) && (
@@ -246,11 +237,10 @@ export default function Vat({
                                                 Propose the standard rates
                                             </Button>
                                             <p className="text-xs/5 text-muted-foreground">
-                                                From Your Europe, looked at on
-                                                13 July 2026. It fills in what
-                                                is empty beside {percent(own)}%.
-                                                Check them: nothing counts until
-                                                you save.
+                                                Fills in the empty ones beside{' '}
+                                                {percent(own)}% from Your
+                                                Europe, as of 13 July 2026.
+                                                Check them before you save.
                                             </p>
                                         </div>
                                     )

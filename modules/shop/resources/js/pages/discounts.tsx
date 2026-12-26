@@ -62,8 +62,8 @@ export type Discount = {
 
 const address = '/admin/shop/discounts';
 const kinds: Record<Kind, string> = {
-    percent: 'A percentage of the articles',
-    amount: 'An amount off the articles',
+    percent: 'A percentage off the products',
+    amount: 'An amount off the products',
     shipping: 'Free delivery',
 };
 const percent = (value: number) => String(Number(written(value, 2)));
@@ -91,7 +91,7 @@ export default function Discounts({
             <Page>
                 <PageHeader
                     title="Discount codes"
-                    description="Visitors type one in the cart, and one counts for each order. A code that you give to everybody can be an announced reduction, for which the lowest price of the last 30 days matters: ask whoever advises you."
+                    description="An order takes one code. A code for everybody can count as an announced reduction, for which the lowest price of the last 30 days matters: ask whoever advises you."
                     actions={
                         <Button ref={add} onClick={() => show('add')}>
                             Add code
@@ -411,6 +411,9 @@ function DiscountDialog({
                                     </Select>
                                 )}
                             </FieldRow>
+                            <p className="text-sm/6 text-muted-foreground">
+                                Leave empty what has no limit.
+                            </p>
                             <div className="grid items-start gap-5 sm:grid-cols-2">
                                 {kind !== 'shipping' &&
                                     field(
@@ -426,33 +429,29 @@ function DiscountDialog({
                                     )}
                                 {field(
                                     'minimum',
-                                    'Only from',
+                                    `Minimum spent on products, ${currency}`,
                                     written(discount?.minimum ?? null, digits),
-                                    `What the articles cost, in ${currency}. Empty for any.`,
                                 )}
                                 {field(
                                     'starts_at',
                                     'From',
                                     local(discount?.starts_at ?? null),
-                                    'Empty for at once.',
                                 )}
                                 {field(
                                     'ends_at',
                                     'Until',
                                     local(discount?.ends_at ?? null),
-                                    'Empty for no end.',
                                 )}
                                 {field(
                                     'max_uses',
                                     'Orders in all',
                                     String(discount?.max_uses ?? ''),
-                                    'Empty for no limit.',
                                 )}
                                 {field(
                                     'max_uses_each',
                                     'Orders for each email',
                                     String(discount?.max_uses_each ?? ''),
-                                    'Empty for no limit. Somebody can use another email.',
+                                    'Somebody can use another email.',
                                 )}
                             </div>
                             <div className="flex items-center gap-2">

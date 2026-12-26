@@ -141,8 +141,7 @@ export function PageTab({
                         {redirect && (
                             <div className="rounded-md bg-muted p-3">
                                 <CheckboxField
-                                    label={`Redirect ${redirect.from} here`}
-                                    hint="Links to the old path keep working."
+                                    label={`Redirect ${redirect.from} here, so old links keep working`}
                                     checked={redirect.keep}
                                     onChange={redirect.onKeep}
                                 />
@@ -174,9 +173,7 @@ export function PageTab({
                 <Group
                     icon={Share2}
                     title="Search and sharing"
-                    summary={
-                        isHidden ? 'Hidden from search' : 'Shown in search'
-                    }
+                    summary={isHidden ? 'Hidden from search' : ''}
                     problem={problem(
                         'description',
                         'seo_title',
@@ -222,13 +219,14 @@ export function PageTab({
                         <FieldRow
                             id="seo-title"
                             label="Title for search engines"
-                            hint="Empty: the title and the name of the site."
                             error={errors.seo_title}
                         >
                             {(control) => (
                                 <Input
                                     {...control}
                                     maxLength={255}
+                                    // What is shown for as long as it is empty.
+                                    placeholder={doc.title ? named : undefined}
                                     value={doc.seo_title}
                                     onChange={(event) =>
                                         onChange({
@@ -238,16 +236,18 @@ export function PageTab({
                                 />
                             )}
                         </FieldRow>
-                        <span className="absolute top-0 right-0 text-xs/4 text-muted-foreground tabular-nums">
-                            {title.length}
-                            <span className="sr-only"> characters</span> of
-                            about {shownTitle}
-                        </span>
+                        {title.length > shownTitle && (
+                            <span className="absolute top-0 right-0 text-xs/4 text-muted-foreground tabular-nums">
+                                {title.length}
+                                <span className="sr-only"> characters</span> of
+                                about {shownTitle}
+                            </span>
+                        )}
                     </div>
 
                     <ShareImageField
                         value={doc.share_image}
-                        hint="About 1200 × 630 pixels. Empty: the one of the site."
+                        hint="About 1200 × 630 pixels."
                         error={errors.share_image}
                         onChange={(src) => onChange({ share_image: src })}
                     />
@@ -263,17 +263,12 @@ export function PageTab({
                 <Group
                     icon={LayoutTemplate}
                     title="Layout"
-                    summary={
-                        doc.layout === 'blank'
-                            ? 'Blank page'
-                            : 'Header and footer of the site'
-                    }
+                    summary={doc.layout === 'blank' ? 'Blank page' : ''}
                     problem={problem('layout')}
                 >
                     <FieldRow
                         id="layout"
-                        label="Around the content"
-                        hint="A blank page has no header and no footer."
+                        label="Header and footer"
                         error={errors.layout}
                     >
                         {(control) => (
@@ -290,25 +285,20 @@ export function PageTab({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="template">
-                                        Header and footer of the site
+                                        Those of the site
                                     </SelectItem>
                                     <SelectItem value="blank">
-                                        Blank page
+                                        None (blank page)
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
                         )}
                     </FieldRow>
-                    <p>
-                        Every page shares them.{' '}
-                        {canEditSite ? (
-                            <TextLink href={edit()}>
-                                Change them under Site
-                            </TextLink>
-                        ) : (
-                            'An administrator changes them under Site.'
-                        )}
-                    </p>
+                    {canEditSite && (
+                        <TextLink href={edit()}>
+                            Change the header and the footer
+                        </TextLink>
+                    )}
                 </Group>
             </form>
 

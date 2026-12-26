@@ -16,7 +16,11 @@ export type OrderRow = {
 };
 
 export const nameOf = ({ number, is_test }: OrderRow) =>
-    is_test ? 'Test' : number === null ? 'Not paid' : `Order ${number}`;
+    is_test
+        ? 'Test'
+        : number === null
+          ? 'Order without number'
+          : `Order ${number}`;
 
 const states = {
     pending: ['off', 'Not paid yet'],

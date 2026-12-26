@@ -59,7 +59,7 @@ export default function Categories({
             <Page>
                 <PageHeader
                     title="Article categories"
-                    description="They group the articles for visitors. Choose those of an article in the Page tab of its builder."
+                    description="Choose those of an article in the Page tab of its builder."
                     actions={
                         <Button ref={add} onClick={() => setAdding(true)}>
                             Add category
@@ -219,10 +219,7 @@ function CategoryDialog({
                 <DialogTitle>
                     {category ? `Edit ${category.name}` : 'Add a category'}
                 </DialogTitle>
-                <DialogDescription>
-                    Visitors read its name. Add one only when several articles
-                    will have it.
-                </DialogDescription>
+                <DialogDescription>Visitors read its name.</DialogDescription>
                 <Form
                     action={category?.url ?? address}
                     method={category ? 'put' : 'post'}

@@ -115,7 +115,7 @@ class BookingsPanelTest extends PanelTestCase
 
         // All that is known of the guest is on the page, and nothing that opens theirs.
         $props = $this->screen("/bookings/$booking->id");
-        $this->assertSame(['Anna Rossi', '20:00', '22:00', 'none', ['Table 1'], true, $user->name], [$props['booking']['name'], $props['booking']['starts'], $props['booking']['ends'], $props['booking']['money'], $props['booking']['resources'], ! $props['takesPeople'], $props['booking']['made_by']]);
+        $this->assertSame(['Anna Rossi', '20:00', '22:00', 'none', ['Table 1'], true, $user->name], [$props['booking']['name'], $props['booking']['starts'], $props['booking']['ends'], $props['booking']['money'], $props['booking']['resources'], ! $props['takesPeople'], $props['history'][0]['user']]);
     }
 
     public function test_a_person_can_ask_for_the_payment_until_a_day(): void
@@ -142,7 +142,7 @@ class BookingsPanelTest extends PanelTestCase
         $this->assertSame([BookingStatus::Cancelled, 0], [$booking->refresh()->status, $booking->occupancies()->count()]);
 
         Integration::query()->delete();
-        $this->assertFalse($this->screen('/bookings/create')['canAskToPay']);
+        $this->assertSame([false, false], array_values(Arr::only($this->screen('/bookings/create'), ['canAskToPay', 'needsTimeZone'])));
         $send(['pay_until' => '2027-03-05'])->assertInvalid(['pay_until' => 'Connect Stripe or PayPal']);
     }
 

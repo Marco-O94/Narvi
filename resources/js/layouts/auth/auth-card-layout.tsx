@@ -30,9 +30,11 @@ export default function AuthCardLayout({
                     <h1 className="text-2xl/8 font-semibold tracking-tight">
                         {title}
                     </h1>
-                    <p className="text-sm/6 text-pretty text-muted-foreground">
-                        {description}
-                    </p>
+                    {description && (
+                        <p className="text-sm/6 text-pretty text-muted-foreground">
+                            {description}
+                        </p>
+                    )}
                 </div>
 
                 {children}

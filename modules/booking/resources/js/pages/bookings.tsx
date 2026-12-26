@@ -26,7 +26,6 @@ import { priced } from '@/lib/amounts';
 import {
     Choice,
     count,
-    grid,
     Line,
     moneys,
     nameOf,
@@ -108,7 +107,6 @@ export default function Bookings({
             <Page>
                 <PageHeader
                     title="Bookings"
-                    description="Who comes and when, in the time of the place."
                     actions={<Button asChild>{add}</Button>}
                 />
 
@@ -125,6 +123,7 @@ export default function Bookings({
                                             ![
                                                 'requests',
                                                 'problem',
+                                                'back',
                                                 'test',
                                             ].includes(id) ||
                                             counts[id] > 0 ||
@@ -135,7 +134,11 @@ export default function Bookings({
                                         title,
                                         count: counts[id],
                                     }))}
-                                onSelect={(state) => go({ ...filters, state })}
+                                onSelect={(state) => {
+                                    // Only All asks for one.
+                                    const { status: _, ...kept } = filters;
+                                    go({ ...kept, state });
+                                }}
                             />
                         }
                         search={
@@ -151,61 +154,72 @@ export default function Bookings({
                                 <div
                                     role="group"
                                     aria-label="Filters"
-                                    className={`${grid.four} border-b px-4 py-3`}
+                                    className="flex flex-wrap items-start gap-x-5 gap-y-4 border-b px-4 py-3 *:w-full sm:*:w-48"
                                 >
-                                    <Choice
-                                        id="offer"
-                                        label="Offer"
-                                        none="All"
-                                        value={filters.offer ?? ''}
-                                        options={offers.map(({ id, title }) => [
-                                            String(id),
-                                            title,
-                                        ])}
-                                        onChange={(offer) => filter({ offer })}
-                                    />
-                                    <Choice
-                                        id="resource"
-                                        label="Resource"
-                                        none="All"
-                                        value={filters.resource ?? ''}
-                                        options={resources.map(
-                                            ({ id, name }) => [
-                                                String(id),
-                                                name,
-                                            ],
-                                        )}
-                                        onChange={(resource) =>
-                                            filter({ resource })
-                                        }
-                                    />
-                                    <Choice
-                                        id="status"
-                                        label="State"
-                                        none="All"
-                                        value={filters.status ?? ''}
-                                        options={[
-                                            [
-                                                'requested',
-                                                'Waits for your answer',
-                                            ],
-                                            [
-                                                'pending',
-                                                'Waits for the payment',
-                                            ],
-                                            ['confirmed', 'Confirmed'],
-                                            ['completed', 'Completed'],
-                                            ['cancelled', 'Cancelled'],
-                                            ['refused', 'Refused'],
-                                            [
-                                                'expired',
-                                                'Not paid or answered in time',
-                                            ],
-                                        ]}
-                                        onChange={(status) =>
-                                            filter({ status })
-                                        }
-                                    />
+                                    {(offers.length > 1 || filters.offer) && (
+                                        <Choice
+                                            id="offer"
+                                            label="Offer"
+                                            none="All"
+                                            value={filters.offer ?? ''}
+                                            options={offers.map(
+                                                ({ id, title }) => [
+                                                    String(id),
+                                                    title,
+                                                ],
+                                            )}
+                                            onChange={(offer) =>
+                                                filter({ offer })
+                                            }
+                                        />
+                                    )}
+                                    {(resources.length > 1 ||
+                                        filters.resource) && (
+                                        <Choice
+                                            id="resource"
+                                            label="Resource"
+                                            none="All"
+                                            value={filters.resource ?? ''}
+                                            options={resources.map(
+                                                ({ id, name }) => [
+                                                    String(id),
+                                                    name,
+                                                ],
+                                            )}
+                                            onChange={(resource) =>
+                                                filter({ resource })
+                                            }
+                                        />
+                                    )}
+                                    {(state === 'all' || filters.status) && (
+                                        <Choice
+                                            id="status"
+                                            label="State"
+                                            none="All"
+                                            value={filters.status ?? ''}
+                                            options={[
+                                                [
+                                                    'requested',
+                                                    'Waits for your answer',
+                                                ],
+                                                [
+                                                    'pending',
+                                                    'Waits for the payment',
+                                                ],
+                                                ['confirmed', 'Confirmed'],
+                                                ['completed', 'Completed'],
+                                                ['cancelled', 'Cancelled'],
+                                                ['refused', 'Refused'],
+                                                [
+                                                    'expired',
+                                                    'Not paid or answered in time',
+                                                ],
+                                            ]}
+                                            onChange={(status) =>
+                                                filter({ status })
+                                            }
+                                        />
+                                    )}
                                     <DateFilter
                                         id="from"
                                         label="From"
@@ -322,13 +336,6 @@ export default function Bookings({
                                         test: 'No tests',
                                     }[state]
                                 }
-                                action={
-                                    ['next', 'all'].includes(state) && (
-                                        <Button variant="outline" asChild>
-                                            {add}
-                                        </Button>
-                                    )
-                                }
                             >
                                 {state === 'back' &&
                                     'When a paid booking is cancelled, it waits here until an administrator gives the money back.'}
@@ -344,7 +351,7 @@ export default function Bookings({
                         <SectionCard
                             icon={FileSpreadsheet}
                             title="File for the books"
-                            description="A row for each amount that came in, online or at the desk, and one with minus signs for each that went back, on its own day. It names nobody. It is no invoice and no declaration."
+                            description="Each amount that came in or went back, by day, without names. It is no invoice and no declaration."
                         >
                             <form
                                 action={`${address}/export`}
@@ -377,7 +384,7 @@ export default function Bookings({
                         <SectionCard
                             icon={ClipboardList}
                             title="List of who comes"
-                            description="All the bookings to come, with names, emails and telephone numbers: for the desk, and for the time while the module is off. Delete the file when you no longer need it."
+                            description="All the bookings to come, with names, emails and telephone numbers. Delete the file when you no longer need it."
                             action={
                                 <Button variant="outline" asChild>
                                     <a href={`${address}/list`} download>

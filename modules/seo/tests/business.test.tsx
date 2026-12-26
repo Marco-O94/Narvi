@@ -184,6 +184,12 @@ test('the error of a row is said at the hours of each of its days', () => {
         ['hours-friday-0-closes', 'The closing time is required.'],
         ['hours-saturday-0-closes', 'The closing time is required.'],
     ]);
+
+    // From the notice at the top.
+    act(() =>
+        document.querySelector<HTMLElement>('[role="alert"] button')!.click(),
+    );
+    expect(document.activeElement?.id).toBe('hours');
 });
 
 test('the focus goes to the button that adds when the last row goes', () => {

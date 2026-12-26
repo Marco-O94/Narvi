@@ -60,14 +60,13 @@ class BlockController extends Controller
 
         $budget = BlockRegistry::MAX_BLOCKS;
         $bytes = BlockRegistry::MAX_BYTES;
-        $types = $block->tree === null ? [] : self::types($block->tree);
+        $types = [...$block->children, ...($block->tree === null ? [] : self::types($block->tree))];
 
         return Inertia::render('admin/blocks/show', [
             'canManage' => $request->user()?->can('administer') === true,
             'isLocked' => self::isLocked($request),
             'block' => [
                 'type' => $block->type,
-                'kind' => $block->kind,
                 'source' => $block->source(),
                 'title' => $block->title,
                 'description' => $block->description,
@@ -77,7 +76,7 @@ class BlockController extends Controller
                 'tree' => $block->tree,
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
-            // The blocks of the tree that are there, for their names.
+            // The blocks of the tree and those it can hold that are there, for their names.
             'parts' => (object) array_map(fn (BlockDefinition $part): string => $part->title, array_intersect_key($registry->blocks, array_flip($types))),
             'usages' => array_values(self::places(array_values(array_unique(array_column($installer->usages($block->type), 'file'))))),
         ]);

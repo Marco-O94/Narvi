@@ -218,7 +218,7 @@ On the dashboard it is a counter with the icon of the module, and a link to `$ro
 ```php
 $modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
     'total' => Booking::query()->waiting()->count(),
-    'detail' => 'a person accepts or refuses them',
+    'detail' => 'from visitors',
 ], ['state' => 'requests']);
 ```
 
@@ -1193,7 +1193,7 @@ The check reads what Narvi stores. It does not open the pages or the pictures as
 
 ### Selling
 
-Visitors can buy once `Shop::sells()` is true. That needs all of this, and the page **Selling** of the panel says what is missing: who sells and in which country, the public pages with the conditions of sale, the privacy and the right of withdrawal, a way to deliver or a pickup, a rate of VAT for one country at least, a currency that the providers take, a payment provider with real keys, a mail server, and a schedule that ran in the last hour, because it sends [the mails](#the-mails-of-the-shop). When one of them goes missing, the shop closes by itself. Until then `/shop/cart`, `/shop/checkout` and the others are free for the pages of the site, and no product has a button. With test keys an administrator who is signed in can try it all, also without mails: such an order takes no stock and gets no number.
+Visitors can buy once `Shop::sells()` is true. That needs all of this, and the page **Selling** of the panel says what is missing: who sells and in which country, the public pages with the conditions of sale, the privacy and the right of withdrawal, a delivery method or a pickup, a rate of VAT for one country at least, a currency that the providers take, a payment provider with real keys, a mail server, and a schedule that ran in the last hour, because it sends [the mails](#the-mails-of-the-shop). When one of them goes missing, the shop closes by itself. Until then `/shop/cart`, `/shop/checkout` and the others are free for the pages of the site, and no product has a button. With test keys an administrator who is signed in can try it all, also without mails: such an order takes no stock and gets no number.
 
 | Address                                                | What is there                                                                                                                   |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -1474,11 +1474,11 @@ The first row of the price list that matches counts, in the order that a person 
 
 The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings to the menu, all under `/admin/booking`. A business can work with the panel alone, and write down who calls or comes to the desk.
 
-| Who                                          | What                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Everybody who is approved                    | The calendar, the bookings with their names, a booking by hand, moving one, giving it another place, what was paid at the desk, who did not come, cancelling a booking for which no money came, answering a request, the offers but for their prices, the resources, the closing days |
-| Administrators                               | The calendars of other sites, prices, children, whether a person answers first, payment, rules to cancel, VAT, right of withdrawal, settings, the two files, a new address for the page of a booking                                                                                  |
-| Administrators who just typed their password | Every refund, cancelling a booking for which money came or is on its way, and saying that nothing more goes back                                                                                                                                                                      |
+| Who                                          | What                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Everybody who is approved                    | The calendar, the bookings with their names, a booking by hand, moving one, changing its resource, what was paid at the desk, who did not come, cancelling a booking for which no money came, answering a request, the offers but for their prices, the resources, the closing days |
+| Administrators                               | The calendars of other sites, prices, children, whether a person answers first, payment, rules to cancel, VAT, right of withdrawal, settings, the two files, a new address for the page of a booking                                                                                |
+| Administrators who just typed their password | Every refund, cancelling a booking for which money came or is on its way, and saying that nothing more goes back                                                                                                                                                                    |
 
 - **Try a date** (`Narvi\Booking\Panel\Trial`) says what a visitor would be offered on a day, with the row of the price list that gives the price, or why not. It asks `Availability`, as everything else does. A booking by hand and a move choose their time from the same answer.
 - Nothing is published without a resource and a price. For what is free, the price is a row with 0.
@@ -1495,7 +1495,7 @@ The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings
 With `by_request` an offer is not booked at once: an administrator sets it under Prices and conditions, with the `answer_hours`, 48 at first. `Narvi\Booking\Reservations\Requests` is the only one that answers.
 
 - The booking is `requested`. Its place is taken at once, with the same locks, until `hold_until`: the hours to answer, and never after the start. Nobody pays anything, and there is no payment.
-- Everybody who is approved accepts or refuses it on its screen. The menu counts those that wait, and Requests lists them. It can be neither moved nor given another place before.
+- Everybody who is approved accepts or refuses it on its screen. The menu counts those that wait, and Requests lists them. It can be neither moved nor given another resource before.
 - **Accepted**, it is confirmed when nothing is due online. Else it is `pending` until the end of the day that the person chooses, and the visitor gets the mail with the page to pay, as for a booking by hand.
 - **Refused**, it is `refused`, its place is free, and the visitor reads the reason. No tool gives that reason.
 - **Without an answer** nobody can accept it after `hold_until`, and `Holds` makes it `expired` with a mail. `Booking::isUnanswered()` tells it from one that nobody paid.
@@ -1559,7 +1559,7 @@ What a module that sells shares with these pages and mails: `@/lib/site-parts` f
 
 `Narvi\Booking\Bookings::missing()` says what is left, on the screen Settings and in `booking_get_setup`. Visitors can book when it is empty:
 
-1. Under Settings: who sells, the pages with the conditions, the privacy and, when an offer has it, the right of withdrawal, and the **time zone of the place**. Who sells and the pages are [the same as those of the shop](#who-sells).
+1. Under Settings: the seller, the pages with the conditions, the privacy and, when an offer has it, the right of withdrawal, and the **time zone of the place**. Who sells and the pages are [the same as those of the shop](#who-sells).
 2. An offer that is published, with a resource and a price. Look at some days with "Try a date", also in high season and on a closing day.
 3. When an offer asks for money online: Stripe or PayPal with real keys, and the address of its messages, `/shop/payments/<provider>/messages`, also on a site without a shop. See [Stripe and PayPal](#stripe-and-paypal).
 4. A mail server, and cron. When the scheduler has not run for an hour, visitors cannot book.

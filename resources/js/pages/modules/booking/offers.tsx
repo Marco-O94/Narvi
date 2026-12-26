@@ -77,7 +77,7 @@ export default function Offers({
             <Page>
                 <PageHeader
                     title="Offers"
-                    description="What a visitor books, such as a double room, a dinner, a tour or a consultation."
+                    description="What visitors can book."
                     actions={<Button asChild>{add}</Button>}
                 />
 
@@ -118,7 +118,7 @@ export default function Offers({
                                 className="min-w-190"
                                 columns={[
                                     { title: 'Offer', width: '34%' },
-                                    { title: 'Served by', width: '22%' },
+                                    { title: 'Resources', width: '22%' },
                                     { title: 'Payment', width: '16%' },
                                     {
                                         title: `From, ${currency}`,
@@ -141,7 +141,7 @@ export default function Offers({
                                                     {offer.title}
                                                 </Link>
                                             }
-                                            meta={`${offer.unit === 'night' ? 'By the night' : `${offer.unit_minutes} minutes`}, up to ${offer.max_people} people`}
+                                            meta={`${offer.unit === 'night' ? 'By the night' : `${offer.unit_minutes} minutes`}${offer.max_people > 1 ? `, up to ${offer.max_people} people` : ''}`}
                                         />
                                         <DataCell
                                             quiet
@@ -204,14 +204,8 @@ export default function Offers({
                             <EmptyState
                                 icon={CalendarDays}
                                 title="No offers yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        {add}
-                                    </Button>
-                                }
                             >
-                                First add what is occupied, such as rooms,
-                                tables or people, under{' '}
+                                First add the rooms, tables or people under{' '}
                                 <Link
                                     href="/admin/booking/resources"
                                     className="underline underline-offset-4"

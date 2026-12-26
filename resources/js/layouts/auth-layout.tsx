@@ -2,7 +2,7 @@ import AuthLayoutTemplate from '@/layouts/auth/auth-card-layout';
 
 export default function AuthLayout({
     title = '',
-    description = '',
+    description,
     children,
 }: {
     title?: string;

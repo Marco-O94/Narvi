@@ -114,6 +114,7 @@ class BookingsController extends Controller
             'preset' => ['offer' => $wanted('offer', '/^\d{1,15}$/D'), 'resource' => $wanted('resource', '/^\d{1,15}$/D'), 'date' => $wanted('date', '/^\d{4}-\d\d-\d\d$/D'), 'time' => $wanted('time', '/^\d\d:\d\d$/D')],
             'languages' => Offer::languages(),
             'canAskToPay' => app(Providers::class)->live() !== [],
+            'needsTimeZone' => in_array('timezone', Bookings::missing(), true),
             'formKey' => Str::random(40),
         ]);
     }
@@ -169,7 +170,7 @@ class BookingsController extends Controller
 
     public function show(Request $request, Booking $booking): Response
     {
-        $names = User::query()->whereKey($booking->history->pluck('user_id')->push($booking->created_by)->filter()->unique()->all())->pluck('name', 'id');
+        $names = User::query()->whereKey($booking->history->pluck('user_id')->filter()->unique()->all())->pluck('name', 'id');
         $paidBy = $booking->paidBy();
         $left = fn (Payment $payment): int => max(0, (int) $payment->received - (int) $booking->refunds->where('payment_id', $payment->id)->where('status', '!=', RefundStatus::Failed)->sum('amount'));
         // Before a person answered there is nothing to move: they refuse it, or accept it first.
@@ -189,8 +190,6 @@ class BookingsController extends Controller
                 'given_back_now' => Cancelling::of($booking, now()),
                 'has_begun' => $booking->starts_at <= now(),
                 'withdrawn_at' => $booking->withdrawn_at?->toIso8601String(),
-                'placed_at' => $booking->placed_at->toIso8601String(),
-                'made_by' => $names[$booking->created_by] ?? null,
                 'is_anonymised' => $booking->anonymised_at !== null,
                 'resource_ids' => array_keys($booking->resource_names),
             ],
@@ -277,7 +276,7 @@ class BookingsController extends Controller
         $resources = $values['resources'];
         $this->attempt(fn () => $this->locked($booking, $values['revision'], fn (Booking $booking) => Reservations::assign($booking, $resources, $request->user()?->id)), $booking->offer, 'resources');
 
-        return $this->done($booking, __('The booking has another place.'));
+        return $this->done($booking, __('The resource was changed.'));
     }
 
     /**

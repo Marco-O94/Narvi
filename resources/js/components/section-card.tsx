@@ -101,7 +101,7 @@ export function SectionCard({
                         {title}
                     </h2>
                     {description && (
-                        <p className="max-w-[72ch] text-sm/6 text-muted-foreground">
+                        <p className="text-sm/6 text-muted-foreground">
                             {description}
                         </p>
                     )}

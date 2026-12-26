@@ -26,6 +26,7 @@ import type { BlockErrors } from '@/components/blocks/tree';
 import { dragItem } from '@/components/builder/drag/item';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
+import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -85,6 +86,7 @@ export function ObjectFields({
         }
 
         const required = schema.required?.includes(name) ?? false;
+        const label = property.title ?? humanise(name);
 
         return (
             // The builder finds the field of a problem by its path.
@@ -99,7 +101,7 @@ export function ObjectFields({
                     </span>
                 )}
                 <Field
-                    label={property.title ?? humanise(name)}
+                    label={label}
                     schema={property}
                     value={value[name]}
                     required={required}
@@ -126,6 +128,8 @@ export function ObjectFields({
                         );
                     }}
                 />
+                {/* After the field, which is the first that the builder and the keyboard go to. */}
+                {property.tip && <Tip label={label}>{property.tip}</Tip>}
             </div>
         );
     });
@@ -194,14 +198,16 @@ function Field({ value: given, ...others }: FieldProps) {
             <fieldset
                 aria-describedby={described}
                 className={cn(
-                    'min-w-0 space-y-3',
-                    type === 'object' && 'space-y-5 rounded-lg border p-4',
+                    'min-w-0',
+                    type === 'object' ? 'space-y-4' : 'space-y-3',
                 )}
             >
                 <legend
                     className={cn(
-                        'text-sm/5 font-medium',
-                        type === 'object' ? 'px-1' : 'mb-2',
+                        'text-sm/5',
+                        type === 'object'
+                            ? 'mb-3 font-semibold'
+                            : 'mb-2 font-medium',
                     )}
                 >
                     {label} {marker}

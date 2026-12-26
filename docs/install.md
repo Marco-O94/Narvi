@@ -299,7 +299,7 @@ Accounts, passwords, access tokens, pages, their history, images and blocks are 
 
 With `APP_ENV=production` an error of the panel or of the sign-in pages shows its number, what to do next and a link back, inside the look of the panel. It never
 shows the message, the code or the path of a file: those are in `storage/logs`. In other environments the page of Laravel stays, with the details.
-When a save fails, the panel says so in a notice and what was typed stays on the page. So it does when the session has ended: sign in again in another tab, then save.
+When a save fails, the panel says so in a notice and what was typed stays on the page. So it does when the session has ended: log in again in another tab, then save.
 
 Over HTTPS the browser keeps the visited panel pages encrypted, and signing out makes them unreadable, so the Back button shows none of them. Over plain HTTP it cannot.
 [Behind a proxy](#behind-a-proxy) that ends TLS, set `TRUSTED_PROXIES`, or Narvi does not know that the address is HTTPS.

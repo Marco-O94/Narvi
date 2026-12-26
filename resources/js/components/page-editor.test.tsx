@@ -2,6 +2,7 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import Edit from '@/pages/admin/pages/edit';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -114,38 +115,40 @@ function open(published: boolean, isNew = false, languages = ['it']) {
     const container = document.createElement('div');
     act(() =>
         createRoot(container).render(
-            <Edit
-                page={
-                    isNew
-                        ? null
-                        : {
-                              id: 1,
-                              title: 'About',
-                              path: '/about',
-                              description: null,
-                              seo_title: null,
-                              share_image: null,
-                              noindex: false,
-                              layout: 'template',
-                              blocks: [],
-                              published,
-                              revision: 3,
-                              ...(languages.length > 1 && translated),
-                          }
-                }
-                history={null}
-                catalogue={[]}
-                frame={{ header: [], footer: [] }}
-                site={{
-                    url: 'https://oak.example',
-                    name: 'Oak',
-                    description: 'Tables made to last.',
-                    share_image: null,
-                    discourage_search: false,
-                    languages,
-                }}
-                canEditSite
-            />,
+            <TooltipProvider>
+                <Edit
+                    page={
+                        isNew
+                            ? null
+                            : {
+                                  id: 1,
+                                  title: 'About',
+                                  path: '/about',
+                                  description: null,
+                                  seo_title: null,
+                                  share_image: null,
+                                  noindex: false,
+                                  layout: 'template',
+                                  blocks: [],
+                                  published,
+                                  revision: 3,
+                                  ...(languages.length > 1 && translated),
+                              }
+                    }
+                    history={null}
+                    catalogue={[]}
+                    frame={{ header: [], footer: [] }}
+                    site={{
+                        url: 'https://oak.example',
+                        name: 'Oak',
+                        description: 'Tables made to last.',
+                        share_image: null,
+                        discourage_search: false,
+                        languages,
+                    }}
+                    canEditSite
+                />
+            </TooltipProvider>,
         ),
     );
     const button = (name: string) =>
@@ -309,7 +312,10 @@ test('the preview shows the title that the public site gives to search engines a
 
     write('seo-title', 'Who makes our tables');
     expect(titles()).toEqual(['Who makes our tables', 'Who makes our tables']);
-    expect(container.textContent).toContain('20 characters of about 60');
+    // Only for one that is cut.
+    expect(container.textContent).not.toContain('of about 60');
+    write('seo-title', 'a'.repeat(72));
+    expect(container.textContent).toContain('72 characters of about 60');
 });
 
 test('a site with one language says nothing of it, and one with more shows the versions of the page', () => {
@@ -335,7 +341,7 @@ test('a site with one language says nothing of it, and one with more shows the v
 
     // The version may have moved since: only a change of the group is sent.
     expect(save()).toMatchObject({ language: 'it', translation_of: undefined });
-    act(() => button('Change the language, or tie another page').click());
+    act(() => button('Change the language or link a translation').click());
     write('translation-of', '');
     expect(button('Translate into German').ariaDisabled).toBe('true');
     expect(save()).toMatchObject({ language: 'it', translation_of: '' });
@@ -351,7 +357,7 @@ function speak(page: ReturnType<typeof open>, name: string) {
 
     if (!field()) {
         act(() =>
-            page.button('Change the language, or tie another page').click(),
+            page.button('Change the language or link a translation').click(),
         );
     }
 
@@ -368,7 +374,7 @@ test('a page in another language gets the path under its tag, and one that someb
     const fresh = open(false, true, languages);
     speak(fresh, 'English');
     expect(fresh.save()).toMatchObject({ language: 'en', path: '/en' });
-    expect(fresh.container.textContent).toContain('Path: /en.');
+    expect(fresh.container.textContent).toContain('The path is now /en.');
     speak(fresh, 'Brazilian Portuguese');
     expect(fresh.save()).toMatchObject({ language: 'pt-BR', path: '/pt-br' });
     speak(fresh, 'Italian');
@@ -500,9 +506,9 @@ test('the bar has the same buttons in the same order for a new page, a draft and
     expect(tools(true)).toEqual([
         'Undo',
         'Redo',
-        'History of this visit',
+        'Changes to undo',
         'History',
-        'Checks0 to look at',
+        'Checks0 nothing to fix',
         'Ask an agent',
         'Preview',
         'Keyboard shortcuts',

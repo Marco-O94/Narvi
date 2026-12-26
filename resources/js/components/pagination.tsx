@@ -102,15 +102,12 @@ export function ListSearch({
     label,
     name = 'search',
     filters = {},
-    shortcut = true,
 }: {
     list: List;
     label: string;
     name?: string;
     /** What the address says beside the search, which stays when that changes. */
     filters?: Record<string, string>;
-    /** Not for the second list of a screen. */
-    shortcut?: boolean;
 }) {
     const { url } = usePage();
 
@@ -123,7 +120,7 @@ export function ListSearch({
             label={label}
             value={list.search}
             onEnter
-            shortcut={shortcut}
+            shortcut
             results={list.total}
             className="max-w-sm"
             onSearch={(text) =>

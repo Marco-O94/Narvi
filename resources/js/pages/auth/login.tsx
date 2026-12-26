@@ -141,5 +141,4 @@ export default function Login({
 
 Login.layout = {
     title: 'Log in to Narvi',
-    description: 'With the email address of your account.',
 };

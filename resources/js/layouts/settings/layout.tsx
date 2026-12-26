@@ -11,7 +11,7 @@ const sections = [
     { id: 'settings/profile', title: 'Profile', href: edit() },
     { id: 'settings/security', title: 'Security', href: editSecurity() },
     { id: 'settings/appearance', title: 'Appearance', href: editAppearance() },
-    { id: 'settings/tokens', title: 'Tokens', href: tokensIndex() },
+    { id: 'settings/tokens', title: 'Access tokens', href: tokensIndex() },
 ];
 
 /** The pages of the account. The others under settings/ are of the administration, and write their own header. */

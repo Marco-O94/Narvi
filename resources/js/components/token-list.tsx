@@ -1,7 +1,6 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { StatusBadge } from '@/components/status-badge';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Token } from '@/types/auth';
 import type { RouteFormDefinition } from '@/wayfinder';
@@ -21,7 +20,6 @@ export default function TokenList({ tokens, revoke }: Props) {
                     title={
                         <span className="flex items-center gap-2">
                             <span className="truncate">{token.name}</span>
-                            <Badge variant="secondary">{token.scope}</Badge>
                             {token.expired && (
                                 <StatusBadge state="off">Expired</StatusBadge>
                             )}
@@ -32,12 +30,12 @@ export default function TokenList({ tokens, revoke }: Props) {
                             {token.owner && (
                                 <span className="block">{token.owner}</span>
                             )}
+                            <span className="capitalize">{token.scope}</span>
                             {token.lastUsedAt
-                                ? `Last used ${token.lastUsedAt}`
-                                : 'Never used'}
-                            {', '}
+                                ? `, last used ${token.lastUsedAt}, `
+                                : ', never used, '}
                             {token.expiresAt
-                                ? `valid through ${token.expiresAt}`
+                                ? `${token.expired ? 'expired on' : 'works until'} ${new Date(token.expiresAt).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })}`
                                 : 'never expires'}
                         </span>
                     }

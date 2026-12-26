@@ -47,7 +47,7 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
             <Page>
                 <PageHeader
                     title="Authors"
-                    description="Who signs your articles. They are not users of this panel, and need no account."
+                    description="They need no account in this panel."
                     actions={
                         <Button asChild>
                             <Link href={`${address}/create`}>Add author</Link>
@@ -101,17 +101,7 @@ export default function Authors({ authors }: { authors: Paginated<Author> }) {
                                 }
                             />
                         ) : (
-                            <EmptyState
-                                icon={PenLine}
-                                title="No authors yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        <Link href={`${address}/create`}>
-                                            Add author
-                                        </Link>
-                                    </Button>
-                                }
-                            >
+                            <EmptyState icon={PenLine} title="No authors yet">
                                 Add the people who write, or your organization
                                 for texts that nobody signs. Then choose one in
                                 the Page tab of an article.
@@ -148,9 +138,7 @@ function AuthorRow({ author }: { author: Author }) {
             />
             <DataCell numeric>{author.articles}</DataCell>
             <DataCell quiet>
-                {missing
-                    ? missing[0].toUpperCase() + missing.slice(1)
-                    : 'Nothing'}
+                {missing && missing[0].toUpperCase() + missing.slice(1)}
             </DataCell>
             <DataCell className="px-2">
                 <RowMenu label={`Actions for ${author.name}`}>

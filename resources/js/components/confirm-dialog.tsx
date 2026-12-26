@@ -57,7 +57,8 @@ export function ConfirmDialog({
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     title: string;
-    description: ReactNode;
+    /** What cannot be undone, or what goes with it. Not what the title says already. */
+    description?: ReactNode;
     confirmLabel: string;
     /** The props of the form, such as PageController.destroy.form(id). */
     form: Omit<ComponentProps<typeof Form>, 'children' | 'transform'>;
@@ -85,6 +86,7 @@ export function ConfirmDialog({
         <Dialog open={open ?? ownOpen} onOpenChange={setOpen}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent
+                {...(!description && { 'aria-describedby': undefined })}
                 onOpenAutoFocus={() => {
                     returnTo.current = opener();
                 }}
@@ -97,7 +99,9 @@ export function ConfirmDialog({
                 }}
             >
                 <DialogTitle>{title}</DialogTitle>
-                <DialogDescription>{description}</DialogDescription>
+                {description && (
+                    <DialogDescription>{description}</DialogDescription>
+                )}
                 <Form
                     {...form}
                     options={{ preserveScroll: true, ...form.options }}

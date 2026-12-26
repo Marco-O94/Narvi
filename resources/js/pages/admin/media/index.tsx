@@ -92,7 +92,6 @@ export default function MediaLibrary({
     const [dragging, setDragging] = useState(false);
     const { status, uploading, errors, upload } = useUpload(maxBytes);
 
-    const formats = `JPEG, PNG, WebP, GIF or AVIF, ${fileSize(maxBytes)} at most each.`;
     const [ticked, setTicked] = useState<number[]>([]);
     // One that was deleted, or that another view or search does not show, counts no more.
     const selected = media.data
@@ -144,9 +143,10 @@ export default function MediaLibrary({
                     title="Media"
                     description={
                         <span id="upload-notice">
-                            The images of your pages. Anyone with the address
-                            can see one, with the information the camera stored
-                            in it, such as the place.
+                            JPEG, PNG, WebP, GIF or AVIF, {fileSize(maxBytes)}{' '}
+                            at most each. Anyone with the address can see an
+                            image, with what the camera stored in it, such as
+                            the place.
                         </span>
                     }
                     actions={
@@ -166,7 +166,7 @@ export default function MediaLibrary({
                             />
                             <Button
                                 disabled={uploading}
-                                aria-describedby="upload-notice formats"
+                                aria-describedby="upload-notice"
                                 onClick={choose}
                             >
                                 <ImageUp aria-hidden="true" />
@@ -197,9 +197,7 @@ export default function MediaLibrary({
                                     Add your first image
                                 </Button>
                             }
-                        >
-                            <p id="formats">{formats}</p>
-                        </EmptyState>
+                        />
                     ) : (
                         <ListCard
                             label="Images"
@@ -307,10 +305,7 @@ export default function MediaLibrary({
                                             </Link>
                                         </Button>
                                     }
-                                >
-                                    Search in file names and in alternative
-                                    texts.
-                                </EmptyState>
+                                />
                             ) : (
                                 <EmptyState
                                     icon={CircleCheck}
@@ -322,21 +317,8 @@ export default function MediaLibrary({
                                             </Link>
                                         </Button>
                                     }
-                                >
-                                    New images that need a look appear here.
-                                </EmptyState>
+                                />
                             )}
-                            <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t px-4 py-3 text-xs/4 text-muted-foreground">
-                                <p className="inline-flex items-center gap-2">
-                                    <ImageUp
-                                        aria-hidden="true"
-                                        className="size-3.5 shrink-0"
-                                    />
-                                    Drop images anywhere on this page to upload
-                                    them.
-                                </p>
-                                <p id="formats">{formats}</p>
-                            </div>
                         </ListCard>
                     )}
 
@@ -557,17 +539,22 @@ function useUpload(maxBytes: number) {
     };
 }
 
-const credits = [
+const credits: {
+    name: 'creator' | 'credit' | 'taken_on' | 'license_url';
+    label: string;
+    hint?: string;
+    type?: string;
+    placeholder?: string;
+    maxLength?: number;
+}[] = [
     {
         name: 'creator',
-        label: 'Made by',
-        hint: 'The person, such as the photographer.',
+        label: 'Photographer or artist',
         maxLength: 255,
     },
     {
         name: 'credit',
-        label: 'Name to credit',
-        hint: 'An agency or a company, if any.',
+        label: 'Agency or company',
         maxLength: 255,
     },
     {
@@ -578,13 +565,12 @@ const credits = [
     },
     {
         name: 'license_url',
-        label: 'License',
-        hint: 'The page that says how others may use it.',
+        label: 'Address of the license',
         placeholder: 'https://',
         type: 'url',
         maxLength: 2048,
     },
-] as const;
+];
 
 const madeBy: [string, string][] = [
     ['trainedAlgorithmicMedia', 'Made with AI'],
@@ -803,7 +789,7 @@ function MediaForm({
                                 )}
                             </span>
                         }
-                        hint="What the image shows, for people who cannot see it. A page can say something else."
+                        hint="What the image shows, for people who cannot see it."
                         error={errors.alt}
                     >
                         {(control) => (
@@ -821,7 +807,7 @@ function MediaForm({
                     <FieldRow
                         id="digital_source_type"
                         label="How it was made"
-                        hint="Read from the file when it says so. Google wants to know which pictures of products are of an AI, and the copy that sales channels get says it."
+                        hint="Sales channels such as Google are told when a picture is made with AI."
                         error={errors.digital_source_type}
                     >
                         {(control) => (
@@ -867,8 +853,8 @@ function MediaForm({
                                 Credit
                             </p>
                             <p className="text-xs/4 text-pretty text-muted-foreground">
-                                Shown under the image where the block says so. A
-                                change here is a change on every page.
+                                Shown under the image, on every page, by the
+                                blocks that show a credit.
                             </p>
                         </div>
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] items-start gap-x-4 gap-y-3">

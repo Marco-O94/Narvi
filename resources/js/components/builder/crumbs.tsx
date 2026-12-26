@@ -59,7 +59,7 @@ export function Crumbs({
                                         index === path.length - 1 || undefined
                                     }
                                     onClick={() => onSelect(id)}
-                                    className="rounded-sm px-1.5 py-1 text-muted-foreground transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:font-semibold aria-[current]:text-foreground"
+                                    className="rounded-sm px-1.5 py-1 text-muted-foreground transition-colors duration-140 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current]:text-foreground"
                                 >
                                     {title}
                                 </button>

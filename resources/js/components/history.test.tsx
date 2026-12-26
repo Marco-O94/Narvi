@@ -119,7 +119,7 @@ test('a restore says what it leaves as it is, and a refusal stays when its chang
     act(() =>
         screen
             .querySelector<HTMLButtonElement>(
-                '[aria-label="Restore revision 2, before: name changed"]',
+                '[aria-label="Restore how it was before: name changed"]',
             )!
             .click(),
     );
@@ -127,9 +127,9 @@ test('a restore says what it leaves as it is, and a refusal stays when its chang
     render({ ...list, data: list.data.slice(0, 1) }, true);
 
     const said = screen.querySelector('[role=dialog]')?.textContent;
-    expect(said).toContain('Restore revision 2?');
+    expect(said).toContain('Undo “name changed” and the later changes?');
     expect(said).toContain(
-        'but for the modules, who may publish and the languages added since',
+        'Modules, who may publish and languages added since stay as they are.',
     );
     // What comes back is another section or another screen, from its start.
     expect(said).toContain('"preserveScroll":"errors"');

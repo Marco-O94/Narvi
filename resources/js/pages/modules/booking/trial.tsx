@@ -278,7 +278,7 @@ export function Trial({
                 {offer.resources.length > 1 && (
                     <Choice
                         id="try-resource"
-                        label="Where or with whom"
+                        label="Resource"
                         none={isFixed ? 'As now, or any' : 'Any'}
                         value={asked.resource}
                         options={offer.resources.map(({ id, name }) => [
@@ -289,12 +289,7 @@ export function Trial({
                     />
                 )}
                 {!isByNight &&
-                    field(
-                        'time',
-                        'At a time of your own',
-                        'time',
-                        'Empty: all the times of the day.',
-                    )}
+                    field('time', 'Time', 'time', 'Empty shows the whole day.')}
             </div>
 
             <div aria-live="polite" aria-busy={state === 'loading'}>
@@ -320,11 +315,6 @@ export function Trial({
                         </AlertDescription>
                     </Alert>
                 )}
-                {!isComplete && (
-                    <p className="text-sm/6 text-muted-foreground">
-                        Choose a day.
-                    </p>
-                )}
                 {answer && (
                     <div
                         className={
@@ -337,7 +327,7 @@ export function Trial({
                             <p className="text-sm/6">{answer.says}</p>
                         )}
                         {answer.starts.length > 0 && (
-                            <ul className="divide-y rounded-md border">
+                            <ul className="-mx-3 divide-y">
                                 {answer.starts.map((start) => (
                                     <Start
                                         key={start.key}
@@ -377,7 +367,7 @@ export function Trial({
                             </p>
                         )}
                         <p className="text-xs/5 text-muted-foreground">
-                            Times of the place, {offer.timezone}.
+                            Times in {offer.timezone}.
                         </p>
                     </div>
                 )}
@@ -429,32 +419,44 @@ function Start({
                         `, ${count(start.left, 'place')} left`}
                 </span>
             )}
-            {isAlone && start.price && (
-                <span className="grid text-xs/5 text-muted-foreground tabular-nums">
-                    {start.price.lines.map((line, index) => (
-                        <span
-                            key={index}
-                            className="flex flex-wrap justify-between gap-x-4"
-                        >
-                            <span>
-                                Row {line.row} of the price list:{' '}
-                                {times(line, start.price!.currency)}
+            {isAlone &&
+                start.price &&
+                // One line that is the whole price says it twice at the desk.
+                !(
+                    onChoose &&
+                    start.price.lines.length === 1 &&
+                    start.price.lines[0].total === start.price.lines[0].amount
+                ) && (
+                    <span className="grid text-xs/5 text-muted-foreground tabular-nums">
+                        {start.price.lines.map((line, index) => (
+                            <span
+                                key={index}
+                                className="flex flex-wrap justify-between gap-x-4"
+                            >
+                                <span>
+                                    {/* The desk looks for the price, and not for the row. */}
+                                    {!onChoose &&
+                                        `Row ${line.row} of the price list: `}
+                                    {times(line, start.price!.currency)}
+                                </span>
+                                <span>
+                                    {priced(line.total, start.price!.currency)}
+                                </span>
                             </span>
-                            <span>
-                                {priced(line.total, start.price!.currency)}
+                        ))}
+                        {!onChoose && start.price.total > 0 && (
+                            <span className="flex justify-between gap-x-4">
+                                <span>Paid online when booking</span>
+                                <span>
+                                    {priced(
+                                        start.price.due,
+                                        start.price.currency,
+                                    )}
+                                </span>
                             </span>
-                        </span>
-                    ))}
-                    {start.price.total > 0 && (
-                        <span className="flex justify-between gap-x-4">
-                            <span>Paid online when booking</span>
-                            <span>
-                                {priced(start.price.due, start.price.currency)}
-                            </span>
-                        </span>
-                    )}
-                </span>
-            )}
+                        )}
+                    </span>
+                )}
         </span>
     );
     const className = 'flex items-start gap-3 px-3 py-2.5 text-sm/5';

@@ -30,13 +30,13 @@ export default function Withdrawals({
             <Page>
                 <PageHeader
                     title="Withdrawals"
-                    description="Buyers who withdrew from the contract. Each got a receipt by mail. The money is due within 14 days."
+                    description="The money is due within 14 days."
                 />
                 <ListCard label="Withdrawals">
                     {withdrawals.data.length > 0 ? (
                         <DataTable
                             columns={[
-                                { title: 'Who withdrew', width: '30%' },
+                                { title: 'Order', width: '30%' },
                                 { title: 'From what', width: '30%' },
                                 { title: 'When', width: '18%' },
                                 { title: 'State' },
@@ -93,8 +93,7 @@ export default function Withdrawals({
                         </DataTable>
                     ) : (
                         <EmptyState icon={Undo2} title="Nobody withdrew">
-                            Who does is here, and gets a receipt by mail at
-                            once.
+                            A buyer who withdraws from an order appears here.
                         </EmptyState>
                     )}
                 </ListCard>

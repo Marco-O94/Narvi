@@ -71,12 +71,12 @@ export function Library<Loaded>({
                           ? list.search
                               ? empty.search
                               : empty.all
-                          : `${list.total} ${list.search ? 'found' : 'in all'}`)}
+                          : list.search && `${list.total} found`)}
             </p>
 
             {failed && (
                 <div role="alert">
-                    <InputError message="The library could not be loaded. Check your connection and that you are still signed in." />
+                    <InputError message="The library could not be loaded. Check your connection and that you are still logged in." />
                 </div>
             )}
             {loaded !== null && list && !failed && (

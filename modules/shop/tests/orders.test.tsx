@@ -265,8 +265,18 @@ test('a problem says what to do, and what a buyer or a carrier wrote is only tex
             tracking: 'javascript:alert(1)',
             note: '<b>x</b>',
         },
+        history: [
+            {
+                id: 1,
+                at: row.placed_at,
+                what: 'problem',
+                user: null,
+                data: { problem: 'twice' },
+            },
+        ],
     });
     expect(container.textContent).toContain('Two payments arrived');
+    expect(container.textContent).toContain('A problem: paid twice');
     expect(container.querySelector('a[href^="javascript"]')).toBeNull();
     expect(container.textContent).toContain('<b>x</b>');
 
@@ -309,7 +319,7 @@ test('a withdrawal fills in the refund, and a mail that failed can go again', ()
             },
         ],
     });
-    expect(container.textContent).toContain('a person must act');
+    expect(container.textContent).toContain('Withdrawal to settle');
     expect(container.textContent).toContain('2 × Cup');
     expect(container.textContent).toContain('could not be reached');
     expect(

@@ -35,7 +35,7 @@ export function PersonField({
     label: string;
     /** What nobody is called. */
     empty: string;
-    hint: string;
+    hint?: ReactNode;
     error?: string;
     authors: Named[];
     value: number | null;

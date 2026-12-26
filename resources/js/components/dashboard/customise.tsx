@@ -28,10 +28,16 @@ import {
 import type { Draft, Section, Shape } from '@/components/dashboard/layout';
 import { AnimatedItem, AnimatedList } from '@/components/motion';
 import { Columns, Page, PageHeader } from '@/components/page';
+import { IconButton } from '@/components/icon-button';
 import { Refusal } from '@/components/refusal';
 import { SaveErrors } from '@/components/save-errors';
 import { TitleIcon } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/utils';
@@ -227,19 +233,13 @@ export function Customise({
                             aria-labelledby={REST}
                             className="space-y-4 rounded-lg border bg-card p-5 shadow-card"
                         >
-                            <div className="space-y-1">
-                                <h2
-                                    id={REST}
-                                    className="flex items-start gap-2 text-base/6 font-semibold"
-                                >
-                                    <TitleIcon icon={LayoutGrid} />
-                                    Not on the dashboard
-                                </h2>
-                                <p className="text-sm/6 text-muted-foreground">
-                                    Add one, or drag it to its place. Drag one
-                                    here to take it off.
-                                </p>
-                            </div>
+                            <h2
+                                id={REST}
+                                className="flex items-start gap-2 text-base/6 font-semibold"
+                            >
+                                <TitleIcon icon={LayoutGrid} />
+                                Not on the dashboard
+                            </h2>
                             <div
                                 data-column={REST}
                                 className="min-h-16 rounded-md data-aim:bg-accent"
@@ -258,16 +258,24 @@ export function Customise({
                                                 title={title}
                                                 icon={componentIcon(name, icon)}
                                                 grip={grip(name)}
-                                                description={description}
                                             >
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    aria-label={`Add ${title}`}
-                                                    onClick={() => add(name)}
-                                                >
-                                                    Add
-                                                </Button>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            aria-label={`Add ${title}`}
+                                                            onClick={() =>
+                                                                add(name)
+                                                            }
+                                                        >
+                                                            Add
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        {description}
+                                                    </TooltipContent>
+                                                </Tooltip>
                                             </Card>
                                         ),
                                     )}
@@ -336,7 +344,7 @@ export function Customise({
                                         isLast={index === sections.length - 1}
                                         onMove={(by) => moveSection(index, by)}
                                     />
-                                    <IconButton
+                                    <CardButton
                                         label={`Remove section ${index + 1}`}
                                         // The dashboard has at least one.
                                         disabled={sections.length === 1}
@@ -348,7 +356,7 @@ export function Customise({
                                         }
                                     >
                                         <X />
-                                    </IconButton>
+                                    </CardButton>
                                 </div>
                                 <div className="flex flex-col gap-3 p-3 md:flex-row">
                                     {section.columns.map((names, column) => (
@@ -360,7 +368,10 @@ export function Customise({
                                             aria-label={`Section ${index + 1}, column ${column + 1} of ${section.columns.length}`}
                                             data-column={`${section.id}-${column}`}
                                             className={cn(
-                                                'min-h-20 min-w-0 rounded-md border border-dashed border-input p-2 data-aim:bg-accent md:flex-1',
+                                                'min-h-20 min-w-0 rounded-md border border-dashed p-2 data-aim:bg-accent md:flex-1',
+                                                names.length === 0
+                                                    ? 'border-input'
+                                                    : 'border-transparent bg-muted/50',
                                                 section.wide &&
                                                     column === 0 &&
                                                     'md:flex-2',
@@ -426,14 +437,14 @@ export function Customise({
                                                                     );
                                                                 }}
                                                             />
-                                                            <IconButton
+                                                            <CardButton
                                                                 label={`Remove ${title}`}
                                                                 onClick={() =>
                                                                     remove(name)
                                                                 }
                                                             >
                                                                 <X />
-                                                            </IconButton>
+                                                            </CardButton>
                                                         </Card>
                                                     );
                                                 })}
@@ -494,7 +505,6 @@ function Card({
     title,
     icon: Icon,
     grip,
-    description,
     children,
     ...item
 }: {
@@ -502,7 +512,6 @@ function Card({
     title: string;
     icon: LucideIcon;
     grip: ReactNode;
-    description?: string;
     /** Its buttons. */
     children: ReactNode;
 }) {
@@ -523,11 +532,6 @@ function Card({
                 </p>
             </div>
             <div className="ml-auto flex shrink-0 items-center">{children}</div>
-            {description && (
-                <p className="w-full px-1.5 pb-1 text-sm/5 text-muted-foreground">
-                    {description}
-                </p>
-            )}
         </AnimatedItem>
     );
 }
@@ -545,39 +549,31 @@ function MoveButtons({
 }) {
     return (
         <>
-            <IconButton
+            <CardButton
                 data-move={-1}
                 label={`Move ${what} up`}
                 disabled={isFirst}
                 onClick={() => onMove(-1)}
             >
                 <ArrowUp />
-            </IconButton>
-            <IconButton
+            </CardButton>
+            <CardButton
                 data-move={1}
                 label={`Move ${what} down`}
                 disabled={isLast}
                 onClick={() => onMove(1)}
             >
                 <ArrowDown />
-            </IconButton>
+            </CardButton>
         </>
     );
 }
 
-const IconButton = ({
-    label,
-    children,
-    ...props
-}: ComponentProps<typeof Button> & { label: string; 'data-move'?: number }) => (
-    <Button
+const CardButton = (
+    props: ComponentProps<typeof IconButton> & { 'data-move'?: number },
+) => (
+    <IconButton
         {...props}
-        variant="ghost"
-        size="icon"
         className="size-8 text-muted-foreground pointer-coarse:size-10"
-        aria-label={label}
-        title={label}
-    >
-        {children}
-    </Button>
+    />
 );

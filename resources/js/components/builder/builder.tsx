@@ -64,6 +64,7 @@ import type { EditPart } from '@/components/builder/edit-tab';
 import { createElements } from '@/components/builder/elements';
 import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
+import { IconButton } from '@/components/icon-button';
 import { keepPlace } from '@/components/builder/keep-place';
 import { anywhere, commandOf } from '@/components/builder/keys';
 import type { Command } from '@/components/builder/keys';
@@ -105,7 +106,6 @@ import { ChangedOutside } from '@/components/changed-outside';
 import type { HistoryList } from '@/components/history';
 import { Refusal } from '@/components/refusal';
 import { SaveErrors } from '@/components/save-errors';
-import { Button } from '@/components/ui/button';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { inWords } from '@/lib/error-words';
@@ -1178,11 +1178,10 @@ export function Builder({
                                                 )}
                                             </Segments>
                                         </div>
-                                        <Button
-                                            variant="ghost"
+                                        <IconButton
                                             size="sm"
                                             className="px-2 lg:hidden"
-                                            aria-label="Close the panel"
+                                            label="Close the panel"
                                             onClick={() =>
                                                 showSides(
                                                     false,
@@ -1191,7 +1190,7 @@ export function Builder({
                                             }
                                         >
                                             <X aria-hidden="true" />
-                                        </Button>
+                                        </IconButton>
                                     </div>
                                     <div className="min-h-0 flex-1 overflow-y-auto">
                                         {tab === 'add' && (
@@ -1536,7 +1535,7 @@ export function Builder({
                                                 />
                                             )
                                         }
-                                        footer={({ width, scale }) =>
+                                        footer={(scale) =>
                                             !isPreview && (
                                                 <Crumbs
                                                     blocks={blocks}
@@ -1548,7 +1547,6 @@ export function Builder({
                                                     }}
                                                 >
                                                     <ViewMenu
-                                                        width={width}
                                                         scale={scale}
                                                         zoom={zoom}
                                                         onZoom={(zoom) =>

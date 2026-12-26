@@ -25,6 +25,10 @@ export function SaveErrors({
         Object.keys(errors).some((key) => key.split('.')[0] === id),
     );
 
+    const hasBlocks = Object.keys(errors).some((key) =>
+        key.startsWith('blocks'),
+    );
+
     return (
         <Appear from={{ y: 6 }}>
             <Alert variant="destructive">
@@ -42,7 +46,7 @@ export function SaveErrors({
                         <p>
                             {refused.length > 0
                                 ? `Fix the marked ${refused.length === 1 ? 'field' : 'fields'}, then save again: `
-                                : 'Fix the fields and blocks marked below, then save again.'}
+                                : `Fix the fields ${hasBlocks ? 'and blocks ' : ''}marked below, then save again.`}
                             {refused.map(([id, label], index) => (
                                 <Fragment key={id}>
                                     {index > 0 && ', '}

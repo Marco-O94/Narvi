@@ -96,7 +96,7 @@ export function TryCard({ offer }: { offer: TrialOffer }) {
         <SectionCard
             icon={CalendarSearch}
             title="Try a date"
-            description="What a visitor is offered with what is saved, and which row gives the price."
+            description="What a visitor is offered with what is saved."
         >
             <Trial offer={offer} asked={asked} onAsk={setAsked} />
         </SectionCard>

@@ -1,12 +1,11 @@
 import { Link, router } from '@inertiajs/react';
-import { FolderGit2, LogOut, SunMoon, UserRound } from 'lucide-react';
+import { LogOut, SunMoon, UserRound } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -27,10 +26,8 @@ export function UserMenuContent({ user }: Props) {
 
     return (
         <>
-            <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                    <UserInfo user={user} showEmail={true} />
-                </div>
+            <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
+                {user.email}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
@@ -55,18 +52,6 @@ export function UserMenuContent({ user }: Props) {
                         <SunMoon />
                         Appearance
                     </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                    <a
-                        className="block w-full cursor-pointer"
-                        href="https://github.com/Marco-O94/Narvi"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <FolderGit2 />
-                        Repository
-                        <span className="sr-only">(new tab)</span>
-                    </a>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

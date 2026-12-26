@@ -5,10 +5,10 @@ import { blockLook } from '@/components/blocks/block-groups';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { textIn } from '@/components/builder/document';
+import { IconButton } from '@/components/icon-button';
 import { placed } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
 import { useRoot } from '@/components/builder/root';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export type Problem = 'error' | 'warning';
@@ -126,16 +126,14 @@ export function Navigator({
         >
             <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-4">
                 <h2 className="text-sm/5 font-semibold">Navigator</h2>
-                <Button
-                    variant="ghost"
+                <IconButton
                     size="sm"
                     className="px-2"
-                    aria-label="Close the navigator"
-                    title="Close the navigator"
+                    label="Close the navigator"
                     onClick={onClose}
                 >
                     <X aria-hidden="true" />
-                </Button>
+                </IconButton>
             </div>
             <ul
                 ref={ref}
@@ -246,7 +244,7 @@ const TreeRow = memo(function TreeRow({
             aria-expanded={isOpen}
             tabIndex={isReached ? 0 : -1}
             style={{ paddingLeft: `${0.125 + depth * 0.875}rem` }}
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-[13px]/5 outline-none select-none [transition:background-color_140ms,box-shadow_180ms,opacity_180ms,translate_180ms_var(--ease-motion)] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset aria-selected:bg-warning-soft data-held:opacity-30 data-target:ring-2 data-target:ring-primary data-target:ring-inset max-md:h-10"
+            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-[13px]/5 outline-none select-none [transition:background-color_140ms,box-shadow_180ms,opacity_180ms,translate_180ms_var(--ease-motion)] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset aria-selected:bg-input/25 data-held:opacity-30 data-target:ring-2 data-target:ring-primary data-target:ring-inset max-md:h-10"
         >
             <span
                 data-fold={isOpen === undefined ? undefined : ''}

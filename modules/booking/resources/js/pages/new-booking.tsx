@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import { Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
 import { SectionCard } from '@/components/section-card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useFreshErrors } from '@/hooks/use-form';
@@ -35,6 +36,8 @@ export type NewBookingProps = {
     preset: Record<'offer' | 'resource' | 'date' | 'time', string | null>;
     languages: string[];
     canAskToPay: boolean;
+    /** Nobody said yet where the place is, so nothing can be booked. */
+    needsTimeZone: boolean;
     /** The same form sent twice makes one booking. */
     formKey: string;
 };
@@ -46,6 +49,7 @@ export default function NewBooking({
     preset,
     languages,
     canAskToPay,
+    needsTimeZone,
     formKey,
 }: NewBookingProps) {
     const serves = ({ resources }: TrialOffer) =>
@@ -97,7 +101,7 @@ export default function NewBooking({
                             </Button>
                         }
                     >
-                        Publish an offer first, with what serves it and a price.
+                        Publish an offer first, with a resource and a price.
                     </EmptyState>
                 </Page>
             </>
@@ -148,7 +152,6 @@ export default function NewBooking({
                 <PageHeader
                     sticky
                     title="New booking"
-                    description="Made by telephone or at the desk."
                     actions={
                         <Button
                             form="booking"
@@ -169,6 +172,25 @@ export default function NewBooking({
                         pay_until: 'the day of the payment',
                     }}
                 />
+
+                {needsTimeZone && (
+                    <Alert variant="warning">
+                        <AlertTitle>Choose the time zone first</AlertTitle>
+                        <AlertDescription>
+                            <p>
+                                Nothing can be booked until an administrator
+                                saves it in the{' '}
+                                <Link
+                                    href="/admin/booking/settings"
+                                    className="underline underline-offset-4"
+                                >
+                                    booking settings
+                                </Link>
+                                .
+                            </p>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <form
                     id="booking"
@@ -278,8 +300,8 @@ export default function NewBooking({
                                     ? price.total === 0
                                         ? 'There is nothing to pay.'
                                         : asksToPay
-                                          ? `It costs ${priced(price.total, price.currency)}. The place is held until the payment arrives.`
-                                          : `It costs ${priced(price.total, price.currency)}. The booking is confirmed at once, and paid on arrival.`
+                                          ? undefined
+                                          : 'Confirmed at once, and paid on arrival.'
                                     : undefined
                             }
                         >

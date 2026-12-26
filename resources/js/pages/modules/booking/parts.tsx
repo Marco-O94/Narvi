@@ -252,7 +252,7 @@ export function Choice({
                         onChange(value === '-' ? '' : value)
                     }
                 >
-                    <SelectTrigger {...control} className="w-full">
+                    <SelectTrigger {...control} className="w-full min-w-0">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -315,12 +315,12 @@ export const Weekdays = ({
                     </button>
                 );
             })}
+            {value.length === 0 && (
+                <p className="ml-2 self-center text-xs/5 text-muted-foreground">
+                    None chosen: every day.
+                </p>
+            )}
         </div>
-        <p className="text-xs/5 text-muted-foreground">
-            {value.length % 7 === 0
-                ? 'Every day.'
-                : `Only ${value.map((day) => weekdays[day - 1]).join(', ')}.`}
-        </p>
     </fieldset>
 );
 

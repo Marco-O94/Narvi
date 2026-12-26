@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ChevronRight, History as HistoryIcon, Lock, Tag } from 'lucide-react';
+import { History as HistoryIcon, Lock, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -332,14 +332,14 @@ function PriceForm({
                                         />
                                     }
                                     title={nameOf(variant)}
+                                    description={noteOf(
+                                        variant,
+                                        currency,
+                                        days,
+                                        product.published,
+                                    )}
                                 >
                                     <div className="space-y-5">
-                                        <Now
-                                            variant={variant}
-                                            currency={currency}
-                                            days={days}
-                                            published={product.published}
-                                        />
                                         <h3 className="text-sm/5 font-semibold">
                                             Reduction
                                         </h3>
@@ -369,26 +369,20 @@ function PriceForm({
                             flush
                         >
                             <DataTable
-                                className="min-w-175"
+                                className="min-w-150"
                                 columns={[
-                                    { title: 'Variant', width: '26%' },
+                                    { title: 'Variant', width: '34%' },
                                     {
                                         title: `Visitors pay, ${currency}`,
-                                        width: '17%',
+                                        width: '21%',
                                         numeric: true,
                                     },
                                     {
                                         title: `Price, ${currency}`,
-                                        width: '16%',
+                                        width: '20%',
                                         numeric: true,
                                     },
-                                    { title: 'Reduced to', width: '17%' },
-                                    { title: 'Last change', width: '17%' },
-                                    {
-                                        title: 'Open',
-                                        width: '7%',
-                                        hidden: true,
-                                    },
+                                    { title: 'Reduced to' },
                                 ]}
                             >
                                 {variants.map((variant, index) => {
@@ -403,7 +397,25 @@ function PriceForm({
                                                         src={variant.picture}
                                                     />
                                                 }
-                                                title={nameOf(variant)}
+                                                title={
+                                                    variants.length > 1 ? (
+                                                        <button
+                                                            type="button"
+                                                            className="text-left"
+                                                            aria-pressed={
+                                                                index === chosen
+                                                            }
+                                                            aria-label={`Reduction and history of ${nameOf(variant)}`}
+                                                            onClick={() =>
+                                                                setChosen(index)
+                                                            }
+                                                        >
+                                                            {nameOf(variant)}
+                                                        </button>
+                                                    ) : (
+                                                        nameOf(variant)
+                                                    )
+                                                }
                                                 meta={variant.sku}
                                             />
                                             <DataCell
@@ -463,51 +475,18 @@ function PriceForm({
                                                     message={error}
                                                 />
                                             </DataCell>
-                                            <DataCell
-                                                quiet={
-                                                    rows[index].sale_price ===
-                                                    ''
-                                                }
-                                            >
+                                            <DataCell>
                                                 <Reduction
                                                     row={rows[index]}
                                                     currency={currency}
                                                 />
-                                            </DataCell>
-                                            <DataCell
-                                                quiet
-                                                className="whitespace-nowrap"
-                                            >
-                                                {variant.history[0]
-                                                    ? dateOf(
-                                                          variant.history[0]
-                                                              .since,
-                                                      )
-                                                    : 'Never'}
-                                            </DataCell>
-                                            <DataCell className="px-2 text-right">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="size-8 border border-transparent aria-pressed:border-input aria-pressed:bg-muted"
-                                                    aria-pressed={
-                                                        index === chosen
-                                                    }
-                                                    aria-label={`Reduction and history of ${nameOf(variant)}`}
-                                                    onClick={() =>
-                                                        setChosen(index)
-                                                    }
-                                                >
-                                                    <ChevronRight />
-                                                </Button>
                                             </DataCell>
                                         </DataTableRow>
                                     );
                                 })}
                             </DataTable>
                             <div className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
-                                <p className="max-w-[72ch]">
+                                <p>
                                     Prices are with VAT, and every one is kept.
                                     A reduction is shown from the lowest price
                                     of the {days} days before it.
@@ -543,7 +522,7 @@ function Reduction({
     const [now] = useState(() => local(new Date().toISOString()));
 
     if (row.sale_price === '') {
-        return 'No reduction';
+        return <span className="sr-only">No reduction</span>;
     }
 
     const when =
@@ -564,49 +543,23 @@ function Reduction({
     );
 }
 
-/** What visitors read, in words. */
-function Now({
-    variant: { now, earlier_price, sale_price },
-    currency,
-    days,
-    published,
-}: {
-    variant: PricedVariant;
-    currency: string;
-    days: number;
-    published: boolean;
-}) {
-    const note =
-        now === null
-            ? published
-                ? 'It has no price, so visitors do not see it.'
-                : 'It has no price, so the product cannot be published.'
-            : !published
-              ? 'A draft: nobody is asked this yet.'
-              : earlier_price !== null
-                ? `${written(earlier_price, digitsOf(currency))} is the lowest price of the ${days} days before.`
-                : now === sale_price &&
-                  `It is not shown as a reduction, because nobody was asked a higher price in the ${days} days before.`;
-
-    return (
-        <div className="rounded-md bg-muted px-4 py-3 text-xs/4 text-muted-foreground">
-            <p>{published ? 'Visitors read' : 'Visitors would read'}</p>
-            {now !== null && (
-                <p className="flex flex-wrap items-baseline gap-x-2 text-foreground tabular-nums">
-                    <strong className="text-lg/6 font-semibold">
-                        {priced(now, currency)}
-                    </strong>
-                    {published && earlier_price !== null && (
-                        <s className="text-sm/6 text-muted-foreground">
-                            <span className="sr-only">Before: </span>
-                            {priced(earlier_price, currency)}
-                        </s>
-                    )}
-                </p>
-            )}
-            {note && <p className="text-pretty">{note}</p>}
-        </div>
-    );
+/** What the price of a variant does not say: why visitors do not see it, or what its reduction is announced from. */
+function noteOf(
+    { now, earlier_price, sale_price }: PricedVariant,
+    currency: string,
+    days: number,
+    published: boolean,
+) {
+    return now === null
+        ? published
+            ? 'It has no price, so visitors do not see it.'
+            : 'It has no price, so the product cannot be published.'
+        : !published
+          ? 'A draft: nobody is asked this yet.'
+          : earlier_price !== null
+            ? `${written(earlier_price, digitsOf(currency))} is the lowest price of the ${days} days before.`
+            : now === sale_price &&
+              `It is not shown as a reduction, because nobody was asked a higher price in the ${days} days before.`;
 }
 
 type Entries = PricedVariant['history'];
@@ -687,7 +640,7 @@ function History({ entries }: { entries: Entries }) {
 
     return (
         <>
-            {steps.length > 0 && (
+            {steps.length > 1 && (
                 <figure>
                     <div
                         role="img"
@@ -715,8 +668,7 @@ function History({ entries }: { entries: Entries }) {
                         </svg>
                         {labelled.map(([at, amount]) => {
                             const isLast = at === steps.at(-1)![0];
-                            const before = steps.at(-2)?.[1] ?? amount;
-                            const isBelow = isLast && amount < before;
+                            const isBelow = isLast && amount < steps.at(-2)![1];
 
                             return (
                                 <span
@@ -725,7 +677,7 @@ function History({ entries }: { entries: Entries }) {
                                     className="absolute text-xs/4 font-medium tabular-nums"
                                     style={{
                                         top: `calc(${y(amount)}% + ${isBelow ? '8px' : '-22px'})`,
-                                        ...(isLast && steps.length > 1
+                                        ...(isLast
                                             ? { right: 0 }
                                             : { left: `${x(at)}%` }),
                                     }}
@@ -746,7 +698,7 @@ function History({ entries }: { entries: Entries }) {
                     </figcaption>
                 </figure>
             )}
-            <ul className="mt-3 divide-y">
+            <ul className="divide-y [figure+&]:mt-3">
                 {entries.map((entry) => (
                     <li
                         key={entry.id}

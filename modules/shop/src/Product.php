@@ -570,7 +570,7 @@ class Product extends Model
         $this->loadMissing('variants.waiting');
 
         return [
-            ...$this->only(['id', 'title', 'code', 'revision']),
+            ...$this->only(['id', 'title', 'revision']),
             'path' => $this->pathIn(Site::current()->language),
             'published' => $this->published_at !== null,
             'picture' => $this->pictures[0]['src'] ?? null,

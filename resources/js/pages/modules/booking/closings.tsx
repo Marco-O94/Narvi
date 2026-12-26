@@ -76,8 +76,8 @@ export default function Closings({
     timezone,
 }: ClosingsProps) {
     const { show, dialog } = useDialogs<'add'>();
-    const add = (variant: 'default' | 'outline') => (
-        <Button variant={variant} onClick={() => show('add')}>
+    const add = (
+        <Button onClick={() => show('add')}>
             <Plus aria-hidden="true" />
             Add closing days
         </Button>
@@ -88,15 +88,11 @@ export default function Closings({
             <Head title="Closing days" />
 
             <Page>
-                <PageHeader
-                    title="Closing days"
-                    description="Holidays, works, the winter. Nobody can book on them, and what is booked already stays."
-                    actions={add('default')}
-                />
+                <PageHeader title="Closing days" actions={add} />
                 <FormDialog
                     {...dialog('add')}
                     title="Add closing days"
-                    description="They cancel no booking. The list says how many are on these days."
+                    description="Bookings already made on these days stay."
                 >
                     <ClosingForm
                         timezone={timezone}
@@ -163,10 +159,9 @@ export default function Closings({
                                         ? 'No closing days in the past'
                                         : 'No closing days'
                                 }
-                                action={state === 'next' && add('outline')}
                             >
                                 {state === 'next' &&
-                                    'What is open each week stands with the offers and the resources. Here are the exceptions.'}
+                                    'Add holidays and other days on which nobody can book.'}
                             </EmptyState>
                         )}
                     </ListCard>
@@ -328,8 +323,8 @@ function ClosingForm({
             </div>
             <p className="text-xs/5 text-muted-foreground">
                 {data.of
-                    ? `Times of the place, ${zone}.`
-                    : `Times of each place. That of the settings is ${zone}.`}
+                    ? `Times in ${zone}.`
+                    : `Times in the time zone of each resource. That of the settings is ${zone}.`}
             </p>
             {line(
                 'note',

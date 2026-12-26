@@ -10,8 +10,9 @@ import BlockPage from '@/pages/admin/blocks/show';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const { page, refused } = vi.hoisted(() => ({
-    page: { flash: {} as Record<string, unknown> },
+const { page, replace, refused } = vi.hoisted(() => ({
+    page: { url: '/blocks', flash: {} as Record<string, unknown> },
+    replace: vi.fn(),
     refused: { 'violations/0': 'The page "Team" (/team) uses this block.' },
 }));
 
@@ -44,7 +45,7 @@ vi.mock('@inertiajs/react', async () => {
         },
         usePage: () => page,
         useHttp: () => ({}),
-        useRemember: useState,
+        router: { replace },
     };
 });
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
@@ -55,7 +56,10 @@ vi.mock('@/components/blocks/block-stage', () => ({
     ),
 }));
 vi.mock('@/routes/admin/blocks', () => ({
-    index: () => '',
+    index: Object.assign(() => '', {
+        url: ({ query }: { query: Record<string, string> }) =>
+            `/blocks?${new URLSearchParams(query)}`,
+    }),
     show: () => '/block',
     unlock: () => '/unlock',
     download: { url: () => '' },
@@ -84,11 +88,11 @@ afterEach(() => {
     act(() => root.unmount());
     document.body.replaceChildren();
     page.flash = {};
+    page.url = '/blocks';
 });
 
 const heading = {
     type: 'core/heading',
-    kind: 'primitive' as const,
     source: 'shipped' as const,
     title: 'Heading',
     description: 'A title.',
@@ -110,7 +114,6 @@ const heading = {
 const own = {
     ...heading,
     type: 'site/title',
-    kind: 'composite' as const,
     source: 'installed' as const,
     title: 'Page title',
 };
@@ -121,7 +124,7 @@ const control = (text: string) =>
         ({ textContent }) => textContent === text,
     );
 
-test('the catalogue finds a block by its type, and gives all of them back', () => {
+test('the catalogue finds a block by its type, gives all of them back, and keeps its filters in the address', () => {
     const block = (type: string, title: string) => ({
         type,
         title,
@@ -129,13 +132,14 @@ test('the catalogue finds a block by its type, and gives all of them back', () =
         description: 'What it is. How to use it.',
         fixtures: [example('default')],
     });
-    const container = render(
+    const catalogue = (
         <Catalogue
             canManage={false}
             isLocked={false}
             blocks={[block('core/text', 'Text'), block('site/x', 'Banner')]}
-        />,
+        />
     );
+    let container = render(catalogue);
     const status = () => container.querySelector('[role=status]')?.textContent;
     const search = (text: string) =>
         act(() => {
@@ -155,13 +159,21 @@ test('the catalogue finds a block by its type, and gives all of them back', () =
         'Modules and this site',
     );
 
+    expect(replace.mock.lastCall![0].url).toBe('/blocks?search=+SITE%2F+');
+
     search('nothing');
     const clear = [...container.querySelectorAll('button')].find(
         ({ textContent }) => textContent === 'Clear filters',
     )!;
     act(() => clear.click());
     expect(status()).toBe('2 blocks');
+    expect(replace.mock.lastCall![0].url).toBe('/blocks?');
     expect(document.activeElement).toBe(container.querySelector('input'));
+
+    act(() => root.unmount());
+    page.url = '/blocks?source=site';
+    container = render(catalogue);
+    expect(status()).toBe('1 block');
 });
 
 test('the page of a block opens on a usual example, and says its settings and uses in words', () => {
@@ -187,7 +199,7 @@ test('the page of a block opens on a usual example, and says its settings and us
     expect(rows).toEqual([
         ['textrequired', 'The words.', 'Text', 'Default: None'],
         ['wide', '', 'Yes or no', 'Default: No'],
-        ['level', '', '12', 'Default: 2'],
+        ['level', '', '1, 2', 'Default: 2'],
     ]);
     expect(
         [...container.querySelectorAll('dd li')].map(

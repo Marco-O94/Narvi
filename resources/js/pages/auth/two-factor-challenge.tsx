@@ -117,7 +117,7 @@ export default function TwoFactorChallenge() {
                             disabled={processing}
                         >
                             {processing && <Spinner />}
-                            Continue
+                            Log in
                         </Button>
 
                         <div className="text-center">

@@ -1290,7 +1290,7 @@ test('before the header is saved the builder says that visitors see it at once',
 
     click(button('Live'));
     expect(document.body.textContent).toContain(
-        'what you save, visitors see at once',
+        'visitors see what you save at once',
     );
 });
 

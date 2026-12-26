@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AnimatedItem, AnimatedList } from '@/components/motion';
 
@@ -19,7 +20,7 @@ export function DataList({
     );
 }
 
-/** When the title is a link or a button, all of the row is that link. */
+/** When the title is a link or a button, all of the row is that link, and an arrow at its end says so. */
 export function DataRow({
     leading,
     title,
@@ -34,7 +35,7 @@ export function DataRow({
     actions?: ReactNode;
 }) {
     return (
-        <AnimatedItem className="relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors has-[>div>[data-title]>:is(a,button)]:hover:bg-accent/50">
+        <AnimatedItem className="group/row relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors has-[>div>[data-title]>:is(a,button)]:hover:bg-accent/50">
             {leading}
             <div className="min-w-0 flex-1">
                 <p
@@ -54,6 +55,10 @@ export function DataRow({
                     {actions}
                 </div>
             )}
+            <ChevronRight
+                aria-hidden="true"
+                className="hidden size-4 shrink-0 text-muted-foreground group-has-[[data-title]>:is(a,button)]/row:block"
+            />
         </AnimatedItem>
     );
 }

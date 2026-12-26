@@ -65,7 +65,7 @@ export default function Orders({
             <Page>
                 <PageHeader
                     title="Orders"
-                    description="What visitors bought. The names and the addresses are here only to send it."
+                    description="Use the names and the addresses only to send the order."
                 />
 
                 <div className="space-y-4">
@@ -122,7 +122,7 @@ export default function Orders({
                                 ]}
                             >
                                 {orders.data.map((order) => {
-                                    const [[state, text], ...others] =
+                                    const [[shape, text], ...others] =
                                         byUrgency(order);
 
                                     return (
@@ -153,7 +153,14 @@ export default function Orders({
                                                 )}
                                             </DataCell>
                                             <DataCell>
-                                                <StatusBadge state={state}>
+                                                <StatusBadge
+                                                    state={shape}
+                                                    // In its own view it is no exception.
+                                                    quiet={
+                                                        state === 'send' &&
+                                                        text === 'To send'
+                                                    }
+                                                >
                                                     {text}
                                                 </StatusBadge>
                                             </DataCell>
@@ -192,7 +199,7 @@ export default function Orders({
                     <SectionCard
                         icon={FileSpreadsheet}
                         title="File for the books"
-                        description="A row for each order and each rate of VAT, by the day it was paid, and one with minus signs for each refund. It names nobody. It is no invoice and no declaration."
+                        description="A row for each order and VAT rate, by the day it was paid, without names. Refunds have a minus sign. It is not an invoice or a tax declaration."
                     >
                         <form
                             action={`${address}/export`}

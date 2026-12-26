@@ -3,7 +3,6 @@ import {
     ExternalLink,
     Package,
     Pencil,
-    Plus,
     SearchX,
     Tag,
     Undo2,
@@ -115,7 +114,6 @@ export default function Products({
             <Page>
                 <PageHeader
                     title="Products"
-                    description="Each one described once, for the site and for the sales channels."
                     actions={
                         <Button asChild>
                             <Link href={`${address}/create`}>Add product</Link>
@@ -246,18 +244,7 @@ export default function Products({
                                 }
                             />
                         ) : (
-                            <EmptyState
-                                icon={Package}
-                                title="No products yet"
-                                action={
-                                    <Button variant="outline" asChild>
-                                        <Link href={`${address}/create`}>
-                                            <Plus aria-hidden="true" />
-                                            Add product
-                                        </Link>
-                                    </Button>
-                                }
-                            >
+                            <EmptyState icon={Package} title="No products yet">
                                 Describe one, with its pictures, stock and
                                 price. It stays a draft until you publish it.
                             </EmptyState>

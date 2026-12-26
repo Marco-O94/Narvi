@@ -91,7 +91,7 @@ export default function Delivery({
             <Page>
                 <PageHeader
                     title="Delivery"
-                    description="Where you send, how, and what it costs. Prices are with VAT, and the delivery follows the rate of the articles."
+                    description="Prices are with VAT, and the delivery follows the rate of the products."
                     actions={
                         countries.length > 0 && (
                             <Button ref={add} onClick={() => show('zone')}>
@@ -113,8 +113,7 @@ export default function Delivery({
                             </Button>
                         }
                     >
-                        The country of the seller decides where you can send. It
-                        is under Selling.
+                        The country of the seller decides where you can send.
                     </EmptyState>
                 ) : (
                     <div className="space-y-6">
@@ -198,10 +197,10 @@ function ZoneCard({
                     <Button
                         size="sm"
                         variant="outline"
-                        aria-label={`Add a way to ${zone.name}`}
+                        aria-label={`Add method to ${zone.name}`}
                         onClick={() => show('way')}
                     >
-                        Add way
+                        Add method
                     </Button>
                     <RowMenu label={`Actions for the zone ${zone.name}`}>
                         <DropdownMenuItem onSelect={() => show('edit')}>
@@ -231,7 +230,7 @@ function ZoneCard({
                     <ConfirmDialog
                         {...dialog('delete')}
                         title={`Delete the zone ${zone.name}?`}
-                        description="Its ways go with it, and nobody there can order any more. The orders keep what they have."
+                        description="Its delivery methods go with it, and nobody there can order any more. The orders keep what they have."
                         confirmLabel="Delete zone"
                         form={{ action: zone.url, method: 'delete' }}
                         fallbackFocus={addButton}
@@ -243,7 +242,7 @@ function ZoneCard({
                 children
             ) : (
                 <p className="text-sm/6 text-muted-foreground">
-                    No way yet, so nobody there can order.
+                    No delivery method yet, so nobody there can order.
                 </p>
             )}
         </SectionCard>
@@ -265,7 +264,7 @@ function Ways({
         <DataTable
             className={isPickup ? 'min-w-0' : 'min-w-150'}
             columns={[
-                { title: isPickup ? 'Pickup' : 'Way', width: '36%' },
+                { title: isPickup ? 'Pickup' : 'Method', width: '36%' },
                 ...(isPickup
                     ? []
                     : [
@@ -495,9 +494,9 @@ function WayDialog({
                     ? `Edit ${way.names[languages[0]] ?? ''}`
                     : isPickup
                       ? 'Add a pickup'
-                      : 'Add a way to deliver'
+                      : 'Add a delivery method'
             }
-            description="Visitors choose it at the checkout. An order that was placed keeps what it has."
+            description={way && 'An order that was placed keeps what it has.'}
         >
             <Form
                 action={way?.url ?? '/admin/shop/ways'}
@@ -609,7 +608,7 @@ function WayDialog({
                                                 way?.free_from ?? null,
                                                 digits,
                                             ),
-                                            'What the articles cost after a discount. Empty for never.',
+                                            'What the products cost after a discount. Empty for never.',
                                         )}
                                     </div>
                                     <div className="grid items-start gap-5 sm:grid-cols-2">
@@ -645,7 +644,7 @@ function WayDialog({
                                         ? 'Save'
                                         : isPickup
                                           ? 'Add pickup'
-                                          : 'Add way'
+                                          : 'Add method'
                                 }
                             />
                         </>

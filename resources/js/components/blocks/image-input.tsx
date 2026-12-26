@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
@@ -79,7 +78,10 @@ export function ImageDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent className="sm:max-w-3xl">
+            <DialogContent
+                aria-describedby={undefined}
+                className="sm:max-w-3xl"
+            >
                 <DialogTitle>Choose an image</DialogTitle>
                 <Upload onPick={pick} />
                 <Images onPick={pick} />
@@ -118,10 +120,7 @@ function Upload({ onPick }: { onPick: OnPick }) {
 
     return (
         <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <DialogDescription>
-                    Those of the library, or a new one from this device.
-                </DialogDescription>
+            <div className="flex justify-end">
                 <input
                     ref={input}
                     type="file"

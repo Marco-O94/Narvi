@@ -33,18 +33,22 @@ export default function Security(props: Props) {
         <>
             <Head title="Security" />
 
-            <SectionCard
-                icon={LockKeyhole}
-                title="Password"
-                description="Use a long one that you use nowhere else."
-                action={<ChangePassword passwordRules={props.passwordRules} />}
-            />
+            {/* Two short cards in one column, beside the list of passkeys. */}
+            <div className="grid gap-6">
+                <SectionCard
+                    icon={LockKeyhole}
+                    title="Password"
+                    action={
+                        <ChangePassword passwordRules={props.passwordRules} />
+                    }
+                />
 
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
+                <ManageTwoFactor
+                    canManageTwoFactor={props.canManageTwoFactor}
+                    requiresConfirmation={props.requiresConfirmation}
+                    twoFactorEnabled={props.twoFactorEnabled}
+                />
+            </div>
 
             <ManagePasskeys
                 canManagePasskeys={props.canManagePasskeys}
@@ -67,7 +71,7 @@ function ChangePassword({ passwordRules }: { passwordRules: string }) {
             <DialogContent>
                 <DialogTitle>Change password</DialogTitle>
                 <DialogDescription>
-                    You need the one you have now.
+                    Use a long one that you use nowhere else.
                 </DialogDescription>
                 <Form
                     {...SecurityController.update.form()}
