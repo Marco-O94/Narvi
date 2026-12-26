@@ -419,34 +419,44 @@ function Start({
                         `, ${count(start.left, 'place')} left`}
                 </span>
             )}
-            {isAlone && start.price && (
-                <span className="grid text-xs/5 text-muted-foreground tabular-nums">
-                    {start.price.lines.map((line, index) => (
-                        <span
-                            key={index}
-                            className="flex flex-wrap justify-between gap-x-4"
-                        >
-                            <span>
-                                {/* The desk looks for the price, and not for the row. */}
-                                {!onChoose &&
-                                    `Row ${line.row} of the price list: `}
-                                {times(line, start.price!.currency)}
+            {isAlone &&
+                start.price &&
+                // One line that is the whole price says it twice at the desk.
+                !(
+                    onChoose &&
+                    start.price.lines.length === 1 &&
+                    start.price.lines[0].total === start.price.lines[0].amount
+                ) && (
+                    <span className="grid text-xs/5 text-muted-foreground tabular-nums">
+                        {start.price.lines.map((line, index) => (
+                            <span
+                                key={index}
+                                className="flex flex-wrap justify-between gap-x-4"
+                            >
+                                <span>
+                                    {/* The desk looks for the price, and not for the row. */}
+                                    {!onChoose &&
+                                        `Row ${line.row} of the price list: `}
+                                    {times(line, start.price!.currency)}
+                                </span>
+                                <span>
+                                    {priced(line.total, start.price!.currency)}
+                                </span>
                             </span>
-                            <span>
-                                {priced(line.total, start.price!.currency)}
+                        ))}
+                        {!onChoose && start.price.total > 0 && (
+                            <span className="flex justify-between gap-x-4">
+                                <span>Paid online when booking</span>
+                                <span>
+                                    {priced(
+                                        start.price.due,
+                                        start.price.currency,
+                                    )}
+                                </span>
                             </span>
-                        </span>
-                    ))}
-                    {!onChoose && start.price.total > 0 && (
-                        <span className="flex justify-between gap-x-4">
-                            <span>Paid online when booking</span>
-                            <span>
-                                {priced(start.price.due, start.price.currency)}
-                            </span>
-                        </span>
-                    )}
-                </span>
-            )}
+                        )}
+                    </span>
+                )}
         </span>
     );
     const className = 'flex items-start gap-3 px-3 py-2.5 text-sm/5';

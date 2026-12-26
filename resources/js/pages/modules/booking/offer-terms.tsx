@@ -396,197 +396,226 @@ function Editor({
                                     </Button>
                                 }
                             >
-                                {data.bands.length > 0 && (
-                                    <ul className="divide-y">
-                                        {data.bands.map((band, index) => (
-                                            <li
-                                                key={band.key}
-                                                className="space-y-4 py-5 first:pt-0 last:pb-0"
-                                            >
-                                                <div className="flex items-start gap-4">
-                                                    <div
-                                                        className={`${grid.two} min-w-0 flex-1`}
-                                                    >
-                                                        {languages.map(
-                                                            (language) => (
-                                                                <Line
-                                                                    key={
-                                                                        language
-                                                                    }
-                                                                    id={`band-${index}-${language}`}
-                                                                    label={
-                                                                        languages.length >
-                                                                        1
-                                                                            ? `Name, ${languageName(language)}`
-                                                                            : 'Name'
-                                                                    }
-                                                                    placeholder={
-                                                                        language ===
-                                                                        languages[0]
-                                                                            ? 'Children 3 to 12'
-                                                                            : undefined
-                                                                    }
-                                                                    maxLength={
-                                                                        60
-                                                                    }
-                                                                    required={
-                                                                        language ===
-                                                                        languages[0]
-                                                                    }
-                                                                    error={
-                                                                        errors[
-                                                                            `bands.${index}.names.${language}`
-                                                                        ]
-                                                                    }
-                                                                    value={
-                                                                        band
-                                                                            .names[
-                                                                            language
-                                                                        ] ?? ''
-                                                                    }
-                                                                    onChange={(
-                                                                        name,
-                                                                    ) =>
-                                                                        setBand(
-                                                                            band,
-                                                                            {
-                                                                                names: {
-                                                                                    ...band.names,
-                                                                                    [language]:
-                                                                                        name,
+                                {/* Nothing under the title while there is no row. */}
+                                {(data.bands.length > 0 || errors.bands) && (
+                                    <>
+                                        {data.bands.length > 0 && (
+                                            <ul className="divide-y">
+                                                {data.bands.map(
+                                                    (band, index) => (
+                                                        <li
+                                                            key={band.key}
+                                                            className="space-y-4 py-5 first:pt-0 last:pb-0"
+                                                        >
+                                                            <div className="flex items-start gap-4">
+                                                                <div
+                                                                    className={`${grid.two} min-w-0 flex-1`}
+                                                                >
+                                                                    {languages.map(
+                                                                        (
+                                                                            language,
+                                                                        ) => (
+                                                                            <Line
+                                                                                key={
+                                                                                    language
+                                                                                }
+                                                                                id={`band-${index}-${language}`}
+                                                                                label={
+                                                                                    languages.length >
+                                                                                    1
+                                                                                        ? `Name, ${languageName(language)}`
+                                                                                        : 'Name'
+                                                                                }
+                                                                                placeholder={
+                                                                                    language ===
+                                                                                    languages[0]
+                                                                                        ? 'Children 3 to 12'
+                                                                                        : undefined
+                                                                                }
+                                                                                maxLength={
+                                                                                    60
+                                                                                }
+                                                                                required={
+                                                                                    language ===
+                                                                                    languages[0]
+                                                                                }
+                                                                                error={
+                                                                                    errors[
+                                                                                        `bands.${index}.names.${language}`
+                                                                                    ]
+                                                                                }
+                                                                                value={
+                                                                                    band
+                                                                                        .names[
+                                                                                        language
+                                                                                    ] ??
+                                                                                    ''
+                                                                                }
+                                                                                onChange={(
+                                                                                    name,
+                                                                                ) =>
+                                                                                    setBand(
+                                                                                        band,
+                                                                                        {
+                                                                                            names: {
+                                                                                                ...band.names,
+                                                                                                [language]:
+                                                                                                    name,
+                                                                                            },
+                                                                                        },
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                        ),
+                                                                    )}
+                                                                    <Choice
+                                                                        id={`band-${index}-price`}
+                                                                        label="Each pays"
+                                                                        value={
+                                                                            band.price
+                                                                        }
+                                                                        options={[
+                                                                            [
+                                                                                'percent',
+                                                                                'A part of the price of an adult',
+                                                                            ],
+                                                                            [
+                                                                                'fixed',
+                                                                                'An amount',
+                                                                            ],
+                                                                            [
+                                                                                'free',
+                                                                                'Nothing',
+                                                                            ],
+                                                                        ]}
+                                                                        onChange={(
+                                                                            price,
+                                                                        ) =>
+                                                                            setBand(
+                                                                                band,
+                                                                                {
+                                                                                    price: price as Band['price'],
                                                                                 },
-                                                                            },
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    {band.price ===
+                                                                        'percent' && (
+                                                                        <Line
+                                                                            id={`band-${index}-percent`}
+                                                                            label="Percent"
+                                                                            inputMode="numeric"
+                                                                            hint="Of a price for each person. Where a row above is for the whole booking or night, it adds nothing."
+                                                                            error={
+                                                                                errors[
+                                                                                    `bands.${index}.percent`
+                                                                                ]
+                                                                            }
+                                                                            value={
+                                                                                band.percent
+                                                                            }
+                                                                            onChange={(
+                                                                                percent,
+                                                                            ) =>
+                                                                                setBand(
+                                                                                    band,
+                                                                                    {
+                                                                                        percent,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    )}
+                                                                    {band.price ===
+                                                                        'fixed' && (
+                                                                        <Line
+                                                                            id={`band-${index}-amount`}
+                                                                            label={`Amount, ${currency}`}
+                                                                            inputMode="decimal"
+                                                                            hint={`Added to the row above that counts: once, or for each ${isByNight ? 'night' : 'time in a row'} when that row does.`}
+                                                                            error={
+                                                                                errors[
+                                                                                    `bands.${index}.amount`
+                                                                                ]
+                                                                            }
+                                                                            value={
+                                                                                band.amount
+                                                                            }
+                                                                            onChange={(
+                                                                                amount,
+                                                                            ) =>
+                                                                                setBand(
+                                                                                    band,
+                                                                                    {
+                                                                                        amount,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    )}
+                                                                </div>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="icon"
+                                                                    variant="ghost"
+                                                                    className="mt-7"
+                                                                    aria-label={`Remove ${band.names[languages[0]] || `kind ${index + 1}`}`}
+                                                                    onClick={() =>
+                                                                        thenFocus(
+                                                                            () =>
+                                                                                form.setData(
+                                                                                    'bands',
+                                                                                    data.bands.filter(
+                                                                                        (
+                                                                                            other,
+                                                                                        ) =>
+                                                                                            other !==
+                                                                                            band,
+                                                                                    ),
+                                                                                ),
+                                                                            'add-band',
                                                                         )
                                                                     }
-                                                                />
-                                                            ),
-                                                        )}
-                                                        <Choice
-                                                            id={`band-${index}-price`}
-                                                            label="Each pays"
-                                                            value={band.price}
-                                                            options={[
-                                                                [
-                                                                    'percent',
-                                                                    'A part of the price of an adult',
-                                                                ],
-                                                                [
-                                                                    'fixed',
-                                                                    'An amount',
-                                                                ],
-                                                                [
-                                                                    'free',
-                                                                    'Nothing',
-                                                                ],
-                                                            ]}
-                                                            onChange={(price) =>
-                                                                setBand(band, {
-                                                                    price: price as Band['price'],
-                                                                })
-                                                            }
-                                                        />
-                                                        {band.price ===
-                                                            'percent' && (
-                                                            <Line
-                                                                id={`band-${index}-percent`}
-                                                                label="Percent"
-                                                                inputMode="numeric"
-                                                                hint="Of a price for each person. Where a row above is for the whole booking or night, it adds nothing."
-                                                                error={
-                                                                    errors[
-                                                                        `bands.${index}.percent`
-                                                                    ]
-                                                                }
-                                                                value={
-                                                                    band.percent
+                                                                >
+                                                                    <X />
+                                                                </Button>
+                                                            </div>
+                                                            <Tick
+                                                                checked={
+                                                                    band.counts
                                                                 }
                                                                 onChange={(
-                                                                    percent,
+                                                                    counts,
                                                                 ) =>
                                                                     setBand(
                                                                         band,
                                                                         {
-                                                                            percent,
+                                                                            counts,
                                                                         },
                                                                     )
                                                                 }
-                                                            />
-                                                        )}
-                                                        {band.price ===
-                                                            'fixed' && (
-                                                            <Line
-                                                                id={`band-${index}-amount`}
-                                                                label={`Amount, ${currency}`}
-                                                                inputMode="decimal"
-                                                                hint={`Added to the row above that counts: once, or for each ${isByNight ? 'night' : 'time in a row'} when that row does.`}
-                                                                error={
-                                                                    errors[
-                                                                        `bands.${index}.amount`
-                                                                    ]
-                                                                }
-                                                                value={
-                                                                    band.amount
-                                                                }
-                                                                onChange={(
-                                                                    amount,
-                                                                ) =>
-                                                                    setBand(
-                                                                        band,
-                                                                        {
-                                                                            amount,
-                                                                        },
-                                                                    )
-                                                                }
-                                                            />
-                                                        )}
-                                                    </div>
-                                                    <Button
-                                                        type="button"
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        className="mt-7"
-                                                        aria-label={`Remove ${band.names[languages[0]] || `kind ${index + 1}`}`}
-                                                        onClick={() =>
-                                                            thenFocus(
-                                                                () =>
-                                                                    form.setData(
-                                                                        'bands',
-                                                                        data.bands.filter(
-                                                                            (
-                                                                                other,
-                                                                            ) =>
-                                                                                other !==
-                                                                                band,
-                                                                        ),
-                                                                    ),
-                                                                'add-band',
-                                                            )
-                                                        }
-                                                    >
-                                                        <X />
-                                                    </Button>
-                                                </div>
-                                                <Tick
-                                                    checked={band.counts}
-                                                    onChange={(counts) =>
-                                                        setBand(band, {
-                                                            counts,
-                                                        })
-                                                    }
-                                                >
-                                                    Each takes a place
-                                                    <span className="block text-xs/5 text-muted-foreground">
-                                                        Counts towards the
-                                                        fewest and the most
-                                                        people, and for the
-                                                        prices above.
-                                                    </span>
-                                                </Tick>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                                            >
+                                                                Each takes a
+                                                                place
+                                                                <span className="block text-xs/5 text-muted-foreground">
+                                                                    Counts
+                                                                    towards the
+                                                                    fewest and
+                                                                    the most
+                                                                    people, and
+                                                                    for the
+                                                                    prices
+                                                                    above.
+                                                                </span>
+                                                            </Tick>
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                        )}
+                                        <InputError message={errors.bands} />
+                                    </>
                                 )}
-                                <InputError message={errors.bands} />
                             </SectionCard>
 
                             <SectionCard icon={UserRound} title="Requests">

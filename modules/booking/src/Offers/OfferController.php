@@ -67,8 +67,13 @@ class OfferController extends Controller
 
     public function update(Request $request, Offer $offer): RedirectResponse
     {
+        $wasPublic = $offer->isPublic();
         $offer->write($this->values($request, false), self::revision($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Offer saved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ([$wasPublic, $offer->isPublic()]) {
+            [false, true] => __('Offer published.'),
+            [true, false] => __('Offer unpublished.'),
+            default => __('Offer saved.'),
+        }]);
 
         return redirect()->route('booking.offers.edit', $offer);
     }

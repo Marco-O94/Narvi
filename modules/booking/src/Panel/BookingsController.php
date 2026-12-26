@@ -114,6 +114,7 @@ class BookingsController extends Controller
             'preset' => ['offer' => $wanted('offer', '/^\d{1,15}$/D'), 'resource' => $wanted('resource', '/^\d{1,15}$/D'), 'date' => $wanted('date', '/^\d{4}-\d\d-\d\d$/D'), 'time' => $wanted('time', '/^\d\d:\d\d$/D')],
             'languages' => Offer::languages(),
             'canAskToPay' => app(Providers::class)->live() !== [],
+            'needsTimeZone' => in_array('timezone', Bookings::missing(), true),
             'formKey' => Str::random(40),
         ]);
     }

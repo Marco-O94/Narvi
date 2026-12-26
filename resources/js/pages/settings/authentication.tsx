@@ -57,6 +57,7 @@ export default function Authentication({
 
 function ProviderRow({ provider }: { provider: Provider }) {
     const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
     const isSetUp = provider.clientId !== null;
 
     return (
@@ -68,6 +69,24 @@ function ProviderRow({ provider }: { provider: Provider }) {
                     onOpenChange={setOpen}
                     title={`Log in with ${provider.label}`}
                     description={`Register this site as an application at ${provider.label}, then copy here what it gives you.`}
+                    footer={
+                        <>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => setOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                form={`provider-${provider.driver}`}
+                                disabled={busy}
+                            >
+                                Save
+                            </Button>
+                        </>
+                    }
                     trigger={
                         <button
                             type="button"
@@ -80,6 +99,7 @@ function ProviderRow({ provider }: { provider: Provider }) {
                     <ProviderForm
                         provider={provider}
                         onSaved={() => setOpen(false)}
+                        onBusy={setBusy}
                     />
                 </DetailSheet>
             }
@@ -108,18 +128,24 @@ function ProviderRow({ provider }: { provider: Provider }) {
 function ProviderForm({
     provider,
     onSaved,
+    onBusy,
 }: {
     provider: Provider;
     onSaved: () => void;
+    /** The buttons are in the footer of the sheet. */
+    onBusy: (busy: boolean) => void;
 }) {
     return (
         <Form
             {...AuthenticationController.update.form(provider.driver)}
             options={{ preserveScroll: true }}
             onSuccess={onSaved}
+            onStart={() => onBusy(true)}
+            onFinish={() => onBusy(false)}
+            id={`provider-${provider.driver}`}
             className="space-y-5"
         >
-            {({ processing, errors }) => (
+            {({ errors }) => (
                 <>
                     <CopyField
                         label="Callback address"
@@ -198,8 +224,6 @@ function ProviderForm({
                         </div>
                         <InputError message={errors.enabled} />
                     </div>
-
-                    <Button disabled={processing}>Save</Button>
                 </>
             )}
         </Form>

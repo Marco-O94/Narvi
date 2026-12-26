@@ -486,7 +486,7 @@ function PriceForm({
                                 })}
                             </DataTable>
                             <div className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
-                                <p className="max-w-[72ch]">
+                                <p>
                                     Prices are with VAT, and every one is kept.
                                     A reduction is shown from the lowest price
                                     of the {days} days before it.

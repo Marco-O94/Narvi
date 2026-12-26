@@ -142,7 +142,7 @@ class BookingsPanelTest extends PanelTestCase
         $this->assertSame([BookingStatus::Cancelled, 0], [$booking->refresh()->status, $booking->occupancies()->count()]);
 
         Integration::query()->delete();
-        $this->assertFalse($this->screen('/bookings/create')['canAskToPay']);
+        $this->assertSame([false, false], array_values(Arr::only($this->screen('/bookings/create'), ['canAskToPay', 'needsTimeZone'])));
         $send(['pay_until' => '2027-03-05'])->assertInvalid(['pay_until' => 'Connect Stripe or PayPal']);
     }
 

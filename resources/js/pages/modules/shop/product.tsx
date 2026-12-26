@@ -1208,7 +1208,9 @@ function Variants({
                                     variant.stock_was !== null &&
                                     stored !== variant.stock_was
                                         ? `${name}: the stock changed while you were writing`
-                                        : name}
+                                        : name === 'the new variant'
+                                          ? 'New variant'
+                                          : name}
                                 </AlertTitle>
                                 <AlertDescription>
                                     {refused.map(([key, message]) => (
@@ -1354,7 +1356,7 @@ function Variants({
                                   width:
                                       options.length === 1 ? '32%' : undefined,
                               }))),
-                        { title: 'Code (SKU)' },
+                        { title: 'Code (SKU), required' },
                         { title: 'GTIN', width: '22%' },
                         { title: 'In stock', width: '13%', numeric: true },
                         { title: 'More', width: '14%', hidden: true },

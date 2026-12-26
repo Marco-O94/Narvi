@@ -268,6 +268,7 @@ const newBooking = (canAskToPay = true) => (
         preset={{ offer: null, resource: '2', date: '2027-06-19', time: null }}
         languages={['en']}
         canAskToPay={canAskToPay}
+        needsTimeZone={false}
         formKey="key"
     />
 );
@@ -335,6 +336,7 @@ test('children are counted apart from the adults, and sent by their kind', async
             }}
             languages={['en']}
             canAskToPay
+            needsTimeZone={false}
             formKey="key"
         />,
     );

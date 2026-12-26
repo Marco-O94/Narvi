@@ -132,7 +132,7 @@ export default function ProductChannels({
                                         chosen={channel}
                                         unchosen={
                                             product.category === null
-                                                ? 'It has no category'
+                                                ? ''
                                                 : channel.category === null
                                                   ? `${product.category} is not chosen here`
                                                   : `${product.category} is ${channel.category} here`
@@ -189,19 +189,11 @@ export default function ProductChannels({
                                                     Fine
                                                 </span>
                                             ) : (
-                                                <StatusBadge
-                                                    quiet
-                                                    state={
-                                                        row.found[name] ===
-                                                        'error'
-                                                            ? 'error'
-                                                            : 'improve'
-                                                    }
-                                                >
+                                                <span>
                                                     {row.found[name] === 'error'
                                                         ? 'Error'
                                                         : 'Warning'}
-                                                </StatusBadge>
+                                                </span>
                                             )}
                                         </DataCell>
                                     ))}
