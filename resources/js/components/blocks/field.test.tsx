@@ -183,6 +183,7 @@ test('the values of a choice are words for people', () => {
     const down = ['stretch', ...across];
     expect(wordOf('start', down)).toBe('Top');
     expect(wordOf('start', ['baseline', ...down])).toBe('Left or top');
+    expect(wordOf('end', across, 'contentPosition')).toBe('Bottom');
 
     expect(wordOf('primary', ['none', 'primary'])).toBe('Brand colour');
     expect(wordOf('primary', ['primary', 'secondary'])).toBe('Primary');

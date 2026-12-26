@@ -11,7 +11,7 @@ export const publicComponents: BlockComponents = Object.fromEntries(
         import.meta.glob<BlockComponents[string]>(
             [
                 '../../../blocks/*/*/index.tsx',
-                '!../../../blocks/core/{carousel,countdown,gallery,icon,map,tabs}/index.tsx',
+                '!../../../blocks/core/{carousel,countdown,dialog,gallery,icon,map,tabs}/index.tsx',
             ],
             { eager: true, import: 'default' },
         ),
@@ -21,7 +21,7 @@ export const publicComponents: BlockComponents = Object.fromEntries(
 const others = Object.fromEntries(
     Object.entries(
         import.meta.glob<BlockComponents[string]>(
-            '../../../blocks/core/{carousel,countdown,gallery,icon,map,tabs}/index.tsx',
+            '../../../blocks/core/{carousel,countdown,dialog,gallery,icon,map,tabs}/index.tsx',
             { import: 'default' },
         ),
     ).map(([file, load]) => [typeOf(file), load]),

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Backdrop } from '@/components/ui/backdrop';
 import { own } from '@/lib/own';
 
 const backgrounds = {
@@ -6,6 +7,27 @@ const backgrounds = {
     card: 'bg-card',
     muted: 'bg-muted',
     primary: 'band',
+};
+
+// Each is a surface with its own text colours, in resources/css/app.css.
+const overlays = {
+    none: '',
+    light: 'veil-light',
+    dark: 'veil-dark',
+    primary: 'veil-primary',
+};
+
+const heights = {
+    none: '',
+    half: 'min-h-[50svh]',
+    most: 'min-h-[80svh]',
+    screen: 'min-h-svh',
+};
+
+const contentPositions = {
+    start: '',
+    center: 'justify-center',
+    end: 'justify-end',
 };
 
 const borders = {
@@ -65,6 +87,10 @@ const rows = { 1: '', 2: '@2xl:row-span-2' };
 
 type Props = {
     background?: keyof typeof backgrounds;
+    backgroundImage?: string;
+    overlay?: keyof typeof overlays;
+    minHeight?: keyof typeof heights;
+    contentPosition?: keyof typeof contentPositions;
     border?: keyof typeof borders;
     rounded?: keyof typeof corners;
     shadow?: keyof typeof shadows;
@@ -80,6 +106,10 @@ type Props = {
 
 export default function Box({
     background = 'none',
+    backgroundImage,
+    overlay = 'dark',
+    minHeight = 'none',
+    contentPosition = 'start',
     border = 'none',
     rounded = 'none',
     shadow = 'none',
@@ -97,8 +127,11 @@ export default function Box({
         // that a row makes equally high.
         <div
             id={anchor}
-            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! [&>a:last-child]:mt-auto! ${own(backgrounds, background)} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)}`}
+            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! ${minHeight === 'none' && contentPosition === 'start' ? '[&>a:last-child]:mt-auto!' : ''} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? 'relative isolate' : ''} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
+            {backgroundImage && (
+                <Backdrop image={backgroundImage} overlay={overlay} />
+            )}
             {children}
         </div>
     );

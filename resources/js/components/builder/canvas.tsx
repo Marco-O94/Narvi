@@ -840,7 +840,8 @@ export function Canvas({
                             className={cn(
                                 'bg-background text-foreground',
                                 !isPreview &&
-                                    "[&_[data-type='core/spacer']]:bg-current/5",
+                                    // A dialog of the page is drawn open, or nobody could write in it.
+                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-type='core/spacer']]:bg-current/5",
                             )}
                         >
                             <Frame

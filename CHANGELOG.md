@@ -7,6 +7,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A section and a box can have a photo behind their content, with a dark, a light or a brand veil that keeps the text readable, a minimum height, and a choice of where the content stands in it.
+- The new block Dialog is a button that opens a window with other blocks, for details that only some visitors want. In the builder it is open, so that you write in it like in the rest of the page.
+- The block Styled text has a size that grows with the width of the page, for a large opening title, and can write a few characters from top to bottom.
 - An agent can add an image to the media library with the tool upload_media: the file itself or a public https address, with the same checks as an upload in the panel. It needs a token with the scope write.
 - The date fields of the admin panel open a calendar of the panel, in its language, and no longer that of the browser. The month and the year can be chosen from a list, and a date that is not needed can be cleared.
 - The admin panel is also in Italian. Each person chooses the language in Your account, Appearance, and without a choice it is that of the browser. The site, its emails and the agents keep their own language.

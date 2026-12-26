@@ -163,6 +163,7 @@ function Field({ value: given, ...others }: FieldProps) {
     const { label, schema, required, path, errors, onChange } = props;
     const id = useId();
     const error = errors[path];
+    const name = path.split('/').at(-1);
     const description = schema.description && inSentences(schema.description);
     const type = schemaType(schema);
     const options =
@@ -316,7 +317,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         value={String(index)}
                                         className="flex-1 rounded-sm! hover:bg-transparent data-[state=on]:bg-card data-[state=on]:shadow-xs"
                                     >
-                                        {wordOf(option, options)}
+                                        {wordOf(option, options, name)}
                                     </ToggleGroupItem>
                                 ))}
                             </ToggleGroup>
@@ -358,7 +359,7 @@ function Field({ value: given, ...others }: FieldProps) {
                                         key={text(option)}
                                         value={String(index)}
                                     >
-                                        {wordOf(option, options)}
+                                        {wordOf(option, options, name)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

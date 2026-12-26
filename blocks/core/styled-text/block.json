@@ -42,10 +42,11 @@
                     "xl",
                     "2xl",
                     "3xl",
-                    "4xl"
+                    "4xl",
+                    "5xl"
                 ],
                 "default": "md",
-                "description": "From a small label to the largest title. \"xs\" is the smallest and \"4xl\" the largest. The three largest are smaller on a phone. Use \"xs\" with spacing \"wide\" for a label, \"3xl\" for a price."
+                "description": "From a small label to the largest title. \"xs\" is the smallest and \"5xl\" the largest. \"2xl\" to \"4xl\" are smaller on a phone. \"5xl\" grows with the width of the page, for an opening title of one to three short words. Use \"xs\" with spacing \"wide\" for a label, \"3xl\" for a price."
             },
             "weight": {
                 "type": "string",
@@ -94,6 +95,15 @@
                 ],
                 "default": "start",
                 "description": "Horizontal alignment. Match what is around it."
+            },
+            "direction": {
+                "type": "string",
+                "enum": [
+                    "horizontal",
+                    "vertical"
+                ],
+                "default": "horizontal",
+                "description": "Which way the text runs. \"vertical\" goes from top to bottom, and its lines from right to left: only for a few characters, such as two kanji. Chinese, Japanese and Korean characters stay upright, and Latin letters lie on their side."
             },
             "href": {
                 "type": "string",

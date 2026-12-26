@@ -1,5 +1,6 @@
 import {
     AlignLeft,
+    AppWindow,
     BadgeCheck,
     Blocks,
     CircleHelp,
@@ -73,6 +74,7 @@ const looks: Record<
     'core/grid': ['Layout', Grid2x2, 1152, true],
     'core/tabs': ['Layout', PanelTop, 640, true],
     'core/carousel': ['Layout', GalleryHorizontal, 1152, true],
+    'core/dialog': ['Layout', AppWindow, 640, true],
     'core/divider': ['Layout', SeparatorHorizontal, 560, true],
     'core/spacer': ['Layout', UnfoldVertical, 560, true],
     'core/heading': ['Text', Heading, 560, true],

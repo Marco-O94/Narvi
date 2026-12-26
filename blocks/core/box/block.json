@@ -20,6 +20,46 @@
                 "default": "none",
                 "description": "Fill, which also sets a readable text colour. \"card\" is the lightest surface, \"muted\" a quiet one, \"primary\" the brand surface: use that for one box of a group. A box with the background of what is around it does not show."
             },
+            "backgroundImage": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
+                "description": "A photo behind everything in the box, chosen from the media library or by its address. It covers the box, its edges are cut, and it is a decoration: nobody hears of it, so a picture that says something goes in core/image. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
+            },
+            "overlay": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "light",
+                    "dark",
+                    "primary"
+                ],
+                "default": "dark",
+                "description": "A veil between the photo and the content, which also sets the text colour. Only with \"backgroundImage\", where it replaces \"background\". \"dark\" has light text and \"light\" dark text, in both themes of the site, and both can be read on any photo. \"primary\" is the brand surface. \"none\" shows the photo as it is, with the text colour of \"background\": only for a box without text on the photo, or whose text is in a core/box with a background."
+            },
+            "minHeight": {
+                "title": "Minimum height",
+                "type": "string",
+                "enum": [
+                    "none",
+                    "half",
+                    "most",
+                    "screen"
+                ],
+                "default": "none",
+                "description": "The least height, in parts of the window. It grows with its content. \"half\" is 50%, \"most\" 80% and \"screen\" all of it. Use \"most\" or \"screen\" once, for the opening of a page."
+            },
+            "contentPosition": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center",
+                    "end"
+                ],
+                "default": "start",
+                "description": "Where the content stands from top to bottom, when the box is higher than it. \"start\" is the top and \"end\" the bottom."
+            },
             "border": {
                 "type": "string",
                 "enum": [

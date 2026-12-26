@@ -45,7 +45,7 @@ extension of PHP, or with Imagick for the types that GD cannot read.
   read. Then `variants` of the row is `[]`, or null for what may work another time. Otherwise it lists the `width`, `path`
   and `bytes` of each copy.
 - When the copies cannot be made the upload still succeeds, the reason goes to the log, and the site shows the original.
-- The image at the top of a page, the first one inside its first block, is loaded at once and before the others, and the head of the page asks for it, so that it does not wait for JavaScript. It does not count in a closed tab, or
+- The image at the top of a page, the first one inside its first block, is loaded at once and before the others, and the head of the page asks for it, so that it does not wait for JavaScript. It does not count in a closed tab or window, or
   after about ten lines of text: the server does not know the height of what comes before, so an image under a tall map or video may still count. Every other image is loaded
   when it is about to be seen. The browser chooses the copy of that first image by the width of the window and not by its place on the page:
   one that is small there may be a larger file than it needs, and one that is cropped a lot at the sides may look less sharp.

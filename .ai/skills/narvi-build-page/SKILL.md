@@ -130,8 +130,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For a design these cannot make, such as a wide and a narrow column, tiles of different sizes, a pricing table or a large figure, use `core/box`, `core/stack`,
       `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`. Do not rebuild a card or a hero with them. In a `core/grid` use
       a `core/box` for each tile, and in a group highlight only one: `background: "primary"` or `border: "highlight"`.
-    - For behaviour there are `core/tabs`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
-      everybody must read does not go in a closed tab or in the second slide.
+    - For a photo behind a text use `backgroundImage` of `core/section`, or of `core/box` for a tile. Use it for the opening of a page or for one strong moment, not for each section, and only with a photo that is still good with its edges cut and
+      words on it. Keep an `overlay`: `none` is only for a photo without text on it, or with the text in a `core/box` with a background. It has no `alt`, so a picture that says something goes in `core/image`. For an opening add `minHeight` `most` or `screen` and `contentPosition`.
+    - For a very large opening title of one to three short words use a `core/styled-text` with `level` 1 and the size `5xl`. Its `direction` `vertical` is for a few characters, such as two kanji: say what they mean in a text beside them.
+    - For behaviour there are `core/tabs`, `core/dialog`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
+      everybody must read does not go in a closed tab, in a window or in the second slide.
+        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it.
         - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.

@@ -82,5 +82,88 @@
                 "children": []
             }
         ]
+    },
+    {
+        "name": "photo-behind",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "rounded": "lg",
+            "padding": "lg",
+            "minHeight": "half",
+            "contentPosition": "end"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Oak tables",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "action",
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": "See them all",
+                    "href": "/tables"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-light",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "light",
+            "padding": "md",
+            "minHeight": "most",
+            "contentPosition": "center"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Ash chairs",
+                    "level": 2
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-brand",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "primary",
+            "padding": "md",
+            "minHeight": "screen"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Shelves",
+                    "level": 2
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-alone",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "none",
+            "minHeight": "half"
+        }
     }
 ]

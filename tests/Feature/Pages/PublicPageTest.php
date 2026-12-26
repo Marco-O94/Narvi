@@ -297,6 +297,12 @@ class PublicPageTest extends TestCase
         Page::factory()->create(['path' => '/text', 'blocks' => [self::node('a', 'core/section'), self::node('b', 'core/section', children: [$image('i', $media->src())])]]);
         $this->assertSame([], $preloads('/text'));
 
+        // Behind the first section, and not in a window that is closed.
+        Page::factory()->create(['path' => '/photo', 'blocks' => [self::node('s', 'core/section', ['backgroundImage' => $media->src()], [$image('i', '/images/other.jpg')])]]);
+        $this->get('/photo')->assertInertia(fn (Assert $page) => $page->where('lead', $media->src()));
+        Page::factory()->create(['path' => '/window', 'blocks' => [self::node('s', 'core/section', children: [self::node('d', 'core/dialog', ['label' => 'Oak', 'title' => 'Oak'], [$image('i', $media->src())])])]]);
+        $this->assertSame([], $preloads('/window'));
+
         // Not what a visitor sees first: in a closed tab, and under a long text.
         $text = fn (string $id, int $length): stdClass => self::node($id, 'core/text', ['text' => str_repeat('a', $length)]);
         $tabs = fn (stdClass ...$children): stdClass => self::node('t', 'core/tabs', ['label' => 'Tables', 'labels' => ['Oak', 'Ash']], $children);

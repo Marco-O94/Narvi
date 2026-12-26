@@ -304,7 +304,7 @@ final readonly class PublicPage
     }
 
     /**
-     * These blocks and those inside them, one after the other, without the tabs that are closed when the page opens.
+     * These blocks and those inside them, one after the other, without the tabs and the windows that are closed when the page opens.
      *
      * @param  list<stdClass>  $blocks
      * @return Generator<stdClass>
@@ -313,7 +313,11 @@ final readonly class PublicPage
     {
         foreach ($blocks as $block) {
             yield $block;
-            yield from self::shownFirst($block->type === 'core/tabs' ? array_slice($block->children, 0, 1) : $block->children);
+            yield from self::shownFirst(match ($block->type) {
+                'core/tabs' => array_slice($block->children, 0, 1),
+                'core/dialog' => [],
+                default => $block->children,
+            });
         }
     }
 

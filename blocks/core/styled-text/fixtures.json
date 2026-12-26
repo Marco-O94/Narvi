@@ -52,5 +52,24 @@
             "font": "heading",
             "href": "/"
         }
+    },
+    {
+        "name": "opening",
+        "props": {
+            "text": "Haru",
+            "level": 1,
+            "size": "5xl",
+            "weight": "semibold",
+            "spacing": "tight"
+        }
+    },
+    {
+        "name": "vertical",
+        "props": {
+            "text": "春の",
+            "size": "4xl",
+            "direction": "vertical",
+            "align": "end"
+        }
     }
 ]

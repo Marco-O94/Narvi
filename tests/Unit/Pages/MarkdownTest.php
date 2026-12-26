@@ -57,6 +57,16 @@ class MarkdownTest extends TestCase
         $this->assertSame("# Page\n\n### Summer\n\nOpen\n\n### Winter\n", (new Markdown($registry))->of('Page', [$inside]));
     }
 
+    public function test_a_closed_window_is_read_and_a_photo_behind_the_content_is_not(): void
+    {
+        $registry = BlockRegistry::fromDirectory(dirname(__DIR__, 3).'/blocks', new NullLogger);
+        $section = self::json(['type' => 'core/section', 'props' => ['backgroundImage' => '/a.jpg'], 'children' => [
+            ['type' => 'core/dialog', 'props' => ['label' => 'Delivery', 'title' => 'Delivery times'], 'children' => [['type' => 'core/text', 'props' => ['text' => 'Six weeks.'], 'children' => []]]],
+        ]]);
+
+        $this->assertSame("# Page\n\n### Delivery times\n\nSix weeks.\n", (new Markdown($registry))->of('Page', [$section]));
+    }
+
     #[DataProvider('texts')]
     public function test_a_text_shows_what_it_shows_on_the_page(string $written, string $expected, bool $isInline = false): void
     {

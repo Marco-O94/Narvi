@@ -1,0 +1,103 @@
+[
+    {
+        "name": "size-guide",
+        "props": {
+            "label": "How to measure",
+            "title": "How to measure your room",
+            "variant": "outline"
+        },
+        "children": [
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Measure the longest wall first, and leave 80 centimetres around the table for the chairs."
+                },
+                "children": []
+            },
+            {
+                "id": "steps",
+                "type": "core/list",
+                "version": 1,
+                "props": {
+                    "items": [
+                        "The length of the room",
+                        "The width of the room",
+                        "The place of the doors"
+                    ]
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "minimal",
+        "props": {
+            "label": "Details",
+            "title": "Details"
+        }
+    },
+    {
+        "name": "small",
+        "props": {
+            "label": "Delivery times",
+            "title": "Delivery times",
+            "variant": "link",
+            "size": "sm",
+            "width": "sm",
+            "closeLabel": "Chiudi"
+        },
+        "children": [
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Six weeks from the order."
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "large",
+        "props": {
+            "label": "See the full list of the woods we work with in our shop",
+            "title": "The woods that we work with in our shop, where each comes from and what it is good for in a house",
+            "variant": "secondary",
+            "size": "lg",
+            "width": "lg"
+        },
+        "children": [
+            {
+                "id": "woods",
+                "type": "core/grid",
+                "version": 1,
+                "props": {
+                    "columns": "halves"
+                },
+                "children": [
+                    {
+                        "id": "oak",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Oak"
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "ash",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {
+                            "text": "Ash"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    }
+]

@@ -110,6 +110,10 @@ class PageWarningsTest extends TestCase
                 ],
                 ['/0 [empty]', '/1/children/0/children/1 [empty]', '/1/children/1 [empty]', '/1/children/2 [anchor]'],
             ],
+            'a dialog with nothing in it' => [
+                [self::block('core/dialog', ['label' => 'A', 'title' => 'A'])],
+                ['/0 [empty]'],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],

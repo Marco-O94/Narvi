@@ -123,5 +123,119 @@
                 ]
             }
         ]
+    },
+    {
+        "name": "photo-behind",
+        "props": {
+            "padding": "lg",
+            "backgroundImage": "/images/example.svg",
+            "overlay": "dark",
+            "minHeight": "most",
+            "contentPosition": "center"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "A table for every season",
+                    "level": 2
+                },
+                "children": []
+            },
+            {
+                "id": "lead",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Oak in winter, ash in summer.",
+                    "tone": "muted"
+                },
+                "children": []
+            },
+            {
+                "id": "action",
+                "type": "core/button",
+                "version": 1,
+                "props": {
+                    "label": "See the tables",
+                    "href": "/tables"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-light",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "light",
+            "minHeight": "screen",
+            "contentPosition": "end"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Morning in the workshop",
+                    "level": 2
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-brand",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "primary",
+            "minHeight": "half"
+        },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": {
+                    "text": "Come and see us",
+                    "level": 2
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "photo-alone",
+        "props": {
+            "backgroundImage": "/images/example.svg",
+            "overlay": "none",
+            "minHeight": "half"
+        },
+        "children": [
+            {
+                "id": "panel",
+                "type": "core/box",
+                "version": 1,
+                "props": {
+                    "background": "card",
+                    "padding": "md"
+                },
+                "children": [
+                    {
+                        "id": "title",
+                        "type": "core/heading",
+                        "version": 1,
+                        "props": {
+                            "text": "Our place",
+                            "level": 2
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
     }
 ]

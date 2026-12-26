@@ -21,7 +21,7 @@ final class PageWarnings
     private const array SPANS = ['two' => 2, 'three' => 3];
 
     /** The blocks that show nothing of their own. */
-    private const array HOLDERS = ['core/section', 'core/grid', 'core/columns', 'core/stack', 'core/box'];
+    private const array HOLDERS = ['core/section', 'core/grid', 'core/columns', 'core/stack', 'core/box', 'core/dialog'];
 
     /** @var list<Violation> */
     private array $warnings = [];
@@ -169,6 +169,7 @@ final class PageWarnings
                 'core/grid' => __('This grid is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
                 'core/columns' => __('This group of columns is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
                 'core/stack' => __('This stack is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                'core/dialog' => __('This dialog is empty, and its button opens a window with nothing in it. Put blocks in it, or remove it.'),
                 default => __('This box is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
             }, []);
         }
