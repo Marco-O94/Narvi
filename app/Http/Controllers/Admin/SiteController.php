@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RevisionRequest;
 use App\Http\Requests\Admin\SitePartRequest;
 use App\Http\Requests\Admin\SiteRequest;
+use App\Http\Requests\Admin\SiteTextsRequest;
 use App\Installation\Checks;
 use App\Listing;
 use App\Models\Redirect;
@@ -17,6 +18,7 @@ use App\Theme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,16 +29,24 @@ use stdClass;
 
 class SiteController extends Controller
 {
-    public function edit(Request $request): Response
+    public function edit(Request $request, SiteFrame $frame): Response
     {
         $site = Site::current();
+        $texts = [];
+
+        foreach (array_slice($site->allLanguages(), 1) as $language) {
+            $translations = array_column($frame->texts($site->in($language)), 'translation');
+            $texts[$language] = ['all' => count($translations), 'translated' => count(array_filter($translations, is_string(...)))];
+        }
 
         return Inertia::render('admin/site', [
             'site' => [
-                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'modules', 'dashboard'])),
+                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'texts', 'modules', 'dashboard'])),
                 // Whether each has a header and a footer of its own.
                 'languages' => (object) array_map(fn (stdClass $own): array => ['header' => isset($own->header), 'footer' => isset($own->footer)], (array) $site->languages),
             ],
+            // How many texts of the header and of the footer of the site each of them shows, and how many are translated.
+            'texts' => (object) $texts,
             'redirects' => Listing::page($request, Redirect::shown()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
                 'path' => $redirect->path,
@@ -83,7 +93,7 @@ class SiteController extends Controller
         $site = Site::current()->in($language);
 
         return Inertia::render('admin/site-part', [
-            'part' => ['name' => $part, 'language' => $language, 'blocks' => $site->{$part}, 'revision' => $site->revision],
+            'part' => ['name' => $part, 'language' => $language, 'blocks' => $frame->start($site, $part), 'revision' => $site->revision],
             'history' => Revision::listing($request, null),
             'catalogue' => $registry->catalogue(),
             'frame' => $frame->of($site),
@@ -105,6 +115,37 @@ class SiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $part === 'header' ? __('Header saved. Visitors see it now.') : __('Footer saved. Visitors see it now.')]);
 
         return redirect()->route('admin.site.part.edit', ['part' => $part, ...$language === null ? [] : ['language' => $language]]);
+    }
+
+    /**
+     * The texts of the header and of the footer of the site in another language.
+     */
+    public function editTexts(Request $request, SiteFrame $frame): Response
+    {
+        $language = $this->languageOfPart($request) ?? abort(404);
+        $site = Site::current();
+
+        return Inertia::render('admin/site-texts', [
+            'language' => $language,
+            'main' => $site->language,
+            'texts' => array_map(fn (array $text): array => [
+                ...Arr::except($text, 'schemas'),
+                'inline' => array_any($text['schemas'], fn (stdClass $schema): bool => ($schema->format ?? null) === 'inline'),
+            ], $frame->texts($site->in($language))),
+            'revision' => $site->revision,
+        ]);
+    }
+
+    public function updateTexts(SiteTextsRequest $request): RedirectResponse
+    {
+        $language = $this->languageOfPart($request) ?? abort(404);
+        $site = Site::current();
+        RevisionConflict::check('site', $request->integer('revision'), $site->revision);
+
+        $site->save(['texts' => $request->texts()]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Texts saved. Visitors see them now.')]);
+
+        return redirect()->route('admin.site.texts.edit', ['language' => $language]);
     }
 
     /**
@@ -138,9 +179,14 @@ class SiteController extends Controller
             ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and who may publish stay as they are.', ['revision' => $restore])]
             : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
-        // Where the change was made that is undone now: the builder of a header or of a footer, the dashboard, or a section of the settings.
+        // Where the change was made that is undone now: the builder of a header or of a footer, their texts in another language, the dashboard, or
+        // a section of the settings.
         if (in_array(end($changed), Site::BLOCKS, true)) {
             return redirect()->route('admin.site.part.edit', ['part' => end($changed), ...isset($changed[1]) ? ['language' => $changed[1]] : []]);
+        }
+
+        if ($changed[0] === 'texts' && property_exists(Site::current()->languages, $changed[1])) {
+            return redirect()->route('admin.site.texts.edit', ['language' => $changed[1]]);
         }
 
         if ($changed[0] === 'dashboard') {

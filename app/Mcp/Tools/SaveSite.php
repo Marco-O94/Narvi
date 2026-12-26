@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Mcp\Administration;
 use App\RevisionConflict;
 use App\Site;
+use App\SiteFrame;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
@@ -16,11 +17,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_site')]
-#[Description('Change the name, the language, the header, the footer and what else every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "filled" lists what blocks sent without an id, a version or children got.')]
+#[Description('Change the name, the language, the header, the footer and what else every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "filled" lists what blocks sent without an id, a version or children got, and "warnings" the "texts" that translate nothing.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -57,11 +59,13 @@ class SaveSite extends NarviTool implements Administration
                 ->description('The blocks below the content of every page. An empty list removes the footer.'),
             'languages' => $schema->object()
                 ->description('The other languages that pages can have, besides "language", by a tag of the same list. Only those you send change: {"en": {}} adds English, {"en": {"header": [...], "footer": [...]}} gives its pages a header and a footer of their own, null in place of one goes back to that of the site, and {"en": null} removes the language, which is refused while a page is in it.'),
+            'texts' => $schema->object()
+                ->description('The texts of the header and the footer of the site in the other languages. A language without a header or a footer of its own shows that of the site with these in place of its texts, and with each link to a page led to the version in that language, when it is public: the links need nothing here. By language, each text exactly as the header or the footer holds it, with its translation: {"en": {"Chi siamo": "About us"}}. Only the texts you send change, and null in place of a translation takes it away. "untranslated" of get_site lists those that have none: leave out what is the same in every language, such as a name.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
     }
 
-    public function run(Request $request, PageValidator $validator): ResponseFactory
+    public function run(Request $request, PageValidator $validator, SiteFrame $frame): ResponseFactory
     {
         $this->trim($request, ['name', 'description', 'language', 'google_verification', 'bing_verification']);
 
@@ -72,6 +76,7 @@ class SaveSite extends NarviTool implements Administration
             'header' => [],
             'footer' => [],
             'languages' => [],
+            'texts' => [],
             'dry_run' => ['boolean:strict'],
         ]);
 
@@ -79,7 +84,7 @@ class SaveSite extends NarviTool implements Administration
         unset($values['revision'], $values['dry_run']);
 
         if ($values === []) {
-            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, icon, google_verification, bing_verification, allow_ai_search, allow_ai_training, header, footer and languages.');
+            $violations[] = new Violation('arguments', '', 'argument', 'Send at least one of name, description, language, share_image, discourage_search, icon, google_verification, bing_verification, allow_ai_search, allow_ai_training, header, footer, languages and texts.');
         }
 
         $site = Site::current();
@@ -93,6 +98,12 @@ class SaveSite extends NarviTool implements Administration
             $values['languages'] = $site->withLanguages($values['languages']);
         }
 
+        $sent = $values['texts'] ?? null;
+
+        if (array_key_exists('texts', $values)) {
+            $values['texts'] = $site->withTexts($sent, $values['languages'] ?? null);
+        }
+
         array_push($violations, ...Site::violations($values, $validator));
 
         if ($violations !== []) {
@@ -104,6 +115,31 @@ class SaveSite extends NarviTool implements Administration
         $dryRun = $request->get('dry_run', false);
         $revision = $dryRun ? $site->revision : $site->save($values);
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'revision' => $revision, 'filled' => $filled]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'revision' => $revision, 'filled' => $filled, 'warnings' => self::unused($sent, $site->with($values), $frame)]);
+    }
+
+    /**
+     * The translations of what is no text of the header or of the footer, such as one with another capital letter: nobody would see them.
+     *
+     * @param  mixed  $sent  "texts" as the agent sent them, once checked
+     * @param  Site  $site  after the change
+     * @return list<Violation>
+     */
+    private static function unused(mixed $sent, Site $site, SiteFrame $frame): array
+    {
+        $unused = [];
+
+        foreach ((array) $sent as $language => $own) {
+            $language = (string) $language;
+            $texts = array_column($frame->texts($site->in($language)), 'text', 'text');
+
+            foreach (array_diff_key((array) $own, $texts) as $text => $translation) {
+                if (trim((string) $translation) !== '') {
+                    $unused[] = new Violation('texts', SchemaValidator::pointer($language).SchemaValidator::pointer($text), 'texts', "The header and the footer that the pages in \"$language\" show from the site do not hold the text \"$text\", so this translation is stored and nobody sees it. Send each text exactly as \"untranslated\" of get_site gives it, and take this one away with null.", $translation);
+                }
+            }
+        }
+
+        return $unused;
     }
 }

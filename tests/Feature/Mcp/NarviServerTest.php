@@ -240,18 +240,32 @@ class NarviServerTest extends TestCase
         $answer = ['ok' => true, 'dry_run' => true, 'media' => ['id' => $media->id, 'src' => '/storage/media/chair.jpg', 'alt' => 'An oak chair'], 'previous_alt' => 'Old'];
         $this->travel(1)->hours();
 
-        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair', 'dry_run' => true])->assertOk()->assertStructuredContent($answer);
+        // A person may have written the text that is there.
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair'])->assertHasErrors()->assertStructuredContentPaths([
+            'violations.0.path' => '/alt',
+            'violations.0.message' => 'This image has an alternative text already: "Old". Leave it when it says what the picture shows. To write another one in its place, send "replace": true.',
+            'violations.0.found' => 'Old',
+        ]);
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair', 'replace' => true, 'dry_run' => true])->assertOk()->assertStructuredContent($answer);
         $this->assertSame($before, $media->refresh()->getAttributes());
 
-        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => ' An oak chair '])->assertOk()->assertStructuredContent([...$answer, 'dry_run' => false]);
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => ' An oak chair ', 'replace' => true])->assertOk()->assertStructuredContent([...$answer, 'dry_run' => false]);
         $after = $media->refresh()->getAttributes();
         $this->assertSame(['alt' => 'An oak chair', 'updated_at' => now()->toDateTimeString()], array_diff_assoc($after, $before));
 
-        foreach ([[['alt' => 'x'], '/id'], [['id' => $media->id], '/alt'], [['id' => $media->id, 'alt' => ' '], '/alt'], [['id' => $media->id, 'alt' => str_repeat('é', 1001)], '/alt'], [['id' => $media->id, 'alt' => "a\0b"], '/alt'], [['id' => $media->id, 'alt' => 'x', 'creator' => 'Me'], '/creator'], [['id' => $media->id + 1, 'alt' => 'x'], '/id']] as [$arguments, $path]) {
+        foreach ([[['alt' => 'x'], '/id'], [['id' => $media->id], '/alt'], [['id' => $media->id, 'alt' => ' '], '/alt'], [['id' => $media->id, 'alt' => str_repeat('é', 1001)], '/alt'], [['id' => $media->id, 'alt' => "a\0b"], '/alt'], [['id' => $media->id, 'alt' => 'x', 'creator' => 'Me'], '/creator'], [['id' => $media->id, 'alt' => 'x', 'replace' => 'yes'], '/replace'], [['id' => $media->id + 1, 'alt' => 'x'], '/id']] as [$arguments, $path]) {
             NarviServer::tool(DescribeMedia::class, $arguments)->assertHasErrors()->assertStructuredContentPath('violations.0.path', $path);
         }
 
+        // The same call again changes nothing, and is no reason to ask.
+        NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair'])->assertOk()->assertStructuredContentPath('previous_alt', 'An oak chair');
         $this->assertSame($after, $media->refresh()->getAttributes());
+
+        foreach ([null, ''] as $none) {
+            $media->update(['alt' => $none]);
+            NarviServer::tool(DescribeMedia::class, ['id' => $media->id, 'alt' => 'An oak chair'])->assertOk()->assertStructuredContentPath('previous_alt', $none);
+            $this->assertSame('An oak chair', $media->refresh()->alt);
+        }
     }
 
     public function test_list_pages_includes_drafts(): void

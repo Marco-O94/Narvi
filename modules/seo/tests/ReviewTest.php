@@ -27,13 +27,13 @@ class ReviewTest extends TestCase
         $row = $page->fresh()->getAttributes();
         $shown = fn (): array => array_map($this->get('/prices')->viewData(...), ['structuredData', 'title', 'description']);
         $before = $shown();
-        $summary = fn (): array => array_find($this->get('/admin')->viewData('page')['props']['moduleSummaries'], fn (array $summary): bool => $summary['title'] === 'Pages to check');
+        $summary = fn (): array => array_find($this->get('/admin')->viewData('page')['props']['moduleSummaries'], fn (array $summary): bool => $summary['title'] === 'Page reviews due');
         $this->actingAs(User::factory()->create());
         $this->from('/admin/seo/reviews')->put("/admin/seo/reviews/$page->id", ['check_by' => '2027-03-05'])->assertSessionHasNoErrors()->assertRedirect('/admin/seo/reviews');
 
         $this->assertSame(0, $summary()['total']);
         $this->travelTo('2027-03-05 10:00:00');
-        $this->assertSame(['title' => 'Pages to check', 'icon' => 'text-search', 'href' => '/admin/seo/reviews', 'total' => 1, 'detail' => 'whose review day has come'], $summary());
+        $this->assertSame(['title' => 'Page reviews due', 'icon' => 'text-search', 'href' => '/admin/seo/reviews', 'total' => 1, 'detail' => 'page'], $summary());
         $this->get('/admin/seo/reviews')->assertInertia(fn (Assert $inertia) => $inertia
             ->component('modules/seo/reviews')
             ->where('pages.data.0.due', true)

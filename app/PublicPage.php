@@ -35,6 +35,7 @@ final readonly class PublicPage
         private StructuredData $structuredData,
         private Modules $modules,
         private Measurement $measurement,
+        private LanguageLinks $languages,
     ) {}
 
     /**
@@ -81,6 +82,7 @@ final readonly class PublicPage
             'images' => (object) $images,
             'lead' => $lead,
             'skip' => $this->words('skip', $site),
+            'alsoIn' => $page->layout === 'blank' || $request->is('admin/*') ? null : $this->alsoIn($page, $site, $main),
             ...$measurement === null ? [] : ['measurement' => $measurement],
         ];
 
@@ -99,7 +101,7 @@ final readonly class PublicPage
             'description' => $description,
             'language' => $site->language,
             'noindex' => $noindex,
-            'alternates' => $page->noindex || $number > 1 ? [] : $page->alternates($main),
+            'alternates' => $number > 1 ? [] : $this->languages->alternates($page, $main),
             'share' => [
                 'title' => $page->seo_title ?? $page->title,
                 'site' => $site->name,
@@ -156,6 +158,24 @@ final readonly class PublicPage
         }
 
         return $site->in($page->language);
+    }
+
+    /**
+     * What the browser needs to tell a visitor that the page is also in a language that they prefer. It alone decides, so that everybody gets the same
+     * answer from the server.
+     *
+     * @param  Site  $site  in the language of the page
+     * @return array{words: mixed, lang: 'en'|null, language: string, versions: list<array{language: string, name: string, href: string}>}|null null when it is in no other
+     */
+    private function alsoIn(Page $page, Site $site, Site $main): ?array
+    {
+        $versions = array_diff_key($this->languages->versions($page, $main), [$site->language => null]);
+
+        return $versions === [] ? null : [
+            ...$this->words('also_in', $site),
+            'language' => $site->language,
+            'versions' => array_map(fn (string $language, string $path): array => ['language' => $language, 'name' => Languages::ownName($language), 'href' => $path], array_keys($versions), $versions),
+        ];
     }
 
     /**

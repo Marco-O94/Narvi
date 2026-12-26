@@ -35,7 +35,7 @@ import {
     LanguagesCard,
     withSaved,
 } from '@/components/site/languages';
-import type { SiteLanguages } from '@/components/site/languages';
+import type { SiteLanguages, SiteTexts } from '@/components/site/languages';
 import { LinkPreview } from '@/components/site/link-preview';
 import { Redirects } from '@/components/site/redirects';
 import type { Redirect } from '@/components/site/redirects';
@@ -68,6 +68,7 @@ type Props = {
         theme: Theme;
         revision: number;
     };
+    texts: SiteTexts;
     redirects: Paginated<Redirect>;
     history: HistoryList;
     /** The names in /robots.txt, by the setting that lets them in. */
@@ -85,7 +86,14 @@ const sections: Section[] = [
         id: 'identity',
         title: 'Identity',
         icon: IdCard,
-        settings: ['name', 'language', 'languages', 'icon', 'person_publishes'],
+        settings: [
+            'name',
+            'language',
+            'languages',
+            'texts',
+            'icon',
+            'person_publishes',
+        ],
     },
     { id: 'theme', title: 'Theme', icon: Palette, settings: ['theme'] },
     {
@@ -131,6 +139,7 @@ const holdsErrorOf = ({ settings }: Section, errors: Record<string, string>) =>
 
 export default function Site({
     site,
+    texts,
     redirects,
     history,
     crawlers,
@@ -409,6 +418,7 @@ export default function Site({
                                             tags={tags}
                                             saved={saved.languages}
                                             languages={form.data.languages}
+                                            texts={texts}
                                             errors={errors}
                                             onChange={(languages) =>
                                                 form.setData(

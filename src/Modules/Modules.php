@@ -93,7 +93,7 @@ final class Modules
     /** @var array<string, array{answer: Closure(Request): (Response|null), isTaken: Closure(string): bool}> by module */
     public private(set) array $publicAddresses = [];
 
-    /** @var array<string, Closure(Page, string): (string|null)> by module */
+    /** @var array<string, Closure(Page, string, bool): (string|null)> by module */
     public private(set) array $translations = [];
 
     /** @var array<string, Closure(): iterable<array{name: string, href: string|null, holds: mixed}>> by module */
@@ -404,11 +404,11 @@ final class Modules
     }
 
     /**
-     * Say where a public page of the module is in another language, for the visitors who change it. The core knows the versions of the pages of the
-     * site, and leads to the home page of a language when nobody says where.
+     * Say where a public page of the module is in another language, for the visitors who change it and for search engines. The core knows the versions
+     * of the pages of the site, and leads to the home page of a language when nobody says where.
      *
-     * @param  Closure(Page, string): (string|null)  $pathIn  gets the page that a module gave to App\PublicPage and one of the other languages of the site. Null when the page is not of this module, or
-     *                                                        visitors do not find it in that language
+     * @param  Closure(Page, string, bool): (string|null)  $pathIn  gets the page that a module gave to App\PublicPage, one of the other languages of the site, and whether search engines ask. Null when
+     *                                                              the page is not of this module, visitors do not find it in that language, or search engines ask and may not list it there
      */
     public function translations(string $module, Closure $pathIn): void
     {

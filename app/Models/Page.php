@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -172,6 +173,26 @@ class Page extends Model
         $own = ['path' => $this->path, 'language' => $this->language ?? $site->language, 'published' => $this->published_at !== null];
 
         return array_column(array_filter([$own, ...$this->versions($site)], fn (array $version): bool => $version['published']), 'path', 'language');
+    }
+
+    /**
+     * Where visitors find the version of each of these pages in one of the other languages of the site.
+     *
+     * @param  list<string>  $paths
+     * @return array<string, string|null> by path, without those that no page has. Null when there is no public version
+     */
+    public static function pathsIn(array $paths, string $language): array
+    {
+        return self::query()
+            ->leftJoin('pages as versions', fn (JoinClause $join) => $join
+                ->whereRaw('coalesce(versions.translation_group, versions.id::text) = coalesce(pages.translation_group, pages.id::text)')
+                ->where('versions.language', $language)
+                ->whereNotNull('versions.published_at')
+                ->whereNull('versions.deleted_at'))
+            ->whereIn('pages.path', $paths)
+            ->selectRaw('pages.path as source, versions.path as target')
+            ->pluck('target', 'source')
+            ->all();
     }
 
     /**

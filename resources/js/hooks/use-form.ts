@@ -6,20 +6,24 @@ type Errors = Record<string, string>;
 
 /** What is at a path such as "words.it.title" or "theme/band/light", or what holds it when the values have another shape. */
 function valueAt(values: unknown, path: string) {
-    const keys = path.split(/[./]/);
     let value = values;
-    let depth = 0;
+    let rest = path;
 
-    while (
-        depth < keys.length &&
-        typeof value === 'object' &&
-        value !== null &&
-        Object.hasOwn(value, keys[depth])
-    ) {
-        value = (value as Record<string, unknown>)[keys[depth++]];
+    while (rest !== '' && typeof value === 'object' && value !== null) {
+        // The last key can be a whole sentence with "." and "/" in it, such as a text to translate, written as in a JSON Pointer.
+        const last = rest.replaceAll('~1', '/').replaceAll('~0', '~');
+        const isLast = Object.hasOwn(value, last);
+        const key = isLast ? last : rest.split(/[./]/, 1)[0];
+
+        if (!Object.hasOwn(value, key)) {
+            break;
+        }
+
+        value = (value as Record<string, unknown>)[key];
+        rest = isLast ? '' : rest.slice(key.length + 1);
     }
 
-    return JSON.stringify([depth, value]);
+    return JSON.stringify([rest, value]);
 }
 
 /** A password is written twice, and that the two are not the same is an error of the first. */

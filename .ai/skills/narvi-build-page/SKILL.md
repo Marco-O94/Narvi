@@ -109,8 +109,8 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
       hero opens the page: it has one.
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. When the library has none (`"alt": null`), look at the picture at its `url` and write
-      what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. Do not
-      replace a text that a person wrote unless they ask. You cannot upload an
+      what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. An image that
+      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. You cannot upload an
       image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
@@ -337,9 +337,11 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
    `description` and `language`: ask the user when you do not know them.
 2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
    different `label`, and use no level 1 heading. Link only to published pages. On a site with more than one language
-   add a `core/language-switch`: see [Translate a page](#translate-a-page).
+   add a `core/language-switch`, and translate the texts: see [Translate a page](#translate-a-page).
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
+
+A text that you change in the header or the footer loses its translations: `untranslated` of `get_site` then has it, for each other language.
 
 When you publish a page that visitors should find, ask whether to add it to the navigation of the header.
 
@@ -369,7 +371,7 @@ Each language of a site has pages of its own, and the versions of a page are tie
    Keep the blocks, their order and their ids. Say what the page says: no new fact, and names, numbers, prices and dates as they are. **Never translate a quotation or a review as if the person had said it**: keep the original words, or ask the user.
 4. Make the links lead to the versions in the same language: `versions` of each page that a link names gives its path. Where there is none, keep the link and tell the user.
 5. Call `save_page` without an `id`, with a `path` under the tag of that language, such as `/en/about`, or `/en` for the home page, `language` and `translation_of`, the path of the page you translated. Another path is saved as you ask, and a warning with the rule `path` gives the usual one: take it, unless the user chose the other. Do not move a page that was there already without asking the user, and send `keep_redirect: true` when it is public. Two pages that exist already are tied in the same way, with the `id` and the `revision` of one.
-6. The header and the footer are for each language too. Send them in `languages` of `save_site`, such as `{"languages": {"en": {"header": [...], "footer": [...]}}}`, with links to the pages in that language. Put a `core/language-switch` in each header, that of the site included, so that visitors can change language: it finds the same page in the others by itself, so write no such links. `look` is `names` for two or three languages, `codes` where there is little room and `menu` for four or more. It leads only to public pages, and a language without the page nor a public home page tied to the one at `/` is left out: translate the home page first.
+6. The header and the footer are there once, for every language. Read `untranslated` of `get_site`, and send what they say with `texts` of `save_site`, such as `{"texts": {"en": {"Chi siamo": "About us"}}}`: each text exactly as the list has it, and only those that change with the language, not a name or a telephone number. `warnings` in the answer names what is no text there, such as one with another capital letter: send it again as the list has it. Leave the links alone: each leads to the public version of its page by itself. Give a language a header of its own, with `languages`, such as `{"languages": {"en": {"header": [...]}}}`, only when it needs other links or other blocks: from then on it no longer follows that of the site. Put a `core/language-switch` in the header, and in each that a language has of its own, so that visitors can change language: it finds the same page in the others by itself, so write no such links. `look` is `names` for two or three languages, `codes` where there is little room and `menu` for four or more. It leads only to public pages, and a language without the page nor a public home page tied to the one at `/` is left out: translate the home page first.
 7. The new page is a draft. Ask the user to have it read by someone who knows the language before it is public.
 
 A change to a page is not made in its translations: after one, ask the user whether to change those in `versions` too.
@@ -546,6 +548,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
 | `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
 | `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                         |
+| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
 | `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
 | `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |

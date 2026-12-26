@@ -7,6 +7,10 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A visitor whose browser prefers another language of the site reads, above the header, that the page is also in that language, with a link to it. The line can be closed, and stays closed until the tab is. It uses no cookie, and it is not on pages with the blank layout.
+- Search engines are told where the page of a product, of a category of products or articles, or of what can be booked is in the other languages of the site, as they are for the pages that you build.
+- At a glance, on the dashboard, counts the versions that AI agents propose and that wait for a person, as AI changes to check, and opens the list of their pages.
+- A site with more than one language needs only one header and one footer. Each language shows those of the site with the texts that you translate, under Other languages in the settings of the site, and each link leads to the page in that language when it is public. An AI agent reads the texts that miss a translation and writes them. A language that has a header or a footer of its own keeps it.
 - The addresses of a site with more than one language are proposed in order: the language of the site at the root, and the others under their tag, such as /it/chi-siamo, and /it for the home page. The builder fills in the path when you choose the language of a page, as Translate does already, and you can change it. An AI agent that saves a page elsewhere is told the usual path. No page is moved by itself.
 - The new block Change of language, for the header, leads visitors to the same page in each other language of the site, or to its home page when that version is not public. It finds the addresses by itself, also of the products, the categories and what can be booked, and shows the languages by name, by code or in a menu. It uses no cookie. The first header that narvi:starter makes has it on a site with more than one language.
 - Customise, on the dashboard, lets an administrator choose what it shows and where, for everybody who uses the panel: sections of one, two or three columns, with components that you drag or move with the keyboard. Reset to the default brings back the layout that every site starts with.
@@ -14,7 +18,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - An AI agent with the scope admin can read the layout of the dashboard and change it, from the same closed list of components.
 - In Media, several images can be selected and deleted at once. Those in use stay, and each is named with a link to what uses it. The images can be sorted by age, name or size, and a new view shows those that are not used anywhere.
 - The details of an image say where it is used, with links to the pages, the header, the footer, the blocks, the products, the offers and the authors.
-- An agent can write the alternative text of an image of the library, and nothing else of it. It can also list the images without one, and those that nothing uses.
+- An agent can write the alternative text of an image of the library, and nothing else of it. It replaces a text that is there only when it says so. It can also list the images without one, and those that nothing uses.
 - The checks of a page warn about an image that is no longer in the media library.
 - The command narvi:media:orphans lists the files of the media library that belong to no image, and deletes them only with --delete and only when nothing uses them, not even a module that is off. narvi:doctor says how many there are.
 - narvi:doctor warns when PHP accepts smaller images than Narvi does.
@@ -34,7 +38,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 - At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
 - An administrator can close Set up your site and the warning about pages that have no text without JavaScript, on the dashboard. Customise brings them back. A local site starts without that warning.
-- On the dashboard Pages to check says that it counts the pages whose review day has come, and Give the site a header opens the builder of the header.
+- What the module Search engines called Pages to check is now Page reviews, in the menu and on its screen, and on the dashboard Page reviews due counts the pages whose review day has come. Give the site a header, on the dashboard, opens the builder of the header.
 - The link to the license under an image tells search engines what it is.
 - A block that something uses can no longer be chosen for removal, and its page says so. What uses it is named with its title, such as the page Our team, and leads there. So do the reasons why blocks were not installed, which are sentences now and name the entry of the package that does not belong there.
 - The history says each change in words, such as who may publish, hiding from search engines or permission to train AI models, in place of the names of the fields. So it does for the AI agents.

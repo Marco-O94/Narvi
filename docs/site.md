@@ -9,6 +9,7 @@ through `App\Site`.
 | `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                           | null            |
 | `language`            | `site.language`            | The language of the content, by a tag of the [closed list](#languages): `en`, `it`, `pt-BR`                             | `APP_LOCALE`    |
 | `languages`           | `site.languages`           | The other [languages](#languages) that pages can have, by tag, each with its own `header` and `footer` when it has them | none            |
+| `texts`               | `site.texts`               | The [translations](#one-header-for-all-the-languages) of the texts of `header` and `footer`, by language and by text    | none            |
 | `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null    | null            |
 | `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                               | `false`         |
 | `icon`                | `site.icon`                | The [icon](#site-icon) of the site: a square image of the media library, 180 pixels or more on a side, or null          | null            |
@@ -50,18 +51,38 @@ There is no draft: a change is public at once, on every page.
 ```
 
 - **A closed list.** A language is one of `schemas/languages.json`: the tags of ISO 639-1, and the common ones with a region or a script, such as `pt-BR`, `en-GB` and `zh-Hant`, each with its name. The panel gives them to choose from, searched by name or by tag. `App\Rules\LanguageTag` refuses any other, in the panel and in `save_site`, and the message lists those that exist. A tag that a site has from before the list keeps working and is shown as it is, also when an old state brings it back.
-- **A header and a footer for each.** A page shows those of its language. A language without a `header` or a `footer` shows that of the site, and an empty list shows none.
+- **One header and one footer, or one for each.** A language without a `header` or a `footer` shows that of the site, [in that language](#one-header-for-all-the-languages). One that has its own shows that, and an empty list shows none.
 - **Addresses in order.** The pages in the language of the site are at the root, and those in another one usually under its tag: `/chi-siamo` and `/en/about`, with `/en` for its home page. The panel and the MCP server propose it, and nothing forces it: see [pages.md](pages.md#languages).
 - **What Narvi says itself** follows the language of the page: `<html lang>`, the words of `lang/<language>/site.php`, `inLanguage` in the structured data, `Content-Language` of its Markdown, and the errors of the contact form. `/llms.txt` lists the pages of each language under a title of its own, such as "Pages in English". `og:locale` is there on a site with more than one language, for a tag that names a country, such as `pt-BR`.
 - **The description of the site is in its language**, so a page in another one has a description only when it has its own.
 - **Changing it.** The block [`core/language-switch`](blocks.md#the-change-of-language) in the header leads to the same page in each other language, or else to its home page. Put it in the header of the site and in that of each language that has its own. Nothing in it is written by hand, so the same block is right in all of them.
-- **hreflang.** The published versions of a page that search engines may list name all of them, in the head and in `/sitemap.xml`. `x-default`, for a visitor of any other language, is the version in the language of the site, or the oldest one without it.
+- **hreflang.** The published versions of a page that search engines may list name all of them, in the head and in `/sitemap.xml`. `x-default`, for a visitor of any other language, is the version in the language of the site, or the oldest one without it. A page of a module names those that [the module knows](modules.md#translationsmodule-pathin), in the head only.
+- **A hint to visitors.** When the browser of a visitor prefers another language that the page is in, a line above the header says so: "This page is also in Italiano", with a link to it and a button that closes it. The page always comes in the language of its address, the same for everybody: the browser decides once it has loaded, from `navigator.languages`, so it needs JavaScript. Nothing is stored until the visitor closes the line, and then only that, until the tab is closed. A page with the [layout](pages.md#layout) `blank` does not have it. The words are `also_in` of `lang/<language>/site.php`, and `resources/js/blocks/language-hint.tsx` shows them.
 - **An address without a page** answers in the language of the public pages that share the longest start of its path: `/en/nothing` in English when a page in English is at `/en` or under it. Otherwise in that of the site. The button of that page leads to the home page of the language, when it is tied to the one at `/` and public.
 - **A language that a page uses cannot be removed**, nor become that of the site: change or delete those pages first. Restoring an old state of the settings keeps the languages that came after it. A page in the trash is not counted: when its language became that of the site, it comes back as one in the language of the site.
 
-An administrator adds them under Identity in `/admin/site`, where each has a link to the builder of its header and of its footer. The builder starts from what the pages of that language show now. An agent uses `languages` of `save_site`.
+An administrator adds them under Identity in `/admin/site`, where each has a link to the builder of its header and of its footer. The builder starts from what the pages of that language show now, and the first save gives the language its own. A composite that holds a translated text or a link to a page itself, and not in its props, is there as the blocks it is made of, so that all of them can be changed. Under the name of a language is how many texts of the header and of the footer are translated, with a link to them. An agent uses `languages` and `texts` of `save_site`.
 
-In code, `Site::current()->in($page->language)` is the site as a page in that language shows it: its `language`, `header` and `footer`. Never save that object. `languageOf('/en/x')` gives the language of a path, `Site::home('en')` the path of the public home page in a language, `allLanguages()` all of them, and `lists()` every header and footer.
+In code, `Site::current()->in($page->language)` is the site as a page in that language shows it: its `language`, `header` and `footer`. Never save that object. Its `borrowed()` names those that are of the site: `App\SiteFrame` gives them in the language. `languageOf('/en/x')` gives the language of a path, `Site::home('en')` the path of the public home page in a language, `allLanguages()` all of them, and `lists()` every header and footer.
+
+### One header for all the languages
+
+The header and the footer are built once, in the language of the site, and `texts` holds what they say in the others:
+
+```json
+{ "en": { "Chi siamo": "About us", "Contatti": "Contact" } }
+```
+
+- **A text by itself.** The key is the text exactly as the block has it, so the translation follows it when the block moves, and is used wherever that text is in the two lists. When somebody changes the text, it shows as it is until it is translated again.
+- **What counts as a text** is what visitors can read or hear: also the label of a navigation, an alternative text, what a composite holds itself, and the words that a block writes when a prop is left out, such as "Show the map". Not an address, a choice from a list, an anchor or a code. A block with [live data](blocks.md#blocks-with-live-data) answers in the language of the page already.
+- **A text without a translation** shows as the site has it: right for a name or a telephone number. The panel counts them, and `untranslated` of `get_site` lists them.
+- **A key that is no text there**, such as `chi siamo` for `Chi siamo`, is stored for when that text comes, and shows nowhere. `save_site` names it in its [`warnings`](mcp.md#warnings).
+- **The links need nothing.** On each view, one to the path of a page leads to the public version in the language of the page around it, with its `?` and its `#`, and one to a [page of a module](modules.md#translationsmodule-pathin) where the module says. So does a link inside a text. One without a version stays as it is, and so does one to a [redirect](pages.md#redirects) or written with `https://`.
+- **Each translation is checked** as the prop that holds the text, such as for its length, when it is written. One that no longer fits, because its text is now in another block, stays.
+- The language of the site is never changed by it, and neither is a list that a language has of its own: also what a composite holds itself is there as the composite has it.
+- It is a setting like the others, so it has their revision and their history. A language that was added since a state of the history keeps its translations when that state comes back.
+
+An administrator writes them at `/admin/site/texts?language=en`, which **Other languages** in Identity leads to. An empty field is a text without a translation. `App\BlockTexts` reads and writes the texts and the links of blocks.
 
 ## Search engines and shared links
 
@@ -75,7 +96,7 @@ starts with [`APP_URL`](install.md#environment): when that is wrong, engines are
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/sitemap.xml` | The published pages, without those with `noindex`, with the time of the last change, then the addresses that [modules](modules.md#sitemapmodule-addresses) add. 50000 at most, the pages changed last first. A page with versions in other [languages](#languages) names them all                                                                                                                                                                                      |
 | `/robots.txt`  | Keeps engines out of the panel and the sign-in pages, and names the sitemap unless `discourage_search` is on. A route answers, so a file `public/robots.txt` would hide it: do not add one                                                                                                                                                                                                                                                                             |
-| the head       | The versions in other [languages](#languages), as `hreflang`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| the head       | The versions in other [languages](#languages), as `hreflang`, also of the pages of a module                                                                                                                                                                                                                                                                                                                                                                            |
 | the head       | The canonical address, the Open Graph tags and the Twitter card: title, description, site name, language, address and image. `og:type` is `website` unless a [module](modules.md#headmodule-head) says otherwise. For `?page=2` of a [list in parts](blocks.md#blocks-with-live-data) the address has it too. The image is the [JPEG copy](media.md#image-for-shared-links) of that of the page, or of the site, and its alternative text is that of the media library |
 | the head       | [Structured data](#structured-data) in the vocabulary of schema.org                                                                                                                                                                                                                                                                                                                                                                                                    |
 
@@ -209,7 +230,7 @@ as [the blocks of a page](pages.md#validation). An `id` is unique in its own lis
 - Set them once, and do not repeat them in the blocks of a page. Only a page with the [layout](pages.md#layout) `blank` does not show them.
 - Put a `core/nav` in them for the links, inside a `core/section` that gives the margins. Give each `core/nav` a different
   `label`. For several groups of links side by side use a `core/columns`.
-- On a site with more than one [language](#languages) add a `core/language-switch`, such as beside the links in a `core/stack` with the direction `row`.
+- On a site with more than one [language](#languages) write them once, [translate the texts](#one-header-for-all-the-languages), and add a `core/language-switch`, such as beside the links in a `core/stack` with the direction `row`.
 - Do not use a level 1 heading: that is the title of the page.
 - A block that is no longer valid is logged and left out, as in a page, and one of a [module](modules.md#on-and-off) that is off is left out. A block or an image used in the header or the
   footer cannot be removed from the site, as when a page uses it.
@@ -279,7 +300,7 @@ of the footer conflicts with one of the name.
 
 An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together, with the [dashboard](#the-dashboard-of-the-panel),
 and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the dashboard, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only the checkbox and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
-After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, the dashboard for its layout, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes` leaves nothing to bring back: the panel says so, and opens Identity.
+After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, the translations for those, the dashboard for its layout, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes` leaves nothing to bring back: the panel says so, and opens Identity.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
@@ -311,9 +332,9 @@ What `/admin` shows, and where, is a setting too, `site.dashboard`: **one layout
 - A dashboard for each person, settings of its components, and a component written by a module: a module gives the rows of a list.
 - More than one theme, a theme for one page, or fonts and neutral colours that are not in the lists.
 - A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
-- `hreflang` for the pages of a module, or towards another site, and for the second and later parts of a list.
-- Sending visitors to a language by that of their browser: they get the page at the address they open.
-- Words of the "Page not found" page, of the link to the content and of the change of language in languages other than English and Italian. A file in `lang/` adds one.
+- `hreflang` towards another site, for the second and later parts of a list, and in `/sitemap.xml` for the pages of a module: their head has it.
+- Sending visitors to a language by that of their browser: they get the page at the address they open, and at most [a hint](#languages).
+- Words of the "Page not found" page, of the link to the content, of the change of language and of the hint about it in languages other than English and Italian. A file in `lang/` adds one.
 - An icon for dark mode, a web app manifest, and `/favicon.ico` itself: a program that asks for that address and does not read the page gets the file of the repository.
 - Verification codes of other services than Google and Bing.
 - In the Markdown of a page: the address of a video, the order of a numbered list, a mention of a form, and the pages of the modules.

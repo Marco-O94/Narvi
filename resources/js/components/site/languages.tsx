@@ -11,6 +11,7 @@ import TextLink from '@/components/text-link';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { languageName } from '@/lib/language';
 import { edit as editPart } from '@/routes/admin/site/part';
+import { edit as editTexts } from '@/routes/admin/site/texts';
 
 const parts = ['header', 'footer'] as const;
 
@@ -19,6 +20,9 @@ export type SiteLanguages = Record<
     string,
     { header: boolean; footer: boolean }
 >;
+
+/** By language, how many texts of the header and of the footer of the site it shows, and how many of them are translated. */
+export type SiteTexts = Record<string, { all: number; translated: number }>;
 
 /** What a save sends, as save_site of the MCP server takes it: null removes. */
 export const changeOf = (saved: SiteLanguages, languages: SiteLanguages) => ({
@@ -54,6 +58,7 @@ export function LanguagesCard({
     tags,
     saved,
     languages,
+    texts,
     errors,
     onChange,
 }: {
@@ -64,6 +69,7 @@ export function LanguagesCard({
     /** Those that the site has now: only these have a header to open. */
     saved: SiteLanguages;
     languages: SiteLanguages;
+    texts: SiteTexts;
     errors: Record<string, string>;
     onChange: (languages: SiteLanguages) => void;
 }) {
@@ -96,7 +102,7 @@ export function LanguagesCard({
         <SectionCard
             icon={Languages}
             title="Other languages"
-            description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site until the language has its own."
+            description="A page can be in one of these in place of the language of the site, and tied to the same page in the others. Its header and footer are those of the site, with the texts you translate and links to the pages in that language, until it has its own."
         >
             <div className="space-y-5">
                 {Object.keys(languages).length > 0 && (
@@ -131,9 +137,33 @@ export function LanguagesCard({
                                                 </>
                                             }
                                             meta={
-                                                <InputError
-                                                    message={errorOf(language)}
-                                                />
+                                                <>
+                                                    {/* Only what is saved has texts to count. */}
+                                                    {saved[language] &&
+                                                        texts[language]?.all >
+                                                            0 && (
+                                                            <TextLink
+                                                                href={editTexts(
+                                                                    {
+                                                                        query: {
+                                                                            language,
+                                                                        },
+                                                                    },
+                                                                )}
+                                                                className="inline-block py-1"
+                                                            >
+                                                                {`${texts[language].translated} of ${texts[language].all} texts translated`}
+                                                                <span className="sr-only">
+                                                                    {`, header and footer in ${languageName(language)}`}
+                                                                </span>
+                                                            </TextLink>
+                                                        )}
+                                                    <InputError
+                                                        message={errorOf(
+                                                            language,
+                                                        )}
+                                                    />
+                                                </>
                                             }
                                         />
                                         {parts.map((part) => {

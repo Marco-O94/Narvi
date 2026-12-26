@@ -358,16 +358,16 @@ $modules->publicAddresses('shop', PublicController::answer(...), PublicControlle
 
 ### `translations($module, $pathIn)`
 
-Says where a [public page of the module](#a-public-page-of-the-module) is in another language, so that [`core/language-switch`](blocks.md#the-change-of-language) leads a visitor to the same product and not to the home page:
+Says where a [public page of the module](#a-public-page-of-the-module) is in another language, so that [`core/language-switch`](blocks.md#the-change-of-language) leads a visitor to the same product and not to the home page, the [hint about the language](site.md#languages) offers it, and search engines get its `hreflang`:
 
 ```php
 $modules->translations('shop', fn (Page $page, string $language): ?string => Product::at($page->path)?->pathIn($language));
 ```
 
-- `$page` is the page that a module gave to `App\PublicPage`, and `$language` one of the other languages of the site. A page of the site has its [versions](pages.md#languages), and is never asked about.
+- `$page` is the page that a module gave to `App\PublicPage`, and `$language` one of the other languages of the site. For a link in the [header of the site](site.md#one-header-for-all-the-languages), which leads there too, it is a page with only its `path`. A page of the site has its [versions](pages.md#languages), and is never asked about.
 - Every module is asked, and the first path counts. Answer `null` for a page of another module, for what visitors do not find in that language and for a page that belongs to one visitor, such as that of an order.
-- It runs on the views of a page that has the block, once for each language. When it throws, the page is there without the block and the log says so.
-- It does not write `hreflang`.
+- It runs on the views of a page that has the block, once for each language, and of one in another language, once for each link to an address of no page. On a site with more than one language it also runs on every view of a page of a module, twice for each other language. When it throws, it counts as `null`, and the log says so once an hour.
+- For `hreflang` the closure gets `true` as a third argument, which one that needs it can take. Answer `null` then for what visitors find and search engines may not list, as the category of articles that are all `noindex`. A page that has `noindex` itself is not asked about. The answers must agree: when a page names another, that one must name it too, or search engines ignore both.
 
 ### `measurement($module, $adapter, $script)`
 
@@ -733,7 +733,7 @@ browser and no query, and is written after the response. **Create redirect** ope
 - It holds 1000 addresses. Beyond them the 500 asked for the most stay, and of the others the one not asked for the longest goes, so a new one always gets in. One that nobody asks for in 90 days is deleted by the [scheduler](install.md#requirements).
 - An address with a public page or a redirect that works by now is not shown. When a draft has the path, or the page that its redirect leads to is a draft, the list names the draft and offers no redirect: publish the page.
 
-### Pages to check
+### Page reviews
 
 An approved user gives a page the day by which to check it again. When it comes the dashboard counts the page, and **Still right** gives it another day. Nothing of the page changes: not its content, its history, or the date it was changed.
 The day is in a table of the module and visitors never see it. A draft is not counted.
@@ -1592,7 +1592,6 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 ## Not built
 
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page tells an agent in the browser what it can do there, such as sending a form: it is still on trial in Chrome. `BlockForm` is the one place to add it.
-- `hreflang` for the public pages of a module: each says its language, and not where the other versions are.
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
 - In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a filter of the list in the panel by author or category, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.

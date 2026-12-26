@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
@@ -52,6 +53,7 @@ final readonly class Site
      * @param  list<stdClass>  $header
      * @param  list<stdClass>  $footer
      * @param  stdClass  $languages  the other languages of the site, each with its "header" and "footer" when it does not show those above
+     * @param  stdClass  $texts  for the others: by language, the translation of each text of the header and the footer above, by that text
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
      * @param  bool  $discourage_search  asks search engines to leave out every page
      * @param  string|null  $icon  the address of a square image of the media library, for the browser tab
@@ -80,6 +82,7 @@ final readonly class Site
         public array $header,
         public array $footer,
         public stdClass $languages,
+        public stdClass $texts,
         public stdClass $theme,
         public ?array $dashboard,
         public int $revision,
@@ -109,6 +112,8 @@ final readonly class Site
             footer: $stored['site.footer'] ?? [],
             // An empty object comes back from the history as it was written, and from a release before this one as a list.
             languages: (object) ($stored['site.languages'] ?? []),
+            // Without those of a language that the site no longer has.
+            texts: (object) array_intersect_key((array) ($stored['site.texts'] ?? []), (array) ($stored['site.languages'] ?? [])),
             theme: Theme::fromStored($stored['site.theme'] ?? null),
             dashboard: ($stored['site.dashboard'] ?? '') ?: null,
             revision: $stored['site.revision'] ?? 0,
@@ -135,6 +140,18 @@ final readonly class Site
             'header' => $own->header ?? $this->header,
             'footer' => $own->footer ?? $this->footer,
         ]);
+    }
+
+    /**
+     * The lists that this language shows as the site has them, with its own texts and links: see App\SiteFrame. None for the language of the site.
+     *
+     * @return list<string> of BLOCKS
+     */
+    public function borrowed(): array
+    {
+        $own = $this->languages->{$this->language} ?? null;
+
+        return $own === null ? [] : array_values(array_diff(self::BLOCKS, array_keys((array) $own)));
     }
 
     /**
@@ -238,6 +255,40 @@ final readonly class Site
     }
 
     /**
+     * The translated texts after a change that names only what changes: a text with null or with nothing in it is no longer translated.
+     *
+     * @param  mixed  $change  decoded JSON, such as {"en": {"Chi siamo": "About us", "Contatti": null}}. violations() refuses what is not
+     * @param  mixed  $languages  what withLanguages() gives when they change too: the texts of one that goes away go with it
+     */
+    public function withTexts(mixed $change, mixed $languages = null): mixed
+    {
+        if (! $change instanceof stdClass) {
+            return $change;
+        }
+
+        $texts = array_intersect_key((array) $this->texts, (array) ($languages ?? $this->languages));
+
+        foreach ((array) $change as $language => $own) {
+            $texts[$language] = $own instanceof stdClass
+                // Not "...", which would count a text such as "24" from 0.
+                ? (object) array_filter(array_replace((array) ($texts[$language] ?? []), (array) $own), fn (mixed $text): bool => $text !== null && (! is_string($text) || trim($text) !== ''))
+                : $own;
+        }
+
+        return (object) array_filter($texts, fn (mixed $own): bool => (array) $own !== []);
+    }
+
+    /**
+     * The site with other lists of blocks and languages, for a look at them before they are stored. Never save that object.
+     *
+     * @param  array<string, mixed>  $values  by the names of the properties above. It takes only "header", "footer" and "languages"
+     */
+    public function with(array $values): self
+    {
+        return clone ($this, array_intersect_key($values, ['header' => null, 'footer' => null, 'languages' => null]));
+    }
+
+    /**
      * Whether the pages are also there as Markdown, with /llms.txt. Only AI services read them, so the choice about those counts.
      */
     public function offersMarkdown(): bool
@@ -296,7 +347,61 @@ final readonly class Site
             array_push($violations, ...self::languageViolations($values, $validator, $restored));
         }
 
-        return array_key_exists('theme', $values) ? [...$violations, ...Theme::violations($values['theme'])] : $violations;
+        if (array_key_exists('theme', $values)) {
+            array_push($violations, ...Theme::violations($values['theme']));
+        }
+
+        // They are about the blocks and the languages above. Those of the history were checked when they were written.
+        return $violations !== [] || $restored || ! array_key_exists('texts', $values) ? $violations : self::textViolations($values);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values  what is not here is as the site has it
+     * @return list<Violation>
+     */
+    private static function textViolations(array $values): array
+    {
+        $now = self::current();
+        $site = $now->with($values);
+        $texts = $values['texts'];
+        $refuse = fn (string $path, string $message, mixed $found = null): Violation => new Violation('texts', $path, 'texts', $message, $found);
+
+        if (! $texts instanceof stdClass || array_any((array) $texts, fn (mixed $own): bool => ! $own instanceof stdClass || array_any((array) $own, fn (mixed $text): bool => ! is_string($text)))) {
+            return [$refuse('', 'The translated texts must be an object by language, each with the translation of a text by that text, such as {"en": {"Chi siamo": "About us"}}.')];
+        }
+
+        if (! SchemaValidator::isStorable($texts) || strlen((string) json_encode($texts)) > BlockRegistry::MAX_BYTES) {
+            return [$refuse('', 'The translated texts hold a NUL character, or are more than '.BlockRegistry::MAX_BYTES.' bytes of JSON.')];
+        }
+
+        $schemas = new SchemaValidator;
+        $violations = [];
+
+        foreach ((array) $texts as $language => $own) {
+            $language = (string) $language;
+            $path = SchemaValidator::pointer($language);
+
+            if (! property_exists($site->languages, $language)) {
+                $violations[] = $refuse($path, "\"$language\" is not one of the other languages of the site.", $language);
+
+                continue;
+            }
+
+            foreach (app(SiteFrame::class)->texts($site->in($language)) as ['text' => $text, 'schemas' => $holds]) {
+                $translation = $own->{$text} ?? null;
+
+                // One that was there may no longer fit where its text is now, and must not stop the change of another.
+                foreach ($translation === null || $translation === ($now->texts->{$language}->{$text} ?? null) ? [] : $holds as $schema) {
+                    if (($refused = $schemas->check($translation, $schema, 'texts', $path.SchemaValidator::pointer($text))) !== []) {
+                        array_push($violations, ...$refused);
+
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $violations;
     }
 
     /**
@@ -362,9 +467,12 @@ final readonly class Site
         $values = Revision::content(null, $revision);
 
         if ($values !== null) {
+            $now = self::current();
+            $then = (array) ($values['languages'] ?? []);
             // A language that the site got since stays: there may be pages in it. Not the one that was that of the site then.
+            $values['texts'] = (object) [...array_diff_key((array) $now->texts, $then), ...(array) ($values['texts'] ?? [])];
             $values['languages'] = (object) array_filter(
-                [...(array) self::current()->languages, ...(array) ($values['languages'] ?? [])],
+                [...(array) $now->languages, ...$then],
                 fn (string $language): bool => strcasecmp($language, $values['language']) !== 0,
                 ARRAY_FILTER_USE_KEY,
             );
@@ -384,7 +492,7 @@ final readonly class Site
 
     /**
      * Where the change that replaced a revision was made: the name of the first property above that it changed, or the header or the footer
-     * of another language, as "languages/en/header". What at() brings back comes first, then what it leaves as it is now, but for "modules",
+     * of another language, as "languages/en/header", or its translated texts, as "texts/en". What at() brings back comes first, then what it leaves as it is now, but for "modules",
      * which the settings do not show. Ask before the restore, which changes the current state.
      */
     public static function changedAfter(int $revision): ?string
@@ -403,6 +511,12 @@ final readonly class Site
                     return "$name/$language/$list";
                 }
             }
+        }
+
+        if ($name === 'texts') {
+            [$before, $after] = [(array) $before[$name], (array) $after[$name]];
+
+            return "$name/".(self::firstChange($before, $after) ?? array_key_first(array_diff_key($after, $before)));
         }
 
         return $name;

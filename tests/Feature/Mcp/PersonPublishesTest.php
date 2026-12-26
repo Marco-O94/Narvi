@@ -169,7 +169,7 @@ class PersonPublishesTest extends TestCase
         NarviServer::tool(GetPage::class, ['id' => $page->id])->assertStructuredContentPaths(['title' => 'About', 'proposal.title' => 'About us', 'proposal.outdated' => false]);
 
         $this->actingAs($person);
-        $this->get('/admin')->assertInertia(fn (Assert $inertia) => $inertia->where('proposals', [['id' => $page->id, 'title' => 'About']]));
+        $this->get('/admin')->assertInertia(fn (Assert $inertia) => $inertia->where('proposals', [['id' => $page->id, 'title' => 'About']])->where('counts.proposals', 1));
         Page::factory()->create(['path' => '/']);
         // First, whatever its path.
         $this->get('/admin/pages')->assertInertia(fn (Assert $inertia) => $inertia

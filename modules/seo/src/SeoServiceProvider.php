@@ -33,7 +33,7 @@ class SeoServiceProvider extends ServiceProvider
         $modules->pages('seo', __DIR__.'/../resources/js/pages');
         $modules->navigation('seo', 'SEO check', 'seo.audit');
         $modules->navigation('seo', 'Missing addresses', 'seo.missing');
-        $modules->navigation('seo', 'Pages to check', 'seo.reviews.index');
+        $modules->navigation('seo', 'Page reviews', 'seo.reviews.index');
         $modules->navigation('seo', 'Business facts', 'seo.business.edit', 'administer');
         $modules->tool('seo', SeoAudit::class);
         $modules->tool('seo', ListMissing::class);
@@ -43,9 +43,9 @@ class SeoServiceProvider extends ServiceProvider
         $modules->integration('seo', 'search-console', SearchConsole::class);
         $modules->integration('seo', 'indexnow', IndexNow::class);
         $modules->structuredData('seo', StructuredData::nodes(...));
-        $modules->summary('seo', 'Pages to check', 'seo.reviews.index', fn (): array => [
-            'total' => Review::due()->count(),
-            'detail' => 'whose review day has come',
+        $modules->summary('seo', 'Page reviews due', 'seo.reviews.index', fn (): array => [
+            'total' => $due = Review::due()->count(),
+            'detail' => Str::plural('page', $due),
         ]);
         $modules->dashboardList('seo', 'missing', 'Missing addresses', 'The five addresses that visitors ask for most and that do not exist.', 'seo.missing', fn (): Collection => MissingAddress::open()->limit(5)->get()->map(fn (MissingAddress $address): array => [
             'title' => $address->path,

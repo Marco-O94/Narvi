@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Page;
 use Illuminate\Support\Facades\Log;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
@@ -14,7 +15,13 @@ use stdClass;
  */
 final readonly class SiteFrame
 {
-    public function __construct(private PageValidator $validator, private LiveData $liveData, private Modules $modules) {}
+    public function __construct(
+        private PageValidator $validator,
+        private LiveData $liveData,
+        private Modules $modules,
+        private BlockRegistry $registry,
+        private BlockTexts $texts,
+    ) {}
 
     /**
      * @param  Site  $site  in the language of the page: see Site::in()
@@ -23,10 +30,51 @@ final readonly class SiteFrame
      */
     public function of(Site $site, ?Page $page = null): array
     {
-        return [
-            'header' => $this->liveData->expand($this->validBlocks('header', $site->header), $site->language, $page),
-            'footer' => $this->liveData->expand($this->validBlocks('footer', $site->footer), $site->language, $page),
-        ];
+        $shown = function (string $part) use ($site, $page): array {
+            // Expanded before, because the tree of a composite can hold texts too.
+            $blocks = array_map($this->registry->expand(...), $this->validBlocks($part, $site->{$part}));
+
+            return $this->liveData->expand(
+                in_array($part, $site->borrowed(), true) ? $this->texts->translate($blocks, $site->texts->{$site->language} ?? new stdClass, $site->language) : $blocks,
+                $site->language,
+                $page,
+            );
+        };
+
+        return ['header' => $shown('header'), 'footer' => $shown('footer')];
+    }
+
+    /**
+     * What a header or a footer is built from: its own blocks, or all that the pages show now in a language that has none.
+     *
+     * @param  Site  $site  in the language of the pages: see Site::in()
+     * @param  'header'|'footer'  $part
+     * @return list<stdClass>
+     */
+    public function start(Site $site, string $part): array
+    {
+        return in_array($part, $site->borrowed(), true) ? $this->texts->start($site->{$part}, $site->texts->{$site->language} ?? new stdClass, $site->language) : $site->{$part};
+    }
+
+    /**
+     * The texts of the header and of the footer that a language shows as the site has them, for who translates them: each once, in the order of the
+     * blocks.
+     *
+     * @param  Site  $site  in one of its other languages: see Site::in()
+     * @return list<array{part: string, text: string, translation: string|null, schemas: list<stdClass>}> with the schemas of the props that hold it
+     */
+    public function texts(Site $site): array
+    {
+        $texts = [];
+
+        foreach ($site->borrowed() as $part) {
+            foreach ($this->texts->in($this->validBlocks($part, $site->{$part})) as $text => $schemas) {
+                $texts[$text] ??= ['part' => $part, 'text' => (string) $text, 'translation' => $site->texts->{$site->language}->{$text} ?? null, 'schemas' => []];
+                array_push($texts[$text]['schemas'], ...$schemas);
+            }
+        }
+
+        return array_values($texts);
     }
 
     /**

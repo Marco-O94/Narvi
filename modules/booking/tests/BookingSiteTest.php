@@ -475,7 +475,8 @@ class BookingSiteTest extends SiteTestCase
         // The product "book" of the shop, and a language that the site does not have.
         $this->assertSame([null, null], [$path('/products/book', 'it'), $path('/de/book', 'it')]);
         Site::current()->save(['header' => [(object) ['id' => 'languages', 'type' => 'core/language-switch', 'version' => 1, 'props' => (object) [], 'children' => []]]]);
-        $this->get('/it/book/double-room')->assertInertia(fn ($page) => $page->where('header.0.data.languages.0.href', '/book/double-room')->where('header.0.data.languages.1.current', true));
+        $this->get('/it/book/double-room')->assertInertia(fn ($page) => $page->where('header.0.data.languages.0.href', '/book/double-room')->where('header.0.data.languages.1.current', true))
+            ->assertSee('hreflang="en" href="'.Site::url('/book/double-room').'"', false);
 
         $booking = $this->book(self::checkout($rooms, '2027-06-24', 2, 2, start: '/it'));
         $this->assertSame(['it', 'Camera doppia'], [$booking->language, $booking->title]);

@@ -102,6 +102,7 @@ const show = (changed: object = {}) =>
                 counts={{
                     published: 1,
                     drafts: 0,
+                    proposals: 0,
                     shippedBlocks: 2,
                     installedBlocks: 0,
                     media: 3,
@@ -221,6 +222,7 @@ test('each counter says what it counts and leads there, also when two things hav
         counts: {
             published: 5,
             drafts: 1,
+            proposals: 2,
             shippedBlocks: 2,
             installedBlocks: 0,
             media: 1,
@@ -264,6 +266,11 @@ test('each counter says what it counts and leads there, also when two things hav
         }),
     ).toEqual([
         ['/admin/pages', 'Pages 6 5 published, 1 draft', 2],
+        [
+            '/admin/pages?view=check',
+            'AI changes to check 2 proposed versions',
+            2,
+        ],
         ['/admin/blocks', 'Blocks 2 2 shipped, 0 installed', 2],
         ['/admin/media', 'Media 1 image', 2],
         ['/admin/booking/bookings', 'Requests 2 to answer', 2],

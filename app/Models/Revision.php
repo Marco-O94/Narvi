@@ -55,6 +55,7 @@ class Revision extends Model
         'allow ai search' => 'permission for AI search',
         'allow ai training' => 'permission to train AI models',
         'person publishes' => 'who may publish',
+        'texts' => 'header and footer in other languages',
     ];
 
     public const UPDATED_AT = null;

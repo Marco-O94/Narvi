@@ -282,6 +282,11 @@ class PublicShopTest extends ShopTestCase
         $this->assertSame($product, $shown('/it/products/cappotto'));
         $this->assertSame(['de' => '/de', 'en' => '/products/category/coats', 'it' => '/it/products/category/coats'], $shown('/it/products/category/coats'));
 
+        // Search engines read the same, with the product in the language of the site for the others.
+        foreach (['en' => '/products/wool-coat', 'it' => '/it/products/cappotto', 'x-default' => '/products/wool-coat'] as $code => $address) {
+            $this->get('/it/products/cappotto')->assertSee('hreflang="'.$code.'" href="'.Site::url($address).'"', false);
+        }
+
         $path = fn (string $path, string $language): ?string => PublicController::pathIn(new Page(['path' => $path]), $language);
         $this->assertSame(['/it/shop/cart', '/shop/cart'], [$path('/shop/cart', 'it'), $path('/it/shop/cart', 'en')]);
         // An order belongs to one visitor.

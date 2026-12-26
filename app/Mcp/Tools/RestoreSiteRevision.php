@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_site_revision')]
-#[Description('Go back to an earlier version of the settings, the header, the footer and the theme of the site, and of the dashboard of the admin panel. It brings back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header, footer, theme and dashboard together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer, or the old theme, is no longer valid. A language that was added since stays. Call it with dry_run first.')]
+#[Description('Go back to an earlier version of the settings, the header, the footer and the theme of the site, and of the dashboard of the admin panel. It brings back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header, footer, their texts in other languages, theme and dashboard together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer, or the old theme, is no longer valid. A language that was added since stays. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

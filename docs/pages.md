@@ -358,7 +358,6 @@ how far it goes. Closing or reloading the tab shows the question of the browser 
 
 ## Not built yet
 
-- A block that leads a visitor to the same page in another language. Until then put the links in the header of each language.
 - Saying which versions are older than the page they translate, or comparing the two side by side.
 - Taking the links of a page to the versions in the other language when it is translated.
 - A redirect from the current path when restoring an old state changes it: [write it by hand](#redirects).

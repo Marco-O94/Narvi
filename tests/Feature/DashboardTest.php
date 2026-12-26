@@ -56,6 +56,7 @@ class DashboardTest extends TestCase
                 ->component('dashboard')
                 ->where('counts.published', 5)
                 ->where('counts.drafts', 1)
+                ->where('counts.proposals', 0)
                 ->where('counts.shippedBlocks', count(array_filter(File::glob(base_path('blocks/*/*'), GLOB_ONLYDIR), fn (string $directory): bool => ! in_array(basename(dirname($directory)), app(Modules::class)->off, true))))
                 ->where('counts.installedBlocks', 0)
                 ->where('counts.media', 1)

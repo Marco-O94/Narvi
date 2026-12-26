@@ -77,6 +77,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::get('site', [SiteController::class, 'edit'])->name('site.edit');
         Route::put('site', [SiteController::class, 'update'])->name('site.update');
         Route::get('site/revision', [SiteController::class, 'revision'])->middleware(LeaveSessionUnchanged::class.':idle')->name('site.revision');
+        Route::get('site/texts', [SiteController::class, 'editTexts'])->name('site.texts.edit');
+        Route::put('site/texts', [SiteController::class, 'updateTexts'])->name('site.texts.update');
         Route::whereIn('part', Site::BLOCKS)->group(function () {
             Route::get('site/{part}', [SiteController::class, 'editPart'])->name('site.part.edit');
             Route::put('site/{part}', [SiteController::class, 'updatePart'])->name('site.part.update');

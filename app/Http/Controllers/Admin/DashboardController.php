@@ -34,7 +34,12 @@ class DashboardController extends Controller
     public function __invoke(Request $request, Dashboard $dashboard, BlockRegistry $registry, Modules $modules, Installation $installation, Index $index, Status $updates): Response
     {
         // count(column) leaves out the rows where it is null.
-        $pages = Page::query()->toBase()->selectRaw('count(*) as total, count(published_at) as published, count(published_at) filter (where path = ?) as home', ['/'])->sole();
+        $pages = Page::query()->toBase()->selectRaw(<<<'SQL'
+            count(*) as total,
+            count(published_at) as published,
+            count(published_at) filter (where path = ?) as home,
+            count(*) filter (where exists (select from proposals where proposals.page_id = pages.id)) as proposals
+            SQL, ['/'])->sole();
         $installed = count(array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->installed));
 
         /** @var User $user behind the middleware "auth" */
@@ -51,6 +56,7 @@ class DashboardController extends Controller
             'counts' => [
                 'published' => $pages->published,
                 'drafts' => $pages->total - $pages->published,
+                'proposals' => $pages->proposals,
                 'shippedBlocks' => count($registry->blocks) - $installed,
                 'installedBlocks' => $installed,
                 'media' => Media::query()->count(),

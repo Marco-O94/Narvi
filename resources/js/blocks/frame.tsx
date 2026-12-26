@@ -1,6 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { LanguageHint } from '@/blocks/language-hint';
+import type { AlsoIn } from '@/blocks/language-hint';
 import { publicComponents } from '@/blocks/public-components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
@@ -20,6 +22,8 @@ export type FrameProps = {
     lead?: string | null;
     /** The first link of the page, over the header. The panel gives none. */
     skip?: SkipWords | null;
+    /** Null when the page is in no other language. The panel gives none. */
+    alsoIn?: AlsoIn | null;
     /** What measures the page, or null when nothing does. The panel gives none. */
     measurement?: Measurement | null;
 };
@@ -37,6 +41,7 @@ export function Frame({
     images,
     lead = null,
     skip = null,
+    alsoIn = null,
     measurement,
     children,
 }: {
@@ -46,6 +51,7 @@ export function Frame({
     images: BlockImages;
     lead?: string | null;
     skip?: SkipWords | null;
+    alsoIn?: AlsoIn | null;
     measurement?: Measurement | null;
     children: ReactNode;
 }) {
@@ -80,8 +86,11 @@ export function Frame({
                                             {skip.words}
                                         </a>
                                     )}
+                                    {alsoIn && <LanguageHint {...alsoIn} />}
                                     {!isEmpty(header) && (
-                                        <header>{draw(header)}</header>
+                                        <header className="outline-none">
+                                            {draw(header)}
+                                        </header>
                                     )}
                                     <main
                                         className="flex-1 outline-none"

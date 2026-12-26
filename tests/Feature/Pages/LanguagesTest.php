@@ -19,10 +19,15 @@ use App\PublicPage;
 use App\Site;
 use App\Sitemap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Modules\Modules;
+use RuntimeException;
 use Tests\TestCase;
 
 class LanguagesTest extends TestCase
@@ -121,6 +126,56 @@ class LanguagesTest extends TestCase
 
         Site::current()->save(['discourage_search' => true]);
         $this->assertSame([], $this->alternates('/de/uns'));
+    }
+
+    public function test_a_page_of_a_module_names_its_versions_to_search_engines_as_the_module_says(): void
+    {
+        Exceptions::fake();
+        $asked = [];
+        $this->app->make(Modules::class)->translations('demo', function (Page $page, string $language, bool $isListed) use (&$asked): ?string {
+            $asked[] = [$language, $isListed];
+
+            return $language === 'en' && ! str_contains($page->path, 'alone') ? "/en$page->path" : null;
+        });
+        $this->app->make(Modules::class)->translations('broken', fn (Page $page, string $language): ?string => $language === 'de' ? throw new RuntimeException('No German.') : null);
+        Route::middleware('web')->get('/chairs/{name}', fn (Request $request, string $name) => app(PublicPage::class)->show($request, new Page(['path' => "/chairs/$name", 'title' => $name, 'noindex' => $name === 'hidden'])));
+
+        $this->assertSame(['it' => '/chairs/red', 'en' => '/en/chairs/red', 'x-default' => '/chairs/red'], $this->alternates('/chairs/red'));
+        $this->assertContains(['en', true], $asked);
+        // The languages of the others stay when one module fails, and the log says so once.
+        Exceptions::assertReportedCount(1);
+        $this->assertSame([], $this->alternates('/chairs/alone'));
+
+        $asked = [];
+        $this->assertSame([], $this->alternates('/chairs/hidden'));
+        $this->assertNotContains(['en', true], $asked);
+        Site::current()->save(['discourage_search' => true]);
+        $this->assertSame([], $this->alternates('/chairs/red'));
+    }
+
+    public function test_the_browser_gets_what_it_needs_to_offer_another_language_whoever_asks(): void
+    {
+        $about = $this->page('/chi-siamo', null, ['noindex' => true]);
+        $this->page('/en/about', 'en', ['translation_group' => (string) $about->id]);
+        $german = $this->page('/de/uns', 'de', ['translation_group' => (string) $about->id, 'published_at' => null]);
+        $this->page('/altro');
+        $hint = fn (string $path, string $language = 'it'): ?array => $this->get($path, ['Accept-Language' => $language])->assertOk()->inertiaProps('alsoIn');
+        $english = ['language' => 'en', 'name' => 'English', 'href' => '/en/about'];
+
+        $this->assertSame(['words' => ['text' => 'Questa pagina è anche in :language', 'close' => 'Chiudi'], 'lang' => null, 'language' => 'it', 'versions' => [$english]], $hint('/chi-siamo'));
+        // The caches keep one answer for everybody.
+        $tag = fn (string $language): ?string => $this->get('/chi-siamo', ['Accept-Language' => $language])->headers->get('ETag');
+        $this->assertSame($tag('it'), $tag('en'));
+        $this->assertNull($hint('/altro', 'en'));
+
+        // Narvi has no German words, and says that these are in English.
+        $german->update(['published_at' => now()]);
+        $this->assertSame(['en', 'de', 'This page is also in :language'], [$hint('/de/uns')['lang'], $hint('/de/uns')['language'], $hint('/de/uns')['words']['text']]);
+        $this->assertEqualsCanonicalizing(['/chi-siamo', '/en/about'], array_column($hint('/de/uns')['versions'], 'href'));
+
+        // Nothing is around the blocks of a blank page.
+        $about->update(['layout' => 'blank']);
+        $this->assertNull($hint('/chi-siamo'));
     }
 
     public function test_an_address_without_a_page_answers_in_the_language_of_the_pages_near_it(): void

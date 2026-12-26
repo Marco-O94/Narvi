@@ -134,6 +134,10 @@ vi.mock('@/routes/admin/site', () => ({ edit: () => '/admin/site' }));
 vi.mock('@/routes/admin/site/part', () => ({
     edit: (part: string) => `/admin/site/${part}`,
 }));
+vi.mock('@/routes/admin/site/texts', () => ({
+    edit: ({ query }: { query: { language: string } }) =>
+        `/admin/site/texts?language=${query.language}`,
+}));
 vi.mock('@/actions/App/Http/Controllers/Admin/SiteController', () => ({
     default: {
         update: () => ({}),
@@ -167,6 +171,7 @@ const chooseLanguage = (id: string, text: string) => {
     act(() => screen.querySelector<HTMLElement>('[role=option]')!.click());
 };
 const lists = {
+    texts: { it: { all: 5, translated: 2 }, de: { all: 0, translated: 0 } },
     redirects: {} as never,
     history: {
         data: [],
@@ -325,6 +330,19 @@ test('a language that comes back before it is saved, or that the site must keep,
         [...screen.querySelectorAll('tbody th .font-medium')].map(
             ({ textContent }) => textContent,
         );
+
+    // German has no text of the site to translate.
+    expect(
+        [...screen.querySelectorAll('a[href*=texts]')].map((link) => [
+            link.getAttribute('href'),
+            link.textContent,
+        ]),
+    ).toEqual([
+        [
+            '/admin/site/texts?language=it',
+            '2 of 5 texts translated, header and footer in Italian',
+        ],
+    ]);
 
     removeItalian();
     expect(names()).toEqual(['German de']);

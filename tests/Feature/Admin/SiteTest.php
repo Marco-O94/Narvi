@@ -38,6 +38,8 @@ class SiteTest extends TestCase
             $assertRefused($this->get(route('admin.site.revision')));
             $assertRefused($this->get(route('admin.site.part.edit', 'footer')));
             $assertRefused($this->put(route('admin.site.part.update', 'footer'), ['revision' => 0, 'footer' => []]));
+            $assertRefused($this->get(route('admin.site.texts.edit', ['language' => 'it'])));
+            $assertRefused($this->put(route('admin.site.texts.update', ['language' => 'it']), ['revision' => 0, 'texts' => []]));
             $assertRefused($this->post(route('admin.site.restore', 0), ['revision' => 0]));
             $assertRefused($this->post(route('admin.site.theme')));
         }

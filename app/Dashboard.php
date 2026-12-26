@@ -35,7 +35,7 @@ final readonly class Dashboard
         'core/server-rendering' => ['title' => 'Server-side rendering', 'description' => 'Warns administrators when the pages have no text without JavaScript. Not there while all is well. A local site starts without it.'],
         'core/setup' => ['title' => 'Set up your site', 'description' => 'The steps that are left to an administrator, those of the modules included. Not there once every step is done.'],
         'core/recent-pages' => ['title' => 'Recent pages', 'description' => 'The five pages that changed last.'],
-        'core/at-a-glance' => ['title' => 'At a glance', 'description' => 'Counters that lead to their lists: how many pages, blocks and images there are, and the numbers of the modules. In a row when it has a section of one column.'],
+        'core/at-a-glance' => ['title' => 'At a glance', 'description' => 'Counters that lead to their lists: how many pages, blocks and images there are, the changes by AI to check, and the numbers of the modules. In a row when it has a section of one column.'],
     ];
 
     public function __construct(private Modules $modules) {}

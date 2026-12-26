@@ -19,7 +19,7 @@ class SiteToolsTest extends TestCase
     {
         NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => ' Oak ', 'description' => 'Furniture.', 'language' => 'it', 'footer' => [self::heading()]])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer'], 'revision' => 1, 'filled' => []]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => false, 'action' => 'update', 'changed' => ['name', 'description', 'language', 'footer'], 'revision' => 1, 'filled' => [], 'warnings' => []]);
 
         NarviServer::tool(SaveSite::class, ['revision' => 1, 'header' => [self::heading()], 'description' => null])->assertOk();
 
@@ -79,7 +79,7 @@ class SiteToolsTest extends TestCase
     {
         NarviServer::tool(SaveSite::class, ['revision' => 0, 'name' => 'Oak', 'dry_run' => true])
             ->assertOk()
-            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name'], 'revision' => 0, 'filled' => []]);
+            ->assertStructuredContent(['ok' => true, 'dry_run' => true, 'action' => 'update', 'changed' => ['name'], 'revision' => 0, 'filled' => [], 'warnings' => []]);
 
         $this->assertDatabaseEmpty('settings');
     }

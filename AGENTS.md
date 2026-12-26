@@ -65,10 +65,11 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
 | `app/Dashboard.php`, `resources/js/components/dashboard/` | The dashboard of the panel: its closed list of components, the layout that administrators and agents change, and its one check |
 | `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the builder                                                                              |
+| `app/BlockTexts.php` | The texts and the links in blocks: which there are, and the same blocks in another language, for a header and a footer that all the languages share |
 | `app/PublicPage.php` | What every public page has around its content. The pages of the site and those of the modules answer with it |
 | `app/Sitemap.php` | The addresses that search engines should know, those of the modules included: for `/sitemap.xml` and for whoever else tells them |
 | `app/LiveData.php` | Asks the sources of the modules what a block with `data` shows, on each view |
-| `app/LanguageLinks.php` | `core/languages`, the source of the core: where the page is in each language of the site, for `core/language-switch` |
+| `app/LanguageLinks.php` | `core/languages`, the source of the core: where the page is in each language of the site, for `core/language-switch`, the hint above the header and `hreflang` |
 | `app/PublicFetch.php` | Reads an address that a person typed, such as the calendar of another site, and never one inside the network of the server. A module that needs one uses this |
 | `app/ModuleSwitch.php` | Turns a module on or off, and says which pages lose a block. `AppServiceProvider` registers the providers of those that are on |
 | `app/Integrations.php`, `app/Models/Integration.php` | The services that the modules can connect, for the panel and the MCP server, and what is stored of each: settings, encrypted secrets, state. No tool reads or writes a secret |

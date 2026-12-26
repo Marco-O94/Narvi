@@ -111,6 +111,10 @@ class AuditTest extends TestCase
         }
 
         $this->assertSame(['page /a orphan', 'page /it/a orphan', 'page /it/b orphan'], $this->found('orphan'));
+        // Around the pages in Italian the footer leads to its page in Italian.
+        $this->linkTo('/b');
+        $this->assertSame(['page /a orphan', 'page /it/a orphan'], $this->found('orphan'));
+        $this->linkTo('/b-old');
         // In the blocks of one page it says nothing of the others.
         Page::query()->where('path', '/a')->sole()->update(['blocks' => [self::block('core/language-switch')]]);
         $this->assertSame(['page /a orphan', 'page /it/a orphan', 'page /it/b orphan'], $this->found('orphan'));

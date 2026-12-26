@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     BellRing,
     Blocks,
+    Bot,
     ChevronRight,
     FileText,
     Gauge,
@@ -43,6 +44,8 @@ export type DashboardData = {
     counts: {
         published: number;
         drafts: number;
+        /** The versions that agents propose, until a person answers. */
+        proposals: number;
         shippedBlocks: number;
         installedBlocks: number;
         media: number;
@@ -297,6 +300,16 @@ function AtAGlance({ counts, moduleSummaries }: DashboardData) {
             href: pages.url(),
             total: counts.published + counts.drafts,
             detail: `${counts.published} published, ${counts.drafts} ${counts.drafts === 1 ? 'draft' : 'drafts'}`,
+        },
+        {
+            title: 'AI changes to check',
+            icon: Bot,
+            href: pages.url({ query: { view: 'check' } }),
+            total: counts.proposals,
+            detail:
+                counts.proposals === 1
+                    ? 'proposed version'
+                    : 'proposed versions',
         },
         {
             title: 'Blocks',

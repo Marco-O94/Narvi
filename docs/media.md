@@ -93,7 +93,7 @@ language, the share image and the icon of the site, the tree or an example of a 
 ## Alternative text
 
 `alt` is the default alternative text of an image, 1000 characters at most. The picker of the builder copies it to
-the block when the block has none. Changing it later does not change the pages. An agent can write it: see [Agents](#agents).
+the block when the block has none. Changing it later does not change the pages. An agent can write it where there is none: see [Agents](#agents).
 
 ## Credit
 
@@ -136,7 +136,7 @@ With `--json` it prints `{ "ok", "files" }`, with the `path`, the `bytes`, `used
 
 ## Agents
 
-The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), searches them, and has the views and the orders of the Media page. `describe_media` writes the [alternative text](#alternative-text) of one, and nothing else:
+The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), searches them, and has the views and the orders of the Media page. `describe_media` writes the [alternative text](#alternative-text) of one, and nothing else. It replaces a text that is there only when the agent asks for that with `replace`:
 it needs a token with the scope `write`, and the audit log says who called it. An agent cannot upload, credit or delete an image.
 
 ## Not built yet
