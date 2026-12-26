@@ -56,10 +56,12 @@ export function keepDataFresh() {
         });
     });
 
-    // The browser can bring back a whole document, which Inertia does not notice.
-    window.addEventListener('pageshow', ({ persisted }) => {
-        if (persisted && shown && isOld(shown)) {
-            window.location.reload();
-        }
-    });
+    // The browser can bring back a whole document, which Inertia does not notice. The renderer of the server has no window.
+    if (typeof window !== 'undefined') {
+        window.addEventListener('pageshow', ({ persisted }) => {
+            if (persisted && shown && isOld(shown)) {
+                window.location.reload();
+            }
+        });
+    }
 }
