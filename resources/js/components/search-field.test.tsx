@@ -170,3 +170,21 @@ test('without a shortcut nothing is shown and no key is taken', () => {
         false,
     );
 });
+
+test('while a search of the server is typed and not sent, the Enter key is shown', () => {
+    show({ onEnter: true, shortcut: true });
+    const keys = () => screen.querySelector('kbd')?.textContent;
+    expect(keys()).toBe('Ctrl K');
+
+    type('home');
+    expect(keys()).toBe('↵');
+
+    press(field(), 'Enter');
+    expect(keys()).toBeUndefined();
+});
+
+test('a search that runs at each letter never shows the Enter key', () => {
+    show();
+    type('home');
+    expect(screen.querySelector('kbd')).toBeNull();
+});

@@ -59,6 +59,9 @@ export function SearchField({
         setText(value);
     }
 
+    // Typed and not searched yet: Enter does it.
+    const waits = onEnter && text !== value;
+
     useImperativeHandle(ref, () => field.current!);
 
     useEffect(() => {
@@ -117,7 +120,11 @@ export function SearchField({
                 value={text}
                 className={cn(
                     'pl-9 text-ellipsis [&::-webkit-search-cancel-button]:hidden',
-                    text ? 'pr-10' : shortcut && 'pr-16 pointer-coarse:pr-3',
+                    text
+                        ? waits
+                            ? 'pr-16 pointer-coarse:pr-10'
+                            : 'pr-10'
+                        : shortcut && 'pr-16 pointer-coarse:pr-3',
                     size === 'sm' && 'md:h-8',
                 )}
                 onChange={({ target }) => {
@@ -138,6 +145,14 @@ export function SearchField({
                     }
                 }}
             />
+            {waits && (
+                <kbd
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-9 my-auto flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground select-none pointer-coarse:hidden"
+                >
+                    ↵
+                </kbd>
+            )}
             {text ? (
                 <Button
                     type="button"
