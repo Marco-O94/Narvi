@@ -17,7 +17,7 @@ class VerificationCode implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || preg_match('/^[A-Za-z0-9_=-]{1,255}$/D', $value) !== 1) {
-            $fail('The :attribute must be only the code: what is between the quotes of content="..." in the tag, and not the tag. It has letters, digits, "-", "_" and "=".');
+            $fail(__('rules.verification_code'));
         }
     }
 }

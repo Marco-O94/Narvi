@@ -7,6 +7,7 @@ use App\Http\Middleware\RequirePasswordForUpdate;
 use App\Installation\Check;
 use App\Models\Setting;
 use App\Models\User;
+use App\StoredText;
 use App\Updates\Index;
 use App\Updates\Installation;
 use App\Updates\Preflight;
@@ -60,7 +61,7 @@ class UpdateController extends Controller
             'releases' => $mode === 'off' ? [] : $this->index->news($this->site->version),
             'choices' => array_column($choices, 'version'),
             'checkedAt' => $check['checked_at'],
-            'checkError' => $mode === 'off' ? null : $check['error'],
+            'checkError' => $mode === 'off' ? null : StoredText::inPanel($check['error']),
             'isStale' => $check['checked_at'] !== null && now()->subWeek()->isAfter($check['checked_at']),
             'hasScheduler' => $this->status->hasScheduler(),
             'open' => $this->status->open(),
@@ -68,7 +69,8 @@ class UpdateController extends Controller
             'outcome' => $this->outcome($runs),
             'runs' => array_map(fn (array $run): array => [
                 'id' => $run['run'],
-                ...array_intersect_key($run, array_flip(['state', 'from', 'to', 'message'])),
+                ...array_intersect_key($run, array_flip(['state', 'from', 'to'])),
+                'message' => StoredText::inPanel($run['message']),
                 'finishedAt' => $run['finished_at'],
             ], $runs),
             'automatic' => Setting::automaticUpdates(),
@@ -200,7 +202,7 @@ class UpdateController extends Controller
             }
 
             if (isset($failed['database_copy'])) {
-                $withoutCopy[$release['version']] = $failed['database_copy']->message.' '.Preflight::COPY_FIX;
+                $withoutCopy[$release['version']] = $failed['database_copy']->message.' '.Preflight::copyFix();
             }
 
             $stops[$release['version']] = array_values(array_map(
@@ -239,7 +241,9 @@ class UpdateController extends Controller
 
         return $last === null || $isUndone ? null : [
             'id' => $last['run'],
-            ...array_intersect_key($last, array_flip(['state', 'from', 'to', 'message', 'warnings'])),
+            ...array_intersect_key($last, array_flip(['state', 'from', 'to'])),
+            'message' => StoredText::inPanel($last['message']),
+            'warnings' => array_map(StoredText::inPanel(...), $last['warnings']),
         ];
     }
 }

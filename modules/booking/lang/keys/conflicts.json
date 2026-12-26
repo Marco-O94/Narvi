@@ -1,0 +1,11 @@
+{
+    "about": "What App\\RevisionConflict says of what this module holds.",
+    "keys": [
+        "This offer was deleted in the meantime. Nothing was saved.",
+        "This offer was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "This booking was deleted in the meantime. Nothing was saved.",
+        "This booking was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "This resource was deleted in the meantime. Nothing was saved.",
+        "This resource was changed after you opened it. Nothing was saved, so that the other change is not lost."
+    ]
+}

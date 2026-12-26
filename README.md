@@ -69,16 +69,17 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 
 ## Documentation
 
-| Document                           | Covers                                                     |
-| ---------------------------------- | ---------------------------------------------------------- |
-| [docs/install.md](docs/install.md) | Installing, backing up and diagnosing a site               |
-| [docs/updates.md](docs/updates.md) | Updating a site, automatic updates, and making a release   |
-| [docs/blocks.md](docs/blocks.md)   | The block contract and the source rules                    |
-| [docs/pages.md](docs/pages.md)     | Pages, paths, publishing, history, the trash and redirects |
-| [docs/site.md](docs/site.md)       | Site settings, header, footer and what search engines get  |
-| [docs/media.md](docs/media.md)     | The media library                                          |
-| [docs/modules.md](docs/modules.md) | Writing a module                                           |
-| [docs/mcp.md](docs/mcp.md)         | The MCP server: connecting, tokens, scopes and tools       |
+| Document                                         | Covers                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------- |
+| [docs/install.md](docs/install.md)               | Installing, backing up and diagnosing a site               |
+| [docs/updates.md](docs/updates.md)               | Updating a site, automatic updates, and making a release   |
+| [docs/blocks.md](docs/blocks.md)                 | The block contract and the source rules                    |
+| [docs/pages.md](docs/pages.md)                   | Pages, paths, publishing, history, the trash and redirects |
+| [docs/site.md](docs/site.md)                     | Site settings, header, footer and what search engines get  |
+| [docs/media.md](docs/media.md)                   | The media library                                          |
+| [docs/modules.md](docs/modules.md)               | Writing a module                                           |
+| [docs/mcp.md](docs/mcp.md)                       | The MCP server: connecting, tokens, scopes and tools       |
+| [docs/panel-language.md](docs/panel-language.md) | The language of the admin panel, and how to translate it   |
 
 ## Working with AI agents
 

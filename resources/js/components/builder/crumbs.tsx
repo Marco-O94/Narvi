@@ -1,10 +1,10 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { humanise } from '@/components/blocks/schema';
 import { trail, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { useRoot } from '@/components/builder/root';
+import { nameOfRoot, useRoot } from '@/components/builder/root';
+import { t } from '@/lib/t';
 
 /** Under the page: what the selected block is inside of, and how large the page is shown. */
 export function Crumbs({
@@ -22,7 +22,7 @@ export function Crumbs({
 }) {
     const root = useRoot();
     const path = [
-        { id: null, title: humanise(root) },
+        { id: null, title: nameOfRoot(root) },
         ...(selected === null ? [] : trail(blocks, selected)).map(
             ({ id, type }) => ({
                 id,
@@ -45,7 +45,7 @@ export function Crumbs({
             className="relative z-10 flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-card px-3 text-xs/5"
         >
             <nav
-                aria-label="Selected block"
+                aria-label={t('Selected block')}
                 data-slide="start"
                 className="min-w-0"
             >

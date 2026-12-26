@@ -1,0 +1,7 @@
+{
+    "about": "What the provider says when the module is turned off.",
+    "keys": [
+        "Confirmed bookings stay valid for whoever made them, but their page, the calendar and the mails are gone while the module is off: download the list under Bookings first. Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the requests that nobody accepted, the test bookings, and the mails that were sent or failed. The offers, the resources, the prices, the hours, the other bookings and their payments stay, and are there again when you turn it back on. The calendars of other sites are not read any more, and the addresses that you gave them answer nothing: a room that is sold there too can be booked twice. What was busy there counts again when you turn it back on, until it is read again. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on."
+    ],
+    "same": ["email"]
+}

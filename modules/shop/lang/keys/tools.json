@@ -1,0 +1,15 @@
+{
+    "about": "The first sentence of the tools of this module, which the AI screen shows.",
+    "keys": [
+        "Check the products against what the sales channels ask for, before the channels do",
+        "Read one order",
+        "Read one product with everything it holds, by its id or by the sku of one of its variants",
+        "Read whether visitors can buy, and by which rules",
+        "List the orders of the shop, the newest first",
+        "List the products of the shop, drafts included, by title",
+        "Ask for categories or products to go to a sales channel, \"in\", or not, \"out\"",
+        "Change the prices of up to 200 variants, all or none, and answer with the old and the new price of each",
+        "Add a product to the shop, or change one",
+        "Mark a paid order as sent, or a pickup as handed over"
+    ]
+}

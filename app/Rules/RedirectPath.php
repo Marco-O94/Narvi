@@ -22,7 +22,7 @@ class RedirectPath implements ValidationRule
         if ($path === null || preg_match('~^/(?!/)~', $value) !== 1 || mb_strlen($path) > 255
             // A browser resolves these before it asks, so nobody would ever reach the redirect.
             || preg_match('~/\.\.?(/|$)~', $path) === 1) {
-            $fail('The :attribute must be a path of the old site that starts with one "/", such as "/chi_siamo.html", in UTF-8 and up to 255 characters.');
+            $fail(__('rules.redirect_path'));
 
             return;
         }
@@ -32,13 +32,13 @@ class RedirectPath implements ValidationRule
         }
 
         if (preg_match('/[?#]/', $value) === 1) {
-            $fail('The :attribute may have no "#", and a "?" only as in "/?p=12", "/?page_id=12" or "/?cat=12". Any other query is kept and passed on by the redirect of its path.');
+            $fail(__('rules.redirect_query'));
 
             return;
         }
 
         if ($path !== '/' && PagePath::isTaken($path)) {
-            $fail('The :attribute is already used by the application.');
+            $fail(__('rules.taken_path'));
         }
     }
 }

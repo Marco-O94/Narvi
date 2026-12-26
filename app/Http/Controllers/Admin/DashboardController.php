@@ -116,7 +116,7 @@ class DashboardController extends Controller
         $site = Site::current();
         $title = $dashboard->components($site)[$component]['title'] ?? abort(404);
         Dashboard::close($site, $component);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('":title" is no longer on the dashboard. Customise brings it back.', ['title' => $title])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('":title" is no longer on the dashboard. Customise brings it back.', ['title' => __($title)])]);
 
         return redirect()->route('dashboard');
     }

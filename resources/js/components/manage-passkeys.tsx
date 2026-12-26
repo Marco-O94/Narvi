@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/empty-state';
 import PasskeyItem from '@/components/passkey-item';
 import PasskeyRegistration from '@/components/passkey-register';
 import { SectionCard } from '@/components/section-card';
+import { t } from '@/lib/t';
 import type { Passkey } from '@/types/auth';
 
 export type Props = {
@@ -22,8 +23,10 @@ export default function ManagePasskeys(props: Props) {
     return (
         <SectionCard
             icon={Fingerprint}
-            title="Passkeys"
-            description="Log in with your fingerprint or your face, without a password."
+            title={t('Passkeys')}
+            description={t(
+                'Log in with your fingerprint or your face, without a password.',
+            )}
             action={<PasskeyRegistration onSuccess={() => router.reload()} />}
             flush
         >
@@ -34,7 +37,7 @@ export default function ManagePasskeys(props: Props) {
                     ))}
                 </DataList>
             ) : (
-                <EmptyState icon={KeyRound} title="No passkeys yet" />
+                <EmptyState icon={KeyRound} title={t('No passkeys yet')} />
             )}
         </SectionCard>
     );

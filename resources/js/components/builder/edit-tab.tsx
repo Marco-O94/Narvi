@@ -16,6 +16,7 @@ import { useRoot } from '@/components/builder/root';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 
 export type EditPart = 'content' | 'style';
 
@@ -97,7 +98,7 @@ export function EditTab({
         );
 
     return (
-        <section aria-label={`${title} settings`}>
+        <section aria-label={t(':title settings', { title })}>
             <div className="px-4 pt-4 pb-3">
                 <div className="flex items-center gap-2">
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -106,22 +107,33 @@ export function EditTab({
                     </h2>
                     {type && (
                         <IconButton
-                            label="About this block"
-                            tip={`${firstSentence(type.description)}${type.data ? ' Its content comes from the site and updates by itself.' : ''}`}
+                            label={t('About this block')}
+                            tip={[
+                                firstSentence(type.description),
+                                type.data &&
+                                    t(
+                                        'Its content comes from the site and updates by itself.',
+                                    ),
+                            ]
+                                .filter(Boolean)
+                                .join(' ')}
                             className="-mx-1 text-muted-foreground md:size-6"
                         >
                             <CircleHelp className="size-3.5" />
                         </IconButton>
                     )}
                     <div className="ml-auto flex md:[&_button]:size-8">
-                        <IconButton label="Duplicate" onClick={onDuplicate}>
+                        <IconButton
+                            label={t('Duplicate')}
+                            onClick={onDuplicate}
+                        >
                             <CopyPlus />
                         </IconButton>
-                        <IconButton label="Delete" onClick={onDelete}>
+                        <IconButton label={t('Delete')} onClick={onDelete}>
                             <Trash2 />
                         </IconButton>
                         <IconButton
-                            label="More"
+                            label={t('More')}
                             onClick={() => onMenu(more.current!)}
                             ref={more}
                         >
@@ -132,7 +144,7 @@ export function EditTab({
             </div>
 
             {parts.length > 1 && (
-                <Segments label="Settings of the block" isLine>
+                <Segments label={t('Settings of the block')} isLine>
                     {parts.map((wanted) => (
                         <SegmentButton
                             key={wanted}
@@ -140,10 +152,12 @@ export function EditTab({
                             active={wanted === shown}
                             onClick={() => onPart(wanted)}
                         >
-                            {wanted === 'content' ? 'Content' : 'Style'}
+                            {t(wanted === 'content' ? 'Content' : 'Style')}
                             {isWrong(wanted) && (
                                 <span className="size-1.5 rounded-full bg-danger">
-                                    <span className="sr-only">has errors</span>
+                                    <span className="sr-only">
+                                        {t('has errors')}
+                                    </span>
                                 </span>
                             )}
                         </SegmentButton>
@@ -167,14 +181,18 @@ export function EditTab({
                     ))}
                 {!type && (
                     <p className="text-sm/6 text-muted-foreground">
-                        This block is not installed, or its module is off.
-                        Install it or turn the module on, or delete it from the{' '}
-                        {root}.
+                        {t(
+                            root === 'page'
+                                ? 'This block is not installed, or its module is off. Install it or turn the module on, or delete it from the page.'
+                                : root === 'header'
+                                  ? 'This block is not installed, or its module is off. Install it or turn the module on, or delete it from the header.'
+                                  : 'This block is not installed, or its module is off. Install it or turn the module on, or delete it from the footer.',
+                        )}
                     </p>
                 )}
                 {type && names.length === 0 && !isHolder && (
                     <p className="text-sm/6 text-muted-foreground">
-                        This block has no settings.
+                        {t('This block has no settings.')}
                     </p>
                 )}
                 {type && (
@@ -210,7 +228,7 @@ const Children = ({
 }) => (
     <div className="space-y-2">
         <h3 className="text-sm/5 font-medium">
-            {blocks.length > 0 ? 'Blocks inside' : 'Nothing inside yet'}
+            {t(blocks.length > 0 ? 'Blocks inside' : 'Nothing inside yet')}
         </h3>
         {blocks.length > 0 && (
             <ul className="-mx-2">
@@ -242,7 +260,7 @@ const Children = ({
             </ul>
         )}
         <Button variant="outline" size="sm" onClick={onAdd}>
-            <Plus aria-hidden="true" /> Add a block inside
+            <Plus aria-hidden="true" /> {t('Add a block inside')}
         </Button>
     </div>
 );

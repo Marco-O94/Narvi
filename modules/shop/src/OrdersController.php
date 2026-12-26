@@ -5,6 +5,7 @@ namespace Narvi\Shop;
 use App\Http\Controllers\Controller;
 use App\Listing;
 use App\Models\User;
+use App\StoredText;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,12 +82,13 @@ class OrdersController extends Controller
                 ...$order->only(['email', 'phone', 'note', 'language', 'items_total', 'discount_total', 'discount_code', 'shipping_total', 'standard_shipping', 'vat_total', 'vat', 'shipping', 'carrier', 'tracking']),
                 'shipped_at' => $order->shipped_at?->toIso8601String(),
                 'is_anonymised' => $order->anonymised_at !== null,
-                'addresses' => $order->addresses->mapWithKeys(fn ($address): array => [$address->kind => [...$address->data, 'country' => Vat::countries('en', [(string) $address->data['country']])[$address->data['country']]]]),
+                'addresses' => $order->addresses->mapWithKeys(fn ($address): array => [$address->kind => [...$address->data, 'country' => Vat::countries(app()->getLocale(), [(string) $address->data['country']])[$address->data['country']]]]),
                 'lines' => $order->lines->map(fn (OrderLine $line): array => $line->only(['id', 'sku', 'title', 'options', 'quantity', 'unit_price', 'total', 'discount', 'paid', 'vat_rate', 'withdrawal', 'available_on', 'taken', 'restocked'])),
             ],
             'payments' => $order->payments->map(fn (Payment $payment): array => [
-                ...$payment->only(['id', 'provider', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge', 'error']),
-                'title' => $providers->paidWith($payment->provider, 'en', $payment->method),
+                ...$payment->only(['id', 'provider', 'status', 'amount', 'currency', 'received', 'received_currency', 'charge']),
+                'error' => StoredText::inPanel($payment->error),
+                'title' => $providers->paidWith($payment->provider, app()->getLocale(), $payment->method),
                 'created_at' => $payment->created_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
                 // Money that is no part of the order can only go back as a whole.
@@ -94,14 +96,15 @@ class OrdersController extends Controller
                     ? max(0, (int) $payment->received - (int) $order->refunds->where('payment_id', $payment->id)->where('status', '!=', RefundStatus::Failed)->sum('amount')) : 0,
             ]),
             'refunds' => $order->refunds->load('payment')->map(fn (Refund $refund): array => [
-                ...$refund->only(['id', 'status', 'amount', 'shipping', 'lines', 'free_amount', 'reason', 'is_outside', 'error']),
+                ...$refund->only(['id', 'status', 'amount', 'shipping', 'lines', 'free_amount', 'reason', 'is_outside']),
+                'error' => StoredText::inPanel($refund->error),
                 'currency' => $refund->payment->received_currency ?? $order->currency,
                 'is_of_order' => $refund->payment_id === $paidBy?->id,
                 'created_at' => $refund->created_at?->toIso8601String(),
                 'done_at' => $refund->done_at?->toIso8601String(),
             ]),
             'mails' => $order->mails->map(fn (Mail $mail): array => [
-                ...$mail->only(['id', 'kind', 'status', 'error']), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String(),
+                ...$mail->only(['id', 'kind', 'status']), 'error' => StoredText::inPanel($mail->error), 'at' => ($mail->sent_at ?? $mail->created_at)->toIso8601String(),
             ]),
             'withdrawals' => $order->withdrawals->map(WithdrawalsController::shown(...)),
             'history' => $order->history->map(fn (OrderEntry $entry): array => [
@@ -230,7 +233,7 @@ class OrdersController extends Controller
         try {
             Payments::settle($payment);
         } catch (ProviderUnreachable $unreachable) {
-            throw ValidationException::withMessages(['ask' => $unreachable->getMessage()]);
+            throw ValidationException::withMessages(['ask' => (string) StoredText::inPanel($unreachable->getMessage())]);
         }
 
         return $this->done($order, $payment->status === PaymentStatus::Paid ? __('The provider has the money.') : __('The provider was asked.'));

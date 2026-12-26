@@ -1,0 +1,11 @@
+{
+    "about": "What App\\RevisionConflict says of what this module holds.",
+    "keys": [
+        "This article was deleted in the meantime. Nothing was saved.",
+        "This article was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "This author was deleted in the meantime. Nothing was saved.",
+        "This author was changed after you opened it. Nothing was saved, so that the other change is not lost.",
+        "This category was deleted in the meantime. Nothing was saved.",
+        "This category was changed after you opened it. Nothing was saved, so that the other change is not lost."
+    ]
+}

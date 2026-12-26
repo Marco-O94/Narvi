@@ -2,6 +2,7 @@ import { Building2, Eye, UserRound } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { SectionCard } from '@/components/section-card';
+import { language, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 export type PreviewedAuthor = {
@@ -52,15 +53,13 @@ const Gap = ({ children }: { children: ReactNode }) => (
     <span className="text-xs/4.5 text-muted-foreground">{children}</span>
 );
 
-const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
-
 /**
  * How the byline and the author block show what is written in the form. Drawn here and not with the blocks, which take what the
  * server found and leave no place for what is missing: when those blocks change, change this too.
  */
 export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
     const { kind, picture, role, about, page } = author;
-    const name = author.name.trim() || 'Their name';
+    const name = author.name.trim() || t('Their name');
     // Not links: nothing is to be opened from here.
     const link = 'underline underline-offset-4';
 
@@ -85,11 +84,11 @@ export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
     );
 
     return (
-        <SectionCard icon={Eye} title="What visitors see" flush>
+        <SectionCard icon={Eye} title={t('What visitors see')} flush>
             <div className="divide-y bg-background text-sm/6 wrap-anywhere">
                 <div className="space-y-3 px-5 pt-4 pb-6 md:px-6">
                     <p className="text-xs/4 font-medium text-muted-foreground">
-                        Under the title of an article
+                        {t('Under the title of an article')}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y py-4 text-sm/5">
                         <div className="flex min-w-0 items-center gap-3">
@@ -101,7 +100,7 @@ export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
                             <div className="min-w-0">
                                 <p className="text-base/6">
                                     <span className="text-muted-foreground">
-                                        By
+                                        {t('By')}
                                     </span>{' '}
                                     <strong
                                         className={cn(
@@ -113,21 +112,23 @@ export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
                                     </strong>
                                 </p>
                                 <p className="text-muted-foreground">
-                                    {role.trim() || <Gap>No role</Gap>}
+                                    {role.trim() || <Gap>{t('No role')}</Gap>}
                                 </p>
                             </div>
                         </div>
                         <p>
                             <span className="text-muted-foreground">
-                                Published
+                                {t('Published', {}, 'article')}
                             </span>{' '}
-                            {day.format(new Date())}
+                            {new Date().toLocaleDateString(language(), {
+                                dateStyle: 'long',
+                            })}
                         </p>
                     </div>
                 </div>
                 <div className="space-y-4 px-5 pt-4 pb-6 md:px-6">
                     <p className="text-xs/4 font-medium text-muted-foreground">
-                        On the page about them
+                        {t('On the page about them')}
                     </p>
                     <div className="rounded-lg bg-muted p-5">
                         <div className="flex items-center gap-4">
@@ -153,25 +154,29 @@ export function AuthorPreview({ author }: { author: PreviewedAuthor }) {
                             </p>
                         ) : (
                             <p className="mt-4">
-                                <Gap>Nothing on what they know</Gap>
+                                <Gap>{t('Nothing on what they know')}</Gap>
                             </p>
                         )}
                         <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-3 gap-y-4">
                             {list(
-                                'Qualifications',
+                                t('Qualifications'),
                                 author.qualifications,
-                                'None written',
+                                t('None written'),
                             )}
-                            {list('Subjects', author.subjects, 'None written')}
                             {list(
-                                'Elsewhere',
+                                t('Subjects'),
+                                author.subjects,
+                                t('None written'),
+                            )}
+                            {list(
+                                t('Elsewhere'),
                                 // As Blocks::authors() writes them.
                                 author.profiles.map((address) =>
                                     address
                                         .replace(/^https:\/\/(www\.)?/i, '')
                                         .replace(/\/+$/, ''),
                                 ),
-                                'No public profile',
+                                t('No public profile'),
                                 link,
                             )}
                         </dl>

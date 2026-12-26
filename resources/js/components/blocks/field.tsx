@@ -9,15 +9,16 @@ import {
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { inSentences } from '@/components/blocks/block-groups';
 import { ImageInput } from '@/components/blocks/image-input';
 import { LinkInput } from '@/components/blocks/link-input';
 import {
     firstText,
     fits,
-    humanise,
     initialValue,
     isBlank,
     itemName,
+    labelOf,
     schemaType,
     wordOf,
 } from '@/components/blocks/schema';
@@ -45,6 +46,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 const inputTypes: Record<string, string> = {
@@ -86,7 +88,7 @@ export function ObjectFields({
         }
 
         const required = schema.required?.includes(name) ?? false;
-        const label = property.title ?? humanise(name);
+        const label = labelOf(name, property);
 
         return (
             // The builder finds the field of a problem by its path.
@@ -129,7 +131,9 @@ export function ObjectFields({
                     }}
                 />
                 {/* After the field, which is the first that the builder and the keyboard go to. */}
-                {property.tip && <Tip label={label}>{property.tip}</Tip>}
+                {property.tip && (
+                    <Tip label={label}>{inSentences(property.tip)}</Tip>
+                )}
             </div>
         );
     });
@@ -159,6 +163,7 @@ function Field({ value: given, ...others }: FieldProps) {
     const { label, schema, required, path, errors, onChange } = props;
     const id = useId();
     const error = errors[path];
+    const description = schema.description && inSentences(schema.description);
     const type = schemaType(schema);
     const options =
         schema.enum ?? (schema.const === undefined ? null : [schema.const]);
@@ -175,7 +180,7 @@ function Field({ value: given, ...others }: FieldProps) {
                     id={`${id}-hint`}
                     className="text-xs/5 text-pretty text-muted-foreground"
                 >
-                    {schema.description}
+                    {description}
                 </p>
             )}
             <InputError id={`${id}-error`} message={error} />
@@ -239,7 +244,9 @@ function Field({ value: given, ...others }: FieldProps) {
                             )
                         }
                     >
-                        {value === undefined ? 'Add' : 'Remove'} {label}
+                        {t(value === undefined ? 'Add :name' : 'Remove :name', {
+                            name: label,
+                        })}
                     </Button>
                 )}
             </fieldset>
@@ -272,7 +279,7 @@ function Field({ value: given, ...others }: FieldProps) {
         <FieldRow
             id={id}
             label={label}
-            hint={schema.description}
+            hint={description}
             error={error}
             required={required}
         >
@@ -338,12 +345,12 @@ function Field({ value: given, ...others }: FieldProps) {
                                 aria-required={required}
                                 className="w-full"
                             >
-                                <SelectValue placeholder="Choose" />
+                                <SelectValue placeholder={t('Choose')} />
                             </SelectTrigger>
                             <SelectContent avoidCollisions>
                                 {canBeUnset && (
                                     <SelectItem value="unset">
-                                        Not set
+                                        {t('Not set')}
                                     </SelectItem>
                                 )}
                                 {options.map((option, index) => (
@@ -480,7 +487,7 @@ function Items(props: FieldProps) {
                     // Not a button: the keyboard moves an item with the arrows beside it.
                     <span
                         aria-hidden="true"
-                        title="Drag to move"
+                        title={t('Drag to move')}
                         onPointerDown={(event) =>
                             dragItem(event, (from, to) =>
                                 drop.current(from, to),
@@ -495,10 +502,18 @@ function Items(props: FieldProps) {
                     <div className="flex shrink-0 *:w-7 *:text-muted-foreground">
                         {(
                             [
-                                [-1, 'up', ArrowUp],
-                                [1, 'down', ArrowDown],
+                                [
+                                    -1,
+                                    t('Move :name up', { name: itemLabel }),
+                                    ArrowUp,
+                                ],
+                                [
+                                    1,
+                                    t('Move :name down', { name: itemLabel }),
+                                    ArrowDown,
+                                ],
                             ] as const
-                        ).map(([by, direction, Icon]) => {
+                        ).map(([by, label, Icon]) => {
                             const isEnd = !(index + by in items);
 
                             return (
@@ -509,7 +524,7 @@ function Items(props: FieldProps) {
                                     size="icon"
                                     className="aria-disabled:opacity-40"
                                     data-move={by}
-                                    aria-label={`Move ${itemLabel} ${direction}`}
+                                    aria-label={label}
                                     // Not disabled: at the end of the list the button would lose the focus.
                                     aria-disabled={isEnd}
                                     onClick={({ currentTarget }) =>
@@ -531,7 +546,7 @@ function Items(props: FieldProps) {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            aria-label={`Remove ${itemLabel}`}
+                            aria-label={t('Remove :name', { name: itemLabel })}
                             onClick={() => remove(index)}
                         >
                             <X />
@@ -639,7 +654,12 @@ function Items(props: FieldProps) {
                 disabled={items.length >= (schema.maxItems ?? Infinity)}
                 onClick={() => arrange([...places, -1])}
             >
-                <Plus /> Add {itemSchema.title?.toLowerCase() ?? 'item'}
+                <Plus />{' '}
+                {itemSchema.title
+                    ? t('Add :name', {
+                          name: t(itemSchema.title).toLowerCase(),
+                      })
+                    : t('Add item')}
             </Button>
         </>
     );

@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import {
+    bare,
     dateOf,
     digitsOf,
     priced,
@@ -36,6 +37,7 @@ import {
     Refused,
 } from '@/pages/modules/shop/product-parts';
 import type { ProductHead } from '@/pages/modules/shop/product-parts';
+import { msg, t, tx } from '@/lib/t';
 
 export type PricedVariant = Asked & {
     sku: string;
@@ -69,10 +71,10 @@ export type PricesProps = {
 const address = '/admin/shop/products';
 
 const names: Record<string, string> = {
-    price: 'price',
-    sale_price: 'sale price',
-    sale_from: 'beginning of the reduction',
-    sale_until: 'end of the reduction',
+    price: msg('the price of :name'),
+    sale_price: msg('the sale price of :name'),
+    sale_from: msg('the beginning of the reduction of :name'),
+    sale_until: msg('the end of the reduction of :name'),
 };
 
 /** A moment as the field of a browser wants it, in the time zone of the person. */
@@ -237,7 +239,7 @@ function PriceForm({
 
     return (
         <>
-            <Head title={`Prices of ${product.title}`} />
+            <Head title={t('Prices of :title', { title: product.title })} />
             {leaveDialog}
 
             <Page>
@@ -250,7 +252,7 @@ function PriceForm({
                                 form="prices"
                                 disabled={form.processing || !form.isDirty}
                             >
-                                Save prices
+                                {t('Save prices')}
                             </Button>
                         )
                     }
@@ -261,9 +263,18 @@ function PriceForm({
                         places={Object.keys(errors).map((key) => {
                             const { index, name } = placeOf(key, sent);
 
+                            const of = variants[index]
+                                ? nameOf(variants[index])
+                                : t('a variant');
+
                             return {
                                 key,
-                                label: `the ${names[name] ?? name} of ${variants[index] ? nameOf(variants[index]) : 'a variant'}`,
+                                label: names[name]
+                                    ? t(names[name], { name: of })
+                                    : t('the :field of :name', {
+                                          field: name,
+                                          name: of,
+                                      }),
                                 go: () => {
                                     flushSync(() =>
                                         setChosen(Math.max(0, index)),
@@ -283,10 +294,16 @@ function PriceForm({
                         <Lock aria-hidden="true" />
                         <AlertDescription className="text-foreground">
                             <p>
-                                <strong className="font-semibold">
-                                    Only administrators change prices.
-                                </strong>{' '}
-                                You can read them here.
+                                {tx(
+                                    '<strong>Only administrators change prices.</strong> You can read them here.',
+                                    {
+                                        strong: (words) => (
+                                            <strong className="font-semibold">
+                                                {words}
+                                            </strong>
+                                        ),
+                                    },
+                                )}
                             </p>
                         </AlertDescription>
                     </Alert>
@@ -341,22 +358,26 @@ function PriceForm({
                                 >
                                     <div className="space-y-5">
                                         <h3 className="text-sm/5 font-semibold">
-                                            Reduction
+                                            {t('Reduction')}
                                         </h3>
                                         {saleField(
                                             'sale_price',
-                                            `Sale price, ${currency}`,
-                                            'Empty when there is none.',
+                                            t('Sale price, :currency', {
+                                                currency,
+                                            }),
+                                            t('Empty when there is none.'),
                                         )}
                                         {saleField(
                                             'sale_from',
-                                            'From',
-                                            'Empty for now. In the time zone of your computer.',
+                                            t('From', {}, 'day'),
+                                            t(
+                                                'Empty for now. In the time zone of your computer.',
+                                            ),
                                         )}
                                         {saleField(
                                             'sale_until',
-                                            'Until',
-                                            'Empty until you end it.',
+                                            t('Until', {}, 'day'),
+                                            t('Empty until you end it.'),
                                         )}
                                     </div>
                                 </SectionCard>
@@ -365,24 +386,28 @@ function PriceForm({
                     >
                         <SectionCard
                             icon={Tag}
-                            title="Prices of the variants"
+                            title={t('Prices of the variants')}
                             flush
                         >
                             <DataTable
                                 className="min-w-150"
                                 columns={[
-                                    { title: 'Variant', width: '34%' },
+                                    { title: t('Variant'), width: '34%' },
                                     {
-                                        title: `Visitors pay, ${currency}`,
+                                        title: t('Visitors pay, :currency', {
+                                            currency,
+                                        }),
                                         width: '21%',
                                         numeric: true,
                                     },
                                     {
-                                        title: `Price, ${currency}`,
+                                        title: t('Price, :currency', {
+                                            currency,
+                                        }),
                                         width: '20%',
                                         numeric: true,
                                     },
-                                    { title: 'Reduced to' },
+                                    { title: t('Reduced to') },
                                 ]}
                             >
                                 {variants.map((variant, index) => {
@@ -405,7 +430,14 @@ function PriceForm({
                                                             aria-pressed={
                                                                 index === chosen
                                                             }
-                                                            aria-label={`Reduction and history of ${nameOf(variant)}`}
+                                                            aria-label={t(
+                                                                'Reduction and history of :name',
+                                                                {
+                                                                    name: nameOf(
+                                                                        variant,
+                                                                    ),
+                                                                },
+                                                            )}
                                                             onClick={() =>
                                                                 setChosen(index)
                                                             }
@@ -427,22 +459,24 @@ function PriceForm({
                                                     <>
                                                         <s className="text-xs text-muted-foreground">
                                                             <span className="sr-only">
-                                                                Before:{' '}
+                                                                {t(
+                                                                    'Before:',
+                                                                )}{' '}
                                                             </span>
-                                                            {written(
+                                                            {bare(
                                                                 variant.earlier_price,
-                                                                digits,
+                                                                currency,
                                                             )}
-                                                        </s>{' '}
+                                                        </s>
                                                     </>
                                                 )}
                                                 {variant.now === null ? (
-                                                    'No price'
+                                                    t('No price')
                                                 ) : (
                                                     <strong className="font-semibold">
-                                                        {written(
+                                                        {bare(
                                                             variant.now,
-                                                            digits,
+                                                            currency,
                                                         )}
                                                     </strong>
                                                 )}
@@ -450,7 +484,15 @@ function PriceForm({
                                             <DataCell>
                                                 <Input
                                                     id={id}
-                                                    aria-label={`Price of ${nameOf(variant)}, ${currency}`}
+                                                    aria-label={t(
+                                                        'Price of :name, :currency',
+                                                        {
+                                                            name: nameOf(
+                                                                variant,
+                                                            ),
+                                                            currency,
+                                                        },
+                                                    )}
                                                     aria-invalid={
                                                         error ? true : undefined
                                                     }
@@ -487,9 +529,10 @@ function PriceForm({
                             </DataTable>
                             <div className="border-t px-5 py-3 text-xs/4 text-muted-foreground md:px-6">
                                 <p>
-                                    Prices are with VAT, and every one is kept.
-                                    A reduction is shown from the lowest price
-                                    of the {days} days before it.
+                                    {t(
+                                        'Prices are with VAT, and every one is kept. A reduction is shown from the lowest price of the :days days before it.',
+                                        { days },
+                                    )}
                                 </p>
                             </div>
                         </SectionCard>
@@ -498,7 +541,9 @@ function PriceForm({
                             <Appear key={chosen}>
                                 <SectionCard
                                     icon={HistoryIcon}
-                                    title={`History of ${nameOf(variant)}`}
+                                    title={t('History of :name', {
+                                        name: nameOf(variant),
+                                    })}
                                 >
                                     <History entries={variant.history} />
                                 </SectionCard>
@@ -522,14 +567,16 @@ function Reduction({
     const [now] = useState(() => local(new Date().toISOString()));
 
     if (row.sale_price === '') {
-        return <span className="sr-only">No reduction</span>;
+        return <span className="sr-only">{t('No reduction')}</span>;
     }
 
     const when =
         row.sale_from > now
-            ? `from ${dateOf(row.sale_from)}`
+            ? t('from :date', { date: dateOf(row.sale_from) })
             : row.sale_until !== '' &&
-              `${row.sale_until > now ? 'until' : 'ended'} ${dateOf(row.sale_until)}`;
+              t(row.sale_until > now ? 'until :date' : 'ended :date', {
+                  date: dateOf(row.sale_until),
+              });
 
     return (
         <>
@@ -552,14 +599,20 @@ function noteOf(
 ) {
     return now === null
         ? published
-            ? 'It has no price, so visitors do not see it.'
-            : 'It has no price, so the product cannot be published.'
+            ? t('It has no price, so visitors do not see it.')
+            : t('It has no price, so the product cannot be published.')
         : !published
-          ? 'A draft: nobody is asked this yet.'
+          ? t('A draft: nobody is asked this yet.')
           : earlier_price !== null
-            ? `${written(earlier_price, digitsOf(currency))} is the lowest price of the ${days} days before.`
+            ? t(':price is the lowest price of the :days days before.', {
+                  price: bare(earlier_price, currency),
+                  days,
+              })
             : now === sale_price &&
-              `It is not shown as a reduction, because nobody was asked a higher price in the ${days} days before.`;
+              t(
+                  'It is not shown as a reduction, because nobody was asked a higher price in the :days days before.',
+                  { days },
+              );
 }
 
 type Entries = PricedVariant['history'];
@@ -613,7 +666,6 @@ export function stepsOf(entries: Entries, now: number): [number, number][] {
 function History({ entries }: { entries: Entries }) {
     const [now] = useState(() => Date.now());
     const { currency } = entries[0];
-    const digits = digitsOf(currency);
     // An amount in another currency has no place on the same line.
     const steps = stepsOf(
         entries.filter((entry) => entry.currency === currency),
@@ -645,9 +697,11 @@ function History({ entries }: { entries: Entries }) {
                     <div
                         role="img"
                         aria-label={steps
-                            .map(
-                                ([at, amount]) =>
-                                    `${priced(amount, currency)} from ${dateOf(new Date(at).toISOString())}`,
+                            .map(([at, amount]) =>
+                                t(':price from :date', {
+                                    price: priced(amount, currency),
+                                    date: dateOf(new Date(at).toISOString()),
+                                }),
                             )
                             .join(', ')}
                         className="relative h-36 border-b"
@@ -682,7 +736,7 @@ function History({ entries }: { entries: Entries }) {
                                             : { left: `${x(at)}%` }),
                                     }}
                                 >
-                                    {written(amount, digits)}
+                                    {bare(amount, currency)}
                                 </span>
                             );
                         })}
@@ -694,7 +748,7 @@ function History({ entries }: { entries: Entries }) {
                     </div>
                     <figcaption className="mt-1 flex justify-between text-xs/4 text-muted-foreground">
                         <span>{dateOf(new Date(first).toISOString())}</span>
-                        <span>Today</span>
+                        <span>{t('Today')}</span>
                     </figcaption>
                 </figure>
             )}
@@ -714,11 +768,20 @@ function History({ entries }: { entries: Entries }) {
                             {entry.sale_price !== null && (
                                 <span className="block text-xs/4 text-muted-foreground">
                                     {[
-                                        `in place of ${written(entry.price, digitsOf(entry.currency))}`,
+                                        t('in place of :price', {
+                                            price: bare(
+                                                entry.price!,
+                                                entry.currency,
+                                            ),
+                                        }),
                                         entry.sale_from &&
-                                            `from ${dateOf(entry.sale_from)}`,
+                                            t('from :date', {
+                                                date: dateOf(entry.sale_from),
+                                            }),
                                         entry.sale_until &&
-                                            `until ${dateOf(entry.sale_until)}`,
+                                            t('until :date', {
+                                                date: dateOf(entry.sale_until),
+                                            }),
                                     ]
                                         .filter(Boolean)
                                         .join(', ')}
@@ -728,7 +791,7 @@ function History({ entries }: { entries: Entries }) {
                         <span className="flex flex-wrap items-center justify-end gap-x-3 text-muted-foreground">
                             {!entry.public && (
                                 <StatusBadge state="off">
-                                    Not public
+                                    {t('Not public')}
                                 </StatusBadge>
                             )}
                             {dateOf(entry.since)}

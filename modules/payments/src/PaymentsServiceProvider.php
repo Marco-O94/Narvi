@@ -12,5 +12,6 @@ class PaymentsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'payments');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
     }
 }

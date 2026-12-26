@@ -32,6 +32,7 @@ import {
     Video,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { msg, t } from '@/lib/t';
 
 /** The groups of blocks, in the order in which the panel lists them. */
 export const blockGroups = [
@@ -127,11 +128,11 @@ export function findBlocks<
     const words = wordsOf(text);
     const isNamed = ({ type, title }: T) =>
         // The namespace only for who writes it: every block of Narvi is of "core".
-        `${title} ${text.includes('/') ? type : type.split('/')[1]}`
+        `${t(title)} ${text.includes('/') ? type : type.split('/')[1]}`
             .toLowerCase()
             .includes(text);
     const isTold = ({ description }: T) => {
-        const said = wordsOf(description);
+        const said = wordsOf(inSentences(description));
 
         return words.length > 0 && words.every((word) => said.includes(word));
     };
@@ -142,11 +143,25 @@ export function findBlocks<
     return [
         ...groupBlocks(blocks.filter(isNamed)),
         ...(told.length > 0
-            ? [{ title: 'In the description', blocks: told }]
+            ? [{ title: msg('In the description'), blocks: told }]
             : []),
     ];
 }
 
-/** What a block is, without how to use it. */
-export const firstSentence = (text: string) =>
-    /^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;
+const startOf = (text: string) => /^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;
+
+/** What a block is, without how to use it, in the language of the panel. Its text is translated whole or sentence by sentence: see inSentences(). */
+export function firstSentence(text: string) {
+    const whole = t(text);
+
+    return whole === text ? t(startOf(text)) : startOf(whole);
+}
+
+/** A description of a block or of a setting, in the language of the panel: translated whole, or else each sentence as a text of its own. */
+export function inSentences(text: string) {
+    const whole = t(text);
+
+    return whole === text ? text.replace(sentences, (one) => t(one)) : whole;
+}
+
+const sentences = /\S.*?(?:[.!?](?=\s|$)|$)/gs;

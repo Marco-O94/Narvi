@@ -10,6 +10,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { t } from '@/lib/t';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
 type Props = {
@@ -33,20 +34,24 @@ export default function TwoFactorRecoveryCodes({
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline">View recovery codes</Button>
+                <Button variant="outline">{t('View recovery codes')}</Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Recovery codes</DialogTitle>
+                <DialogTitle>{t('Recovery codes')}</DialogTitle>
                 <DialogDescription>
-                    Each code logs you in once, in place of the one from your
-                    phone. Keep them in a password manager.
+                    {t(
+                        'Each code logs you in once, in place of the one from your phone. Keep them in a password manager.',
+                    )}
                 </DialogDescription>
 
                 {errors.length > 0 ? (
-                    <Refusal title="Something went wrong" errors={errors} />
+                    <Refusal
+                        title={t('Something went wrong')}
+                        errors={errors}
+                    />
                 ) : (
                     <ul
-                        aria-label="Recovery codes"
+                        aria-label={t('Recovery codes')}
                         aria-busy={recoveryCodesList.length === 0}
                         className="grid gap-x-6 gap-y-1 rounded-lg bg-muted p-4 font-mono text-[0.8125rem]/5 sm:grid-cols-2"
                     >
@@ -68,7 +73,7 @@ export default function TwoFactorRecoveryCodes({
                     id="regenerate-warning"
                     className="text-xs/5 text-muted-foreground"
                 >
-                    With new codes the old ones stop working.
+                    {t('With new codes the old ones stop working.')}
                 </p>
                 <DialogFooter>
                     <Form
@@ -82,7 +87,7 @@ export default function TwoFactorRecoveryCodes({
                                 disabled={processing}
                                 aria-describedby="regenerate-warning"
                             >
-                                Make new codes
+                                {t('Make new codes')}
                             </Button>
                         )}
                     </Form>

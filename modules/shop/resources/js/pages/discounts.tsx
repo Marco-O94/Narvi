@@ -34,12 +34,14 @@ import {
     day,
     digitsOf,
     priced,
+    rateOf,
     typed,
     written,
 } from '@/pages/modules/shop/amounts';
 import { FormDialog, useDialogs } from '@/components/form-dialog';
 import { local, moment } from '@/pages/modules/shop/prices';
 import type { Paginated } from '@/types';
+import { msg, t } from '@/lib/t';
 
 type Kind = 'percent' | 'amount' | 'shipping';
 
@@ -62,17 +64,17 @@ export type Discount = {
 
 const address = '/admin/shop/discounts';
 const kinds: Record<Kind, string> = {
-    percent: 'A percentage off the products',
-    amount: 'An amount off the products',
-    shipping: 'Free delivery',
+    percent: msg('A percentage off the products'),
+    amount: msg('An amount off the products'),
+    shipping: msg('Free delivery'),
 };
 const percent = (value: number) => String(Number(written(value, 2)));
 const worth = ({ kind, value }: Discount, currency: string) =>
     kind === 'percent'
-        ? `${percent(value!)}%`
+        ? `${rateOf(value!)}%`
         : kind === 'amount'
           ? priced(value!, currency)
-          : 'Free delivery';
+          : t('Free delivery');
 
 export default function Discounts({
     discounts,
@@ -86,26 +88,28 @@ export default function Discounts({
 
     return (
         <>
-            <Head title="Discount codes" />
+            <Head title={t('Discount codes')} />
 
             <Page>
                 <PageHeader
-                    title="Discount codes"
-                    description="An order takes one code. A code for everybody can count as an announced reduction, for which the lowest price of the last 30 days matters: ask whoever advises you."
+                    title={t('Discount codes')}
+                    description={t(
+                        'An order takes one code. A code for everybody can count as an announced reduction, for which the lowest price of the last 30 days matters: ask whoever advises you.',
+                    )}
                     actions={
                         <Button ref={add} onClick={() => show('add')}>
-                            Add code
+                            {t('Add code')}
                         </Button>
                     }
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Discount codes"
+                        label={t('Discount codes')}
                         search={
                             <ListSearch
                                 list={discounts}
-                                label="Search by code"
+                                label={t('Search by code')}
                             />
                         }
                     >
@@ -113,17 +117,17 @@ export default function Discounts({
                             <DataTable
                                 className="min-w-170"
                                 columns={[
-                                    { title: 'Code', width: '22%' },
-                                    { title: 'It gives', width: '22%' },
-                                    { title: 'When', width: '24%' },
+                                    { title: t('Code'), width: '22%' },
+                                    { title: t('It gives'), width: '22%' },
+                                    { title: t('When'), width: '24%' },
                                     {
-                                        title: 'Used',
+                                        title: t('Used'),
                                         width: '12%',
                                         numeric: true,
                                     },
-                                    { title: 'State', width: '14%' },
+                                    { title: t('State'), width: '14%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('Actions'),
                                         width: '6%',
                                         hidden: true,
                                     },
@@ -141,24 +145,30 @@ export default function Discounts({
                         ) : discounts.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No code matches “${discounts.search}”`}
+                                title={t('No code matches “:search”', {
+                                    search: discounts.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={TicketPercent}
-                                title="No codes yet"
+                                title={t('No codes yet')}
                             >
-                                Visitors type one in the cart to pay less.
+                                {t(
+                                    'Visitors type one in the cart to pay less.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={discounts} label="Discount codes" />
+                    <Pagination list={discounts} label={t('Discount codes')} />
                 </div>
             </Page>
 
@@ -196,31 +206,40 @@ function DiscountRow({
                 {worth(discount, currency)}
                 {discount.minimum !== null && (
                     <span className="block text-xs/4 text-muted-foreground">
-                        from {priced(discount.minimum, currency)}
+                        {t('from :price', {
+                            price: priced(discount.minimum, currency),
+                        })}
                     </span>
                 )}
             </DataCell>
             <DataCell quiet>
                 {[
-                    discount.starts_at && `from ${day(discount.starts_at)}`,
-                    discount.ends_at && `until ${day(discount.ends_at)}`,
+                    discount.starts_at &&
+                        t('from :date', { date: day(discount.starts_at) }),
+                    discount.ends_at &&
+                        t('until :date', { date: day(discount.ends_at) }),
                 ]
                     .filter(Boolean)
-                    .join(', ') || 'Always'}
+                    .join(', ') || t('Always')}
             </DataCell>
             <DataCell numeric>
                 {discount.max_uses === null
                     ? discount.uses
-                    : `${discount.uses} of ${discount.max_uses}`}
+                    : t(':uses of :max_uses', {
+                          uses: discount.uses,
+                          max_uses: discount.max_uses,
+                      })}
             </DataCell>
             <DataCell>
                 <State discount={discount} />
             </DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${discount.code}`}>
+                <RowMenu
+                    label={t('Actions for :code', { code: discount.code })}
+                >
                     <DropdownMenuItem onSelect={() => show('edit')}>
                         <Pencil aria-hidden="true" />
-                        Edit
+                        {t('Edit')}
                     </DropdownMenuItem>
                     {discount.uses === 0 && (
                         <DropdownMenuItem
@@ -228,7 +247,7 @@ function DiscountRow({
                             onSelect={() => show('delete')}
                         >
                             <Trash2 aria-hidden="true" />
-                            Delete code
+                            {t('Delete code')}
                         </DropdownMenuItem>
                     )}
                 </RowMenu>
@@ -239,9 +258,9 @@ function DiscountRow({
                 />
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete ${discount.code}?`}
-                    description="No order used it."
-                    confirmLabel="Delete code"
+                    title={t('Delete :code?', { code: discount.code })}
+                    description={t('No order used it.')}
+                    confirmLabel={t('Delete code')}
                     form={{ action: discount.url, method: 'delete' }}
                     fallbackFocus={addButton}
                 />
@@ -253,14 +272,14 @@ function DiscountRow({
 function State({ discount }: { discount: Discount }) {
     const now = new Date();
     const [state, text] = !discount.is_active
-        ? (['off', 'Off'] as const)
+        ? (['off', t('Off')] as const)
         : discount.ends_at && new Date(discount.ends_at) <= now
-          ? (['off', 'Ended'] as const)
+          ? (['off', t('Ended', {}, 'code')] as const)
           : discount.max_uses !== null && discount.uses >= discount.max_uses
-            ? (['off', 'Used up'] as const)
+            ? (['off', t('Used up', {}, 'code')] as const)
             : discount.starts_at && new Date(discount.starts_at) > now
-              ? (['off', 'Later'] as const)
-              : (['done', 'On'] as const);
+              ? (['off', t('Later', {}, 'code')] as const)
+              : (['done', t('On')] as const);
 
     return <StatusBadge state={state}>{text}</StatusBadge>;
 }
@@ -282,12 +301,16 @@ function DiscountDialog({
     return (
         <FormDialog
             {...dialog}
-            title={discount ? `Edit ${discount.code}` : 'Add a code'}
-            description={
+            title={
+                discount
+                    ? t('Edit :code', { code: discount.code })
+                    : t('Add a code')
+            }
+            description={t(
                 discount
                     ? 'The code and its kind stay. Orders that were placed keep their discount.'
-                    : 'The code and its kind cannot change later.'
-            }
+                    : 'The code and its kind cannot change later.',
+            )}
         >
             <Form
                 action={discount?.url ?? address}
@@ -360,8 +383,10 @@ function DiscountDialog({
                         <>
                             <FieldRow
                                 id="code"
-                                label="Code"
-                                hint="Letters, digits and hyphens. Capital letters or not makes no difference."
+                                label={t('Code')}
+                                hint={t(
+                                    'Letters, digits and hyphens. Capital letters or not makes no difference.',
+                                )}
                                 required
                                 error={errors.code}
                             >
@@ -379,7 +404,7 @@ function DiscountDialog({
                             </FieldRow>
                             <FieldRow
                                 id="kind"
-                                label="What it gives"
+                                label={t('What it gives')}
                                 error={errors.kind}
                             >
                                 {(control) => (
@@ -403,7 +428,7 @@ function DiscountDialog({
                                                         key={name}
                                                         value={name}
                                                     >
-                                                        {text}
+                                                        {t(text)}
                                                     </SelectItem>
                                                 ),
                                             )}
@@ -412,15 +437,17 @@ function DiscountDialog({
                                 )}
                             </FieldRow>
                             <p className="text-sm/6 text-muted-foreground">
-                                Leave empty what has no limit.
+                                {t('Leave empty what has no limit.')}
                             </p>
                             <div className="grid items-start gap-5 sm:grid-cols-2">
                                 {kind !== 'shipping' &&
                                     field(
                                         'value',
                                         kind === 'percent'
-                                            ? 'Percentage'
-                                            : `Amount in ${currency}`,
+                                            ? t('Percentage')
+                                            : t('Amount in :currency', {
+                                                  currency,
+                                              }),
                                         discount?.value == null
                                             ? ''
                                             : kind === 'percent'
@@ -429,29 +456,31 @@ function DiscountDialog({
                                     )}
                                 {field(
                                     'minimum',
-                                    `Minimum spent on products, ${currency}`,
+                                    t('Minimum spent on products, :currency', {
+                                        currency,
+                                    }),
                                     written(discount?.minimum ?? null, digits),
                                 )}
                                 {field(
                                     'starts_at',
-                                    'From',
+                                    t('From', {}, 'day'),
                                     local(discount?.starts_at ?? null),
                                 )}
                                 {field(
                                     'ends_at',
-                                    'Until',
+                                    t('Until', {}, 'day'),
                                     local(discount?.ends_at ?? null),
                                 )}
                                 {field(
                                     'max_uses',
-                                    'Orders in all',
+                                    t('Orders in all'),
                                     String(discount?.max_uses ?? ''),
                                 )}
                                 {field(
                                     'max_uses_each',
-                                    'Orders for each email',
+                                    t('Orders for each email'),
                                     String(discount?.max_uses_each ?? ''),
-                                    'Somebody can use another email.',
+                                    t('Somebody can use another email.'),
                                 )}
                             </div>
                             <div className="flex items-center gap-2">
@@ -461,16 +490,16 @@ function DiscountDialog({
                                     value="1"
                                     defaultChecked={discount?.is_active ?? true}
                                 />
-                                <Label htmlFor="is_active">On</Label>
+                                <Label htmlFor="is_active">{t('On')}</Label>
                             </div>
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button disabled={processing}>
-                                    {discount ? 'Save' : 'Add code'}
+                                    {t(discount ? 'Save' : 'Add code')}
                                 </Button>
                             </DialogFooter>
                         </>
@@ -481,6 +510,6 @@ function DiscountDialog({
     );
 }
 
-Discounts.layout = {
-    breadcrumbs: [{ title: 'Discount codes', href: address }],
-};
+Discounts.layout = () => ({
+    breadcrumbs: [{ title: t('Discount codes'), href: address }],
+});

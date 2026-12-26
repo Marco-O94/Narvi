@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ease, play, time } from '@/components/builder/motion';
 import type { Box } from '@/components/builder/elements';
 import { placed } from '@/components/builder/overlay';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** The two columns that a grid can have, by how much of the room the first one takes. The schema of core/grid has these and no others. */
@@ -62,7 +63,7 @@ export function ColumnHandle({
             data-part="columns"
             role="slider"
             tabIndex={0}
-            aria-label="Width of the columns"
+            aria-label={t('Width of the columns')}
             aria-orientation="horizontal"
             aria-valuemin={1}
             aria-valuemax={splits.length}

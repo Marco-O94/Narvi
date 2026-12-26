@@ -311,17 +311,17 @@ class Product extends Model
      */
     public static function messages(): array
     {
-        $code = 'A code holds letters without accents, digits, dots, hyphens, underscores and slashes, and begins with a letter or a digit.';
-        $slug = 'The name for addresses holds only lowercase letters, digits and hyphens, such as "winter-coat".';
+        $code = __('A code holds letters without accents, digits, dots, hyphens, underscores and slashes, and begins with a letter or a digit.');
+        $slug = __('The name for addresses holds only lowercase letters, digits and hyphens, such as "winter-coat".');
 
         return [
             'code.regex' => $code,
             'variants.*.sku.regex' => $code,
-            'variants.*.sku.distinct' => 'Two variants have the same code.',
+            'variants.*.sku.distinct' => __('Two variants have the same code.'),
             'slug.regex' => $slug,
             'translations.*.slug.regex' => $slug,
-            'category.exists' => 'No category has this name in its address. A person adds one in the panel.',
-            'variants.*.array' => 'A variant has only these fields: '.implode(', ', Variant::FIELDS).'. Its price is changed apart, by an administrator.',
+            'category.exists' => __('No category has this name in its address. A person adds one in the panel.'),
+            'variants.*.array' => __('A variant has only these fields: :fields. Its price is changed apart, by an administrator.', ['fields' => implode(', ', Variant::FIELDS)]),
         ];
     }
 
@@ -508,9 +508,9 @@ class Product extends Model
             [$width, $height, $bytes] = [$file['width'] ?? $media->width, $file['height'] ?? $media->height, $file['bytes'] ?? $media->size];
 
             $found = [
-                'format' => $file === null && ! in_array($media->mime_type, ['image/jpeg', 'image/png'], true) ? 'It has no copy in JPEG, which Meta and TikTok want. Upload it as a JPEG or a PNG.' : null,
-                'dimensions' => min($width, $height) < self::PICTURE_SIDE ? "Channels get it with $width × $height pixels, and want ".self::PICTURE_SIDE.' × '.self::PICTURE_SIDE.' or more.' : null,
-                'bytes' => $bytes > self::PICTURE_BYTES ? 'The file is larger than the 8 MB that Meta takes.' : null,
+                'format' => $file === null && ! in_array($media->mime_type, ['image/jpeg', 'image/png'], true) ? (string) __('It has no copy in JPEG, which Meta and TikTok want. Upload it as a JPEG or a PNG.') : null,
+                'dimensions' => min($width, $height) < self::PICTURE_SIDE ? (string) __('Channels get it with :width × :height pixels, and want :side × :side or more.', ['width' => $width, 'height' => $height, 'side' => self::PICTURE_SIDE]) : null,
+                'bytes' => $bytes > self::PICTURE_BYTES ? (string) __('The file is larger than the 8 MB that Meta takes.') : null,
             ];
 
             foreach ($found as $rule => $message) {
@@ -640,8 +640,8 @@ class Product extends Model
             : Translation::query()->where('language', $language)->where('slug', $slug)->where('product_id', '!=', $this->id ?? 0)->exists();
 
         return match (true) {
-            $slug === '' => 'Write the name for addresses, such as "winter-coat".',
-            $isTaken => "Another product, maybe a deleted one, has \"$slug\" in its address. Choose another one.",
+            $slug === '' => (string) __('Write the name for addresses, such as "winter-coat".'),
+            $isTaken => (string) __('Another product, maybe a deleted one, has ":slug" in its address. Choose another one.', ['slug' => $slug]),
             default => null,
         };
     }

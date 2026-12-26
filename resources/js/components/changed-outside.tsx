@@ -7,6 +7,7 @@ import { Appear } from '@/components/motion';
 import { RelativeTime } from '@/components/relative-time';
 import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { t, tx } from '@/lib/t';
 import { trash } from '@/routes/admin/pages';
 
 type Latest = {
@@ -91,15 +92,24 @@ export function ChangedOutside({
     }
 
     const { change } = latest;
+    const title =
+        what === 'page'
+            ? t(
+                  isGone
+                      ? 'This page was deleted after you opened it'
+                      : 'This page was changed after you opened it',
+              )
+            : t(
+                  isGone
+                      ? 'This site was deleted after you opened it'
+                      : 'This site was changed after you opened it',
+              );
 
     return (
         <Appear from={{ y: 6 }}>
             <Alert variant="warning">
                 <TriangleAlert aria-hidden="true" />
-                <AlertTitle>
-                    This {what} was {isGone ? 'deleted' : 'changed'} after you
-                    opened it
-                </AlertTitle>
+                <AlertTitle>{title}</AlertTitle>
                 <AlertDescription>
                     {change && (
                         <p>
@@ -110,22 +120,30 @@ export function ChangedOutside({
                     )}
                     {isGone ? (
                         <p>
-                            What you have here cannot be saved. If the page is
-                            still in the{' '}
-                            <Link
-                                href={trash()}
-                                className="underline underline-offset-4"
-                            >
-                                trash
-                            </Link>
-                            , restore it first.
+                            {tx(
+                                'What you have here cannot be saved. If the page is still in the <a>trash</a>, restore it first.',
+                                {
+                                    a: (words) => (
+                                        <Link
+                                            href={trash()}
+                                            className="underline underline-offset-4"
+                                        >
+                                            {words}
+                                        </Link>
+                                    ),
+                                },
+                            )}
                         </p>
                     ) : (
                         <>
                             <p>
                                 {isDirty
-                                    ? `From here you can no longer save the ${what}. ${reloadHint}`
-                                    : 'Reload to see the current version.'}
+                                    ? `${t(
+                                          what === 'page'
+                                              ? 'From here you can no longer save the page.'
+                                              : 'From here you can no longer save the site.',
+                                      )} ${t(reloadHint)}`
+                                    : t('Reload to see the current version.')}
                             </p>
                             <ReloadButton />
                         </>

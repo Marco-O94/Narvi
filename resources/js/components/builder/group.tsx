@@ -7,6 +7,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** Opens by itself when something in it was refused. Whoever closes it then is not contradicted until the problem changes. */
@@ -76,7 +77,7 @@ export function Group({
                                 aria-hidden="true"
                                 className="size-4 shrink-0 text-danger"
                             />
-                            <span className="sr-only">has problems</span>
+                            <span className="sr-only">{t('has problems')}</span>
                         </>
                     )}
                     <span className="min-w-0 flex-1 truncate text-right text-xs/4 text-muted-foreground group-data-[state=open]:invisible">

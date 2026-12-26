@@ -7,6 +7,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 /** A row of buttons, one of which is pressed: which part of the panel is shown. */
@@ -116,11 +117,11 @@ export const DeviceSegments = ({
     width: number;
     onWidth: (width: number) => void;
 }) => (
-    <Segments label="Width of the page">
+    <Segments label={t('Width of the page')}>
         {devices.map(({ name, width: own, icon: Icon }) => (
             <SegmentButton
                 key={name}
-                label={name}
+                label={t(name)}
                 active={own === width}
                 onClick={() => own !== width && onWidth(own)}
             >

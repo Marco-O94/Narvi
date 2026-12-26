@@ -13,7 +13,6 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
@@ -97,7 +96,7 @@ final readonly class Site
         return new self(
             name: $stored['site.name'] ?? config('app.name'),
             description: $description === '' ? null : $description,
-            language: $stored['site.language'] ?? str_replace('_', '-', app()->getLocale()),
+            language: $stored['site.language'] ?? str_replace('_', '-', config()->string('app.site_locale')),
             share_image: ($stored['site.share_image'] ?? '') ?: null,
             discourage_search: $stored['site.discourage_search'] ?? false,
             icon: ($stored['site.icon'] ?? '') ?: null,
@@ -226,7 +225,11 @@ final readonly class Site
         [$part, $language] = [...explode(' in ', $list), null];
 
         return [
-            'name' => "$part of the site".($language === null ? '' : ' in '.Languages::name($language)),
+            'name' => match (true) {
+                $language === null => $part === 'header' ? __('header of the site') : __('footer of the site'),
+                $part === 'header' => __('header of the site in :language', ['language' => Languages::inPanel($language)]),
+                default => __('footer of the site in :language', ['language' => Languages::inPanel($language)]),
+            },
             'href' => Gate::allows('administer') ? route('admin.site.part.edit', ['part' => $part, ...$language === null ? [] : ['language' => $language]], absolute: false) : null,
         ];
     }
@@ -367,11 +370,11 @@ final readonly class Site
         $refuse = fn (string $path, string $message, mixed $found = null): Violation => new Violation('texts', $path, 'texts', $message, $found);
 
         if (! $texts instanceof stdClass || array_any((array) $texts, fn (mixed $own): bool => ! $own instanceof stdClass || array_any((array) $own, fn (mixed $text): bool => ! is_string($text)))) {
-            return [$refuse('', 'The translated texts must be an object by language, each with the translation of a text by that text, such as {"en": {"Chi siamo": "About us"}}.')];
+            return [$refuse('', __('The translated texts must be an object by language, each with the translation of a text by that text, such as {"en": {"Chi siamo": "About us"}}.'))];
         }
 
         if (! SchemaValidator::isStorable($texts) || strlen((string) json_encode($texts)) > BlockRegistry::MAX_BYTES) {
-            return [$refuse('', 'The translated texts hold a NUL character, or are more than '.BlockRegistry::MAX_BYTES.' bytes of JSON.')];
+            return [$refuse('', __('The translated texts hold a NUL character, or are more than :max bytes of JSON.', ['max' => BlockRegistry::MAX_BYTES]))];
         }
 
         $schemas = new SchemaValidator;
@@ -382,7 +385,7 @@ final readonly class Site
             $path = SchemaValidator::pointer($language);
 
             if (! property_exists($site->languages, $language)) {
-                $violations[] = $refuse($path, "\"$language\" is not one of the other languages of the site.", $language);
+                $violations[] = $refuse($path, __('":language" is not one of the other languages of the site.', ['language' => $language]), $language);
 
                 continue;
             }
@@ -417,7 +420,7 @@ final readonly class Site
         $refuse = fn (string $path, string $message, mixed $found = null): Violation => new Violation('languages', $path, 'language', $message, $found);
 
         if (! $languages instanceof stdClass) {
-            return [$refuse('', 'The other languages must be an object by language, such as {"en": {}}.')];
+            return [$refuse('', __('The other languages must be an object by language, such as {"en": {}}.'))];
         }
 
         $violations = [];
@@ -432,9 +435,9 @@ final readonly class Site
             if ($unknown !== '') {
                 $violations[] = $refuse($path, $unknown, $language);
             } elseif (isset($seen[strtolower($language)])) {
-                $violations[] = $refuse($path, "\"$language\" is the language of the site, or is there twice. The others are those that some pages have in its place.", $language);
+                $violations[] = $refuse($path, __('":language" is the language of the site, or is there twice. The others are those that some pages have in its place.', ['language' => $language]), $language);
             } elseif (! $own instanceof stdClass || array_diff_key((array) $own, array_flip(self::BLOCKS)) !== []) {
-                $violations[] = $refuse($path, 'A language holds only "header" and "footer", or nothing to show those of the site.');
+                $violations[] = $refuse($path, __('A language holds only "header" and "footer", or nothing to show those of the site.'));
             } else {
                 foreach ((array) $own as $list => $blocks) {
                     foreach ($validator->check($blocks) as $violation) {
@@ -449,7 +452,7 @@ final readonly class Site
         // Those of the trash and of the history are checked when they come back.
         foreach (Page::query()->toBase()->whereNotNull('language')->selectRaw('language, count(*) as pages')->groupBy('language')->orderBy('language')->get() as $used) {
             if (! property_exists($languages, $used->language)) {
-                $violations[] = $refuse(SchemaValidator::pointer($used->language), "The site must keep the language \"$used->language\": $used->pages ".Str::plural('page', $used->pages).' of the site '.($used->pages === 1 ? 'is' : 'are').' in it. Change or delete them first.', $used->language);
+                $violations[] = $refuse(SchemaValidator::pointer($used->language), trans_choice('The site must keep the language ":language": :count page of the site is in it. Change or delete them first.|The site must keep the language ":language": :count pages of the site are in it. Change or delete them first.', $used->pages, ['language' => $used->language]), $used->language);
             }
         }
 

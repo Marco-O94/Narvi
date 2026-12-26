@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\Redirect;
 use App\Models\Revision;
 use App\Models\Setting;
+use App\StoredText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
@@ -121,7 +122,7 @@ final class Results
                 'from' => $to->subDays($days - 1)->toDateString(),
                 'to' => $last,
                 'compared' => $this->isRead($name, $to->subDays(2 * self::DAYS - 1), 2 * self::DAYS),
-                'error' => $connection->failed_at > $connection->worked_at ? $connection->error : null,
+                'error' => $connection->failed_at > $connection->worked_at ? StoredText::inPanel($connection->error) : null,
             ];
         }
 
@@ -142,7 +143,7 @@ final class Results
 
         return array_values(array_map(fn (array $one): array => [
             'title' => $one[0]->title(),
-            'error' => $one[1]->failed_at > $one[1]->worked_at ? $one[1]->error : null,
+            'error' => $one[1]->failed_at > $one[1]->worked_at ? StoredText::inPanel($one[1]->error) : null,
         ], $silent));
     }
 

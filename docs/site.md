@@ -33,7 +33,7 @@ There is no draft: a change is public at once, on every page.
 - When there is a header, the first link of the page leads to `<main>`. It shows when the keyboard reaches it. Its words are in the language of the page, as those of a [page that does not exist](#addresses-without-a-page).
 - The title is the page's [title for search engines](pages.md#title-for-search-engines), or `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
 - The meta description is the one of the page, or that of the site. With neither, there is no tag.
-- `<html lang>` is the [language](#languages) of the page. The admin panel and the sign-in pages stay in the language of the application.
+- `<html lang>` is the [language](#languages) of the page. The admin panel and the sign-in pages have [their own](panel-language.md), which each person chooses.
 - All of this is in the HTML that the server sends, so it needs no JavaScript. The blocks need it, unless [server-side
   rendering](install.md#server-side-rendering) is on.
 - With no published page at `/`, a placeholder with the name of the site says that there is no home page yet. It shows

@@ -141,12 +141,14 @@ final class Trial
      */
     public static function says(Refused $refused, ?Offer $offer = null): string
     {
-        $between = fn (int $from, int $until): string => $from === $until ? "$from" : "$from to $until";
-
         return match ($refused->reason) {
             'gone' => __('This offer is not published, so nobody can book it.'),
-            'people' => $offer !== null ? __('It is for :number people, and nothing that serves it has room for this party.', ['number' => $between($offer->min_people, $offer->max_people)]) : __('No place is for so many people.'),
-            'units' => $offer !== null ? __('Its length is :number.', ['number' => $between($offer->min_units, $offer->max_units).($offer->isByNight() ? ' nights' : ' times '.(int) $offer->unit_minutes.' minutes')]) : __('Its length is another one.'),
+            'people' => match (true) {
+                $offer === null => __('No place is for so many people.'),
+                $offer->min_people === $offer->max_people => trans_choice('It is for :count people, and nothing that serves it has room for this party.|It is for :count people, and nothing that serves it has room for this party.', $offer->min_people),
+                default => __('It is for :from to :until people, and nothing that serves it has room for this party.', ['from' => $offer->min_people, 'until' => $offer->max_people]),
+            },
+            'units' => $offer === null ? __('Its length is another one.') : self::length($offer),
             'late' => __('It is too late to book it.'),
             'early' => __('It cannot be booked so early.'),
             'closed' => __('It does not begin then, or it is closed.'),
@@ -159,6 +161,19 @@ final class Trial
             'resource' => __('It is turned off, is in another time zone, or cannot be combined with the others.'),
             'many' => __('This email has too many bookings that are not paid.'),
             'payment' => __('Connect Stripe or PayPal first.'),
+        };
+    }
+
+    private static function length(Offer $offer): string
+    {
+        $isOne = $offer->min_units === $offer->max_units;
+        $values = ['from' => $offer->min_units, 'until' => $offer->max_units, 'minutes' => (int) $offer->unit_minutes];
+
+        return match (true) {
+            $offer->isByNight() && $isOne => trans_choice('Its length is :count nights.|Its length is :count nights.', $offer->min_units),
+            $offer->isByNight() => __('Its length is :from to :until nights.', $values),
+            $isOne => trans_choice('Its length is :count times :minutes minutes.|Its length is :count times :minutes minutes.', $offer->min_units, $values),
+            default => __('Its length is :from to :until times :minutes minutes.', $values),
         };
     }
 }

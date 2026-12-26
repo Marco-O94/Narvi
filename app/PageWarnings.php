@@ -20,8 +20,8 @@ final class PageWarnings
 
     private const array SPANS = ['two' => 2, 'three' => 3];
 
-    /** The blocks that show nothing of their own, and what each is called. */
-    private const array HOLDERS = ['core/section' => 'section', 'core/grid' => 'grid', 'core/columns' => 'group of columns', 'core/stack' => 'stack', 'core/box' => 'box'];
+    /** The blocks that show nothing of their own. */
+    private const array HOLDERS = ['core/section', 'core/grid', 'core/columns', 'core/stack', 'core/box'];
 
     /** @var list<Violation> */
     private array $warnings = [];
@@ -67,7 +67,7 @@ final class PageWarnings
 
         foreach ($found->images as [$src, $path]) {
             if (in_array($src, $missing, true)) {
-                $found->warn($path, 'image', 'The media library has no image with this address, so visitors see an empty frame. Choose one of the library, or upload it there again.', $src);
+                $found->warn($path, 'image', __('The media library has no image with this address, so visitors see an empty frame. Choose one of the library, or upload it there again.'), $src);
             }
         }
 
@@ -138,7 +138,7 @@ final class PageWarnings
 
         if (is_int($level) || is_float($level)) {
             if ($level == 1 && in_array(1, array_column($this->headings, 0), true)) {
-                $this->warn($at($place), 'heading', 'The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.', 1);
+                $this->warn($at($place), 'heading', __('The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.'), 1);
             }
 
             $this->headings[] = [(int) $level, $at($place)];
@@ -146,7 +146,7 @@ final class PageWarnings
 
         if ($node->type === 'core/box' && isset($props->anchor)) {
             if (isset($this->anchors[$props->anchor])) {
-                $this->warn($at('/props/anchor'), 'anchor', 'Another box of the page has this anchor, and a link goes to the first one.', $props->anchor);
+                $this->warn($at('/props/anchor'), 'anchor', __('Another box of the page has this anchor, and a link goes to the first one.'), $props->anchor);
             }
 
             $this->anchors[$props->anchor] = true;
@@ -156,14 +156,21 @@ final class PageWarnings
             $this->warn(
                 $at('/props/labels'),
                 'tabs',
-                'The tabs have '.count($props->labels).' labels and '.count($node->children).' child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.',
+                __('The tabs have :labels labels and :children child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.', ['labels' => count($props->labels), 'children' => count($node->children)]),
                 $props->labels,
             );
         }
 
         // Nobody who writes the page can fill one inside a composite, and an empty box with an anchor can be there for the links to it.
-        if ($node->children === [] && isset(self::HOLDERS[$node->type]) && ! $isInside && ! isset($props->anchor)) {
-            $this->warn($path, 'empty', 'This '.($isColumn ? 'column' : self::HOLDERS[$node->type]).' is empty, and visitors see only the space it takes. Put blocks in it, or remove it.', []);
+        if ($node->children === [] && in_array($node->type, self::HOLDERS, true) && ! $isInside && ! isset($props->anchor)) {
+            $this->warn($path, 'empty', match ($isColumn ? 'column' : $node->type) {
+                'column' => __('This column is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                'core/section' => __('This section is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                'core/grid' => __('This grid is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                'core/columns' => __('This group of columns is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                'core/stack' => __('This stack is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+                default => __('This box is empty, and visitors see only the space it takes. Put blocks in it, or remove it.'),
+            }, []);
         }
 
         $this->readTexts($props, $this->registry->blocks[$node->type]->props, $at('/props'), $isInside);
@@ -187,7 +194,7 @@ final class PageWarnings
             $this->warn(
                 $path.($isInside || $isComposite ? '' : '/props/columnSpan'),
                 'columns',
-                "The box takes $span columns and the core/grid around it has $columns, which breaks the columns. Use \"all\" for the whole width.",
+                __('The box takes :span columns and the core/grid around it has :columns, which breaks the columns. Use "all" for the whole width.', ['span' => $span, 'columns' => $columns]),
                 $child->props->columnSpan,
             );
         }
@@ -204,7 +211,7 @@ final class PageWarnings
             }
 
             if (preg_match('~</?[a-z][a-z0-9]*(\s[^<>]*)?/?>~i', $value, $tag) === 1) {
-                $this->warn($path, 'html', 'HTML is shown as it is typed. For bold write **text**, for italic *text*, and for a link [text](/path).', $tag[0]);
+                $this->warn($path, 'html', __('HTML is shown as it is typed. For bold write **text**, for italic *text*, and for a link [text](/path).'), $tag[0]);
             }
         }
 
@@ -253,7 +260,7 @@ final class PageWarnings
             }
         }
 
-        $this->warn($path, 'anchor', "No block of the page \"$target\" has the anchor \"$anchor\", so the link opens the page at its top. Put what it leads to in a core/box with \"anchor\": \"$anchor\".", $link);
+        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor".', ['page' => $target, 'anchor' => $anchor]), $link);
     }
 
     private function warn(string $path, string $rule, string $message, mixed $found): void

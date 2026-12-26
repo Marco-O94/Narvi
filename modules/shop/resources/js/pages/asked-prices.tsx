@@ -8,6 +8,7 @@ import { useLastResult } from '@/hooks/use-last-result';
 import { digitsOf, priced, said, written } from '@/pages/modules/shop/amounts';
 import type { Asked } from '@/pages/modules/shop/amounts';
 import { Picture } from '@/pages/modules/shop/product-parts';
+import { t } from '@/lib/t';
 
 const address = '/admin/shop/products';
 
@@ -70,7 +71,12 @@ export function AskedPrices({
             },
             onError: (errors) =>
                 setRefused({
-                    title: `The price of ${name(price)} was not ${method === 'post' ? 'confirmed' : 'refused'}`,
+                    title: t(
+                        method === 'post'
+                            ? 'The price of :name was not confirmed'
+                            : 'The price of :name was not refused',
+                        { name: name(price) },
+                    ),
                     errors,
                 }),
         });
@@ -78,7 +84,7 @@ export function AskedPrices({
         <Change
             from={
                 price.now === null
-                    ? 'no price'
+                    ? t('no price')
                     : written(price.now, digitsOf(currency))
             }
             to={priced(price.sale_price ?? price.price!, currency)}
@@ -93,33 +99,53 @@ export function AskedPrices({
                 <Button
                     variant="outline"
                     disabled={sending || dirty}
-                    aria-label={`Refuse the price of ${name(price)}`}
+                    aria-label={t('Refuse the price of :name', {
+                        name: name(price),
+                    })}
                     onClick={() => answer(price, 'delete')}
                 >
-                    Refuse
+                    {t('Refuse')}
                 </Button>
                 <Button
                     variant="secondary"
                     disabled={sending || dirty}
-                    aria-label={`Confirm the price of ${name(price)}`}
+                    aria-label={t('Confirm the price of :name', {
+                        name: name(price),
+                    })}
                     onClick={() => answer(price, 'post')}
                 >
-                    Confirm
+                    {t('Confirm')}
                 </Button>
             </>
         );
     const [first] = prices;
     const note = !mayChange
-        ? `Nothing changes until an administrator confirms ${total === 1 ? 'it' : 'them'}.`
+        ? t(
+              total === 1
+                  ? 'Nothing changes until an administrator confirms it.'
+                  : 'Nothing changes until an administrator confirms them.',
+          )
         : dirty
-          ? 'Save or undo what you typed, then decide.'
-          : `Nothing changes until you confirm ${total === 1 ? 'it' : 'them'}.${onAnswered ? ' A price that you save yourself takes its place.' : ''}`;
+          ? t('Save or undo what you typed, then decide.')
+          : [
+                t(
+                    total === 1
+                        ? 'Nothing changes until you confirm it.'
+                        : 'Nothing changes until you confirm them.',
+                ),
+                onAnswered &&
+                    t('A price that you save yourself takes its place.'),
+            ]
+                .filter(Boolean)
+                .join(' ');
 
     return (
         <div ref={band} tabIndex={-1} className="space-y-4 outline-none">
             {total === 1 ? (
                 <ProposalBand
-                    title={`An AI agent asks for a new price: ${name(first)}`}
+                    title={t('An AI agent asks for a new price: :name', {
+                        name: name(first),
+                    })}
                     media={
                         first.picture && (
                             <Picture src={first.picture} className="size-12" />
@@ -132,7 +158,9 @@ export function AskedPrices({
                 </ProposalBand>
             ) : (
                 <ProposalBand
-                    title={`An AI agent asks for ${total} new prices`}
+                    title={t('An AI agent asks for :total new prices', {
+                        total,
+                    })}
                     list={
                         <AnimatedList className="divide-y border-t">
                             {prices.map((price) => (
@@ -159,7 +187,7 @@ export function AskedPrices({
                 >
                     {note}
                     {total > prices.length &&
-                        ' The others come up as you answer these.'}
+                        ` ${t('The others come up as you answer these.')}`}
                 </ProposalBand>
             )}
             {refused && <Refusal {...refused} />}

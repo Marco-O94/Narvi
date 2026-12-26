@@ -21,7 +21,7 @@ final class SeoCheck
 
         foreach ($articles as $article) {
             if ($article->author_id === null) {
-                $audit->add(new Violation("page {$article->page->path}", '', 'author', 'Who wrote this article? It names no author, and people trust a text more when they know who answers for it. Choose a real person, or the organization when nobody signs. Never make one up.'), $article->page_id, isQuestion: true); // @phpstan-ignore method.notFound
+                $audit->add(new Violation("page {$article->page->path}", '', 'author', __('Who wrote this article? It names no author, and people trust a text more when they know who answers for it. Choose a real person, or the organization when nobody signs. Never make one up.')), $article->page_id, isQuestion: true); // @phpstan-ignore method.notFound
             }
         }
 

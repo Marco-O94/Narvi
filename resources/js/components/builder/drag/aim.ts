@@ -2,6 +2,7 @@ import type { Spot } from '@/components/builder/document';
 import type { Box } from '@/components/builder/elements';
 import { onRoot } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
+import { t } from '@/lib/t';
 
 /** A block on the page, as it was measured when the drag began. */
 export type ChartItem = {
@@ -94,7 +95,11 @@ export function aimAt(
     dragged: Dragged,
 ): Aim {
     if (!isIn(page.box, x, y)) {
-        return { refusal: `Drop it ${onRoot(dragged.root ?? 'page')}` };
+        return {
+            refusal: t('Drop it :where', {
+                where: onRoot(dragged.root ?? 'page'),
+            }),
+        };
     }
 
     let holder = page;
@@ -122,7 +127,9 @@ export function aimAt(
                 from < size * 0.7
             ) {
                 return {
-                    refusal: `${item.title} is ready-made: nothing goes inside`,
+                    refusal: t(':title is ready-made: nothing goes inside', {
+                        title: item.title,
+                    }),
                     id: item.id,
                 };
             }
@@ -145,7 +152,10 @@ export function aimAt(
 
     if (!holder.takes.includes('*') && !holder.takes.includes(dragged.type)) {
         return {
-            refusal: `${holder.title} does not take ${dragged.title}`,
+            refusal: t(':holder does not take :title', {
+                holder: holder.title,
+                title: dragged.title,
+            }),
             id: holder.id,
         };
     }
@@ -266,17 +276,20 @@ export function describe(
 ): string {
     const place =
         before && after
-            ? `between ${before.name} and ${after.name}`
+            ? t('between :before and :after', {
+                  before: before.name,
+                  after: after.name,
+              })
             : before
-              ? `after ${before.name}`
+              ? t('after :name', { name: before.name })
               : after
-                ? `before ${after.name}`
+                ? t('before :name', { name: after.name })
                 : '';
 
     if (holder.id !== undefined) {
         return [
-            `In ${holder.title}`,
-            intoColumn(holder, type) && 'beside its columns',
+            t('In :holder', { holder: holder.title }),
+            intoColumn(holder, type) && t('beside its columns'),
             place,
         ]
             .filter(Boolean)
@@ -284,10 +297,12 @@ export function describe(
     }
 
     if (root !== 'page') {
-        return [`In the ${root}`, place].filter(Boolean).join(', ');
+        return [t(root === 'header' ? 'In the header' : 'In the footer'), place]
+            .filter(Boolean)
+            .join(', ');
     }
 
     return isSection
-        ? ['On the page', place].filter(Boolean).join(', ')
-        : 'In a new section of the page';
+        ? [t('On the page'), place].filter(Boolean).join(', ')
+        : t('In a new section of the page');
 }

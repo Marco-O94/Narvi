@@ -29,6 +29,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { language, msg, t, tx } from '@/lib/t';
 
 const texts = [
     'name',
@@ -66,25 +67,25 @@ export type Facts = Record<Text, string | number | null> & {
 
 /** By the id of the field, in the order of the form. */
 const labels = {
-    kind: 'Kind',
-    name: 'Name',
-    legal_name: 'Legal name',
-    tax_number: 'Tax or VAT number',
-    street: 'Street and number',
-    postal_code: 'Postal code',
-    city: 'City',
-    region: 'Region or province',
-    country: 'Country',
-    telephone: 'Telephone',
-    email: 'Email',
-    latitude: 'Latitude',
-    longitude: 'Longitude',
-    hours: 'Opening hours',
-    exceptions: 'Days with other hours',
-    profiles: 'Official profiles',
-    about_page: 'Page about you',
-    contact_page: 'Contact page',
-    policies_page: 'Page on how you work',
+    kind: msg('Kind'),
+    name: msg('Name'),
+    legal_name: msg('Legal name'),
+    tax_number: msg('Tax or VAT number'),
+    street: msg('Street and number'),
+    postal_code: msg('Postal code'),
+    city: msg('City'),
+    region: msg('Region or province'),
+    country: msg('Country'),
+    telephone: msg('Telephone'),
+    email: msg('Email'),
+    latitude: msg('Latitude'),
+    longitude: msg('Longitude'),
+    hours: msg('Opening hours'),
+    exceptions: msg('Days with other hours'),
+    profiles: msg('Official profiles'),
+    about_page: msg('Page about you'),
+    contact_page: msg('Contact page'),
+    policies_page: msg('Page on how you work'),
 } satisfies Record<Text, string> & Record<string, string>;
 
 const days = [
@@ -104,6 +105,13 @@ type Interval = { opens: string; closes: string };
 type Week = Record<string, Interval[]>;
 
 const closed: Interval = { opens: '', closes: '' };
+/** "Monday", and "lunedì" in Italian. The first of January 2024 was one. */
+const nameOf = (day: string) =>
+    new Date(Date.UTC(2024, 0, days.indexOf(day) + 1)).toLocaleDateString(
+        language(),
+        { weekday: 'long', timeZone: 'UTC' },
+    );
+
 const isClosed = ({ opens, closes }: Interval) => !opens && !closes;
 
 const weekOf = (hours: Hours[]): Week =>
@@ -209,7 +217,7 @@ export default function Business({
     ) => (
         <FieldRow
             id={name}
-            label={labels[name]}
+            label={t(labels[name])}
             hint={hint}
             error={(form.errors as Record<string, string>)[name]}
         >
@@ -241,7 +249,7 @@ export default function Business({
             ['country', labels.country, data.country],
             ['telephone', labels.telephone, data.telephone],
             ['email', labels.email, data.email],
-            ['latitude', 'Position', !place || data.latitude],
+            ['latitude', msg('Position'), !place || data.latitude],
             ['hours-monday-0-opens', labels.hours, !place || isOpen],
             ['profiles', labels.profiles, data.profiles.trim()],
             ['about_page', labels.about_page, data.about_page],
@@ -252,22 +260,32 @@ export default function Business({
 
     return (
         <>
-            <Head title="Business facts" />
+            <Head title={t('Business facts')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title="Business facts"
-                    description="What search engines and the AI agents of your pages read. It changes no text on the pages."
+                    title={t('Business facts')}
+                    description={t(
+                        'What search engines and the AI agents of your pages read. It changes no text on the pages.',
+                    )}
                     actions={
                         <Button form="business" disabled={form.processing}>
-                            Save
+                            {t('Save')}
                         </Button>
                     }
                 />
 
-                <SaveErrors errors={errors} fields={labels} />
+                <SaveErrors
+                    errors={errors}
+                    fields={Object.fromEntries(
+                        Object.entries(labels).map(([id, label]) => [
+                            id,
+                            t(label),
+                        ]),
+                    )}
+                />
 
                 <Columns
                     aside={
@@ -285,12 +303,14 @@ export default function Business({
                             save();
                         }}
                     >
-                        <SectionCard icon={Building2} title="Who you are">
+                        <SectionCard icon={Building2} title={t('Who you are')}>
                             <div className="space-y-5">
                                 <FieldRow
                                     id="kind"
-                                    label={labels.kind}
-                                    hint="A local business also has opening hours and a position."
+                                    label={t(labels.kind)}
+                                    hint={t(
+                                        'A local business also has opening hours and a position.',
+                                    )}
                                     error={errors.kind}
                                 >
                                     {(control) => (
@@ -317,10 +337,10 @@ export default function Business({
                                             </SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="organization">
-                                                    Organization
+                                                    {t('Organization')}
                                                 </SelectItem>
                                                 <SelectItem value="local_business">
-                                                    Local business
+                                                    {t('Local business')}
                                                 </SelectItem>
                                             </SelectContent>
                                         </Select>
@@ -328,12 +348,14 @@ export default function Business({
                                 </FieldRow>
                                 {field(
                                     'name',
-                                    'When it is empty, the name of the site is used.',
+                                    t(
+                                        'When it is empty, the name of the site is used.',
+                                    ),
                                 )}
                                 <Pair>
                                     {field(
                                         'legal_name',
-                                        'If it is not the name above.',
+                                        t('If it is not the name above.'),
                                     )}
                                     {field('tax_number')}
                                 </Pair>
@@ -342,7 +364,7 @@ export default function Business({
 
                         <SectionCard
                             icon={MapPin}
-                            title="Where and how to reach you"
+                            title={t('Where and how to reach you')}
                         >
                             <div className="space-y-5">
                                 {field('street')}
@@ -352,25 +374,37 @@ export default function Business({
                                     {field('region')}
                                     {field(
                                         'country',
-                                        'Its code of two letters, such as IT.',
+                                        t(
+                                            'Its code of two letters, such as IT.',
+                                        ),
                                         { maxLength: 2 },
                                     )}
                                     {field(
                                         'telephone',
-                                        'With the prefix, such as +39 06 1234567.',
+                                        t(
+                                            'With the prefix, such as +39 06 1234567.',
+                                        ),
                                         { type: 'tel' },
                                     )}
                                     {field('email', undefined, {
                                         type: 'email',
                                     })}
                                     {place &&
-                                        field('latitude', 'Such as 41.9028.', {
-                                            inputMode: 'decimal',
-                                        })}
+                                        field(
+                                            'latitude',
+                                            t('Such as 41.9028.'),
+                                            {
+                                                inputMode: 'decimal',
+                                            },
+                                        )}
                                     {place &&
-                                        field('longitude', 'Such as 12.4964.', {
-                                            inputMode: 'decimal',
-                                        })}
+                                        field(
+                                            'longitude',
+                                            t('Such as 12.4964.'),
+                                            {
+                                                inputMode: 'decimal',
+                                            },
+                                        )}
                                 </Pair>
                             </div>
                         </SectionCard>
@@ -378,7 +412,7 @@ export default function Business({
                         {place && (
                             <SectionCard
                                 icon={Clock}
-                                title={labels.hours}
+                                title={t(labels.hours)}
                                 flush
                             >
                                 <WeekRows
@@ -402,14 +436,16 @@ export default function Business({
                         {place && (
                             <SectionCard
                                 icon={CalendarDays}
-                                title={labels.exceptions}
-                                description="Without times you are closed on those days."
+                                title={t(labels.exceptions)}
+                                description={t(
+                                    'Without times you are closed on those days.',
+                                )}
                             >
                                 <Rows
                                     rows={form.data.exceptions}
                                     name="exceptions"
                                     errors={errors}
-                                    add="Add days"
+                                    add={t('Add days')}
                                     empty={{
                                         from: '',
                                         to: '',
@@ -425,7 +461,7 @@ export default function Business({
                                             <Cell
                                                 {...of('from')}
                                                 type="date"
-                                                label="From"
+                                                label={t('From')}
                                                 value={row.from}
                                                 onChange={(from) =>
                                                     change({ from })
@@ -434,7 +470,7 @@ export default function Business({
                                             <Cell
                                                 {...of('to')}
                                                 type="date"
-                                                label="To, included"
+                                                label={t('To, included')}
                                                 value={row.to}
                                                 onChange={(to) =>
                                                     change({ to })
@@ -443,7 +479,7 @@ export default function Business({
                                             <Cell
                                                 {...of('opens')}
                                                 type="time"
-                                                label="Opens"
+                                                label={t('Opens')}
                                                 value={row.opens ?? ''}
                                                 onChange={(opens) =>
                                                     change({
@@ -454,7 +490,7 @@ export default function Business({
                                             <Cell
                                                 {...of('closes')}
                                                 type="time"
-                                                label="Closes"
+                                                label={t('Closes')}
                                                 value={row.closes ?? ''}
                                                 onChange={(closes) =>
                                                     change({
@@ -468,12 +504,17 @@ export default function Business({
                             </SectionCard>
                         )}
 
-                        <SectionCard icon={FileText} title="Where it is said">
+                        <SectionCard
+                            icon={FileText}
+                            title={t('Where it is said')}
+                        >
                             <div className="space-y-5">
                                 <FieldRow
                                     id="profiles"
-                                    label={labels.profiles}
-                                    hint="One address on each line, starting with https://."
+                                    label={t(labels.profiles)}
+                                    hint={t(
+                                        'One address on each line, starting with https://.',
+                                    )}
                                     error={firstOf(errors, 'profiles')}
                                 >
                                     {(control) => (
@@ -499,7 +540,9 @@ export default function Business({
                                 })}
                                 {field(
                                     'policies_page',
-                                    'How you choose and check what you publish.',
+                                    t(
+                                        'How you choose and check what you publish.',
+                                    ),
                                     { ...path, placeholder: '/how-we-work' },
                                 )}
                             </div>
@@ -530,8 +573,8 @@ function Missing({
         missing.length > 0 && (
             <SectionCard
                 icon={CircleDashed}
-                title="Still empty"
-                description="Fill in what applies to you."
+                title={t('Still empty')}
+                description={t('Fill in what applies to you.')}
             >
                 <ul role="list" className="space-y-2 text-sm/5">
                     {missing.map(([id, label]) => (
@@ -543,7 +586,7 @@ function Missing({
                                     document.getElementById(id)?.focus()
                                 }
                             >
-                                {label}
+                                {t(label)}
                             </button>
                         </li>
                     ))}
@@ -571,7 +614,8 @@ function WeekRows({
         // The notice of a refused save leads here.
         <ul role="list" id="hours" tabIndex={-1} className="divide-y">
             {days.map((day) => {
-                const name = day[0].toUpperCase() + day.slice(1);
+                const said = nameOf(day);
+                const name = said[0].toUpperCase() + said.slice(1);
                 const own = week[day];
                 const set = (intervals: Interval[]) =>
                     onChange({ ...week, [day]: intervals });
@@ -602,7 +646,7 @@ function WeekRows({
                                         <Input
                                             id={`hours-${day}-${at}-${field}`}
                                             type="time"
-                                            aria-label={`${name}, ${at > 0 ? 'after the break, ' : ''}${label}`}
+                                            aria-label={label}
                                             aria-invalid={
                                                 errorOf(day, at, field)
                                                     ? true
@@ -634,11 +678,27 @@ function WeekRows({
                                         // An interval has nothing that names it, and all of what it shows is in the props.
                                         <div key={at}>
                                             <div className="flex flex-wrap items-center gap-2">
-                                                {time('opens', 'opens')}
+                                                {time(
+                                                    'opens',
+                                                    t(
+                                                        at > 0
+                                                            ? ':day, after the break, opens'
+                                                            : ':day, opens',
+                                                        { day: name },
+                                                    ),
+                                                )}
                                                 <span className="text-muted-foreground">
-                                                    to
+                                                    {t('to', {}, 'hours')}
                                                 </span>
-                                                {time('closes', 'closes')}
+                                                {time(
+                                                    'closes',
+                                                    t(
+                                                        at > 0
+                                                            ? ':day, after the break, closes'
+                                                            : ':day, closes',
+                                                        { day: name },
+                                                    ),
+                                                )}
                                                 {at > 0 && (
                                                     <Button
                                                         type="button"
@@ -666,9 +726,10 @@ function WeekRows({
                                                     >
                                                         <X aria-hidden="true" />
                                                         <span className="sr-only">
-                                                            Remove the hours
-                                                            after the break of{' '}
-                                                            {name}
+                                                            {t(
+                                                                'Remove the hours after the break of :day',
+                                                                { day: said },
+                                                            )}
                                                         </span>
                                                     </Button>
                                                 )}
@@ -693,16 +754,26 @@ function WeekRows({
                                                             }}
                                                         >
                                                             <Plus aria-hidden="true" />
-                                                            Add a break
-                                                            <span className="sr-only">
-                                                                {' '}
-                                                                on {name}
-                                                            </span>
+                                                            {tx(
+                                                                'Add a break<rest> on :day</rest>',
+                                                                {
+                                                                    rest: (
+                                                                        words,
+                                                                    ) => (
+                                                                        <span className="sr-only">
+                                                                            {
+                                                                                words
+                                                                            }
+                                                                        </span>
+                                                                    ),
+                                                                    day: said,
+                                                                },
+                                                            )}
                                                         </Button>
                                                     ) : (
                                                         at === 0 && (
                                                             <span className="px-3 text-muted-foreground">
-                                                                Closed
+                                                                {t('Closed')}
                                                             </span>
                                                         )
                                                     ))}
@@ -817,7 +888,7 @@ function Rows<Row extends object>({
                     // A row has nothing that names it, and all of what it shows is in the props.
                     key={index}
                     role="group"
-                    aria-label={`Row ${index + 1}`}
+                    aria-label={t('Row :number', { number: index + 1 })}
                     className="space-y-4 border-b pb-5"
                 >
                     {children(
@@ -844,8 +915,12 @@ function Rows<Row extends object>({
                         onClick={() => remove(index)}
                     >
                         <X aria-hidden="true" />
-                        Remove
-                        <span className="sr-only"> row {index + 1}</span>
+                        {tx('Remove<rest> row :number</rest>', {
+                            rest: (words) => (
+                                <span className="sr-only">{words}</span>
+                            ),
+                            number: index + 1,
+                        })}
                     </Button>
                 </div>
             ))}
@@ -863,6 +938,6 @@ function Rows<Row extends object>({
     );
 }
 
-Business.layout = {
-    breadcrumbs: [{ title: 'Business facts', href: address }],
-};
+Business.layout = () => ({
+    breadcrumbs: [{ title: t('Business facts'), href: address }],
+});

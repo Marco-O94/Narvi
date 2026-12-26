@@ -5,6 +5,8 @@ namespace Narvi\Booking\Calendars;
 use App\FetchRefused;
 use App\PublicFetch;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Narvi\Booking\Availability\Clock;
 use Narvi\Booking\Offers\BookingResource;
@@ -55,11 +57,12 @@ final class Calendars
     public static function read(Calendar $calendar): void
     {
         try {
-            self::apply($calendar, self::look($calendar->known() ?? throw new FetchRefused(__('The address cannot be read any more, because the key of the application changed. Type it again.')), $calendar->resource));
+            $busy = self::inEnglish(fn (): Busy => self::look($calendar->known() ?? throw new FetchRefused(__('The address cannot be read any more, because the key of the application changed. Type it again.')), $calendar->resource));
+            self::apply($calendar, $busy);
         } catch (Throwable $exception) {
             $isRefused = $exception instanceof FetchRefused;
             $isRefused || report($exception);
-            $calendar->update(['tried_at' => now(), 'error' => $isRefused ? $exception->getMessage() : __('It could not be read. The log of the application says why.')]);
+            $calendar->update(['tried_at' => now(), 'error' => $isRefused ? $exception->getMessage() : self::inEnglish(fn (): string => __('It could not be read. The log of the application says why.'))]);
         }
     }
 
@@ -87,7 +90,7 @@ final class Calendars
             ];
             $periods = self::joined($periods);
             Reservations::mirror($present, $periods);
-            $present->update(['busy' => count($periods), 'read_at' => now(), 'tried_at' => now(), 'error' => null, 'unread' => self::says($busy->unread)]);
+            $present->update(['busy' => count($periods), 'read_at' => now(), 'tried_at' => now(), 'error' => null, 'unread' => self::inEnglish(fn (): ?string => self::says($busy->unread))]);
         });
         $calendar->refresh();
         Clashes::look();
@@ -141,6 +144,50 @@ final class Calendars
 
         // Also what another problem of a booking kept back, and what is solved.
         Clashes::look();
+    }
+
+    /**
+     * What is stored of a calendar, in the language of who looks at it. A text with a number in it is found again by its words.
+     */
+    public static function said(string $stored): string
+    {
+        $unread = [];
+        preg_match_all('/(\d+) (?:repeat|(?:has|have) (?:a time zone|no time))/', $stored, $parts, PREG_SET_ORDER);
+
+        foreach ($parts as [$part, $number]) {
+            $unread[match (true) {
+                str_ends_with($part, 'repeat') => 'repeats',
+                str_ends_with($part, 'zone') => 'zone',
+                default => 'broken',
+            }] = (int) $number;
+        }
+
+        return match (true) {
+            $unread !== [] => (string) self::says($unread),
+            preg_match('/^It answered with the error (\d+)\.$/D', $stored, $part) === 1 => __('It answered with the error :status.', ['status' => $part[1]]),
+            preg_match('/^It has more than (\d+) busy times to come\.$/D', $stored, $part) === 1 => __('It has more than :number busy times to come.', ['number' => $part[1]]),
+            default => __($stored),
+        };
+    }
+
+    /**
+     * What is stored does not depend on the language of who asked for it.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $do
+     * @return T
+     */
+    private static function inEnglish(Closure $do): mixed
+    {
+        $before = App::getLocale();
+        App::setLocale('en');
+
+        try {
+            return $do();
+        } finally {
+            App::setLocale($before);
+        }
     }
 
     /**

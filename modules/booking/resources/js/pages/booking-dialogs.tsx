@@ -12,6 +12,7 @@ import { Violations } from '@/components/violations';
 import { useFreshErrors } from '@/hooks/use-form';
 import { digitsOf, priced, typed, written } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { t } from '@/lib/t';
 import type { Booking } from '@/pages/modules/booking/booking';
 import {
     Choice,
@@ -28,7 +29,7 @@ type Own = Opened & { booking: Booking };
 /** The buttons that answer a request go away with the answer. */
 type Answer = Own & Pick<ComponentProps<typeof ConfirmDialog>, 'fallbackFocus'>;
 
-const conflictHint = 'Reload to see it as it is.';
+const conflictHint = () => t('Reload to see it as it is.');
 
 /** What a person typed as an amount, for a button: null when it is none. */
 const amountOf = (text: string, currency: string) => {
@@ -37,13 +38,13 @@ const amountOf = (text: string, currency: string) => {
     return typeof amount === 'number' ? amount : null;
 };
 
-const reasons = {
-    cancelled: 'The booking was cancelled',
-    withdrawal: 'The guest withdraws',
-    no_place: 'The place was gone',
-    agreement: 'Agreed with the guest',
-    other: 'Another reason',
-};
+const reasons = () => ({
+    cancelled: t('The booking was cancelled'),
+    withdrawal: t('The guest withdraws'),
+    no_place: t('The place was gone'),
+    agreement: t('Agreed with the guest'),
+    other: t('Another reason'),
+});
 
 /** Two days from now where the place is, and never after it begins. */
 const payDay = ({ timezone, first_date }: Booking) => {
@@ -61,29 +62,36 @@ export function AcceptDialog({ booking, ...opened }: Answer) {
     return (
         <ConfirmDialog
             {...opened}
-            title="Accept the request?"
+            title={t('Accept the request?')}
             description={
                 due > 0
-                    ? `The guest gets a mail with the page to pay ${priced(due, currency)}. The place is held until then, and booked once the money is there.`
-                    : 'It is booked at once, and the guest gets a mail that confirms it.'
+                    ? t(
+                          'The guest gets a mail with the page to pay :amount. The place is held until then, and booked once the money is there.',
+                          { amount: priced(due, currency) },
+                      )
+                    : t(
+                          'It is booked at once, and the guest gets a mail that confirms it.',
+                      )
             }
-            confirmLabel="Accept"
+            confirmLabel={t('Accept')}
             tone="default"
             data={{
                 revision: booking.revision,
                 ...(due > 0 ? { pay_until: until } : {}),
             }}
             disabled={due > 0 && until === ''}
-            conflictHint={conflictHint}
+            conflictHint={conflictHint()}
             form={{ action: `${booking.url}/accept`, method: 'post' }}
         >
             {due > 0 && (
                 <Line
                     id="pay_until"
-                    label="They pay until the end of"
+                    label={t('They pay until the end of')}
                     type="date"
                     required
-                    hint="Without the money by then it ends, and the place is free."
+                    hint={t(
+                        'Without the money by then it ends, and the place is free.',
+                    )}
                     value={until}
                     onChange={setUntil}
                 />
@@ -98,18 +106,23 @@ export function RefuseDialog({ booking, ...opened }: Answer) {
     return (
         <ConfirmDialog
             {...opened}
-            title="Refuse the request?"
-            description="The place is free at once, and the guest gets a mail with your reason. This cannot be undone."
-            confirmLabel="Refuse"
+            title={t('Refuse the request?')}
+            description={t(
+                'The place is free at once, and the guest gets a mail with your reason. This cannot be undone.',
+            )}
+            confirmLabel={t('Refuse')}
             data={{ revision: booking.revision, reason }}
             disabled={reason.trim() === ''}
-            conflictHint={conflictHint}
+            conflictHint={conflictHint()}
             form={{ action: `${booking.url}/refuse`, method: 'post' }}
         >
             <FieldRow
                 id="reason"
-                label="Why"
-                hint={`The guest reads it as you write it. Their language is ${languageName(booking.language)}.`}
+                label={t('Why')}
+                hint={t(
+                    'The guest reads it as you write it. Their language is :language.',
+                    { language: languageName(booking.language) },
+                )}
                 required
             >
                 {(control) => (
@@ -136,35 +149,48 @@ export function CancelDialog({ booking, ...opened }: Own) {
     return (
         <ConfirmDialog
             {...opened}
-            title="Cancel the booking?"
+            title={t('Cancel the booking?')}
             description={
                 paid > 0
-                    ? 'The place is free at once. The money does not go back by itself: you confirm the refund after this. This cannot be undone.'
-                    : 'The place is free at once. This cannot be undone.'
+                    ? t(
+                          'The place is free at once. The money does not go back by itself: you confirm the refund after this. This cannot be undone.',
+                      )
+                    : t('The place is free at once. This cannot be undone.')
             }
-            confirmLabel="Cancel booking"
+            confirmLabel={t('Cancel booking')}
             data={{
                 revision: booking.revision,
                 give_back: paid > 0 ? back : null,
             }}
             disabled={paid > 0 && (back === null || back > paid)}
-            conflictHint={conflictHint}
+            conflictHint={conflictHint()}
             form={{ action: `${booking.url}/cancel`, method: 'post' }}
         >
             {paid > 0 && (
                 <Line
                     id="give_back"
-                    label={`To give back, ${currency}`}
+                    label={t('To give back, :currency', { currency })}
                     inputMode="decimal"
-                    hint={`${priced(paid, currency)} was paid online. By the conditions of the booking a guest who cancels now gets ${priced(booking.given_back_now, currency)}${booking.refunded_total > 0 ? `, with the ${priced(booking.refunded_total, currency)} that went back already` : ''}.`}
+                    hint={t(
+                        booking.refunded_total > 0
+                            ? ':paid was paid online. By the conditions of the booking a guest who cancels now gets :back, with the :refunded that went back already.'
+                            : ':paid was paid online. By the conditions of the booking a guest who cancels now gets :back.',
+                        {
+                            paid: priced(paid, currency),
+                            back: priced(booking.given_back_now, currency),
+                            refunded: priced(booking.refunded_total, currency),
+                        },
+                    )}
                     value={amount}
                     onChange={setAmount}
                 />
             )}
             {booking.paid_outside > 0 && (
                 <p className="text-sm/6">
-                    {priced(booking.paid_outside, currency)} was paid at the
-                    desk. Give it back there, and record it first.
+                    {t(
+                        ':amount was paid at the desk. Give it back there, and record it first.',
+                        { amount: priced(booking.paid_outside, currency) },
+                    )}
                 </p>
             )}
         </ConfirmDialog>
@@ -201,12 +227,16 @@ export function RefundDialog({
     return (
         <ConfirmDialog
             {...opened}
-            title="Give money back"
-            description="It goes back the way it was paid. This cannot be undone. The booking itself does not change."
+            title={t('Give money back')}
+            description={t(
+                'It goes back the way it was paid. This cannot be undone. The booking itself does not change.',
+            )}
             confirmLabel={
                 back === null
-                    ? 'Give back'
-                    : `${elsewhere ? 'Record' : 'Give back'} ${priced(back, currency)}`
+                    ? t('Give back')
+                    : t(elsewhere ? 'Record :amount' : 'Give back :amount', {
+                          amount: priced(back, currency),
+                      })
             }
             data={{ seen, amount: back, reason, elsewhere }}
             disabled={back === null || back < 1 || back > refundable}
@@ -214,17 +244,19 @@ export function RefundDialog({
         >
             <Line
                 id="refund-amount"
-                label={`Amount, ${currency}`}
+                label={t('Amount, :currency', { currency })}
                 inputMode="decimal"
-                hint={`Left of what was paid online: ${priced(refundable, currency)}.`}
+                hint={t('Left of what was paid online: :amount.', {
+                    amount: priced(refundable, currency),
+                })}
                 value={amount}
                 onChange={setAmount}
             />
             <Choice
                 id="refund-reason"
-                label="Why"
+                label={t('Why')}
                 value={reason}
-                options={Object.entries(reasons)}
+                options={Object.entries(reasons())}
                 onChange={setReason}
             />
             <Elsewhere checked={elsewhere} onChange={setElsewhere} />
@@ -243,20 +275,30 @@ export function PaidDialog({ booking, ...opened }: Own) {
     return (
         <ConfirmDialog
             {...opened}
-            title="Paid at the desk"
-            description="It only records it. An online payment counts by itself, once its provider has it."
-            confirmLabel="Record payment"
+            title={t('Paid at the desk')}
+            description={t(
+                'It only records it. An online payment counts by itself, once its provider has it.',
+            )}
+            confirmLabel={t('Record payment')}
             tone="default"
             data={{ amount: paid, revision: booking.revision }}
             disabled={paid === null || paid > most}
-            conflictHint={conflictHint}
+            conflictHint={conflictHint()}
             form={{ action: `${booking.url}/paid`, method: 'post' }}
         >
             <Line
                 id="paid-amount"
-                label={`All that was paid there, ${currency}`}
+                label={t('All that was paid there, :currency', { currency })}
                 inputMode="decimal"
-                hint={`At most ${priced(most, currency)}.${booking.paid_outside > 0 ? ` Recorded until now: ${priced(booking.paid_outside, currency)}.` : ''}`}
+                hint={t(
+                    booking.paid_outside > 0
+                        ? 'At most :most. Recorded until now: :recorded.'
+                        : 'At most :most.',
+                    {
+                        most: priced(most, currency),
+                        recorded: priced(booking.paid_outside, currency),
+                    },
+                )}
                 value={amount}
                 onChange={setAmount}
             />
@@ -285,21 +327,23 @@ export function AssignDialog({
     return (
         <ConfirmDialog
             {...opened}
-            title="Change resource"
+            title={t('Change resource')}
             description={
                 isOne
-                    ? 'It must have room at that time. The price stays.'
-                    : 'Such as another room, or two tables for one party. All must be free at that time. The price stays.'
+                    ? t('It must have room at that time. The price stays.')
+                    : t(
+                          'Such as another room, or two tables for one party. All must be free at that time. The price stays.',
+                      )
             }
-            confirmLabel="Change resource"
+            confirmLabel={t('Change resource')}
             tone="default"
             data={{ resources: chosen, revision: booking.revision }}
             disabled={chosen.length === 0}
-            conflictHint={conflictHint}
+            conflictHint={conflictHint()}
             form={{ action: `${booking.url}/assign`, method: 'post' }}
         >
             <fieldset className="max-h-72 space-y-1 overflow-y-auto px-1">
-                <legend className="sr-only">Resources</legend>
+                <legend className="sr-only">{t('Resources')}</legend>
                 {places.map(({ id, name }) => (
                     <Tick
                         key={id}
@@ -330,8 +374,11 @@ export function MoveDialog({
     return (
         <FormDialog
             {...opened}
-            title="Move the booking"
-            description={`Now: ${whenOf(booking)}. The price and the length stay, and the last days to cancel move with it.`}
+            title={t('Move the booking')}
+            description={t(
+                'Now: :when. The price and the length stay, and the last days to cancel move with it.',
+                { when: whenOf(booking) },
+            )}
         >
             <MoveForm
                 booking={booking}
@@ -399,13 +446,18 @@ function MoveForm({
             <DialogFooter>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                 </DialogClose>
                 <Button disabled={form.processing || start === null}>
                     {start
-                        ? `Move to ${dateText(asked.date)}${booking.unit === 'slot' ? `, ${start.time}` : ''}`
-                        : 'Move'}
+                        ? t(
+                              booking.unit === 'slot'
+                                  ? 'Move to :day, :time'
+                                  : 'Move to :day',
+                              { day: dateText(asked.date), time: start.time },
+                          )
+                        : t('Move')}
                 </Button>
             </DialogFooter>
         </form>

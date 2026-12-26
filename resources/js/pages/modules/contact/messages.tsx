@@ -13,6 +13,7 @@ import { RelativeTime } from '@/components/relative-time';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { language, t } from '@/lib/t';
 import type { Paginated } from '@/types';
 
 type Message = {
@@ -43,7 +44,7 @@ export default function Messages({
     isSpam: boolean;
     spamDays: number;
 }) {
-    const title = isSpam ? 'Suspected spam' : 'Messages';
+    const title = t(isSpam ? 'Suspected spam' : 'Messages');
 
     return (
         <>
@@ -51,10 +52,13 @@ export default function Messages({
 
             <Page>
                 <PageHeader
-                    title="Messages"
+                    title={t('Messages')}
                     description={
                         isSpam &&
-                        `A real message can be here. Each is deleted ${spamDays} days after it came.`
+                        t(
+                            'A real message can be here. Each is deleted :days days after it came.',
+                            { days: spamDays },
+                        )
                     }
                 />
 
@@ -64,17 +68,17 @@ export default function Messages({
                         wideSearch
                         views={
                             <SectionNav
-                                label="Views of the messages"
+                                label={t('Views of the messages')}
                                 value={isSpam ? 'spam' : 'messages'}
                                 items={[
                                     {
                                         id: 'messages',
-                                        title: 'Messages',
+                                        title: t('Messages'),
                                         href: address,
                                     },
                                     {
                                         id: 'spam',
-                                        title: 'Suspected spam',
+                                        title: t('Suspected spam'),
                                         href: `${address}/spam`,
                                     },
                                 ]}
@@ -83,7 +87,7 @@ export default function Messages({
                         search={
                             <ListSearch
                                 list={messages}
-                                label="Search by name, email or text"
+                                label={t('Search by name, email or text')}
                             />
                         }
                     >
@@ -99,7 +103,7 @@ export default function Messages({
                         ) : messages.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title="No message matches the search"
+                                title={t('No message matches the search')}
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link
@@ -109,7 +113,7 @@ export default function Messages({
                                                     : address
                                             }
                                         >
-                                            Clear search
+                                            {t('Clear search')}
                                         </Link>
                                     </Button>
                                 }
@@ -117,12 +121,16 @@ export default function Messages({
                         ) : isSpam ? (
                             <EmptyState
                                 icon={Inbox}
-                                title="No suspected spam"
+                                title={t('No suspected spam')}
                             />
                         ) : (
-                            <EmptyState icon={Inbox} title="No messages yet">
-                                They come from pages with the Contact form
-                                block.
+                            <EmptyState
+                                icon={Inbox}
+                                title={t('No messages yet')}
+                            >
+                                {t(
+                                    'They come from pages with the Contact form block.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
@@ -154,7 +162,7 @@ function MessageRow({ message }: { message: Message }) {
                                 <time dateTime={message.receivedAt}>
                                     {new Date(
                                         message.receivedAt,
-                                    ).toLocaleString('en', {
+                                    ).toLocaleString(language(), {
                                         dateStyle: 'long',
                                         timeStyle: 'short',
                                     })}
@@ -178,7 +186,7 @@ function MessageRow({ message }: { message: Message }) {
                             <>
                                 <Button asChild>
                                     <a href={mailto(message.email)}>
-                                        Reply by email
+                                        {t('Reply by email')}
                                     </a>
                                 </Button>
                                 {message.keepUrl && (
@@ -193,7 +201,7 @@ function MessageRow({ message }: { message: Message }) {
                                                 variant="outline"
                                                 disabled={processing}
                                             >
-                                                Not spam
+                                                {t('Not spam')}
                                             </Button>
                                         )}
                                     </Form>
@@ -209,7 +217,7 @@ function MessageRow({ message }: { message: Message }) {
                                                 variant="outline"
                                                 disabled={processing}
                                             >
-                                                Mark as read
+                                                {t('Mark as read')}
                                             </Button>
                                         )}
                                     </Form>
@@ -222,7 +230,7 @@ function MessageRow({ message }: { message: Message }) {
                                         setDeleting(true);
                                     }}
                                 >
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             </>
                         }
@@ -234,9 +242,11 @@ function MessageRow({ message }: { message: Message }) {
                     <ConfirmDialog
                         open={deleting}
                         onOpenChange={setDeleting}
-                        title={`Delete the message of ${message.name}?`}
-                        description="It is deleted for good."
-                        confirmLabel="Delete message"
+                        title={t('Delete the message of :name?', {
+                            name: message.name,
+                        })}
+                        description={t('It is deleted for good.')}
+                        confirmLabel={t('Delete message')}
                         form={{ action: message.deleteUrl, method: 'delete' }}
                         focusAfter={opener}
                     />
@@ -246,7 +256,7 @@ function MessageRow({ message }: { message: Message }) {
             actions={
                 <span className="pointer-events-none flex items-center gap-3 text-sm text-muted-foreground">
                     {!message.keepUrl && !message.read && (
-                        <StatusBadge state="waits">Unread</StatusBadge>
+                        <StatusBadge state="waits">{t('Unread')}</StatusBadge>
                     )}
                     <span className="max-sm:hidden">
                         <RelativeTime date={message.receivedAt} />
@@ -257,6 +267,6 @@ function MessageRow({ message }: { message: Message }) {
     );
 }
 
-Messages.layout = {
-    breadcrumbs: [{ title: 'Messages', href: address }],
-};
+Messages.layout = () => ({
+    breadcrumbs: [{ title: t('Messages'), href: address }],
+});

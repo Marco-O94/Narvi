@@ -12,6 +12,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Violations } from '@/components/violations';
+import { t } from '@/lib/t';
 
 /** The button in use, or the one of the menu whose item is in use: the item is gone when the dialog closes. */
 export const opener = () => {
@@ -128,7 +129,7 @@ export function ConfirmDialog({
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button

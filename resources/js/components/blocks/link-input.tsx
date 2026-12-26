@@ -11,6 +11,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { t } from '@/lib/t';
 import { links } from '@/routes/admin/pages';
 import type { Paginated } from '@/types';
 
@@ -53,8 +54,10 @@ export function LinkInput({
                         type="button"
                         variant="outline"
                         size="icon"
-                        aria-label={`${label}: choose a page of this site`}
-                        title="Choose a page of this site"
+                        aria-label={t(':field: choose a page of this site', {
+                            field: label,
+                        })}
+                        title={t('Choose a page of this site')}
                     >
                         <FileText aria-hidden="true" />
                     </Button>
@@ -97,16 +100,16 @@ export function LinkDialog({
         >
             <DialogTrigger asChild>{trigger}</DialogTrigger>
             <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
-                <DialogTitle>Choose a page</DialogTitle>
+                <DialogTitle>{t('Choose a page')}</DialogTitle>
                 <DialogDescription>
-                    Visitors cannot open a draft.
+                    {t('Visitors cannot open a draft.')}
                 </DialogDescription>
                 <Library<Paginated<LinkedPage>>
-                    label="Pages"
-                    hint="Title or path"
+                    label={t('Pages')}
+                    hint={t('Search by title or path')}
                     empty={{
-                        search: 'No page matches the search.',
-                        all: 'No pages yet.',
+                        search: t('No page matches the search.'),
+                        all: t('No pages yet.'),
                     }}
                     address={(search) =>
                         links.url(search ? { query: { search } } : undefined)
@@ -133,7 +136,9 @@ export function LinkDialog({
                 </Library>
                 {here.anchors.length > 0 && (
                     <section className="space-y-2 border-t pt-4">
-                        <h3 className="text-sm/5 font-medium">On this page</h3>
+                        <h3 className="text-sm/5 font-medium">
+                            {t('On this page')}
+                        </h3>
                         <ul className="-mx-2 max-h-[20svh] overflow-auto p-1">
                             {here.anchors.map((anchor) => (
                                 <Anchor
@@ -185,7 +190,7 @@ function PageTarget({
                     <span className="truncate">{title}</span>
                     <span className="truncate font-normal text-muted-foreground">
                         {path}
-                        {!published && ', draft'}
+                        {!published && `, ${t('draft')}`}
                     </span>
                 </Target>
                 {anchors.length > 0 && (
@@ -194,8 +199,8 @@ function PageTarget({
                         variant="ghost"
                         size="sm"
                         aria-expanded={isOpen}
-                        aria-label={`Anchors on ${title}`}
-                        title={`Anchors on ${title}`}
+                        aria-label={t('Anchors on :page', { page: title })}
+                        title={t('Anchors on :page', { page: title })}
                         className="group shrink-0 text-muted-foreground"
                         onClick={() => setOpen(!isOpen)}
                     >

@@ -41,7 +41,7 @@ class IndexNow implements TestableIntegration
 
     public function description(): string
     {
-        return 'Tells Bing and others within minutes when a page changes. Google does not take part. It needs no account.';
+        return __('Tells Bing and others within minutes when a page changes. Google does not take part. It needs no account.');
     }
 
     public function group(): IntegrationGroup

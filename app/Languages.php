@@ -2,6 +2,8 @@
 
 namespace App;
 
+use Locale;
+
 /**
  * The languages that a site can choose: those of ISO 639-1, and the common ones with a region or a script. App\Rules\LanguageTag accepts no
  * other tag, but for one that the site has from before this list. The panel reads the same file in resources/js/lib/language.ts.
@@ -25,6 +27,14 @@ final class Languages
     public static function name(string $tag): string
     {
         return self::names()[$tag] ?? $tag;
+    }
+
+    /**
+     * The same inside a sentence of the panel, in its language where PHP knows the names: the extension "intl" is not required.
+     */
+    public static function inPanel(string $tag): string
+    {
+        return app()->isLocale('en') || ! extension_loaded('intl') ? self::name($tag) : (string) Locale::getDisplayName($tag, app()->getLocale());
     }
 
     /**

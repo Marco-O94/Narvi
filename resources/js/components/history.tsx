@@ -25,6 +25,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -47,13 +48,11 @@ export const changedBy = ({
     user,
     token,
     local,
-}: Pick<HistoryEntry, 'user' | 'token' | 'local'>) =>
-    [
-        user?.name ?? (local ? 'Local agent' : 'A deleted account'),
-        token && `with the token “${token}”`,
-    ]
-        .filter(Boolean)
-        .join(' ');
+}: Pick<HistoryEntry, 'user' | 'token' | 'local'>) => {
+    const who = user?.name ?? t(local ? 'Local agent' : 'A deleted account');
+
+    return token ? t(':who with the token “:token”', { who, token }) : who;
+};
 
 /** One page of the history, as Revision::listing() sends it. */
 export type HistoryList = Paginated<HistoryEntry> & {
@@ -105,8 +104,8 @@ export function History({
 
     if (!list || (list.total === 0 && !isFiltered)) {
         return (
-            <EmptyState icon={HistoryIcon} title="No changes yet">
-                The last 50 are kept here, to undo them.
+            <EmptyState icon={HistoryIcon} title={t('No changes yet')}>
+                {t('The last 50 are kept here, to undo them.')}
             </EmptyState>
         );
     }
@@ -149,10 +148,10 @@ export function History({
         <>
             <div
                 role="group"
-                aria-label="Filters"
+                aria-label={t('Filters')}
                 className="grid grid-cols-2 gap-x-4 gap-y-3 border-b px-4 py-3 *:first:col-span-2 @2xl:grid-cols-4"
             >
-                <FieldRow id="history-by" label="Made by">
+                <FieldRow id="history-by" label={t('Made by')}>
                     {(control) => (
                         <Select
                             value={filters.by || 'all'}
@@ -168,7 +167,9 @@ export function History({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">Anybody</SelectItem>
+                                <SelectItem value="all">
+                                    {t('Anybody')}
+                                </SelectItem>
                                 {list.authors.map((author) => (
                                     <SelectItem
                                         key={author.value}
@@ -183,13 +184,13 @@ export function History({
                 </FieldRow>
                 <DayFilter
                     id="history-from"
-                    label="From"
+                    label={t('From', {}, 'day')}
                     value={filters.from}
                     onChange={(from) => filter({ from })}
                 />
                 <DayFilter
                     id="history-to"
-                    label="To"
+                    label={t('To', {}, 'day')}
                     value={filters.to}
                     onChange={(to) => filter({ to })}
                 />
@@ -197,7 +198,7 @@ export function History({
             {list.data.length === 0 ? (
                 <EmptyState
                     icon={SearchX}
-                    title="No change matches"
+                    title={t('No change matches')}
                     action={
                         <Button
                             type="button"
@@ -208,7 +209,7 @@ export function History({
                                 madeBy.current?.focus();
                             }}
                         >
-                            Clear filters
+                            {t('Clear filters')}
                         </Button>
                     }
                 />
@@ -216,14 +217,14 @@ export function History({
                 <DataTable
                     className="min-w-0"
                     columns={[
-                        { title: 'Change' },
+                        { title: t('Change', {}, 'noun') },
                         {
-                            title: 'Made by',
+                            title: t('Made by'),
                             width: '30%',
                             className: wide,
                         },
-                        { title: 'When', width: '20%', className: wide },
-                        { title: 'Restore', width: '1%', hidden: true },
+                        { title: t('When'), width: '20%', className: wide },
+                        { title: t('Restore'), width: '1%', hidden: true },
                     ]}
                 >
                     {list.data.map((entry) => (
@@ -255,12 +256,17 @@ export function History({
                                     size="sm"
                                     variant="outline"
                                     aria-haspopup="dialog"
-                                    aria-label={`Restore how it was before: ${entry.summary}`}
+                                    aria-label={t(
+                                        'Restore how it was before: :change',
+                                        {
+                                            change: entry.summary,
+                                        },
+                                    )}
                                     onClick={() =>
                                         setAsked({ entry, open: true })
                                     }
                                 >
-                                    Restore
+                                    {t('Restore')}
                                 </Button>
                             </DataCell>
                         </DataTableRow>
@@ -275,14 +281,14 @@ export function History({
             {keepsAddress ? (
                 // In a sheet, whose edges are the only ones it needs.
                 <section
-                    aria-label="History"
+                    aria-label={t('History')}
                     className="-mx-5 -mt-5 border-b md:-mx-6 [&_:is([role=group],th,td)]:px-5 md:[&_:is([role=group],th,td)]:px-6"
                 >
                     {changes}
                 </section>
             ) : (
                 <ListCard
-                    label="History"
+                    label={t('History')}
                     icon={HistoryIcon}
                     description={description}
                 >
@@ -290,20 +296,32 @@ export function History({
                 </ListCard>
             )}
             <p role="status" className="sr-only">
-                {isFiltered && `${list.total} found`}
+                {isFiltered && t(':count found', { count: list.total })}
             </p>
-            <Pagination list={list} label="History" onSelect={show} />
+            <Pagination list={list} label={t('History')} onSelect={show} />
             {asked && (
                 <ConfirmDialog
                     open={asked.open}
                     onOpenChange={(open) => setAsked({ ...asked, open })}
-                    title={`Undo “${asked.entry.summary}” and the later changes?`}
+                    title={t('Undo “:change” and the later changes?', {
+                        change: asked.entry.summary,
+                    })}
                     description={`${
                         asked.entry.title === undefined
-                            ? 'Modules, who may publish and languages added since stay as they are.'
-                            : `The page is again “${asked.entry.title}” at ${asked.entry.path}, ${asked.entry.status === 'published' ? 'public' : 'a draft'}.`
-                    } What you have not saved here is lost.`}
-                    confirmLabel="Restore"
+                            ? t(
+                                  'Modules, who may publish and languages added since stay as they are.',
+                              )
+                            : t(
+                                  asked.entry.status === 'published'
+                                      ? 'The page is again “:title” at :path, public.'
+                                      : 'The page is again “:title” at :path, a draft.',
+                                  {
+                                      title: asked.entry.title,
+                                      path: asked.entry.path ?? '',
+                                  },
+                              )
+                    } ${t('What you have not saved here is lost.')}`}
+                    confirmLabel={t('Restore')}
                     tone="default"
                     form={{
                         action: restore(asked.entry.revision),
@@ -314,7 +332,7 @@ export function History({
                         },
                     }}
                     data={{ revision }}
-                    conflictHint={reloadHint}
+                    conflictHint={t(reloadHint)}
                     conflictAction={<ReloadButton />}
                     fallbackFocus={madeBy}
                 />

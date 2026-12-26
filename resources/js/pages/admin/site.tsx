@@ -48,6 +48,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { languageTags } from '@/lib/language';
+import { msg, t, tx } from '@/lib/t';
 import { edit } from '@/routes/admin/site';
 import { edit as editPart } from '@/routes/admin/site/part';
 import type { Paginated } from '@/types';
@@ -79,7 +80,7 @@ type Props = {
     defaultTheme: Theme;
 };
 
-const savesAtOnce = 'Saving changes the public site at once.';
+const savesAtOnce = msg('Saving changes the public site at once.');
 
 type Section = SectionNavItem & { settings: string[] };
 
@@ -87,7 +88,7 @@ type Section = SectionNavItem & { settings: string[] };
 const sections: Section[] = [
     {
         id: 'identity',
-        title: 'Identity',
+        title: msg('Identity'),
         icon: IdCard,
         settings: [
             'name',
@@ -98,24 +99,24 @@ const sections: Section[] = [
             'person_publishes',
         ],
     },
-    { id: 'theme', title: 'Theme', icon: Palette, settings: ['theme'] },
+    { id: 'theme', title: msg('Theme'), icon: Palette, settings: ['theme'] },
     {
         id: 'header',
-        title: 'Header',
+        title: msg('Header'),
         icon: PanelTop,
         settings: [],
         href: editPart('header'),
     },
     {
         id: 'footer',
-        title: 'Footer',
+        title: msg('Footer'),
         icon: PanelBottom,
         settings: [],
         href: editPart('footer'),
     },
     {
         id: 'search',
-        title: 'Search and sharing',
+        title: msg('Search and sharing'),
         icon: Share2,
         settings: [
             'description',
@@ -129,11 +130,11 @@ const sections: Section[] = [
     },
     {
         id: 'redirects',
-        title: 'Redirects',
+        title: msg('Redirects'),
         icon: CornerDownRight,
         settings: [],
     },
-    { id: 'history', title: 'History', icon: HistoryIcon, settings: [] },
+    { id: 'history', title: msg('History'), icon: HistoryIcon, settings: [] },
 ];
 
 const holdsErrorOf = ({ settings }: Section, errors: Record<string, string>) =>
@@ -247,14 +248,14 @@ export default function Site({
 
     return (
         <>
-            <Head title="Site" />
+            <Head title={t('Site')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title="Site"
-                    description={savesAtOnce}
+                    title={t('Site')}
+                    description={t(savesAtOnce)}
                     actions={
                         <>
                             <p
@@ -265,17 +266,19 @@ export default function Site({
                                 {dirty && (
                                     // On a phone there is no room for both words beside the button.
                                     <span>
-                                        Unsaved
-                                        <span className="max-sm:sr-only">
-                                            {' '}
-                                            changes
-                                        </span>
+                                        {tx('Unsaved<more> changes</more>', {
+                                            more: (words) => (
+                                                <span className="max-sm:sr-only">
+                                                    {words}
+                                                </span>
+                                            ),
+                                        })}
                                     </span>
                                 )}
                             </p>
                             {(dirty || !savesOnItsOwn) && (
                                 <Button form="site" disabled={form.processing}>
-                                    Save
+                                    {t('Save')}
                                 </Button>
                             )}
                         </>
@@ -284,7 +287,7 @@ export default function Site({
 
                 {/* The header has no room for it on a phone. */}
                 <p className="text-sm/6 text-muted-foreground sm:hidden">
-                    {savesAtOnce}
+                    {t(savesAtOnce)}
                 </p>
 
                 <SaveErrors errors={errors} />
@@ -300,17 +303,23 @@ export default function Site({
                 <div className="gap-8 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)]">
                     <SectionNav
                         column
-                        label="Sections of the site settings"
+                        label={t('Sections of the site settings')}
                         items={sections.map((section) => ({
                             ...section,
+                            title: t(section.title),
                             invalid:
                                 section.id === 'theme'
                                     ? themePreview.invalid
                                     : holdsErrorOf(section, errors),
                             badge: section.href && (
                                 <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-                                    <span className="sr-only"> opens the </span>
-                                    Builder
+                                    {tx('<sr> opens the </sr>Builder', {
+                                        sr: (words) => (
+                                            <span className="sr-only">
+                                                {words}
+                                            </span>
+                                        ),
+                                    })}
                                     <ArrowRight
                                         aria-hidden="true"
                                         className="size-3.5"
@@ -334,12 +343,17 @@ export default function Site({
                         >
                             {section === 'identity' && (
                                 <CardGrid>
-                                    <SectionCard icon={IdCard} title="Identity">
+                                    <SectionCard
+                                        icon={IdCard}
+                                        title={t('Identity')}
+                                    >
                                         <div className="space-y-5">
                                             <FieldRow
                                                 id="name"
-                                                label="Name"
-                                                hint="Shown in the browser tab after the title of each page."
+                                                label={t('Name')}
+                                                hint={t(
+                                                    'Shown in the browser tab after the title of each page.',
+                                                )}
                                                 error={errors.name}
                                                 required
                                             >
@@ -360,7 +374,7 @@ export default function Site({
                                             </FieldRow>
                                             <FieldRow
                                                 id="language"
-                                                label="Language"
+                                                label={t('Language')}
                                                 error={errors.language}
                                                 required
                                             >
@@ -382,14 +396,16 @@ export default function Site({
                                             </FieldRow>
                                             <FieldRow
                                                 id="icon"
-                                                label="Icon"
-                                                hint="A square image, best a PNG of 512 × 512 pixels."
+                                                label={t('Icon')}
+                                                hint={t(
+                                                    'A square image, best a PNG of 512 × 512 pixels.',
+                                                )}
                                                 error={errors.icon}
                                             >
                                                 {(control) => (
                                                     <ImageInput
                                                         {...control}
-                                                        label="the icon"
+                                                        label={t('the icon')}
                                                         spellCheck={false}
                                                         value={form.data.icon}
                                                         onChange={(event) =>
@@ -427,11 +443,15 @@ export default function Site({
                                         />
                                         <SectionCard
                                             icon={Bot}
-                                            title="AI agents"
+                                            title={t('AI agents')}
                                         >
                                             <CheckboxField
-                                                label="Only a person changes what visitors see"
-                                                hint="Agents can still save drafts and propose changes that you accept or refuse."
+                                                label={t(
+                                                    'Only a person changes what visitors see',
+                                                )}
+                                                hint={t(
+                                                    'Agents can still save drafts and propose changes that you accept or refuse.',
+                                                )}
                                                 checked={
                                                     form.data.person_publishes
                                                 }
@@ -462,14 +482,18 @@ export default function Site({
                                     <div className="min-w-0 space-y-6">
                                         <SectionCard
                                             icon={Share2}
-                                            title="Search and sharing"
-                                            description="For the pages that have no description or share image of their own."
+                                            title={t('Search and sharing')}
+                                            description={t(
+                                                'For the pages that have no description or share image of their own.',
+                                            )}
                                         >
                                             <div className="space-y-5">
                                                 <FieldRow
                                                     id="description"
-                                                    label="Description"
-                                                    hint="One or two sentences."
+                                                    label={t('Description')}
+                                                    hint={t(
+                                                        'One or two sentences.',
+                                                    )}
                                                     error={errors.description}
                                                 >
                                                     {(control) => (
@@ -495,7 +519,9 @@ export default function Site({
                                                     value={
                                                         form.data.share_image
                                                     }
-                                                    hint="About 1200 × 630 pixels."
+                                                    hint={t(
+                                                        'About 1200 × 630 pixels.',
+                                                    )}
                                                     error={errors.share_image}
                                                     onChange={(src) =>
                                                         form.setData(
@@ -505,8 +531,12 @@ export default function Site({
                                                     }
                                                 />
                                                 <CheckboxField
-                                                    label="Hide the whole site from search engines"
-                                                    hint="For a site that is not ready. Visitors still see it."
+                                                    label={t(
+                                                        'Hide the whole site from search engines',
+                                                    )}
+                                                    hint={t(
+                                                        'For a site that is not ready. Visitors still see it.',
+                                                    )}
                                                     checked={
                                                         form.data
                                                             .discourage_search
@@ -528,20 +558,28 @@ export default function Site({
                                         <CardGrid>
                                             <SectionCard
                                                 icon={ScanSearch}
-                                                title="AI crawlers"
+                                                title={t('AI crawlers')}
                                             >
                                                 <div className="space-y-5">
                                                     {(
                                                         [
                                                             [
                                                                 'allow_ai_search',
-                                                                'Let AI search read the site',
-                                                                'Without it the site is less visible, or absent, in the answers of AI assistants.',
+                                                                t(
+                                                                    'Let AI search read the site',
+                                                                ),
+                                                                t(
+                                                                    'Without it the site is less visible, or absent, in the answers of AI assistants.',
+                                                                ),
                                                             ],
                                                             [
                                                                 'allow_ai_training',
-                                                                'Let the content train AI models',
-                                                                'Without it, crawlers that collect text for AI models are asked to stay out.',
+                                                                t(
+                                                                    'Let the content train AI models',
+                                                                ),
+                                                                t(
+                                                                    'Without it, crawlers that collect text for AI models are asked to stay out.',
+                                                                ),
                                                             ],
                                                         ] as const
                                                     ).map(
@@ -579,7 +617,16 @@ export default function Site({
                                                                         label
                                                                     }
                                                                 >
-                                                                    {`Asked in /robots.txt: ${crawlers[name].join(', ')}.`}
+                                                                    {t(
+                                                                        'Asked in /robots.txt: :names.',
+                                                                        {
+                                                                            names: crawlers[
+                                                                                name
+                                                                            ].join(
+                                                                                ', ',
+                                                                            ),
+                                                                        },
+                                                                    )}
                                                                 </Tip>
                                                             </div>
                                                         ),
@@ -588,19 +635,27 @@ export default function Site({
                                             </SectionCard>
                                             <SectionCard
                                                 icon={BadgeCheck}
-                                                title="Ownership of the site"
-                                                description="Choose the HTML tag method of the search engine, then copy only what is between the quotes after content=."
+                                                title={t(
+                                                    'Ownership of the site',
+                                                )}
+                                                description={t(
+                                                    'Choose the HTML tag method of the search engine, then copy only what is between the quotes after content=.',
+                                                )}
                                             >
                                                 <div className="space-y-5">
                                                     {(
                                                         [
                                                             [
                                                                 'google_verification',
-                                                                'Google Search Console code',
+                                                                t(
+                                                                    'Google Search Console code',
+                                                                ),
                                                             ],
                                                             [
                                                                 'bing_verification',
-                                                                'Bing Webmaster Tools code',
+                                                                t(
+                                                                    'Bing Webmaster Tools code',
+                                                                ),
                                                             ],
                                                         ] as const
                                                     ).map(([name, label]) => (
@@ -662,7 +717,9 @@ export default function Site({
                         {section === 'history' && (
                             <History
                                 list={history}
-                                description="The last changes of these settings, the theme, the header, the footer and the dashboard."
+                                description={t(
+                                    'The last changes of these settings, the theme, the header, the footer and the dashboard.',
+                                )}
                                 revision={revision}
                                 restore={(restore) =>
                                     SiteController.restore(restore)
@@ -744,11 +801,11 @@ function keepInAddress(section: string) {
     }
 }
 
-Site.layout = {
+Site.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Site',
+            title: t('Site'),
             href: edit(),
         },
     ],
-};
+});

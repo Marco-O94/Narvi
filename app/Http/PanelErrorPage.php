@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\PanelLanguage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,14 +32,18 @@ final class PanelErrorPage
         }
 
         return rescue(function () use ($request, $response, $status): Response {
-            $page = Inertia::render('error', ['status' => $status])->toResponse($request)->setStatusCode($status);
+            // The error may come before SetPanelLanguage and HandleInertiaRequests.
+            $page = PanelLanguage::during($request, fn (): Response => Inertia::render('error', ['status' => $status, 'panelLanguage' => app()->getLocale()])->toResponse($request)->setStatusCode($status));
             $page->headers->add(array_intersect_key($response->headers->all(), ['retry-after' => null]));
 
             return $page;
         }, $response);
     }
 
-    private static function isPanel(Request $request): bool
+    /**
+     * Whether a request is for the panel or for a sign-in page.
+     */
+    public static function isPanel(Request $request): bool
     {
         return $request->is('admin', 'admin/*', 'settings', 'settings/*') || array_any(
             $request->route()?->gatherMiddleware() ?? [],

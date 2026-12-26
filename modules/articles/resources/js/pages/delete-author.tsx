@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { t, tn } from '@/lib/t';
 
 /** Asks before an author is deleted, or says why they stay. */
 export function DeleteAuthor({
@@ -19,13 +20,18 @@ export function DeleteAuthor({
         <ConfirmDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={`Delete ${name}?`}
+            title={t('Delete :name?', { name })}
             description={
                 articles > 0
-                    ? `${articles === 1 ? 'One article names' : `${articles} articles name`} them as author or reviewer. Choose another one there first.`
-                    : 'No article names them. What is written here is deleted for good.'
+                    ? tn(
+                          'One article names them as author or reviewer. Choose another one there first.|:count articles name them as author or reviewer. Choose another one there first.',
+                          articles,
+                      )
+                    : t(
+                          'No article names them. What is written here is deleted for good.',
+                      )
             }
-            confirmLabel="Delete author"
+            confirmLabel={t('Delete author')}
             disabled={articles > 0}
             form={{
                 action: `/admin/articles/authors/${id}`,

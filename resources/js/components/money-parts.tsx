@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Form } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Violations } from '@/components/violations';
+import { msg, t } from '@/lib/t';
 
 /** One of a list in a card: what, its state, and under it the rest. */
 export const Row = ({
@@ -42,7 +43,7 @@ export const AskAgain = ({ action }: { action: string }) => (
         {({ processing, errors }) => (
             <>
                 <Button size="sm" variant="outline" disabled={processing}>
-                    Ask the provider again
+                    {t('Ask the provider again')}
                 </Button>
                 <Violations errors={errors} />
             </>
@@ -50,10 +51,15 @@ export const AskAgain = ({ action }: { action: string }) => (
     </Form>
 );
 
+const allOf = {
+    events: [msg('Show all events'), msg('Show fewer events')],
+    mails: [msg('Show all mails'), msg('Show fewer mails')],
+};
+
 /** The last ones of a list that grows with an order or a booking, and the button that shows the others too. */
 export function useLast<Item>(
     items: Item[],
-    name: string,
+    name: keyof typeof allOf,
     /** Whether a person must see it, however old it is. */
     isUrgent: (item: Item) => boolean = () => false,
 ) {
@@ -72,7 +78,7 @@ export function useLast<Item>(
                 aria-expanded={isWhole}
                 onClick={() => setWhole(!isWhole)}
             >
-                {isWhole ? 'Show fewer' : 'Show all'} {name}
+                {t(allOf[name][isWhole ? 1 : 0])}
             </Button>
         ),
     ] as const;
@@ -93,10 +99,10 @@ export const SendAgain = ({
                     size="sm"
                     variant="ghost"
                     className="max-sm:-ml-3 sm:-mr-3"
-                    aria-label={`Send again: ${title}`}
+                    aria-label={t('Send again: :title', { title })}
                     disabled={processing}
                 >
-                    Send again
+                    {t('Send again')}
                 </Button>
                 <Violations errors={errors} />
             </>
@@ -112,8 +118,8 @@ export const Elsewhere = ({
     onChange: (checked: boolean) => void;
 }) => (
     <CheckboxField
-        label="I already gave the money back in another way"
-        hint="The provider is not asked."
+        label={t('I already gave the money back in another way')}
+        hint={t('The provider is not asked.')}
         checked={checked}
         onChange={onChange}
     />
@@ -137,12 +143,16 @@ export function GiveBack({
         <ConfirmDialog
             trigger={
                 <Button size="sm" variant="outline">
-                    Give {amount} back
+                    {t('Give :amount back', { amount })}
                 </Button>
             }
-            title={`Give ${amount} back?`}
-            description={`This payment is no part of the ${of}, so all of it goes back. The ${of} does not change.`}
-            confirmLabel="Give it back"
+            title={t('Give :amount back?', { amount })}
+            description={t(
+                of === 'order'
+                    ? 'This payment is no part of the order, so all of it goes back. The order does not change.'
+                    : 'This payment is no part of the booking, so all of it goes back. The booking does not change.',
+            )}
+            confirmLabel={t('Give it back')}
             data={{ seen, elsewhere }}
             form={{ action: url, method: 'post' }}
         >

@@ -26,6 +26,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpdateProgress } from '@/components/update-progress';
+import { msg, t, tx } from '@/lib/t';
 import { index, log } from '@/routes/admin/updates';
 
 type Release = {
@@ -100,12 +101,17 @@ export default function Updates(props: Props) {
 
     return (
         <>
-            <Head title="Updates" />
+            <Head title={t('Updates')} />
 
             <Page>
                 <PageHeader
-                    title="Updates"
-                    description={`This site runs Narvi ${installed}, ${fromArchive ? 'installed from an archive' : 'deployed with git'}.`}
+                    title={t('Updates')}
+                    description={t(
+                        fromArchive
+                            ? 'This site runs Narvi :version, installed from an archive.'
+                            : 'This site runs Narvi :version, deployed with git.',
+                        { version: installed },
+                    )}
                     actions={
                         mode !== 'off' && (
                             <Form
@@ -117,7 +123,11 @@ export default function Updates(props: Props) {
                                         variant="outline"
                                         disabled={processing}
                                     >
-                                        {processing ? 'Checking' : 'Check now'}
+                                        {t(
+                                            processing
+                                                ? 'Checking'
+                                                : 'Check now',
+                                        )}
                                     </Button>
                                 )}
                             </Form>
@@ -128,15 +138,20 @@ export default function Updates(props: Props) {
                 {mode === 'off' ? (
                     <SectionCard
                         icon={PowerOff}
-                        title="Updates are off"
-                        description="NARVI_UPDATES is off in .env, so this site does not look for new releases."
+                        title={t('Updates are off')}
+                        description={t(
+                            'NARVI_UPDATES is off in .env, so this site does not look for new releases.',
+                        )}
                     />
                 ) : (
                     <div className="space-y-8">
                         {props.wasInterrupted && !isUpdating && (
-                            <Notice title="Nothing was started or saved yet">
-                                Your password was needed first. It is confirmed
-                                now: make your choice again.
+                            <Notice
+                                title={t('Nothing was started or saved yet')}
+                            >
+                                {t(
+                                    'Your password was needed first. It is confirmed now: make your choice again.',
+                                )}
                             </Notice>
                         )}
                         {/* The end of the last update is no news once the next one goes on. */}
@@ -190,11 +205,11 @@ function Current(props: Props) {
         return (
             <SectionCard
                 icon={props.checkedAt ? CircleCheck : RefreshCw}
-                title={
+                title={t(
                     props.checkedAt
                         ? 'You have the newest release'
-                        : 'No release is known yet'
-                }
+                        : 'No release is known yet',
+                )}
                 description={<LastCheck {...props} />}
             >
                 {mode === 'on' && !hasScheduler && <NoScheduler root={root} />}
@@ -211,12 +226,14 @@ function Current(props: Props) {
     return (
         <SectionCard
             icon={CircleArrowUp}
-            title={`Narvi ${newest.version} is available`}
+            title={t('Narvi :version is available', {
+                version: newest.version,
+            })}
             description={<LastCheck {...props} />}
             action={
                 isSecurity && (
                     <StatusBadge state="error">
-                        Fixes a security problem
+                        {t('Fixes a security problem')}
                     </StatusBadge>
                 )
             }
@@ -237,17 +254,25 @@ function Current(props: Props) {
         >
             <div className="space-y-5">
                 {open?.state === 'late' && (
-                    <Notice title={`Narvi ${open.version} was not installed`}>
-                        Nothing on the server answered the request for 15
-                        minutes, so it does not count any more.
+                    <Notice
+                        title={t('Narvi :version was not installed', {
+                            version: open.version,
+                        })}
+                    >
+                        {t(
+                            'Nothing on the server answered the request for 15 minutes, so it does not count any more.',
+                        )}
                     </Notice>
                 )}
                 {open?.state === 'stuck' && !props.outcome && (
                     <Notice
-                        title={`The update to Narvi ${open.version} did not end`}
+                        title={t('The update to Narvi :version did not end', {
+                            version: open.version,
+                        })}
                     >
-                        It needs a person on the server: run “php artisan
-                        narvi:update” there.
+                        {t(
+                            'It needs a person on the server: run “php artisan narvi:update” there.',
+                        )}
                     </Notice>
                 )}
 
@@ -256,9 +281,15 @@ function Current(props: Props) {
                         {newest !== first && (
                             <p className="max-w-prose text-sm/6">
                                 {first
-                                    ? `Narvi ${newest.version} can only be installed after ${first.version}: install that one first.`
-                                    : `Narvi ${newest.version} cannot be installed over ${installed}. `}
-                                {!first && <Guide>Update by hand</Guide>}
+                                    ? t(
+                                          'Narvi :version can only be installed after :other: install that one first.',
+                                          {
+                                              version: newest.version,
+                                              other: first.version,
+                                          },
+                                      )
+                                    : `${t('Narvi :version cannot be installed over :other.', { version: newest.version, other: installed })} `}
+                                {!first && <Guide>{t('Update by hand')}</Guide>}
                             </p>
                         )}
                         {!hasScheduler && <NoScheduler root={root} />}
@@ -278,9 +309,10 @@ function Current(props: Props) {
                         )}
                         {fix && (
                             <p className="max-w-prose text-sm/6 text-muted-foreground">
-                                Narvi {fix.version} only fixes the version that
-                                you have. Choose it if you do not want the new
-                                features yet.
+                                {t(
+                                    'Narvi :version only fixes the version that you have. Choose it if you do not want the new features yet.',
+                                    { version: fix.version },
+                                )}
                             </p>
                         )}
                     </>
@@ -295,21 +327,21 @@ function Current(props: Props) {
 function LastCheck({ checkedAt, checkError, isStale }: Props) {
     return (
         <>
-            {checkedAt ? (
-                <>
-                    Last checked <RelativeTime date={checkedAt} />.
-                </>
-            ) : (
-                'The official source has not answered yet.'
-            )}{' '}
+            {checkedAt
+                ? tx('Last checked :time.', {
+                      time: <RelativeTime date={checkedAt} />,
+                  })
+                : t('The official source has not answered yet.')}{' '}
             {checkError && (
                 <span className="text-danger">
-                    The last check failed: {checkError}{' '}
+                    {t('The last check failed: :error', {
+                        error: checkError,
+                    })}{' '}
                 </span>
             )}
             {isStale && (
                 <span className="text-danger">
-                    There was no good answer for more than a week.
+                    {t('There was no good answer for more than a week.')}
                 </span>
             )}
         </>
@@ -336,17 +368,32 @@ function UpdateButton({
     if (isOff) {
         return (
             <Button variant={variant} disabled>
-                Update to {version}
+                {t('Update to :version', { version })}
             </Button>
         );
     }
 
     return (
         <ConfirmDialog
-            trigger={<Button variant={variant}>Update to {version}</Button>}
-            title={`Update to Narvi ${version}?`}
-            description={`The site shows a maintenance page, usually for less than a minute.${withoutCopy === undefined ? ` If the update fails, the site goes back to Narvi ${installed} by itself.` : ''}`}
-            confirmLabel="Update"
+            trigger={
+                <Button variant={variant}>
+                    {t('Update to :version', { version })}
+                </Button>
+            }
+            title={t('Update to Narvi :version?', { version })}
+            description={[
+                t(
+                    'The site shows a maintenance page, usually for less than a minute.',
+                ),
+                withoutCopy === undefined &&
+                    t(
+                        'If the update fails, the site goes back to Narvi :version by itself.',
+                        { version: installed },
+                    ),
+            ]
+                .filter(Boolean)
+                .join(' ')}
+            confirmLabel={t('Update')}
             tone="default"
             form={UpdateController.store.form()}
             data={{
@@ -362,8 +409,13 @@ function UpdateButton({
             {changes && (
                 <>
                     <CheckboxField
-                        label="Go on without the changes to the files of Narvi"
-                        hint={`The new release will not contain them (${changes.total}). A copy stays in storage/updates/runs. Customisations belong in modules and in blocks of the site.`}
+                        label={t(
+                            'Go on without the changes to the files of Narvi',
+                        )}
+                        hint={t(
+                            'The new release will not contain them (:count). A copy stays in storage/updates/runs. Customisations belong in modules and in blocks of the site.',
+                            { count: changes.total },
+                        )}
                         checked={losesChanges}
                         onChange={setLosesChanges}
                     />
@@ -372,7 +424,7 @@ function UpdateButton({
             )}
             {withoutCopy !== undefined && (
                 <CheckboxField
-                    label="I have a backup of the database of my own"
+                    label={t('I have a backup of the database of my own')}
                     hint={withoutCopy}
                     checked={hasCopy}
                     onChange={setHasCopy}
@@ -412,7 +464,7 @@ function Findings({
                         aria-hidden="true"
                         className="size-4 text-success"
                     />
-                    Nothing stops the update.
+                    {t('Nothing stops the update.')}
                 </p>
             )
         );
@@ -423,7 +475,7 @@ function Findings({
             {found.length > 0 && (
                 <div className="space-y-2">
                     <h3 className="text-sm/6 font-medium">
-                        What stops the update
+                        {t('What stops the update')}
                     </h3>
                     <ul className="divide-y text-sm/6">
                         {found.map(({ name, message, fix }) => (
@@ -451,19 +503,22 @@ function Findings({
             {changes && (
                 <div className="space-y-2">
                     <h3 className="text-sm/6 font-medium">
-                        Files of Narvi that were changed on this server
+                        {t('Files of Narvi that were changed on this server')}
                     </h3>
                     <p className="max-w-prose text-sm/6 text-muted-foreground">
-                        The new release will not contain these changes. Before
-                        the update you are asked whether to go on.
+                        {t(
+                            'The new release will not contain these changes. Before the update you are asked whether to go on.',
+                        )}
                     </p>
                     <ChangedFiles changes={changes} />
                 </div>
             )}
             {Object.keys(withoutCopy).length > 0 && (
-                <Notice title="The database cannot be copied first">
+                <Notice title={t('The database cannot be copied first')}>
                     {withoutCopy[versions[0]] ?? Object.values(withoutCopy)[0]}{' '}
-                    Before the update you are asked for a backup of your own.
+                    {t(
+                        'Before the update you are asked for a backup of your own.',
+                    )}
                 </Notice>
             )}
         </div>
@@ -476,7 +531,7 @@ function ChangedFiles({ changes: { total, files } }: { changes: Changes }) {
             <ul
                 // It scrolls, so the keyboard has to reach it.
                 tabIndex={0}
-                aria-label="Changed files"
+                aria-label={t('Changed files')}
                 className="max-h-48 divide-y overflow-y-auto rounded-md bg-muted text-sm/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 {files.map(({ path, kind }) => (
@@ -488,15 +543,17 @@ function ChangedFiles({ changes: { total, files } }: { changes: Changes }) {
                             {path}
                         </span>
                         <span className="shrink-0 text-muted-foreground">
-                            {kind}
+                            {t(kind, {}, 'file')}
                         </span>
                     </li>
                 ))}
             </ul>
             {total > files.length && (
                 <p className="text-sm/6 text-muted-foreground">
-                    The first {files.length} of {total}. All of them: php
-                    artisan narvi:update --dry-run -v
+                    {t(
+                        'The first :shown of :total. All of them: php artisan narvi:update --dry-run -v',
+                        { shown: files.length, total },
+                    )}
                 </p>
             )}
         </div>
@@ -507,7 +564,7 @@ function Checking() {
     return (
         <div role="status" className="space-y-2">
             <span className="sr-only">
-                Checking whether this site can be updated
+                {t('Checking whether this site can be updated')}
             </span>
             <Skeleton className="h-5 w-2/3" />
             <Skeleton className="h-5 w-1/2" />
@@ -518,19 +575,18 @@ function Checking() {
 function NoScheduler({ root }: { root: string }) {
     return (
         <div className="space-y-4">
-            <Notice title="The scheduler does not run">
-                Without it, updates do not install from this page or by
-                themselves. Add this line to cron, as the user that runs PHP for
-                the web server. If PHP is elsewhere, use the path that “command
-                -v php” prints.
+            <Notice title={t('The scheduler does not run')}>
+                {t(
+                    'Without it, updates do not install from this page or by themselves. Add this line to cron, as the user that runs PHP for the web server. If PHP is elsewhere, use the path that “command -v php” prints.',
+                )}
             </Notice>
             <CopyField
                 kind="code"
-                label="Line for cron"
+                label={t('Line for cron')}
                 value={`* * * * * cd ${root} && /usr/bin/php artisan schedule:run > /dev/null 2>&1`}
             />
             <CopyField
-                label="Until then, update in a terminal"
+                label={t('Until then, update in a terminal')}
                 value="php artisan narvi:update"
             />
         </div>
@@ -541,11 +597,11 @@ function ByHand({ fromArchive, root }: { fromArchive: boolean; root: string }) {
     if (!fromArchive) {
         return (
             <p className="max-w-prose text-sm/6">
-                This site is deployed with git, so git also updates it. Checking
-                out the new version is not enough: the packages, the assets and
-                the database have to follow, while the site is down.{' '}
+                {t(
+                    'This site is deployed with git, so git also updates it. Checking out the new version is not enough: the packages, the assets and the database have to follow, while the site is down.',
+                )}{' '}
                 <Guide section="a-site-deployed-with-git">
-                    All the commands, in order
+                    {t('All the commands, in order')}
                 </Guide>
             </p>
         );
@@ -554,12 +610,14 @@ function ByHand({ fromArchive, root }: { fromArchive: boolean; root: string }) {
     return (
         <div className="space-y-4">
             <p className="max-w-prose text-sm/6">
-                NARVI_UPDATES in .env leaves the update to the command line.{' '}
-                <Guide>Read how</Guide>
+                {t(
+                    'NARVI_UPDATES in .env leaves the update to the command line.',
+                )}{' '}
+                <Guide>{t('Read how')}</Guide>
             </p>
             <CopyField
                 kind="code"
-                label={`Run this in ${root}`}
+                label={t('Run this in :folder', { folder: root })}
                 value="php artisan narvi:update"
             />
         </div>
@@ -571,7 +629,7 @@ const urgent = ['Security', 'Upgrade notes'];
 
 function News({ releases }: { releases: Release[] }) {
     return (
-        <SectionCard icon={ScrollText} title="What is new" flush>
+        <SectionCard icon={ScrollText} title={t('What is new')} flush>
             <div className="divide-y">
                 {releases.map(({ version, date, notes }) => (
                     <article
@@ -594,7 +652,9 @@ function News({ releases }: { releases: Release[] }) {
                                 ),
                             ].map((name) => (
                                 <div key={name}>
-                                    <h4 className="font-medium">{name}</h4>
+                                    <h4 className="font-medium">
+                                        {t(name, {}, 'changelog')}
+                                    </h4>
                                     <ul className="max-w-prose list-disc space-y-1 pl-5 wrap-anywhere text-muted-foreground">
                                         {notes[name].map((note) => (
                                             <li key={note}>{note}</li>
@@ -617,18 +677,30 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
     const levels: { value: Level; title: string; text: string }[] = [
         {
             value: 'off',
-            title: 'None',
-            text: 'You install each release here. When one fixes a security problem, the administrators get a mail.',
+            title: t('None', {}, 'releases'),
+            text: t(
+                'You install each release here. When one fixes a security problem, the administrators get a mail.',
+            ),
         },
         {
             value: 'fixes',
-            title: 'Only fixes',
-            text: `The fixes of the version you have, such as ${major}.${minor}.${patch + 1}. Once ${major}.${minor + 1} is out, ${major}.${minor} gets no more fixes, not even for security problems: one mail tells you, and you update here.`,
+            title: t('Only fixes'),
+            text: t(
+                'The fixes of the version you have, such as :fix. Once :next is out, :current gets no more fixes, not even for security problems: one mail tells you, and you update here.',
+                {
+                    fix: `${major}.${minor}.${patch + 1}`,
+                    next: `${major}.${minor + 1}`,
+                    current: `${major}.${minor}`,
+                },
+            ),
         },
         {
             value: 'all',
-            title: 'Every release',
-            text: `Also new features, such as ${major}.${minor + 1}. A new first number, such as ${major + 1}.0, always waits for you.`,
+            title: t('Every release'),
+            text: t(
+                'Also new features, such as :next. A new first number, such as :major, always waits for you.',
+                { next: `${major}.${minor + 1}`, major: `${major + 1}.0` },
+            ),
         },
     ];
 
@@ -640,17 +712,19 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
             {({ processing, errors }) => (
                 <SectionCard
                     icon={RefreshCw}
-                    title="Automatic updates"
-                    description="The site installs new releases by itself between 03:00 and 04:00 UTC, and the administrators get a mail with the result. It installs nothing that needs your consent."
+                    title={t('Automatic updates')}
+                    description={t(
+                        'The site installs new releases by itself between 03:00 and 04:00 UTC, and the administrators get a mail with the result. It installs nothing that needs your consent.',
+                    )}
                     footer={
                         <Button variant="outline" disabled={processing}>
-                            Save automatic updates
+                            {t('Save automatic updates')}
                         </Button>
                     }
                 >
                     <fieldset className="space-y-4">
                         <legend className="sr-only">
-                            Releases that the site installs by itself
+                            {t('Releases that the site installs by itself')}
                         </legend>
                         {levels.map(({ value, title, text }) => (
                             <label
@@ -678,9 +752,10 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
                     </fieldset>
                     {!sendsMail && (
                         <div className="mt-4">
-                            <Notice title="Nobody gets these mails">
-                                MAIL_MAILER in .env writes them to a log. Set a
-                                mail server to receive them.
+                            <Notice title={t('Nobody gets these mails')}>
+                                {t(
+                                    'MAIL_MAILER in .env writes them to a log. Set a mail server to receive them.',
+                                )}
                             </Notice>
                         </div>
                     )}
@@ -691,15 +766,15 @@ function Automatic({ installed, automatic, sendsMail }: Props) {
 }
 
 const states = {
-    done: { label: 'Installed', state: 'done' },
-    failed: { label: 'Failed', state: 'error' },
-    refused: { label: 'Not started', state: 'off' },
-    broken: { label: 'Not finished', state: 'error' },
+    done: { label: msg('Installed'), state: 'done' },
+    failed: { label: msg('Failed'), state: 'error' },
+    refused: { label: msg('Not started', 'update'), state: 'off' },
+    broken: { label: msg('Not finished'), state: 'error' },
 } as const;
 
 function Runs({ runs }: { runs: Props['runs'] }) {
     return (
-        <SectionCard icon={HistoryIcon} title="Last updates" flush>
+        <SectionCard icon={HistoryIcon} title={t('Last updates')} flush>
             <DataList>
                 {runs.map(({ id, state, from, to, message, finishedAt }) => (
                     <DataRow
@@ -707,10 +782,14 @@ function Runs({ runs }: { runs: Props['runs'] }) {
                         title={
                             <span className="flex items-center gap-2">
                                 <span className="truncate">
-                                    {from} to {to}
+                                    {t(
+                                        ':from to :to',
+                                        { from, to },
+                                        'versions',
+                                    )}
                                 </span>
                                 <StatusBadge state={states[state].state}>
-                                    {states[state].label}
+                                    {t(states[state].label, {}, 'update')}
                                 </StatusBadge>
                             </span>
                         }
@@ -727,12 +806,18 @@ function Runs({ runs }: { runs: Props['runs'] }) {
                                     target="_blank"
                                     rel="noopener"
                                 >
-                                    Log
-                                    <span className="sr-only">
-                                        {' '}
-                                        of the update from {from} to {to} (new
-                                        tab)
-                                    </span>
+                                    {tx(
+                                        'Log<sr> of the update from :from to :to (new tab)</sr>',
+                                        {
+                                            sr: (words) => (
+                                                <span className="sr-only">
+                                                    {words}
+                                                </span>
+                                            ),
+                                            from,
+                                            to,
+                                        },
+                                    )}
                                 </a>
                             </Button>
                         }
@@ -750,7 +835,9 @@ function Outcome({ outcome }: { outcome: NonNullable<Props['outcome']> }) {
         return (
             <Alert variant={warnings.length > 0 ? 'warning' : 'default'}>
                 <CircleCheck aria-hidden="true" />
-                <AlertTitle>Narvi {to} is installed</AlertTitle>
+                <AlertTitle>
+                    {t('Narvi :version is installed', { version: to })}
+                </AlertTitle>
                 {warnings.length > 0 && (
                     <AlertDescription className="wrap-anywhere">
                         {warnings.map((warning) => (
@@ -768,9 +855,18 @@ function Outcome({ outcome }: { outcome: NonNullable<Props['outcome']> }) {
             <AlertTitle>
                 {
                     {
-                        failed: `The update to Narvi ${to} failed, and the site runs on ${from}`,
-                        refused: `Narvi ${to} was not installed, and nothing was changed`,
-                        broken: `The update to Narvi ${to} needs a person on the server`,
+                        failed: t(
+                            'The update to Narvi :version failed, and the site runs on :other',
+                            { version: to, other: from },
+                        ),
+                        refused: t(
+                            'Narvi :version was not installed, and nothing was changed',
+                            { version: to },
+                        ),
+                        broken: t(
+                            'The update to Narvi :version needs a person on the server',
+                            { version: to },
+                        ),
                     }[state]
                 }
             </AlertTitle>
@@ -804,11 +900,11 @@ function Guide({ section, children }: { section?: string; children: string }) {
             className="underline decoration-muted-foreground/60 underline-offset-4 transition-colors hover:decoration-current"
         >
             {children}
-            <span className="sr-only"> (new tab)</span>
+            <span className="sr-only"> {t('(new tab)')}</span>
         </a>
     );
 }
 
-Updates.layout = {
-    breadcrumbs: [{ title: 'Updates', href: index() }],
-};
+Updates.layout = () => ({
+    breadcrumbs: [{ title: t('Updates'), href: index() }],
+});

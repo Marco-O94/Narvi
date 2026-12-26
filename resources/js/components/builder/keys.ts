@@ -1,3 +1,5 @@
+import { t } from '@/lib/t';
+
 export type Command =
     | 'previous'
     | 'next'
@@ -82,10 +84,16 @@ export const isMac = () =>
 
 /** "Mod+D" as it is written on the keyboard of the user. */
 export const keysOf = (keys: string) =>
-    isMac()
+    (isMac()
         ? keys
               .replace('Mod+', '⌘')
               .replace('Alt+', '⌥')
               .replace('Shift+', '⇧')
               .replace('Delete', '⌫')
-        : keys.replace('Mod+', 'Ctrl+');
+        : keys
+              .replace('Mod+', 'Ctrl+')
+              .replace('Shift', t('Shift', {}, 'key'))
+              .replace('Delete', t('Delete', {}, 'key'))
+    )
+        .replace('Enter', t('Enter', {}, 'key'))
+        .replace('Escape', t('Escape', {}, 'key'));

@@ -26,6 +26,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { language, msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -44,25 +45,30 @@ export type ReviewedPage = {
 const address = '/admin/seo/reviews';
 
 const views = [
-    ['due', 'Due'],
-    ['later', 'Later'],
-    ['none', 'No date'],
+    ['due', msg('Due')],
+    ['later', msg('Later')],
+    ['none', msg('No date')],
 ] as const;
 
 type View = (typeof views)[number][0];
 
 const nothing: Record<View, [title: string, text?: string]> = {
     due: [
-        'No page is due',
-        'Under “No date”, choose a day for a page with prices, times or a season.',
+        msg('No page is due'),
+        msg(
+            'Under “No date”, choose a day for a page with prices, times or a season.',
+        ),
     ],
-    later: ['No page has a date to come', 'Give one under “No date”.'],
-    none: ['No page without a date'],
+    later: [
+        msg('No page has a date to come'),
+        msg('Give one under “No date”.'),
+    ],
+    none: [msg('No page without a date')],
 };
 
 /** A day has no time zone: the one of the browser could show the day before. */
 const written = (day: string) =>
-    new Date(day).toLocaleDateString('en', {
+    new Date(day).toLocaleDateString(language(), {
         dateStyle: 'medium',
         timeZone: 'UTC',
     });
@@ -83,24 +89,26 @@ export default function Reviews({
 }) {
     return (
         <>
-            <Head title="Page reviews" />
+            <Head title={t('Page reviews')} />
 
             <Page>
                 <PageHeader
-                    title="Page reviews"
-                    description="The dashboard tells you when a page is due. Visitors and search engines do not see the date."
+                    title={t('Page reviews')}
+                    description={t(
+                        'The dashboard tells you when a page is due. Visitors and search engines do not see the date.',
+                    )}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Page reviews"
+                        label={t('Page reviews')}
                         views={
                             <SectionNav
-                                label="Views of the pages"
+                                label={t('Views of the pages')}
                                 value={view}
                                 items={views.map(([id, title]) => ({
                                     id,
-                                    title,
+                                    title: t(title),
                                     count: counts[id],
                                 }))}
                                 onSelect={(id) =>
@@ -123,7 +131,7 @@ export default function Reviews({
                         search={
                             <ListSearch
                                 list={pages}
-                                label="Search by title or path"
+                                label={t('Search by title or path')}
                                 filters={{ view }}
                             />
                         }
@@ -136,10 +144,13 @@ export default function Reviews({
                                     'max-lg:min-w-0',
                                 )}
                                 columns={[
-                                    { title: 'Page', width: '56%' },
-                                    { title: 'Check again by', width: '24%' },
+                                    { title: t('Page'), width: '56%' },
                                     {
-                                        title: 'Actions',
+                                        title: t('Check again by'),
+                                        width: '24%',
+                                    },
+                                    {
+                                        title: t('Actions'),
                                         width: '20%',
                                         hidden: true,
                                     },
@@ -157,7 +168,7 @@ export default function Reviews({
                                                 <span className="wrap-anywhere">
                                                     {page.path}
                                                     {!page.published &&
-                                                        ', draft'}
+                                                        `, ${t('draft')}`}
                                                 </span>
                                             }
                                         />
@@ -181,28 +192,30 @@ export default function Reviews({
                         ) : pages.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No page matches “${pages.search}” here`}
+                                title={t('No page matches “:search” here', {
+                                    search: pages.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
                                         <Link href={address} data={{ view }}>
-                                            Clear search
+                                            {t('Clear search')}
                                         </Link>
                                     </Button>
                                 }
                             >
-                                It may be in another view.
+                                {t('It may be in another view.')}
                             </EmptyState>
                         ) : (
                             <EmptyState
                                 icon={CalendarCheck}
-                                title={nothing[view][0]}
+                                title={t(nothing[view][0])}
                             >
-                                {nothing[view][1]}
+                                {nothing[view][1] && t(nothing[view][1])}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={pages} label="Pages" />
+                    <Pagination list={pages} label={t('Pages')} />
                 </div>
             </Page>
         </>
@@ -219,11 +232,9 @@ function DateDialog({
     tomorrow: string;
 }) {
     const [open, setOpen] = useState(false);
-    const label = page.due
-        ? 'Still right'
-        : page.checkBy
-          ? 'Change date'
-          : 'Set date';
+    const label = t(
+        page.due ? 'Still right' : page.checkBy ? 'Change date' : 'Set date',
+    );
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -239,11 +250,11 @@ function DateDialog({
             <DialogContent>
                 <DialogTitle>
                     {page.due
-                        ? `Is “${page.title}” still right?`
-                        : `Check “${page.title}” again`}
+                        ? t('Is “:title” still right?', { title: page.title })
+                        : t('Check “:title” again', { title: page.title })}
                 </DialogTitle>
                 <DialogDescription>
-                    The page itself does not change.
+                    {t('The page itself does not change.')}
                 </DialogDescription>
                 <Form
                     action={page.updateUrl}
@@ -257,11 +268,13 @@ function DateDialog({
                         <>
                             <FieldRow
                                 id="check-by"
-                                label="Check again by"
+                                label={t('Check again by')}
                                 error={errors.check_by}
                                 hint={
                                     page.checkBy
-                                        ? 'Leave it empty to stop checking this page.'
+                                        ? t(
+                                              'Leave it empty to stop checking this page.',
+                                          )
                                         : undefined
                                 }
                             >
@@ -282,11 +295,11 @@ function DateDialog({
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button disabled={processing}>
-                                    {page.due ? 'Still right' : 'Save date'}
+                                    {t(page.due ? 'Still right' : 'Save date')}
                                 </Button>
                             </DialogFooter>
                         </>
@@ -297,6 +310,6 @@ function DateDialog({
     );
 }
 
-Reviews.layout = {
-    breadcrumbs: [{ title: 'Page reviews', href: address }],
-};
+Reviews.layout = () => ({
+    breadcrumbs: [{ title: t('Page reviews'), href: address }],
+});

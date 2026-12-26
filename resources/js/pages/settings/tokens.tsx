@@ -22,6 +22,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { msg, t, tx } from '@/lib/t';
 import { ai } from '@/routes/admin';
 import { edit } from '@/routes/profile';
 import type { Paginated, Token } from '@/types';
@@ -34,44 +35,47 @@ type Props = {
 const scopes = [
     {
         value: 'read',
-        title: 'Read',
-        text: 'See pages, drafts, media, blocks and the data of modules, such as messages from visitors.',
+        title: msg('Read', 'scope'),
+        text: msg(
+            'See pages, drafts, media, blocks and the data of modules, such as messages from visitors.',
+        ),
     },
     {
         value: 'write',
-        title: 'Write',
-        text: 'Also change, publish and delete pages, and describe images.',
+        title: msg('Write', 'scope'),
+        text: msg(
+            'Also change, publish and delete pages, and describe images.',
+        ),
     },
     {
         value: 'admin',
-        title: 'Admin',
-        text: 'Also change the site and its blocks.',
+        title: msg('Admin', 'scope'),
+        text: msg('Also change the site and its blocks.'),
     },
 ];
 
 export default function Tokens({ tokens, endpoint }: Props) {
     return (
         <>
-            <Head title="Access tokens" />
+            <Head title={t('Access tokens')} />
 
             <SectionCard
                 icon={Bot}
-                title="Connect an agent"
-                description={
-                    <>
-                        An agent needs this address and a token. The page{' '}
-                        <TextLink href={ai()}>AI</TextLink> has the commands to
-                        copy.
-                    </>
-                }
+                title={t('Connect an agent')}
+                description={tx(
+                    'An agent needs this address and a token. The page <a>AI</a> has the commands to copy.',
+                    {
+                        a: (words) => <TextLink href={ai()}>{words}</TextLink>,
+                    },
+                )}
             >
-                <CopyField label="Address" value={endpoint} />
+                <CopyField label={t('Address')} value={endpoint} />
             </SectionCard>
 
             <div className="min-w-0 space-y-6">
                 <SectionCard
                     icon={KeyRound}
-                    title="Access tokens"
+                    title={t('Access tokens')}
                     action={<NewToken />}
                     flush
                 >
@@ -81,14 +85,15 @@ export default function Tokens({ tokens, endpoint }: Props) {
                             revoke={TokensController.destroy}
                         />
                     ) : (
-                        <EmptyState icon={KeyRound} title="No tokens yet">
-                            With a token an agent can work on this site in your
-                            name.
+                        <EmptyState icon={KeyRound} title={t('No tokens yet')}>
+                            {t(
+                                'With a token an agent can work on this site in your name.',
+                            )}
                         </EmptyState>
                     )}
                 </SectionCard>
 
-                <Pagination list={tokens} label="Access tokens" />
+                <Pagination list={tokens} label={t('Access tokens')} />
             </div>
         </>
     );
@@ -110,22 +115,24 @@ function NewToken() {
             }}
         >
             <DialogTrigger asChild>
-                <Button>New token</Button>
+                <Button>{t('New token')}</Button>
             </DialogTrigger>
             {/* The cross of the dialog is its only direct button. */}
             <DialogContent className={secret ? '[&>button]:hidden' : ''}>
                 <DialogTitle>
-                    {secret ? 'Copy your token now' : 'New token'}
+                    {secret ? t('Copy your token now') : t('New token')}
                 </DialogTitle>
                 <DialogDescription>
                     {secret
-                        ? 'It is not shown again. Keep it like a password.'
-                        : 'One for each agent, so that you can revoke them one by one.'}
+                        ? t('It is not shown again. Keep it like a password.')
+                        : t(
+                              'One for each agent, so that you can revoke them one by one.',
+                          )}
                 </DialogDescription>
 
                 {secret ? (
                     <>
-                        <CopyField label="Token" value={secret} />
+                        <CopyField label={t('Token')} value={secret} />
                         <DialogFooter>
                             <Button
                                 onClick={() => {
@@ -133,7 +140,7 @@ function NewToken() {
                                     setSecret(null);
                                 }}
                             >
-                                Done
+                                {t('Done')}
                             </Button>
                         </DialogFooter>
                     </>
@@ -150,7 +157,7 @@ function NewToken() {
                             <>
                                 <FieldRow
                                     id="name"
-                                    label="Name of the agent"
+                                    label={t('Name of the agent')}
                                     required
                                     error={errors.name}
                                 >
@@ -166,7 +173,7 @@ function NewToken() {
 
                                 <fieldset className="space-y-2">
                                     <legend className="mb-2 text-sm/5 font-medium">
-                                        What it can do
+                                        {t('What it can do')}
                                     </legend>
                                     {scopes
                                         .filter(
@@ -190,10 +197,10 @@ function NewToken() {
                                                 />
                                                 <span className="text-sm/5">
                                                     <span className="block font-medium">
-                                                        {title}
+                                                        {t(title, {}, 'scope')}
                                                     </span>
                                                     <span className="text-muted-foreground">
-                                                        {text}
+                                                        {t(text)}
                                                     </span>
                                                 </span>
                                             </label>
@@ -203,8 +210,10 @@ function NewToken() {
 
                                 <FieldRow
                                     id="expires_on"
-                                    label="Last day it works"
-                                    hint="Leave it empty for a token that never expires."
+                                    label={t('Last day it works')}
+                                    hint={t(
+                                        'Leave it empty for a token that never expires.',
+                                    )}
                                     error={errors.expires_on}
                                 >
                                     {(control) => (
@@ -219,11 +228,11 @@ function NewToken() {
                                 <DialogFooter>
                                     <DialogClose asChild>
                                         <Button type="button" variant="outline">
-                                            Cancel
+                                            {t('Cancel')}
                                         </Button>
                                     </DialogClose>
                                     <Button disabled={processing}>
-                                        Create token
+                                        {t('Create token')}
                                     </Button>
                                 </DialogFooter>
                             </>
@@ -235,11 +244,11 @@ function NewToken() {
     );
 }
 
-Tokens.layout = {
+Tokens.layout = () => ({
     breadcrumbs: [
         {
-            title: 'Your account',
+            title: t('Your account'),
             href: edit(),
         },
     ],
-};
+});

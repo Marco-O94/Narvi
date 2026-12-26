@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataList, DataRow } from '@/components/data-list';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { language, t } from '@/lib/t';
 import type { Token } from '@/types/auth';
 import type { RouteFormDefinition } from '@/wayfinder';
 
@@ -10,6 +11,19 @@ type Props = {
     tokens: (Token & { owner?: string })[];
     revoke: { form: (id: number) => RouteFormDefinition<'post'> };
 };
+
+const used = ({ lastUsedAt }: Token) =>
+    lastUsedAt ? t('last used :when', { when: lastUsedAt }) : t('never used');
+
+const expires = ({ expiresAt, expired }: Token) =>
+    expiresAt
+        ? t(expired ? 'expired on :date' : 'works until :date', {
+              date: new Date(expiresAt).toLocaleDateString(language(), {
+                  dateStyle: 'medium',
+                  timeZone: 'UTC',
+              }),
+          })
+        : t('never expires');
 
 export default function TokenList({ tokens, revoke }: Props) {
     return (
@@ -21,7 +35,9 @@ export default function TokenList({ tokens, revoke }: Props) {
                         <span className="flex items-center gap-2">
                             <span className="truncate">{token.name}</span>
                             {token.expired && (
-                                <StatusBadge state="off">Expired</StatusBadge>
+                                <StatusBadge state="off">
+                                    {t('Expired')}
+                                </StatusBadge>
                             )}
                         </span>
                     }
@@ -30,13 +46,10 @@ export default function TokenList({ tokens, revoke }: Props) {
                             {token.owner && (
                                 <span className="block">{token.owner}</span>
                             )}
-                            <span className="capitalize">{token.scope}</span>
-                            {token.lastUsedAt
-                                ? `, last used ${token.lastUsedAt}, `
-                                : ', never used, '}
-                            {token.expiresAt
-                                ? `${token.expired ? 'expired on' : 'works until'} ${new Date(token.expiresAt).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })}`
-                                : 'never expires'}
+                            <span className="capitalize">
+                                {t(token.scope, {}, 'scope')}
+                            </span>
+                            {`, ${used(token)}, ${expires(token)}`}
                         </span>
                     }
                     actions={
@@ -45,14 +58,18 @@ export default function TokenList({ tokens, revoke }: Props) {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    aria-label={`Revoke the token ${token.name}`}
+                                    aria-label={t('Revoke the token :name', {
+                                        name: token.name,
+                                    })}
                                 >
-                                    Revoke
+                                    {t('Revoke')}
                                 </Button>
                             }
-                            title={`Revoke “${token.name}”?`}
-                            description="Every agent that uses this token loses access at once. It cannot be restored."
-                            confirmLabel="Revoke token"
+                            title={t('Revoke “:name”?', { name: token.name })}
+                            description={t(
+                                'Every agent that uses this token loses access at once. It cannot be restored.',
+                            )}
+                            confirmLabel={t('Revoke token')}
                             form={revoke.form(token.id)}
                         />
                     }

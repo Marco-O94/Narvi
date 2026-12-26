@@ -18,9 +18,6 @@ final readonly class Preflight
     /** Needed besides the archive, the files and the copy of the database: logs, caches, and what others write meanwhile. */
     private const int SPARE_BYTES = 100 * 1024 * 1024;
 
-    /** What to do besides agreeing, when the database cannot be copied. */
-    public const string COPY_FIX = 'Install the client programs of PostgreSQL, or set NARVI_PG_DUMP in .env.';
-
     public function __construct(
         private Installation $site,
         private Index $index,
@@ -97,22 +94,30 @@ final readonly class Preflight
         )));
     }
 
+    /**
+     * What to do besides agreeing, when the database cannot be copied.
+     */
+    public static function copyFix(): string
+    {
+        return __('Install the client programs of PostgreSQL, or set NARVI_PG_DUMP in .env.');
+    }
+
     private function installation(): Check
     {
         $fail = fn (string $message, string $fix): Check => new Check('installation', 'failed', $message, $fix);
 
         return match (true) {
-            PHP_OS_FAMILY === 'Windows' => $fail('Narvi cannot update itself on Windows.', 'Install the new version by hand.'),
-            ! $this->site->fromArchive => $fail('This site is deployed with git.', 'Check out the tag of the new version: see docs/updates.md.'),
+            PHP_OS_FAMILY === 'Windows' => $fail(__('Narvi cannot update itself on Windows.'), __('Install the new version by hand.')),
+            ! $this->site->fromArchive => $fail(__('This site is deployed with git.'), __('Check out the tag of the new version: see docs/updates.md.')),
             $this->isContainer() && config('narvi.updates') !== 'on' => $fail(
-                'This site runs in a container. A new container would bring the old code back, on a database that has changed.',
-                'Use an image of the new version. If the folder of the site is on a volume that stays, set NARVI_UPDATES=on in .env.',
+                __('This site runs in a container. A new container would bring the old code back, on a database that has changed.'),
+                __('Use an image of the new version. If the folder of the site is on a volume that stays, set NARVI_UPDATES=on in .env.'),
             ),
             // Only the command line updates: the PHP of the web server may be stricter.
-            app()->runningInConsole() && ! function_exists('proc_open') => $fail('PHP may not start other programs here: proc_open is disabled.', 'Enable it for the command line of PHP.'),
+            app()->runningInConsole() && ! function_exists('proc_open') => $fail(__('PHP may not start other programs here: proc_open is disabled.'), __('Enable it for the command line of PHP.')),
             $this->site->current() !== $this->site->version => $fail(
-                "This command runs Narvi {$this->site->version}, and the site runs \"{$this->site->current()}\".",
-                "Run the artisan file in {$this->site->root}.",
+                __('This command runs Narvi :version, and the site runs ":current".', ['version' => $this->site->version, 'current' => (string) $this->site->current()]),
+                __('Run the artisan file in :folder.', ['folder' => $this->site->root]),
             ),
             default => new Check('installation', 'ok', "Narvi {$this->site->version}, installed from an archive."),
         };
@@ -137,7 +142,7 @@ final readonly class Preflight
 
         $first = array_find($this->index->newerThan($this->site->version), fn (array $between): bool => version_compare($between['requires']['narvi'], $this->site->version, '<='))['version'] ?? $oldest;
 
-        return new Check('release', 'failed', "Narvi {$release['version']} can only be installed over $oldest or later.", "Update to $first first: php artisan narvi:update --to=$first");
+        return new Check('release', 'failed', __('Narvi :version can only be installed over :oldest or later.', ['version' => $release['version'], 'oldest' => $oldest]), __('Update to :version first: :command', ['version' => $first, 'command' => "php artisan narvi:update --to=$first"]));
     }
 
     /**
@@ -148,14 +153,14 @@ final readonly class Preflight
         ['php' => $php, 'extensions' => $extensions, 'postgres' => $postgres] = $release['requires'];
 
         $missing = [
-            ...version_compare(PHP_VERSION, $php, '<') ? ["PHP $php (this is ".PHP_VERSION.')'] : [],
-            ...array_map(fn (string $extension): string => "the PHP extension $extension", array_filter($extensions, fn (string $extension): bool => ! extension_loaded($extension))),
-            ...$hasDatabase && $this->database->version() < $postgres ? ["PostgreSQL $postgres (this is {$this->database->version()})"] : [],
+            ...version_compare(PHP_VERSION, $php, '<') ? [__('PHP :needed (this is :version)', ['needed' => $php, 'version' => PHP_VERSION])] : [],
+            ...array_map(fn (string $extension): string => __('the PHP extension :extension', ['extension' => $extension]), array_filter($extensions, fn (string $extension): bool => ! extension_loaded($extension))),
+            ...$hasDatabase && $this->database->version() < $postgres ? [__('PostgreSQL :needed (this is :version)', ['needed' => $postgres, 'version' => $this->database->version()])] : [],
         ];
 
         return $missing === []
             ? new Check('requirements', 'ok', 'PHP, its extensions and PostgreSQL are recent enough.')
-            : new Check('requirements', 'failed', 'The new version needs '.implode(', ', $missing).'.', 'Install it, for the command line and for the web server.');
+            : new Check('requirements', 'failed', __('The new version needs :needs.', ['needs' => implode(', ', $missing)]), __('Install it, for the command line and for the web server.'));
     }
 
     private function permissions(): Check
@@ -171,12 +176,12 @@ final readonly class Preflight
         $refused = array_filter([...$paths, ...$made], fn (string $path): bool => ! is_writable($path));
 
         if ($refused !== []) {
-            return new Check('permissions', 'failed', 'Missing or not writable: '.implode(', ', $refused).'.', 'Run the command as the user that owns these files, or give them to the user that runs it.');
+            return new Check('permissions', 'failed', __('Missing or not writable: :paths.', ['paths' => implode(', ', $refused)]), __('Run the command as the user that owns these files, or give them to the user that runs it.'));
         }
 
         return $this->site->isOwn()
             ? new Check('permissions', 'ok', 'This user can write the files of the site.')
-            : new Check('permissions', 'failed', "Another user owns $root/current.", 'Run the command as that user.');
+            : new Check('permissions', 'failed', __('Another user owns :path.', ['path' => "$root/current"]), __('Run the command as that user.'));
     }
 
     /**
@@ -200,7 +205,7 @@ final readonly class Preflight
 
         return $own === []
             ? new Check('own_code', 'ok', 'The site has no PHP packages, React blocks or server-side rendering of its own.')
-            : new Check('own_code', 'failed', 'The site has code of its own that an archive does not hold: '.implode(', ', array_slice($own, 0, 10)).'.', 'Deploy this site with git: see docs/install.md. Composites and blocks made in the panel are not affected.');
+            : new Check('own_code', 'failed', __('The site has code of its own that an archive does not hold: :files.', ['files' => implode(', ', array_slice($own, 0, 10))]), __('Deploy this site with git: see docs/install.md. Composites and blocks made in the panel are not affected.'));
     }
 
     /**
@@ -214,10 +219,14 @@ final readonly class Preflight
         return match (true) {
             $lost === [] => new Check('changes', 'ok', 'No file of Narvi was changed by hand.'),
             $accepted === true || $accepted === $this->fingerprint($lost) => new Check('changes', 'ok', "Files changed by hand: $count. A copy of them stays in storage/updates/runs."),
-            default => new Check('changes', 'failed', "Files changed by hand, which the new version will not contain: $count. ".implode(', ', array_map(
-                fn (string $path): string => "$path ({$lost[$path]})",
+            default => new Check('changes', 'failed', __('Files changed by hand, which the new version will not contain: :count. :files.', ['count' => $count, 'files' => implode(', ', array_map(
+                fn (string $path): string => match ($lost[$path]) {
+                    'added' => __(':path (added)', ['path' => $path]),
+                    'changed' => __(':path (changed)', ['path' => $path]),
+                    'deleted' => __(':path (deleted)', ['path' => $path]),
+                },
                 array_slice(array_keys($lost), 0, 100),
-            )).($count > 100 ? ', ...' : '').'.', 'Move them to a module or to a block of the site. To go on without them add --accept-changes: a copy stays in storage/updates/runs.'),
+            )).($count > 100 ? ', ...' : '')]), __('Move them to a module or to a block of the site. To go on without them add --accept-changes: a copy stays in storage/updates/runs.')),
         };
     }
 
@@ -252,10 +261,10 @@ final readonly class Preflight
 
             return new Check('database_copy', 'ok', sprintf('pg_dump will copy the database, which takes %.1f MB.', $this->database->size() / 1e6));
         } catch (RuntimeException $exception) {
-            return new Check('database_copy', 'failed', $exception->getMessage().' The new version changes the database'.($isOneWay
-                ? ', and the version of today does not work with it any more. Without a copy there is no way back.'
-                : '. An error during the change undoes it, but nothing protects from a later disaster.'),
-                self::COPY_FIX.' If you have a copy of your own, add --without-database-copy.');
+            return new Check('database_copy', 'failed', $exception->getMessage().' '.($isOneWay
+                ? __('The new version changes the database, and the version of today does not work with it any more. Without a copy there is no way back.')
+                : __('The new version changes the database. An error during the change undoes it, but nothing protects from a later disaster.')),
+                self::copyFix().' '.__('If you have a copy of your own, add --without-database-copy.'));
         }
     }
 
@@ -277,7 +286,7 @@ final readonly class Preflight
             }
 
             if ($free < $needed) {
-                return new Check('space', 'failed', sprintf('The update needs %d MB on the disk of %s, and %d MB are free.', $megabytes, $directory, floor($free / 1e6)), 'Free some space, then run the command again.');
+                return new Check('space', 'failed', __('The update needs :needed MB on the disk of :folder, and :free MB are free.', ['needed' => (int) $megabytes, 'folder' => $directory, 'free' => (int) floor($free / 1e6)]), __('Free some space, then run the command again.'));
             }
         }
 

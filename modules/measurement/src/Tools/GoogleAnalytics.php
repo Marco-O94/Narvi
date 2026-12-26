@@ -31,19 +31,19 @@ class GoogleAnalytics extends Tool implements GivesResults
 
     public function description(): string
     {
-        return 'Visits, pages and orders, in Google Analytics 4. In Google, turn off "Enhanced measurement" for this site, or some events count twice.';
+        return __('Visits, pages and orders, in Google Analytics 4. In Google, turn off "Enhanced measurement" for this site, or some events count twice.');
     }
 
     public function visitorData(): ?string
     {
-        return 'The address of each page that a visitor opens, the site they came from, what they press, their IP address and a code that recognizes their browser go to Google. The signals for advertising stay denied.';
+        return __('The address of each page that a visitor opens, the site they came from, what they press, their IP address and a code that recognizes their browser go to Google. The signals for advertising stay denied.');
     }
 
     protected function properties(): array
     {
         return [
-            'measurementId' => ['type' => 'string', 'title' => 'Measurement ID', 'pattern' => '^G-[A-Z0-9]{4,20}$', 'description' => 'The code of the web stream in Google Analytics, such as "G-ABC123DEF4".'],
-            'property' => ['type' => 'string', 'title' => 'Property ID', 'pattern' => '^[0-9]{5,15}$', 'description' => 'Only to read the numbers: the number of the property, under Admin, Property details. Not the measurement ID.'],
+            'measurementId' => ['type' => 'string', 'title' => __('Measurement ID'), 'pattern' => '^G-[A-Z0-9]{4,20}$', 'description' => __('The code of the web stream in Google Analytics, such as "G-ABC123DEF4".')],
+            'property' => ['type' => 'string', 'title' => __('Property ID'), 'pattern' => '^[0-9]{5,15}$', 'description' => __('Only to read the numbers: the number of the property, under Admin, Property details. Not the measurement ID.')],
         ];
     }
 
@@ -74,7 +74,7 @@ class GoogleAnalytics extends Tool implements GivesResults
 
     public function secrets(): array
     {
-        return ['key' => ['label' => 'Key to read the numbers', 'required' => false, 'hint' => 'The whole content of the JSON key of a service account that is a viewer of the property. The Google Analytics Data API must be on in its Google Cloud project. Without it the panel and your AI agent have no numbers of this tool.']];
+        return ['key' => ['label' => __('Key to read the numbers'), 'required' => false, 'hint' => __('The whole content of the JSON key of a service account that is a viewer of the property. The Google Analytics Data API must be on in its Google Cloud project. Without it the panel and your AI agent have no numbers of this tool.')]];
     }
 
     public function counted(stdClass $settings): string
@@ -84,7 +84,7 @@ class GoogleAnalytics extends Tool implements GivesResults
 
     public function gaps(): ?string
     {
-        return 'Google may leave out rare rows, and changes the numbers of the last days.';
+        return __('Google may leave out rare rows, and changes the numbers of the last days.');
     }
 
     /**

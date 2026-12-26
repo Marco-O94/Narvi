@@ -25,8 +25,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { languageName } from '@/lib/language';
-import { digitsOf, typed, written } from '@/pages/modules/shop/amounts';
+import { bare, digitsOf, typed, written } from '@/pages/modules/shop/amounts';
 import { FormDialog, useDialogs } from '@/components/form-dialog';
+import { t } from '@/lib/t';
 
 type Way = {
     id: number;
@@ -86,16 +87,18 @@ export default function Delivery({
 
     return (
         <>
-            <Head title="Delivery" />
+            <Head title={t('Delivery')} />
 
             <Page>
                 <PageHeader
-                    title="Delivery"
-                    description="Prices are with VAT, and the delivery follows the rate of the products."
+                    title={t('Delivery')}
+                    description={t(
+                        'Prices are with VAT, and the delivery follows the rate of the products.',
+                    )}
                     actions={
                         countries.length > 0 && (
                             <Button ref={add} onClick={() => show('zone')}>
-                                Add zone
+                                {t('Add zone')}
                             </Button>
                         )
                     }
@@ -104,16 +107,18 @@ export default function Delivery({
                 {countries.length === 0 ? (
                     <EmptyState
                         icon={Truck}
-                        title="Say first in which country the shop is"
+                        title={t('Say first in which country the shop is')}
                         action={
                             <Button variant="outline" asChild>
                                 <Link href="/admin/shop/selling">
-                                    Open Selling
+                                    {t('Open Selling')}
                                 </Link>
                             </Button>
                         }
                     >
-                        The country of the seller decides where you can send.
+                        {t(
+                            'The country of the seller decides where you can send.',
+                        )}
                     </EmptyState>
                 ) : (
                     <div className="space-y-6">
@@ -133,8 +138,10 @@ export default function Delivery({
 
                         <SectionCard
                             icon={Store}
-                            title="Pickup at the shop"
-                            description="Free, and with the VAT of your country, also for who lives elsewhere."
+                            title={t('Pickup at the shop')}
+                            description={t(
+                                'Free, and with the VAT of your country, also for who lives elsewhere.',
+                            )}
                             flush={pickups.length > 0}
                             action={
                                 <Button
@@ -142,7 +149,7 @@ export default function Delivery({
                                     variant="outline"
                                     onClick={() => show('pickup')}
                                 >
-                                    Add pickup
+                                    {t('Add pickup')}
                                 </Button>
                             }
                         >
@@ -197,22 +204,28 @@ function ZoneCard({
                     <Button
                         size="sm"
                         variant="outline"
-                        aria-label={`Add method to ${zone.name}`}
+                        aria-label={t('Add method to :name', {
+                            name: zone.name,
+                        })}
                         onClick={() => show('way')}
                     >
-                        Add method
+                        {t('Add method')}
                     </Button>
-                    <RowMenu label={`Actions for the zone ${zone.name}`}>
+                    <RowMenu
+                        label={t('Actions for the zone :name', {
+                            name: zone.name,
+                        })}
+                    >
                         <DropdownMenuItem onSelect={() => show('edit')}>
                             <Pencil aria-hidden="true" />
-                            Edit zone
+                            {t('Edit zone')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             variant="destructive"
                             onSelect={() => show('delete')}
                         >
                             <Trash2 aria-hidden="true" />
-                            Delete zone
+                            {t('Delete zone')}
                         </DropdownMenuItem>
                     </RowMenu>
                     <WayDialog
@@ -229,9 +242,11 @@ function ZoneCard({
                     />
                     <ConfirmDialog
                         {...dialog('delete')}
-                        title={`Delete the zone ${zone.name}?`}
-                        description="Its delivery methods go with it, and nobody there can order any more. The orders keep what they have."
-                        confirmLabel="Delete zone"
+                        title={t('Delete the zone :name?', { name: zone.name })}
+                        description={t(
+                            'Its delivery methods go with it, and nobody there can order any more. The orders keep what they have.',
+                        )}
+                        confirmLabel={t('Delete zone')}
                         form={{ action: zone.url, method: 'delete' }}
                         fallbackFocus={addButton}
                     />
@@ -242,7 +257,7 @@ function ZoneCard({
                 children
             ) : (
                 <p className="text-sm/6 text-muted-foreground">
-                    No delivery method yet, so nobody there can order.
+                    {t('No delivery method yet, so nobody there can order.')}
                 </p>
             )}
         </SectionCard>
@@ -264,24 +279,28 @@ function Ways({
         <DataTable
             className={isPickup ? 'min-w-0' : 'min-w-150'}
             columns={[
-                { title: isPickup ? 'Pickup' : 'Method', width: '36%' },
+                { title: t(isPickup ? 'Pickup' : 'Method'), width: '36%' },
                 ...(isPickup
                     ? []
                     : [
                           {
-                              title: `Price, ${others.currency}`,
+                              title: t('Price, :currency', {
+                                  currency: others.currency,
+                              }),
                               width: '16%',
                               numeric: true,
                           },
                           {
-                              title: `Free from, ${others.currency}`,
+                              title: t('Free from, :currency', {
+                                  currency: others.currency,
+                              }),
                               width: '18%',
                               numeric: true,
                           },
                       ]),
-                { title: 'Days', width: '12%' },
-                { title: 'State', width: '12%' },
-                { title: 'Actions', width: '6%', hidden: true },
+                { title: t('Days'), width: '12%' },
+                { title: t('State'), width: '12%' },
+                { title: t('Actions'), width: '6%', hidden: true },
             ]}
         >
             {ways.map((way) => (
@@ -304,7 +323,6 @@ function WayRow({
 }) {
     const { show, dialog } = useDialogs<'edit' | 'delete'>();
     const name = way.names[languages[0]] ?? '';
-    const digits = digitsOf(currency);
 
     return (
         <DataTableRow>
@@ -322,41 +340,41 @@ function WayRow({
             />
             {way.kind === 'delivery' && (
                 <>
-                    <DataCell numeric>{written(way.price, digits)}</DataCell>
+                    <DataCell numeric>{bare(way.price, currency)}</DataCell>
                     <DataCell numeric quiet={way.free_from === null}>
                         {way.free_from === null
-                            ? 'Never'
-                            : written(way.free_from, digits)}
+                            ? t('Never')
+                            : bare(way.free_from, currency)}
                     </DataCell>
                 </>
             )}
             <DataCell quiet={way.days_max === null}>
                 {way.days_max === null
-                    ? 'Not said'
-                    : [
-                          ...new Set([
-                              way.days_min ?? way.days_max,
-                              way.days_max,
-                          ]),
-                      ].join(' to ')}
+                    ? t('Not said')
+                    : (way.days_min ?? way.days_max) === way.days_max
+                      ? way.days_max
+                      : t(':from to :to', {
+                            from: way.days_min!,
+                            to: way.days_max,
+                        })}
             </DataCell>
             <DataCell>
                 <StatusBadge state={way.is_active ? 'done' : 'off'}>
-                    {way.is_active ? 'On' : 'Off'}
+                    {t(way.is_active ? 'On' : 'Off')}
                 </StatusBadge>
             </DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${name}`}>
+                <RowMenu label={t('Actions for :name', { name })}>
                     <DropdownMenuItem onSelect={() => show('edit')}>
                         <Pencil aria-hidden="true" />
-                        Edit
+                        {t('Edit')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant="destructive"
                         onSelect={() => show('delete')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Delete
+                        {t('Delete')}
                     </DropdownMenuItem>
                 </RowMenu>
                 <WayDialog
@@ -368,9 +386,11 @@ function WayRow({
                 />
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete ${name}?`}
-                    description="Nobody can choose it any more. The orders keep what they have."
-                    confirmLabel="Delete"
+                    title={t('Delete :name?', { name })}
+                    description={t(
+                        'Nobody can choose it any more. The orders keep what they have.',
+                    )}
+                    confirmLabel={t('Delete')}
                     form={{ action: way.url, method: 'delete' }}
                     fallbackFocus={addButton}
                 />
@@ -392,8 +412,12 @@ function ZoneDialog({
     return (
         <FormDialog
             {...dialog}
-            title={zone ? `Edit ${zone.name}` : 'Add a zone'}
-            description="Countries to which the delivery costs the same. Each is in one zone at most."
+            title={
+                zone ? t('Edit :name', { name: zone.name }) : t('Add a zone')
+            }
+            description={t(
+                'Countries to which the delivery costs the same. Each is in one zone at most.',
+            )}
         >
             <Form
                 action={zone?.url ?? '/admin/shop/zones'}
@@ -408,8 +432,8 @@ function ZoneDialog({
                     <>
                         <FieldRow
                             id="name"
-                            label="Name"
-                            hint="Only you see it."
+                            label={t('Name')}
+                            hint={t('Only you see it.')}
                             required
                             error={errors.name}
                         >
@@ -428,7 +452,7 @@ function ZoneDialog({
                             }
                         >
                             <legend className="mb-2 text-sm font-medium">
-                                Countries
+                                {t('Countries')}
                             </legend>
                             <div className="grid max-h-60 gap-x-4 gap-y-3 overflow-auto rounded-md border p-3 sm:grid-cols-2">
                                 {countries.map(({ code, name }) => (
@@ -458,7 +482,7 @@ function ZoneDialog({
                         </fieldset>
                         <Buttons
                             processing={processing}
-                            label={zone ? 'Save' : 'Add zone'}
+                            label={t(zone ? 'Save' : 'Add zone')}
                         />
                     </>
                 )}
@@ -491,12 +515,12 @@ function WayDialog({
             {...dialog}
             title={
                 way
-                    ? `Edit ${way.names[languages[0]] ?? ''}`
-                    : isPickup
-                      ? 'Add a pickup'
-                      : 'Add a delivery method'
+                    ? t('Edit :name', { name: way.names[languages[0]] ?? '' })
+                    : t(isPickup ? 'Add a pickup' : 'Add a delivery method')
             }
-            description={way && 'An order that was placed keeps what it has.'}
+            description={
+                way && t('An order that was placed keeps what it has.')
+            }
         >
             <Form
                 action={way?.url ?? '/admin/shop/ways'}
@@ -551,15 +575,20 @@ function WayDialog({
                                     id={`names-${language}`}
                                     label={
                                         languages.length === 1
-                                            ? 'Name'
-                                            : `Name in ${languageName(language)}`
+                                            ? t('Name')
+                                            : t('Name in :language', {
+                                                  language:
+                                                      languageName(language),
+                                              })
                                     }
                                     hint={
                                         index > 0
                                             ? undefined
-                                            : isPickup
-                                              ? 'Such as: Collect it at the shop.'
-                                              : 'Such as: Courier.'
+                                            : t(
+                                                  isPickup
+                                                      ? 'Such as: Collect it at the shop.'
+                                                      : 'Such as: Courier.',
+                                              )
                                     }
                                     required={index === 0}
                                     error={errors[`names.${language}`]}
@@ -577,8 +606,10 @@ function WayDialog({
                             {isPickup ? (
                                 <FieldRow
                                     id="place"
-                                    label="Address and hours"
-                                    hint="As visitors read them, in every language."
+                                    label={t('Address and hours')}
+                                    hint={t(
+                                        'As visitors read them, in every language.',
+                                    )}
                                     required
                                     error={errors.place}
                                 >
@@ -596,32 +627,38 @@ function WayDialog({
                                     <div className="grid items-start gap-5 sm:grid-cols-2">
                                         {field(
                                             'price',
-                                            `Price in ${currency}, with VAT`,
+                                            t('Price in :currency, with VAT', {
+                                                currency,
+                                            }),
                                             way
                                                 ? written(way.price, digits)
                                                 : '',
                                         )}
                                         {field(
                                             'free_from',
-                                            'Free from',
+                                            t('Free from'),
                                             written(
                                                 way?.free_from ?? null,
                                                 digits,
                                             ),
-                                            'What the products cost after a discount. Empty for never.',
+                                            t(
+                                                'What the products cost after a discount. Empty for never.',
+                                            ),
                                         )}
                                     </div>
                                     <div className="grid items-start gap-5 sm:grid-cols-2">
                                         {field(
                                             'days_min',
-                                            'Days until it arrives, from',
+                                            t('Days until it arrives, from'),
                                             String(way?.days_min ?? ''),
                                         )}
                                         {field(
                                             'days_max',
-                                            'to',
+                                            t('to', {}, 'days'),
                                             String(way?.days_max ?? ''),
-                                            'The law wants a date or a number of days: without one, 30 days.',
+                                            t(
+                                                'The law wants a date or a number of days: without one, 30 days.',
+                                            ),
                                         )}
                                     </div>
                                 </>
@@ -634,18 +671,18 @@ function WayDialog({
                                     defaultChecked={way?.is_active ?? true}
                                 />
                                 <Label htmlFor="is_active">
-                                    Visitors can choose it
+                                    {t('Visitors can choose it')}
                                 </Label>
                             </div>
                             <Buttons
                                 processing={processing}
-                                label={
+                                label={t(
                                     way
                                         ? 'Save'
                                         : isPickup
                                           ? 'Add pickup'
-                                          : 'Add method'
-                                }
+                                          : 'Add method',
+                                )}
                             />
                         </>
                     );
@@ -665,13 +702,13 @@ const Buttons = ({
     <DialogFooter>
         <DialogClose asChild>
             <Button type="button" variant="outline">
-                Cancel
+                {t('Cancel')}
             </Button>
         </DialogClose>
         <Button disabled={processing}>{label}</Button>
     </DialogFooter>
 );
 
-Delivery.layout = {
-    breadcrumbs: [{ title: 'Delivery', href: address }],
-};
+Delivery.layout = () => ({
+    breadcrumbs: [{ title: t('Delivery'), href: address }],
+});

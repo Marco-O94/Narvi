@@ -26,6 +26,7 @@ use Narvi\Booking\Payments\Refund;
 use Narvi\Booking\Payments\Refunds;
 use Narvi\Booking\Reservations\Booking;
 use Narvi\Booking\Reservations\BookingChanged;
+use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Holds;
 use Narvi\Booking\Reservations\Reservations;
 use Narvi\Booking\Reservations\Tidy;
@@ -54,6 +55,7 @@ class BookingServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'booking');
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
 
         $modules->blocks('booking', __DIR__.'/../blocks');
         $modules->source('booking', 'offer', Blocks::offer(...));
@@ -61,7 +63,7 @@ class BookingServiceProvider extends ServiceProvider
         $modules->sitemap('booking', BookController::addresses(...));
         $modules->translations('booking', BookController::pathIn(...));
         $modules->images('booking', fn (): Collection => Offer::query()->orderBy('id')->get(['id', 'texts', 'pictures'])->map(fn (Offer $offer): array => [
-            'name' => "offer \"{$offer->text('title', Site::current()->language)}\"",
+            'name' => __('offer ":title"', ['title' => (string) $offer->text('title', Site::current()->language)]),
             'href' => route('booking.offers.edit', $offer, absolute: false),
             'holds' => $offer->pictures,
         ]));
@@ -80,28 +82,28 @@ class BookingServiceProvider extends ServiceProvider
         $modules->navigation('booking', 'Settings', 'booking.settings.edit', 'administer');
         $modules->summary('booking', 'Arrivals today', 'booking.calendar', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'arrivals')->count(),
-            'detail' => 'confirmed',
+            'detail' => __('confirmed'),
         ]);
         $modules->summary('booking', 'Requests to answer', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'requests')->count(),
-            'detail' => 'from visitors',
+            'detail' => __('from visitors'),
         ], ['state' => 'requests']);
         $modules->summary('booking', 'Bookings with a problem', 'booking.bookings.index', fn (): array => [
             'total' => BookingsController::in(Booking::query(), 'problem')->count(),
-            'detail' => 'to check',
+            'detail' => __('to check'),
         ], ['state' => 'problem']);
         $modules->summary('booking', 'To give back', 'booking.bookings.index', fn (): array => [
             // One with a problem is counted there, or the menu would say two.
             'total' => BookingsController::in(Booking::query(), 'back')->whereNull('problem')->count(),
-            'detail' => 'cancelled bookings',
+            'detail' => __('cancelled bookings'),
         ], ['state' => 'back']);
         $modules->summary('booking', 'Calendars to look at', 'booking.resources.index', fn (): array => [
             'total' => Calendar::query()->needsLook()->count(),
-            'detail' => 'of other sites',
+            'detail' => __('of other sites'),
         ]);
         $modules->dashboardList('booking', 'next', 'Next bookings', 'The five bookings that begin next, or that are going on, with who booked, what and when.', 'booking.bookings.index', fn (): Collection => BookingsController::in(Booking::query(), 'next')->orderBy('starts_at')->orderBy('id')->limit(5)->get()->map(fn (Booking $booking): array => [
-            'title' => $booking->name ?? 'No name',
-            'detail' => CarbonImmutable::parse($booking->first_date)->format('M j, Y').' at '.Clock::label($booking->starts_at, $booking->timezone).", $booking->title, {$booking->status->value}",
+            'title' => $booking->name ?? __('No name'),
+            'detail' => self::said($booking),
             'href' => route('booking.bookings.show', $booking, absolute: false),
         ]));
         $modules->setupStep('booking', 'Add what can be booked', 'booking.offers.index', fn (): bool => Offer::query()->exists());
@@ -117,9 +119,9 @@ class BookingServiceProvider extends ServiceProvider
 
         // Nobody would hear that the money arrived. A page that nobody closed counts no more after an hour, also when the schedule does not run.
         $modules->staysOn('booking', fn (): ?string => match (true) {
-            Payment::query()->where('is_test', false)->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open])->where('closes_at', '>', now()->subHour())->exists() => 'Somebody is paying a booking now. Try again in an hour.',
-            Payment::query()->where('is_test', false)->where('status', PaymentStatus::Processing)->exists() => 'The money of a booking is still on its way, which can take some days.',
-            Refund::query()->where('status', RefundStatus::Created)->exists() => 'A refund of a booking still waits for the answer of the provider.',
+            Payment::query()->where('is_test', false)->whereIn('status', [PaymentStatus::Created, PaymentStatus::Open])->where('closes_at', '>', now()->subHour())->exists() => (string) __('Somebody is paying a booking now. Try again in an hour.'),
+            Payment::query()->where('is_test', false)->where('status', PaymentStatus::Processing)->exists() => (string) __('The money of a booking is still on its way, which can take some days.'),
+            Refund::query()->where('status', RefundStatus::Created)->exists() => (string) __('A refund of a booking still waits for the answer of the provider.'),
             default => null,
         });
 
@@ -172,6 +174,24 @@ class BookingServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Tidy::run(...))->name('booking-tidy')->daily());
         // Not when the tasks of each five minutes run, because another site can take its time.
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(Calendars::readAll(...))->name('booking-calendars')->cron('7,22,37,52 * * * *')->withoutOverlapping(10));
+    }
+
+    /**
+     * When a booking that is open begins, what it is of and how it stands, for the dashboard.
+     */
+    private static function said(Booking $booking): string
+    {
+        $values = [
+            'date' => CarbonImmutable::parse($booking->first_date)->isoFormat('ll'),
+            'time' => Clock::label($booking->starts_at, $booking->timezone),
+            'offer' => $booking->title,
+        ];
+
+        return match ($booking->status) {
+            BookingStatus::Requested => __(':date at :time, :offer, requested', $values),
+            BookingStatus::Pending => __(':date at :time, :offer, pending', $values),
+            default => __(':date at :time, :offer, confirmed', $values),
+        };
     }
 
     /**

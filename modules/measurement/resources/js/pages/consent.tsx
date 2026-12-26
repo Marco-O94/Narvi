@@ -35,6 +35,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { language as panelLanguage, msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { Question } from '../../../../../blocks/measurement/consent';
 
@@ -42,18 +43,18 @@ const address = '/admin/measurement/consent';
 
 /** Each word of the question, with its longest length. */
 const fields = {
-    title: ['Title', 100],
-    text: ['Text', 1000],
-    policy: ['Link to the policy page', 60],
-    statistics: ['Name', 60],
-    statistics_text: ['What they are for', 300],
-    marketing: ['Name', 60],
-    marketing_text: ['What it is for', 300],
-    refuse: ['Refuses', 40],
-    selected: ['Accepts what is ticked', 40],
-    accept: ['Accepts', 40],
-    saved: ['For screen readers', 100],
-    link: ['Button that asks again', 60],
+    title: [msg('Title'), 100],
+    text: [msg('Text'), 1000],
+    policy: [msg('Link to the policy page'), 60],
+    statistics: [msg('Name'), 60],
+    statistics_text: [msg('What they are for'), 300],
+    marketing: [msg('Name'), 60],
+    marketing_text: [msg('What it is for'), 300],
+    refuse: [msg('Refuses'), 40],
+    selected: [msg('Accepts what is ticked'), 40],
+    accept: [msg('Accepts'), 40],
+    saved: [msg('For screen readers'), 100],
+    link: [msg('Button that asks again'), 60],
 } satisfies Record<string, [label: string, maxLength: number]>;
 
 type Word = keyof typeof fields;
@@ -152,7 +153,7 @@ export default function Consent({
                 // Another language is another field.
                 key={`${language}-${name}`}
                 id={`${language}-${name}`}
-                label={label}
+                label={t(label)}
                 error={errors[`words.${language}.${name}`]}
             >
                 {(control) => (
@@ -176,20 +177,20 @@ export default function Consent({
 
     return (
         <>
-            <Head title="Consent" />
+            <Head title={t('Consent')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title="Consent"
+                    title={t('Consent')}
                     actions={
                         <>
                             <p className="mr-2 text-sm/5 text-muted-foreground max-lg:hidden">
-                                Saving a change asks every visitor again.
+                                {t('Saving a change asks every visitor again.')}
                             </p>
                             <Button form="consent" disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         </>
                     }
@@ -201,15 +202,21 @@ export default function Consent({
                     <Alert variant="warning">
                         <TriangleAlert aria-hidden="true" />
                         <AlertTitle>
-                            {missingBlocks.includes('measurement/consent')
-                                ? 'Nobody is asked yet'
-                                : 'Nobody can change their choice yet'}
+                            {t(
+                                missingBlocks.includes('measurement/consent')
+                                    ? 'Nobody is asked yet'
+                                    : 'Nobody can change their choice yet',
+                            )}
                         </AlertTitle>
                         <AlertDescription>
                             <p>
-                                {missingBlocks.includes('measurement/consent')
-                                    ? 'Put the block “Consent question” in the footer of the site. Until then the tools below that need consent measure nothing.'
-                                    : 'Put the block “Consent choices” in the footer of the site: refusing later must be as easy as agreeing.'}
+                                {t(
+                                    missingBlocks.includes(
+                                        'measurement/consent',
+                                    )
+                                        ? 'Put the block “Consent question” in the footer of the site. Until then the tools below that need consent measure nothing.'
+                                        : 'Put the block “Consent choices” in the footer of the site: refusing later must be as easy as agreeing.',
+                                )}
                             </p>
                         </AlertDescription>
                     </Alert>
@@ -239,22 +246,24 @@ export default function Consent({
                     >
                         <SectionCard
                             icon={MessageSquareText}
-                            title="Words of the question"
+                            title={t('Words of the question')}
                             description={
                                 <>
-                                    Empty fields use the default words, which
-                                    exist in English and Italian only.
+                                    {t(
+                                        'Empty fields use the default words, which exist in English and Italian only.',
+                                    )}
                                     {/* Where the bar has no room for it. */}
                                     <span className="lg:hidden">
                                         {' '}
-                                        Saving a change asks every visitor
-                                        again.
+                                        {t(
+                                            'Saving a change asks every visitor again.',
+                                        )}
                                     </span>
                                 </>
                             }
                             action={
                                 languages.length > 1 && (
-                                    <Segments label="Language">
+                                    <Segments label={t('Language')}>
                                         {languages.map(({ language: one }) => (
                                             <SegmentButton
                                                 key={one}
@@ -274,7 +283,7 @@ export default function Consent({
                                                             className="mr-3 -ml-2 text-danger"
                                                         />
                                                         <span className="sr-only">
-                                                            has problems
+                                                            {t('has problems')}
                                                         </span>
                                                     </>
                                                 )}
@@ -285,20 +294,20 @@ export default function Consent({
                             }
                         >
                             <div className="-mx-5 -mb-5 md:-mx-6 md:-mb-6">
-                                <Fields legend="The question">
+                                <Fields legend={t('The question')}>
                                     {field('title')}
                                     {field('text')}
                                     {field('policy')}
                                 </Fields>
                                 <Fields
-                                    legend="Statistics"
+                                    legend={t('Statistics')}
                                     className="sm:grid-cols-[7fr_12fr]"
                                 >
                                     {field('statistics')}
                                     {field('statistics_text')}
                                 </Fields>
                                 <Fields
-                                    legend="Buttons"
+                                    legend={t('Buttons')}
                                     className="sm:grid-cols-3"
                                 >
                                     {field('refuse')}
@@ -306,18 +315,18 @@ export default function Consent({
                                     {field('selected')}
                                 </Fields>
                                 <Fields
-                                    legend="After the answer"
+                                    legend={t('After the answer')}
                                     className="sm:grid-cols-2"
                                 >
                                     {field('saved')}
                                     {field('link')}
                                 </Fields>
                                 <Disclosure
-                                    label="Advertising"
+                                    label={t('Advertising')}
                                     note={
                                         usesMarketing
                                             ? undefined
-                                            : 'No connected tool uses it'
+                                            : t('No connected tool uses it')
                                     }
                                     startsOpen={usesMarketing}
                                     problem={[
@@ -339,13 +348,15 @@ export default function Consent({
 
                         <SectionCard
                             icon={FileText}
-                            title="Policy page"
-                            description="It must say which data is collected, by whom and why. Visitors must find it also when nobody is asked."
+                            title={t('Policy page')}
+                            description={t(
+                                'It must say which data is collected, by whom and why. Visitors must find it also when nobody is asked.',
+                            )}
                             action={
                                 <div className="min-w-0 flex-1 basis-60">
                                     <FieldRow
                                         id="policy_page"
-                                        label="Path"
+                                        label={t('Path')}
                                         error={errors.policy_page}
                                     >
                                         {(control) => (
@@ -433,7 +444,7 @@ function Preview({
 
     return (
         <div className="xl:sticky xl:top-36">
-            <SectionCard icon={Eye} title="What a visitor sees" flush>
+            <SectionCard icon={Eye} title={t('What a visitor sees')} flush>
                 <div className="bg-muted p-4">
                     {purposes.length > 0 ? (
                         <div
@@ -474,7 +485,7 @@ function Preview({
                         </div>
                     ) : (
                         <p className="py-4 text-center text-sm/5 text-muted-foreground">
-                            Nothing: no connected tool asks for consent.
+                            {t('Nothing: no connected tool asks for consent.')}
                         </p>
                     )}
                 </div>
@@ -488,7 +499,7 @@ function Preview({
                             }
                         />
                         <Label htmlFor="as-if" className="font-normal">
-                            As if a tool for advertising were connected
+                            {t('As if a tool for advertising were connected')}
                         </Label>
                     </div>
                 )}
@@ -500,7 +511,9 @@ function Preview({
 const isExempt = ({ signed }: Tool) => signed?.counts === true;
 
 const written = (moment: string) =>
-    new Date(moment).toLocaleDateString('en', { dateStyle: 'medium' });
+    new Date(moment).toLocaleDateString(panelLanguage(), {
+        dateStyle: 'medium',
+    });
 
 /** The connected tools, and the statements of the owner about those that need no consent. */
 function Tools({ tools }: { tools: Tool[] }) {
@@ -508,8 +521,10 @@ function Tools({ tools }: { tools: Tool[] }) {
         return (
             <SectionCard
                 icon={Plug}
-                title="Connected tools"
-                description="None, so nothing is measured and the question does not appear. An administrator connects them under Integrations."
+                title={t('Connected tools')}
+                description={t(
+                    'None, so nothing is measured and the question does not appear. An administrator connects them under Integrations.',
+                )}
             />
         );
     }
@@ -517,18 +532,20 @@ function Tools({ tools }: { tools: Tool[] }) {
     return (
         <ListCard
             icon={Plug}
-            label="Connected tools"
-            description="Each one waits for the visitor to agree, unless you state here that it needs no consent. Advertising always waits."
+            label={t('Connected tools')}
+            description={t(
+                'Each one waits for the visitor to agree, unless you state here that it needs no consent. Advertising always waits.',
+            )}
         >
             <DataTable
                 className={cn('min-w-215', stacked, 'max-lg:min-w-0')}
                 columns={[
-                    { title: 'Tool', width: '14%' },
-                    { title: 'Used for', width: '12%' },
-                    { title: 'Leaves in the browser', width: '18%' },
-                    { title: 'Talks to', width: '23%' },
-                    { title: 'Visitors', width: '16%' },
-                    { title: 'Actions', width: '17%', hidden: true },
+                    { title: t('Tool'), width: '14%' },
+                    { title: t('Used for'), width: '12%' },
+                    { title: t('Leaves in the browser'), width: '18%' },
+                    { title: t('Talks to'), width: '23%' },
+                    { title: t('Visitors'), width: '16%' },
+                    { title: t('Actions'), width: '17%', hidden: true },
                 ]}
             >
                 {tools.map((tool) => (
@@ -540,17 +557,23 @@ function Tools({ tools }: { tools: Tool[] }) {
                     ({ name, title, signed }) =>
                         signed && (
                             <p key={name} className="max-w-[72ch]">
-                                {signed.by} stated on {written(signed.at)} that{' '}
-                                {title} needs no consent.
+                                {t(
+                                    ':name stated on :date that :tool needs no consent.',
+                                    {
+                                        name: signed.by,
+                                        date: written(signed.at),
+                                        tool: title,
+                                    },
+                                )}
                                 {!signed.counts &&
-                                    ' Its settings have changed since, so visitors are asked. Check them and sign again if it still holds.'}
+                                    ` ${t('Its settings have changed since, so visitors are asked. Check them and sign again if it still holds.')}`}
                             </p>
                         ),
                 )}
                 <p className="max-w-[72ch]">
-                    Connecting another tool asks visitors again. Whether a tool
-                    needs consent is your legal choice: nothing here is legal
-                    advice.
+                    {t(
+                        'Connecting another tool asks visitors again. Whether a tool needs consent is your legal choice: nothing here is legal advice.',
+                    )}
                 </p>
             </div>
         </ListCard>
@@ -576,21 +599,23 @@ function ToolRow({ tool }: { tool: Tool }) {
                 }
             />
             <DataCell>
-                {purpose === 'marketing' ? 'Advertising' : 'Statistics'}
+                {t(purpose === 'marketing' ? 'Advertising' : 'Statistics')}
             </DataCell>
             <DataCell className="wrap-anywhere max-lg:basis-full">
                 <span className="text-muted-foreground lg:hidden">
-                    Leaves in the browser:{' '}
+                    {t('Leaves in the browser')}:{' '}
                 </span>
                 {leaves.length === 0
-                    ? 'Nothing, it says'
-                    : `Names starting with ${leaves.join(', ')}`}
+                    ? t('Nothing, it says')
+                    : t('Names starting with :names', {
+                          names: leaves.join(', '),
+                      })}
             </DataCell>
             <DataCell className="wrap-anywhere max-lg:basis-full max-lg:empty:hidden">
                 {hosts.length > 0 && (
                     <>
                         <span className="text-muted-foreground lg:hidden">
-                            Talks to:{' '}
+                            {t('Talks to')}:{' '}
                         </span>
                         {hosts
                             .map((host) => host.replace('https://', ''))
@@ -601,7 +626,7 @@ function ToolRow({ tool }: { tool: Tool }) {
             <DataCell>
                 <Appear key={String(exempt)}>
                     <StatusBadge state={exempt ? 'off' : 'waits'} quiet>
-                        {exempt ? 'Nobody is asked' : 'Waits for consent'}
+                        {t(exempt ? 'Nobody is asked' : 'Waits for consent')}
                     </StatusBadge>
                 </Appear>
             </DataCell>
@@ -614,9 +639,9 @@ function ToolRow({ tool }: { tool: Tool }) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`State no consent needed: ${title}`}
+                                        aria-label={`${t('State no consent needed')}: ${title}`}
                                     >
-                                        State no consent needed
+                                        {t('State no consent needed')}
                                     </Button>
                                 }
                                 open={isSigning}
@@ -624,9 +649,13 @@ function ToolRow({ tool }: { tool: Tool }) {
                                     setIsSigning(open);
                                     setIsStated(false);
                                 }}
-                                title={`Measure with ${title} without asking?`}
-                                description="Whether that is allowed depends on the country and on how the tool is set up. A tool without cookies can need consent too. Narvi cannot say it for you, and this is not legal advice."
-                                confirmLabel="Sign"
+                                title={t('Measure with :tool without asking?', {
+                                    tool: title,
+                                })}
+                                description={t(
+                                    'Whether that is allowed depends on the country and on how the tool is set up. A tool without cookies can need consent too. Narvi cannot say it for you, and this is not legal advice.',
+                                )}
+                                confirmLabel={t('Sign')}
                                 tone="default"
                                 disabled={!isStated}
                                 fallbackFocus={row}
@@ -648,12 +677,13 @@ function ToolRow({ tool }: { tool: Tool }) {
                                                 }
                                             />
                                             <Label htmlFor="stated">
-                                                I, {user.name}, state that{' '}
-                                                {title}, as it is set up now,
-                                                needs no consent from the
-                                                visitors of this site, and that
-                                                the policy page tells them about
-                                                it.
+                                                {t(
+                                                    'I, :name, state that :tool, as it is set up now, needs no consent from the visitors of this site, and that the policy page tells them about it.',
+                                                    {
+                                                        name: user.name,
+                                                        tool: title,
+                                                    },
+                                                )}
                                             </Label>
                                         </div>
                                         <InputError message={errors.stated} />
@@ -667,14 +697,17 @@ function ToolRow({ tool }: { tool: Tool }) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        aria-label={`Withdraw statement: ${title}`}
+                                        aria-label={`${t('Withdraw statement')}: ${title}`}
                                     >
-                                        Withdraw statement
+                                        {t('Withdraw statement')}
                                     </Button>
                                 }
-                                title="Withdraw the statement?"
-                                description={`${title} then waits for the consent of each visitor.`}
-                                confirmLabel="Withdraw statement"
+                                title={t('Withdraw the statement?')}
+                                description={t(
+                                    ':tool then waits for the consent of each visitor.',
+                                    { tool: title },
+                                )}
+                                confirmLabel={t('Withdraw statement')}
                                 fallbackFocus={row}
                                 form={{
                                     action: `${address}/exempt/${name}`,
@@ -689,6 +722,6 @@ function ToolRow({ tool }: { tool: Tool }) {
     );
 }
 
-Consent.layout = {
-    breadcrumbs: [{ title: 'Consent', href: address }],
-};
+Consent.layout = () => ({
+    breadcrumbs: [{ title: t('Consent'), href: address }],
+});

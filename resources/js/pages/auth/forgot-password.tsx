@@ -5,13 +5,14 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { t } from '@/lib/t';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
 export default function ForgotPassword({ status }: { status?: string }) {
     return (
         <>
-            <Head title="Forgot password" />
+            <Head title={t('Forgot password')} />
 
             {status && (
                 <p
@@ -27,7 +28,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                     <>
                         <FieldRow
                             id="email"
-                            label="Email address"
+                            label={t('Email address')}
                             error={errors.email}
                         >
                             {(control) => (
@@ -49,20 +50,20 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             data-test="email-password-reset-link-button"
                         >
                             {processing && <Spinner />}
-                            Send the link
+                            {t('Send the link')}
                         </Button>
                     </>
                 )}
             </Form>
 
             <p className="mt-6 text-center text-sm">
-                <TextLink href={login()}>Back to log in</TextLink>
+                <TextLink href={login()}>{t('Back to log in')}</TextLink>
             </p>
         </>
     );
 }
 
-ForgotPassword.layout = {
-    title: 'Forgot your password?',
-    description: 'We send you a link to choose a new one.',
-};
+ForgotPassword.layout = () => ({
+    title: t('Forgot your password?'),
+    description: t('We send you a link to choose a new one.'),
+});

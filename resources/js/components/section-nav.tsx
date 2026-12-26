@@ -3,6 +3,7 @@ import { CircleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 export type SectionNavItem = {
@@ -105,7 +106,7 @@ export function SectionNav({
                                         className="size-4 text-danger"
                                     />
                                     <span className="sr-only">
-                                        has problems
+                                        {t('has problems')}
                                     </span>
                                 </>
                             )}

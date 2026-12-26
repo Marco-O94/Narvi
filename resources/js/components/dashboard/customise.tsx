@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { update } from '@/routes/admin/dashboard';
 
@@ -58,15 +59,20 @@ export type Customisable = {
 };
 
 const shapes: (Shape & { label: string; icon: LucideIcon })[] = [
-    { columns: 1, wide: false, label: '1 column', icon: RectangleHorizontal },
-    { columns: 2, wide: false, label: '2 columns', icon: Columns2 },
+    {
+        columns: 1,
+        wide: false,
+        label: msg('1 column'),
+        icon: RectangleHorizontal,
+    },
+    { columns: 2, wide: false, label: msg('2 columns'), icon: Columns2 },
     {
         columns: 2,
         wide: true,
-        label: '2 columns, the first wider',
+        label: msg('2 columns, the first wider'),
         icon: PanelRight,
     },
-    { columns: 3, wide: false, label: '3 columns', icon: Columns3 },
+    { columns: 3, wide: false, label: msg('3 columns'), icon: Columns3 },
 ];
 
 /** The [data-column] of the components that are not on the dashboard. */
@@ -119,20 +125,35 @@ export function Customise({
         }
     };
 
-    const titleOf = (name: string) =>
-        components.find((component) => component.name === name)?.title ?? name;
+    const titleOf = (name: string) => {
+        const found = components.find((component) => component.name === name);
+
+        return found ? t(found.title) : name;
+    };
 
     const say = (next: Draft[], name: string) => {
         const { section, column, index } = placeOf(next, name)!;
         const { columns } = next[section];
 
-        return `${titleOf(name)}: section ${section + 1}, column ${column + 1} of ${columns.length}, place ${index + 1} of ${columns[column].length}.`;
+        return t(
+            ':title: section :section, column :column of :columns, place :place of :places.',
+            {
+                title: titleOf(name),
+                section: section + 1,
+                column: column + 1,
+                columns: columns.length,
+                place: index + 1,
+                places: columns[column].length,
+            },
+        );
     };
 
     const remove = (name: string) =>
         change(
             without(sections, name),
-            `${titleOf(name)} is no longer on the dashboard.`,
+            t(':title is no longer on the dashboard.', {
+                title: titleOf(name),
+            }),
         );
 
     // The layout can change between the press on a grip and the drop.
@@ -158,7 +179,7 @@ export function Customise({
         // Not a button: the keyboard moves a component with the arrows beside it, or adds it.
         <span
             aria-hidden="true"
-            title="Drag to move"
+            title={t('Drag to move')}
             onPointerDown={(event) =>
                 dragCard(event, (column, index) =>
                     drop.current(name, column, index),
@@ -187,7 +208,11 @@ export function Customise({
             sections
                 .toSpliced(index, 1)
                 .toSpliced(index + by, 0, sections[index]),
-            `Section ${index + 1} is now section ${index + 1 + by} of ${sections.length}.`,
+            t('Section :from is now section :to of :total.', {
+                from: index + 1,
+                to: index + 1 + by,
+                total: sections.length,
+            }),
             `[data-section="${id}"] > div > [data-move="${by}"]`,
         );
     };
@@ -206,15 +231,17 @@ export function Customise({
             <Page>
                 <PageHeader
                     sticky
-                    title="Customise"
-                    description="Everybody who uses the panel sees the same dashboard."
+                    title={t('Customise')}
+                    description={t(
+                        'Everybody who uses the panel sees the same dashboard.',
+                    )}
                     actions={
                         <>
                             <Button variant="outline" onClick={onClose}>
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                             <Button onClick={save} disabled={form.processing}>
-                                Save
+                                {t('Save')}
                             </Button>
                         </>
                     }
@@ -223,7 +250,7 @@ export function Customise({
                 {errors.revision ? (
                     <SaveErrors errors={errors} />
                 ) : (
-                    <Refusal title="Not saved" errors={errors} />
+                    <Refusal title={t('Not saved')} errors={errors} />
                 )}
 
                 <Columns
@@ -238,7 +265,7 @@ export function Customise({
                                 className="flex items-start gap-2 text-base/6 font-semibold"
                             >
                                 <TitleIcon icon={LayoutGrid} />
-                                Not on the dashboard
+                                {t('Not on the dashboard')}
                             </h2>
                             <div
                                 data-column={REST}
@@ -255,7 +282,7 @@ export function Customise({
                                             <Card
                                                 key={name}
                                                 name={name}
-                                                title={title}
+                                                title={t(title)}
                                                 icon={componentIcon(name, icon)}
                                                 grip={grip(name)}
                                             >
@@ -264,16 +291,23 @@ export function Customise({
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            aria-label={`Add ${title}`}
+                                                            aria-label={t(
+                                                                'Add :what',
+                                                                {
+                                                                    what: t(
+                                                                        title,
+                                                                    ),
+                                                                },
+                                                            )}
                                                             onClick={() =>
                                                                 add(name)
                                                             }
                                                         >
-                                                            Add
+                                                            {t('Add')}
                                                         </Button>
                                                     </TooltipTrigger>
                                                     <TooltipContent>
-                                                        {description}
+                                                        {t(description)}
                                                     </TooltipContent>
                                                 </Tooltip>
                                             </Card>
@@ -282,7 +316,7 @@ export function Customise({
                                 </AnimatedList>
                                 {rest.length === 0 && (
                                     <p className="py-4 text-sm/6 text-muted-foreground">
-                                        Everything is on the dashboard.
+                                        {t('Everything is on the dashboard.')}
                                     </p>
                                 )}
                             </div>
@@ -298,10 +332,14 @@ export function Customise({
                             >
                                 <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
                                     <h2 className="mr-auto text-sm/6 font-semibold max-sm:w-full">
-                                        Section {index + 1}
+                                        {t('Section :number', {
+                                            number: index + 1,
+                                        })}
                                     </h2>
                                     <Segments
-                                        label={`Columns of section ${index + 1}`}
+                                        label={t('Columns of section :number', {
+                                            number: index + 1,
+                                        })}
                                     >
                                         {shapes.map(
                                             ({
@@ -311,7 +349,7 @@ export function Customise({
                                             }) => (
                                                 <SegmentButton
                                                     key={label}
-                                                    label={label}
+                                                    label={t(label)}
                                                     active={
                                                         section.columns
                                                             .length ===
@@ -329,7 +367,18 @@ export function Customise({
                                                                     shape,
                                                                 ),
                                                             ),
-                                                            `Section ${index + 1} has ${label}.`,
+                                                            t(
+                                                                'Section :number has :columns.',
+                                                                {
+                                                                    number:
+                                                                        index +
+                                                                        1,
+                                                                    columns:
+                                                                        t(
+                                                                            label,
+                                                                        ),
+                                                                },
+                                                            ),
                                                         )
                                                     }
                                                 >
@@ -339,19 +388,26 @@ export function Customise({
                                         )}
                                     </Segments>
                                     <MoveButtons
-                                        what={`section ${index + 1}`}
+                                        what={t('section :number', {
+                                            number: index + 1,
+                                        })}
                                         isFirst={index === 0}
                                         isLast={index === sections.length - 1}
                                         onMove={(by) => moveSection(index, by)}
                                     />
                                     <CardButton
-                                        label={`Remove section ${index + 1}`}
+                                        label={t('Remove section :number', {
+                                            number: index + 1,
+                                        })}
                                         // The dashboard has at least one.
                                         disabled={sections.length === 1}
                                         onClick={() =>
                                             change(
                                                 sections.toSpliced(index, 1),
-                                                `Section ${index + 1} removed. What was in it is no longer on the dashboard.`,
+                                                t(
+                                                    'Section :number removed. What was in it is no longer on the dashboard.',
+                                                    { number: index + 1 },
+                                                ),
                                             )
                                         }
                                     >
@@ -365,7 +421,15 @@ export function Customise({
                                             // eslint-disable-next-line react/no-array-index-key
                                             key={column}
                                             role="group"
-                                            aria-label={`Section ${index + 1}, column ${column + 1} of ${section.columns.length}`}
+                                            aria-label={t(
+                                                'Section :number, column :column of :columns',
+                                                {
+                                                    number: index + 1,
+                                                    column: column + 1,
+                                                    columns:
+                                                        section.columns.length,
+                                                },
+                                            )}
                                             data-column={`${section.id}-${column}`}
                                             className={cn(
                                                 'min-h-20 min-w-0 rounded-md border border-dashed p-2 data-aim:bg-accent md:flex-1',
@@ -438,7 +502,12 @@ export function Customise({
                                                                 }}
                                                             />
                                                             <CardButton
-                                                                label={`Remove ${title}`}
+                                                                label={t(
+                                                                    'Remove :what',
+                                                                    {
+                                                                        what: title,
+                                                                    },
+                                                                )}
                                                                 onClick={() =>
                                                                     remove(name)
                                                                 }
@@ -451,8 +520,9 @@ export function Customise({
                                             </AnimatedList>
                                             {names.length === 0 && (
                                                 <p className="p-2 text-sm/6 text-muted-foreground">
-                                                    Empty: drag a component
-                                                    here.
+                                                    {t(
+                                                        'Empty: drag a component here.',
+                                                    )}
                                                 </p>
                                             )}
                                         </div>
@@ -468,26 +538,32 @@ export function Customise({
                             onClick={() =>
                                 change(
                                     [...sections, draftOf({ columns: [[]] })],
-                                    `Section ${sections.length + 1} added, with 1 column.`,
+                                    t('Section :number added, with 1 column.', {
+                                        number: sections.length + 1,
+                                    }),
                                 )
                             }
                         >
-                            Add a section
+                            {t('Add a section')}
                         </Button>
                         <Button
                             variant="ghost"
                             onClick={() =>
                                 change(
                                     start.map(draftOf),
-                                    'The default layout is back. Save to keep it.',
+                                    t(
+                                        'The default layout is back. Save to keep it.',
+                                    ),
                                 )
                             }
                         >
-                            Reset to the default
+                            {t('Reset to the default')}
                         </Button>
                         {isFull && (
                             <p className="text-sm/6 text-muted-foreground">
-                                {maxSections} sections are the most that fit.
+                                {t(':count sections are the most that fit.', {
+                                    count: maxSections,
+                                })}
                             </p>
                         )}
                     </div>
@@ -551,7 +627,7 @@ function MoveButtons({
         <>
             <CardButton
                 data-move={-1}
-                label={`Move ${what} up`}
+                label={t('Move :what up', { what })}
                 disabled={isFirst}
                 onClick={() => onMove(-1)}
             >
@@ -559,7 +635,7 @@ function MoveButtons({
             </CardButton>
             <CardButton
                 data-move={1}
-                label={`Move ${what} down`}
+                label={t('Move :what down', { what })}
                 disabled={isLast}
                 onClick={() => onMove(1)}
             >

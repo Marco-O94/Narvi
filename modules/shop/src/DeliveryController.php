@@ -25,7 +25,7 @@ class DeliveryController extends Controller
     public function index(): Response
     {
         $row = fn (Way $way): array => [...$way->only(['id', 'kind', 'zone_id', 'price', 'free_from', 'days_min', 'days_max', 'place', 'is_active']), 'names' => (object) $way->names, 'url' => route('shop.ways.update', $way, absolute: false)];
-        $countries = Vat::countries('en', Selling::countries());
+        $countries = Vat::countries(app()->getLocale(), Selling::countries());
 
         return Inertia::render('modules/shop/delivery', [
             'zones' => Zone::query()->with('ways')->orderBy('name')->orderBy('id')->get()->map(fn (Zone $zone): array => [
@@ -100,7 +100,7 @@ class DeliveryController extends Controller
 
             foreach (Zone::query()->when($zone->exists, fn ($zones) => $zones->whereKeyNot($zone->id))->get() as $other) {
                 if (($taken = array_intersect($values['countries'], $other->countries)) !== []) {
-                    throw ValidationException::withMessages(['countries' => __('Already in the zone ":zone": :countries.', ['zone' => $other->name, 'countries' => implode(', ', Vat::countries('en', array_values($taken)))])]);
+                    throw ValidationException::withMessages(['countries' => __('Already in the zone ":zone": :countries.', ['zone' => $other->name, 'countries' => implode(', ', Vat::countries(app()->getLocale(), array_values($taken)))])]);
                 }
             }
 

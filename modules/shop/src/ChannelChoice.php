@@ -37,6 +37,12 @@ class ChannelChoice extends Model
 {
     public const UPDATED_AT = null;
 
+    /** The reasons that Narvi writes itself, in hold(). Stored in English, and never those of a person. */
+    private const array OWN_REASONS = [
+        'kept' => 'It stays as it was, because an AI agent changed the category or published the product.',
+        'asked' => 'An AI agent changed the category or published the product.',
+    ];
+
     /**
      * @return array<string, string>
      */
@@ -141,11 +147,11 @@ class ChannelChoice extends Model
             }
 
             $about = ['channel' => $channel, 'product_id' => $product->id];
-            self::query()->create([...$about, 'choice' => $was ? 'in' : 'out', 'reason' => 'It stays as it was, because an AI agent changed the category or published the product.']);
+            self::query()->create([...$about, 'choice' => $was ? 'in' : 'out', 'reason' => self::OWN_REASONS['kept']]);
 
             // What an agent asked for this product before is still the question.
             if (self::query()->where([...$about, 'waits' => true])->doesntExist()) {
-                self::query()->create([...$about, 'choice' => 'category', 'reason' => 'An AI agent changed the category or published the product.', 'by_agent' => true, 'waits' => true]);
+                self::query()->create([...$about, 'choice' => 'category', 'reason' => self::OWN_REASONS['asked'], 'by_agent' => true, 'waits' => true]);
             }
 
             $held[] = $channel;
@@ -205,7 +211,8 @@ class ChannelChoice extends Model
     public static function shown(Collection $rows): array
     {
         $shown = fn (self $row): array => [
-            ...$row->only(['id', 'choice', 'reason', 'policy', 'by_agent']),
+            ...$row->only(['id', 'choice', 'policy', 'by_agent']),
+            'reason' => in_array($row->reason, self::OWN_REASONS, true) ? __($row->reason) : $row->reason,
             'by' => $row->user?->name,
             'at' => $row->created_at?->toIso8601String(),
         ];

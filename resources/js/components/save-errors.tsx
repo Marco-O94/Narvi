@@ -4,10 +4,11 @@ import { Appear } from '@/components/motion';
 import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { inWords } from '@/lib/error-words';
+import { t, tn } from '@/lib/t';
 
 /** Why the editor of a page or of the site did not save. */
 export function SaveErrors({
-    title = 'Not saved',
+    title = t('Not saved'),
     errors,
     fields,
 }: {
@@ -38,15 +39,19 @@ export function SaveErrors({
                     {errors.revision ? (
                         <>
                             <p>
-                                {errors.revision} {reloadHint}
+                                {errors.revision} {t(reloadHint)}
                             </p>
                             <ReloadButton />
                         </>
                     ) : (
                         <p>
                             {refused.length > 0
-                                ? `Fix the marked ${refused.length === 1 ? 'field' : 'fields'}, then save again: `
-                                : `Fix the fields ${hasBlocks ? 'and blocks ' : ''}marked below, then save again.`}
+                                ? `${tn('Fix the marked field, then save again:|Fix the marked fields, then save again:', refused.length)} `
+                                : t(
+                                      hasBlocks
+                                          ? 'Fix the fields and blocks marked below, then save again.'
+                                          : 'Fix the fields marked below, then save again.',
+                                  )}
                             {refused.map(([id, label], index) => (
                                 <Fragment key={id}>
                                     {index > 0 && ', '}

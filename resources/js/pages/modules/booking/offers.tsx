@@ -14,6 +14,7 @@ import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { digitsOf, written } from '@/lib/amounts';
+import { t, tn, tx } from '@/lib/t';
 import { Picture } from '@/pages/modules/booking/parts';
 import type { Paginated } from '@/types';
 
@@ -32,7 +33,7 @@ export type OfferItem = OfferHead & {
     unit: 'night' | 'slot';
     unit_minutes: number | null;
     max_people: number;
-    payment: keyof typeof payments;
+    payment: keyof ReturnType<typeof payments>;
     resources: string[];
     /** The lowest amount of the price list. */
     from: number | null;
@@ -40,17 +41,18 @@ export type OfferItem = OfferHead & {
 
 const address = '/admin/booking/offers';
 
-export const payments = {
-    full: 'In full, online',
-    deposit: 'A deposit, online',
-    arrival: 'On arrival',
-};
+export const payments = () => ({
+    full: t('In full, online'),
+    deposit: t('A deposit, online'),
+    arrival: t('On arrival'),
+});
 
-const states = [
-    ['all', 'All'],
-    ['published', 'Published'],
-    ['draft', 'Drafts'],
-] as const;
+const states = () =>
+    [
+        ['all', t('All', {}, 'booking')],
+        ['published', t('Published', {}, 'offers')],
+        ['draft', t('Drafts')],
+    ] as const;
 
 export default function Offers({
     offers,
@@ -59,36 +61,36 @@ export default function Offers({
     currency,
 }: {
     offers: Paginated<OfferItem>;
-    state: (typeof states)[number][0];
+    state: ReturnType<typeof states>[number][0];
     counts: Record<string, number>;
     currency: string;
 }) {
     const add = (
         <Link href={`${address}/create`}>
             <Plus aria-hidden="true" />
-            Add offer
+            {t('Add offer')}
         </Link>
     );
 
     return (
         <>
-            <Head title="Offers" />
+            <Head title={t('Offers')} />
 
             <Page>
                 <PageHeader
-                    title="Offers"
-                    description="What visitors can book."
+                    title={t('Offers')}
+                    description={t('What visitors can book.')}
                     actions={<Button asChild>{add}</Button>}
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Offers"
+                        label={t('Offers')}
                         views={
                             <SectionNav
-                                label="Views of the offers"
+                                label={t('Views of the offers')}
                                 value={state}
-                                items={states.map(([id, title]) => ({
+                                items={states().map(([id, title]) => ({
                                     id,
                                     title,
                                     count: counts[id],
@@ -108,7 +110,7 @@ export default function Offers({
                         search={
                             <ListSearch
                                 list={offers}
-                                label="Search by title"
+                                label={t('Search by title')}
                                 filters={{ state }}
                             />
                         }
@@ -117,15 +119,17 @@ export default function Offers({
                             <DataTable
                                 className="min-w-190"
                                 columns={[
-                                    { title: 'Offer', width: '34%' },
-                                    { title: 'Resources', width: '22%' },
-                                    { title: 'Payment', width: '16%' },
+                                    { title: t('Offer'), width: '34%' },
+                                    { title: t('Resources'), width: '22%' },
+                                    { title: t('Payment'), width: '16%' },
                                     {
-                                        title: `From, ${currency}`,
+                                        title: t('From, :currency', {
+                                            currency,
+                                        }),
                                         width: '12%',
                                         numeric: true,
                                     },
-                                    { title: 'State' },
+                                    { title: t('State') },
                                 ]}
                             >
                                 {offers.data.map((offer) => (
@@ -141,32 +145,50 @@ export default function Offers({
                                                     {offer.title}
                                                 </Link>
                                             }
-                                            meta={`${offer.unit === 'night' ? 'By the night' : `${offer.unit_minutes} minutes`}${offer.max_people > 1 ? `, up to ${offer.max_people} people` : ''}`}
+                                            meta={[
+                                                offer.unit === 'night'
+                                                    ? t('By the night')
+                                                    : t(':count minutes', {
+                                                          count:
+                                                              offer.unit_minutes ??
+                                                              '',
+                                                      }),
+                                                offer.max_people > 1 &&
+                                                    t('up to :count people', {
+                                                        count: offer.max_people,
+                                                    }),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(', ')}
                                         />
                                         <DataCell
                                             quiet
                                             alert={offer.resources.length === 0}
                                         >
                                             {offer.resources.length === 0
-                                                ? 'Nothing yet'
-                                                : [
-                                                      offer.resources
-                                                          .slice(0, 3)
-                                                          .join(', '),
-                                                      offer.resources.length >
-                                                          3 &&
-                                                          ` and ${offer.resources.length - 3} more`,
-                                                  ]}
+                                                ? t('Nothing yet')
+                                                : offer.resources.length > 3
+                                                  ? tn(
+                                                        ':names and :count more|:names and :count more',
+                                                        offer.resources.length -
+                                                            3,
+                                                        {
+                                                            names: offer.resources
+                                                                .slice(0, 3)
+                                                                .join(', '),
+                                                        },
+                                                    )
+                                                  : offer.resources.join(', ')}
                                         </DataCell>
                                         <DataCell quiet>
-                                            {payments[offer.payment]}
+                                            {payments()[offer.payment]}
                                         </DataCell>
                                         <DataCell
                                             numeric
                                             alert={offer.from === null}
                                         >
                                             {offer.from === null
-                                                ? 'None'
+                                                ? t('None', {}, 'price')
                                                 : written(
                                                       offer.from,
                                                       digitsOf(currency),
@@ -175,11 +197,15 @@ export default function Offers({
                                         <DataCell>
                                             {offer.published ? (
                                                 <StatusBadge state="done">
-                                                    Published
+                                                    {t(
+                                                        'Published',
+                                                        {},
+                                                        'offers',
+                                                    )}
                                                 </StatusBadge>
                                             ) : (
                                                 <StatusBadge state="draft">
-                                                    Draft
+                                                    {t('Draft')}
                                                 </StatusBadge>
                                             )}
                                         </DataCell>
@@ -191,39 +217,49 @@ export default function Offers({
                                 icon={SearchX}
                                 title={
                                     offers.search
-                                        ? `No offer matches “${offers.search}”`
-                                        : 'No offer here'
+                                        ? t('No offer matches “:search”', {
+                                              search: offers.search,
+                                          })
+                                        : t('No offer here')
                                 }
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Show all</Link>
+                                        <Link href={address}>
+                                            {t('Show all')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
                             <EmptyState
                                 icon={CalendarDays}
-                                title="No offers yet"
+                                title={t('No offers yet')}
                             >
-                                First add the rooms, tables or people under{' '}
-                                <Link
-                                    href="/admin/booking/resources"
-                                    className="underline underline-offset-4"
-                                >
-                                    Resources
-                                </Link>
-                                . Then say here what can be booked.
+                                {tx(
+                                    'First add the rooms, tables or people under <a>Resources</a>. Then say here what can be booked.',
+                                    {
+                                        a: (words) => (
+                                            <Link
+                                                href="/admin/booking/resources"
+                                                className="underline underline-offset-4"
+                                            >
+                                                {' '}
+                                                {words}{' '}
+                                            </Link>
+                                        ),
+                                    },
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={offers} label="Offers" />
+                    <Pagination list={offers} label={t('Offers')} />
                 </div>
             </Page>
         </>
     );
 }
 
-Offers.layout = {
-    breadcrumbs: [{ title: 'Offers', href: address }],
-};
+Offers.layout = () => ({
+    breadcrumbs: [{ title: t('Offers'), href: address }],
+});

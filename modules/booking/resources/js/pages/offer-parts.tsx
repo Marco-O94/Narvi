@@ -8,6 +8,7 @@ import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { t } from '@/lib/t';
 import type { OfferHead } from '@/pages/modules/booking/offers';
 import { askedOf, Trial } from '@/pages/modules/booking/trial';
 import type { TrialOffer } from '@/pages/modules/booking/trial';
@@ -37,13 +38,17 @@ export function OfferHeader({
                 title={offer.title}
                 status={
                     <StatusBadge state={offer.published ? 'done' : 'draft'}>
-                        {offer.published ? 'Published' : 'Draft'}
+                        {offer.published
+                            ? t('Published', {}, 'offers')
+                            : t('Draft')}
                     </StatusBadge>
                 }
                 actions={
                     <>
                         <RowMenu
-                            label={`More actions for ${offer.title}`}
+                            label={t('More actions for :name', {
+                                name: offer.title,
+                            })}
                             boxed
                         >
                             {menu}
@@ -52,7 +57,7 @@ export function OfferHeader({
                                 onSelect={() => setDeleting(true)}
                             >
                                 <Trash2 aria-hidden="true" />
-                                Delete offer
+                                {t('Delete offer')}
                             </DropdownMenuItem>
                         </RowMenu>
                         {actions}
@@ -60,16 +65,18 @@ export function OfferHeader({
                 }
             />
             <SectionNav
-                label="Parts of the offer"
+                label={t('Parts of the offer')}
                 value={part}
                 items={[
-                    { id: 'offer', title: 'Offer', href: own },
+                    { id: 'offer', title: t('Offer'), href: own },
                     {
                         id: 'terms',
-                        title: 'Prices and conditions',
+                        title: t('Prices and conditions'),
                         href: `${own}/terms`,
                         badge: !offer.has_price && (
-                            <StatusBadge state="improve">No price</StatusBadge>
+                            <StatusBadge state="improve">
+                                {t('No price')}
+                            </StatusBadge>
                         ),
                     },
                 ]}
@@ -77,11 +84,13 @@ export function OfferHeader({
             <ConfirmDialog
                 open={deleting}
                 onOpenChange={setDeleting}
-                title={`Delete ${offer.title}?`}
-                description="Nobody can book it any more, and it does not come back. The bookings that are there stay as they are. To stop for a while, unpublish it."
-                confirmLabel="Delete offer"
+                title={t('Delete :name?', { name: offer.title })}
+                description={t(
+                    'Nobody can book it any more, and it does not come back. The bookings that are there stay as they are. To stop for a while, unpublish it.',
+                )}
+                confirmLabel={t('Delete offer')}
                 data={{ revision: offer.revision }}
-                conflictHint="Reload to see it as it is."
+                conflictHint={t('Reload to see it as it is.')}
                 form={{ action: own, method: 'delete' }}
             />
         </div>
@@ -95,8 +104,8 @@ export function TryCard({ offer }: { offer: TrialOffer }) {
     return (
         <SectionCard
             icon={CalendarSearch}
-            title="Try a date"
-            description="What a visitor is offered with what is saved."
+            title={t('Try a date')}
+            description={t('What a visitor is offered with what is saved.')}
         >
             <Trial offer={offer} asked={asked} onAsk={setAsked} />
         </SectionCard>
@@ -104,9 +113,9 @@ export function TryCard({ offer }: { offer: TrialOffer }) {
 }
 
 export const offerBreadcrumbs = (offer: OfferHead | null, part?: string) => [
-    { title: 'Offers', href: address },
+    { title: t('Offers'), href: address },
     {
-        title: offer?.title ?? 'New offer',
+        title: offer?.title ?? t('New offer'),
         href: offer ? `${address}/${offer.id}` : address,
     },
     ...(part && offer

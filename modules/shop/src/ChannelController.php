@@ -5,6 +5,7 @@ namespace Narvi\Shop;
 use App\Http\Controllers\Controller;
 use App\Listing;
 use App\Models\User;
+use App\StoredText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,7 +62,7 @@ class ChannelController extends Controller
                 'read_at' => $feed->read_at?->toIso8601String(),
                 // The schedule makes one every hour.
                 'is_late' => $feed->made_at?->lt(now()->subHours(3)) ?? false,
-                'error' => $connection?->failed_at === null ? null : $connection->error,
+                'error' => $connection?->failed_at === null ? null : StoredText::inPanel($connection->error),
                 ...$feed->only(['rows', 'held_rows']),
                 'notes' => $feed->map()->notes(),
             ],

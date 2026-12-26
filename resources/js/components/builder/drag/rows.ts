@@ -4,6 +4,7 @@ import { hasColumns, nameOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { describe } from '@/components/builder/drag/aim';
 import type { Dragged } from '@/components/builder/drag/aim';
+import { t } from '@/lib/t';
 
 /** A row of the navigator, as it was measured when the drag began. */
 export type RowBox = {
@@ -45,7 +46,10 @@ export function aimInRows(
 
         if (holder && !accepts(type, dragged.type)) {
             return {
-                refusal: `${type?.title ?? holder.type} does not take ${dragged.title}`,
+                refusal: t(':holder does not take :title', {
+                    holder: type?.title ?? holder.type,
+                    title: dragged.title,
+                }),
                 holder: holder.id,
                 mark: null,
             };
@@ -92,7 +96,7 @@ export function aimInRows(
     }
 
     if (trail(blocks, id).some((block) => block.id === dragged.id)) {
-        return { refusal: 'A block cannot go inside itself', mark: null };
+        return { refusal: t('A block cannot go inside itself'), mark: null };
     }
 
     const part = (y - top) / height;

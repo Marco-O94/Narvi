@@ -116,8 +116,8 @@ final readonly class Database
         asort($able);
 
         return array_key_first($able) ?? throw new RuntimeException($found === []
-            ? 'pg_dump and pg_restore were not found on this server.'
-            : 'pg_dump is of PostgreSQL '.max($found).", older than the server, which is $server.");
+            ? __('pg_dump and pg_restore were not found on this server.')
+            : __('pg_dump is of PostgreSQL :found, older than the server, which is :server.', ['found' => max($found), 'server' => $server]));
     }
 
     /**

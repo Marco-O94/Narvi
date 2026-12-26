@@ -46,7 +46,7 @@ abstract class Channel implements IntegrationAdapter
 
     public function description(): string
     {
-        return 'A file with the products that you choose, made again every hour.';
+        return __('A file with the products that you choose, made again every hour.');
     }
 
     public function group(): IntegrationGroup
@@ -62,7 +62,7 @@ abstract class Channel implements IntegrationAdapter
     public function schema(): array
     {
         return ['type' => 'object', 'additionalProperties' => false, 'properties' => [
-            'language' => ['type' => 'string', 'enum' => Site::current()->allLanguages(), 'description' => 'The language of the texts and of the pages that the products lead to. Without one, that of the site. The address of the file, and which products are in it, are under Sales channels.'],
+            'language' => ['type' => 'string', 'enum' => Site::current()->allLanguages(), 'description' => __('The language of the texts and of the pages that the products lead to. Without one, that of the site. The address of the file, and which products are in it, are under Sales channels.')],
         ]];
     }
 
@@ -78,7 +78,7 @@ abstract class Channel implements IntegrationAdapter
      */
     public function notes(): array
     {
-        return Shop::sells() ? [] : ["Visitors cannot buy on this site yet. The file does not say that they can: each product leads to its page, with the true price and stock. Ask {$this->title()} whether it takes such a shop before you give it the address."];
+        return Shop::sells() ? [] : [__('Visitors cannot buy on this site yet. The file does not say that they can: each product leads to its page, with the true price and stock. Ask :channel whether it takes such a shop before you give it the address.', ['channel' => $this->title()])];
     }
 
     /**

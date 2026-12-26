@@ -31,7 +31,8 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { Violations } from '@/components/violations';
 import { useForm } from '@/hooks/use-form';
-import { count, Line, otherErrors } from '@/pages/modules/booking/parts';
+import { t, tn, tx } from '@/lib/t';
+import { Line, otherErrors } from '@/pages/modules/booking/parts';
 
 export type OtherCalendar = {
     id: number;
@@ -71,7 +72,7 @@ export function Calendars({
     const add = (
         <Button size="sm" variant="outline" onClick={() => show('add')}>
             <Plus aria-hidden="true" />
-            Add calendar
+            {t('Add calendar')}
         </Button>
     );
 
@@ -84,8 +85,10 @@ export function Calendars({
         >
             <SectionCard
                 icon={CalendarArrowDown}
-                title="Busy on other sites"
-                description="What is busy on Booking.com, Airbnb or another site cannot be booked here. It is read every 15 minutes."
+                title={t('Busy on other sites')}
+                description={t(
+                    'What is busy on Booking.com, Airbnb or another site cannot be booked here. It is read every 15 minutes.',
+                )}
                 action={canAdd && read.length > 0 && add}
                 flush
             >
@@ -93,9 +96,9 @@ export function Calendars({
                     <DataTable
                         className={`${stacked} max-lg:[&_tbody_tr>:first-child]:pl-0!`}
                         columns={[
-                            { title: 'Calendar', width: '34%' },
-                            { title: 'State', width: '42%' },
-                            { title: 'Actions', hidden: true },
+                            { title: t('Calendar'), width: '34%' },
+                            { title: t('State'), width: '42%' },
+                            { title: t('Actions'), hidden: true },
                         ]}
                     >
                         {read.map((calendar) => (
@@ -111,25 +114,31 @@ export function Calendars({
                 ) : (
                     <EmptyState
                         icon={CalendarSync}
-                        title="No other calendar"
+                        title={t('No other calendar')}
                         action={canAdd && add}
                     >
                         {mayChange
-                            ? 'Without one, what another site sells can be booked here too.'
-                            : 'An administrator can add the calendars of other sites.'}
+                            ? t(
+                                  'Without one, what another site sells can be booked here too.',
+                              )
+                            : t(
+                                  'An administrator can add the calendars of other sites.',
+                              )}
                     </EmptyState>
                 )}
             </SectionCard>
 
             <SectionCard
                 icon={CalendarArrowUp}
-                title="Its calendar for other sites"
-                description="Give this address to each site that sells it too. It says when it is taken, and never by whom."
+                title={t('Its calendar for other sites')}
+                description={t(
+                    'Give this address to each site that sells it too. It says when it is taken, and never by whom.',
+                )}
             >
                 {address ? (
                     <div className="space-y-3">
                         <CopyField
-                            label="Address of the calendar"
+                            label={t('Address of the calendar')}
                             value={address}
                         />
                         <Button
@@ -138,32 +147,34 @@ export function Calendars({
                             onClick={() => show('renew')}
                         >
                             <RefreshCw aria-hidden="true" />
-                            Replace address
+                            {t('Replace address')}
                         </Button>
                         <div className="max-w-[72ch] space-y-1 text-sm/6 text-muted-foreground">
                             <p>
-                                Other sites read this address only every few
-                                hours, so a booking made here can still be sold
-                                twice. The booking then gets a problem, and you
-                                decide.
+                                {t(
+                                    'Other sites read this address only every few hours, so a booking made here can still be sold twice. The booking then gets a problem, and you decide.',
+                                )}
                             </p>
                             <p>
-                                Connect the other sites to each other too:
-                                nothing is passed on from one to the next.
+                                {t(
+                                    'Connect the other sites to each other too: nothing is passed on from one to the next.',
+                                )}
                             </p>
                         </div>
                     </div>
                 ) : (
                     <p className="text-sm/6 text-muted-foreground">
-                        Only administrators see the address.
+                        {t('Only administrators see the address.')}
                     </p>
                 )}
             </SectionCard>
 
             <FormDialog
                 {...dialog('add')}
-                title="Add calendar"
-                description="On the other site, look for “export calendar” or “iCal”, and copy the address that it gives."
+                title={t('Add calendar')}
+                description={t(
+                    'On the other site, look for “export calendar” or “iCal”, and copy the address that it gives.',
+                )}
             >
                 <CalendarForm
                     url={`${url}/calendars`}
@@ -172,9 +183,11 @@ export function Calendars({
             </FormDialog>
             <ConfirmDialog
                 {...dialog('renew')}
-                title="Replace the address?"
-                description="The present one stops at once. Each site that reads it needs the new one, and sells what is booked here until it has it."
-                confirmLabel="Replace address"
+                title={t('Replace the address?')}
+                description={t(
+                    'The present one stops at once. Each site that reads it needs the new one, and sells what is booked here until it has it.',
+                )}
+                confirmLabel={t('Replace address')}
                 form={{ action: `${url}/address`, method: 'post' }}
             />
         </div>
@@ -203,26 +216,24 @@ function CalendarRow({
                 {error || unread ? (
                     <>
                         <StatusBadge state={error ? 'error' : 'improve'}>
-                            {error ? 'Not read' : 'Read in part'}
+                            {error ? t('Not read') : t('Read in part')}
                         </StatusBadge>
                         <span className="mt-1 block text-xs/5 text-muted-foreground">
                             {error ?? unread}
                             {error && read_at && (
                                 <>
                                     {' '}
-                                    What was read{' '}
-                                    <RelativeTime date={read_at} /> still
-                                    counts.
+                                    {tx('What was read :time still counts.', {
+                                        time: <RelativeTime date={read_at} />,
+                                    })}
                                 </>
                             )}
                         </span>
                     </>
                 ) : read_at ? (
-                    <>
-                        Read <RelativeTime date={read_at} />
-                    </>
+                    tx('Read :time', { time: <RelativeTime date={read_at} /> })
                 ) : (
-                    'Not read yet'
+                    t('Not read yet')
                 )}
             </DataCell>
             <DataCell className="px-2 text-right max-lg:ml-auto">
@@ -231,7 +242,7 @@ function CalendarRow({
                         <Button
                             size="sm"
                             variant="outline"
-                            aria-label={`Read now: ${name}`}
+                            aria-label={t('Read now: :name', { name })}
                             disabled={reading}
                             onClick={() =>
                                 router.post(
@@ -246,27 +257,29 @@ function CalendarRow({
                             }
                         >
                             <RefreshCw aria-hidden="true" />
-                            Read now
+                            {t('Read now')}
                         </Button>
-                        <RowMenu label={`Actions for ${name}`}>
+                        <RowMenu label={t('Actions for :name', { name })}>
                             <DropdownMenuItem onSelect={() => show('edit')}>
                                 <Pencil aria-hidden="true" />
-                                Change
+                                {t('Change')}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 variant="destructive"
                                 onSelect={() => show('delete')}
                             >
                                 <Trash2 aria-hidden="true" />
-                                Delete calendar
+                                {t('Delete calendar')}
                             </DropdownMenuItem>
                         </RowMenu>
                     </span>
                 )}
                 <FormDialog
                     {...dialog('edit')}
-                    title={`Change ${name}`}
-                    description="The address is not shown. Leave it empty to keep it."
+                    title={t('Change :name', { name })}
+                    description={t(
+                        'The address is not shown. Leave it empty to keep it.',
+                    )}
                 >
                     <CalendarForm
                         url={url}
@@ -276,13 +289,16 @@ function CalendarRow({
                 </FormDialog>
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete ${name}?`}
+                    title={t('Delete :name?', { name })}
                     description={
                         busy === 0
-                            ? 'It is not read any more.'
-                            : `It is not read any more, and ${count(busy, 'busy time')} can be booked here again.`
+                            ? t('It is not read any more.')
+                            : tn(
+                                  'It is not read any more, and :count busy time can be booked here again.|It is not read any more, and :count busy times can be booked here again.',
+                                  busy,
+                              )
                     }
-                    confirmLabel="Delete calendar"
+                    confirmLabel={t('Delete calendar')}
                     form={{ action: url, method: 'delete' }}
                     fallbackFocus={fallbackFocus}
                 />
@@ -318,8 +334,8 @@ function CalendarForm({
         >
             <Line
                 id="calendar-name"
-                label="Name"
-                hint="For you, such as Booking.com."
+                label={t('Name')}
+                hint={t('For you, such as Booking.com.')}
                 required
                 maxLength={100}
                 error={errors.name}
@@ -328,13 +344,17 @@ function CalendarForm({
             />
             <Line
                 id="calendar-address"
-                label={calendar ? 'New address' : 'Address'}
+                label={calendar ? t('New address') : t('Address')}
                 hint={
                     calendar
                         ? calendar.site
-                            ? `The present one is on ${calendar.site}.`
-                            : 'The present one cannot be read any more.'
-                        : 'It begins with https:// and mostly ends with .ics. Whoever has it can read that calendar, so only administrators can change it, and it is not shown again.'
+                            ? t('The present one is on :site.', {
+                                  site: calendar.site,
+                              })
+                            : t('The present one cannot be read any more.')
+                        : t(
+                              'It begins with https:// and mostly ends with .ics. Whoever has it can read that calendar, so only administrators can change it, and it is not shown again.',
+                          )
                 }
                 required={!calendar}
                 autoComplete="off"
@@ -347,16 +367,16 @@ function CalendarForm({
             <DialogFooter>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                 </DialogClose>
                 <Button disabled={form.processing}>
                     {form.processing && <Spinner />}
                     {form.processing
-                        ? 'Reading it'
+                        ? t('Reading it')
                         : calendar
-                          ? 'Save calendar'
-                          : 'Add calendar'}
+                          ? t('Save calendar')
+                          : t('Add calendar')}
                 </Button>
             </DialogFooter>
         </form>

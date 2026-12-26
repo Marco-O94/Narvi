@@ -11,6 +11,7 @@ import { textLink } from '@/components/text-link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { t, tn, tx } from '@/lib/t';
 
 export { Picture } from '@/components/picture';
 export { textLink } from '@/components/text-link';
@@ -72,19 +73,26 @@ export function ProductHeader({
                         state={head.published ? 'done' : 'draft'}
                         quiet
                     >
-                        {head.published ? 'Published' : 'Draft'}
+                        {head.published
+                            ? t('Published', {}, 'product')
+                            : t('Draft')}
                     </StatusBadge>
                 }
                 actions={
                     <>
-                        <RowMenu label={`More actions for ${head.title}`} boxed>
+                        <RowMenu
+                            label={t('More actions for :title', {
+                                title: head.title,
+                            })}
+                            boxed
+                        >
                             {menu}
                             <DropdownMenuItem
                                 variant="destructive"
                                 onSelect={() => setDeleting(true)}
                             >
                                 <Trash2 />
-                                Delete product
+                                {t('Delete product')}
                             </DropdownMenuItem>
                         </RowMenu>
                         {head.published ? (
@@ -95,7 +103,7 @@ export function ProductHeader({
                                     rel="noreferrer"
                                 >
                                     <ExternalLink aria-hidden="true" />
-                                    View
+                                    {t('View')}
                                 </a>
                             </Button>
                         ) : (
@@ -106,29 +114,29 @@ export function ProductHeader({
                 }
             />
             <SectionNav
-                label="Parts of the product"
+                label={t('Parts of the product')}
                 value={part}
                 items={[
-                    { id: 'product', title: 'Product', href: own },
+                    { id: 'product', title: t('Product'), href: own },
                     {
                         id: 'prices',
-                        title: 'Prices',
+                        title: t('Prices'),
                         href: `${own}/prices`,
                         badge: head.waiting > 0 && (
                             <StatusBadge state="waits">
-                                {head.waiting === 1
-                                    ? '1 waits'
-                                    : `${head.waiting} wait`}
+                                {tn(':count waits|:count wait', head.waiting)}
                             </StatusBadge>
                         ),
                     },
                     {
                         id: 'channels',
-                        title: 'Channels',
+                        title: t('Channels'),
                         href: `${own}/channels`,
                         badge: head.problems > 0 && (
                             <StatusBadge state="improve">
-                                {head.problems} to repair
+                                {t(':problems to repair', {
+                                    problems: head.problems,
+                                })}
                             </StatusBadge>
                         ),
                     },
@@ -137,11 +145,13 @@ export function ProductHeader({
             <ConfirmDialog
                 open={deleting}
                 onOpenChange={setDeleting}
-                title={`Delete ${head.title}?`}
-                description="Visitors stop seeing it, and sales channels take a long time to show a product again: for one that is only sold out, set the stock to 0. You can restore it from the list of the deleted ones. Its codes are never used again."
-                confirmLabel="Delete product"
+                title={t('Delete :title?', { title: head.title })}
+                description={t(
+                    'Visitors stop seeing it, and sales channels take a long time to show a product again: for one that is only sold out, set the stock to 0. You can restore it from the list of the deleted ones. Its codes are never used again.',
+                )}
+                confirmLabel={t('Delete product')}
                 data={{ revision }}
-                conflictHint="Reload to see it as it is."
+                conflictHint={t('Reload to see it as it is.')}
                 form={{ action: own, method: 'delete' }}
             />
         </div>
@@ -160,26 +170,33 @@ export function Refused({
         places.length > 0 && (
             <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" />
-                <AlertTitle>Not saved</AlertTitle>
+                <AlertTitle>{t('Not saved')}</AlertTitle>
                 <AlertDescription>
                     <p>
-                        {places.length === 1
-                            ? 'One field needs you: '
-                            : `${places.length} fields need you: `}
-                        {shown.map(({ key, label, go }, index) => (
-                            <span key={key}>
-                                {index > 0 && ', '}
-                                <button
-                                    type="button"
-                                    className={textLink}
-                                    onClick={go}
-                                >
-                                    {label}
-                                </button>
-                            </span>
-                        ))}
-                        {places.length > shown.length && ' and others'}. What
-                        you wrote is still here.
+                        {tx(
+                            places.length === 1
+                                ? 'One field needs you: :fields. What you wrote is still here.'
+                                : places.length > shown.length
+                                  ? ':count fields need you: :fields and others. What you wrote is still here.'
+                                  : ':count fields need you: :fields. What you wrote is still here.',
+                            {
+                                count: places.length,
+                                fields: shown.map(
+                                    ({ key, label, go }, index) => (
+                                        <span key={key}>
+                                            {index > 0 && ', '}
+                                            <button
+                                                type="button"
+                                                className={textLink}
+                                                onClick={go}
+                                            >
+                                                {label}
+                                            </button>
+                                        </span>
+                                    ),
+                                ),
+                            },
+                        )}
                     </p>
                 </AlertDescription>
             </Alert>
@@ -191,10 +208,12 @@ export const productBreadcrumbs = (
     head: ProductHead | null,
     part?: 'Prices' | 'Channels',
 ) => [
-    { title: 'Products', href: address },
+    { title: t('Products'), href: address },
     {
-        title: head?.title ?? 'New product',
+        title: head?.title ?? t('New product'),
         href: head ? `${address}/${head.id}` : address,
     },
-    ...(part && head ? [{ title: part, href: `${address}/${head.id}` }] : []),
+    ...(part && head
+        ? [{ title: t(part), href: `${address}/${head.id}` }]
+        : []),
 ];

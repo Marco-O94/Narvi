@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Pagination } from '@/components/pagination';
 import { SearchField } from '@/components/search-field';
+import { t } from '@/lib/t';
 import type { Paginated } from '@/types';
 
 /** A list of the panel to choose from in a dialog: searched and paginated by the server. */
@@ -17,7 +18,7 @@ export function Library<Loaded>({
 }: {
     /** What the list holds, such as "Images". */
     label: string;
-    /** What the search looks in, such as "File name or alternative text". */
+    /** What the search says, such as "Search by title or path". */
     hint: string;
     empty: { search: string; all: string };
     address: (search: string) => string;
@@ -50,7 +51,7 @@ export function Library<Loaded>({
         // As high while it loads, with a full page and with nothing found: what is around it never moves.
         <div className="flex h-[min(32rem,55svh)] min-w-0 flex-col gap-3">
             <SearchField
-                label={`Search by ${hint.toLowerCase()}`}
+                label={hint}
                 value={search}
                 onEnter
                 shortcut
@@ -64,19 +65,24 @@ export function Library<Loaded>({
                 className="min-h-5 text-sm/5 text-muted-foreground"
             >
                 {processing
-                    ? 'Loading…'
+                    ? t('Loading…')
                     : !failed &&
                       list &&
                       (list.data.length === 0
                           ? list.search
                               ? empty.search
                               : empty.all
-                          : list.search && `${list.total} found`)}
+                          : list.search &&
+                            t(':count found', { count: list.total }))}
             </p>
 
             {failed && (
                 <div role="alert">
-                    <InputError message="The library could not be loaded. Check your connection and that you are still logged in." />
+                    <InputError
+                        message={t(
+                            'The library could not be loaded. Check your connection and that you are still logged in.',
+                        )}
+                    />
                 </div>
             )}
             {loaded !== null && list && !failed && (

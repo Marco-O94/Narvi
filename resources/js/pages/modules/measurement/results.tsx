@@ -26,8 +26,11 @@ import { SectionNav } from '@/components/section-nav';
 import TextLink from '@/components/text-link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import {
+    capital,
+    changeName,
     day,
     label,
     number,
@@ -72,10 +75,8 @@ const pageViews = (events: Total[] | null | undefined) =>
 const around = (change: Change, tool: string | undefined) =>
     change.numbers.find((one) => one.tool === tool)?.events;
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
-
 const nameOf = (change: Change) =>
-    change.page_id === null ? 'The whole site' : (change.title ?? '');
+    change.page_id === null ? t('The whole site') : (change.title ?? '');
 
 /** The changes come with the newest first, and the oldest is number 1. */
 function numbered(changes: Change[], sources: SiteSource[]): Numbered[] {
@@ -117,12 +118,14 @@ export default function Results({
 
     return (
         <>
-            <Head title="Results" />
+            <Head title={t('Results')} />
 
             <Page>
                 <PageHeader
-                    title="Results"
-                    description="Read once a day from your statistics tools."
+                    title={t('Results')}
+                    description={t(
+                        'Read once a day from your statistics tools.',
+                    )}
                 />
 
                 <div className="space-y-6">
@@ -134,28 +137,31 @@ export default function Results({
                                 error && 'text-danger',
                             )}
                         >
-                            {title} is connected with a key and has given no
-                            numbers yet.{' '}
-                            {error ?? 'The first ones come the next morning.'}
+                            {t(
+                                ':tool is connected with a key and has given no numbers yet.',
+                                { tool: title },
+                            )}{' '}
+                            {error ??
+                                t('The first ones come the next morning.')}
                         </p>
                     ))}
                     {sources.length === 0 && silent.length === 0 && (
                         <EmptyState
                             icon={ChartNoAxesColumn}
-                            title="No numbers yet"
+                            title={t('No numbers yet')}
                             action={
                                 connectUrl && (
                                     <Button variant="outline" asChild>
                                         <Link href={connectUrl}>
-                                            Open integrations
+                                            {t('Open integrations')}
                                         </Link>
                                     </Button>
                                 )
                             }
                         >
-                            Connect a statistics tool under Integrations and add
-                            the key with which its numbers are read. The first
-                            ones come the next morning.
+                            {t(
+                                'Connect a statistics tool under Integrations and add the key with which its numbers are read. The first ones come the next morning.',
+                            )}
                         </EmptyState>
                     )}
 
@@ -173,7 +179,7 @@ export default function Results({
 
                     {sources.length > 1 && (
                         <SectionNav
-                            label="Tools"
+                            label={t('Tools')}
                             value={chosen.tool}
                             items={sources.map(({ tool, title }) => ({
                                 id: tool,
@@ -244,15 +250,20 @@ function SourceCard({
             {error && (
                 <Alert variant="destructive">
                     <OctagonAlert aria-hidden="true" />
-                    <AlertTitle>The last reading of {title} failed</AlertTitle>
+                    <AlertTitle>
+                        {t('The last reading of :tool failed', { tool: title })}
+                    </AlertTitle>
                     <AlertDescription>
                         <p>
-                            {error} The numbers below end on {day(to)}.
+                            {error}{' '}
+                            {t('The numbers below end on :day.', {
+                                day: day(to),
+                            })}
                             {connectUrl && (
                                 <>
                                     {' '}
                                     <TextLink href={connectUrl}>
-                                        Open its settings
+                                        {t('Open its settings')}
                                     </TextLink>
                                 </>
                             )}
@@ -265,10 +276,13 @@ function SourceCard({
                 title={title}
                 description={
                     <>
-                        {isSameYear ? shortDay(from) : day(from)} to {day(to)}.{' '}
+                        {t(':from to :to.', {
+                            from: isSameYear ? shortDay(from) : day(from),
+                            to: day(to),
+                        })}{' '}
                         {whom(source)}
                         {!compared &&
-                            ' Not all of the 28 days before have numbers, so there is no comparison yet.'}
+                            ` ${t('Not all of the 28 days before have numbers, so there is no comparison yet.')}`}
                     </>
                 }
                 action={
@@ -280,7 +294,11 @@ function SourceCard({
                             </strong>{' '}
                             <Movement change={total.change} />{' '}
                             {total.before !== null && (
-                                <span>{number(total.before)} before</span>
+                                <span>
+                                    {t(':count before', {
+                                        count: number(total.before),
+                                    })}
+                                </span>
                             )}
                         </p>
                     )
@@ -328,22 +346,25 @@ function SourceCard({
                                             <Movement change={change} />
                                         )}{' '}
                                         {before !== null &&
-                                            `${number(before)} before`}
+                                            t(':count before', {
+                                                count: number(before),
+                                            })}
                                     </dd>
                                 </div>
                             ))}
                         </dl>
                     )}
-                    <Disclosure label="The numbers of each day">
+                    <Disclosure label={t('The numbers of each day')}>
                         <DaysTable source={source} />
                     </Disclosure>
-                    <Disclosure label="How this is counted">
+                    <Disclosure label={t('How this is counted')}>
                         <ul className="max-w-[72ch] list-disc space-y-1.5 pr-6 pb-5 pl-14 text-pretty text-muted-foreground">
                             <li>{note}</li>
                             {gaps && <li>{gaps}</li>}
                             <li>
-                                Each tool counts in its own way, so do not
-                                compare one with another.
+                                {t(
+                                    'Each tool counts in its own way, so do not compare one with another.',
+                                )}
                             </li>
                         </ul>
                     </Disclosure>
@@ -376,7 +397,7 @@ function Movement({ change }: { change: Total['change'] }): ReactNode {
             )}
         >
             <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-            {capital(change)}
+            {capital(changeName(change))}
         </span>
     );
 }
@@ -386,19 +407,25 @@ function Around({ events }: { events: Total[] | null | undefined }) {
     const views = pageViews(events);
 
     if (!events || !views) {
-        return 'Not all the days around it have numbers yet.';
+        return t('Not all the days around it have numbers yet.');
     }
 
     return [
-        `${number(views.before ?? 0)} page views in the 7 days before, ${number(views.count)} in the 7 days after.`,
+        t(
+            ':before page views in the 7 days before, :after in the 7 days after.',
+            { before: number(views.before ?? 0), after: number(views.count) },
+        ),
         ...events
             .filter(
                 ({ event, change }) =>
                     event !== 'page_view' && change !== 'no clear change',
             )
-            .map(
-                ({ event, count, before }) =>
-                    `${label(event)}: ${number(before ?? 0)} before, ${number(count)} after.`,
+            .map(({ event, count, before }) =>
+                t(':event: :before before, :after after.', {
+                    event: label(event),
+                    before: number(before ?? 0),
+                    after: number(count),
+                }),
             ),
     ].join(' ');
 }
@@ -410,7 +437,7 @@ function DaysTable({ source: { title, days, from } }: { source: SiteSource }) {
     return (
         <div
             role="region"
-            aria-label={`The numbers of each day of ${title}`}
+            aria-label={t('The numbers of each day of :tool', { tool: title })}
             // Whoever has no mouse scrolls it with the arrows.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
@@ -419,12 +446,12 @@ function DaysTable({ source: { title, days, from } }: { source: SiteSource }) {
             <DataTable
                 className={isCompared ? 'min-w-120' : 'min-w-0'}
                 columns={[
-                    { title: 'Day' },
-                    { title: 'Page views', numeric: true },
+                    { title: t('Day') },
+                    { title: t('Page views'), numeric: true },
                     ...(isCompared
                         ? [
-                              { title: '28 days before it' },
-                              { title: 'Page views then', numeric: true },
+                              { title: t('28 days before it') },
+                              { title: t('Page views then'), numeric: true },
                           ]
                         : []),
                 ]}
@@ -466,23 +493,31 @@ function Changes({
     return (
         <ListCard
             icon={HistoryIcon}
-            label="Recent changes"
-            description={
+            label={t('Recent changes')}
+            description={t(
                 source
                     ? 'Page views of the 7 days before and after. The change need not be the cause.'
-                    : 'What visitors see differently since that day.'
-            }
+                    : 'What visitors see differently since that day.',
+            )}
         >
             <DataTable
                 className={source ? 'min-w-160' : 'min-w-0'}
                 columns={[
-                    { title: 'Day', width: '17%' },
-                    { title: 'What changed', width: '41%' },
+                    { title: t('Day'), width: '17%' },
+                    { title: t('What changed'), width: '41%' },
                     ...(source
                         ? [
-                              { title: 'Before', width: '11%', numeric: true },
-                              { title: 'After', width: '11%', numeric: true },
-                              { title: 'Difference', width: '20%' },
+                              {
+                                  title: t('Before', {}, 'change'),
+                                  width: '11%',
+                                  numeric: true,
+                              },
+                              {
+                                  title: t('After', {}, 'change'),
+                                  width: '11%',
+                                  numeric: true,
+                              },
+                              { title: t('Difference'), width: '20%' },
                           ]
                         : []),
                 ]}
@@ -530,7 +565,7 @@ function Changes({
                                             <Movement change={views.change} />
                                         ) : (
                                             <span className="text-xs/4 text-muted-foreground">
-                                                Days without numbers
+                                                {t('Days without numbers')}
                                             </span>
                                         )}
                                     </DataCell>
@@ -554,14 +589,17 @@ function Pages({ source }: { source: SiteSource }) {
     return (
         <ListCard
             icon={FileText}
-            label="Most viewed pages"
-            description={`${shortDay(from)} to ${shortDay(to)}.`}
+            label={t('Most viewed pages')}
+            description={t(':from to :to.', {
+                from: shortDay(from),
+                to: shortDay(to),
+            })}
         >
             <DataTable
                 className="min-w-0"
                 columns={[
                     {
-                        title: 'Page',
+                        title: t('Page'),
                         width: others.length > 0 ? undefined : '74%',
                         className: 'min-w-40',
                     },
@@ -588,6 +626,6 @@ function Pages({ source }: { source: SiteSource }) {
     );
 }
 
-Results.layout = {
-    breadcrumbs: [{ title: 'Results', href: address }],
-};
+Results.layout = () => ({
+    breadcrumbs: [{ title: t('Results'), href: address }],
+});

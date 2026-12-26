@@ -7,6 +7,7 @@ import {
 import { errorsByBlock, typeOf, walk } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { inside, inWords } from '@/lib/error-words';
+import { language, t } from '@/lib/t';
 
 /** Something to look at, at a JSON Pointer from the blocks: "/0/children/1/props/level". */
 export type Found = { path: string; message: string };
@@ -23,8 +24,15 @@ export function targetOf(blocks: BlockInstance[], path: string) {
     };
 }
 
-/** What to do in an empty prop: "Write the text of the button.", or of an item, "Write the text of link 4." */
+/**
+ * What to do in an empty prop: "Write the text of the button.", or of an item, "Write the text of link 4." Another language would
+ * need the gender of each label, so there it is the same for all, as in askFor().
+ */
 function askOf({ title, props }: BlockType, prop: string) {
+    if (language() !== 'en') {
+        return t('This cannot be empty.');
+    }
+
     const keys = prop.split('/');
     const at = (length: number) =>
         schemaAt(props, keys.slice(0, length).join('/'));

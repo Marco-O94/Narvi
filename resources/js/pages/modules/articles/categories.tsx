@@ -28,6 +28,7 @@ import {
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Violations } from '@/components/violations';
+import { t, tn } from '@/lib/t';
 import type { Paginated } from '@/types';
 
 type Category = {
@@ -54,26 +55,28 @@ export default function Categories({
 
     return (
         <>
-            <Head title="Article categories" />
+            <Head title={t('Article categories')} />
 
             <Page>
                 <PageHeader
-                    title="Article categories"
-                    description="Choose those of an article in the Page tab of its builder."
+                    title={t('Article categories')}
+                    description={t(
+                        'Choose those of an article in the Page tab of its builder.',
+                    )}
                     actions={
                         <Button ref={add} onClick={() => setAdding(true)}>
-                            Add category
+                            {t('Add category')}
                         </Button>
                     }
                 />
 
                 <div className="space-y-4">
                     <ListCard
-                        label="Categories"
+                        label={t('Categories')}
                         search={
                             <ListSearch
                                 list={categories}
-                                label="Search by name"
+                                label={t('Search by name')}
                             />
                         }
                     >
@@ -81,14 +84,14 @@ export default function Categories({
                             <DataTable
                                 className="min-w-0"
                                 columns={[
-                                    { title: 'Category', width: '74%' },
+                                    { title: t('Category'), width: '74%' },
                                     {
-                                        title: 'Articles',
+                                        title: t('Articles'),
                                         width: '20%',
                                         numeric: true,
                                     },
                                     {
-                                        title: 'Actions',
+                                        title: t('Actions'),
                                         width: '6%',
                                         hidden: true,
                                     },
@@ -105,22 +108,30 @@ export default function Categories({
                         ) : categories.search ? (
                             <EmptyState
                                 icon={SearchX}
-                                title={`No category matches “${categories.search}”`}
+                                title={t('No category matches “:search”', {
+                                    search: categories.search,
+                                })}
                                 action={
                                     <Button variant="outline" asChild>
-                                        <Link href={address}>Clear search</Link>
+                                        <Link href={address}>
+                                            {t('Clear search')}
+                                        </Link>
                                     </Button>
                                 }
                             />
                         ) : (
-                            <EmptyState icon={Tags} title="No categories yet">
-                                Add one when several articles are about the same
-                                thing.
+                            <EmptyState
+                                icon={Tags}
+                                title={t('No categories yet')}
+                            >
+                                {t(
+                                    'Add one when several articles are about the same thing.',
+                                )}
                             </EmptyState>
                         )}
                     </ListCard>
 
-                    <Pagination list={categories} label="Categories" />
+                    <Pagination list={categories} label={t('Categories')} />
                 </div>
             </Page>
 
@@ -159,29 +170,34 @@ function CategoryRow({
             />
             <DataCell numeric>{category.articles}</DataCell>
             <DataCell className="px-2">
-                <RowMenu label={`Actions for ${category.name}`}>
+                <RowMenu
+                    label={t('Actions for :name', { name: category.name })}
+                >
                     <DropdownMenuItem onSelect={() => setOpen('edit')}>
                         <Pencil aria-hidden="true" />
-                        Edit
+                        {t('Edit')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         variant="destructive"
                         onSelect={() => setOpen('delete')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Delete category
+                        {t('Delete category')}
                     </DropdownMenuItem>
                 </RowMenu>
                 <CategoryDialog category={category} {...dialog('edit')} />
                 <ConfirmDialog
                     {...dialog('delete')}
-                    title={`Delete ${category.name}?`}
+                    title={t('Delete :name?', { name: category.name })}
                     description={
                         category.articles > 0
-                            ? `${category.articles === 1 ? '1 article' : `${category.articles} articles`} will be without this category. The articles stay.`
-                            : 'No article has it.'
+                            ? tn(
+                                  ':count article will be without this category. The articles stay.|:count articles will be without this category. The articles stay.',
+                                  category.articles,
+                              )
+                            : t('No article has it.')
                     }
-                    confirmLabel="Delete category"
+                    confirmLabel={t('Delete category')}
                     form={{ action: category.url, method: 'delete' }}
                     fallbackFocus={addButton}
                 />
@@ -217,9 +233,13 @@ function CategoryDialog({
                 }}
             >
                 <DialogTitle>
-                    {category ? `Edit ${category.name}` : 'Add a category'}
+                    {category
+                        ? t('Edit :name', { name: category.name })
+                        : t('Add a category')}
                 </DialogTitle>
-                <DialogDescription>Visitors read its name.</DialogDescription>
+                <DialogDescription>
+                    {t('Visitors read its name.')}
+                </DialogDescription>
                 <Form
                     action={category?.url ?? address}
                     method={category ? 'put' : 'post'}
@@ -236,7 +256,7 @@ function CategoryDialog({
                         <>
                             <FieldRow
                                 id="name"
-                                label="Name"
+                                label={t('Name')}
                                 required
                                 error={errors.name}
                             >
@@ -251,13 +271,13 @@ function CategoryDialog({
                             </FieldRow>
                             <FieldRow
                                 id="slug"
-                                label="Name in addresses"
+                                label={t('Name in addresses')}
                                 error={errors.slug}
-                                hint={
+                                hint={t(
                                     category
                                         ? 'When it changes, links that hold the old one stop working.'
-                                        : 'Such as travel-tips. Leave it empty to make it from the name.'
-                                }
+                                        : 'Such as travel-tips. Leave it empty to make it from the name.',
+                                )}
                             >
                                 {(control) => (
                                     <Input
@@ -273,18 +293,18 @@ function CategoryDialog({
                             {errors.revision && (
                                 <Violations
                                     errors={{
-                                        revision: `${errors.revision} Close this and open it again.`,
+                                        revision: `${errors.revision} ${t('Close this and open it again.')}`,
                                     }}
                                 />
                             )}
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </DialogClose>
                                 <Button disabled={processing}>
-                                    {category ? 'Save' : 'Add category'}
+                                    {t(category ? 'Save' : 'Add category')}
                                 </Button>
                             </DialogFooter>
                         </>
@@ -295,6 +315,6 @@ function CategoryDialog({
     );
 }
 
-Categories.layout = {
-    breadcrumbs: [{ title: 'Categories', href: address }],
-};
+Categories.layout = () => ({
+    breadcrumbs: [{ title: t('Categories'), href: address }],
+});

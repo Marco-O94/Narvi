@@ -501,9 +501,7 @@ class Page extends Model
         $this->language = $this->language;
 
         if ($this->language !== null && ! property_exists($site->languages, $this->language)) {
-            $languages = implode('", "', $site->allLanguages());
-
-            return [new Violation('page', '', 'language', "The languages of the site are \"$languages\". An administrator adds others to its settings.", $this->language)];
+            return [new Violation('page', '', 'language', __('The languages of the site are ":languages". An administrator adds others to its settings.', ['languages' => implode('", "', $site->allLanguages())]), $this->language)];
         }
 
         $other = $this->translation_group === null && ! $this->exists ? null : self::query()
@@ -513,7 +511,7 @@ class Page extends Model
             ->value('path');
 
         return $other === null ? [] : [
-            new Violation('page', '', 'language', "The group of this page already has a version in this language, at \"$other\". Choose another language, or tie it to another page.", $this->language ?? $site->language),
+            new Violation('page', '', 'language', __('The group of this page already has a version in this language, at ":path". Choose another language, or tie it to another page.', ['path' => $other]), $this->language ?? $site->language),
         ];
     }
 
@@ -527,9 +525,9 @@ class Page extends Model
         foreach (Validator::make(
             ['path' => $this->path],
             ['path' => ['bail', new PagePath, Rule::unique('pages')->ignore($this)->withoutTrashed()]],
-            ['path.unique' => 'Another page uses this path now.'],
+            ['path.unique' => __('Another page uses this path now.')],
         )->errors()->all() as $message) {
-            $violations[] = new Violation('page', '', 'path', $message.($this->trashed() ? ' Move what uses it, then restore the page.' : ' Save the page at another path.'), $this->path);
+            $violations[] = new Violation('page', '', 'path', "$message ".($this->trashed() ? __('Move what uses it, then restore the page.') : __('Save the page at another path.')), $this->path);
         }
 
         return $violations;

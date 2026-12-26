@@ -32,18 +32,22 @@ import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
 import type { Root } from '@/components/builder/root';
 import type { useBuilder } from '@/components/builder/use-builder';
+import { t } from '@/lib/t';
 
 /** Say that something is gone, with a way to take it back. */
 export const undoable = (text: string, onUndo: () => void) =>
     toast.success(text, {
         duration: 6000,
         icon: createElement(CircleCheck, { className: 'size-4' }),
-        action: { label: 'Undo', onClick: onUndo },
+        action: { label: t('Undo'), onClick: onUndo },
     });
 
 /** A move that took the section away too: the button takes both back. */
 export const sayGone = (title: string, onUndo: () => void) =>
-    undoable(`${title} moved, and its empty section removed`, onUndo);
+    undoable(
+        t(':title moved, and its empty section removed', { title }),
+        onUndo,
+    );
 
 /** What can be done to the blocks. The bar, the menu, the keys and the panel all call these, on the selected block. */
 export function useActions({
@@ -103,14 +107,18 @@ export function useActions({
             block.id,
         );
         onReveal(block.id);
-        say(`${titleOf(block)} added`);
+        say(t(':title added', { title: titleOf(block) }));
     };
 
     const moved = (after: BlockInstance[], label: string) => {
         if (block) {
             act(label, () => after, undefined, block.id);
             onReveal(block.id);
-            say(`Moved: ${positionOf(after, block.id, catalogue, root)}`);
+            say(
+                t('Moved: :place', {
+                    place: positionOf(after, block.id, catalogue, root),
+                }),
+            );
 
             if (losesSection(blocks, after)) {
                 sayGone(titleOf(block), onUndo);
@@ -126,16 +134,16 @@ export function useActions({
         const after = moveTo(blocks, block.id, spot, catalogue, root);
 
         if (after === blocks) {
-            toast.info('It is there already.');
+            toast.info(t('It is there already.'));
         } else {
-            moved(after, `Move ${titleOf(block)}`);
+            moved(after, t('Move :title', { title: titleOf(block) }));
         }
     };
 
     const copy = () => {
         if (block) {
             hold({ block });
-            toast.info(`${titleOf(block)} copied`);
+            toast.info(t(':title copied', { title: titleOf(block) }));
         }
     };
 
@@ -146,11 +154,11 @@ export function useActions({
 
         // The parent, and never the next one: another press of the key would delete that too.
         act(
-            `Delete ${titleOf(block)}`,
+            t('Delete :title', { title: titleOf(block) }),
             (blocks) => remove(blocks, block.id),
             found?.parent?.id ?? null,
         );
-        undoable(`${titleOf(block)} deleted`, onUndo);
+        undoable(t(':title deleted', { title: titleOf(block) }), onUndo);
     };
 
     const pasteAt =
@@ -177,12 +185,12 @@ export function useActions({
             const { parent, index } = found;
             const copy = copyOf(block);
             act(
-                `Duplicate ${titleOf(block)}`,
+                t('Duplicate :title', { title: titleOf(block) }),
                 (blocks) => insertAt(blocks, parent?.id, index + 1, copy),
                 copy.id,
             );
             onReveal(copy.id);
-            say(`${titleOf(block)} duplicated`);
+            say(t(':title duplicated', { title: titleOf(block) }));
         },
         paste: held.block
             ? () => {
@@ -196,11 +204,18 @@ export function useActions({
                       insert(
                           copyOf(copied),
                           pasteAt,
-                          `Paste ${titleOf(copied)}`,
+                          t('Paste :title', { title: titleOf(copied) }),
                       );
                   } else {
                       toast.error(
-                          `${found?.parent ? titleOf(found.parent) : 'This block'} does not take ${titleOf(copied)}.`,
+                          found?.parent
+                              ? t(':holder does not take :title.', {
+                                    holder: titleOf(found.parent),
+                                    title: titleOf(copied),
+                                })
+                              : t('This block does not take :title.', {
+                                    title: titleOf(copied),
+                                }),
                       );
                   }
               }
@@ -210,19 +225,25 @@ export function useActions({
             block && type && Object.keys(styleOf(block, type)).length > 0
                 ? () => {
                       hold({ style: styleOf(block, type) });
-                      toast.info(`Style of ${titleOf(block)} copied`);
+                      toast.info(
+                          t('Style of :title copied', {
+                              title: titleOf(block),
+                          }),
+                      );
                   }
                 : undefined,
         pasteStyle:
             block && type && held.style && fitting(held.style, type).length > 0
                 ? () => {
                       const style = held.style!;
-                      act(`Paste style on ${titleOf(block)}`, (blocks) =>
-                          setProps(blocks, block.id, (props) =>
-                              withStyle(props, style, type),
-                          ),
+                      act(
+                          t('Paste style on :title', { title: titleOf(block) }),
+                          (blocks) =>
+                              setProps(blocks, block.id, (props) =>
+                                  withStyle(props, style, type),
+                              ),
                       );
-                      toast.info('Style pasted');
+                      toast.info(t('Style pasted'));
                   }
                 : undefined,
         separate:
@@ -232,12 +253,19 @@ export function useActions({
 
                       if (made) {
                           act(
-                              `Separate ${titleOf(block)}`,
+                              t('Separate :title', { title: titleOf(block) }),
                               () => made.blocks,
                               made.id,
                           );
                           undoable(
-                              `${titleOf(block)} is now separate blocks, ${root === 'page' ? 'on this page' : `in this ${root}`} only`,
+                              t(
+                                  root === 'page'
+                                      ? ':title is now separate blocks, on this page only'
+                                      : root === 'header'
+                                        ? ':title is now separate blocks, in this header only'
+                                        : ':title is now separate blocks, in this footer only',
+                                  { title: titleOf(block) },
+                              ),
                               onUndo,
                           );
                       }

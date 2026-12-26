@@ -14,6 +14,7 @@ import { useFreshErrors } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { priced } from '@/lib/amounts';
 import { languageName } from '@/lib/language';
+import { t, tx } from '@/lib/t';
 import {
     Choice,
     grid,
@@ -89,19 +90,23 @@ export default function NewBooking({
     if (!offer || !asked) {
         return (
             <>
-                <Head title="New booking" />
+                <Head title={t('New booking')} />
                 <Page>
-                    <PageHeader title="New booking" />
+                    <PageHeader title={t('New booking')} />
                     <EmptyState
                         icon={CalendarDays}
-                        title="Nothing can be booked yet"
+                        title={t('Nothing can be booked yet')}
                         action={
                             <Button variant="outline" asChild>
-                                <Link href="/admin/booking/offers">Offers</Link>
+                                <Link href="/admin/booking/offers">
+                                    {t('Offers')}
+                                </Link>
                             </Button>
                         }
                     >
-                        Publish an offer first, with a resource and a price.
+                        {t(
+                            'Publish an offer first, with a resource and a price.',
+                        )}
                     </EmptyState>
                 </Page>
             </>
@@ -145,48 +150,55 @@ export default function NewBooking({
 
     return (
         <>
-            <Head title="New booking" />
+            <Head title={t('New booking')} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title="New booking"
+                    title={t('New booking')}
                     actions={
                         <Button
                             form="booking"
                             disabled={form.processing || start === null}
                         >
-                            {asksToPay ? 'Hold the place' : 'Book'}
+                            {asksToPay ? t('Hold the place') : t('Book')}
                         </Button>
                     }
                 />
                 <SaveErrors
                     errors={errors}
                     fields={{
-                        offer: 'what',
-                        'try-date': 'when',
-                        name: 'the name',
-                        email: 'the email',
-                        phone: 'the telephone',
-                        pay_until: 'the day of the payment',
+                        offer: t('what'),
+                        'try-date': t('when'),
+                        name: t('the name'),
+                        email: t('the email'),
+                        phone: t('the telephone'),
+                        pay_until: t('the day of the payment'),
                     }}
                 />
 
                 {needsTimeZone && (
                     <Alert variant="warning">
-                        <AlertTitle>Choose the time zone first</AlertTitle>
+                        <AlertTitle>
+                            {t('Choose the time zone first')}
+                        </AlertTitle>
                         <AlertDescription>
                             <p>
-                                Nothing can be booked until an administrator
-                                saves it in the{' '}
-                                <Link
-                                    href="/admin/booking/settings"
-                                    className="underline underline-offset-4"
-                                >
-                                    booking settings
-                                </Link>
-                                .
+                                {tx(
+                                    'Nothing can be booked until an administrator saves it in the <a>booking settings</a>.',
+                                    {
+                                        a: (words) => (
+                                            <Link
+                                                href="/admin/booking/settings"
+                                                className="underline underline-offset-4"
+                                            >
+                                                {' '}
+                                                {words}{' '}
+                                            </Link>
+                                        ),
+                                    },
+                                )}
                             </p>
                         </AlertDescription>
                     </Alert>
@@ -205,11 +217,11 @@ export default function NewBooking({
                         }
                     }}
                 >
-                    <SectionCard icon={CalendarDays} title="What and when">
+                    <SectionCard icon={CalendarDays} title={t('What and when')}>
                         <div className="space-y-5">
                             <Choice
                                 id="offer"
-                                label="What"
+                                label={t('What')}
                                 error={errors.offer}
                                 value={String(offer.id)}
                                 options={offers.map(({ id, title }) => [
@@ -242,21 +254,25 @@ export default function NewBooking({
                     </SectionCard>
 
                     <div className="space-y-6">
-                        <SectionCard icon={UserRound} title="Who">
+                        <SectionCard icon={UserRound} title={t('Who')}>
                             <div className="space-y-5">
-                                {line('name', 'Name')}
+                                {line('name', t('Name'))}
                                 <div className={grid.two}>
-                                    {line('phone', 'Telephone')}
+                                    {line('phone', t('Telephone'))}
                                     {line(
                                         'email',
-                                        'Email',
-                                        'With it they get a confirmation, and the page of their booking.',
+                                        t('Email'),
+                                        t(
+                                            'With it they get a confirmation, and the page of their booking.',
+                                        ),
                                     )}
                                 </div>
                                 <FieldRow
                                     id="note"
-                                    label="Note"
-                                    hint="Nothing about health or other private matters."
+                                    label={t('Note')}
+                                    hint={t(
+                                        'Nothing about health or other private matters.',
+                                    )}
                                     error={errors.note}
                                 >
                                     {(control) => (
@@ -277,7 +293,7 @@ export default function NewBooking({
                                 {languages.length > 1 && (
                                     <Choice
                                         id="language"
-                                        label="Language of their mails"
+                                        label={t('Language of their mails')}
                                         error={errors.language}
                                         value={data.language}
                                         options={languages.map((tag) => [
@@ -294,14 +310,16 @@ export default function NewBooking({
 
                         <SectionCard
                             icon={CreditCard}
-                            title="Payment"
+                            title={t('Payment')}
                             description={
                                 price
                                     ? price.total === 0
-                                        ? 'There is nothing to pay.'
+                                        ? t('There is nothing to pay.')
                                         : asksToPay
                                           ? undefined
-                                          : 'Confirmed at once, and paid on arrival.'
+                                          : t(
+                                                'Confirmed at once, and paid on arrival.',
+                                            )
                                     : undefined
                             }
                         >
@@ -312,35 +330,48 @@ export default function NewBooking({
                                             checked={asksToPay}
                                             onChange={setAsksToPay}
                                         >
-                                            Ask for the payment online first
+                                            {t(
+                                                'Ask for the payment online first',
+                                            )}
                                             <span className="block text-xs/5 text-muted-foreground">
-                                                The place is held until then,
-                                                and confirmed when the money is
-                                                there.
+                                                {t(
+                                                    'The place is held until then, and confirmed when the money is there.',
+                                                )}
                                             </span>
                                         </Tick>
                                     ) : (
                                         <p className="text-sm/6 text-muted-foreground">
-                                            To ask for a payment online, connect
-                                            Stripe or PayPal under{' '}
-                                            <Link
-                                                href="/admin/integrations"
-                                                className={textLink}
-                                            >
-                                                Integrations
-                                            </Link>
-                                            .
+                                            {tx(
+                                                'To ask for a payment online, connect Stripe or PayPal under <a>Integrations</a>.',
+                                                {
+                                                    a: (words) => (
+                                                        <Link
+                                                            href="/admin/integrations"
+                                                            className={textLink}
+                                                        >
+                                                            {' '}
+                                                            {words}{' '}
+                                                        </Link>
+                                                    ),
+                                                },
+                                            )}
                                         </p>
                                     ))}
                                 {asksToPay && price?.total !== 0 && (
                                     <Line
                                         id="pay_until"
-                                        label="Hold it until the end of"
+                                        label={t('Hold it until the end of')}
                                         type="date"
                                         required
                                         hint={
                                             price
-                                                ? `They pay ${priced(price.due || price.total, price.currency)}.`
+                                                ? t('They pay :amount.', {
+                                                      amount: priced(
+                                                          price.due ||
+                                                              price.total,
+                                                          price.currency,
+                                                      ),
+                                                  })
                                                 : undefined
                                         }
                                         error={errors.pay_until}
@@ -359,9 +390,9 @@ export default function NewBooking({
     );
 }
 
-NewBooking.layout = {
+NewBooking.layout = () => ({
     breadcrumbs: [
-        { title: 'Bookings', href: address },
-        { title: 'New booking', href: `${address}/create` },
+        { title: t('Bookings'), href: address },
+        { title: t('New booking'), href: `${address}/create` },
     ],
-};
+});
