@@ -5,10 +5,25 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { ConfirmDialog } from '@/components/confirm-dialog';
+import {
+    chooseDay,
+    dayIn,
+    lookAt,
+    openCalendar,
+} from '@/components/date-field.testing';
 import { History } from '@/components/history';
 import type { HistoryList } from '@/components/history';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    },
+);
 
 const get = vi.hoisted(() => vi.fn());
 
@@ -73,15 +88,6 @@ const render = (list: HistoryList | null, keepsAddress = false) =>
             />,
         ),
     );
-const day = (id: string, text: string) =>
-    act(() => {
-        const input = screen.querySelector<HTMLInputElement>(`#${id}`)!;
-        Object.getOwnPropertyDescriptor(
-            HTMLInputElement.prototype,
-            'value',
-        )!.set!.call(input, text);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
 const press = (name: string) =>
     act(() =>
         [...screen.querySelectorAll('button')]
@@ -135,13 +141,15 @@ test('a restore says what it leaves as it is, and a refusal stays when its chang
     expect(said).toContain('"preserveScroll":"errors"');
 });
 
-test('a filter asks for the first page of what it leaves, in the days of who reads it', () => {
+test('a filter asks for the first page of what it leaves, in the days of who reads it', async () => {
     render(list);
-    // Half typed.
-    day('history-from', '0002-12-01');
+    // On the way to the day.
+    await openCalendar('history-from');
+    await lookAt('2025-12-01');
     expect(get).not.toHaveBeenCalled();
+    await openCalendar('history-from');
 
-    day('history-from', '2026-12-01');
+    await chooseDay('history-from', '2026-12-01');
     const [url, , options] = get.mock.lastCall!;
     expect(Object.fromEntries((url as URL).searchParams)).toEqual({
         language: 'it',
@@ -153,10 +161,10 @@ test('a filter asks for the first page of what it leaves, in the days of who rea
     expect(options).toMatchObject({ only: ['history'], preserveState: true });
 });
 
-test('a filter keeps the one before it, whose answer has not come', () => {
+test('a filter keeps the one before it, whose answer has not come', async () => {
     render(list);
-    day('history-from', '2026-12-01');
-    day('history-to', '2026-12-08');
+    await chooseDay('history-from', '2026-12-01');
+    await chooseDay('history-to', '2026-12-08');
     expect(
         Object.fromEntries(get.mock.lastCall![0].searchParams),
     ).toMatchObject({
@@ -167,11 +175,7 @@ test('a filter keeps the one before it, whose answer has not come', () => {
 
     // Another page of the list was asked for in its place, and the fields say what that one follows.
     render({ ...list });
-    expect(
-        ['history-from', 'history-to'].map(
-            (id) => screen.querySelector<HTMLInputElement>(`#${id}`)!.value,
-        ),
-    ).toEqual(['', '']);
+    expect(['history-from', 'history-to'].map(dayIn)).toEqual(['', '']);
 });
 
 test('in the builder the pages leave the address alone', () => {

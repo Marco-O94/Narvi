@@ -109,5 +109,6 @@ The tests are in English and need no setup. One in another language calls `await
 
 ## Another language
 
-Add its tag to `App\PanelLanguage::ALL`, then write `lang/<tag>.json`, one for each module, and the four files of Laravel and `rules.php` in `lang/<tag>/`. For a language with more than two forms
+Add its tag to `App\PanelLanguage::ALL`, then write `lang/<tag>.json`, one for each module, and the four files of Laravel and `rules.php` in `lang/<tag>/`. Add its calendar to `locales` in
+`resources/js/components/date-field.tsx`. For a language with more than two forms
 of a count, `tn()` needs `Intl.PluralRules`.

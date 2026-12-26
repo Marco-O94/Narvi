@@ -3,6 +3,7 @@ import { Bot, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import TokensController from '@/actions/App/Http/Controllers/Settings/TokensController';
 import { CopyField } from '@/components/copy-field';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Form } from '@/components/form';
@@ -30,6 +31,8 @@ import type { Paginated, Token } from '@/types';
 type Props = {
     tokens: Paginated<Token>;
     endpoint: string;
+    /** The first day that a token can end on, as the server counts the days. */
+    today: string;
 };
 
 const scopes = [
@@ -54,7 +57,7 @@ const scopes = [
     },
 ];
 
-export default function Tokens({ tokens, endpoint }: Props) {
+export default function Tokens({ tokens, endpoint, today }: Props) {
     return (
         <>
             <Head title={t('Access tokens')} />
@@ -76,7 +79,7 @@ export default function Tokens({ tokens, endpoint }: Props) {
                 <SectionCard
                     icon={KeyRound}
                     title={t('Access tokens')}
-                    action={<NewToken />}
+                    action={<NewToken today={today} />}
                     flush
                 >
                     {tokens.data.length > 0 ? (
@@ -100,7 +103,7 @@ export default function Tokens({ tokens, endpoint }: Props) {
 }
 
 /** The dialog that makes a token shows its secret too, and only then: nothing but its own button closes it. */
-function NewToken() {
+function NewToken({ today }: { today: string }) {
     const { auth } = usePage().props;
     const [open, setOpen] = useState(false);
     const [secret, setSecret] = useState<string | null>(null);
@@ -118,7 +121,9 @@ function NewToken() {
                 <Button>{t('New token')}</Button>
             </DialogTrigger>
             {/* The cross of the dialog is its only direct button. */}
-            <DialogContent className={secret ? '[&>button]:hidden' : ''}>
+            <DialogContent
+                className={secret ? '[&>button]:hidden' : 'sm:max-w-2xl'}
+            >
                 <DialogTitle>
                     {secret ? t('Copy your token now') : t('New token')}
                 </DialogTitle>
@@ -184,7 +189,7 @@ function NewToken() {
                                         .map(({ value, title, text }) => (
                                             <label
                                                 key={value}
-                                                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:border-foreground/25 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                                                className="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors hover:border-foreground/25 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
                                             >
                                                 <input
                                                     type="radio"
@@ -217,10 +222,10 @@ function NewToken() {
                                     error={errors.expires_on}
                                 >
                                     {(control) => (
-                                        <Input
+                                        <DateField
                                             {...control}
                                             name="expires_on"
-                                            type="date"
+                                            min={today}
                                         />
                                     )}
                                 </FieldRow>

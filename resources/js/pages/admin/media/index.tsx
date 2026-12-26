@@ -6,6 +6,7 @@ import MediaController from '@/actions/App/Http/Controllers/Admin/MediaControlle
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
 import { ListCard } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { DetailSheet } from '@/components/detail-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
@@ -914,14 +915,22 @@ function MediaForm({
                                     hint={hint && t(hint)}
                                     error={errors[name]}
                                 >
-                                    {(control) => (
-                                        <Input
-                                            {...control}
-                                            {...input}
-                                            name={name}
-                                            defaultValue={item[name] ?? ''}
-                                        />
-                                    )}
+                                    {(control) =>
+                                        input.type === 'date' ? (
+                                            <DateField
+                                                {...control}
+                                                name={name}
+                                                defaultValue={item[name] ?? ''}
+                                            />
+                                        ) : (
+                                            <Input
+                                                {...control}
+                                                {...input}
+                                                name={name}
+                                                defaultValue={item[name] ?? ''}
+                                            />
+                                        )
+                                    }
                                 </FieldRow>
                             ))}
                         </div>

@@ -22,6 +22,7 @@ class TokensController extends Controller
         return Inertia::render('settings/tokens', [
             'tokens' => Listing::page($request, $request->user()->tokens()->getQuery()->latest('id'), ['name'], User::tokenRow(...)),
             'endpoint' => url('/mcp'),
+            'today' => Date::today()->toDateString(),
         ]);
     }
 

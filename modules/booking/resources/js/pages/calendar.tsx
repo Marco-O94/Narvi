@@ -10,17 +10,16 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ListCard } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { Page, PageHeader } from '@/components/page';
 import { SectionNav } from '@/components/section-nav';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { language, t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import {
     dayName,
     dayText,
-    isDate,
     nameOf,
     partyOf,
     StateOf,
@@ -191,9 +190,9 @@ const Label = ({ booking }: { booking: Item }) =>
         </span>
     );
 
-/** It opens when somebody asks for it, and not while a date is typed. */
+/** It opens when somebody asks for it, and not when a date is chosen. */
 function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
-    const [typed, setTyped] = useTyped(date);
+    const [chosen, setChosen] = useTyped(date);
 
     return (
         <form
@@ -201,21 +200,21 @@ function GoTo({ view, date }: Pick<CalendarProps, 'view' | 'date'>) {
             onSubmit={(event) => {
                 event.preventDefault();
 
-                if (isDate(typed) && typed !== date) {
+                if (chosen !== date) {
                     router.get(
-                        at(view, typed),
+                        at(view, chosen),
                         {},
                         { preserveScroll: true, preserveState: true },
                     );
                 }
             }}
         >
-            <Input
-                type="date"
+            <DateField
                 aria-label={t('Go to the day')}
-                className="min-w-0 flex-1"
-                value={typed}
-                onChange={({ target }) => setTyped(target.value)}
+                className="flex-1"
+                required
+                value={chosen}
+                onChange={setChosen}
             />
             <Button variant="outline">{t('Go')}</Button>
         </form>

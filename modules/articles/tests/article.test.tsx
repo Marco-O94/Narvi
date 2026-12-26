@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dayIn } from '@/components/date-field.testing';
 import { act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -83,8 +84,6 @@ const press = (name: string) =>
             .find((element) => element.textContent?.trim() === name)!
             .click(),
     );
-const day = (id: string) => document.querySelector<HTMLInputElement>(`#${id}`)!;
-
 beforeEach(() => {
     const container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
@@ -193,5 +192,5 @@ test.each([
         'AuthorNobody yetPublishedMar 1, 2027',
     );
     await press('Edit the article');
-    expect(day('article-published_on').value).toBe('2027-03-01');
+    expect(dayIn('article-published_on')).toBe('2027-03-01');
 });

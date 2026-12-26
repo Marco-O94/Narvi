@@ -9,6 +9,7 @@ import {
     NameCell,
     stacked,
 } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Form } from '@/components/form';
@@ -25,7 +26,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { language, msg, t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
@@ -279,9 +279,8 @@ function DateDialog({
                                 }
                             >
                                 {(control) => (
-                                    <Input
+                                    <DateField
                                         {...control}
-                                        type="date"
                                         name="check_by"
                                         min={tomorrow}
                                         defaultValue={

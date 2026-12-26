@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { Group } from '@/components/builder/group';
 import type { ModulePartProps } from '@/components/builder/module-parts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DateField } from '@/components/date-field';
 import { DetailSheet } from '@/components/detail-sheet';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
@@ -111,13 +112,10 @@ export default function Article({
             error={errors[name]}
         >
             {(control) => (
-                <Input
+                <DateField
                     {...control}
-                    type="date"
                     value={data[name] ?? ''}
-                    onChange={({ target }) =>
-                        change({ [name]: target.value || null })
-                    }
+                    onChange={(day) => change({ [name]: day || null })}
                 />
             )}
         </FieldRow>
