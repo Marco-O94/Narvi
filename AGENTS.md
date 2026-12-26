@@ -4,8 +4,21 @@ Narvi is a Fair Source CMS for Laravel (FSL-1.1-MIT, see [LICENSE](LICENSE)), as
 of blocks, and a JSON Schema describes the props of each block. It is early work:
 the "Design" section of [README.md](README.md) says what is built and what is not.
 
-**The principle: AI writes configuration, never code at runtime.** Code written by AI enters only
-through this repository, behind review and `php artisan narvi:verify`.
+**The principle: nothing that AI wrote runs unchecked.** What an agent sends to a site is data that a fixed engine
+of this repository reads. Code that executes, written by AI, runs for visitors only after the checks of `php artisan narvi:verify`
+passed and a person approved it.
+
+An agent builds with the first of these that is enough:
+
+| What it sends | How it gets in | Built |
+| --- | --- | --- |
+| Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
+| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | No |
+| Markup and style of its own, without script | The MCP server with a scope of its own, off until an administrator turns it on. Filtered, kept inside its block | No |
+| A block with code | A package that waits where no visitor sees it. The source rules check it, and an administrator who saw its source and its preview turns it on | No |
+| Anything else | This repository, behind review and `narvi:verify` | Yes |
+
+A text that people read is always a prop, never part of markup or code: the builder edits it and `translate_page` translates it.
 
 ## Stack
 
@@ -175,8 +188,11 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 
 - Push, or write to a production repository or database.
 - Weaken, skip or bypass `narvi:verify`. When it fails, fix the block, not the verifier.
-- Add a feature that lets AI write or run code at runtime.
-- Let anything but a release signed by the project replace code: no setting, variable, option or tool for another address or key, or to skip the signature.
+- Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
+- Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
+- Accept markup or style from an agent that can run script, load from another address, cover the rest of the page or send a form.
+- Put a text that people read inside markup or code, where the builder and the translation do not reach it.
+- Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.
 - Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.
 - Add AI or tool credit lines to code, commits or pull requests.
 
