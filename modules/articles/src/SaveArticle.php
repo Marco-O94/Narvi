@@ -27,12 +27,25 @@ class SaveArticle extends NarviTool
 {
     public function schema(JsonSchema $schema): array
     {
-        $day = fn (string $description): Type => $schema->string()->format('date')->nullable()->description($description);
-
         return [
             'page_id' => $schema->integer()->required()->description('The page, from list_pages or save_page.'),
             'revision' => $schema->integer()->required()
                 ->description('The revision list_articles gave for this page, or 0 when the page is not an article yet. It is not the revision of the page. When it is no longer the current one, nothing is written and the violation has the rule "conflict": read again, apply your change to what you read, and send the new revision.'),
+            ...self::fields($schema),
+            'dry_run' => $this->dryRunSchema($schema),
+        ];
+    }
+
+    /**
+     * What an article says about itself, by the names of Article::rules().
+     *
+     * @return array<string, Type>
+     */
+    public static function fields(JsonSchema $schema): array
+    {
+        $day = fn (string $description): Type => $schema->string()->format('date')->nullable()->description($description);
+
+        return [
             'author_id' => $schema->integer()->nullable()->description('Who wrote it, from list_article_authors: a real person, or the organization when nobody signs.'),
             'published_on' => $day('The day it was first published, such as "2027-03-01". Send it only for a text that was public before, as the user told you. Left out, it is the day the page becomes public.'),
             'updated_on' => $day('The last day on which what the article says changed. Send it only after a real change of the content, never for a new layout, a corrected typo or to make the article look new.'),
@@ -45,7 +58,6 @@ class SaveArticle extends NarviTool
                     'url' => $schema->string()->required()->max(2048)->description('Its address, starting with "https://" or "http://".'),
                 ])->withoutAdditionalProperties()),
             'categories' => $schema->array()->max(20)->items($schema->integer())->description('The ids of its categories, from list_article_categories.'),
-            'dry_run' => $this->dryRunSchema($schema),
         ];
     }
 

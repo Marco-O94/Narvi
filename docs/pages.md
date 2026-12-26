@@ -53,7 +53,7 @@ In the panel, on a site with more than one language:
   Unlike Translate, the builder does not look whether another page is there: saving is then refused, and you write another path.
 - The list of pages shows each page once, with its version in each language beside it.
 
-Over MCP they are `language` and `translation_of` of `save_page`. Narvi translates nothing by itself: a person or an agent writes the text.
+Over MCP `translate_page` makes the missing version from its [translated texts](mcp.md#more-than-one-language), and `language` and `translation_of` of `save_page` tie pages. Narvi translates nothing by itself: a person or an agent writes the text.
 
 In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `languageViolations()` and `save()`. `versions($site)` gives the others, drafts included, `alternates($site)` what search engines get, and `usualPath()` the path to propose.
 
