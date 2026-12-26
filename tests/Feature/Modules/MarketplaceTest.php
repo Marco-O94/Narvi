@@ -199,6 +199,15 @@ class MarketplaceTest extends TestCase
         $this->assertFalse(Site::current()->modules['contact']);
     }
 
+    public function test_a_module_that_is_off_has_its_name_in_the_language_of_the_panel(): void
+    {
+        $this->assertContains('demo', app(Modules::class)->off);
+
+        app()->setLocale('xx');
+
+        $this->assertSame('Omed', __('Demo'));
+    }
+
     public function test_only_administrators_open_the_marketplace(): void
     {
         $this->get('/admin/marketplace')->assertRedirect(route('login'));
