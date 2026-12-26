@@ -795,6 +795,7 @@ Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-an
 | categories                   | Up to 20                                                                                                                                                                                                                   |
 
 **Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, with the [words of the site](#the-addresses), until somebody types one. It makes an empty draft page and its article in one transaction, with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
+An agent does the same with [`create_article`](mcp.md#tools-of-modules), which also takes the blocks and all the fields.
 
 A day that has not come is refused, and so is an update before the publication. The days are in UTC when Narvi fills them in.
 
@@ -804,7 +805,7 @@ nothing makes one from an account. One that an article names cannot be deleted. 
 In the builder the fields are in the **Page** tab, under **Article**, and are saved apart from the page: at once, also on a public page. **Not an article** deletes the fields and leaves the page.
 
 - The revision is that of the article, and is 0 for a page that is not one. The first one of an article is a large number that comes from the clock, so what was read before **Not an article** never fits the article that is made after it. A change of the fields adds nothing to the history of the page, and restoring an old state of the page leaves them.
-- A translation that starts from an article, in the panel or with `translation_of`, is an article too, with the same author, sources and categories. Its days are its own, and nobody has reviewed it.
+- A translation that starts from an article, in the panel, with `translate_page` or with `translation_of`, is an article too, with the same author, sources and categories. Its days are its own, and nobody has reviewed it.
 - Where [a person publishes](mcp.md#a-person-publishes), an agent changes neither the fields of a public page, nor an author or a category that a public article names, nor an author whose page is public or becomes a public one.
 - In the code: `Article::public()` gives those whose page visitors can open, and `Article::write()`, `Author::write()` with `saveAt()`, and `Category::saveAt()` are the only ways to write. A block that shows an author or a category anywhere else must count in their `isPublic()`.
 

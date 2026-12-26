@@ -22,6 +22,7 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\TranslatePage;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Proposal;
@@ -40,7 +41,7 @@ class PersonPublishesTest extends TestCase
 
     public function test_no_tool_changes_what_visitors_see_while_a_person_publishes(): void
     {
-        Site::current()->save(['name' => 'Oak']);
+        Site::current()->save(['name' => 'Oak', 'languages' => (object) ['it' => (object) []]]);
         Site::current()->save(['person_publishes' => true]);
 
         $this->install('site/title');
@@ -91,6 +92,7 @@ class PersonPublishesTest extends TestCase
         $allowed = [
             [SavePage::class, ['path' => '/new', 'title' => 'New', 'blocks' => [], 'composites' => [self::sent('site/title'), self::sent('site/other')]]],
             [SavePage::class, ['id' => $draft->id, 'revision' => 1, ...$content, 'path' => '/draft']],
+            [TranslatePage::class, ['id' => $public->id, 'language' => 'it']],
             [DeletePage::class, ['id' => $draft->id, 'revision' => 2]],
             [RestoreDeletedPage::class, ['id' => $draft->id, 'revision' => 3]],
             [RestorePageRevision::class, ['id' => $draft->id, 'restore' => 1, 'revision' => 4]],

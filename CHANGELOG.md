@@ -7,6 +7,8 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- An AI agent translates a page by sending only its texts, with the new tool translate_page: the blocks and the design are copied, the links lead to the pages in the new language, and the result is a draft.
+- An AI agent writes an article in one call, with the new tool create_article: the page and its author, days, sources and categories are saved together or not at all, as a draft.
 - The date fields of the admin panel open a calendar of the panel, in its language, and no longer that of the browser. The month and the year can be chosen from a list, and a date that is not needed can be cleared.
 - The admin panel is also in Italian. Each person chooses the language in Your account, Appearance, and without a choice it is that of the browser. The site, its emails and the agents keep their own language.
 - Translate no longer adds a number to a path that another page has: it says that the path is taken, and the path proposed to agents has no number either.

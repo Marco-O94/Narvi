@@ -170,9 +170,10 @@ class Article extends Model
     {
         return DB::transaction(function () use ($page, $values, $revision, $dryRun): self {
             // The page and not the article, which may not be there yet.
-            $published = Page::query()->lockForUpdate()->find($page->id, ['id']);
+            // In the dry run of a new article there is none.
+            $stored = $page->exists ? Page::query()->lockForUpdate()->find($page->id, ['id']) : $page;
             $article = self::query()->find($page->id) ?? (new self)->forceFill(['page_id' => $page->id]);
-            RevisionConflict::check('article', $revision, $published === null ? null : $article->revision, 'list_articles');
+            RevisionConflict::check('article', $revision, $stored === null ? null : $article->revision, 'list_articles');
 
             $article->fill($values);
             // Stored, so that hiding the page and showing it again leaves the day.
