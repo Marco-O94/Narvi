@@ -23,6 +23,7 @@ import { ImageDialog } from '@/components/blocks/image-input';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import { CheckboxField } from '@/components/checkbox-field';
 import { DataTable } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { AnimatedItem, AnimatedList, AnimatedRow } from '@/components/motion';
@@ -2292,14 +2293,18 @@ function Line({
             error={error}
             required={required}
         >
-            {(control) => (
-                <Input
-                    {...control}
-                    {...input}
-                    value={value}
-                    onChange={({ target }) => onChange(target.value)}
-                />
-            )}
+            {(control) =>
+                input.type === 'date' ? (
+                    <DateField {...control} value={value} onChange={onChange} />
+                ) : (
+                    <Input
+                        {...control}
+                        {...input}
+                        value={value}
+                        onChange={({ target }) => onChange(target.value)}
+                    />
+                )
+            }
         </FieldRow>
     );
 }

@@ -13,6 +13,7 @@ import {
     ListCard,
     NameCell,
 } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Page, PageHeader } from '@/components/page';
@@ -21,7 +22,6 @@ import { SectionCard } from '@/components/section-card';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { priced } from '@/lib/amounts';
 import { t, tn } from '@/lib/t';
 import {
@@ -31,9 +31,8 @@ import {
     nameOf,
     partyOf,
     statesOf,
-    whenOf,
-    isDate,
     useTyped,
+    whenOf,
 } from '@/pages/modules/booking/parts';
 import type { BookingRow } from '@/pages/modules/booking/parts';
 import type { Paginated } from '@/types';
@@ -79,6 +78,8 @@ export default function Bookings({
     mayExport,
 }: BookingsProps) {
     const counts: Record<string, number> = { ...others, requests };
+    const [from, setFrom] = useTyped(filters.from ?? '');
+    const [until, setUntil] = useTyped(filters.until ?? '');
     const isFiltered = Object.keys(filters).length > 0;
     const go = (query: Record<string, string>) =>
         router.get(address, query, {
@@ -89,7 +90,7 @@ export default function Bookings({
         go({
             state,
             ...Object.fromEntries(
-                Object.entries({ ...filters, ...changed }).filter(
+                Object.entries({ ...filters, from, until, ...changed }).filter(
                     ([, value]) => value !== '',
                 ),
             ),
@@ -247,17 +248,25 @@ export default function Bookings({
                                             }
                                         />
                                     )}
-                                    <DateFilter
+                                    <Line
+                                        type="date"
                                         id="from"
                                         label={t('From', {}, 'date')}
-                                        value={filters.from ?? ''}
-                                        onChange={(from) => filter({ from })}
+                                        value={from}
+                                        onChange={(day) => {
+                                            setFrom(day);
+                                            filter({ from: day });
+                                        }}
                                     />
-                                    <DateFilter
+                                    <Line
+                                        type="date"
                                         id="until"
                                         label={t('Until', {}, 'date')}
-                                        value={filters.until ?? ''}
-                                        onChange={(until) => filter({ until })}
+                                        value={until}
+                                        onChange={(day) => {
+                                            setUntil(day);
+                                            filter({ until: day });
+                                        }}
                                     />
                                 </div>
                             )}
@@ -404,11 +413,9 @@ export default function Bookings({
                                         required
                                     >
                                         {(control) => (
-                                            <Input
+                                            <DateField
                                                 {...control}
-                                                type="date"
                                                 name={name}
-                                                required
                                             />
                                         )}
                                     </FieldRow>
@@ -436,34 +443,6 @@ export default function Bookings({
                 )}
             </Page>
         </>
-    );
-}
-
-function DateFilter({
-    value,
-    onChange,
-    ...field
-}: {
-    id: string;
-    label: string;
-    value: string;
-    onChange: (date: string) => void;
-}) {
-    const [typed, setTyped] = useTyped(value);
-
-    return (
-        <Line
-            {...field}
-            type="date"
-            value={typed}
-            onChange={(date) => {
-                setTyped(date);
-
-                if (date !== value && (date === '' || isDate(date))) {
-                    onChange(date);
-                }
-            }}
-        />
     );
 }
 

@@ -37,7 +37,7 @@ export function FieldRow({
     return (
         <div className="grid min-w-0 gap-2">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <Label htmlFor={id}>
+                <Label id={`${id}-label`} htmlFor={id}>
                     {label}
                     {required && (
                         <span aria-hidden="true" className="text-danger">

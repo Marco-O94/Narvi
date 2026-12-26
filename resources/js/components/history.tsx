@@ -11,13 +11,13 @@ import {
     ListCard,
     NameCell,
 } from '@/components/data-table';
+import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
 import { FieldRow } from '@/components/field-row';
 import { Pagination } from '@/components/pagination';
 import { RelativeTime } from '@/components/relative-time';
 import { ReloadButton, reloadHint } from '@/components/reload-button';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -182,18 +182,24 @@ export function History({
                         </Select>
                     )}
                 </FieldRow>
-                <DayFilter
-                    id="history-from"
-                    label={t('From', {}, 'day')}
-                    value={filters.from}
-                    onChange={(from) => filter({ from })}
-                />
-                <DayFilter
-                    id="history-to"
-                    label={t('To', {}, 'day')}
-                    value={filters.to}
-                    onChange={(to) => filter({ to })}
-                />
+                <FieldRow id="history-from" label={t('From', {}, 'day')}>
+                    {(control) => (
+                        <DateField
+                            {...control}
+                            value={filters.from}
+                            onChange={(from) => filter({ from })}
+                        />
+                    )}
+                </FieldRow>
+                <FieldRow id="history-to" label={t('To', {}, 'day')}>
+                    {(control) => (
+                        <DateField
+                            {...control}
+                            value={filters.to}
+                            onChange={(to) => filter({ to })}
+                        />
+                    )}
+                </FieldRow>
             </div>
             {list.data.length === 0 ? (
                 <EmptyState
@@ -338,45 +344,5 @@ export function History({
                 />
             )}
         </div>
-    );
-}
-
-function DayFilter({
-    value,
-    onChange,
-    ...field
-}: {
-    id: string;
-    label: string;
-    value: string;
-    onChange: (day: string) => void;
-}) {
-    const [typed, setTyped] = useState(value);
-    const [shown, setShown] = useState(value);
-
-    // Changed from outside, such as by "Clear filters".
-    if (value !== shown) {
-        setShown(value);
-        setTyped(value);
-    }
-
-    return (
-        <FieldRow {...field}>
-            {(control) => (
-                <Input
-                    {...control}
-                    type="date"
-                    value={typed}
-                    onChange={({ target }) => {
-                        setTyped(target.value);
-
-                        // While a year is typed it is 0002, then 0020.
-                        if (/^(20.*)?$/.test(target.value)) {
-                            onChange(target.value);
-                        }
-                    }}
-                />
-            )}
-        </FieldRow>
     );
 }

@@ -12,6 +12,7 @@ import {
 import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { DateField } from '@/components/date-field';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Columns, Page, PageHeader } from '@/components/page';
@@ -831,14 +832,18 @@ function Cell({
 }) {
     return (
         <FieldRow id={id} label={label} error={error}>
-            {(control) => (
-                <Input
-                    {...control}
-                    type={type}
-                    value={value}
-                    onChange={({ target }) => onChange(target.value)}
-                />
-            )}
+            {(control) =>
+                type === 'date' ? (
+                    <DateField {...control} value={value} onChange={onChange} />
+                ) : (
+                    <Input
+                        {...control}
+                        type={type}
+                        value={value}
+                        onChange={({ target }) => onChange(target.value)}
+                    />
+                )
+            }
         </FieldRow>
     );
 }

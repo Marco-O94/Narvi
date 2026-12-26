@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import {
+    chooseDay,
+    dayIn,
+    lookAt,
+    openCalendar,
+} from '@/components/date-field.testing';
 import { act, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -381,7 +387,7 @@ test('a request is accepted or refused, and nothing else', async () => {
     button('Accept')!.focus();
     await click(button('Accept'));
     const dialog = () => document.querySelector('[role=dialog]')!;
-    expect(dialog().querySelector('[type=date]')).toBeTruthy();
+    expect(dayIn('pay_until')).toMatch(/^\d{4}-\d\d-\d\d$/);
     await click(button('Accept', dialog()));
     expect(sent).toHaveBeenCalledWith(
         '/admin/booking/bookings/7/accept',
@@ -790,7 +796,7 @@ test('until when it is held is in the time of the place', async () => {
     expect(container.textContent).toMatch(/Mar 1, 2027, 7:00\sPM/);
 });
 
-test('a date in the filters is typed step by step', async () => {
+test('a date in the filters counts once its day is chosen', async () => {
     await show(
         <Bookings
             bookings={
@@ -810,26 +816,46 @@ test('a date in the filters is typed step by step', async () => {
             mayExport={false}
         />,
     );
-    for (const year of ['0002', '0020', '0202']) {
-        await type('from', `${year}-06-19`);
-        expect(
-            (document.getElementById('from') as HTMLInputElement).value,
-        ).toBe(`${year}-06-19`);
+    await openCalendar('from');
+
+    for (const month of ['2025-06', '2026-06', '2027-06']) {
+        await lookAt(`${month}-19`);
+        expect(document.querySelector(`[data-day="${month}-19"]`)).toBeTruthy();
     }
 
     expect(visit).not.toHaveBeenCalled();
-    await type('from', '2027-06-19');
+    await click(
+        document.querySelector<HTMLElement>('[data-day="2027-06-19"] button'),
+    );
     expect(visit).toHaveBeenCalledTimes(1);
+    expect(visit).toHaveBeenCalledWith(
+        '/admin/booking/bookings',
+        { state: 'next', status: 'confirmed', from: '2027-06-19' },
+        { preserveScroll: true, preserveState: true },
+    );
+    // Before the server answers.
+    expect(dayIn('from')).toBe('2027-06-19');
+    await chooseDay('until', '2027-06-20');
+    expect(visit).toHaveBeenLastCalledWith(
+        '/admin/booking/bookings',
+        {
+            state: 'next',
+            status: 'confirmed',
+            from: '2027-06-19',
+            until: '2027-06-20',
+        },
+        { preserveScroll: true, preserveState: true },
+    );
 });
 
-test('the calendar goes to a day when asked, and not while it is typed', async () => {
+test('the calendar goes to a day when asked, and not when it is chosen', async () => {
     await show(<Calendar {...month} />);
-    const field = document.querySelector<HTMLInputElement>(
-        'input[aria-label="Go to the day"]',
+    const field = document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Go to the day"]',
     )!;
     field.id = 'day';
-    await type('day', '2027-01-24');
-    await type('day', '2027-12-24');
+    await chooseDay('day', '2027-01-24');
+    await chooseDay('day', '2027-12-24');
     expect(visit).not.toHaveBeenCalled();
     await click(button('Go'));
     expect(visit).toHaveBeenCalledWith(

@@ -25,6 +25,7 @@ import {
 import type { Props, PropSchema } from '@/components/blocks/schema';
 import type { BlockErrors } from '@/components/blocks/tree';
 import { dragItem } from '@/components/builder/drag/item';
+import { DateField } from '@/components/date-field';
 import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Tip } from '@/components/tip';
@@ -50,7 +51,6 @@ import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
 const inputTypes: Record<string, string> = {
-    date: 'date',
     email: 'email',
     uri: 'url',
 };
@@ -412,6 +412,16 @@ function Field({ value: given, ...others }: FieldProps) {
                 if (/href$/i.test(path)) {
                     return (
                         <LinkInput {...field} label={label} onPick={onChange} />
+                    );
+                }
+
+                if (schema.format === 'date') {
+                    return (
+                        <DateField
+                            {...control}
+                            value={field.value}
+                            onChange={onChange}
+                        />
                     );
                 }
 
