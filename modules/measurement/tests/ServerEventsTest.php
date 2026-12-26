@@ -200,7 +200,7 @@ class ServerEventsTest extends TestCase
         $this->assertDatabaseCount('measurement_server_events', 1);
 
         // The question before it says so, and not that its data stays.
-        $this->assertStringContainsString('Deleted for good: the orders and the forms', (string) app(Modules::class)->turningOff['measurement']['says']);
+        $this->assertContains('The orders and the forms that the server still had to tell a tool', app(Modules::class)->turningOff['measurement']['says']['deleted'] ?? []);
 
         app(ModuleSwitch::class)->turn('measurement', false);
         $this->assertDatabaseCount('measurement_server_events', 0);

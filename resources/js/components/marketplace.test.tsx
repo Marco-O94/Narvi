@@ -139,7 +139,11 @@ test('the chosen module says what it adds, where it is used, and what is deleted
                             (_, i) => `page /${i}`,
                         ),
                         screens: [{ title: 'Orders', href: '/orders' }],
-                        turning_off: 'The carts are deleted.',
+                        turning_off: {
+                            deleted: ['The carts'],
+                            stays: ['The products'],
+                            notes: [],
+                        },
                     }),
                 ]}
             />,
@@ -173,6 +177,15 @@ test('the chosen module says what it adds, where it is used, and what is deleted
         container.querySelectorAll<HTMLElement>('[role="switch"]')[1].click(),
     );
     const dialog = [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
-    expect(dialog.textContent).toContain('The carts are deleted.');
+    expect(
+        [...dialog.querySelectorAll('h3')].map((heading) => [
+            heading.textContent,
+            heading.parentElement!.querySelector('ul')!.textContent,
+        ]),
+    ).toEqual([
+        ['Deleted for good', 'The carts'],
+        ['Stays', 'The products'],
+    ]);
+    expect(dialog.textContent).toContain('/7');
     expect(dialog.textContent).not.toContain('Its data stays');
 });
