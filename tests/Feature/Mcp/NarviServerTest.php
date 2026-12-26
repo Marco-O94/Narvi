@@ -61,6 +61,7 @@ class NarviServerTest extends TestCase
             'remove_block' => $write,
             'list_media' => $readOnly,
             'describe_media' => $write,
+            'upload_media' => ['destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => true] + $write,
             'validate_page' => $readOnly,
             'list_pages' => $readOnly,
             'get_page' => $readOnly,

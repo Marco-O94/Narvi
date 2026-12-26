@@ -33,7 +33,7 @@ Call `shop_list_products` with `search` before you add a product: the user may m
 - How many are there of each? What happens at 0: is it sold out, or can it be ordered for a day that the owner knows?
 - The price with the VAT, and the VAT rate?
 - The brand, and the GTIN of each variant, if it has one?
-- Which pictures of the media library show this product? You cannot upload one: the user does it in the panel. Never use a picture of another product.
+- Which pictures of the media library show this product? Add one that the user gives you with `upload_media`. Never use a picture of another product.
 - Which category? You cannot make one: an administrator or an editor does it under Product categories.
 
 With a list or a file from the owner, take the facts from it and ask only for the rest. When two sources differ, ask which one is right.
@@ -63,7 +63,7 @@ A product that is sold out stays public with a stock of 0. In another language s
 | --------------------------------------------- | ------------------------------------------------------------- |
 | `brand`, `gtin`, a price or a text is missing | Ask the user. **Never fill a field only to pass the check**   |
 | The title is in capital letters or too long   | Write it again from the same facts, and show it to the user   |
-| `pictures`                                    | The user uploads a better one. Do not swap in another picture |
+| `pictures`                                    | Ask the user for a better one. Do not swap in another picture |
 | `translations.<language>`                     | Offer to translate the texts. Codes, stock and prices stay    |
 | `options`, rule `kind`                        | Ask what the option is. Never call it a size to pass          |
 | `link`                                        | An administrator sets the address or the language of the site |

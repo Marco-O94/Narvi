@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Listing;
 use App\Mcp\Servers\NarviServer;
+use App\Models\Media;
 use App\Models\Page;
 use App\Models\Revision;
 use App\RevisionConflict;
@@ -328,6 +329,27 @@ abstract class NarviTool extends Tool
             'status' => $page->published_at === null ? 'draft' : 'published',
             'revision' => $page->getKey() === null ? null : $page->revision,
             'updated_at' => $page->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * An image of the library, as list_media gives it.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function mediaEntry(Media $media): array
+    {
+        return [
+            'id' => $media->id,
+            'src' => $media->src(),
+            'url' => $media->shareUrl(),
+            'alt' => $media->alt,
+            'creator' => $media->creator,
+            'credit' => $media->credit,
+            'digital_source_type' => $media->digital_source_type,
+            'width' => $media->width,
+            'height' => $media->height,
+            'mime_type' => $media->mime_type,
         ];
     }
 

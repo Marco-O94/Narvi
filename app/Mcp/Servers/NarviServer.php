@@ -37,12 +37,14 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\UploadMedia;
 use App\Mcp\Tools\ValidatePage;
 use App\Mcp\UnrecordedCall;
 use App\Models\User;
 use App\Narvi;
 use App\Site;
 use Illuminate\Log\Logger;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -88,7 +90,7 @@ use Throwable;
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
-    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and tell the user which images to upload.
+    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and ask the user for the images that are missing.
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
 
@@ -100,7 +102,7 @@ use Throwable;
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
-    For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block.
+    For an image, use the src of one from list_media in a prop with "format": "image". upload_media adds one that the user gave you or named: never take a picture from an address that you were not given. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block. When you cannot see it, ask the user what it shows: never make it up.
 
     Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
 
@@ -142,6 +144,7 @@ class NarviServer extends Server
         RemoveBlock::class,
         ListMedia::class,
         DescribeMedia::class,
+        UploadMedia::class,
         ValidatePage::class,
         ListPages::class,
         GetPage::class,
@@ -246,6 +249,8 @@ class NarviServer extends Server
                     // Each message is a request of its own: what the code keeps with one, such as the connected services, is old in the next.
                     app()->instance('request', request()->duplicate(attributes: []));
                     $this->handle($message);
+                    // Those of the framework wait for the end of this process, and a client often kills it.
+                    app(DeferredCallbackCollection::class)->invoke();
                 }
             });
         }
@@ -300,6 +305,11 @@ class NarviServer extends Server
         $refusal = $this->refusal($tool, $request);
 
         if ($refusal === null && $write && ! self::isDryRun($request)) {
+            if ($tool instanceof UploadMedia && is_string($url = $request->get('arguments')['url'] ?? null)) {
+                // Before the transaction, which would stay open while the other site answers. The tool finds the answer with the request.
+                UploadMedia::fetch($url);
+            }
+
             return $this->callRecorded($tool, $request, $context);
         }
 
@@ -459,7 +469,7 @@ class NarviServer extends Server
         $result = $response instanceof JsonRpcResponse ? $response->content['result']['structuredContent'] ?? [] : [];
 
         $target = [
-            'id' => $result['page']['id'] ?? $arguments['id'] ?? null,
+            'id' => $result['page']['id'] ?? $result['media']['id'] ?? $arguments['id'] ?? null,
             'path' => $result['page']['path'] ?? $arguments['path'] ?? null,
             'type' => $arguments['type'] ?? $arguments['block']->type ?? null,
             'integration' => $arguments['integration'] ?? null,
