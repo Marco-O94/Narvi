@@ -188,7 +188,15 @@ export default function Results({
                             }
                         />
                     )}
-                    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+                    <div
+                        className={cn(
+                            'grid gap-6',
+                            // The changes take the whole width while no page was viewed.
+                            chosen &&
+                                chosen.pages.length > 0 &&
+                                'xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]',
+                        )}
+                    >
                         {rows.length > 0 && (
                             <Changes
                                 rows={rows}
