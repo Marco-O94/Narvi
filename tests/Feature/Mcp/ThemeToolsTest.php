@@ -68,6 +68,8 @@ class ThemeToolsTest extends TestCase
         $save($paper, null)->assertOk();
 
         $this->assertStringContainsString("--texture:url(\"$paper\");", Theme::css(Site::current()->theme));
+        // Used in the style of the page itself, where the address is that of the site also while Vite serves the build.
+        $this->assertStringContainsString('html:root body{background-image:var(--texture);}', Theme::css(Site::current()->theme));
         $this->assertSame([Media::findBySrc($grey)?->id], app(MediaUses::class)->unused());
     }
 

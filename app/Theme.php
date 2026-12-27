@@ -350,6 +350,11 @@ final class Theme
             }
 
             $css .= '}';
+
+            // A browser reads the address from where it is used: in the style of the build that is another server while Vite serves it.
+            if ($image !== null) {
+                $css .= "$selector body{background-image:var(--texture);}";
+            }
         }
 
         return $css;
