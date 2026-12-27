@@ -44,6 +44,7 @@ export function ConfirmDialog({
     title,
     description,
     confirmLabel,
+    dismissLabel = t('Cancel'),
     form,
     tone = 'danger',
     data,
@@ -61,6 +62,8 @@ export function ConfirmDialog({
     /** What cannot be undone, or what goes with it. Not what the title says already. */
     description?: ReactNode;
     confirmLabel: string;
+    /** Another word where what is confirmed is itself a cancellation: in Italian both are "Annulla". */
+    dismissLabel?: string;
     /** The props of the form, such as PageController.destroy.form(id). */
     form: Omit<ComponentProps<typeof Form>, 'children' | 'transform'>;
     tone?: 'danger' | 'default';
@@ -133,7 +136,7 @@ export function ConfirmDialog({
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
-                                        {t('Cancel')}
+                                        {dismissLabel}
                                     </Button>
                                 </DialogClose>
                                 <Button

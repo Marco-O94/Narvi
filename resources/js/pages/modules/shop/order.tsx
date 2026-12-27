@@ -378,6 +378,7 @@ export default function OrderPage({
                             : 'Nobody can pay it any more. This cannot be undone.',
                     )}
                     confirmLabel={t('Cancel order')}
+                    dismissLabel={t('Back')}
                     form={{ action: `${url}/cancel`, method: 'post' }}
                 />
                 <ConfirmDialog

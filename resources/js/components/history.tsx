@@ -328,6 +328,7 @@ export function History({
                               )
                     } ${t('What you have not saved here is lost.')}`}
                     confirmLabel={t('Restore')}
+                    dismissLabel={t('Back')}
                     tone="default"
                     form={{
                         action: restore(asked.entry.revision),

@@ -158,6 +158,7 @@ export function CancelDialog({ booking, ...opened }: Own) {
                     : t('The place is free at once. This cannot be undone.')
             }
             confirmLabel={t('Cancel booking')}
+            dismissLabel={t('Back')}
             data={{
                 revision: booking.revision,
                 give_back: paid > 0 ? back : null,
