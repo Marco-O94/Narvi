@@ -114,6 +114,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
 - The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account.

@@ -1,11 +1,15 @@
 import { day, priced, written } from '@/lib/amounts';
 import { language, t } from '@/lib/t';
 
-export { dateOf, day, digitsOf, priced, typed, written } from '@/lib/amounts';
-
-/** An amount to read, where the currency is said elsewhere. */
-export const bare = (amount: number, currency: string) =>
-    priced(amount, currency).slice(0, -currency.length - 1);
+export {
+    bare,
+    dateOf,
+    day,
+    digitsOf,
+    priced,
+    typed,
+    written,
+} from '@/lib/amounts';
 
 /** A rate in hundredths of a percent, to read and not for a field. */
 export const rateOf = (rate: number) =>
