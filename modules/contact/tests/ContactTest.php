@@ -200,6 +200,7 @@ class ContactTest extends TestCase
 
         $this->put("/admin/contact/messages/$message->id/read")->assertRedirect('/admin/contact/messages');
         $this->assertNotNull($message->refresh()->read_at);
+        $this->get('/admin/contact/messages')->assertInertia(fn (Assert $page) => $page->where('moduleNavigation.0.waiting', 0)->where('messages.data.0.read', true));
 
         $this->delete("/admin/contact/messages/$message->id")->assertRedirect('/admin/contact/messages');
         $this->assertDatabaseEmpty('contact_messages');

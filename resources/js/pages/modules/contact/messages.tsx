@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Inbox, SearchX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -147,13 +147,30 @@ function MessageRow({ message }: { message: Message }) {
     const [deleting, setDeleting] = useState(false);
     const opener = useRef<HTMLButtonElement>(null);
 
+    const show = (opened: boolean) => {
+        setOpen(opened);
+
+        if (opened && !message.read) {
+            router.put(
+                message.readUrl,
+                {},
+                {
+                    async: true,
+                    preserveScroll: true,
+                    preserveState: true,
+                    showProgress: false,
+                },
+            );
+        }
+    };
+
     return (
         <DataRow
             title={
                 <>
                     <DetailSheet
                         open={open}
-                        onOpenChange={setOpen}
+                        onOpenChange={show}
                         title={message.name}
                         description={
                             <>
@@ -202,22 +219,6 @@ function MessageRow({ message }: { message: Message }) {
                                                 disabled={processing}
                                             >
                                                 {t('Not spam')}
-                                            </Button>
-                                        )}
-                                    </Form>
-                                )}
-                                {!message.keepUrl && !message.read && (
-                                    <Form
-                                        action={message.readUrl}
-                                        method="put"
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <Button
-                                                variant="outline"
-                                                disabled={processing}
-                                            >
-                                                {t('Mark as read')}
                                             </Button>
                                         )}
                                     </Form>
