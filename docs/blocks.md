@@ -290,7 +290,7 @@ no script. A part of it can be pressed, to open a window or to act on another bl
 A whole one, with a gradient and a movement, is in `tests/fixtures/markup/site/growth-ring/`. `tests/fixtures/markup/site/photo-cover/` has a photo that is one button, a paper that repeats, a bar that stays and two places for blocks. `tests/fixtures/import/` is a whole page made of them.
 
 `Narvi\Core\Blocks\MarkupFilter` is the one gate. `BlockLoader` calls it, so `narvi:verify`, `Installer` and every request that reads the blocks do. It parses the markup as a browser does and the style by the structure of CSS, keeps
-what is on the lists, and **refuses the rest: nothing is left out in silence**, and every refusal of the markup and the style comes in one answer, once the rest of `block.json` is valid. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
+what is on the lists, and **refuses the rest: nothing is left out in silence**, and every refusal of the markup and the style comes in one answer, with what is wrong in the rest of `block.json`. Only while `props`, `children` or another part that the markup needs cannot be read do they come after it. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
 
 ### Props in the markup
 

@@ -5,6 +5,7 @@ namespace Tests\Unit\Blocks;
 use Illuminate\Filesystem\Filesystem;
 use Narvi\Core\Blocks\BlockLoader;
 use Narvi\Core\Blocks\InvalidBlock;
+use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -246,6 +247,46 @@ class BlockLoaderTest extends TestCase
             ['block.json/type', 'block.json/version', 'fixtures.json'],
             array_map(fn (Violation $violation): string => $violation->file.$violation->path, $violations),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     * @param  list<string>  $expected
+     * @param  list<array<string, mixed>>|null  $fixtures
+     */
+    #[DataProvider('mistakesOutsideTheMarkup')]
+    public function test_the_mistakes_of_the_markup_come_with_those_of_the_rest(array $manifest, array $expected, ?array $fixtures = null): void
+    {
+        $this->write([...self::markup('<h2>{{text}}</h2><script></script>'), 'style' => 'h2 { position: fixed }', ...$manifest], $fixtures, component: false);
+
+        $this->assertEqualsCanonicalizing($expected, array_map(fn (Violation $violation): string => "$violation->file$violation->path $violation->rule", $this->violations()));
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: list<string>, 2?: list<array<string, mixed>>}>
+     */
+    public static function mistakesOutsideTheMarkup(): array
+    {
+        $props = fn (array $text): array => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['text' => $text]];
+        $drawn = ['block.json/markup element', 'block.json/style style'];
+
+        return [
+            'a prop without a description' => [['props' => $props(['type' => 'string'])], ['block.json/props/properties/text required', ...$drawn]],
+            'a word that a schema does not have' => [['props' => self::props(['type' => 'string', 'label' => 'Text'])], ['block.json/props/properties/text additionalProperties', ...$drawn]],
+            'a title that is missing' => [['title' => null], ['block.json required', ...$drawn]],
+            'no fixtures' => [['props' => self::props(['type' => 'string'])], ['fixtures.json minItems', ...$drawn], []],
+            // What the markup shows cannot be judged by a prop that says nothing of itself.
+            'a prop without a type' => [['props' => self::props([])], ['block.json/props/properties/text required']],
+            'props that are no object' => [['props' => 'text'], ['block.json/props type']],
+        ];
+    }
+
+    public function test_the_default_of_an_image_that_is_no_text_is_refused(): void
+    {
+        $image = ['type' => 'string', 'format' => 'image', 'pattern' => SchemaValidator::ADDRESS, 'default' => []];
+        $this->write([...self::markup('<img src="{{text}}" alt="">'), 'props' => self::props($image)], [['name' => 'default', 'props' => ['text' => '/a.png']]], component: false);
+
+        $this->assertViolation('block.json', '/props/properties/text/default', 'type');
     }
 
     public function test_a_violation_tells_an_agent_what_to_fix(): void

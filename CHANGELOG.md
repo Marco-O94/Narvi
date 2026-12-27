@@ -117,6 +117,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - The dialogs that cancel a booking or an order, and the one that undoes a change, close with Back and no longer with Cancel, which in Italian was the same word as the action itself.
 - When a night is taken, a new booking in the panel proposes near days and not near times, and the page where visitors book speaks of a day or a time.
 - The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.
+- An AI agent that sends a markup block with mistakes in its settings and in its markup or style gets all of them in one answer, and no longer those of the markup only after the others are corrected.
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
 - The tool create_article says that no path can be made from a title without letters or digits, and asks for the language of the text.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.

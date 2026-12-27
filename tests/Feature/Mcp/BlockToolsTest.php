@@ -8,6 +8,7 @@ use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\RemoveBlock;
 use App\Models\Page;
+use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -60,6 +61,21 @@ class BlockToolsTest extends TestCase
             ['ok' => true, 'dry_run' => false, 'action' => 'install', 'type' => 'site/gap', 'filled' => [], 'warnings' => []],
             json_decode($transport->sent, true)['result']['structuredContent'],
         );
+    }
+
+    public function test_install_block_says_what_is_wrong_in_a_markup_block_and_in_its_markup_together(): void
+    {
+        Site::current()->save(['agents_send_markup' => true]);
+        $block = json_decode(self::markup(['markup' => '<p>{{label}}</p><script></script>', 'style' => 'p { position: fixed }'])['block.json']);
+        unset($block->props->properties->label->description);
+
+        NarviServer::tool(InstallBlock::class, ['block' => $block, 'fixtures' => [['name' => 'default', 'props' => ['label' => 'Rings']]]])
+            ->assertHasErrors()
+            ->assertStructuredContentPaths([
+                'violations.0.path' => '/props/properties/label',
+                'violations.1.path' => '/markup',
+                'violations.2.path' => '/style',
+            ]);
     }
 
     public function test_install_block_returns_the_violations_of_the_gate(): void

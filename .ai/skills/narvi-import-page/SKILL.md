@@ -67,7 +67,7 @@ Turn each section of the source into a block of kind `markup`: its HTML, and its
 | A menu behind a button, at any width     | `<details class="menu"><summary aria-label="{{menuName}}">…two drawings…</summary><nav>…the links once more…</nav></details>`. With a `<nav>` in it, it closes with Escape, a press elsewhere and a press on a link. `.menu[open] .bars { display: none }` changes the drawing, `.bar:has([open])` the bar around it |
 | Movement tied to the scroll              | `animation-timeline: scroll(root)` with `animation-range`. Plain `scroll()` follows the nearest element with `overflow: hidden`                                                                                                                                                                                      |
 
-What else is refused says so in `violations`: change that one thing, and keep the rest as it was. While `block.json` itself is wrong only that comes back, and then all that is wrong in the markup and the style in one answer.
+What else is refused says so in `violations`: change that one thing, and keep the rest as it was. All that is wrong in `block.json`, the markup and the style comes in one answer: correct it together. Only when `props` or `children` cannot be read, such as a prop without a `type`, does the markup come after.
 
 **Blocks inside a block.** `<slot name="menu"></slot>` in the markup, and `"slot": "menu"` on the block in the page. The style of the block, its font and its colour stop there, so a block in a slot says its own. Give the element around the slot its size and place.
 

@@ -34,6 +34,35 @@ final class BlockLoader
         'action' => ['object'],
     ];
 
+    /** What MarkupFilter reads of a block.json. Whatever else is wrong with the file, its markup and its style can be checked. */
+    private const string READABLE_MARKUP = <<<'JSON'
+        {
+            "type": "object",
+            "required": ["type", "kind", "props", "children", "markup"],
+            "properties": {
+                "type": { "type": "string" },
+                "kind": { "const": "markup" },
+                "props": { "allOf": [{ "$ref": "#/$defs/schema" }, { "required": ["properties"] }] },
+                "children": { "type": "array" },
+                "markup": { "$ref": "narvi://schemas/block.json#/properties/markup" },
+                "style": { "$ref": "narvi://schemas/block.json#/properties/style" }
+            },
+            "$defs": {
+                "schema": {
+                    "type": "object",
+                    "required": ["type"],
+                    "properties": {
+                        "enum": { "type": "array", "items": { "type": ["string", "number", "boolean", "null"] } },
+                        "pattern": { "type": "string" },
+                        "required": { "type": "array", "items": { "type": "string" } },
+                        "properties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/schema" } },
+                        "items": { "$ref": "#/$defs/schema" }
+                    }
+                }
+            }
+        }
+        JSON;
+
     /**
      * @param  list<string>  $reserved  the namespaces, next to "core", in which no block can be installed at runtime
      */
@@ -91,6 +120,9 @@ final class BlockLoader
                 $code = (string) file_get_contents($directory.'/'.self::COMPONENT);
                 $violations = mb_check_encoding($code, 'UTF-8') ? [] : [new Violation(self::COMPONENT, '', 'file', 'The file is not text in UTF-8.')];
             }
+        } elseif ($manifest instanceof stdClass && $this->schemas->check($manifest, json_decode(self::READABLE_MARKUP, flags: JSON_THROW_ON_ERROR), self::MANIFEST) === []) {
+            // The block is refused already: this says the rest too, so that one correction is enough.
+            array_push($violations, ...MarkupFilter::read($manifest)[1]);
         }
 
         if ($violations !== []) {
