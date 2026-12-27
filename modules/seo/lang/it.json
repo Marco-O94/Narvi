@@ -1,4 +1,5 @@
 {
+    ":count link|:count links": ":count link|:count link",
     ":count visit|:count visits": ":count visita|:count visite",
     ":day, after the break, closes": ":day, dopo la pausa, chiusura",
     ":day, after the break, opens": ":day, dopo la pausa, apertura",
