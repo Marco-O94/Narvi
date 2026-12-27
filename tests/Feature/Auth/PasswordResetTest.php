@@ -106,4 +106,25 @@ class PasswordResetTest extends TestCase
 
         $response->assertSessionHasErrors('email');
     }
+
+    public function test_no_answer_tells_who_has_an_account(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        // The second time within a minute no link is sent.
+        foreach ([$user->email, $user->email, 'nobody@example.com'] as $email) {
+            $this->from(route('password.request'))->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('password.request'))
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', __('passwords.sent'));
+            $this->postJson(route('password.email'), ['email' => $email])->assertOk()->assertExactJson(['message' => __('passwords.sent')]);
+
+            $this->post(route('password.update'), ['token' => 'wrong', 'email' => $email, 'password' => 'a-long-password-1A!', 'password_confirmation' => 'a-long-password-1A!'])
+                ->assertSessionHasErrors(['email' => __('passwords.token')]);
+            $this->flushSession();
+        }
+
+        Notification::assertCount(1);
+    }
 }

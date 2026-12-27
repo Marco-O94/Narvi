@@ -1,5 +1,5 @@
 {
-    "about": "The components of the dashboard, from App\\Dashboard, the scopes of the tokens, and the errors of the package of the passkeys.",
+    "about": "The components of the dashboard, from App\\Dashboard, the scopes of the tokens, and the errors of the package of the passkeys, with those of the server that it repeats.",
     "keys": [
         "What waits for a person: a new release, accounts and blocks to approve, versions that an agent proposes, unread messages. Not there while nothing waits.",
         "Server-side rendering",
@@ -13,7 +13,9 @@
         "An unknown error occurred.",
         "Passkeys are not supported in this browser.",
         "The passkey operation was cancelled.",
-        "This device is already registered as a passkey."
+        "This device is already registered as a passkey.",
+        "CSRF token mismatch.",
+        "Server Error"
     ],
     "same": ["Token", "Client ID", "Client secret"]
 }

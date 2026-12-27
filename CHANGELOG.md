@@ -114,6 +114,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account.
+- After too many attempts to log in, with a password, with a code or with a passkey, the page says how many seconds to wait. Before, the message of the last wrong attempt stayed.
+- A wrong code of the two-factor authentication and the errors of a passkey are in Italian when the panel is.
 - A text of a markup block that moves with the scroll of the page is no longer hidden for good in a browser without that kind of movement, such as Safari before 26: it stands where it is without the movement.
 - The command narvi:starter says what to run when the database does not answer, also on a site where a block waits for an approval. There it stopped with the raw error of the database.
 - The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.

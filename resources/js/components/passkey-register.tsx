@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { passkeyError } from '@/lib/passkey-error';
 import { t } from '@/lib/t';
 
 type Props = {
@@ -86,7 +87,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                         id="passkey-name"
                         label={t('Name')}
                         required
-                        error={error ? t(error) : undefined}
+                        error={error ? passkeyError(error) : undefined}
                     >
                         {(control) => (
                             <Input

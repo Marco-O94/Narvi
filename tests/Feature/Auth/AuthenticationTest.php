@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -101,11 +102,28 @@ class AuthenticationTest extends TestCase
 
         RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
 
-        $response = $this->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+        // Also with the right password.
+        $credentials = ['email' => $user->email, 'password' => 'password'];
 
-        $response->assertTooManyRequests();
+        $this->freezeSecond();
+        $this->from(route('login'))->post(route('login.store'), $credentials)
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => 'Too many attempts. Try again in 60 seconds.']);
+        $this->post(route('login.store'), $credentials, ['Accept-Language' => 'it'])
+            ->assertSessionHasErrors(['email' => 'Troppi tentativi. Riprova tra 60 secondi.']);
+        $this->postJson(route('login.store'), $credentials)->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
+    public function test_the_passkey_sign_in_says_how_long_to_wait(): void
+    {
+        $this->freezeSecond();
+        $try = fn (): TestResponse => $this->postJson(route('passkey.login'), ['credential' => ['id' => 'a']], ['Accept-Language' => 'it']);
+
+        for ($i = 0; $i < 10; $i++) {
+            $try()->assertUnprocessable();
+        }
+
+        $try()->assertTooManyRequests()->assertHeader('Retry-After', '60')->assertJsonPath('message', 'Troppi tentativi. Riprova tra 60 secondi.');
     }
 }
