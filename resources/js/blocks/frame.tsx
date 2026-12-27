@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { ActionScope } from '@/blocks/actions';
 import { LanguageHint } from '@/blocks/language-hint';
 import type { AlsoIn } from '@/blocks/language-hint';
@@ -37,6 +37,20 @@ type SkipWords = { words: string; lang: string | null };
 
 // The anchor of a block has only lowercase letters, digits and hyphens: none can be the same.
 const contentId = '_content';
+
+/** In milliseconds. The browser asks once, when it starts to move, and does it at once. */
+const GLIDE = 500;
+
+/** Lets the page glide to its part that a pressed link leads to: see "data-gliding" in resources/css/app.css. */
+function glide({ target }: MouseEvent) {
+    const link = (target as Element).closest<HTMLAnchorElement>('a[href*="#"]');
+
+    if (link?.href.split('#')[0] === location.href.split('#')[0]) {
+        const { documentElement } = document;
+        documentElement.dataset.gliding = '';
+        setTimeout(() => delete documentElement.dataset.gliding, GLIDE);
+    }
+}
 
 /** The header and the footer of the site around the content of a page. */
 export function Frame({
@@ -89,6 +103,9 @@ export function Frame({
                                     {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
                                     <div
                                         data-site=""
+                                        onClickCapture={
+                                            isStill ? undefined : glide
+                                        }
                                         className="@container relative flex min-h-svh flex-col"
                                     >
                                         {hasSkip && (

@@ -286,7 +286,9 @@
     }
 }
 
-/* For dialogs, menus and other movement written in CSS. components/motion.tsx does the same for the rest of the panel. */
+/*
+ * For dialogs, menus and other movement written in CSS. A transition of no time and not of a short one: without a "transition-property" of its own
+ * an element has "all", so a new width of the window would show every size that follows it one frame late. components/motion.tsx does the same for the rest of the panel. */
 @media (prefers-reduced-motion: reduce) {
     :root:not([data-calm], [data-movement='playing']),
     :root:not([data-calm], [data-movement='playing']) *,
@@ -296,7 +298,7 @@
         animation-delay: 0s !important;
         animation-iteration-count: 1 !important;
         animation-timeline: auto !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 0s !important;
         transition-delay: 0s !important;
         scroll-behavior: auto !important;
     }
@@ -310,19 +312,22 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     animation-timeline: auto !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
 }
 
-/* A link to a part of a public page goes there without a jump, unless the visitor asked for less movement or stopped it. Not in the builder, which scrolls by itself. */
+/*
+ * A link to a part of a public page goes there without a jump, unless the visitor asked for less movement or stopped it. Only after a press on
+ * it, when frame.tsx sets "data-gliding": a page that opens, and one that comes back, is at its place at once.
+ */
 @media (prefers-reduced-motion: no-preference) {
-    :root:has([data-site]):not(:has([data-builder]), [data-movement='paused']) {
+    :root[data-gliding]:not([data-movement='paused']) {
         scroll-behavior: smooth;
     }
 }
 
-:root[data-movement='playing']:has([data-site]) {
+:root[data-gliding][data-movement='playing'] {
     scroll-behavior: smooth;
 }
 
@@ -354,7 +359,7 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     animation-timeline: auto !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
 }

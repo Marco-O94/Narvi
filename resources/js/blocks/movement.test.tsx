@@ -157,3 +157,27 @@ test('nothing moves by itself while the builder changes the page, or in an examp
     });
     expect(watched.size).toBe(0);
 });
+
+test('a page glides after a press on a link to a part of it, and at no other time', () => {
+    vi.useFakeTimers();
+    const { documentElement } = document;
+    const press = (href: string) => {
+        const link = box().appendChild(document.createElement('a'));
+        link.href = href;
+        link.addEventListener('click', (event) => event.preventDefault());
+        link.click();
+    };
+    open();
+
+    expect(documentElement.dataset.gliding).toBeUndefined();
+    press('/another#tile');
+    press(location.pathname);
+    expect(documentElement.dataset.gliding).toBeUndefined();
+
+    press('#tile');
+    expect(documentElement.dataset.gliding).toBe('');
+    // Back is at its place at once.
+    vi.advanceTimersByTime(1000);
+    expect(documentElement.dataset.gliding).toBeUndefined();
+    vi.useRealTimers();
+});

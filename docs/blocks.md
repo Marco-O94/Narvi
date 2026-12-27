@@ -393,7 +393,7 @@ For blocks in more than one place, give each slot a name, `<slot name="menu"></s
 
 `<section id="{{place}}">`, with a prop that has the `pattern` of `anchor` in `core/box`, gives that part a name of the page, and a link to `/services#prices` leads there. A written `id` does not: it is for the block alone.
 
-- The page glides there, and jumps for who asked for less movement or stopped the page.
+- The page glides there after a press, and jumps for who asked for less movement or stopped the page, and without JavaScript. A page that opens or comes back is at its place at once.
 - It stops under a bar of a markup block that stays at the top with `position: sticky`. For more space give the part a `scroll-margin-top`.
 - Two parts with the same name, or a link to one that no block has, get the [warning](mcp.md#warnings) `anchor`.
 
@@ -698,7 +698,7 @@ The choice holds until the page is left: nothing is stored. The header, the page
 
 **A new block that moves** follows the same state, in `resources/js/blocks/movement.tsx`:
 
-- **In CSS** write `moves:` in front of what moves, such as `moves:hover:scale-105`, and never `motion-safe:`. While the movement is stopped, `data-movement` of the `<html>` element also cuts every transition and animation short.
+- **In CSS** write `moves:` in front of what moves, such as `moves:hover:scale-105`, and never `motion-safe:`. While the movement is stopped, `data-movement` of the `<html>` element also cuts every animation short, and gives every transition no time: none then sends `transitionend`, so nothing may wait for it.
 - **What appears** is a `<Reveal effect={reveal} className="...">` from `@/blocks/movement`, in place of the `<div>` that holds the content.
 - **What moves by itself**, such as slides that change, reads `const { isMoving } = useMovement()` from the same module, and stands still while it is `false`. It is also `false` in the builder and in an example.
 - **A drawing that changes with the time** is a `<Canvas>` from `@/blocks/canvas`. It repeats `draw` while the page moves and the canvas is in view. Otherwise it shows one picture, so draw something whole at the time `0`:

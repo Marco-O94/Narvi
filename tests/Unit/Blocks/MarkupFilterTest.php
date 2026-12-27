@@ -464,7 +464,7 @@ class MarkupFilterTest extends TestCase
     public function test_the_rules_that_keep_a_block_in_its_place_are_there(): void
     {
         $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 3).'/resources/css/app.css'));
-        $stop = ['animation-duration: 0.01ms !important', 'animation-delay: 0s !important', 'animation-iteration-count: 1 !important', 'transition-duration: 0.01ms !important', 'transition-delay: 0s !important', 'animation-timeline: auto !important', 'scroll-behavior: auto !important'];
+        $stop = ['animation-duration: 0.01ms !important', 'animation-delay: 0s !important', 'animation-iteration-count: 1 !important', 'transition-duration: 0s !important', 'transition-delay: 0s !important', 'animation-timeline: auto !important', 'scroll-behavior: auto !important'];
 
         foreach ([
             '[data-markup] {' => ['position: relative', 'isolation: isolate', 'overflow: clip', 'contain: content', 'max-width: 100%'],
