@@ -121,10 +121,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. When the library has none (`"alt": null`), look at the picture at its `url` and write
       what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. An image that
-      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. If none fits, add the
-      image that the user gave you or named with `upload_media`: `url` for an `https` address, `data` and `filename` for a file. Never take a picture from an address that you were not given, such as one found with a search. Send an `alt` only when you see the picture or the user says what it shows.
-      Without an image from the user, ask for it, and meanwhile make the page work without: a coloured `core/box` with facts beside
-      the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
+      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. If none fits, add one
+      to the library with `upload_media`: `url` for the `https` address of the image itself, `data` and `filename` for a file. Send an `alt` only when you see the picture or the user says what it shows.
+      **An image may come from any public address that you opened yourself and where you saw the picture**, also one found with a search. Never use an address that you guessed or made up, and never point a block at an address outside the site:
+      `upload_media` comes first. The rights of a picture by others are for the user to settle: say where each one came from, and who made it when the source says so. No tool writes the `creator` and the `credit`: a person does, on the Media page.
+      Without an image that fits, ask the user for one, and meanwhile make the page work without: a coloured `core/box` with facts beside
+      the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
       `hover: "zoom"` of `core/image` is for the photos of one group, such as three projects side by side. Leave it out for a single photo, a logo or a diagram.
     - A quotation in `core/quote` has only real words. When they are published somewhere, put that address in `source`.
