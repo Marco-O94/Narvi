@@ -54,7 +54,10 @@ function load(file: string) {
         files.set(
             file,
             Promise.all([
-                import(/* @vite-ignore */ file) as Promise<Built>,
+                // From the address of the page: with the development server this module comes from another one.
+                import(
+                    /* @vite-ignore */ new URL(file, document.baseURI).href
+                ) as Promise<Built>,
                 // assemble() needs it: not one after the other.
                 import('@/blocks/shared'),
             ]).then(([built]) => assemble(built)),
