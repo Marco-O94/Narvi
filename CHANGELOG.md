@@ -76,7 +76,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
-- The skills narvi-build-page and narvi-import-page let an AI agent add an image from any public address where it saw the picture. It says where each one came from, and the rights are yours to settle.
+- An AI agent can add an image from any public page where it saw the picture: the MCP server and the skills narvi-build-page and narvi-import-page say so. It says where each one came from, and the rights are yours to settle.
 - On the page AI of the panel the tools of each module that is on have a group of their own, with the name of the module, and no longer stand together under Other.
 - The recent changes beside the numbers of the visits say each change of a page once, with how many times it was made that day, such as edit (blocks) ×3.
 - A message of the contact form is marked as read as soon as somebody opens it in the panel, without a second button.
