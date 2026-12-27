@@ -1,57 +1,40 @@
-import { build, initialize } from 'esbuild-wasm';
-import engine from 'esbuild-wasm/esbuild.wasm?url';
 import { compile } from 'tailwindcss';
 import base from 'tailwindcss/index.css?raw';
 import animate from 'tw-animate-css?raw';
 import app from '../../css/app.css?raw';
 
-/** esbuild starts once for a page. */
-let started: Promise<void> | undefined;
-
 /**
  * Build the code of a block in the browser, into the file that sent.tsx reads. It never runs the code. What the block imports is not in the
  * file: it gets it from the page. Call it only with a source that checkSource() accepts.
  *
- * @throws with "errors", when esbuild cannot read the source, and when it imports what the page does not have
+ * @throws with "errors", when the source cannot be read, and when it imports what the page does not have
  */
 export async function buildSource(source: string): Promise<string> {
-    await (started ??= initialize({ wasmURL: engine }));
-
-    const { outputFiles, metafile } = await build({
-        stdin: { contents: source, loader: 'tsx', sourcefile: 'index.tsx' },
-        bundle: true,
-        external: ['*'],
-        format: 'cjs',
-        target: 'es2022',
-        jsx: 'automatic',
-        charset: 'utf8',
-        legalComments: 'none',
-        logLevel: 'silent',
-        tsconfigRaw: {},
-        metafile: true,
-        write: false,
-    });
-    const imports = new Set(
-        Object.values(metafile.outputs).flatMap(({ imports }) =>
-            imports.map(({ path }) => path),
-        ),
-    );
-    const { isShared } = await import('@/blocks/shared');
-    const unknown = [...imports].filter((name) => !isShared(name));
-
-    if (unknown.length > 0) {
-        throw Object.assign(new Error('The block does not build.'), {
-            errors: unknown.map((name) => ({
+    const [{ emitSource }, { isShared }] = await Promise.all([
+        import('@/blocks/source-rules.mjs'),
+        import('@/blocks/shared'),
+    ]);
+    const { code, imports, errors } = emitSource(source);
+    const refused = [
+        ...errors,
+        ...imports
+            .filter((name) => !isShared(name))
+            .map((name) => ({
                 text: `A block cannot import "${name}".`,
                 location: null,
             })),
+    ];
+
+    if (refused.length > 0) {
+        throw Object.assign(new Error('The block does not build.'), {
+            errors: refused,
         });
     }
 
     return [
-        `export const imports = ${JSON.stringify([...imports])};`,
+        `export const imports = ${JSON.stringify(imports)};`,
         `export const style = ${JSON.stringify(await styleOf(source))};`,
-        `export default (require, module) => {\n${outputFiles[0].text}};`,
+        `export default (require, module) => {\nconst exports = module.exports;\n${code}};`,
         '',
     ].join('\n');
 }

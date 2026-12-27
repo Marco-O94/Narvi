@@ -229,6 +229,58 @@ function parse(source) {
 }
 
 /**
+ * Build a source that checkSource() accepts, with the parser that read it there: what was checked and what runs are then the same reading of the
+ * text. A second compiler could read a part of it in another way, and that part would run unchecked.
+ *
+ * @param {string} source the content of index.tsx
+ * @returns {{ code: string, imports: string[], errors: { text: string, location: { line: number, column: number } | null }[] }}
+ */
+export function emitSource(source) {
+    const { outputText, diagnostics = [] } = ts.transpileModule(source, {
+        fileName,
+        reportDiagnostics: true,
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022,
+            jsx: ts.JsxEmit.ReactJSX,
+            removeComments: true,
+            newLine: ts.NewLineKind.LineFeed,
+        },
+    });
+    const imports = new Set();
+    /** @param {ts.Node} node */
+    const visit = (node) => {
+        if (
+            ts.isCallExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === 'require' &&
+            ts.isStringLiteralLike(node.arguments[0])
+        ) {
+            imports.add(node.arguments[0].text);
+        }
+
+        ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('index.js', outputText, ts.ScriptTarget.ES2022));
+
+    return {
+        code: outputText,
+        imports: [...imports],
+        errors: diagnostics.map(({ file, start, messageText }) => {
+            const at =
+                file && start !== undefined
+                    ? file.getLineAndCharacterOfPosition(start)
+                    : null;
+
+            return {
+                text: ts.flattenDiagnosticMessageText(messageText, ' '),
+                location: at && { line: at.line + 1, column: at.character },
+            };
+        }),
+    };
+}
+
+/**
  * @param {string} source the content of index.tsx
  * @param {{ props: { properties: Record<string, { role?: string }> }, actions?: string[] }} block the content of block.json, after PHP checked it
  * @returns {{ path: string, rule: string, message: string, found: string | null }[]}

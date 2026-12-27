@@ -36,15 +36,6 @@ vi.stubGlobal(
 // jsdom draws nothing.
 HTMLCanvasElement.prototype.getContext = () => null;
 vi.mock('@inertiajs/react', () => ({ usePage: () => ({}) }));
-// esbuild wants the array that Node encodes a text into, and not that of jsdom.
-vi.hoisted(() => {
-    globalThis.Uint8Array = Object.getPrototypeOf(Buffer);
-});
-// In Node esbuild is there from the start, and has no file of its own to read.
-vi.mock('esbuild-wasm', async (original) => ({
-    ...(await original<typeof import('esbuild-wasm')>()),
-    initialize: () => Promise.resolve(),
-}));
 afterEach(() => (document.body.innerHTML = ''));
 
 const read = (file: string) =>
@@ -154,6 +145,22 @@ test('what the page does not have does not build', async () => {
             errors: [{ text: `A block cannot import "${name}".` }],
         });
     }
+});
+
+test('the build is the reading of the rules: no comment and no other compiler', async () => {
+    const built = await buildSource(
+        `import { useState } from 'react';\n// <!-- a note\nexport default function A() { /* another */ return <p>{useState(1)[0]}</p>; }`,
+    );
+
+    expect(built).not.toMatch(/a note|another/);
+    expect(built).toContain(
+        'export const imports = ["react/jsx-runtime","react"];',
+    );
+    await expect(buildSource('export default <p>')).rejects.toMatchObject({
+        errors: expect.arrayContaining([
+            expect.objectContaining({ location: { line: 1, column: 18 } }),
+        ]),
+    });
 });
 
 test('the rules refuse the same in a page as in Node, where a server may have none', () => {

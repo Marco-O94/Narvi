@@ -106,7 +106,7 @@ const keyOf = (violations: Violation[] | null) =>
         ]),
     );
 
-/** What esbuild says about a source that it cannot read. Undefined for any other error, such as an engine that did not load. */
+/** What the build says about a source that it cannot read. Undefined for any other error, such as an engine that did not load. */
 function buildErrors(error: unknown): Violation[] | undefined {
     const errors = (
         error as {

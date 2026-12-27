@@ -73,6 +73,8 @@ export function CodePreview({
     const [content, setContent] = useState<string>();
     const [height, setHeight] = useState(0);
     const key = JSON.stringify(preview);
+    /** The document that the frame has loaded. */
+    const loaded = useRef<string>(undefined);
 
     useEffect(() => {
         let isHere = true;
@@ -114,6 +116,20 @@ export function CodePreview({
             title={t('Preview')}
             sandbox="allow-scripts"
             srcDoc={content}
+            // A second load of the same document is another page in the frame: the block went there, and nobody approves what is not shown.
+            onLoad={() => {
+                if (content && loaded.current === content) {
+                    setContent('');
+                    onReport([
+                        {
+                            example: null,
+                            message: 'The block left the preview.',
+                        },
+                    ]);
+                }
+
+                loaded.current = content;
+            }}
             style={{ width, height }}
             className="max-w-none"
         />

@@ -73,7 +73,7 @@ export async function share(names: string[]) {
                     ? here[name]
                     : await elsewhere[name]();
 
-                // As the code of esbuild knows a module of ES, whose "default" is what the block means by it.
+                // As built code knows a module of ES, whose "default" is what the block means by it.
                 return [name, { ...module, __esModule: true }] as const;
             }),
         ),

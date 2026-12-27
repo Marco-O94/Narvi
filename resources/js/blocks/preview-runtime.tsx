@@ -113,12 +113,16 @@ async function start({ type, built, examples }: Work) {
     new ResizeObserver(() => tell(failures)).observe(document.documentElement);
 }
 
-// A link would put another page in the frame.
-document.addEventListener('click', (event) => {
-    if ((event.target as Element).closest('a')) {
-        event.preventDefault();
-    }
-});
+// A link would put another page in the frame. Before the block has the event, which could keep it from here.
+window.addEventListener(
+    'click',
+    (event) => {
+        if ((event.target as Element).closest?.('a, area')) {
+            event.preventDefault();
+        }
+    },
+    true,
+);
 
 start(JSON.parse(document.getElementById('work')!.textContent) as Work).catch(
     (error: unknown) => fail(null, error),

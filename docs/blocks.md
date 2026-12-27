@@ -396,7 +396,7 @@ A primitive in `storage/app/blocks/` has the same three files as one of the repo
 - **It is held.** `BlockLoader` gives it the review `waiting`, for the hash of its three files. It stays held until there is an approval for that hash **and** the address of a built file: `BlockRegistry::reviewed($answer, $built)`.
 - **Only a public page names the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors ask for it: what `App\PublicPage` shows outside `/admin`, and the page for an address that does not exist. The builder, the previews and the Markdown never have it.
 - **Its source is checked** by the [source rules](#source-rules) when it comes in, where the server has Node and `node_modules`, and by the same module in the browser of the administrator on every site.
-- **It is built in that browser**, by `buildSource()` of `resources/js/blocks/build-source.ts`, with `esbuild-wasm`. The site serves both itself. The file holds no React and no helper: `sent.tsx` gives it those of the page, from the closed list in `shared.ts`, so hooks, actions and movement work as in any block.
+- **It is built in that browser**, by `buildSource()` of `resources/js/blocks/build-source.ts`, with the TypeScript compiler that the source rules read it with: what was checked and what runs are one reading of the text. The file holds no React and no helper: `sent.tsx` gives it those of the page, from the closed list in `shared.ts`, so hooks, actions and movement work as in any block.
 - **Its classes of Tailwind are built with it**, because the build of the site has only those of the repository. They hold in the block and stop at the blocks inside it. They do not reach what a window or a menu shows outside the block, which has only the classes of the site. An older browser, without `@scope`, too.
 - **It is seen before the approval in a frame of no origin**, `CodePreview` in `resources/js/components/blocks/code-preview.tsx`: `sandbox="allow-scripts"` and a policy that allows no request. The code cannot read the panel, its cookies or its storage. Nothing is loaded there, so images are empty and the texts have the fonts of the system, and the screen says so. The frame tells the panel when it starts and which examples do not render.
 - **It cannot be shown on the server.** With server-side rendering the page has the fallback until the browser has loaded the file.
@@ -912,7 +912,7 @@ what the rules cannot see:
 - **What is new.** Members, attributes and addresses that do harm are listed by name. A new one of the language, of React or of the
   browser is accepted until it is added. Imports, globals, elements and syntax are the other way round: only what is listed is accepted.
 - **How the build reads the file.** The rules use the TypeScript compiler, and the build uses another one. Where the two are known to
-  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused. Code that came in at runtime is built by a third, esbuild.
+  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused. Code that came in at runtime is built by the compiler of the rules itself.
 
 So a primitive still needs a reviewer, who must look at:
 
