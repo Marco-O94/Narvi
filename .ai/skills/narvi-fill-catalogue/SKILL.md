@@ -33,7 +33,7 @@ Call `shop_list_products` with `search` before you add a product: the user may m
 - How many are there of each? What happens at 0: is it sold out, or can it be ordered for a day that the owner knows?
 - The price with the VAT, and the VAT rate?
 - The brand, and the GTIN of each variant, if it has one?
-- Which pictures of the media library show this product? Add one that the user gives you with `upload_media`. Never use a picture of another product.
+- Which pictures of the media library show this product? Add one that the user gives you with `upload_media`. Take one from a public page only when the user asks you to: send the `https` address of the image itself, as the page that you opened gives it, and tell the user where it came from and who made it. Never use a picture of another product.
 - Which category? You cannot make one: an administrator or an editor does it under Product categories.
 
 With a list or a file from the owner, take the facts from it and ask only for the rest. When two sources differ, ask which one is right.
