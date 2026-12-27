@@ -82,7 +82,7 @@ class CreateArticle extends SavePage
 
             if ($result['ok'] !== true) {
                 // save_page finds the other mistakes too, but only says that the path is missing.
-                return $noPath === null ? $response : $this->refuse(array_map(fn (Violation $violation): Violation => $violation->path === '/path' ? $noPath : $violation, $result['violations']));
+                return $noPath === null ? $response : $this->refuse(array_values(array_map(fn (Violation $violation): Violation => $violation->path === '/path' ? $noPath : $violation, $result['violations'])));
             }
 
             $page = $result['dry_run'] ? new Page(Arr::only($result['page'], ['title', 'path'])) : Page::query()->whereKey($result['page']['id'])->sole();
