@@ -25,6 +25,7 @@ function Carousel({
   const track = React.useRef<HTMLDivElement>(null)
   const [atStart, setAtStart] = React.useState(true)
   const [atEnd, setAtEnd] = React.useState(false)
+  const [said, setSaid] = React.useState("")
   const slides = React.Children.toArray(children)
 
   React.useEffect(() => {
@@ -49,12 +50,24 @@ function Carousel({
 
   useTarget(
     (what, index) => {
-      const shown = track.current!.children as HTMLCollectionOf<HTMLElement>
+      const { children, scrollLeft, clientWidth, scrollWidth } = track.current!
+      const shown = [...children] as HTMLElement[]
+      const starts = shown.map((slide) => slide.offsetLeft - shown[0].offsetLeft)
+      let at = index - 1
 
       if (what !== "show") {
-        move(what === "next" ? 1 : -1)
-      } else if (shown[index - 1]) {
-        track.current!.scrollTo({ left: shown[index - 1].offsetLeft - shown[0].offsetLeft })
+        const direction = what === "next" ? 1 : -1
+        const left = Math.max(0, Math.min(scrollLeft + direction * clientWidth, scrollWidth - clientWidth))
+        const distances = starts.map((start) => Math.abs(start - left))
+        // The slide where the browser will stop.
+        at = distances.indexOf(Math.min(...distances))
+        move(direction)
+      } else if (shown[at]) {
+        track.current!.scrollTo({ left: starts[at] })
+      }
+
+      if (shown[at]) {
+        setSaid(`${at + 1} / ${shown.length}`)
       }
     },
     { controls: id }
@@ -62,6 +75,10 @@ function Carousel({
 
   return (
     <section id={id} data-slot="carousel" aria-roledescription="carousel" aria-label={label}>
+      {/* What the press on another block did, for who does not see it. */}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
       <div
         ref={track}
         role="group"

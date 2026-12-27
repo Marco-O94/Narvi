@@ -2,7 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import * as React from "react"
 
-import { useOpener } from "@/blocks/actions"
+import { useCloseAll, useOpener } from "@/blocks/actions"
 import { t } from "@/lib/t"
 import { cn } from "@/lib/utils"
 
@@ -64,6 +64,7 @@ function DialogContent({
   const theme = React.useContext(DialogThemeContext)
   const followed = React.useRef(false)
   const takeOpener = useOpener()
+  const closeAll = useCloseAll()
 
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -79,14 +80,18 @@ function DialogContent({
         onClick={({ target }) => {
           if ((target as Element).closest("a:not([target=_blank])")) {
             followed.current = true
-            onLink?.()
+
+            if (onLink) {
+              closeAll()
+              onLink()
+            }
           }
         }}
         onCloseAutoFocus={(event) => {
           const opener = takeOpener()
 
           // The focus on the button that opened the window would scroll the page back to it.
-          if (followed.current && onLink) {
+          if ((followed.current && onLink) || opener === null) {
             event.preventDefault()
           } else if (opener) {
             event.preventDefault()

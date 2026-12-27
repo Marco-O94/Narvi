@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Motion toggle",
-    "description": "A button that stops and starts all that moves in the page, such as sections with \"reveal\" and images with \"hover\". The choice lasts until the visitor leaves the page. It starts paused for visitors who asked for less movement. Use it once, in a page where much moves, near the top or in the footer of the site: a page without movement does not need it.",
+    "description": "A button that stops and starts the movement of the page, such as sections with \"reveal\" and images with \"hover\". An animated image, such as a GIF, goes on. The choice lasts until the visitor leaves the page. It starts paused for visitors who asked for less movement. Use it once, in a page where much moves, near the top or in the footer of the site: a page without movement does not need it.",
     "props": {
         "type": "object",
         "additionalProperties": false,

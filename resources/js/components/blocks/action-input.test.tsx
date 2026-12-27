@@ -74,7 +74,9 @@ test('a person chooses a block by what it says, then what the press does, and th
         current = value;
 
         return (
-            <ActionTargetsContext value={targetsOf(blocks, catalogue)}>
+            <ActionTargetsContext
+                value={targetsOf(blocks, catalogue, 'pressed')}
+            >
                 <ObjectFields
                     schema={(button as unknown as BlockType).props}
                     value={value}
@@ -105,6 +107,10 @@ test('a person chooses a block by what it says, then what the press does, and th
         return names;
     };
 
+    // Without the JSON and the ids that follow for agents.
+    expect(page.querySelector('p')!.textContent).toBe(
+        'What a press does to another block of the page.',
+    );
     expect(await choose(0, 'Tabs: Prices')).toEqual([
         'Not set',
         'Dialog: How to measure',
@@ -127,6 +133,20 @@ test('a person chooses a block by what it says, then what the press does, and th
 
     await choose(0, 'Not set');
     expect(current).toEqual({ label: 'Go' });
+});
+
+test('what another window hides is no choice, and a window always is', () => {
+    const tabs = (id: string) => block(id, 'core/tabs', { labels: ['a'] });
+    const page = [
+        tabs('page'),
+        block('w', 'core/dialog', {}, [tabs('in'), block('b', 'core/button')]),
+        block('go', 'core/button'),
+    ];
+    const ids = (pressed: string) =>
+        targetsOf(page, catalogue, pressed).map(({ id }) => id);
+
+    expect(ids('go')).toEqual(['page', 'w']);
+    expect(ids('b')).toEqual(['w', 'in']);
 });
 
 test('a copy acts on the copy of its target, and on the same block outside it', () => {

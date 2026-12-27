@@ -127,6 +127,16 @@ class NarviServerTest extends TestCase
             ->assertStructuredContentFragment(['type' => 'core/section', 'version' => 1, 'kind' => 'primitive', 'title' => 'Section', 'children' => ['*']]);
     }
 
+    public function test_both_tools_say_what_a_press_can_make_a_block_do(): void
+    {
+        $listed = array_column($this->send('tools/call', '{"name": "list_blocks"}')['structuredContent']['blocks'], null, 'type');
+
+        $this->assertSame(['open', 'close', 'toggle'], $listed['core/dialog']['actions']);
+        $this->assertArrayNotHasKey('actions', $listed['core/text']);
+        NarviServer::tool(GetBlock::class, ['type' => 'core/dialog'])->assertStructuredContentPaths(['actions' => ['open', 'close', 'toggle']]);
+        NarviServer::tool(GetBlock::class, ['type' => 'core/text'])->assertStructuredContentMissingPath('actions');
+    }
+
     public function test_get_block_returns_the_full_definition(): void
     {
         NarviServer::tool(GetBlock::class, ['type' => 'core/heading'])

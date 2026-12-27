@@ -139,6 +139,19 @@ class PageWarningsTest extends TestCase
                 ],
                 ['/2/props/action [action]'],
             ],
+            'a press that acts where nobody sees it' => [
+                [
+                    self::block('core/carousel', ['label' => 'A'], [self::block('core/divider')], 'page'),
+                    self::block('core/dialog', ['label' => 'A', 'title' => 'A'], [
+                        self::block('core/carousel', ['label' => 'A'], [self::block('core/divider')], 'inside'),
+                        ...array_map(fn (string $id): stdClass => self::block('core/button', ['label' => 'Next', 'action' => ['do' => 'next', 'target' => $id]]), ['page', 'inside']),
+                        self::block('core/button', ['label' => 'Other', 'action' => ['do' => 'open', 'target' => 'other']]),
+                    ]),
+                    self::block('core/dialog', ['label' => 'B', 'title' => 'B'], [self::block('core/divider')], 'other'),
+                    self::block('core/button', ['label' => 'Next', 'action' => ['do' => 'next', 'target' => 'inside']]),
+                ],
+                ['/1/children/1/props/action [action]', '/3/props/action [action]'],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],

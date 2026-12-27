@@ -13,6 +13,9 @@ final readonly class Actions
 {
     public const array ALL = ['open', 'close', 'toggle', 'show', 'next', 'previous'];
 
+    /** Of an id of a page, as in schemas/node.json: those inside a composite have a "/", and no page can name them. */
+    private const string ID = '^[A-Za-z0-9_-]{1,64}$';
+
     /** How many targets a message names. */
     private const int NAMED = 10;
 
@@ -92,6 +95,7 @@ final readonly class Actions
             && isset($props['do']->enum, $props['target'])
             && array_diff($props['do']->enum, self::ALL) === []
             && $props['target']->type === 'string'
+            && ($props['target']->pattern ?? null) === self::ID
             && ($props['index']->type ?? 'integer') === 'integer';
     }
 

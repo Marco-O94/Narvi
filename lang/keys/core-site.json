@@ -1,6 +1,7 @@
 {
     "about": "What reaches t() in a variable: the blocks of the core with their settings, choices and examples, the choices of the theme, the tools for agents and the release notes.",
     "keys": [
+        "Action [field]",
         "Address [field]",
         "Align [field]",
         "Alternative text [field]",

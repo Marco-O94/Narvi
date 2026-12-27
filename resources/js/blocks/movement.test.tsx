@@ -118,12 +118,12 @@ test('the button stops all movement and shows what waited, and starts it again',
     open();
     show(false);
     expect(button().textContent).toBe('Pause animations');
-    expect(button().ariaPressed).toBe('false');
+    // Its name says what a press does, so it has no state of its own.
+    expect(button().ariaPressed).toBeNull();
     expect(document.documentElement.dataset.movement).toBeUndefined();
 
     act(() => button().click());
     expect(button().textContent).toBe('Riprendi');
-    expect(button().ariaPressed).toBe('true');
     expect(document.documentElement.dataset.movement).toBe('paused');
     expect(box().className).not.toContain('opacity-0');
     expect(watched.size).toBe(0);
@@ -137,11 +137,11 @@ test('the button stops all movement and shows what waited, and starts it again',
 test('it starts paused for who asked the system for less movement', () => {
     asksForLess = true;
     open();
-    expect(button().ariaPressed).toBe('true');
+    expect(button().textContent).toBe('Riprendi');
     expect(watched.size).toBe(0);
 
     act(() => button().click());
-    expect(button().ariaPressed).toBe('false');
+    expect(button().textContent).toBe('Pause animations');
     expect(watched.size).toBe(2);
 });
 

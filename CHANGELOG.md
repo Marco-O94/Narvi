@@ -8,7 +8,7 @@ on one line and without markup, because a site shows them as plain text. The top
 ### Added
 
 - A section and a box can appear with a short movement when they first come into view, with Reveal in their settings. Without JavaScript, and for visitors who asked for less movement, the content is there at once.
-- The new block Motion toggle is a button that stops and starts all that moves in a page. Put it in the footer of the site or in a page where much moves.
+- The new block Motion toggle is a button that stops and starts the movement of a page. Animated images, such as a GIF, go on. Put it in the footer of the site or in a page where much moves.
 - A press on a button, an image or a styled text can act on another block of the page: open or close a window, show a tab or a slide, or open the menu of a navigation. Choose it under Action in the settings of the block. A dialog can have no button of its own, so that only a photo or a text opens it.
 - The block Navigation can fold its links behind a menu button on a phone, with Fold in its settings. The text of the button is yours.
 - The block Image can grow a little under the pointer, inside its frame. It stays still for visitors who asked for less movement.

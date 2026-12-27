@@ -232,7 +232,8 @@ final readonly class BlockRegistry
             $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
         }
 
-        if ($block !== null && $violations === []) {
+        // Of a composite the blocks of its tree are checked below: it can give a link to one and an action to another.
+        if ($block !== null && $block->tree === null && $violations === []) {
             $violations = Actions::ofProps($node->props, $block->props, $file, $path.'/props');
         }
 

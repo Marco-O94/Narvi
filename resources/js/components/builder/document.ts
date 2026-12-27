@@ -297,10 +297,20 @@ export function textIn(
     return undefined;
 }
 
-/** The blocks that an action can have as its target. A composite is one when it starts with such a block. */
+/** The closest window around a block. */
+const windowAround = (blocks: BlockInstance[], id: string) =>
+    trail(blocks, id)
+        .slice(0, -1)
+        .findLast(({ type }) => type === 'core/dialog');
+
+/**
+ * The blocks that the action of one can have as its target. A composite is one when it starts with such a block. What is in another window,
+ * or under this one, is none: nobody would see what the press does.
+ */
 export const targetsOf = (
     blocks: BlockInstance[],
     catalogue: BlockType[],
+    pressed: string,
 ): ActionTarget[] =>
     walk(blocks).flatMap((block) => {
         const shown = typeOf(catalogue, block.type)?.tree
@@ -308,7 +318,13 @@ export const targetsOf = (
             : block;
         const type = shown ? typeOf(catalogue, shown.type) : undefined;
 
-        if (!shown || !type?.actions) {
+        if (
+            !shown ||
+            !type?.actions ||
+            (type.type !== 'core/dialog' &&
+                windowAround(blocks, block.id) !==
+                    windowAround(blocks, pressed))
+        ) {
             return [];
         }
 

@@ -74,6 +74,37 @@ test('an image opens its own window, which another button closes, and gets the f
     await vi.waitFor(() => expect(document.activeElement).toBe(named('Bob')));
 });
 
+test('a link closes the window that opened the one it is in, and moves no focus', async () => {
+    show([
+        button('First', { do: 'open', target: 'a' }),
+        block(
+            'dialog',
+            { title: 'A' },
+            [button('Second', { do: 'open', target: 'b' })],
+            'a',
+        ),
+        block(
+            'dialog',
+            { title: 'B' },
+            [block('button', { label: 'Go', href: '/#x' })],
+            'b',
+        ),
+    ]);
+    press(named('First'));
+    press(named('Second', opened()!));
+    expect(document.querySelectorAll('[role=dialog]')).toHaveLength(2);
+
+    press(document.querySelector<HTMLElement>('[role=dialog] a')!);
+    expect(opened()).toBeNull();
+    await new Promise((done) => setTimeout(done, 10));
+    expect(document.activeElement).toBe(document.body);
+
+    // The next time it is closed as ever.
+    press(named('First'));
+    press(named('Close', opened()!));
+    await vi.waitFor(() => expect(document.activeElement).toBe(named('First')));
+});
+
 test('it works on what the server has drawn', () => {
     const page = document.body.appendChild(document.createElement('div'));
     const wrong = vi.spyOn(console, 'error');
@@ -107,14 +138,20 @@ test('a text shows a tab, and a button the next one', () => {
 
     press(named('In winter'));
     expect(chosen()).toBe('Winter');
+    expect(document.activeElement!.textContent).toBe('Winter');
     expect(
         document.getElementById(
             named('In winter').getAttribute('aria-controls')!,
         )!.dataset.slot,
     ).toBe('tabs');
 
+    const said = page.querySelector('[role=status]')!;
+    expect(said.textContent).toBe('');
+    act(() => named('Next').focus());
     press(named('Next'));
     expect(chosen()).toBe('Summer');
+    expect(document.activeElement).toBe(named('Next'));
+    expect(said.textContent).toBe('1 / 3');
 
     // A block that was left out of the page.
     press(named('Nowhere'));
@@ -140,14 +177,19 @@ test('a carousel goes to a slide', () => {
         Object.defineProperty(slide, 'offsetLeft', { value: 4 + index * 300 }),
     );
     Object.defineProperty(track, 'clientWidth', { value: 300 });
+    Object.defineProperty(track, 'scrollWidth', { value: 900 });
+    const said = () => page.querySelector('[role=status]')!.textContent;
     const scrollTo = vi.fn();
     const scrollBy = vi.fn();
     Object.assign(track, { scrollTo, scrollBy });
 
     press(named('Third'));
     expect(scrollTo).toHaveBeenCalledWith({ left: 600 });
+    expect(said()).toBe('3 / 3');
+    track.scrollLeft = 600;
     press(named('Before'));
     expect(scrollBy).toHaveBeenCalledWith({ left: -300 });
+    expect(said()).toBe('2 / 3');
 });
 
 test('the menu of a navigation opens and closes, also while it has the focus', async () => {
@@ -163,6 +205,7 @@ test('the menu of a navigation opens and closes, also while it has the focus', a
             'main',
         ),
         button('Browse', { do: 'toggle', target: 'main' }),
+        button('Elsewhere', { do: 'open', target: 'gone' }),
     ]);
     const menu = page.querySelector('details')!;
     const state = (value: string) =>
@@ -191,4 +234,27 @@ test('the menu of a navigation opens and closes, also while it has the focus', a
     });
     expect(menu.open).toBe(false);
     expect(document.activeElement).toBe(named('Browse'));
+
+    // The focus is on the button and not in the menu.
+    press(named('Browse'));
+    act(() => named('Browse').focus());
+    act(() => {
+        named('Browse').dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+    });
+    expect(menu.open).toBe(false);
+
+    press(named('Browse'));
+    act(() => named('Browse').focus());
+    act(() => named('Elsewhere').focus());
+    expect(menu.open).toBe(false);
+
+    // Hidden, because the page is wide. jsdom has no layout.
+    menu.checkVisibility = () => false;
+    press(named('Browse'));
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(menu.open).toBe(false);
 });

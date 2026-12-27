@@ -74,7 +74,7 @@
                     "do": {
                         "type": "string",
                         "enum": ["open", "close", "toggle", "show", "next", "previous"],
-                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel."
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
                     },
                     "target": {
                         "type": "string",

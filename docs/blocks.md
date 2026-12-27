@@ -355,7 +355,7 @@ What they cannot do yet:
 | `core/map`           | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
 | `core/countdown`     | The time left until a date, and a sentence after it                                                                                                                                                          |
 | `core/nav`           | Links to pages. With `fold` they go behind a menu button where the page is narrower than 42rem                                                                                                               |
-| `core/motion-toggle` | A button that [stops and starts all that moves](#movement) in the page                                                                                                                                       |
+| `core/motion-toggle` | A button that [stops and starts the movement](#movement) of the page                                                                                                                                         |
 | `core/spacer`        | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
@@ -378,17 +378,19 @@ A press on one block can act on another one of the same page. `core/button`, `co
 
 `target` is the `id` of a block, and `do` is one of a closed list:
 
-| `do`                      | What it does                                                             | Blocks                          |
-| ------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
-| `open`, `close`, `toggle` | Opens a window, closes it, or does the one of the two that is left       | `core/dialog`                   |
-| `toggle`                  | Opens or closes the menu of a navigation, which has one only with `fold` | `core/nav`                      |
-| `show`, with an `index`   | Shows one tab or slide. The first is 1                                   | `core/tabs` and `core/carousel` |
-| `next`, `previous`        | Shows the one after or before. Tabs start again, and slides stop         | `core/tabs` and `core/carousel` |
+| `do`                      | What it does                                                                                                                                         | Blocks                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `open`, `close`, `toggle` | Opens a window, closes it, or does the one of the two that is left                                                                                   | `core/dialog`                   |
+| `toggle`                  | Opens or closes the menu of a navigation, which has one only with `fold` and where the page is narrower than 42rem. Elsewhere the press does nothing | `core/nav`                      |
+| `show`, with an `index`   | Shows one tab or slide. The first is 1                                                                                                               | `core/tabs` and `core/carousel` |
+| `next`, `previous`        | Shows the one after or before. Tabs start again. A carousel moves by as many slides as it shows at once, as its own arrows do, and stops at the ends | `core/tabs` and `core/carousel` |
 
 - **It is data, and no code.** `resources/js/blocks/actions.tsx` runs it, and knows only this list. There is no action to scroll, which a link to an [anchor](#layout-blocks) does, none to show or hide any other block, and none that takes what a visitor writes.
 - `action` and `href` exclude each other, a `core/button` needs one of the two, and a `core/image` with an `action` needs an `alt`, which is the name of the button.
 - The validator refuses, with the rule `action`, a target that is not there, one that cannot do it, and an `index` of no tab or slide. The header, the page and the footer each have their own ids: an action never leaves its own.
-- What is pressed is a `<button>`. `aria-expanded` says whether what it opens is open, and `aria-controls` names tabs, slides and menus. The focus goes into a window and comes back to what opened it. Tabs and slides leave it where it is, and the page does not scroll to them: put the button near.
+- What is pressed is a `<button>`. `aria-expanded` says whether what it opens is open, and `aria-controls` names tabs, slides and menus. The focus goes into a window and comes back to what opened it. `show` on tabs moves it to the chosen tab, and the page scrolls there. Everything else leaves it where it is, and a screen reader hears the new position, such as "2 / 5". The page does not scroll there: put the button near.
+- A link that is pressed in a window closes every window that is open, also when one has opened the other: it can lead to a part of the same page.
+- What a press does must be in view: a block in a window acts on tabs, slides and menus of the same window alone, and one on the page on those of the page. A [warning](mcp.md#warnings) says when it is not so. A window can be opened from anywhere.
 - Without JavaScript an action does nothing. What a window or a tab holds is in the HTML all the same.
 - In the builder a person chooses the block by what it says, and then what the press does. A press there selects, as on any block, and acts in the preview.
 
@@ -422,7 +424,7 @@ use of the composite alone, so a page can have the same card with its window man
 }
 ```
 
-**A new block that is pressed** copies the prop `action` of `core/button`, with `"role": "action"`, and draws `<ActionButton does={action}>` from `@/blocks/actions` in place of its link. The prop is of the block itself, and not of an item of a list.
+**A new block that is pressed** copies the prop `action` of `core/button`, with `"role": "action"`, and draws `<ActionButton does={action}>` from `@/blocks/actions` in place of its link. The prop is of the block itself, and not of an item of a list. `narvi:verify` refuses an `ActionButton` in a block without such a prop.
 
 **A new block that is a target** lists what it can do in `actions` of its `block.json`, and runs it with `useTarget`, from the same module:
 
@@ -437,7 +439,7 @@ useTarget((what) => setOpen(what === 'open' || (what === 'toggle' && !open)), {
 ```
 
 `isOpen` is for one that opens and closes, and `controls` is the `id` of an element that is always in the page. For `show` the function gets the `index` as its second argument, and the validator counts the texts of the list with the role `heading`, or else the children.
-The tabs, the carousel, the window and the menu of `@/components/ui/` already do their part. Another word for `do` is a change of the engine, in `Narvi\Core\Blocks\Actions`, `actions.tsx` and `schemas/block.json`.
+The tabs, the carousel, the window and the menu of `@/components/ui/` already do their part. `narvi:verify` refuses `actions` that no `useTarget` runs, and a `useTarget` without `actions`. Another word for `do` is a change of the engine, in `Narvi\Core\Blocks\Actions`, `actions.tsx` and `schemas/block.json`.
 
 ### Movement
 
@@ -448,8 +450,8 @@ The tabs, the carousel, the window and the menu of `@/components/ui/` already do
 - In the builder nothing appears by itself while the page is changed. Look at it in the preview.
 - A picture of the whole page that was not scrolled misses what waits below. Scroll first, or ask the browser for less movement.
 
-`core/motion-toggle` is a button that stops and starts all of it: what appears, the zoom of an image, and every transition of the page. It starts paused for a visitor whose system asks for less movement, and who can start it there all the same.
-The choice holds until the page is left: nothing is stored. The header, the page and the footer share it, so one button is enough. A site on which some movement goes on by itself for more than five seconds needs one ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)). No core block does that.
+`core/motion-toggle` is a button that stops and starts what appears, the zoom of an image, and every transition of the page. It starts paused for a visitor whose system asks for less movement, and who can start it there all the same.
+The choice holds until the page is left: nothing is stored. The header, the page and the footer share it, so one button is enough. A site on which some movement goes on by itself for more than five seconds needs one ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)). No core block does that by itself, but an animated GIF or WebP does wherever an image is shown: [the library](media.md) serves it as it was uploaded, and this button does not stop it. Do not use one that goes on for more than five seconds.
 
 **A new block that moves** follows the same state, in `resources/js/blocks/movement.tsx`:
 

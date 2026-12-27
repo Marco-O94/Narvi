@@ -15,7 +15,6 @@ export default function MotionToggle({
     return (
         <button
             type="button"
-            aria-pressed={isPaused}
             onClick={() => toggle()}
             className={`cursor-pointer gap-2 ${blockButtonVariants({ variant: 'outline' })}`}
         >

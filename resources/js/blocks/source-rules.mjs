@@ -1,5 +1,7 @@
 // Run by `php artisan narvi:verify` with the components to check. It parses them and never runs them. It prints the
 // violations as JSON. The rules list what a block may use: what is not listed is refused, not what looks dangerous.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import ts from 'typescript';
 
 const K = ts.SyntaxKind;
@@ -246,9 +248,53 @@ function check(path, program) {
         refuse(index, 'syntax', 'A comment must not turn off the type check.');
     }
 
+    /** What the component uses of other modules: the module of each name. */
+    const used = new Map();
+
     ts.forEachChild(file, visit);
+    actions();
 
     return violations;
+
+    /** What a press does is data that PHP checks, and it knows only what block.json says of it. */
+    function actions() {
+        const { props, actions } = JSON.parse(
+            readFileSync(join(path, '../block.json'), 'utf8'),
+        );
+
+        if (
+            used.has('ActionButton') &&
+            !Object.values(props.properties).some(
+                ({ role }) => role === 'action',
+            )
+        ) {
+            refuse(
+                0,
+                'role',
+                'ActionButton runs the prop with the role "action", and block.json has none: without the role nobody checks what it does. Copy the prop "action" of core/button.',
+            );
+        }
+
+        if (used.has('useTarget') && !actions) {
+            refuse(
+                0,
+                'action',
+                'The component calls useTarget, so its block.json lists in "actions" what it can do.',
+            );
+        }
+
+        if (
+            actions &&
+            !used.has('useTarget') &&
+            ![...used.values()].some(isTarget)
+        ) {
+            refuse(
+                0,
+                'action',
+                'block.json lists "actions", and nothing runs them. Call useTarget from "@/blocks/actions", use a component of the interface that does, or remove "actions".',
+            );
+        }
+    }
 
     /** The declaration in this file of what a name stands for, unless it exists only as a type. */
     function declarations(id) {
@@ -700,6 +746,13 @@ function check(path, program) {
 
         const source = declaration(node);
 
+        if (source && ts.isImportSpecifier(source)) {
+            used.set(
+                (source.propertyName ?? source.name).text,
+                source.parent.parent.parent.moduleSpecifier.text,
+            );
+        }
+
         // Declared twice, a name would pass for the global of the same name.
         if (declarations(node).length > 1) {
             refuse(
@@ -965,6 +1018,20 @@ function check(path, program) {
             )
         );
     }
+}
+
+/** Whether a component of the interface runs actions by itself, as the tabs do. */
+function isTarget(module) {
+    const component = module.match(/^@\/components\/ui\/([a-z-]+)$/)?.[1];
+    const source =
+        component &&
+        new URL(`../components/ui/${component}.tsx`, import.meta.url);
+
+    return (
+        !!source &&
+        existsSync(source) &&
+        /\buseTarget\(/.test(readFileSync(source, 'utf8'))
+    );
 }
 
 /** TypeScript counts "fetch<string>" among the types, but it is a value. */

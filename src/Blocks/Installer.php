@@ -340,10 +340,12 @@ final class Installer
                 continue;
             }
 
-            $known = $before->check($nodes);
+            // Not by the message, which can list what else is on the page.
+            $known = array_map(fn (Violation $violation): string => "$violation->rule $violation->path", $before->check($nodes));
 
             foreach ($found as $violation) {
-                if (! in_array($violation, $known)) {
+                // What an action leads to is checked only once nothing else is wrong, so a draft that was not valid may have had this one.
+                if (! in_array("$violation->rule $violation->path", $known, true) && ($known === [] || $violation->rule !== 'action')) {
                     $violations[] = new Violation($owner, $violation->path, $violation->rule, "The $owner would no longer be valid: $violation->message", $violation->found);
                 }
             }

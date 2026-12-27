@@ -221,7 +221,7 @@ An unknown argument is refused too, so a misspelt `dry_run` never becomes a real
 | `heading`    | A second title of level 1 in the page                                                                                                                                                                                                                              |
 | `anchor`     | Two boxes of the page have the same `anchor`, or a link such as `/services#prices` leads to one that the page does not have or that is inside a `core/dialog`, which no link opens. Links inside a text count too                                                  |
 | `tabs`       | A `core/tabs` has more or fewer child blocks than `labels`. A label without a block opens nothing, and the last label shows the blocks left over                                                                                                                   |
-| `action`     | Nothing opens a `core/dialog` that has no `label`, or a press toggles a `core/nav` that does not fold                                                                                                                                                              |
+| `action`     | Nothing opens a `core/dialog` that has no `label`, a press toggles a `core/nav` that does not fold, or a press acts on tabs, slides or a menu that are not in the same window                                                                                      |
 | `direction`  | A `core/styled-text` that runs from top to bottom has more than 20 characters, and can make the page wider than the screen                                                                                                                                         |
 | `texts`      | `save_site` got the translation of a text that the header and the footer do not hold, such as one with another capital letter. It is stored and nobody sees it. Here `file` is `texts`                                                                             |
 | `html`       | A text that takes `**bold**`, `*italic*` and links holds an HTML tag, which visitors see as it is typed                                                                                                                                                            |
@@ -656,7 +656,7 @@ The checks run in this order, and stop at the first step that finds something:
 ## What a block may leave out
 
 A new block needs only its `type` and its `props`. `save_page`, `validate_page`, `save_site` and `install_block` give it what it misses before they check anything: an `id`, which is a
-uuid, `version` 1 and `children` `[]`. The blocks in the tree of a composite, which have no id, get the other two, and so does the composite itself. What is stored is complete, and passes the
+uuid, `version` 1 and `children` `[]`. The blocks in the tree of a composite get the other two and never an id: write one yourself, only for the target of an `action` in that tree. The composite itself gets the other two as well. What is stored is complete, and passes the
 [same checks](pages.md#validation) as ever.
 
 `filled` in the answer lists each block that got something: `path` is a JSON Pointer into the arguments, and `added` what it got. It is an empty list when nothing was missing.

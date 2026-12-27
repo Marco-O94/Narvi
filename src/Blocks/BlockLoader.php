@@ -227,7 +227,7 @@ final class BlockLoader
             } elseif ($role === 'heading' && isset($property->items) && ($property->items->type !== 'string' || $path !== '/props')) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A list with the role "heading" holds the titles of the child blocks, so its items are texts and it is a prop of the block itself.', $role);
             } elseif ($role === 'action' && ($path !== '/props' || ! Actions::isSchema($property))) {
-                $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A prop with the role "action" is a prop of the block itself, with "do", an enum of some of '.implode(', ', Actions::ALL).', "target", a string, and when it can show one of several "index", an integer. Copy the one of core/button.', $role);
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A prop with the role "action" is a prop of the block itself, with "do", an enum of some of '.implode(', ', Actions::ALL).', "target", a string with the pattern of an id, and when it can show one of several "index", an integer. Copy the one of core/button.', $role);
             } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list', 'action'], true)) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', "Another prop of this object has the role \"$role\", and only one can.", $role);
             }

@@ -31,7 +31,8 @@ type Target = {
 /** The blocks that can be a target now, by their id. A press on a block that is not there does nothing. */
 function createScope() {
     const targets = new Map<string, Target>();
-    const openers = new Map<string, HTMLElement>();
+    /** What gets the focus when a block closes. Null for nothing. */
+    const openers = new Map<string, HTMLElement | null>();
     const listeners = new Set<() => void>();
     const tell = () => listeners.forEach((listener) => listener());
 
@@ -65,6 +66,14 @@ function createScope() {
             }
 
             target?.act(what, index);
+        },
+        closeAll() {
+            targets.forEach((target, id) => {
+                if (target.isOpen) {
+                    openers.set(id, null);
+                    target.act('close', 1);
+                }
+            });
         },
         takeOpener(id: string) {
             const opener = openers.get(id);
@@ -164,7 +173,17 @@ export function useTarget(
     );
 }
 
-/** What was pressed to open the block around, once: the focus goes back to it. Undefined when the block has opened by itself. */
+/** Closes all that is open in the page, for a link that leads to a part of it: a window can have opened another. The focus goes nowhere. */
+export function useCloseAll() {
+    const scope = useContext(ScopeContext);
+
+    return () => scope?.closeAll();
+}
+
+/**
+ * What was pressed to open the block around, once: the focus goes back to it. Undefined when the block has opened by itself, and null when
+ * the focus must stay where it is.
+ */
 export function useOpener() {
     const scope = useContext(ScopeContext);
     const id = useContext(BlockIdContext);

@@ -30,7 +30,7 @@ export default function Card({
     return (
         // A row makes its cards equally high: a last button stays at the bottom of each.
         <div
-            className={`flex flex-col rounded-lg [&>a:last-child]:mt-auto ${own(tones, tone)} ${own(paddings, padding)}`}
+            className={`flex flex-col rounded-lg [&>:is(a,[data-action]):last-child]:mt-auto ${own(tones, tone)} ${own(paddings, padding)}`}
         >
             {title && (
                 <h3 className="text-xl/7 font-semibold text-balance wrap-break-word">

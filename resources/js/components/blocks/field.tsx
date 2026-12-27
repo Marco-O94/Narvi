@@ -9,7 +9,7 @@ import {
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { inSentences } from '@/components/blocks/block-groups';
+import { firstSentence, inSentences } from '@/components/blocks/block-groups';
 import { ActionInput } from '@/components/blocks/action-input';
 import { ImageInput } from '@/components/blocks/image-input';
 import { LinkInput } from '@/components/blocks/link-input';
@@ -213,7 +213,8 @@ function Field({ value: given, ...others }: FieldProps) {
         return (
             <ActionInput
                 label={label}
-                hint={description}
+                // The rest is for agents, who write the ids that nobody sees here.
+                hint={schema.description && firstSentence(schema.description)}
                 error={
                     Object.entries(errors).find(([at]) =>
                         `${at}/`.startsWith(`${path}/`),

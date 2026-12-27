@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Models\Page;
 use App\PageWarnings;
 use App\Site;
 use App\SiteFrame;
@@ -71,9 +72,49 @@ class ActionsTest extends TestCase
 
     public function test_the_shape_of_an_action_is_closed(): void
     {
-        foreach ([['do' => 'scroll', 'target' => 'a'], ['do' => 'open', 'target' => '#a'], ['do' => 'open'], ['do' => 'open', 'target' => 'a', 'run' => 'alert(1)'], ['do' => 'show', 'target' => 'a', 'index' => 0]] as $action) {
-            $this->assertNotSame([], $this->check([self::block('core/dialog', ['title' => 'A'], id: 'a'), self::block('core/button', ['label' => 'Go', 'action' => $action])]), (string) json_encode($action));
+        foreach ([
+            '/do enum' => ['do' => 'scroll', 'target' => 'a'],
+            '/target pattern' => ['do' => 'next', 'target' => '#a'],
+            ' required' => ['do' => 'next'],
+            ' additionalProperties' => ['do' => 'next', 'target' => 'a', 'run' => 'alert(1)'],
+            '/index minimum' => ['do' => 'show', 'target' => 'a', 'index' => 0],
+        ] as $expected => $action) {
+            $violations = $this->check([self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], id: 'a'), self::block('core/button', ['label' => 'Go', 'action' => $action])]);
+
+            $this->assertSame(["/1/props/action$expected"], array_map(fn (Violation $violation): string => "$violation->path $violation->rule", $violations));
         }
+    }
+
+    public function test_a_composite_can_give_a_link_to_one_block_and_an_action_to_another(): void
+    {
+        $button = fn (string $prop, string $bound): array => ['type' => 'core/button', 'version' => 1, 'props' => ['label' => 'Go', $prop => ['$bind' => $bound]], 'children' => []];
+        ['href' => $href, 'action' => $action] = (array) app(BlockRegistry::class)->blocks['core/button']->props->properties;
+        $props = ['href' => '/prices', 'press' => ['do' => 'open', 'target' => 'window']];
+
+        $this->assertSame([], app(Installer::class)->install($this->composite('site/two', ['href' => $href, 'press' => $action], ['type' => 'core/box', 'version' => 1, 'props' => [], 'children' => [$button('href', 'href'), $button('action', 'press')]], $props)));
+        $this->assertSame([], $this->check([self::block('core/dialog', ['title' => 'A'], id: 'window'), self::block('site/two', $props)]));
+    }
+
+    public function test_a_draft_that_was_not_valid_does_not_stop_a_new_version_of_a_composite(): void
+    {
+        $window = fn (string $type): array => $this->composite('site/window', [], ['type' => $type, 'version' => 1, 'props' => $type === 'core/box' ? [] : ['title' => 'A'], 'children' => []]);
+        $title = function (bool $isRequired): array {
+            $files = $this->composite('site/other', ['name' => ['type' => 'string', 'default' => 'A', 'description' => 'The name.']], ['type' => 'core/text', 'version' => 1, 'props' => ['text' => ['$bind' => 'name']], 'children' => []], ['name' => 'A']);
+
+            return $isRequired ? $files : ['site/other' => str_replace('"required":["name"]', '"required":[]', $files['site/other'])];
+        };
+        $this->assertSame([], app(Installer::class)->install([...$window('core/dialog'), ...$title(true)]));
+
+        // One whose other mistake goes away, and one where the message lists other blocks than before.
+        foreach (['/a' => 'site/other', '/b' => 'site/window'] as $path => $type) {
+            Page::factory()->draft()->create(['path' => $path, 'blocks' => [self::block($type), self::block('core/button', ['label' => 'Go', 'action' => ['do' => 'open', 'target' => 'gone']])]]);
+        }
+
+        $this->assertSame([], app(Installer::class)->install($title(false), dryRun: true));
+        $this->assertSame([], app(Installer::class)->install($window('core/box'), dryRun: true));
+
+        Page::factory()->create(['path' => '/c', 'blocks' => [self::block('site/window', id: 'here'), self::block('core/button', ['label' => 'Go', 'action' => ['do' => 'open', 'target' => 'here']])]]);
+        $this->assertSame(['page /c'], array_column(app(Installer::class)->install($window('core/box'), dryRun: true), 'file'));
     }
 
     public function test_the_actions_of_a_composite_hold_in_each_use_of_it_alone(): void
@@ -138,6 +179,10 @@ class ActionsTest extends TestCase
         $this->assertTrue(Actions::isSchema($action));
 
         $action->properties->do->enum[] = 'run';
+        $this->assertFalse(Actions::isSchema($action));
+
+        array_pop($action->properties->do->enum);
+        unset($action->properties->target->pattern);
         $this->assertFalse(Actions::isSchema($action));
     }
 

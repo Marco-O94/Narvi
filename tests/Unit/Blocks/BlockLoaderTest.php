@@ -80,6 +80,7 @@ class BlockLoaderTest extends TestCase
     public static function wrongRoles(): array
     {
         $text = ['type' => 'string'];
+        $action = fn (string $what): array => ['type' => 'object', 'role' => 'action', 'additionalProperties' => false, 'required' => ['do', 'target'], 'properties' => ['do' => [...$text, 'enum' => ['open', $what]], 'target' => [...$text, 'pattern' => '^[A-Za-z0-9_-]{1,64}$']]];
 
         return [
             'a type that does not suit it' => [['on' => ['type' => 'boolean', 'role' => 'text']], '/props/properties/on/role'],
@@ -89,6 +90,8 @@ class BlockLoaderTest extends TestCase
             'a role on the items of a list' => [['a' => ['type' => 'array', 'maxItems' => 2, 'items' => [...$text, 'role' => 'text']]], '/props/properties/a/items/role'],
             'the titles of the child blocks inside an object' => [['a' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['b' => ['type' => 'array', 'maxItems' => 2, 'items' => $text, 'role' => 'heading']]]], '/props/properties/a/properties/b/role'],
             'titles that are not texts' => [['a' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'integer'], 'role' => 'heading']], '/props/properties/a/role'],
+            'an action that nothing runs' => [['a' => $action('run')], '/props/properties/a/role'],
+            'an action in an item of a list' => [['a' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['b' => $action('close')]]]], '/props/properties/a/items/properties/b/role'],
         ];
     }
 

@@ -169,6 +169,10 @@ final class Verifier
         $violations = [];
 
         foreach ($block->fixtures as $index => $fixture) {
+            if ($block->tree === null) {
+                array_push($violations, ...Actions::ofProps($fixture->props, $block->props, BlockLoader::FIXTURES, "/$index/props"));
+            }
+
             foreach ($fixture->children ?? [] as $childIndex => $child) {
                 array_push($violations, ...$registry->check($child, BlockLoader::FIXTURES, "/$index/children/$childIndex"));
             }

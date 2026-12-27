@@ -228,6 +228,33 @@ class VerifyTest extends TestCase
         $this->assertEqualsCanonicalizing(["import axios from 'axios';", "import { motion } from 'motion/react';", "import { AnimatedList } from '@/components/motion';", "import './style.css';"], array_column(array_filter($report['violations'], fn (array $v): bool => $v['rule'] === 'import'), 'found'));
     }
 
+    public function test_the_actions_of_a_component_are_those_of_its_manifest(): void
+    {
+        $action = json_decode((string) file_get_contents(base_path('blocks/core/button/block.json')))->props->properties->action;
+        $props = fn (array $properties): array => ['type' => 'object', 'additionalProperties' => false, 'properties' => (object) $properties];
+        $link = ['type' => 'string', 'role' => 'link', 'pattern' => '^/', 'description' => 'The link.'];
+        $press = ['do' => 'open', 'target' => 'a'];
+        $button = "import { ActionButton } from '@/blocks/actions';\nimport type { Action } from '@/blocks/actions';\nexport default function Press({ action }: { action?: Action }) { return action ? <ActionButton does={action}>x</ActionButton> : <p>x</p>; }";
+        $target = "import { useTarget } from '@/blocks/actions';\nexport default function Target() { useTarget(() => {}); return <p>x</p>; }";
+        $plain = 'export default function Plain() { return <p>x</p>; }';
+
+        $this->block('core/press', ['props' => $props(['action' => $action])], $button, [['name' => 'default', 'props' => ['action' => $press]]]);
+        $this->block('core/target', ['actions' => ['open']], $target);
+        $this->block('core/through', ['actions' => ['next']], "import { Tabs } from '@/components/ui/tabs';\nexport default function Through() { return <Tabs label=\"x\" tabs={['x']} />; }");
+        $this->assertSame([], $this->summary($this->verify()));
+
+        $this->block('core/press', ['props' => $props(['action' => (object) array_diff_key((array) $action, ['role' => null])])], $button);
+        $this->block('core/target', [], $target);
+        $this->block('core/through', ['actions' => ['next']], $plain);
+        $this->block('core/twice', ['props' => $props(['href' => $link, 'action' => $action])], $plain, [['name' => 'default', 'props' => ['href' => '/', 'action' => $press]]]);
+        $this->assertEqualsCanonicalizing([
+            $this->path('core/press/index.tsx').' 1:1 [role]',
+            $this->path('core/target/index.tsx').' 1:1 [action]',
+            $this->path('core/through/index.tsx').' 1:1 [action]',
+            $this->path('core/twice/fixtures.json').' /0/props/action [action]',
+        ], $this->summary($this->verify()));
+    }
+
     public function test_a_block_shows_an_image_only_with_the_helper(): void
     {
         $component = fn (string $image): string => <<<TSX

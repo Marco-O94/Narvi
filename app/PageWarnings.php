@@ -47,11 +47,14 @@ final class PageWarnings
     /** @var array<string, true> the types of the blocks that show something */
     private array $types = [];
 
-    /** @var list<array{stdClass, string}> each action and where it is */
+    /** @var list<array{stdClass, string, stdClass|null}> each action, where it is and the window around it */
     private array $actions = [];
 
     /** @var list<array{string|null, string}> the id of each window without a button of its own, and where it is */
     private array $windows = [];
+
+    /** @var array<array-key, stdClass|null> the window around each block with an id, by that id, but for a window itself */
+    private array $around = [];
 
     /** @var array<string, true> the ids of the navigations that have no menu to open */
     private array $unfolded = [];
@@ -83,9 +86,13 @@ final class PageWarnings
             }
         }
 
-        foreach ($found->actions as [$action, $path]) {
+        foreach ($found->actions as [$action, $path, $window]) {
             if (isset($found->unfolded[$action->target])) {
                 $found->warn($path, 'action', __('This navigation has no menu to open: its links are always there. Let it fold on a phone, or remove the action.'), $action->target);
+            }
+
+            if (array_key_exists($action->target, $found->around) && $found->around[$action->target] !== $window) {
+                $found->warn($path, 'action', __('Visitors do not see what this press does: one of the two blocks is in a window, and the other is not in the same one. Put both in the same window, or both on the page.'), $action->target);
             }
         }
 
@@ -137,9 +144,9 @@ final class PageWarnings
     /**
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
      * @param  bool  $isColumn  the block is a column of what holds it
-     * @param  bool  $inDialog  the block is in a window that is closed until a visitor opens it
+     * @param  stdClass|null  $window  the closest window around the block, which is closed until a visitor opens it
      */
-    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, bool $inDialog = false): void
+    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null): void
     {
         // One that is not there, or is of a module that is off, shows nothing.
         if (! isset($this->registry->blocks[$node->type])) {
@@ -147,7 +154,7 @@ final class PageWarnings
         }
 
         if ($this->registry->blocks[$node->type]->tree !== null) {
-            $this->visit($this->registry->expand($node), $path, true, inDialog: $inDialog);
+            $this->visit($this->registry->expand($node), $path, true, window: $window);
 
             return;
         }
@@ -176,13 +183,17 @@ final class PageWarnings
             $this->windows[] = [$node->id ?? null, $path];
         }
 
+        if ($node->type !== 'core/dialog' && isset($node->id)) {
+            $this->around[$node->id] = $window;
+        }
+
         if ($node->type === 'core/nav' && ($props->fold ?? 'never') === 'never' && isset($node->id)) {
             $this->unfolded[$node->id] = true;
         }
 
         foreach ((array) $this->registry->blocks[$node->type]->props->properties as $name => $prop) {
             if (($prop->role ?? null) === 'action' && isset($props->{$name})) {
-                $this->actions[] = [$props->{$name}, $at("/props/$name")];
+                $this->actions[] = [$props->{$name}, $at("/props/$name"), $window];
             }
         }
 
@@ -191,7 +202,7 @@ final class PageWarnings
                 $this->warn($at('/props/anchor'), 'anchor', __('Another box of the page has this anchor, and a link goes to the first one.'), $props->anchor);
             }
 
-            $this->anchors[$props->anchor] ??= ! $inDialog;
+            $this->anchors[$props->anchor] ??= $window === null;
         }
 
         if ($node->type === 'core/styled-text' && ($props->direction ?? null) === 'vertical' && mb_strlen($props->text) > self::VERTICAL) {
@@ -227,7 +238,7 @@ final class PageWarnings
                 $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
             }
 
-            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $inDialog || $node->type === 'core/dialog');
+            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $node->type === 'core/dialog' ? $node : $window);
         }
     }
 

@@ -1045,8 +1045,8 @@ export function Builder({
         );
 
     const targets = useMemo(
-        () => targetsOf(blocks, catalogue),
-        [blocks, catalogue],
+        () => targetsOf(blocks, catalogue, selected ?? ''),
+        [blocks, catalogue, selected],
     );
 
     // The anchors of a header or a footer have the address of whichever page is open.

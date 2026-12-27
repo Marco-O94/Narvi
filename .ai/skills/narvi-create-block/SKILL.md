@@ -347,7 +347,7 @@ repository: `install_block` refuses it on a site that does not ship `acme/checkl
   block is two composites.
 - An optional prop that the instance omits gives its `default` to the tree. Without one the key is removed, so when the target
   requires it, make it required in the composite too.
-- Every node of the tree has `type`, `version`, `props` and `children`, and no `id`.
+- Every node of the tree has `type`, `version`, `props` and `children`, and no `id`, unless an `action` written in the same tree acts on that block: see "Actions between blocks" in `docs/blocks.md`.
 
 ## 7. Verify
 
