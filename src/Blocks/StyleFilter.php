@@ -114,6 +114,12 @@ final class StyleFilter
 
     private int $at = 0;
 
+    /** What the rules say of the height of an image. */
+    public readonly ImageFrame $frame;
+
+    /** @var string|null the condition of the @media around the rule that is read, "" without one, null inside anything else */
+    private ?string $condition = '';
+
     /** @var array<string, true> */
     private array $variables = [];
 
@@ -133,6 +139,7 @@ final class StyleFilter
     {
         // Of a type only the "/" is not part of a name, and none has a "_", so no two types get the same.
         $this->prefix = str_replace('/', '_', $type).'_';
+        $this->frame = new ImageFrame;
     }
 
     /**
@@ -276,9 +283,14 @@ final class StyleFilter
     {
         if ($token[0] !== 'at') {
             $this->subjects = [];
-            $selector = $this->attempt($this->selector(...), $this->until(['{']));
+            $selector = $this->attempt($this->selector(...), $written = $this->until(['{']));
+            $declarations = $this->declarations();
 
-            return "$selector{".$this->declarations().'}';
+            if ($this->condition !== null) {
+                $this->frame->add($this->condition, self::text($written), $declarations);
+            }
+
+            return "$selector{".$declarations.'}';
         }
 
         $this->at++;
@@ -296,7 +308,12 @@ final class StyleFilter
         if (in_array($name, ['@media', '@container', '@supports', '@starting-style'], true)) {
             $condition = $this->attempt(fn (array $tokens): string => $this->condition($name, $tokens), $prelude);
 
-            return trim("$name $condition").'{'.$this->rules($moving, isInside: true).'}';
+            $around = $this->condition;
+            $this->condition = $name === '@media' && $around === '' ? $condition : null;
+            $rules = $this->rules($moving, isInside: true);
+            $this->condition = $around;
+
+            return trim("$name $condition").'{'.$rules.'}';
         }
 
         self::refuse('A style has only the rules @media, @container, @supports and @starting-style, and @keyframes outside of them. '.match ($name) {

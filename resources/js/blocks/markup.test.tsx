@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -59,13 +59,15 @@ afterEach(() => clean());
 
 /** The blocks as the server writes them and the browser takes them over, without a word in the console. */
 function show(...blocks: BlockNode[]) {
+    return showWith({ images }, ...blocks);
+}
+
+function showWith(
+    around: Pick<ComponentProps<typeof Frame>, 'images' | 'lead'>,
+    ...blocks: BlockNode[]
+) {
     const page: ReactNode = (
-        <Frame
-            header={[]}
-            footer={[]}
-            images={images}
-            hasMain={holdsMain(blocks)}
-        >
+        <Frame header={[]} footer={[]} {...around} hasMain={holdsMain(blocks)}>
             <Blocks blocks={blocks} />
         </Frame>
     );
@@ -410,9 +412,9 @@ test('an image of a drawing is one of the library', () => {
     expect(others).toHaveLength(0);
 });
 
-test('an image that is cropped at its sides gets a copy as wide as it is drawn', () => {
+/** A browser that says these sizes of every element once the functions that it gives are called. */
+function measureAs(box: { width: number; height: number }) {
     const tell: (() => void)[] = [];
-    const box = { width: 300, height: 600 };
     vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -429,6 +431,13 @@ test('an image that is cropped at its sides gets a copy as wide as it is drawn',
             disconnect() {}
         },
     );
+
+    return tell;
+}
+
+test('an image that is cropped at its sides gets a copy as wide as it is drawn', () => {
+    const box = { width: 300, height: 600 };
+    const tell = measureAs(box);
     const container = show(
         block(
             [
@@ -461,6 +470,29 @@ test('an image that is cropped at its sides gets a copy as wide as it is drawn',
     box.height = 200;
     act(() => tell.forEach((one) => one()));
     expect(image.sizes).toBe('2400px');
+    vi.stubGlobal('ResizeObserver', undefined);
+});
+
+test('the first image keeps the copy that the server preloaded when it is large enough', () => {
+    const tell = measureAs({ width: 300, height: 400 });
+    const sizes = 'max(100vw, calc(4 * (100svh)))';
+    const container = showWith(
+        { images: { [photo]: { ...images[photo], sizes } }, lead: photo },
+        block([element('img', { src: { prop: 'photo' }, alt: '' })], { photo }),
+    );
+    const image = container.querySelector('img')!;
+    const chosen = vi.spyOn(image, 'currentSrc', 'get');
+    image.style.objectFit = 'cover';
+    expect(image.sizes).toBe(sizes);
+
+    chosen.mockReturnValue('https://example.com/storage/media/a-1600.webp');
+    act(() => tell.forEach((one) => one()));
+    expect(image.sizes).toBe(sizes);
+
+    // The frame is taller than the style said.
+    chosen.mockReturnValue('https://example.com/storage/media/a-960.webp');
+    act(() => tell.forEach((one) => one()));
+    expect(image.sizes).toBe('max(100vw, 1600px)');
     vi.stubGlobal('ResizeObserver', undefined);
 });
 

@@ -40,7 +40,7 @@
             @if ($lead['srcset'] === '')
                 <link rel="preload" as="image" href="{{ $lead['src'] }}" fetchpriority="high">
             @else
-                <link rel="preload" as="image" imagesrcset="{{ $lead['srcset'] }}" imagesizes="100vw" fetchpriority="high">
+                <link rel="preload" as="image" imagesrcset="{{ $lead['srcset'] }}" imagesizes="{{ $lead['sizes'] }}" fetchpriority="high">
             @endif
         @endif
 

@@ -322,6 +322,8 @@ function drawOne(node: Node, use: Use, inSvg: boolean): ReactNode {
     );
 }
 
+const unknownImage: BlockImages[string] = { width: 0, height: 0, variants: [] };
+
 /**
  * An image that fills a frame of any shape. The browser chooses a copy by the width of the frame, and one that "object-fit: cover" crops at its
  * sides is drawn wider than that. One that is stretched to a taller frame needs the pixels of its height too.
@@ -331,9 +333,9 @@ function SharpImage({
     ...props
 }: Omit<ComponentProps<typeof BlockImage>, 'ref' | 'sizes'>) {
     const images = useContext(BlockImagesContext);
-    const { width, height } = Object.hasOwn(images, src)
+    const { width, height, variants } = Object.hasOwn(images, src)
         ? images[src]
-        : { width: 0, height: 0 };
+        : unknownImage;
     const element = useRef<HTMLImageElement>(null);
     const [drawn, setDrawn] = useState(0);
 
@@ -348,16 +350,23 @@ function SharpImage({
             )
                 ? Math.ceil((contentRect.height * width) / height)
                 : 0;
+            const { currentSrc } = target as HTMLImageElement;
+            const chosen =
+                variants.find((copy) => currentSrc.endsWith(copy.src))?.width ??
+                0;
 
-            // Never back to a smaller copy: the larger one is here already.
-            if (wide > contentRect.width + 1) {
+            // Never back to a smaller copy, and never another one when that of the browser is enough.
+            if (
+                wide > contentRect.width + 1 &&
+                chosen < wide * window.devicePixelRatio
+            ) {
                 setDrawn((before) => Math.max(before, wide));
             }
         });
         observer.observe(element.current!);
 
         return () => observer.disconnect();
-    }, [width, height]);
+    }, [width, height, variants]);
 
     return (
         <BlockImage

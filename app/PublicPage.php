@@ -103,9 +103,10 @@ final readonly class PublicPage
         $response = Inertia::render($component ?? 'site/page', [...$props, ...$own])->withViewData([
             ...$this->look($site, $page->look($site)),
             ...$appearance,
-            // The same candidates as BlockImage writes, or the browser may download two files.
+            // The same candidates and sizes as BlockImage writes, or the browser may download two files.
             'lead' => $lead === null ? null : [
                 'src' => $lead,
+                'sizes' => $images[$lead]['sizes'] ?? '100vw',
                 'srcset' => implode(', ', array_map(fn (array $variant): string => "{$variant['src']} {$variant['width']}w", $images[$lead]['variants'] ?? [])),
             ],
             'title' => $title,
@@ -312,9 +313,9 @@ final readonly class PublicPage
      * before it: loading it at once would then only delay what is seen first.
      *
      * @param  list<stdClass>  $blocks  with composites expanded
-     * @param  array<string, array{width: int, height: int, ...}>  $images  from Media::images()
+     * @param  array<string, array<string, mixed>>  $images  from Media::images(). That of a markup block gets its "sizes", for the browser too
      */
-    private function firstImage(array $blocks, array $images): ?string
+    private function firstImage(array $blocks, array &$images): ?string
     {
         $before = 0;
 
@@ -355,15 +356,15 @@ final readonly class PublicPage
      * Of a markup block the largest image that it shows once, because the order says little where parts overlap. One that repeats is a pattern, and one of the
      * style is not loaded by BlockImage.
      *
-     * @param  array<string, array{width: int, height: int, ...}>  $images
+     * @param  array<string, array<string, mixed>>  $images
      */
-    private static function largestDrawn(stdClass $block, array $images): ?string
+    private static function largestDrawn(stdClass $block, array &$images): ?string
     {
         $shown = [];
         $look = function (array $nodes) use (&$look, &$shown): void {
             foreach ($nodes as $node) {
                 if ($node instanceof stdClass && isset($node->tag)) {
-                    $shown[] = $node->tag === 'img' ? $node->attributes->src : null;
+                    $shown[] = $node->tag === 'img' ? (object) [...(array) $node->attributes->src, 'frame' => $node->frame ?? []] : null;
                     $look($node->children);
                 }
             }
@@ -372,16 +373,30 @@ final readonly class PublicPage
         $shown = array_filter($shown);
         $times = array_count_values(array_column($shown, 'prop'));
         $sizes = [];
+        $frames = [];
 
         foreach ($shown as $prop) {
             $src = $block->props->{$prop->prop} ?? $prop->default ?? null;
 
             if ($times[$prop->prop] === 1 && isset($images[$src]) && $images[$src]['width'] >= self::LEAD_WIDTH) {
                 $sizes[$src] = $images[$src]['width'] * $images[$src]['height'];
+                $frames[$src] = $prop->frame;
             }
         }
 
-        return $sizes === [] ? null : (string) array_search(max($sizes), $sizes, true);
+        if ($sizes === []) {
+            return null;
+        }
+
+        $src = (string) array_search(max($sizes), $sizes, true);
+
+        if ($frames[$src] !== []) {
+            // One that fills a frame is drawn as wide as the height of the frame asks.
+            $ratio = round($images[$src]['width'] / $images[$src]['height'], 4);
+            $images[$src]['sizes'] = implode(', ', array_map(fn (array $frame): string => trim("$frame[0] ".($frame[1] === null ? '100vw' : "max(100vw, calc($ratio * ($frame[1])))")), $frames[$src]));
+        }
+
+        return $src;
     }
 
     private static function imageIn(mixed $value, ?stdClass $schema): ?string

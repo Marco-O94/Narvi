@@ -7,6 +7,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A phone downloads the first photo of a page once, and no longer a smaller copy before the sharp one, when a markup block draws it in a frame as tall as its style says, such as the whole window.
 - The fallback of a block with code can say where the blocks inside it go, so visitors and search engines get them also before the approval, without JavaScript and after an error, and the builder shows them there.
 - The builder shows a page as visitors see it: it runs the blocks with code that an administrator approved and that visitors get, draws their windows open to be written in, and shows a tablet and a phone at their own width also for blocks whose style asks for the width of the window.
 - A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as a mockup, so that it looks the same. It compares the two at three widths, has a whole example, and says what is still different.

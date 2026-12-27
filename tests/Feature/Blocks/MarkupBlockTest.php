@@ -169,6 +169,25 @@ class MarkupBlockTest extends TestCase
         $this->get('/mark')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('lead', null));
     }
 
+    public function test_the_first_image_is_preloaded_in_the_size_that_its_frame_asks(): void
+    {
+        $manifest = json_decode(self::cover()['block.json']);
+        $manifest->style .= '.tile { height: 100svh } @media (max-width: 540px) { .tile { height: 90vh } }';
+        $photo = self::image(1600, 900);
+        $photo->forceFill(['variants' => [['width' => 480, 'path' => 'media/a-480.webp', 'bytes' => 1]]])->save();
+        $this->withCover(['block.json' => (string) json_encode($manifest)] + self::cover());
+
+        $cover = self::coverBlock();
+        $cover->props->photo = $photo->src();
+        Page::factory()->published()->create(['path' => '/haru', 'blocks' => [$cover, self::window()]]);
+
+        $sizes = '(max-width: 540px) max(100vw, calc(1.7778 * ((1 * 90vh)))), max(100vw, calc(1.7778 * ((1 * 100svh))))';
+        $this->withoutVite()->get('/haru')
+            ->assertSeeHtml('<link rel="preload" as="image" imagesrcset="/storage/media/a-480.webp 480w" imagesizes="'.$sizes.'" fetchpriority="high">')
+            // BlockImage writes the same.
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('images', fn (mixed $images): bool => data_get(json_decode((string) json_encode($images), true), [$photo->src(), 'sizes']) === $sizes));
+    }
+
     private static function window(): stdClass
     {
         return (object) [...(array) self::pageBlock('core/dialog', ['title' => 'Kyoto', 'label' => 'Open']), 'id' => 'kyoto'];

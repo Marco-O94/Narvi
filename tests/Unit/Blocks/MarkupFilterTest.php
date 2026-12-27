@@ -486,6 +486,45 @@ class MarkupFilterTest extends TestCase
     }
 
     /**
+     * @param  list<array{string, string|null}>|null  $expected
+     */
+    #[DataProvider('frames')]
+    public function test_the_height_of_an_image_is_read_from_the_style(string $style, ?array $expected): void
+    {
+        [$drawing, $violations] = self::read('<div class="hero"><div class="scene"><img class="photo" src="{{photo}}" alt="" /></div></div>', $style);
+
+        $this->assertSame([], $violations);
+        $this->assertSame($expected, $drawing->nodes[0]->children[0]->children[0]->frame ?? null);
+    }
+
+    /**
+     * @return array<string, array{string, list<array{string, string|null}>|null}>
+     */
+    public static function frames(): array
+    {
+        $fills = '.photo { position: absolute; height: 100%; object-fit: cover }';
+
+        return [
+            'its own' => ['.photo { height: 70svh; object-fit: cover }', [['', '70svh']]],
+            'of the element that it is placed in' => [".hero { position: relative; min-height: 100svh } $fills", [['', '(1 * 100svh)']]],
+            'through one that is stretched' => [".hero { position: relative; height: max(20rem, 60vw) } .scene { position: absolute; inset: 0 } $fills", [['', '(1 * max(20rem, 60vw))']]],
+            'with a least and a most' => ['.photo { height: 90vh; min-height: 400px; max-height: 900px !important }', [['', 'min(max(90vh, 400px), 900px)']]],
+            'by the width of the window, with a variable' => [
+                ".hero { --tall: 60vw; position: relative; height: var(--tall) } $fills @media (max-width: 760px) { .hero { --tall: 500px } } @media (max-width: 540px) { .photo { height: 89% } }",
+                [['(max-width: 540px)', '(0.89 * (500px))'], ['(max-width: 760px)', '(1 * (500px))'], ['', '(1 * (60vw))']],
+            ],
+            'only on a phone' => ['.photo { width: 100% } @media (max-width: 540px) { .photo { height: 80vh } }', [['(max-width: 540px)', '80vh'], ['', null]]],
+            'a part that is no image' => ['.photo::before, .photo:hover { height: 100vh }', null],
+            'all of it is shown' => ['.photo { height: 100vh; object-fit: contain }', null],
+            'a ratio' => ['.photo { width: 100%; aspect-ratio: 2; object-fit: cover }', null],
+            'a percentage of what has no height, or only a least one' => ['.scene { min-height: 100vh } .photo { height: 100% }', null],
+            'a size of the font' => ['.photo { height: 20em }', null],
+            'a condition that is not one of the window alone' => ['@media screen and (max-width: 540px) { .photo { height: 80vh } } @container (width > 1px) { .photo { height: 80vh } }', null],
+            'a variable of itself' => ['.photo { --a: calc(var(--a) + var(--a)); height: var(--a) }', null],
+        ];
+    }
+
+    /**
      * @param  list<string>  $children
      * @return array{stdClass, list<Violation>}
      */

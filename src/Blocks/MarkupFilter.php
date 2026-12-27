@@ -326,7 +326,9 @@ final class MarkupFilter
             $this->checkName($element);
         }
 
-        return (object) ['tag' => $tag, 'attributes' => $attributes, 'children' => $this->children($element, $depth + 1)];
+        $frame = $tag === 'img' ? $this->style->frame->heights($element) : [];
+
+        return (object) ['tag' => $tag, 'attributes' => $attributes, 'children' => $this->children($element, $depth + 1), ...$frame === [] ? [] : ['frame' => $frame]];
     }
 
     /**

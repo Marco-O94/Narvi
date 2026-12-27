@@ -9,6 +9,8 @@ export type BlockImages = Record<
         width: number;
         height: number;
         variants: { src: string; width: number }[];
+        /** Of the first image of a page, when its block says how tall it is drawn: the "sizes" that the server preloads it with. */
+        sizes?: string;
         /** Missing where nobody wrote who made the image. */
         credit?: {
             text: string | null;
@@ -88,7 +90,7 @@ export function BlockImage({
                     (opened
                         ? `min(100vw, ${image.width}px)`
                         : isLead
-                          ? '100vw'
+                          ? (image.sizes ?? '100vw')
                           : 'auto, 100vw'),
             })}
             // After "srcSet", or some browsers start to download the original.

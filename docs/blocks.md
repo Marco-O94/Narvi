@@ -400,8 +400,9 @@ For blocks in more than one place, give each slot a name, `<slot name="menu"></s
 ### An image that fills a frame
 
 - An `<img>` with `object-fit: cover` gets a copy as wide as the image is drawn, not as the frame. So does one that is stretched to a taller frame. Prefer it for a photo: it loads late, in the size that fits, and has an `alt`.
-- An image of the style is for a pattern or a mask. It has the largest copy, in the size of the original, and loads at once, also on a phone and far down the page: a photo there is heavier than an `<img>`.
+- An image of the style is for a pattern or a mask. It has the largest copy, in the size of the original, and loads at once, also on a phone and far down the page: a photo there is heavier than an `<img>`. CSS chooses between copies only by the density of the screen, which is the highest on a phone.
 - The page preloads the largest `<img>` of its first block, and not one that repeats, one under 480 pixels or one of the style.
+- That one is loaded once when the style writes the height of its frame, because the server reads it to ask for the copy that the browser will show: a `height` on the image, also a percentage of an element with a `height`, or a `min-height` when the image has `position: absolute`. It follows `var()`, `calc()` and `@media`. A frame that only a grid, an `aspect-ratio` or its content makes tall is measured in the browser, which can then load a second, larger copy.
 
 ### The approval
 
