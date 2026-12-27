@@ -403,7 +403,7 @@ When you publish a page that visitors should find, ask whether to add it to the 
 Before you say that a site is ready, go through the pages of `list_pages` and `get_site`:
 
 1. Every published page has a `description` of its own, and the site has one for the rest.
-2. The site has a `share_image`, an image of about 1200 x 630 pixels from `list_media`. If none fits, ask the user for one and add it with `upload_media`.
+2. The site has a `share_image`, an image of about 1200 x 630 pixels from `list_media`. If none fits, add one with `upload_media`, as for the images of a page.
    It also has an `icon`, a square image of at least 180 x 180 pixels, best a PNG of 512 x 512.
 3. `noindex` is `true` only on pages that visitors should not find with a search, such as a thank-you page.
 4. `discourage_search` is `false`, if the user wants the site to be found. Ask first: from then on search engines may list it.
