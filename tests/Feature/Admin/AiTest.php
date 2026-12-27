@@ -63,6 +63,18 @@ class AiTest extends TestCase
         $this->assertSame(['list_page_revisions', 'restore_page_revision', 'list_site_revisions', 'restore_site_revision'], array_column($groups['History'], 'name'));
     }
 
+    public function test_a_module_with_the_title_of_an_area_keeps_its_own_group(): void
+    {
+        $this->app->instance(Modules::class, $modules = new Modules);
+        $modules->include(['demo' => ['title' => 'Media']]);
+        $modules->tool('demo', DemoTotal::class);
+
+        $groups = array_values(array_filter($this->areas(User::factory()->create()), fn (array $group): bool => $group['title'] === 'Media'));
+
+        $this->assertCount(2, $groups);
+        $this->assertSame(['demo_total'], array_column($groups[1]['tools'], 'name'));
+    }
+
     public function test_the_snippets_are_for_this_site_and_hold_no_token(): void
     {
         $user = User::factory()->create();

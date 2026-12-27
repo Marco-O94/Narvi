@@ -261,7 +261,7 @@ export default function Ai({
                 >
                     <div className="@container divide-y">
                         {groups.map(({ title, tools }) => (
-                            <Collapsible key={title}>
+                            <Collapsible key={tools[0].name}>
                                 <h3 className="text-sm/6 font-semibold">
                                     <CollapsibleTrigger className="group flex w-full items-center gap-2 px-5 py-3 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:px-6">
                                         <ChevronRight

@@ -72,19 +72,17 @@ class AiController extends Controller
         $groups = array_fill_keys([...array_values(self::AREAS), 'Other'], []);
 
         foreach (NarviServer::catalogue() as $tool) {
-            $area = $titles[$tool['module'] ?? ''] ?? self::AREAS[rtrim(Str::afterLast($tool['name'], '_'), 's')] ?? 'Other';
+            $module = $titles[$tool['module'] ?? ''] ?? null;
+            $title = $module ?? self::AREAS[rtrim(Str::afterLast($tool['name'], '_'), 's')] ?? 'Other';
             // The rest tells the agent how to call it.
             $summary = Str::match('/^.*?(?=[.:!?](?:\s|$))/s', $tool['description']);
 
-            $groups[$area][] = [...$tool, 'description' => $summary === '' ? $tool['description'] : $summary];
+            // A module can have the title of an area, or of another module.
+            $group = $module === null ? $title : 'module '.$tool['module'];
+            $groups[$group]['title'] = $title;
+            $groups[$group]['tools'][] = [...$tool, 'description' => $summary === '' ? $tool['description'] : $summary];
         }
 
-        $groups = array_filter($groups);
-
-        return array_map(
-            fn (string $title, array $tools): array => ['title' => $title, 'tools' => $tools],
-            array_keys($groups),
-            array_values($groups),
-        );
+        return array_values(array_filter($groups));
     }
 }
