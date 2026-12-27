@@ -10,7 +10,8 @@ use stdClass;
 
 /**
  * The texts and the links in the props of blocks: which there are, and the same blocks with those of another language. The blocks themselves
- * are never changed. App\SiteFrame uses it for the header and the footer that a language shows as the site has them.
+ * are never changed. App\SiteFrame uses it for the header and the footer that a language shows as the site has them, and translate_page of the MCP
+ * server for a page.
  */
 final readonly class BlockTexts
 {
@@ -43,7 +44,7 @@ final readonly class BlockTexts
      *
      * @param  list<stdClass>  $blocks
      * @param  stdClass  $translations  by text
-     * @param  string  $language  one of the other languages of the site
+     * @param  string  $language  one of the languages of the site
      * @return list<stdClass>
      */
     public function translate(array $blocks, stdClass $translations, string $language): array
@@ -68,7 +69,7 @@ final readonly class BlockTexts
      *
      * @param  list<stdClass>  $blocks  as they are stored
      * @param  stdClass  $translations  by text
-     * @param  string  $language  one of the other languages of the site
+     * @param  string  $language  one of the languages of the site
      * @return list<stdClass>
      */
     public function start(array $blocks, stdClass $translations, string $language): array

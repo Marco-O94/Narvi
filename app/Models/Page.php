@@ -70,6 +70,9 @@ class Page extends Model
     /** What names the group of a page: its own id until it is tied to another one, so that a translation does not change the first page. */
     private const string GROUP = 'coalesce(translation_group, id::text)';
 
+    /** The page that this one was copied from by translation(), for what a module copies when it is created. Not stored. */
+    public ?self $translatedFrom = null;
+
     /** @var array<string, mixed> */
     protected $attributes = ['revision' => 1, 'noindex' => false, 'layout' => 'template', 'appearance' => 'auto', 'blocks' => '[]'];
 
@@ -180,7 +183,7 @@ class Page extends Model
     }
 
     /**
-     * Where visitors find the version of each of these pages in one of the other languages of the site.
+     * Where visitors find the version of each of these pages in a language of the site.
      *
      * @param  list<string>  $paths
      * @return array<string, string|null> by path, without those that no page has. Null when there is no public version
@@ -190,7 +193,7 @@ class Page extends Model
         return self::query()
             ->leftJoin('pages as versions', fn (JoinClause $join) => $join
                 ->whereRaw('coalesce(versions.translation_group, versions.id::text) = coalesce(pages.translation_group, pages.id::text)')
-                ->where('versions.language', $language)
+                ->where('versions.language', $language === Site::current()->language ? null : $language)
                 ->whereNotNull('versions.published_at')
                 ->whereNull('versions.deleted_at'))
             ->whereIn('pages.path', $paths)
@@ -288,6 +291,7 @@ class Page extends Model
         $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'blocks'])]);
         $copy->tie($this);
         $copy->path = $copy->usualPath();
+        $copy->translatedFrom = $this;
 
         return $copy;
     }

@@ -37,6 +37,7 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\TranslatePage;
 use App\Mcp\Tools\UploadMedia;
 use App\Mcp\Tools\ValidatePage;
 use App\Mcp\UnrecordedCall;
@@ -94,7 +95,7 @@ use Throwable;
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal. In a header with more than two links set "fold" of core/nav to "phone".
 
-    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others with "translation_of" of save_page. To translate a page, read it, write the texts in the other language yourself, and save them as a new page: Narvi translates nothing. The header and the footer of the site are around the pages of every language: write their texts in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
+    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others. To translate a page call translate_page with dry_run: true, which lists its texts, write each in the other language yourself, and call it again with them: it copies the blocks and saves a draft. Narvi translates nothing. When the new page needs other blocks, save it with save_page and "translation_of" instead. The header and the footer of the site are around the pages of every language: write their texts in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
@@ -149,6 +150,7 @@ class NarviServer extends Server
         ListPages::class,
         GetPage::class,
         SavePage::class,
+        TranslatePage::class,
         PublishPage::class,
         DeletePage::class,
         ListDeletedPages::class,

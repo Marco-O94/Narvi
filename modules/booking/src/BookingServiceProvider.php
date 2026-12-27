@@ -125,7 +125,29 @@ class BookingServiceProvider extends ServiceProvider
             default => null,
         });
 
-        $modules->turningOff('booking', Tidy::turnOff(...), 'Confirmed bookings stay valid for whoever made them, but their page, the calendar and the mails are gone while the module is off: download the list under Bookings first. Deleted for good: the bookings that nobody paid, also those that still wait for a payment, the requests that nobody accepted, the test bookings, and the mails that were sent or failed. The offers, the resources, the prices, the hours, the other bookings and their payments stay, and are there again when you turn it back on. The calendars of other sites are not read any more, and the addresses that you gave them answer nothing: a room that is sold there too can be booked twice. What was busy there counts again when you turn it back on, until it is read again. While it is off, a dispute or a refund made at Stripe or PayPal is not noted: look there when you turn it back on.');
+        $modules->turningOff(
+            'booking',
+            Tidy::turnOff(...),
+            deleted: [
+                'The bookings that nobody paid, also those that still wait for a payment',
+                'The requests that nobody accepted',
+                'The test bookings',
+                'The mails that were sent or failed',
+            ],
+            stays: [
+                'The offers and the resources',
+                'The prices and the hours',
+                'The other bookings and their payments',
+            ],
+            notes: [
+                'Confirmed bookings stay valid for whoever made them.',
+                'The pages of the bookings, the calendar and the mails are gone. Download the list under Bookings first.',
+                'The calendars of other sites are not read, and the addresses that you gave them answer nothing.',
+                'A room that is sold on another site too can be booked twice.',
+                'What was busy on other sites counts again when you turn it back on, until it is read again.',
+                'A dispute or a refund made at Stripe or PayPal is not noted. Look there when you turn it back on.',
+            ],
+        );
 
         RateLimiter::for('booking', function (Request $request): Limit|array {
             $name = Str::afterLast((string) $request->route()?->getName(), '.');

@@ -99,7 +99,7 @@ final class Modules
     /** @var array<string, Closure(): iterable<array{name: string, href: string|null, holds: mixed}>> by module */
     public private(set) array $images = [];
 
-    /** @var array<string, array{delete: Closure(): void, says: string|null}> by module */
+    /** @var array<string, array{delete: Closure(): void, says: array{deleted: list<string>, stays: list<string>, notes: list<string>}|null}> by module */
     public private(set) array $turningOff = [];
 
     /** @var array<string, Closure(): (string|null)> by module */
@@ -470,12 +470,17 @@ final class Modules
      * else it stored stays.
      *
      * @param  Closure(): void  $delete  in the transaction that turns it off
-     * @param  string|null  $says  what is deleted for good and what stays, for the question before it. Null when nobody would miss what is deleted
+     * @param  list<string>  $deleted  what is deleted for good, for the question before it. None of the lists when nobody would miss it
+     * @param  list<string>  $stays  what is there again when the module is turned back on
+     * @param  list<string>  $notes  what to know while it is off, in whole sentences
      */
-    public function turningOff(string $module, Closure $delete, ?string $says = null): void
+    public function turningOff(string $module, Closure $delete, array $deleted = [], array $stays = [], array $notes = []): void
     {
         $this->refuseUnless(! isset($this->turningOff[$this->name($module)]), $module, 'what it deletes when it is turned off');
-        $this->turningOff[$module] = ['delete' => $delete, 'says' => $says];
+        $this->turningOff[$module] = [
+            'delete' => $delete,
+            'says' => [...$deleted, ...$stays, ...$notes] === [] ? null : ['deleted' => $deleted, 'stays' => $stays, 'notes' => $notes],
+        ];
     }
 
     /**
