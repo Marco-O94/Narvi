@@ -76,6 +76,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- The recent changes beside the numbers of the visits say each change of a page once, with how many times it was made that day, such as edit (blocks) ×3.
 - A message of the contact form is marked as read as soon as somebody opens it in the panel, without a second button.
 - Before you turn off a module, the Marketplace lists what is deleted for good, what stays and what to know while it is off, in place of one long paragraph. The command narvi:modules:turn prints the same lists. A module of your own that gives turningOff() a text must give it lists now.
 - The screens of the panel, those of the modules included, say less and are quieter: shorter texts, the help of a choice in a tooltip, a mark only on what needs a look, and in most lists a click anywhere in a row opens it. What is said about money, tax, law, privacy or what cannot be undone stays in sight. Sign-in is now called Login in the menu. The public site does not change.

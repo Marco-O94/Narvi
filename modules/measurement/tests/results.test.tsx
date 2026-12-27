@@ -103,7 +103,12 @@ test('the page shows what a tool counted, whose visits, and the change that is c
                     page_id: 1,
                     path: '/about',
                     title: 'About us',
-                    summaries: ['Shorter title', 'New photo'],
+                    summaries: [
+                        'Shorter title',
+                        'New photo',
+                        'Shorter title',
+                        'Shorter title',
+                    ],
                     numbers: [
                         {
                             tool: source.tool,
@@ -131,7 +136,7 @@ test('the page shows what a tool counted, whose visits, and the change that is c
         'Page views 1,200 More 900 before',
         'The 28 days beforeLast 28 days',
         'Forms sent4  1 before',
-        'Shorter title; New photo, /about',
+        'Shorter title ×3; New photo, /about',
         '4010Less',
         'The whole site',
         'Days without numbers',
@@ -152,7 +157,7 @@ test('the page shows what a tool counted, whose visits, and the change that is c
             .click(),
     );
     expect(said()).toBe(
-        '1. Dec 10, About usShorter title; New photo. 40 page views in the 7 days before, 10 in the 7 days after.',
+        '1. Dec 10, About usShorter title ×3; New photo. 40 page views in the 7 days before, 10 in the 7 days after.',
     );
 
     const marks = [
