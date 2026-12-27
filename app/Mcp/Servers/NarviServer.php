@@ -199,16 +199,19 @@ class NarviServer extends Server
     /**
      * Every tool a client sees, those of the modules included, with what callOverHttp() asks for it.
      *
-     * @return list<array{name: string, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
+     * @return list<array{name: string, module: string|null, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
      */
     public static function catalogue(): array
     {
+        $modules = app(Modules::class)->tools;
+
         // Never started, so it reads and writes nothing.
-        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool): array {
+        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool) use ($modules): array {
             $arguments = (array) ($tool->toArray()['inputSchema']['properties'] ?? []);
 
             return [
                 'name' => $tool->name(),
+                'module' => array_find_key($modules, fn (array $tools): bool => in_array($tool::class, $tools, true)),
                 'description' => $tool->description(),
                 'scope' => self::scope($tool),
                 'writes' => self::writes($tool),

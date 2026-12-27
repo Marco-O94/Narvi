@@ -76,6 +76,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- On the page AI of the panel the tools of each module that is on have a group of their own, with the name of the module, and no longer stand together under Other.
 - The recent changes beside the numbers of the visits say each change of a page once, with how many times it was made that day, such as edit (blocks) ×3.
 - A message of the contact form is marked as read as soon as somebody opens it in the panel, without a second button.
 - Before you turn off a module, the Marketplace lists what is deleted for good, what stays and what to know while it is off, in place of one long paragraph. The command narvi:modules:turn prints the same lists. A module of your own that gives turningOff() a text must give it lists now.

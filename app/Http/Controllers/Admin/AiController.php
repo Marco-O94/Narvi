@@ -8,10 +8,11 @@ use App\Models\Revision;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Narvi\Core\Modules\Modules;
 
 class AiController extends Controller
 {
-    /** By the last word of the name of a tool, without its plural. Any other is in "Other". */
+    /** By the last word of the name of a tool of the core, without its plural. Any other is in "Other", and each module has a group. */
     private const array AREAS = [
         'page' => 'Pages',
         'site' => 'Site and theme',
@@ -31,13 +32,13 @@ class AiController extends Controller
     /**
      * Show how an agent works on the site: how to connect it, and the tools it gets.
      */
-    public function __invoke(): Response
+    public function __invoke(Modules $modules): Response
     {
         $endpoint = url('/mcp');
         $header = 'Bearer '.self::PLACEHOLDER;
 
         return Inertia::render('admin/ai', [
-            'groups' => $this->groups(),
+            'groups' => $this->groups($modules),
             'revisionsKept' => Revision::KEPT,
             'placeholder' => self::PLACEHOLDER,
             'connect' => [
@@ -65,12 +66,13 @@ class AiController extends Controller
     /**
      * @return list<array{title: string, tools: list<array<string, mixed>>}>
      */
-    private function groups(): array
+    private function groups(Modules $modules): array
     {
+        $titles = array_column($modules->all(), 'title', 'name');
         $groups = array_fill_keys([...array_values(self::AREAS), 'Other'], []);
 
         foreach (NarviServer::catalogue() as $tool) {
-            $area = self::AREAS[rtrim(Str::afterLast($tool['name'], '_'), 's')] ?? 'Other';
+            $area = $titles[$tool['module'] ?? ''] ?? self::AREAS[rtrim(Str::afterLast($tool['name'], '_'), 's')] ?? 'Other';
             // The rest tells the agent how to call it.
             $summary = Str::match('/^.*?(?=[.:!?](?:\s|$))/s', $tool['description']);
 
