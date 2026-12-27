@@ -8,7 +8,7 @@ import {
     SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import BlockController from '@/actions/App/Http/Controllers/Admin/BlockController';
 import type { BlockNode } from '@/blocks/render';
@@ -549,17 +549,14 @@ function Examples({ block, canManage }: { block: Block; canManage: boolean }) {
                 <Appear key={name}>
                     {isHeld && canManage && name ? (
                         // A page of the public site, so that nothing of the panel is around what nobody approved yet. Its headers let only the scripts
-                        // of the build run in it, which need the origin. At its whole width, because the style can ask for it: what is around scrolls.
-                        <iframe
+                        // of the build run in it, which need the origin.
+                        <FittedFrame
                             // Another content is at the same address.
                             key={block.review?.hash}
                             src={example.url(route(block.type), {
                                 query: { example: name },
                             })}
-                            title={t('Preview')}
-                            sandbox="allow-scripts allow-same-origin"
-                            style={{ width }}
-                            className="mx-auto h-[60svh] bg-background"
+                            width={width}
                         />
                     ) : nodes ? (
                         <BlockStage
@@ -579,6 +576,47 @@ function Examples({ block, canManage }: { block: Block; canManage: boolean }) {
                 </Appear>
             </div>
         </section>
+    );
+}
+
+/** A page of this width, made smaller to fit in the space there is. The page keeps its width, because the style of a block can ask for it. */
+function FittedFrame({ src, width }: { src: string; width: number }) {
+    const outer = useRef<HTMLDivElement>(null);
+    const [room, setRoom] = useState(0);
+
+    useEffect(() => {
+        const observer = new ResizeObserver(() =>
+            setRoom(outer.current!.clientWidth),
+        );
+        observer.observe(outer.current!);
+
+        return () => observer.disconnect();
+    }, []);
+
+    const scale = Math.min(1, room / width) || 1;
+
+    return (
+        <div
+            ref={outer}
+            className="relative mx-auto h-[60svh] overflow-hidden"
+            style={{ maxWidth: width }}
+        >
+            <iframe
+                src={src}
+                title={t('Preview')}
+                sandbox="allow-scripts allow-same-origin"
+                style={{
+                    width,
+                    height: `${100 / scale}%`,
+                    transform: `scale(${scale})`,
+                }}
+                className={cn(
+                    'absolute top-0 left-0 max-w-none origin-top-left bg-background',
+                    // Its scale is not known before the first measure.
+                    room === 0 && 'invisible',
+                )}
+            />
+        </div>
     );
 }
 
