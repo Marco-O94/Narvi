@@ -63,23 +63,26 @@ class CreateArticle extends SavePage
         $values = $request->all();
         [$title, $language] = [$values['title'] ?? null, $values['language'] ?? Site::current()->language];
 
+        $noPath = null;
+
         if (! array_key_exists('path', $values) && is_string($title) && is_string($language)) {
             $path = Addresses::current()->article($title, $language);
 
             if ($path === null && $title !== '') {
-                return $this->refuse([new Violation('arguments', '/path', 'required', 'No path can be made from this title, because it has no letters or digits that fit in an address. Send "path", such as "/articles/spring-roses".', $title)]);
+                $noPath = new Violation('arguments', '/path', 'required', 'No path can be made from this title, because it has no letters or digits that fit in an address. Send "path", such as "/articles/spring-roses".', $title);
             }
 
             $values = [...$values, ...array_filter(['path' => $path])];
         }
 
         // Together with the blocks of "composites", whose files are no part of the transaction.
-        return $installer->together(fn (): ResponseFactory => DB::transaction(function () use ($values, $rules, $validator, $registry, $installer): ResponseFactory {
+        return $installer->together(fn (): ResponseFactory => DB::transaction(function () use ($values, $rules, $noPath, $validator, $registry, $installer): ResponseFactory {
             $response = parent::run(new Request(Arr::only($values, self::OF_PAGE)), $validator, $registry, $installer);
             $result = $response->getStructuredContent() ?? [];
 
             if ($result['ok'] !== true) {
-                return $response;
+                // save_page finds the other mistakes too, but only says that the path is missing.
+                return $noPath === null ? $response : $this->refuse(array_map(fn (Violation $violation): Violation => $violation->path === '/path' ? $noPath : $violation, $result['violations']));
             }
 
             $page = $result['dry_run'] ? new Page(Arr::only($result['page'], ['title', 'path'])) : Page::query()->whereKey($result['page']['id'])->sole();
