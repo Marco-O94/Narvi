@@ -260,6 +260,26 @@ const catalogue = [
             properties: { label: { type: 'string' } },
         },
     }),
+    type('drawing', {
+        kind: 'markup',
+        children: ['*'],
+        props: {
+            type: 'object',
+            required: ['title'],
+            properties: { title: text },
+        },
+        drawing: {
+            nodes: [
+                {
+                    tag: 'h2',
+                    attributes: {},
+                    children: [{ prop: 'title', format: 'inline' }],
+                },
+                { slot: true },
+            ],
+            style: '',
+        },
+    }),
     type('call', {
         kind: 'composite',
         props: {
@@ -496,6 +516,30 @@ test('a text of a ready-made block is written in its own props, and a fixed one 
     // And it leads nowhere.
     expect(click(link).defaultPrevented).toBe(true);
     expect(host()).toBeNull();
+});
+
+test('a markup block is drawn from the catalogue, and its text and the blocks in it are written in place', () => {
+    open([
+        block('d', 'drawing', { title: 'Title' }, [
+            block('t', 'text', { text: 'one' }),
+        ]),
+    ]);
+    const title = on('d', 'h2');
+    click(on('d'));
+    click(on('d'));
+    write('Better');
+    // The same element, and not one that is new at each letter.
+    expect(on('d', 'h2')).toBe(title);
+    key('Escape');
+    click(on('t'));
+    click(on('t'));
+    write('two');
+    key('Escape');
+
+    // The builder has put a section around it.
+    const [drawing] = stored()[0].children;
+    expect(drawing.props).toEqual({ title: 'Better' });
+    expect(drawing.children[0].props).toEqual({ text: 'two' });
 });
 
 test('Enter in a list adds an item, and in an empty one ends it', () => {

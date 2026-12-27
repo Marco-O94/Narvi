@@ -20,7 +20,7 @@ use Throwable;
 
 #[Signature('narvi:make:block
     {type : Block type, as namespace/name}
-    {--kind=primitive : primitive (a React component) or composite (a tree of other blocks)}
+    {--kind=primitive : primitive (a React component), composite (a tree of other blocks) or markup (HTML, SVG and CSS, without script)}
     {--title= : Defaults to the name in words}
     {--description= : What the block is for; an agent chooses blocks by reading it}
     {--directory=blocks : Directory holding the blocks. Outside this repository a primitive does not pass narvi:verify, which needs the npm packages installed here}
@@ -86,15 +86,19 @@ class MakeBlock extends Command
         $root = preg_match('~^(/|[a-z]:[\\\\/])~i', $blocks) === 1 ? $blocks : base_path($blocks);
         $name = Str::after($type, '/');
 
-        if (! in_array($kind, ['primitive', 'composite'], true)) {
-            throw new RuntimeException("Unknown kind \"$kind\". Use primitive or composite.");
+        if (! in_array($kind, ['primitive', 'composite', 'markup'], true)) {
+            throw new RuntimeException("Unknown kind \"$kind\". Use primitive, composite or markup.");
         }
 
         if (realpath($root) === realpath(base_path('blocks')) && array_key_exists(Str::before($type, '/'), $modules->composites())) {
             throw new RuntimeException('That namespace belongs to a module. Create the block in the blocks/ directory of the module, or choose another namespace.');
         }
 
-        [$content, $props] = $kind === 'primitive' ? $this->primitive() : $this->composite($root, $blocks);
+        [$content, $props] = match ($kind) {
+            'primitive' => $this->primitive(),
+            'markup' => $this->markup(),
+            default => $this->composite($root, $blocks),
+        };
 
         $manifest = $this->encode([
             'contract' => 1,
@@ -150,7 +154,11 @@ class MakeBlock extends Command
             'directory' => "$blocks/$type",
             'files' => array_map(fn (string $file): string => "$blocks/$type/$file", array_keys($files)),
             'next' => [
-                "Edit $blocks/$type/block.json: ".($this->option('description') ? '' : 'rewrite the description, ').'declare the props'.($kind === 'primitive' ? ' and the accepted children.' : ' and build the tree.'),
+                "Edit $blocks/$type/block.json: ".($this->option('description') ? '' : 'rewrite the description, ').'declare the props'.match ($kind) {
+                    'primitive' => ' and the accepted children.',
+                    'markup' => ' and write the markup and the style.',
+                    default => ' and build the tree.',
+                },
                 ...($kind === 'primitive' ? ["Edit $blocks/$type/index.tsx: render those props."] : []),
                 "Edit $blocks/$type/fixtures.json: one example per case worth testing.",
                 'Run php artisan narvi:verify '.self::shell($blocks).' --json and fix every violation.',
@@ -174,6 +182,18 @@ class MakeBlock extends Command
             ],
             'children' => [],
         ], (object) ['text' => 'Hello']];
+    }
+
+    /**
+     * The same text as a primitive starts with.
+     *
+     * @return array{array<string, mixed>, stdClass} the rest of the manifest, and the fixture's props
+     */
+    private function markup(): array
+    {
+        [$content, $props] = $this->primitive();
+
+        return [[...$content, 'markup' => '<p class="text">{{text}}</p>', 'style' => '.text { color: var(--foreground); }'], $props];
     }
 
     /**

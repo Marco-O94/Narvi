@@ -10,13 +10,15 @@ use stdClass;
 final readonly class BlockDefinition
 {
     /**
-     * @param  'primitive'|'composite'  $kind
+     * @param  'primitive'|'composite'|'markup'  $kind
      * @param  stdClass  $props  JSON Schema of the block's props
      * @param  list<string>  $children  accepted child types; ['*'] accepts any
      * @param  list<stdClass>  $fixtures
      * @param  stdClass|null  $tree  only for composite blocks
      * @param  stdClass|null  $data  what the server adds on each view: "source", the function of a module, and "schema", what it gives. Only for primitive blocks
      * @param  list<string>  $actions  what an action of another block can make it do, from Actions::ALL. Only for primitive blocks
+     * @param  stdClass|null  $written  only for markup blocks: "markup" and "style", as the author wrote them, to read
+     * @param  stdClass|null  $drawing  only for markup blocks: "nodes" and "style", what MarkupFilter made of them, for the browser
      * @param  bool  $installed  installed at runtime, instead of shipped with the code
      */
     public function __construct(
@@ -33,6 +35,8 @@ final readonly class BlockDefinition
         public bool $installed = false,
         public ?stdClass $data = null,
         public array $actions = [],
+        public ?stdClass $written = null,
+        public ?stdClass $drawing = null,
     ) {}
 
     /**

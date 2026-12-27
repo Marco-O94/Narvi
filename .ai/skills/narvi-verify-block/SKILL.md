@@ -65,7 +65,7 @@ Each stage runs only when the one before it passes, so new violations may appear
 command again after each round.
 
 1. **The files of each block**: `file` and `json` on `block.json` and `fixtures.json`, and the schema keywords.
-2. **The rest of the manifest**: `namespace`, `bind`, patterns, defaults, other files. Then the fixtures
+2. **The rest of the manifest**: `namespace`, `bind`, the [markup and the style](#markup-and-style), patterns, defaults, other files. Then the fixtures
    against `props`, then `directory`.
 3. **Blocks together, and component source**: `reference`, `version`, `children`, `cycle`, `size`, `action`, `import`,
    `syntax`, `global`, `member`, `element`, `prop`, `url`.
@@ -90,6 +90,21 @@ When several blocks fail, fix first the block that the others use.
 | `schema`    | The validator could not use a schema. The message says why                                                                                                                          | Fix the `props` schema that the data is checked against                                        |
 | `data`      | A fixture has no `data` in a block with a source, or has some in another block, or a prop is named `data`                                                                           | Give each fixture what the source could answer, remove it, or rename the prop                  |
 
+### Markup and style
+
+Of a block of the kind `markup`. `path` is `/markup` or `/style`, and `found` is the part that is refused. The lists are in "Markup blocks" in `docs/blocks.md`. Do not look for another way to write what is refused: change the design.
+
+| Rule        | Meaning                                                                                                           | Fix                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `markup`    | It cannot be read, a browser would read another structure, or it has more than 1000 parts or 32 levels            | Close each element where it ends, put values in quotes, write `<tbody>`, remove comments. Draw less |
+| `element`   | An element that is not on the list, or one of a drawing outside an `<svg>`                                        | Use one of the list. What does something is another block                                           |
+| `attribute` | An attribute or a value that is not on the list, an address that is written, or an `<img>` without `src` or `alt` | Move a `style` to `style`. Make the address a prop                                                  |
+| `text`      | A word that is written in the markup                                                                              | Declare a prop for it, and write `{{name}}`                                                         |
+| `prop`      | A prop is not declared, does not suit its place, or the markup never shows it                                     | The message says which schema that place needs                                                      |
+| `id`        | An id is there twice, or something refers to one that is not there                                                | Correct the name                                                                                    |
+| `slot`      | `children` and `<slot></slot>` do not agree, or the slot is in an element such as `<p>`                           | One slot in a `<div>` when `children` is not `[]`, and none otherwise                               |
+| `style`     | The style holds a rule, a property, a function or a selector that is not on the lists                             | Write it another way, or leave it out. For colours use the variables of the theme                   |
+
 ### JSON Schema keywords
 
 The rule is the keyword that failed. In `block.json` outside `tree`, the contract refuses the manifest: compare
@@ -97,21 +112,21 @@ it with `schemas/block.json` and `schemas/props.json`. Under `/tree` in `block.j
 `fixtures.json`, a value usually breaks the `props` schema of a block: correct the value, or change that schema
 if the value should be allowed.
 
-| Rule                                                                       | Meaning                                              | Fix                                                                                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `required`                                                                 | A property is missing                                | Add it. In a prop schema: `type`, a top-level `description`, `items` and `maxItems` on arrays, `properties` and `additionalProperties` on objects |
-| `additionalProperties`                                                     | A property is not known there                        | Remove it. In a prop schema it is a keyword outside the subset                                                                                    |
-| `properties`                                                               | A primitive has a `tree`                             | Remove `tree`, or make it a composite                                                                                                             |
-| `type`                                                                     | The value has the wrong JSON type                    | Correct the value                                                                                                                                 |
-| `const`                                                                    | The value must be exactly one value                  | `contract` is `1`, `additionalProperties` is `false`                                                                                              |
-| `enum`                                                                     | The value is not one of those listed                 | Use a listed value. A `default` must be listed too                                                                                                |
-| `not`                                                                      | A top-level prop is named `key`, `ref` or `children` | Rename it. Child blocks go in `children`, not in a prop                                                                                           |
-| `pattern`                                                                  | A string has the wrong form, or a regex is not valid | Types are `namespace/name` in lowercase, prop names camelCase, fixture names lowercase with hyphens                                               |
-| `format`                                                                   | A string does not match its `format`                 | Write a valid value for that format                                                                                                               |
-| `minLength`, `maxLength`                                                   | Text too short or too long                           | `title` is 1 to 60 characters, a block's `description` 10 to 500                                                                                  |
-| `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | A number is out of its limits                        | Correct the number. `version` can only be `1`, and `maxItems` is 1000 at most                                                                     |
-| `minItems`, `maxItems`, `uniqueItems`                                      | An array is too short, too long or has duplicates    | Correct the array. A composite must have `"children": []`, and `fixtures.json` holds 1 to 50 fixtures                                             |
-| `maxProperties`                                                            | An object declares more than 50 props                | Group related props, or split the block                                                                                                           |
+| Rule                                                                       | Meaning                                                                                    | Fix                                                                                                                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required`                                                                 | A property is missing                                                                      | Add it. In a prop schema: `type`, a top-level `description`, `items` and `maxItems` on arrays, `properties` and `additionalProperties` on objects |
+| `additionalProperties`                                                     | A property is not known there                                                              | Remove it. In a prop schema it is a keyword outside the subset                                                                                    |
+| `properties`                                                               | A block has a field of another kind: a primitive with a `tree`, a composite with a `style` | Remove the field, or change the `kind`                                                                                                            |
+| `type`                                                                     | The value has the wrong JSON type                                                          | Correct the value                                                                                                                                 |
+| `const`                                                                    | The value must be exactly one value                                                        | `contract` is `1`, `additionalProperties` is `false`                                                                                              |
+| `enum`                                                                     | The value is not one of those listed                                                       | Use a listed value. A `default` must be listed too                                                                                                |
+| `not`                                                                      | A top-level prop is named `key`, `ref` or `children`                                       | Rename it. Child blocks go in `children`, not in a prop                                                                                           |
+| `pattern`                                                                  | A string has the wrong form, or a regex is not valid                                       | Types are `namespace/name` in lowercase, prop names camelCase, fixture names lowercase with hyphens                                               |
+| `format`                                                                   | A string does not match its `format`                                                       | Write a valid value for that format                                                                                                               |
+| `minLength`, `maxLength`                                                   | Text too short or too long                                                                 | `title` is 1 to 60 characters, a block's `description` 10 to 500                                                                                  |
+| `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | A number is out of its limits                                                              | Correct the number. `version` can only be `1`, and `maxItems` is 1000 at most                                                                     |
+| `minItems`, `maxItems`, `uniqueItems`                                      | An array is too short, too long or has duplicates                                          | Correct the array. A composite must have `"children": []`, and `fixtures.json` holds 1 to 50 fixtures                                             |
+| `maxProperties`                                                            | An object declares more than 50 props                                                      | Group related props, or split the block                                                                                                           |
 
 ### Blocks together
 

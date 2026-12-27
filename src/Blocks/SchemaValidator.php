@@ -16,7 +16,7 @@ final class SchemaValidator
     public const string SCHEMA_PREFIX = 'narvi://schemas/';
 
     /** The pattern of an address in the core blocks, which other blocks copy. */
-    private const string ADDRESS = "^(https://[^\\s\\p{Z}\u{FEFF}/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\u{FEFF}\\\\]*$";
+    public const string ADDRESS = "^(https://[^\\s\\p{Z}\u{FEFF}/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\u{FEFF}\\\\]*$";
 
     private Validator $validator;
 
@@ -77,6 +77,19 @@ final class SchemaValidator
         }
 
         return $error === null ? [] : $this->leaves($error, $file, $pathPrefix);
+    }
+
+    /**
+     * Whether a prop holds words. A pattern for all of the value, such as that of an address or of a name for code, is not for them: the fields of
+     * the panel decide by it too, in resources/js/components/blocks/field.tsx.
+     */
+    public static function isText(stdClass $schema): bool
+    {
+        return ! isset($schema->enum)
+            && ! property_exists($schema, 'const')
+            && ($schema->format ?? 'inline') === 'inline'
+            && ! in_array($schema->role ?? null, ['link', 'image'], true)
+            && preg_match('/^\^.*\$$/Ds', $schema->pattern ?? '') !== 1;
     }
 
     /**

@@ -39,6 +39,18 @@ class BlockLoaderTest extends TestCase
         $this->assertSame('integer', $block->props->properties->level->type);
     }
 
+    public function test_a_valid_markup_block_loads(): void
+    {
+        $this->write(self::markup(), component: false);
+
+        $block = (new BlockLoader)->load($this->directory);
+
+        $this->assertSame('markup', $block->kind);
+        $this->assertSame('<h2>{{text}} {{level}}</h2>', $block->written->markup);
+        $this->assertSame('h2', $block->drawing->nodes[0]->tag);
+        $this->assertSame('', $block->drawing->style);
+    }
+
     public function test_a_valid_composite_loads(): void
     {
         $this->write($this->composite(), component: false);
@@ -175,6 +187,15 @@ class BlockLoaderTest extends TestCase
             'too many fixtures' => ['fixtures.json', '', 'maxItems', [], array_map(fn (int $i): array => ['name' => "f$i", 'props' => ['text' => 'Hi', 'level' => 1]], range(1, 51))],
             'composite binding an undeclared prop' => ['block.json', '/tree/props/text', 'bind', [...$composite, 'tree' => ['type' => 'core/heading', 'version' => 1, 'props' => ['text' => ['$bind' => 'missing']], 'children' => []]], null, false],
             'composite binding with extra keys' => ['block.json', '/tree/children/0/props/text', 'bind', [...$composite, 'tree' => ['type' => 'core/stack', 'version' => 1, 'props' => (object) [], 'children' => [['type' => 'core/heading', 'version' => 1, 'props' => ['text' => ['$bind' => 'text', 'x' => 1]], 'children' => []]]]], null, false],
+            'markup without any' => ['block.json', '', 'required', ['kind' => 'markup'], null, false],
+            'markup in a primitive' => ['block.json', '', 'properties', ['markup' => '<p>{{text}}</p>']],
+            'a style in a composite' => ['block.json', '', 'properties', [...$composite, 'style' => 'p { top: 0 }'], null, false],
+            'markup with a tree' => ['block.json', '', 'properties', [...self::markup(), 'tree' => $composite['tree']], null, false],
+            'markup with a source' => ['block.json', '', 'properties', [...self::markup(), 'data' => ['source' => 'demo/products', 'schema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => (object) []]]], null, false],
+            'markup with actions' => ['block.json', '', 'properties', [...self::markup(), 'actions' => ['open']], null, false],
+            'markup with a component' => ['index.tsx', '', 'file', self::markup()],
+            'markup that is too long' => ['block.json', '/markup', 'maxLength', self::markup(str_repeat(' ', 65537)), null, false],
+            'markup that the filter refuses' => ['block.json', '/markup', 'element', self::markup('<script></script>'), null, false],
             'no fixtures' => ['fixtures.json', '', 'minItems', [], []],
             'fixture breaking the props schema' => ['fixtures.json', '/0/props/level', 'maximum', [], [['name' => 'default', 'props' => ['text' => 'Hi', 'level' => 9]]]],
             'fixture with an unknown prop' => ['fixtures.json', '/0/props', 'additionalProperties', [], [['name' => 'default', 'props' => ['text' => 'Hi', 'level' => 1, 'color' => 'red']]]],
@@ -321,6 +342,14 @@ class BlockLoaderTest extends TestCase
             'additionalProperties' => false,
             'properties' => ['text' => ['description' => 'The text.', ...$text]],
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function markup(string $markup = '<h2>{{text}} {{level}}</h2>'): array
+    {
+        return ['kind' => 'markup', 'markup' => $markup];
     }
 
     /**

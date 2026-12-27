@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Installs and removes blocks at runtime: the single gate for every way in.
  *
- * Only composites, which are JSON. Nothing in them is ever run.
+ * Only composites, which are JSON, and markup blocks, of which MarkupFilter keeps what it knows. Nothing in them is ever run.
  */
 final class Installer
 {

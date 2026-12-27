@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Support\Str;
 use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\SchemaValidator;
 use stdClass;
 
 /**
@@ -28,7 +29,7 @@ final readonly class BlockTexts
         $found = [];
 
         $this->rewrite(array_map($this->registry->expand(...), $blocks), function (string $value, stdClass $schema) use (&$found): string {
-            if (self::isText($schema) && trim($value) !== '' && ! in_array($schema, $found[$value] ?? [], true)) {
+            if (SchemaValidator::isText($schema) && trim($value) !== '' && ! in_array($schema, $found[$value] ?? [], true)) {
                 $found[$value][] = $schema;
             }
 
@@ -49,7 +50,7 @@ final readonly class BlockTexts
      */
     public function translate(array $blocks, stdClass $translations, string $language): array
     {
-        $blocks = $this->rewrite($blocks, fn (string $value, stdClass $schema): string => self::isText($schema) ? $translations->{$value} ?? $value : $value);
+        $blocks = $this->rewrite($blocks, fn (string $value, stdClass $schema): string => SchemaValidator::isText($schema) ? $translations->{$value} ?? $value : $value);
         $paths = [];
 
         $this->rewrite($blocks, self::leading(function (string $path) use (&$paths): string {
@@ -107,19 +108,6 @@ final readonly class BlockTexts
     }
 
     /**
-     * Whether a prop holds words. A pattern for all of the value, such as that of an address or of a name for code, is not for them: the fields of
-     * the panel decide by it too, in resources/js/components/blocks/field.tsx.
-     */
-    private static function isText(stdClass $schema): bool
-    {
-        return ! isset($schema->enum)
-            && ! property_exists($schema, 'const')
-            && ($schema->format ?? 'inline') === 'inline'
-            && ! in_array($schema->role ?? null, ['link', 'image'], true)
-            && preg_match('/^\^.*\$$/Ds', $schema->pattern ?? '') !== 1;
-    }
-
-    /**
      * What changes the paths of this site in a value: that of an address, without its "?" and its "#", or those of the links in a text.
      *
      * @param  Closure(string): string  $lead
@@ -130,7 +118,7 @@ final readonly class BlockTexts
         return function (string $value, stdClass $schema) use ($lead): string {
             $pattern = match (true) {
                 ($schema->format ?? null) === 'inline' => '~(?<=\]\()/[^?#()\s]*~',
-                isset($schema->format) || self::isText($schema) => null,
+                isset($schema->format) || SchemaValidator::isText($schema) => null,
                 default => '~^/[^?#]*~',
             };
 

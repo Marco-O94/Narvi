@@ -33,8 +33,8 @@
             "maximum": 1
         },
         "kind": {
-            "description": "primitive: a React component. composite: a tree of other blocks, no code.",
-            "enum": ["primitive", "composite"]
+            "description": "primitive: a React component. composite: a tree of other blocks, no code. markup: HTML, SVG and CSS from closed lists, no script.",
+            "enum": ["primitive", "composite", "markup"]
         },
         "title": {
             "type": "string",
@@ -131,29 +131,77 @@
         },
         "tree": {
             "$ref": "node.json#/$defs/template"
+        },
+        "markup": {
+            "description": "For a markup block: elements of HTML and SVG from schemas/markup.json, with {{name}} where a prop goes. A text that people read is always a prop.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+        },
+        "style": {
+            "description": "For a markup block: rules of CSS that reach only its own markup.",
+            "type": "string",
+            "maxLength": 32768
         }
     },
-    "if": {
-        "required": ["kind"],
-        "properties": {
-            "kind": {
-                "const": "composite"
+    "allOf": [
+        {
+            "if": {
+                "required": ["kind"],
+                "properties": {
+                    "kind": {
+                        "const": "composite"
+                    }
+                }
+            },
+            "then": {
+                "required": ["tree"],
+                "properties": {
+                    "children": {
+                        "maxItems": 0
+                    }
+                }
+            },
+            "else": {
+                "properties": {
+                    "tree": false
+                }
+            }
+        },
+        {
+            "if": {
+                "required": ["kind"],
+                "properties": {
+                    "kind": {
+                        "const": "markup"
+                    }
+                }
+            },
+            "then": {
+                "required": ["markup"]
+            },
+            "else": {
+                "properties": {
+                    "markup": false,
+                    "style": false
+                }
+            }
+        },
+        {
+            "if": {
+                "required": ["kind"],
+                "properties": {
+                    "kind": {
+                        "enum": ["composite", "markup"]
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "data": false,
+                    "actions": false
+                }
             }
         }
-    },
-    "then": {
-        "required": ["tree"],
-        "properties": {
-            "children": {
-                "maxItems": 0
-            },
-            "data": false,
-            "actions": false
-        }
-    },
-    "else": {
-        "properties": {
-            "tree": false
-        }
-    }
+    ]
 }

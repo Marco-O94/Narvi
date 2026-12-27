@@ -10,6 +10,7 @@ import {
 import type { ComponentType, FragmentInstance, ReactNode } from 'react';
 import { BlockId } from '@/blocks/actions';
 import { components } from '@/blocks/components';
+import { MarkupBlock } from '@/blocks/markup';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
@@ -45,6 +46,30 @@ export const OriginsContext = createContext<Record<string, string> | null>(
 export const TypeContext = createContext('');
 
 type AnyBlock = ComponentType<Props & { children?: ReactNode }>;
+
+/** Undefined when the build has no component for it. A markup block needs none: all that it draws is in the catalogue. */
+const componentOf = (type: BlockType | undefined): AnyBlock | undefined => {
+    if (type?.drawing) {
+        const { drawing } = type;
+
+        if (!markups.has(drawing)) {
+            markups.set(drawing, ({ children, ...props }) => (
+                <MarkupBlock drawing={drawing} props={props}>
+                    {children}
+                </MarkupBlock>
+            ));
+        }
+
+        return markups.get(drawing);
+    }
+
+    return type && Object.hasOwn(components, type.type)
+        ? (components[type.type] as unknown as AnyBlock)
+        : undefined;
+};
+
+/** The same component at each letter, or React would draw the block from the start. */
+const markups = new WeakMap<object, AnyBlock>();
 
 /** One block of the page, with no element around it: a grid gives its direct children their place. */
 export const CanvasBlock = memo(function CanvasBlock({
@@ -119,9 +144,7 @@ function Drawn({
         );
     }
 
-    const Block = Object.hasOwn(components, block.type)
-        ? (components[block.type] as unknown as AnyBlock)
-        : undefined;
+    const Block = componentOf(type);
 
     if (!type || !Block) {
         return (
@@ -186,11 +209,11 @@ const Answered = ({
         children(props)
     );
 
-/** A primitive inside a composite. The author selects the composite, and never this. */
+/** A block inside a composite. The author selects the composite, and never this. */
 function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, part.type);
-    const Block = components[part.type] as unknown as AnyBlock | undefined;
+    const Block = componentOf(type);
 
     if (!Block || !type) {
         return (

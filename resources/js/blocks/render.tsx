@@ -1,7 +1,9 @@
 import type { ComponentType, ReactNode } from 'react';
 import { BlockId } from '@/blocks/actions';
+import { MarkupBlock } from '@/blocks/markup';
+import type { Drawing } from '@/blocks/markup';
 
-/** A block after composites are expanded on the server: primitives only. */
+/** A block after composites are expanded on the server: a primitive or a markup block. */
 export type BlockNode = {
     /** Only of a block that an action can have as its target. */
     id?: string;
@@ -10,6 +12,8 @@ export type BlockNode = {
     children: BlockNode[];
     /** What the source of the block answered. Null when it did not, or the site does not have the block: it is left out. */
     data?: Record<string, unknown> | null;
+    /** Of a markup block, which has no component in the build. */
+    drawing?: Drawing;
 };
 
 /** Primitive components by block type. */
@@ -31,6 +35,24 @@ export function RenderBlock({
         return null;
     }
 
+    const children = node.children.map((child, index) => (
+        <RenderBlock
+            // A stored tree has no stable identity below the instance, and it never reorders.
+            // eslint-disable-next-line react/no-array-index-key
+            key={index}
+            node={child}
+            components={components}
+        />
+    ));
+
+    if (node.drawing) {
+        return (
+            <MarkupBlock drawing={node.drawing} props={node.props}>
+                {children}
+            </MarkupBlock>
+        );
+    }
+
     const Component = components[node.type] as unknown as AnyBlock | undefined;
 
     if (!Component) {
@@ -44,17 +66,7 @@ export function RenderBlock({
             {node.children.length === 0 ? (
                 <Component {...props} />
             ) : (
-                <Component {...props}>
-                    {node.children.map((child, index) => (
-                        <RenderBlock
-                            // A stored tree has no stable identity below the instance, and it never reorders.
-                            // eslint-disable-next-line react/no-array-index-key
-                            key={index}
-                            node={child}
-                            components={components}
-                        />
-                    ))}
-                </Component>
+                <Component {...props}>{children}</Component>
             )}
         </BlockId>
     );

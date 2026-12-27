@@ -306,6 +306,40 @@
     scroll-behavior: auto !important;
 }
 
+/* A markup block, whose style nobody of the project wrote: it stays in its place, and is cut off where that ends. No rule of it reaches this element. */
+[data-markup] {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    contain: content;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* In the builder and in an example, where no block moves by itself. The end of each animation stays. */
+[data-markup='still'] *,
+[data-markup='still'] ::before,
+[data-markup='still'] ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+}
+
+/* The blocks that a page puts in a markup block. The style around them stops here, and so does what a text would inherit from it. */
+[data-markup-slot] {
+    all: initial;
+    display: contents;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-variant-numeric: lining-nums;
+    line-height: 1.5;
+    tab-size: 4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
 /* In the builder, where the system or its own menu asked for less movement: nothing travels, and what comes or goes still fades. */
 :root[data-calm] *,
 :root[data-calm] ::before,

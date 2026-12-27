@@ -182,6 +182,7 @@ final readonly class BlockRegistry
             'props' => $block->props,
             'children' => $block->children,
             'tree' => $block->tree,
+            ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
             ...$block->data === null ? [] : ['data' => $block->data->source],
             ...$block->actions === [] ? [] : ['actions' => $block->actions],
         ], array_values($this->blocks));
@@ -237,8 +238,11 @@ final readonly class BlockRegistry
             $violations = Actions::ofProps($node->props, $block->props, $file, $path.'/props');
         }
 
-        // Only primitives reach the browser, so a composite counts as what it becomes, unless something is wrong and it is not expanded.
-        if (($block?->tree === null || $violations !== [] || $node->children !== []) && ($bytes -= strlen((string) json_encode($node->props))) < 0) {
+        // Of a markup block each use sends its drawing too.
+        $size = strlen((string) json_encode($node->props)) + ($block?->drawing === null ? 0 : strlen((string) json_encode($block->drawing)));
+
+        // A composite never reaches the browser, so it counts as what it becomes, unless something is wrong and it is not expanded.
+        if (($block?->tree === null || $violations !== [] || $node->children !== []) && ($bytes -= $size) < 0) {
             $stopped = true;
 
             return [new Violation($file, $path, 'size', sprintf(
@@ -321,7 +325,7 @@ final readonly class BlockRegistry
     }
 
     /**
-     * Replace every composite under an instance by its tree, leaving primitives only.
+     * Replace every composite under an instance by its tree, leaving primitives and markup blocks, each with its drawing.
      *
      * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
      * a block without an answer. Only the blocks that an action can have as its target keep their id.
@@ -343,6 +347,7 @@ final readonly class BlockRegistry
             'type' => $node->type,
             'props' => $node->props,
             'children' => array_map($this->expand(...), $node->children),
+            ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
         ];
     }
 

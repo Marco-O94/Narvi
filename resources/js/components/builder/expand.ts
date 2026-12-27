@@ -4,7 +4,7 @@ import type { Props, PropSchema } from '@/components/blocks/schema';
 import { retarget, typeOf } from '@/components/blocks/tree';
 import type { BlockType } from '@/components/blocks/tree';
 
-/** A part of a composite, ready to draw: a primitive. */
+/** A part of a composite, ready to draw: a primitive or a markup block. */
 export type Part = {
     /** Only of a block that an action can have as its target. */
     id?: string;

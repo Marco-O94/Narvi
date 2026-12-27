@@ -280,7 +280,8 @@ final class PageWarnings
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {
             $place = $isInside ? $path : "$path/$name";
 
-            if ($name === 'href' && is_string($item)) {
+            // Of a markup block the name can be any.
+            if (is_string($item) && ($name === 'href' || ($value instanceof stdClass && ($schema->properties->{$name}->role ?? null) === 'link'))) {
                 $this->links[] = [$item, $place];
             } elseif ($name === 'alt' && is_string($item) && trim($item) === '') {
                 $this->emptyAlts[] = $place;

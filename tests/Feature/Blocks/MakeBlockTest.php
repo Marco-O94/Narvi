@@ -87,7 +87,13 @@ class MakeBlockTest extends TestCase
         $this->assertSame('core/web-socket', $manifest['tree']['type']);
         $this->assertSame(['text' => ['$bind' => 'text']], $manifest['tree']['props']);
 
-        $this->assertVerified(2);
+        [$exit, $markup] = $this->make('site/drawing', ['--kind' => 'markup']);
+
+        $this->assertSame(0, $exit);
+        $this->assertCount(2, $markup['files']);
+        $this->assertSame('<p class="text">{{text}}</p>', $this->manifest('site/drawing')['markup']);
+
+        $this->assertVerified(3);
     }
 
     public function test_a_composite_keeps_the_children_and_optional_props_of_the_block_it_wraps(): void

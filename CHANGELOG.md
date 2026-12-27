@@ -7,6 +7,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A site can have blocks of a new kind, markup: a drawing or a layout in HTML, SVG and CSS that no other block has. Their texts, links and images are settings like those of any block, so people edit them in the builder and agents translate them. They hold no script, their style changes nothing around them or in the blocks inside them, and their movement stops with that of the page.
 - A section and a box can appear with a short movement when they first come into view, with Reveal in their settings. Without JavaScript, and for visitors who asked for less movement, the content is there at once.
 - The new block Motion toggle is a button that stops and starts the movement of a page. Animated images, such as a GIF, go on. Put it in the footer of the site or in a page where much moves.
 - A press on a button, an image or a styled text can act on another block of the page: open or close a window, show a tab or a slide, or open the menu of a navigation. Choose it under Action in the settings of the block. A dialog can have no button of its own, so that only a photo or a text opens it.
@@ -101,6 +102,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Upgrade notes
 
+- The version before does not know markup blocks. If you go back to it by hand, it says so in its log and leaves them out, with the blocks inside them: the pages that use one are shown without it, and keep it for when you update again.
 - The version before does not know the texture Paper and the nine new fonts. If you go back to it by hand while the theme uses one of them, the site shows the default theme. Before you go back, choose None and a font from before in the theme.
 
 ## [0.3.0] - 2026-12-25

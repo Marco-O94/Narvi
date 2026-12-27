@@ -3,7 +3,7 @@
 A block is a directory. `Narvi\Core\Blocks\BlockLoader::load($directory, $namespace)` is the only way in:
 it returns a `BlockDefinition` or throws `InvalidBlock` with every violation found.
 
-Blocks come from three places: `blocks/`, shipped with the code, the package of a [module](modules.md), for its composites,
+Blocks come from three places: `blocks/`, shipped with the code, the package of a [module](modules.md), for its composites and its markup blocks,
 and `storage/app/blocks/`, installed at runtime. See [Installing blocks at runtime](#installing-blocks-at-runtime).
 
 The loader is a trust boundary: an uploaded block goes through the same checks as a local one.
@@ -18,12 +18,13 @@ blocks/core/heading/
 
 The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `node.json`.
 
-## Two kinds
+## Three kinds
 
-| Kind        | What it is                      | Written by       | Needs a build |
-| ----------- | ------------------------------- | ---------------- | ------------- |
-| `primitive` | a React component               | a human or agent | yes           |
-| `composite` | a tree of other blocks, as JSON | an agent         | no            |
+| Kind                       | What it is                                          | Written by       | Needs a build |
+| -------------------------- | --------------------------------------------------- | ---------------- | ------------- |
+| `primitive`                | a React component                                   | a human or agent | yes           |
+| `composite`                | a tree of other blocks, as JSON                     | an agent         | no            |
+| [`markup`](#markup-blocks) | HTML, SVG and CSS from closed lists, without script | an agent         | no            |
 
 ## block.json
 
@@ -86,6 +87,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
 - `actions` lists what a press on another block can make this one do, for a primitive: see [Actions between blocks](#actions-between-blocks).
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
+- `markup` and `style` are for a [markup block](#markup-blocks).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
   in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
@@ -253,6 +255,109 @@ Rules:
 - A composite accepts no children.
 - A block of the tree has no `id`, unless an [action](#actions-between-blocks) of the same tree acts on it.
 
+## Markup blocks
+
+A markup block has a drawing or a layout that no other block can express, such as an illustration, a diagram or columns that overlap. It holds HTML, SVG and CSS from closed lists, and
+no script. Behaviour is never for it: that is a block of the lists below, or a primitive.
+
+```json
+{
+    "contract": 1,
+    "type": "site/growth",
+    "version": 1,
+    "kind": "markup",
+    "title": "Growth",
+    "description": "A ring in the main colour of the site, with a few words under it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "text",
+                "description": "A few words under the ring."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<figure class=\"ring\"><svg viewBox=\"0 0 120 120\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"60\" r=\"50\" /></svg><figcaption>{{label}}</figcaption></figure>",
+    "style": ".ring { display: grid; justify-items: center } circle { fill: none; stroke: var(--primary); stroke-width: 8 }"
+}
+```
+
+A whole one, with a gradient and a movement, is in `tests/fixtures/markup/site/growth-ring/`.
+
+`Narvi\Core\Blocks\MarkupFilter` is the one gate. `BlockLoader` calls it, so `narvi:verify`, `Installer` and every request that reads the blocks do. It parses the markup as a browser does and the style by the structure of CSS, keeps
+what is on the lists, and **refuses the rest: nothing is left out in silence**. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
+
+### Props in the markup
+
+**A text that people read or hear is always a prop**, so the builder edits it and `translate_page` translates it. What is written in the markup has only spaces, digits, punctuation, signs of mathematics such as `+` and `→`, and currencies.
+
+| Where                                         | The prop                                                                                                                                                                   |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text: `<p>{{label}}</p>`                    | A string for people, or a number. No `enum`, no `pattern` from `^` to `$`. With `"format": "inline"` it can hold bold, italic and links, but not in an `<a>` or an `<svg>` |
+| `aria-label`, `alt`                           | A string for people, without a `format`. `alt=""` is for a decoration                                                                                                      |
+| `href` of an `<a>`                            | A string with the `pattern` of `href` in `core/button`. It goes through `safeUrl`                                                                                          |
+| `src` of an `<img>`                           | A string with `"format": "image"`. [`BlockImage`](#showing-an-image) shows it, and without an address there is no image                                                    |
+| `class`                                       | A string with an `enum`: its value is the class, so `.calm` in the style is for `"tone": "calm"`                                                                           |
+| A number of a drawing, such as `r` or `width` | An `integer` or a `number`                                                                                                                                                 |
+
+- In an attribute the prop is the whole value. A prop that the page leaves out gives its `default`, or nothing.
+- Every prop of the block is in the markup. A list and an object are not for it: write the number of parts that the design needs, or let the page put blocks in the [slot](#the-blocks-inside-it).
+- Give the props a [role](#the-role-of-a-prop), as in a primitive. An object has one `link`, so with two links give the role to the first.
+- A text in an `<svg>` is changed in the settings of the block, and not in its place on the page.
+
+### Elements and attributes
+
+`schemas/markup.json` is the list, for the server and for the browser.
+
+- **HTML**: `div`, `section`, `article`, `figure`, `figcaption`, `h1` to `h6`, `p`, `blockquote`, `span`, `strong`, `em`, `b`, `i`, `small`, `mark`, `s`, `sub`, `sup`, `abbr`, `q`, `cite`, `code`, `br`, `hr`, lists, tables, `a` and `img`.
+- **SVG**: `svg`, `g`, the basic shapes and `path`, `text`, `tspan`, `textPath`, `title`, `desc`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern` and `marker`. No filters and no `use`: write the shape again.
+- **Attributes**: `class`, `id`, `role` (`img`, `presentation`, `none`, `group`, `list`, `listitem`), `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-hidden="true"`, those of the shapes, `colspan`, `rowspan` and `scope`.
+- Never: script, frames, forms and their fields, buttons, `<style>`, the attribute `style`, `on…`, `target`, `srcset`, `data-…`, `xmlns`, the animations of SVG, and any address that is written. `#name` is an element of the same block, in `href` and in `url(#name)`.
+- Each use of a block in a page has ids of its own, and what refers to them follows.
+- Write what a browser would read: each element closed where it ends, `<tbody>` in a table, values in quotes, no comment.
+- An `<svg>` that says nothing has `aria-hidden="true"`. One that says something has `role="img"` and an `aria-label`.
+
+### Style
+
+- **Rules**: `@media`, `@container`, `@supports` and `@keyframes`. `@container (width >= 42rem)` asks for the width of the page, [as every block does](#how-a-block-looks): no block is a container of its own.
+- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`. No attributes, and no rule inside another one.
+- **Values**: no `url()` but `url(#name)`, no `attr()`, no `!important`, no backslash. `position` is `static`, `relative` or `absolute`. A text in `content` has no words, as in the markup. A comment is dropped.
+- Also refused: whatever gives a name to the whole page or changes what the blocks inside it ask, such as `container`, `view-transition-name`, `anchor-name`, `counter-*` and `direction`. The violation names the property.
+- The classes, the variables and the `@keyframes` of a block are its own: no class of the site reaches it, so Tailwind does nothing there.
+- **Colours and fonts come from the variables of the [theme](site.md#theme)**, and then follow it, also in the dark theme and in a band: `--background`, `--foreground`, `--card`, `--card-foreground`, `--primary`, `--primary-hover`, `--primary-foreground`, `--highlight`, `--secondary`,
+  `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--danger`, `--danger-soft`, `--success`, `--success-soft`, `--warning`, `--warning-soft`, `--border`, `--input`, `--ring`, `--corner-sm`, `--corner-md`, `--corner-lg`, `--density`,
+  `--font-sans`, `--heading-font`, `--card-shadow` and `--raised-shadow`. A block sets variables of other names only. For a text in the colour of the brand use `--highlight`: `--primary` cannot be read on a light background.
+- A colour can also be written, such as `#fff` or `light-dark(#fff, #000)`. **Nobody checks its contrast**, and it does not follow the theme.
+
+### What it cannot reach
+
+- **Its style ends with it.** It is in `@scope`, from the block down to the slot. A Shadow DOM was left out: React cannot take over one that the server wrote, and the builder could not write texts in it.
+- **It keeps to its place.** The element around it cuts off what is drawn outside, also with `absolute` and a high `z-index`, and is never wider than what holds it. The ring around a link at its very edge is cut off too: leave some space.
+- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation. In the builder and in an example it stands still. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
+- `@scope` needs Chrome 118, Safari 17.4 or Firefox 146. An older browser shows the content without its style.
+- What it does not stop: a block can be ugly, very tall, slow to draw, or have a link that says one thing and leads to another.
+
+### The blocks inside it
+
+With `"children": ["*"]`, or a list of types, the markup has one `<slot></slot>` where the blocks go: in a `div`, `section`, `article`, `figure`, `blockquote`, `li`, `dd` or `td`.
+
+- The style stops there, and so does what a text inherits: a block inside has the colour, the font and the size that it has anywhere else in the site. For a dark surface put the markup block in a `core/section` with the background `primary`, and do not paint one behind the slot.
+- The blocks stand in the element around the slot: with `display: grid; gap: 1rem` there they have that space.
+
+### Limits
+
+| Limit               | Value                                                                 |
+| ------------------- | --------------------------------------------------------------------- |
+| `markup`            | 65536 characters                                                      |
+| `style`             | 32768 characters                                                      |
+| Elements and texts  | 1000                                                                  |
+| Depth               | 32 levels                                                             |
+| All that a page has | Each use counts with its whole drawing in the 1 MB of the rule `size` |
+
 ## Layout blocks
 
 Five primitives have no design of their own. A composite made of them can have nearly any design with no code, so a site gets a new one at
@@ -323,6 +428,7 @@ What they cannot do yet:
 - **A tile that is one link, or one button.** Put a `core/button`, or a `core/styled-text` with an `href` or an `action`, inside it.
 - **Another image in the dark theme.**
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
+- **A drawing, or parts that overlap.** That is a [markup block](#markup-blocks).
 - **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive: code, which enters through the repository.
 
 ### A photo behind the content
@@ -557,13 +663,14 @@ models each area as its own child block and restricts `children` to those types:
 ```sh
 php artisan narvi:make:block site/timeline --title="Timeline" --description="Dated events, from first to last."
 php artisan narvi:make:block site/intro --kind=composite
+php artisan narvi:make:block site/drawing --kind=markup
 php artisan narvi:make:block site/timeline --json  # the same result, for an agent
 ```
 
 It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
 wrapper around the first valid primitive in the directory, one of `core` when there is one, with every prop bound, so create a primitive
 first. `--directory` works on a directory other than `blocks/`, such as `modules/contact/blocks`. In `blocks/` the namespace
-of an installed module is refused. Outside the repository only a composite passes `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
+of an installed module is refused. Outside the repository only a composite and a markup block pass `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
 
 An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
 where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
@@ -582,19 +689,21 @@ with `file` relative to the project.
 
 Checks that only read files run first, on every block. The source rules parse `index.tsx`, so they need Node, but no build:
 
-| Rule               | Meaning                                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the contract rules | Everything in this document, per block.                                                                                                                           |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                    |
-| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                     |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                      |
-| `version`          | An instance names a version other than the installed one.                                                                                                         |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                            |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                |
-| the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`.           |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                              |
-| `action`           | A press has two things to do or none, or an [action](#actions-between-blocks) written in a tree acts on a block that the tree does not have or that cannot do it. |
-| `source`           | No installed module answers the `data.source` of a block.                                                                                                         |
+| Rule                                                           | Meaning                                                                                                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the contract rules                                             | Everything in this document, per block.                                                                                                                                        |
+| `directory`                                                    | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                 |
+| `shipped`                                                      | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                  |
+| `reference`                                                    | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                   |
+| `version`                                                      | An instance names a version other than the installed one.                                                                                                                      |
+| `children`                                                     | A block is nested under a block that does not accept it, at any depth.                                                                                                         |
+| `cycle`                                                        | A composite contains itself, directly or through other composites.                                                                                                             |
+| the source rules                                               | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`.                        |
+| `size`                                                         | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                           |
+| `action`                                                       | A press has two things to do or none, or an [action](#actions-between-blocks) written in a tree acts on a block that the tree does not have or that cannot do it.              |
+| `element`, `attribute`, `text`, `prop`, `id`, `slot`, `markup` | The `markup` of a [markup block](#markup-blocks) holds something that is not on its lists. `markup` is for one that a browser would read in another way, or that is too large. |
+| `style`                                                        | The `style` of a markup block holds something that is not on its lists.                                                                                                        |
+| `source`                                                       | No installed module answers the `data.source` of a block.                                                                                                                      |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -614,7 +723,7 @@ element of a block: its own fixture renders it alone. They apply when it is rend
 `--no-execute` skips `types`, `render` and `a11y`, so nothing in a block is run. Every other rule still applies. Where Node or its
 dependencies are missing, the source rules cannot run either: with `--no-execute` the report then lists "Component source"
 in `skipped` and the checks on the JSON files are made, and without it the report holds a `tooling` violation. A block
-installed at runtime is checked like `--no-execute`, and never needs Node: it is a composite, with no source.
+installed at runtime is checked like `--no-execute`, and never needs Node: it is a composite or a markup block, with no component.
 
 A component receives its props, plus `children` when the block accepts child blocks:
 
@@ -863,7 +972,7 @@ import { measure } from '@/lib/measure';
 
 ## Installing blocks at runtime
 
-A composite is JSON, so a site can install one without a build and without touching the repository. A primitive is
+A composite and a [markup block](#markup-blocks) are JSON, so a site can install one without a build and without touching the repository. A primitive is
 code: it enters only through the repository, so a site with a primitive of its own [updates with git](updates.md#a-site-deployed-with-git).
 
 There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
@@ -886,7 +995,7 @@ rules are added:
 
 | Rule        | Meaning                                                                                                                                         |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The block is not a composite.                                                                                                                   |
+| `kind`      | The block is a primitive.                                                                                                                       |
 | `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.                         |
 | `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                 |
 | `pattern`   | The type is not `namespace/name`.                                                                                                               |

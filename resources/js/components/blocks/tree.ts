@@ -1,4 +1,5 @@
 import type { What } from '@/blocks/actions';
+import type { Drawing } from '@/blocks/markup';
 import type { BlockNode } from '@/blocks/render';
 import { initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -16,13 +17,15 @@ export type BlockInstance = {
 export type BlockType = {
     type: string;
     version: number;
-    kind: 'primitive' | 'composite';
+    kind: 'primitive' | 'composite' | 'markup';
     title: string;
     description: string;
     props: PropSchema;
     children: string[];
-    /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for a primitive. */
+    /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for the others. */
     tree?: BlockNode | null;
+    /** What a markup block draws. */
+    drawing?: Drawing;
     /** The function of a module that says what the block shows, on each view of the page. */
     data?: string;
     /** What the action of another block can make it do. */

@@ -54,12 +54,13 @@ final class BlockLoader
 
         // What is installed at runtime is configuration: code enters only through the repository. Alone, because to fix whatever else is wrong with it would lead nowhere.
         if ($installed && ($manifest->kind ?? null) === 'primitive') {
-            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind)]);
+            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind)]);
         }
 
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
 
         $violations = [...$violations, ...$fixtureViolations];
+        $drawing = null;
 
         // The checks below read fields the schemas guarantee, so they need both files valid.
         if ($violations === [] && $installed) {
@@ -70,11 +71,13 @@ final class BlockLoader
         if ($violations === []) {
             /** @var stdClass $manifest */
             /** @var list<stdClass> $fixtures */
+            [$drawing, $refused] = $manifest->kind === 'markup' ? MarkupFilter::read($manifest) : [null, []];
             $violations = [
                 ...$this->checkNamespace($manifest, $namespace),
                 ...$this->checkPropsSchema($manifest->props, '/props'),
                 ...$this->checkData($manifest),
                 ...$this->checkBindings($manifest),
+                ...$refused,
                 ...$this->checkFiles($manifest, $directory),
             ];
 
@@ -104,6 +107,8 @@ final class BlockLoader
             installed: $installed,
             data: $manifest->data ?? null,
             actions: $manifest->actions ?? [],
+            written: $drawing === null ? null : (object) ['markup' => $manifest->markup, 'style' => $manifest->style ?? ''],
+            drawing: $drawing,
         );
     }
 
@@ -419,7 +424,7 @@ final class BlockLoader
 
             if (! in_array($entry, $expected, true)) {
                 $violations[] = new Violation($entry, '', 'file', $entry === self::COMPONENT
-                    ? 'A composite block has no code: remove index.tsx.'
+                    ? 'Only a primitive block has code: remove index.tsx.'
                     : 'Unexpected entry. A block directory holds only: '.implode(', ', $expected).'.');
             } elseif (is_link($path) || ! is_file($path)) {
                 $violations[] = new Violation($entry, '', 'file', 'The file is missing or is not a regular file.');
