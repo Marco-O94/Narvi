@@ -58,7 +58,8 @@ class PageRequest extends PageBlocksRequest
     {
         return [...parent::after($pages), function (Validator $validator): void {
             $page = clone $this->target();
-            $page->fill([...$this->safe()->only(['layout']), ...$this->theme()]);
+            // Not safe(), which stops here when another field is wrong, and says nothing of what is checked below.
+            $page->fill([...in_array($layout = $this->input('layout'), Page::LAYOUTS, true) ? ['layout' => $layout] : [], ...$this->theme()]);
 
             foreach ($page->themeViolations() as $violation) {
                 $validator->errors()->add($violation->file.$violation->path, StoredText::ofViolation($violation->message));

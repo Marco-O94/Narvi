@@ -12,6 +12,7 @@ use App\Theme;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Vite as ViteAssets;
 use Illuminate\Foundation\ViteException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -113,7 +114,8 @@ final readonly class Checks
     {
         try {
             // Laravel says nothing when there is no list of fonts, and the page then has none.
-            $areServed = (string) Vite::fonts(Theme::fonts($theme)) !== '';
+            // A copy, because Vite writes a font only once: the page that shows this would then not preload its own.
+            $areServed = (string) (clone app(ViteAssets::class))->fonts(Theme::fonts($theme)) !== '';
         } catch (ViteException) {
             $areServed = false;
         }

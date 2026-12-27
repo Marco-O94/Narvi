@@ -71,6 +71,7 @@ class BlockController extends Controller
 
         $budget = BlockRegistry::MAX_BLOCKS;
         $bytes = BlockRegistry::MAX_BYTES;
+        $usages = $installer->usages($block->type);
         $types = [...$block->children, ...($block->inner() === null ? [] : self::types($block->inner()))];
 
         return Inertia::render('admin/blocks/show', [
@@ -89,12 +90,12 @@ class BlockController extends Controller
                 'slots' => $block->drawing->slots ?? [],
                 'written' => $block->written,
                 'review' => $this->review($block),
-                'code' => $block->isSent() && $request->user()?->can('administer') === true ? $this->code($block, $registry) : null,
+                'code' => $block->isSent() && $request->user()?->can('administer') === true ? $this->code($block, $registry, $usages) : null,
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
             // The blocks of the tree and those it can hold that are there, for their names.
             'parts' => (object) array_map(fn (BlockDefinition $part): string => $part->title, array_intersect_key($registry->blocks, array_flip($types))),
-            'usages' => array_values(self::places(array_values(array_unique(array_column($installer->usages($block->type), 'file'))))),
+            'usages' => array_values(self::places(array_values(array_unique(array_column($usages, 'file'))))),
             // Only when the dialog that goes back to it asks: an old version can be large.
             'version' => Inertia::optional(fn (): ?array => $request->user()?->can('administer') === true
                 ? BlockVersion::query()->where('type', $block->type)->findOrFail($request->integer('version'))->only(['id', 'files'])
@@ -161,7 +162,7 @@ class BlockController extends Controller
             [$blocks] = (new PageValidator($revealed))->inSections([self::withIds(self::instance($block, $fixture))], isBlank: true);
 
             $nonce = Vite::useCspNonce();
-            $response = app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'theme' => $this->pageOf($block->type)?->theme, 'noindex' => true, 'blocks' => $blocks]), isExample: true);
+            $response = app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'theme' => $this->pageOf(app(Installer::class)->usages($block->type))?->theme, 'noindex' => true, 'blocks' => $blocks]), isExample: true);
             $response->headers->set('Content-Security-Policy', "script-src 'nonce-$nonce' 'strict-dynamic'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 
             return $response;
@@ -309,13 +310,15 @@ class BlockController extends Controller
 
     /**
      * The one page with a look of its own that a block was drawn for. Null when it has the look of the site, or more pages use it.
+     *
+     * @param  list<Violation>  $usages  of the block, from the Installer
      */
-    private function pageOf(string $type): ?Page
+    private function pageOf(array $usages): ?Page
     {
-        $paths = array_map(fn (string $owner): string => Str::after($owner, 'page '), array_column(app(Installer::class)->usages($type), 'file'));
-        $pages = Page::query()->whereIn('path', $paths)->get();
+        // "page /about", and the version of it that waits.
+        $paths = array_unique(array_filter(array_map(fn (Violation $usage): string => Str::after($usage->file, 'page '), $usages), fn (string $path): bool => str_starts_with($path, '/')));
 
-        return $pages->count() === 1 && $pages[0]->layout === 'blank' ? $pages[0] : null;
+        return count($paths) === 1 ? Page::query()->where('layout', 'blank')->where('path', reset($paths))->first(['id', 'path', 'layout', 'theme']) : null;
     }
 
     /**
@@ -356,9 +359,10 @@ class BlockController extends Controller
     /**
      * What an administrator needs to check, build, look at and compare a block with code. Its code runs only in the frame of the screen.
      *
+     * @param  list<Violation>  $usages
      * @return array<string, mixed>
      */
-    private function code(BlockDefinition $block, BlockRegistry $registry): array
+    private function code(BlockDefinition $block, BlockRegistry $registry, array $usages): array
     {
         $versions = BlockVersion::query()->with('user:id,name')->where('type', $block->type)->latest('approved_at')->latest('id')->get(['id', 'type', 'hash', 'user_id', 'approved_at']);
         $before = $versions->firstWhere(fn (BlockVersion $version): bool => $version->hash !== $block->hash);
@@ -371,7 +375,7 @@ class BlockController extends Controller
             // The version that was approved before this content, to compare with.
             'before' => $before === null ? null : BlockVersion::query()->whereKey($before->id)->sole()->files,
             'examples' => $this->examples($revealed, $revealed->blocks[$block->type], $block->fixtures, $budget, $bytes),
-            'theme' => Theme::css($this->pageOf($block->type)?->look(Site::current()) ?? Site::current()->theme),
+            'theme' => Theme::css($this->pageOf($usages)?->look(Site::current()) ?? Site::current()->theme),
             // What visitors have while they do not get the block, for its first example.
             'fallback' => $this->fallback($block, $registry),
             'stopped' => self::stopped($block),

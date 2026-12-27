@@ -260,6 +260,8 @@ class PublicPageTest extends TestCase
         $theme = Theme::defaults();
         $this->buildFonts(['instrument-sans']);
         $this->assertSame('ok', Checks::fonts($theme)->status);
+        // The page that asked still writes them.
+        $this->assertStringContainsString('as="font"', (string) Vite::fonts());
 
         $theme->font_heading = 'newsreader';
         $this->assertSame('warning', Checks::fonts($theme)->status);
@@ -432,6 +434,7 @@ class PublicPageTest extends TestCase
         File::put("$directory/fonts-manifest.dev.json", (string) json_encode([
             'version' => 1,
             'families' => array_fill_keys($aliases, []),
+            'preloads' => array_map(fn (string $alias): array => ['alias' => $alias, 'url' => "/build/assets/$alias.woff2", 'type' => 'font/woff2'], $aliases),
             'style' => ['inline' => implode($styles), 'familyStyles' => $styles],
         ]));
         File::put("$directory/hot", 'http://localhost');

@@ -15,7 +15,9 @@ use App\Models\Page;
 use App\Models\User;
 use App\PageWarnings;
 use App\Site;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -93,6 +95,27 @@ class ImportPageTest extends TestCase
 
         $this->get(route('admin.blocks.show', ['site', 'blossom-hero']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.slots', ['motion', 'air']));
         $this->get(route('admin.blocks.show', ['site', 'turning-row']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.code.theme', fn (string $css): bool => str_contains($css, '#fcf1e2')));
+    }
+
+    public function test_the_page_of_a_block_is_found_without_reading_the_blocks_of_every_page_twice(): void
+    {
+        $this->send();
+        $this->actingAs(User::factory()->admin()->create());
+        $read = [];
+        DB::listen(function (QueryExecuted $query) use (&$read): void {
+            if (preg_match('/^select (?!count)(.*) from "pages"/', $query->sql, $match) === 1) {
+                $read[] = $match[1];
+            }
+        });
+
+        $this->get(route('admin.blocks.show', ['site', 'turning-row']))->assertOk();
+        $this->assertSame(['"path", "blocks"', '"id", "path", "layout", "theme"', '"id", "title", "path"'], $read);
+
+        // With two there is no page to look like, and none is read.
+        Page::sole()->replicate()->fill(['path' => '/natsu'])->save();
+        $read = [];
+        $this->withoutVite()->get(route('admin.blocks.example', ['site', 'arrow-button']))->assertOk()->assertViewHas('theme', '');
+        $this->assertSame(['"path", "blocks"'], $read);
     }
 
     public function test_what_it_has_of_its_own_stays_with_it(): void

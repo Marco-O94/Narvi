@@ -191,6 +191,8 @@ class PagesTest extends TestCase
 
         $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $faint])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme/text/light']]);
         $this->putJson(route('admin.pages.update', $page), [...$sent, 'layout' => 'template', 'theme' => $paper])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme']]);
+        // All that is wrong at once.
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'title' => '', 'language' => 'zz', 'theme' => $faint])->assertUnprocessable()->assertJsonStructure(['errors' => ['title', 'language', 'theme/text/light']]);
         $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $paper])->assertRedirect();
         $this->assertEquals($paper, json_decode((string) json_encode($page->refresh()->theme), true));
     }
