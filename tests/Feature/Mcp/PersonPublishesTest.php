@@ -23,6 +23,7 @@ use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
 use App\Mcp\Tools\TranslatePage;
+use App\Mcp\Tools\UploadMedia;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Proposal;
@@ -101,6 +102,8 @@ class PersonPublishesTest extends TestCase
             [RemoveBlock::class, ['type' => 'site/other']],
             // The text that a block gets when a person adds the image later.
             [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],
+            // Dry, because the library of this test is the real directory.
+            [UploadMedia::class, ['data' => base64_encode((string) file_get_contents(dirname(__DIR__, 2).'/fixtures/images/small.png')), 'filename' => 'chair.png', 'dry_run' => true]],
             // Only who uses the panel sees it.
             [SaveDashboard::class, ['revision' => 2, 'sections' => Dashboard::DEFAULT]],
         ];

@@ -56,7 +56,11 @@ import type { DragSource } from '@/components/builder/drag/drag';
 import { Ghost } from '@/components/builder/drag/ghost';
 import { EditTab, partOfProp } from '@/components/builder/edit-tab';
 import type { EditPart } from '@/components/builder/edit-tab';
-import { createElements } from '@/components/builder/elements';
+import {
+    blockAt,
+    createElements,
+    shownOf,
+} from '@/components/builder/elements';
 import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
 import { IconButton } from '@/components/icon-button';
@@ -117,6 +121,7 @@ export type BuilderProps = {
               share_image: string | null;
               noindex: boolean;
               layout: PageDocument['layout'];
+              appearance: PageDocument['appearance'];
               blocks: BlockInstance[];
           })
         | null;
@@ -185,6 +190,7 @@ export function Builder({
         share_image: page?.share_image ?? '',
         noindex: page?.noindex ?? false,
         layout: page?.layout ?? 'template',
+        appearance: page?.appearance ?? 'auto',
         ...((site?.languages?.length ?? 0) > 1 && {
             language: page?.language ?? site!.languages![0],
             translation_of: page?.versions?.[0]?.path ?? '',
@@ -214,7 +220,8 @@ export function Builder({
     const [width, setWidth] = usePreviewWidth();
     const [zoom, setZoom] = useState<Zoom>('fit');
     const { resolvedAppearance } = useAppearance();
-    const [look, setLook] = useState(resolvedAppearance);
+    const [chosenLook, setLook] = useState(resolvedAppearance);
+    const look = doc.appearance === 'auto' ? chosenLook : doc.appearance;
     const { siteTheme } = usePage().props;
     const [isPreview, setPreview] = useState(false);
     // What was dragged last, and whether it still is.
@@ -668,19 +675,15 @@ export function Builder({
     const enter = () => {
         const text =
             selected !== null &&
-            elements
-                .of(selected)
-                .map((element) =>
-                    element.matches('[data-text]')
-                        ? element
-                        : element.querySelector<HTMLElement>('[data-text]'),
-                )
-                .find(
-                    (text) =>
-                        text
-                            ?.closest('[data-block]')
-                            ?.getAttribute('data-block') === selected,
-                );
+            shownOf(
+                elements
+                    .of(selected)
+                    .flatMap((element) => [
+                        ...(element.matches('[data-text]') ? [element] : []),
+                        ...element.querySelectorAll<HTMLElement>('[data-text]'),
+                    ])
+                    .filter((text) => blockAt(text) === selected),
+            );
 
         if (text) {
             writing.open(text, selected as string);
@@ -1078,6 +1081,7 @@ export function Builder({
                                     revision={saving.revision}
                                     isNavigatorOpen={isNavigatorOpen}
                                     look={look}
+                                    isLookFixed={doc.appearance !== 'auto'}
                                     past={builder.past}
                                     future={builder.future}
                                     onStep={step}

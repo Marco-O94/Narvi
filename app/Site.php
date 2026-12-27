@@ -481,6 +481,10 @@ final readonly class Site
             );
         }
 
+        if (isset($values['theme'])) {
+            $values['theme'] = Theme::completed($values['theme']);
+        }
+
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
         return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
             'theme' => Theme::defaults(),
@@ -555,7 +559,11 @@ final readonly class Site
             Setting::query()->insertOrIgnore(['key' => 'site.revision', 'value' => '0']);
             RevisionConflict::check('site', $this->revision, Setting::query()->lockForUpdate()->findOrFail('site.revision')->value);
 
-            $state = array_diff_key(get_object_vars($this), ['revision' => null]);
+            $state = [...array_diff_key(get_object_vars($this), ['revision' => null]), 'theme' => Theme::toStore($this->theme)];
+
+            if (isset($values['theme'])) {
+                $values['theme'] = Theme::toStore($values['theme']);
+            }
 
             foreach ($values as $name => $value) {
                 // The column takes no null, and an empty description means none.

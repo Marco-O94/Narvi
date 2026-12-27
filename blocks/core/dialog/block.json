@@ -1,0 +1,74 @@
+{
+    "contract": 1,
+    "type": "core/dialog",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Dialog",
+    "description": "A button that opens a window over the page, with the blocks inside it. Use it for details that some visitors want and that would interrupt the others, such as a size guide, the full terms or a form. What everybody must read does not belong in it: many never open it. For questions with answers use core/faq, and for alternatives core/tabs. Put it inside a core/section, and no core/section inside it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "label",
+            "title"
+        ],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "none",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "description": "The text of the button, not blank. Two to four words that say what opens, such as \"See the opening hours\"."
+            },
+            "title": {
+                "type": "string",
+                "role": "heading",
+                "pattern": "\\S",
+                "maxLength": 120,
+                "description": "The title of the window, not blank. It is the name that screen readers say when the window opens, and the blocks inside need no other title that says the same. It is a title of level 2: give those inside level 3."
+            },
+            "variant": {
+                "type": "string",
+                "enum": [
+                    "primary",
+                    "secondary",
+                    "outline",
+                    "link"
+                ],
+                "default": "primary",
+                "description": "Emphasis, from strongest to weakest. The same looks as those of core/button. Use \"primary\" only when it is the main action of the section, and \"outline\" or \"link\" for more details."
+            },
+            "size": {
+                "type": "string",
+                "enum": [
+                    "sm",
+                    "md",
+                    "lg"
+                ],
+                "default": "md",
+                "description": "Button size. Use \"md\" in most places, \"lg\" for the main action at the top of a page, \"sm\" in tight spaces."
+            },
+            "width": {
+                "type": "string",
+                "enum": [
+                    "sm",
+                    "md",
+                    "lg"
+                ],
+                "default": "md",
+                "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin."
+            },
+            "closeLabel": {
+                "type": "string",
+                "role": "none",
+                "pattern": "\\S",
+                "maxLength": 60,
+                "default": "Close",
+                "description": "Name of the button that closes the window, for screen readers, in the language of the page."
+            }
+        }
+    },
+    "children": [
+        "*"
+    ]
+}

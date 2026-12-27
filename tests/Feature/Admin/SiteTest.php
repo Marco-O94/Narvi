@@ -55,7 +55,7 @@ class SiteTest extends TestCase
             ->component('admin/site')
             ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'icon' => null, 'google_verification' => null, 'bing_verification' => null, 'allow_ai_search' => true, 'allow_ai_training' => true, 'person_publishes' => false, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0, 'languages' => []])
             ->where('defaultTheme.radius', 'md')
-            ->has('themeOptions.font', 8)
+            ->has('themeOptions.font', 17)
             ->where('rendering.status', 'warning')
             ->where('crawlers.allow_ai_training', ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'meta-externalagent'])
             ->where('history.data', []));

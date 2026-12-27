@@ -174,6 +174,21 @@ class PublicPageTest extends TestCase
         $this->get('/nope')->assertNotFound()->assertInertia(fn (Assert $page) => $page->has('header', 1)->has('footer', 1));
     }
 
+    public function test_a_page_with_its_own_appearance_has_it_whatever_the_visitor_chose(): void
+    {
+        foreach (['auto', 'light', 'dark'] as $appearance) {
+            Page::factory()->create(['path' => "/$appearance", 'appearance' => $appearance]);
+        }
+
+        $this->withUnencryptedCookie('appearance', 'dark');
+        $this->get('/auto')->assertSee('class="dark"', false)->assertInertia(fn (Assert $page) => $page->missing('appearance'));
+        $this->get('/light')->assertSee('style="color-scheme: light"', false)->assertDontSee('class="dark"', false)
+            ->assertSee("const appearance = 'light';", false)->assertInertia(fn (Assert $page) => $page->where('appearance', 'light'));
+
+        $this->withUnencryptedCookie('appearance', 'light');
+        $this->get('/dark')->assertSee('class="dark"', false)->assertInertia(fn (Assert $page) => $page->where('appearance', 'dark'));
+    }
+
     public function test_the_html_head_uses_the_settings_of_the_site(): void
     {
         Site::current()->save(['name' => 'Oak & <b>', 'description' => 'Tables & "chairs".', 'language' => 'pt-BR']);
@@ -296,6 +311,12 @@ class PublicPageTest extends TestCase
 
         Page::factory()->create(['path' => '/text', 'blocks' => [self::node('a', 'core/section'), self::node('b', 'core/section', children: [$image('i', $media->src())])]]);
         $this->assertSame([], $preloads('/text'));
+
+        // Behind the first section, and not in a window that is closed.
+        Page::factory()->create(['path' => '/photo', 'blocks' => [self::node('s', 'core/section', ['backgroundImage' => $media->src()], [$image('i', '/images/other.jpg')])]]);
+        $this->get('/photo')->assertInertia(fn (Assert $page) => $page->where('lead', $media->src()));
+        Page::factory()->create(['path' => '/window', 'blocks' => [self::node('s', 'core/section', children: [self::node('d', 'core/dialog', ['label' => 'Oak', 'title' => 'Oak'], [$image('i', $media->src())])])]]);
+        $this->assertSame([], $preloads('/window'));
 
         // Not what a visitor sees first: in a closed tab, and under a long text.
         $text = fn (string $id, int $length): stdClass => self::node($id, 'core/text', ['text' => str_repeat('a', $length)]);

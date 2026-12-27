@@ -72,17 +72,17 @@ class DraftsTest extends TestCase
         NarviServer::tool(SavePage::class, [...$change, 'id' => $page->id, 'revision' => 2])->assertOk()->assertStructuredContentPath('publishable', false);
     }
 
-    public function test_a_state_of_a_draft_comes_back_unfinished_and_with_its_layout(): void
+    public function test_a_state_of_a_draft_comes_back_unfinished_and_with_its_layout_and_appearance(): void
     {
-        $page = Page::factory()->draft()->create(['path' => '/about', 'layout' => 'blank', 'blocks' => [self::node('a', 'core/heading')]]);
-        $page->update(['layout' => 'template', 'blocks' => []]);
+        $page = Page::factory()->draft()->create(['path' => '/about', 'layout' => 'blank', 'appearance' => 'dark', 'blocks' => [self::node('a', 'core/heading')]]);
+        $page->update(['layout' => 'template', 'appearance' => 'light', 'blocks' => []]);
 
-        NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 2])->assertOk()->assertStructuredContentPath('page.layout', 'blank');
+        NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 2])->assertOk()->assertStructuredContentPaths(['page.layout' => 'blank', 'page.appearance' => 'dark']);
         $this->assertEquals([self::node('a', 'core/heading')], $page->refresh()->blocks);
 
-        // As the history was before a page had a layout.
-        DB::table('revisions')->where('page_id', $page->id)->where('revision', 1)->update(['content' => DB::raw("content::jsonb - 'layout'")]);
-        NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 3])->assertOk()->assertStructuredContentPath('page.layout', 'template');
+        // As the history was before a page had them.
+        DB::table('revisions')->where('page_id', $page->id)->where('revision', 1)->update(['content' => DB::raw("content::jsonb - 'layout' - 'appearance'")]);
+        NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 3])->assertOk()->assertStructuredContentPaths(['page.layout' => 'template', 'page.appearance' => 'auto']);
     }
 
     /**

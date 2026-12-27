@@ -116,6 +116,18 @@ vi.mock('@/blocks/components', () => ({
                 {children}
             </div>
         ),
+        // Its links twice, as core/nav has them when it folds.
+        'core/menu': ({ links }: { links: string[] }) =>
+            [true, false].map((hidden) => (
+                <ul key={String(hidden)} hidden={hidden}>
+                    {links.map((link, index) => (
+                        // eslint-disable-next-line react/no-array-index-key
+                        <li key={index}>
+                            <BlockText at={`links/${index}`} value={link} />
+                        </li>
+                    ))}
+                </ul>
+            )),
         'core/button': ({ label }: { label: string }) => (
             <a href="/away">
                 <BlockText at="label" value={label} />
@@ -206,6 +218,19 @@ const catalogue = [
             required: ['items'],
             properties: {
                 items: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    maxItems: 9,
+                },
+            },
+        },
+    }),
+    type('menu', {
+        props: {
+            type: 'object',
+            required: ['links'],
+            properties: {
+                links: {
                     type: 'array',
                     items: { type: 'string' },
                     maxItems: 9,
@@ -317,6 +342,7 @@ const open = (
                         share_image: null,
                         noindex: false,
                         layout: 'template',
+                        appearance: 'auto',
                         published: false,
                         revision: 1,
                         blocks,
@@ -484,6 +510,26 @@ test('Enter in a list adds an item, and in an empty one ends it', () => {
     key('Enter');
     expect(host()).toBeNull();
     expect(stored()[0].children[0].props.items).toEqual(['one', 'two']);
+});
+
+test('of a text that is there twice, the keys write in the one that is shown', () => {
+    const rects = vi
+        .spyOn(Element.prototype, 'getClientRects')
+        .mockImplementation(function (this: Element) {
+            return (this.closest('[hidden]')
+                ? []
+                : [{}]) as unknown as DOMRectList;
+        });
+    open([block('s', 'section', {}, [block('m', 'menu', { links: ['one'] })])]);
+    click(on('m'));
+    key('Enter');
+    expect(host()?.textContent).toBe('one');
+    expect(host()!.closest('[hidden]')).toBeNull();
+
+    key('Enter');
+    expect(host()?.textContent).toBe('');
+    expect(host()!.closest('[hidden]')).toBeNull();
+    rects.mockRestore();
 });
 
 test('a tab that is removed takes its content with it, and the message brings both back', async () => {
@@ -1648,4 +1694,33 @@ test('the keys that save the page save what is open over it instead, and never p
     dialog.remove();
     key('s', mod);
     expect(drawn.sent).toHaveLength(1);
+});
+
+test('a page that is always light or dark is shown so, and the button of the bar cannot change it', () => {
+    const page = {
+        id: 1,
+        title: 'A page',
+        path: '/a',
+        description: null,
+        seo_title: null,
+        share_image: null,
+        noindex: false,
+        layout: 'blank' as const,
+        published: false,
+        revision: 1,
+        blocks: [],
+    };
+    const dark = 'Show the site in its dark colours';
+    const light = 'Show the site in its light colours';
+
+    open([], false, { page: { ...page, appearance: 'dark' } });
+    expect(button(light).ariaDisabled).toBe('true');
+    click(button(light));
+    expect(button(light)).toBeDefined();
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    open([], false, { page: { ...page, appearance: 'auto' } });
+    click(button(dark));
+    expect(button(light).ariaDisabled).toBeNull();
 });

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vite-plus/test';
 import { BlockImage, BlockImagesContext } from '@/lib/block-image';
 import Page from '@/pages/site/page';
+import Image from '../../../blocks/core/image/index';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -146,4 +147,23 @@ test('an image opened in a window takes its width from the window, up to its own
 
     expect(html).toContain('sizes="min(100vw, 700px)"');
     expect(html).not.toContain('lazy');
+});
+
+test('a zoom stays in the frame of the image, and is only for who did not ask for less movement', () => {
+    const html = (props: Record<string, unknown>) =>
+        renderToStaticMarkup(
+            <Image src="/a.jpg" alt="A chair" rounded="md" {...props} />,
+        );
+
+    expect(html({})).not.toContain('scale');
+
+    const container = document.createElement('div');
+    container.innerHTML = html({ hover: 'zoom' });
+    const image = container.querySelector('img')!;
+
+    expect(image.className).toContain('motion-safe:hover:scale-105');
+    expect(image.className).not.toMatch(/(^| )hover:scale/);
+    expect(image.parentElement!.className).toContain(
+        'overflow-hidden rounded-lg',
+    );
 });

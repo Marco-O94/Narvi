@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
 /**
- * Reads an address that a person typed, and never one inside the network of the server. The name is looked up here, every address it has must be public, and the connection
+ * Reads an address that a person typed or an agent sent, and never one inside the network of the server. The name is looked up here, every address it has must be public, and the connection
  * goes only to those: a second answer of the DNS changes nothing. Call it outside a transaction.
  */
 final readonly class PublicFetch
@@ -192,7 +192,7 @@ final readonly class PublicFetch
 
     private static function tooLarge(): FetchRefused
     {
-        return new FetchRefused(__('It is larger than what is read.'));
+        return new FetchRefused(__('It is larger than what is read.'), FetchRefused::TOO_LARGE);
     }
 
     private static function tooSlow(): FetchRefused

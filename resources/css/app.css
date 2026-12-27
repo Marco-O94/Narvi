@@ -80,6 +80,8 @@
     --corner-lg: 0.75rem;
     /* Multiplies the vertical padding of sections, the padding of cards and the gaps. */
     --density: 1;
+    /* Drawn over --background, behind the pages of the site. */
+    --texture: none;
     --heading-font: var(--font-sans);
     --background: #faf8f5;
     --foreground: #1a1c22;
@@ -214,6 +216,61 @@
     color: var(--foreground);
 }
 
+/*
+ * What lies between a photo and the text on it, in core/section and core/box. The same in the light and in the dark theme, because the
+ * photo is the same: every colour of the text can be read on 70% of --background over a white and over a black photo. The brand colour
+ * as text could not, so it is that of the text. "primary" is the band, at 90%.
+ */
+@layer utilities {
+    .veil-light,
+    .veil-dark {
+        --card-foreground: var(--foreground);
+        --popover: var(--card);
+        --popover-foreground: var(--foreground);
+        --highlight: var(--foreground);
+        --secondary: var(--foreground);
+        --secondary-foreground: var(--background);
+        --muted: var(--card);
+        --accent: var(--card);
+        --accent-foreground: var(--foreground);
+        --ring: var(--foreground);
+
+        background-color: var(--background);
+        color: var(--foreground);
+    }
+
+    .veil-light {
+        --background: #ffffff;
+        --foreground: #1b1b1b;
+        --card: #f2f2f2;
+        --muted-foreground: #383838;
+        --border: #858585;
+        --input: #525252;
+        --danger: #7f150d;
+        --danger-soft: #fbe6e3;
+        --success: #0f4423;
+        --success-soft: #e2f1e6;
+    }
+
+    .veil-dark {
+        --background: #000000;
+        --foreground: #ffffff;
+        --card: #1b1b1b;
+        --muted-foreground: #d6d6d6;
+        --border: #8a8a8a;
+        --input: #b5b5b5;
+        --danger: #ffd0c9;
+        --danger-soft: #43201c;
+        --success: #a9e8bd;
+        --success-soft: #173322;
+    }
+
+    .veil-primary {
+        @apply band;
+        --highlight: var(--foreground);
+    }
+}
+
 /* For dialogs, menus and other movement written in CSS. components/motion.tsx does the same for the rest of the panel. */
 @media (prefers-reduced-motion: reduce) {
     :root:not([data-calm]),
@@ -338,6 +395,7 @@
 
     body {
         @apply bg-background text-foreground;
+        background-image: var(--texture);
         /* Playfair Display has figures that go up and down, which prices and times do not want. */
         font-variant-numeric: lining-nums;
     }
@@ -353,6 +411,11 @@
     h5,
     h6 {
         font-family: var(--heading-font);
+    }
+
+    /* DM Serif Display has one weight, and the browser would thicken it into a poor copy of another. */
+    :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+        font-synthesis-weight: none;
     }
 
     /* What takes the focus must not end under the bars that stay at the top of the panel. */

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Theme;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 use Tests\TestCase;
@@ -41,6 +42,11 @@ class ThemeTest extends TestCase
         $this->assertSame($schema->{'$defs'}->font->enum, $options['font']);
         $this->assertSame($schema->properties->radius->enum, $options['radius']);
         $this->assertSame($schema->properties->density->enum, $options['density']);
+        $this->assertSame($schema->properties->texture->enum, $options['texture']);
+
+        // The build holds each font, by its family: "Source Serif 4" is source-serif-4.
+        preg_match_all("/^ +'([A-Z][\w ]+)',$|bunny\('([\w ]+)'/m", (string) file_get_contents(base_path('vite.config.ts')), $built);
+        $this->assertEqualsCanonicalizing($options['font'], array_map(Str::slug(...), array_map(fn (string $one, string $other): string => $one ?: $other, $built[1], $built[2])));
     }
 
     public function test_only_a_theme_that_changes_something_has_css(): void
@@ -56,6 +62,21 @@ class ThemeTest extends TestCase
         // Another font does not move the colours drawn by hand.
         $this->assertStringContainsString('--primary-hover:#ec8700;', $css);
         $this->assertStringContainsString('--band-foreground:#f7f1e5;', $css);
+    }
+
+    public function test_the_texture_has_the_grain_of_each_mode_and_leaves_the_colours(): void
+    {
+        $plain = Theme::tokens(Theme::defaults());
+        $paper = Theme::tokens(self::theme(['texture' => 'paper']));
+
+        foreach (['light', 'dark'] as $mode) {
+            $this->assertStringStartsWith('url("data:image/svg+xml,', $paper[$mode]['--texture']);
+            $this->assertSame(['--texture' => 'none'], array_diff_assoc($plain[$mode], $paper[$mode]));
+        }
+
+        $this->assertNotSame($paper['light']['--texture'], $paper['dark']['--texture']);
+        // It is written into a <style> as it is.
+        $this->assertStringNotContainsString('<', Theme::css(self::theme(['texture' => 'paper'])));
     }
 
     #[DataProvider('refusedColours')]

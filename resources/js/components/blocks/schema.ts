@@ -156,6 +156,7 @@ const words: Record<string, string> = {
     '2xl': msg('Extra large 2'),
     '3xl': msg('Extra large 3'),
     '4xl': msg('Extra large 4'),
+    '5xl': msg('Extra large 5'),
     default: msg('Normal'),
     auto: msg('Automatic'),
     muted: msg('Quiet'),
@@ -175,6 +176,9 @@ const words: Record<string, string> = {
     'two-one': msg('2/3 + 1/3'),
     'two-three': msg('2/5 + 3/5'),
     'three-two': msg('3/5 + 2/5'),
+    half: msg('Half of the window'),
+    most: msg('Most of the window'),
+    screen: msg('All of the window'),
     unordered: msg('Dots'),
     ordered: msg('Numbers'),
     natural: msg('As it is'),
@@ -184,17 +188,21 @@ const words: Record<string, string> = {
 };
 
 /** The same, of a set that has another meaning: a place from top to bottom, one in either direction, and a scale of buttons. */
-const wordsIn = (options: unknown[]): Record<string, string> =>
+const wordsIn = (options: unknown[], name?: string): Record<string, string> =>
     options.includes('baseline')
         ? { start: msg('Left or top'), end: msg('Right or bottom') }
-        : options.includes('stretch')
+        : options.includes('stretch') || name === 'contentPosition'
           ? { start: msg('Top'), center: msg('Middle'), end: msg('Bottom') }
           : options.includes('secondary')
             ? { primary: msg('Primary') }
             : {};
 
 /** A value of a choice, in words for people: "sm" is "Small", and "with-seconds" is "With seconds". What is stored stays the value. */
-export function wordOf(option: unknown, options: unknown[]): string {
+export function wordOf(
+    option: unknown,
+    options: unknown[],
+    name?: string,
+): string {
     if (typeof option === 'boolean') {
         return t(option ? 'Yes' : 'No');
     }
@@ -204,7 +212,7 @@ export function wordOf(option: unknown, options: unknown[]): string {
     }
 
     const word =
-        own(wordsIn(options), option) ??
+        own(wordsIn(options, name), option) ??
         own(words, option) ??
         // Anything else was written for people already.
         (/^[a-z][a-zA-Z0-9-]*$/.test(option)

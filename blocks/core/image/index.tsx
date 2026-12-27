@@ -24,12 +24,16 @@ const corners = {
     full: 'max-w-48 rounded-full',
 };
 
+const zoomed =
+    'transition-transform duration-500 ease-out motion-safe:hover:scale-105';
+
 type Props = {
     src: string;
     alt: string;
     caption?: string;
     aspect?: keyof typeof aspects;
     rounded?: keyof typeof corners;
+    hover?: 'none' | 'zoom';
     showCredit?: boolean;
 };
 
@@ -39,20 +43,35 @@ export default function Image({
     caption,
     aspect = 'wide',
     rounded = 'none',
+    hover = 'none',
     showCredit = false,
 }: Props) {
     // Any other shape would make an ellipse.
     const shape =
         rounded === 'full' && aspect !== 'original' ? 'square' : aspect;
 
+    const zooms = hover === 'zoom';
+    const image = (
+        <BlockImage
+            src={src}
+            alt={alt}
+            className={`${own(aspects, shape)} ${zooms ? zoomed : own(corners, rounded)}`}
+            frame={own(frames, shape)}
+        />
+    );
+
     return (
         <figure>
-            <BlockImage
-                src={src}
-                alt={alt}
-                className={`${own(aspects, shape)} ${own(corners, rounded)}`}
-                frame={own(frames, shape)}
-            />
+            {zooms ? (
+                // It cuts what grows out of it. An original can be narrower than its place.
+                <div
+                    className={`overflow-hidden ${own(corners, rounded)} ${shape === 'original' ? 'w-fit max-w-full' : ''}`}
+                >
+                    {image}
+                </div>
+            ) : (
+                image
+            )}
             {showCredit && <ImageCredit src={src} />}
             {caption && (
                 <figcaption className="mt-3 text-sm wrap-break-word text-current/80">

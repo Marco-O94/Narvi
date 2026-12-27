@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Navigation",
-    "description": "A list of links to the main pages of the site or of one part of it. Use it in the header and the footer of the site. For one action inside a page use core/button.",
+    "description": "A list of links to the main pages of the site or of one part of it. Use it in the header and the footer of the site. In a header with more than two links let them fold on a phone. For one action inside a page use core/button.",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -49,6 +49,19 @@
                 "enum": ["horizontal", "vertical"],
                 "default": "horizontal",
                 "description": "In one row, or one under the other. Use \"horizontal\" for one row, which wraps on a small screen, as in a header. Use \"vertical\" for a list, as in a column of a footer."
+            },
+            "fold": {
+                "type": "string",
+                "enum": ["never", "phone"],
+                "default": "never",
+                "description": "When the links go behind a menu button. With \"phone\" they do where the page is narrower than 672 pixels, and are shown as \"layout\" says everywhere else: use it in a header with more than two links. Use \"never\" in a footer, and where all the links fit."
+            },
+            "menuLabel": {
+                "type": "string",
+                "role": "none",
+                "pattern": "\\S",
+                "maxLength": 30,
+                "description": "The text of the menu button, not blank, in the language of the page. Only with \"fold\". Without it the button says \"Menu\"."
             }
         }
     },

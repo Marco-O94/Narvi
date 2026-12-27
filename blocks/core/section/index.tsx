@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Backdrop } from '@/components/ui/backdrop';
 import { own } from '@/lib/own';
 
 const widths = {
@@ -21,10 +22,38 @@ const backgrounds = {
     primary: 'band',
 };
 
+// Each is a surface with its own text colours, in resources/css/app.css.
+const overlays = {
+    none: '',
+    light: 'veil-light',
+    dark: 'veil-dark',
+    primary: 'veil-primary',
+};
+
+// The content stays over the photo, and an open menu over the next block that has one.
+const photo = 'relative isolate has-[nav_details[open]]:z-10';
+
+const heights = {
+    none: '',
+    half: 'min-h-[50svh]',
+    most: 'min-h-[80svh]',
+    screen: 'min-h-svh',
+};
+
+const contentPositions = {
+    start: '',
+    center: 'justify-center',
+    end: 'justify-end',
+};
+
 type Props = {
     width?: keyof typeof widths;
     padding?: keyof typeof paddings;
     background?: keyof typeof backgrounds;
+    backgroundImage?: string;
+    overlay?: keyof typeof overlays;
+    minHeight?: keyof typeof heights;
+    contentPosition?: keyof typeof contentPositions;
     children?: ReactNode;
 };
 
@@ -32,14 +61,21 @@ export default function Section({
     width = 'wide',
     padding = 'md',
     background = 'none',
+    backgroundImage,
+    overlay = 'dark',
+    minHeight = 'none',
+    contentPosition = 'start',
     children,
 }: Props) {
     return (
         <section
-            className={`${own(paddings, padding)} ${own(backgrounds, background)}`}
+            className={`${own(paddings, padding)} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${minHeight !== 'none' ? 'flex flex-col' : ''} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
+            {backgroundImage && (
+                <Backdrop image={backgroundImage} overlay={overlay} />
+            )}
             <div
-                className={`mx-auto flex flex-col gap-[calc(--spacing(5)*var(--density))] ${own(widths, width)}`}
+                className={`mx-auto flex w-full flex-col gap-[calc(--spacing(5)*var(--density))] ${own(widths, width)}`}
             >
                 {children}
             </div>

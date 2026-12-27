@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MediaUploadRequest;
 use App\Installation\Checks;
 use App\Listing;
+use App\MediaUpload;
 use App\MediaUses;
 use App\MediaVariants;
 use App\Models\Media;
@@ -17,14 +18,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Modules\Modules;
 use RuntimeException;
-use Throwable;
 
 class MediaController extends Controller
 {
@@ -81,42 +80,11 @@ class MediaController extends Controller
      * Store one image. The panel sends one request per file, so a refused file does not affect the others. The image picker of the
      * builder asks for JSON, and gets the image.
      */
-    public function store(MediaUploadRequest $request, MediaVariants $variants): JsonResponse|RedirectResponse
+    public function store(MediaUploadRequest $request, MediaUpload $upload): JsonResponse|RedirectResponse
     {
         /** @var UploadedFile $file */
         $file = $request->file('file');
-        $mimeType = (string) $file->getMimeType();
-        [$width, $height] = $file->dimensions() ?? throw new RuntimeException('Could not read the dimensions of a validated image.');
-
-        $path = 'media/'.Str::random(40).'.'.Media::EXTENSIONS[$mimeType];
-
-        if ($file->storeAs('', $path, 'public') === false) {
-            // A disk that fills up keeps the part that was written.
-            Storage::disk('public')->delete($path);
-
-            throw ValidationException::withMessages(['file' => __('The image could not be stored. Check that storage/app/public is writable and that the disk is not full.')]);
-        }
-
-        try {
-            $media = Media::query()->create([
-                'path' => $path,
-                // PostgreSQL refuses NUL characters and text that is not UTF-8.
-                'name' => mb_substr(str_replace("\0", '', mb_scrub($file->getClientOriginalName(), 'UTF-8')), 0, 255),
-                'mime_type' => $mimeType,
-                'size' => $file->getSize(),
-                'width' => $width,
-                'height' => $height,
-                'digital_source_type' => Media::sourceTypeIn($file->getContent()),
-                'uploaded_by' => $request->user()?->id,
-            ]);
-        } catch (Throwable $exception) {
-            Storage::disk('public')->delete($path);
-
-            throw $exception;
-        }
-
-        // Once the answer is sent. Until then, and when it fails, which goes to the log, the site shows the original.
-        defer(fn () => $variants->generate($media));
+        $media = $upload->store($file, $request->user()?->id);
 
         return $request->expectsJson() ? response()->json(['image' => self::row($media)], 201) : redirect()->route('admin.media.index');
     }

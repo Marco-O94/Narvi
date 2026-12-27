@@ -45,14 +45,14 @@ extension of PHP, or with Imagick for the types that GD cannot read.
   read. Then `variants` of the row is `[]`, or null for what may work another time. Otherwise it lists the `width`, `path`
   and `bytes` of each copy.
 - When the copies cannot be made the upload still succeeds, the reason goes to the log, and the site shows the original.
-- The image at the top of a page, the first one inside its first block, is loaded at once and before the others, and the head of the page asks for it, so that it does not wait for JavaScript. It does not count in a closed tab, or
+- The image at the top of a page, the first one inside its first block, is loaded at once and before the others, and the head of the page asks for it, so that it does not wait for JavaScript. It does not count in a closed tab or window, or
   after about ten lines of text: the server does not know the height of what comes before, so an image under a tall map or video may still count. Every other image is loaded
   when it is about to be seen. The browser chooses the copy of that first image by the width of the window and not by its place on the page:
   one that is small there may be a larger file than it needs, and one that is cropped a lot at the sides may look less sharp.
 - Pages and blocks hold only the address of the original. See [Showing an image](blocks.md#showing-an-image).
 
 The size in the header is checked before anything is decoded: over 8192 pixels on a side the image is refused. They are made
-once the upload is answered, by the same PHP process, so no queue worker is needed: about 0.4 seconds for a photo of 12 megapixels and 1 for the largest image on a
+once the upload is answered, also that of an agent, by the same PHP process, so no queue worker is needed: about 0.4 seconds for a photo of 12 megapixels and 1 for the largest image on a
 recent laptop, up to 5 with Imagick. Until then a page shows the original. With PHP-FPM, FrankenPHP and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
 and nothing else changes. A process killed in the middle leaves the image without copies: `narvi:media:variants` makes them.
 For a large image GD may raise `memory_limit` for that process, up to about 420 MB. If the server does not allow it, the
@@ -137,7 +137,9 @@ With `--json` it prints `{ "ok", "files" }`, with the `path`, the `bytes`, `used
 ## Agents
 
 The `list_media` tool of the [MCP server](mcp.md) lists the images, in [pages](mcp.md#paging), searches them, and has the views and the orders of the Media page. `describe_media` writes the [alternative text](#alternative-text) of one, and nothing else. It replaces a text that is there only when the agent asks for that with `replace`:
-it needs a token with the scope `write`, and the audit log says who called it. An agent cannot upload, credit or delete an image.
+it needs a token with the scope `write`, and the audit log says who called it. An agent cannot credit or delete an image.
+
+`upload_media`, with the same scope, adds an image that the agent sends as base64, or whose public `https` address it gives. It goes through `App\MediaUpload` and the rules of `MediaUploadRequest`, as an upload in the panel does, so [what is accepted](#what-is-accepted) and the [copies](#smaller-copies) are the same. The library does not store the address, which can say who made the image: a person writes the [credit](#credit).
 
 ## Not built yet
 

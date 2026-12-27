@@ -239,7 +239,7 @@ export default function Proposal({
 function inWords(item: Difference, type: BlockType | undefined): Difference {
     const options = type?.props.properties?.[item.name]?.enum;
     const word = (value: string | null) =>
-        value === null || !options ? value : wordOf(value, options);
+        value === null || !options ? value : wordOf(value, options, item.name);
 
     return { ...item, from: word(item.from), to: word(item.to) };
 }

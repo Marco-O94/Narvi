@@ -70,7 +70,7 @@ class PageWarningsTest extends TestCase
         $blocks = [
             self::block('core/hero', ['title' => 'Hello', 'text' => 'See [this](/a).', 'buttonLabel' => 'Go', 'buttonHref' => '/b']),
             self::block('core/section', [], [self::block('core/card', ['title' => 'Card']), self::block('core/styled-text', ['text' => 'x', 'level' => 4])]),
-            self::block('core/styled-text', ['text' => 'No level']),
+            self::block('core/dialog', ['label' => 'Open', 'title' => 'Window']),
             self::block('core/image', ['src' => '/a.png', 'alt' => ' ']),
             self::block('nowhere/block', ['href' => '/c']),
         ];
@@ -78,7 +78,7 @@ class PageWarningsTest extends TestCase
         $read = PageWarnings::read($blocks, $this->app->make(BlockRegistry::class));
 
         $this->assertEqualsCanonicalizing([['/a', '/0'], ['/b', '/0']], $read['links']);
-        $this->assertSame([[1, '/0'], [3, '/1/children/0/props/title'], [4, '/1/children/1/props/level']], $read['headings']);
+        $this->assertSame([[1, '/0'], [3, '/1/children/0/props/title'], [4, '/1/children/1/props/level'], [2, '/2/props/title']], $read['headings']);
         $this->assertSame(['/3/props/alt'], $read['emptyAlts']);
         $this->assertContains('core/card', $read['types']);
     }
@@ -109,6 +109,18 @@ class PageWarningsTest extends TestCase
                     self::block('core/section', [], [self::block('core/box', ['anchor' => 'here']), self::block('core/spacer')]),
                 ],
                 ['/0 [empty]', '/1/children/0/children/1 [empty]', '/1/children/1 [empty]', '/1/children/2 [anchor]'],
+            ],
+            'a box in a dialog, which no link opens' => [
+                [$link('/services#sizes'), self::block('core/dialog', ['label' => 'A', 'title' => 'A'], [self::block('core/stack', [], [self::block('core/box', ['anchor' => 'sizes'])])])],
+                ['/0/props/href [anchor]'],
+            ],
+            'a long text from top to bottom' => [
+                array_map(fn (int $length, string $direction): stdClass => self::block('core/styled-text', ['text' => str_repeat('春', $length), 'direction' => $direction]), [20, 21, 21], ['vertical', 'vertical', 'horizontal']),
+                ['/1/props/direction [direction]'],
+            ],
+            'a dialog with nothing in it' => [
+                [self::block('core/dialog', ['label' => 'A', 'title' => 'A'])],
+                ['/0 [empty]'],
             ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],

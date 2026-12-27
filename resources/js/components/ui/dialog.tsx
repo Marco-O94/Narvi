@@ -45,15 +45,24 @@ function DialogOverlay({
   )
 }
 
+/** The theme of the site, for the windows of a page that the panel shows: they are outside the element that has it. */
+const DialogThemeContext = React.createContext<React.CSSProperties | undefined>(undefined)
+
 function DialogContent({
   className,
   children,
   closeLabel = t("Close"),
+  onLink,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** In the language of the page, for the public site. */
   closeLabel?: string
+  /** After a press on a link that opens in this tab, which can lead to a part of the page under the window. */
+  onLink?: () => void
 }) {
+  const theme = React.useContext(DialogThemeContext)
+  const followed = React.useRef(false)
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -61,8 +70,24 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100svh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-raised duration-180 sm:max-w-lg",
+          theme && "font-sans",
           className
         )}
+        style={theme}
+        onClick={({ target }) => {
+          if ((target as Element).closest("a:not([target=_blank])")) {
+            followed.current = true
+            onLink?.()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          // The focus on the button that opened the window would scroll the page back to it.
+          if (followed.current && onLink) {
+            event.preventDefault()
+          }
+
+          followed.current = false
+        }}
         {...props}
       >
         {children}
@@ -133,6 +158,7 @@ export {
   DialogHeader,
   DialogOverlay,
   DialogPortal,
+  DialogThemeContext,
   DialogTitle,
   DialogTrigger,
 }

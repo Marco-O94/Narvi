@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('save_theme')]
-#[Description('Change the look of the whole site: colours, fonts, corners and spacing. Every block follows it, so set it before you design pages. Only what you send changes, and visitors see it at once, on every page. The other colours, such as those of a pressed button or of a link inside a band, are derived for you. A colour on which text would be hard to read is refused with the rule "contrast", and the message gives the nearest shade that passes. "warnings" in the result says when a button hardly shows on the page, or has another colour on a band. Call it with dry_run first.')]
+#[Description('Change the look of the whole site: colours, fonts, corners, spacing and texture. Every block follows it, so set it before you design pages. Only what you send changes, and visitors see it at once, on every page. The other colours, such as those of a pressed button or of a link inside a band, are derived for you. A colour on which text would be hard to read is refused with the rule "contrast", and the message gives the nearest shade that passes. "warnings" in the result says when a button hardly shows on the page, or has another colour on a band. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -47,6 +47,8 @@ class SaveTheme extends NarviTool implements Administration
                 ->description('How round the corners of buttons, cards and images are.'),
             'density' => $schema->string()->enum(array_keys($options['density']))
                 ->description('How much space there is in and between sections, cards and columns. The size of the text does not change.'),
+            'texture' => $schema->string()->enum(array_keys($options['texture']))
+                ->description('What is drawn over the background of the pages, behind the blocks. '.implode('. ', $options['texture']).'. A section with a background of its own covers it.'),
             'dry_run' => $this->dryRunSchema($schema),
         ];
     }

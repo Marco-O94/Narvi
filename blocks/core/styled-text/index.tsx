@@ -11,6 +11,8 @@ const sizes = {
     '2xl': 'text-2xl/8 @2xl:text-3xl/9',
     '3xl': 'text-4xl/[1.1] @2xl:text-5xl/[1.08]',
     '4xl': 'text-5xl/[1.05] @2xl:text-6xl/[1.03] @5xl:text-7xl/[1.02]',
+    // Of the page around it, as the other sizes are, and not of the window.
+    '5xl': 'text-[clamp(3.5rem,14cqw,13rem)]/[0.95]',
 };
 
 const weights = {
@@ -49,6 +51,7 @@ type Props = {
     font?: keyof typeof fonts;
     spacing?: keyof typeof spacings;
     align?: keyof typeof aligns;
+    direction?: 'horizontal' | 'vertical';
     href?: string;
 };
 
@@ -61,10 +64,20 @@ export default function StyledText({
     font,
     spacing = 'normal',
     align = 'start',
+    direction = 'horizontal',
     href,
 }: Props) {
     const Tag = level ? (`h${level}` as const) : 'p';
     const family = font ?? (level ? 'heading' : 'body');
+
+    const words =
+        direction === 'vertical' ? (
+            <span className="inline-block text-start align-top [writing-mode:vertical-rl]">
+                <BlockText at="text" value={text} />
+            </span>
+        ) : (
+            <BlockText at="text" value={text} />
+        );
 
     return (
         <Tag
@@ -81,12 +94,10 @@ export default function StyledText({
                     }
                     className={`inline-flex min-h-11 max-w-full items-center rounded-sm underline-offset-4 hover:underline hover:decoration-2 focus-visible:outline-2 focus-visible:outline-current ${family === 'body' ? 'underline decoration-1' : ''}`}
                 >
-                    <span className="min-w-0 wrap-break-word">
-                        <BlockText at="text" value={text} />
-                    </span>
+                    <span className="min-w-0 wrap-break-word">{words}</span>
                 </a>
             ) : (
-                <BlockText at="text" value={text} />
+                words
             )}
         </Tag>
     );

@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Section",
-    "description": "A horizontal band that stacks other blocks from top to bottom with even spacing. Use one for each part of a page, to set its width, padding and background. For side-by-side content put a core/columns inside it, and do not nest one only to add space.",
+    "description": "A horizontal band that stacks other blocks from top to bottom with even spacing. Use one for each part of a page, to set its width, padding and background, also a photo. For side-by-side content put a core/columns inside it, and do not nest one only to add space.",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -26,6 +26,32 @@
                 "enum": ["none", "muted", "primary"],
                 "default": "none",
                 "description": "Background colour, which also sets a readable text colour. Use \"none\" for most sections, \"muted\" to set one apart, \"primary\" (the dark brand colour) at most once per page, for a call to action. On \"primary\" use core/button variant \"primary\" or \"outline\"; on \"muted\" use \"primary\" or \"outline\"."
+            },
+            "backgroundImage": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*$",
+                "description": "A photo behind everything in the section, chosen from the media library or by its address. It covers the section, its edges are cut, and it is a decoration: nobody hears of it, so a picture that says something goes in core/image. An absolute URL starting with \"https://\", or a path on this site starting with a single \"/\". Encode spaces as %20."
+            },
+            "overlay": {
+                "type": "string",
+                "enum": ["none", "light", "dark", "primary"],
+                "default": "dark",
+                "description": "A veil between the photo and the content, which also sets the text colour. Only with \"backgroundImage\", where it replaces \"background\". \"dark\" has light text and \"light\" dark text, in both themes of the site, and both can be read on any photo. \"primary\" is the brand surface, which a middle shade makes harder to read. \"none\" shows the photo as it is, with the text colour of \"background\": only for a section without text on the photo, or whose text is in a core/box with a background."
+            },
+            "minHeight": {
+                "title": "Minimum height",
+                "type": "string",
+                "enum": ["none", "half", "most", "screen"],
+                "default": "none",
+                "description": "The least height, in parts of the window. It grows with its content. \"half\" is 50%, \"most\" 80% and \"screen\" all of it. Use \"most\" or \"screen\" once, for the opening of a page."
+            },
+            "contentPosition": {
+                "type": "string",
+                "enum": ["start", "center", "end"],
+                "default": "start",
+                "description": "Where the content stands from top to bottom, when the section is higher than it. \"start\" is the top and \"end\" the bottom."
             }
         }
     },

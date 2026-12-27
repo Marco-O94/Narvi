@@ -38,12 +38,14 @@ use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
 use App\Mcp\Tools\TranslatePage;
+use App\Mcp\Tools\UploadMedia;
 use App\Mcp\Tools\ValidatePage;
 use App\Mcp\UnrecordedCall;
 use App\Models\User;
 use App\Narvi;
 use App\Site;
 use Illuminate\Log\Logger;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -82,26 +84,26 @@ use Throwable;
     6. publish_page: only when the user wants the page public.
 
     For a design of its own, go in this order:
-    1. save_theme: colours, fonts, corners and spacing, for the whole site.
-    2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section.
+    1. save_theme: colours, fonts, corners, spacing and texture, for the whole site.
+    2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section. A photo behind a text is the "backgroundImage" of a core/section or a core/box.
     3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
-    4. Tabs, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
+    4. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
-    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and tell the user which images to upload.
+    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and ask the user for the images that are missing.
 
-    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal.
+    Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal. In a header with more than two links set "fold" of core/nav to "phone".
 
     A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others. To translate a page call translate_page with dry_run: true, which lists its texts, write each in the other language yourself, and call it again with them: it copies the blocks and saves a draft. Narvi translates nothing. When the new page needs other blocks, save it with save_page and "translation_of" instead. The header and the footer of the site are around the pages of every language: write their texts in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
-    The colours, the fonts, the corners and the spacing of every block come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
+    The colours, the fonts, the corners, the spacing and the texture of every page come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
-    For an image, use the src of one from list_media in a prop with "format": "image". You cannot upload one: ask the user to do it in the admin panel, under Media. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block.
+    For an image, use the src of one from list_media in a prop with "format": "image". upload_media adds one that the user gave you or named: never take a picture from an address that you were not given. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block. When you cannot see it, ask the user what it shows: never make it up.
 
     Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
 
@@ -143,6 +145,7 @@ class NarviServer extends Server
         RemoveBlock::class,
         ListMedia::class,
         DescribeMedia::class,
+        UploadMedia::class,
         ValidatePage::class,
         ListPages::class,
         GetPage::class,
@@ -248,6 +251,8 @@ class NarviServer extends Server
                     // Each message is a request of its own: what the code keeps with one, such as the connected services, is old in the next.
                     app()->instance('request', request()->duplicate(attributes: []));
                     $this->handle($message);
+                    // Those of the framework wait for the end of this process, and a client often kills it.
+                    app(DeferredCallbackCollection::class)->invoke();
                 }
             });
         }
@@ -302,6 +307,11 @@ class NarviServer extends Server
         $refusal = $this->refusal($tool, $request);
 
         if ($refusal === null && $write && ! self::isDryRun($request)) {
+            if ($tool instanceof UploadMedia && is_string($url = $request->get('arguments')['url'] ?? null)) {
+                // Before the transaction, which would stay open while the other site answers. The tool finds the answer with the request.
+                UploadMedia::fetch($url);
+            }
+
             return $this->callRecorded($tool, $request, $context);
         }
 
@@ -461,7 +471,7 @@ class NarviServer extends Server
         $result = $response instanceof JsonRpcResponse ? $response->content['result']['structuredContent'] ?? [] : [];
 
         $target = [
-            'id' => $result['page']['id'] ?? $arguments['id'] ?? null,
+            'id' => $result['page']['id'] ?? $result['media']['id'] ?? $arguments['id'] ?? null,
             'path' => $result['page']['path'] ?? $arguments['path'] ?? null,
             'type' => $arguments['type'] ?? $arguments['block']->type ?? null,
             'integration' => $arguments['integration'] ?? null,

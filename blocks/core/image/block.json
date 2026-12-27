@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Image",
-    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. Do not use it for an image that is mostly text (write the text in core/text), or as a background behind other blocks.",
+    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. Do not use it for an image that is mostly text (write the text in core/text), or for a photo behind other blocks, which is \"backgroundImage\" of core/section or core/box.",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -54,6 +54,15 @@
                 ],
                 "default": "none",
                 "description": "Corner shape. Use \"none\" for edge-to-edge images, \"md\" for images inside content, and \"full\" with aspect \"square\" for a circular portrait."
+            },
+            "hover": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "zoom"
+                ],
+                "default": "none",
+                "description": "What the image does under the pointer. \"zoom\" makes it slowly a little larger inside its frame, and nothing for visitors who asked for less movement or have no pointer. A decoration: use it for the photos of one group, not for logos or diagrams."
             },
             "showCredit": {
                 "type": "boolean",

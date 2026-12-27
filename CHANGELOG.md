@@ -7,6 +7,15 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- The block Navigation can fold its links behind a menu button on a phone, with Fold in its settings. The text of the button is yours.
+- The block Image can grow a little under the pointer, inside its frame. It stays still for visitors who asked for less movement.
+- A page can always be light or always dark, whatever the visitor prefers, for a landing page with a design of its own. The choice is Colours, in the Page tab under Layout.
+- The theme has a texture: Paper puts a fine grain behind the pages, in light and in dark colours, and the texts stay as easy to read.
+- The theme has nine more fonts: Newsreader, Lora, Cormorant Garamond, DM Serif Display, DM Sans, Plus Jakarta Sans, Outfit, IBM Plex Sans and JetBrains Mono. The site serves them itself, and a page loads only the two of its theme.
+- A section and a box can have a photo behind their content, with a dark, a light or a brand veil that keeps the text readable, a minimum height, and a choice of where the content stands in it.
+- The new block Dialog is a button that opens a window with other blocks, for details that only some visitors want. In the builder it is open, so that you write in it like in the rest of the page.
+- The block Styled text has a size that grows with the width of the page, for a large opening title, and can write a few characters from top to bottom.
+- An agent can add an image to the media library with the tool upload_media: the file itself or a public https address, with the same checks as an upload in the panel. It needs a token with the scope write.
 - An AI agent translates a page by sending only its texts, with the new tool translate_page: the blocks and the design are copied, the links lead to the pages in the new language, and the result is a draft.
 - An AI agent writes an article in one call, with the new tool create_article: the page and its author, days, sources and categories are saved together or not at all, as a draft.
 - The date fields of the admin panel open a calendar of the panel, in its language, and no longer that of the browser. The month and the year can be chosen from a list, and a date that is not needed can be cleared.
@@ -86,6 +95,10 @@ on one line and without markup, because a site shows them as plain text. The top
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.
+
+### Upgrade notes
+
+- The version before does not know the texture Paper and the nine new fonts. If you go back to it by hand while the theme uses one of them, the site shows the default theme. Before you go back, choose None and a font from before in the theme.
 
 ## [0.3.0] - 2026-12-25
 

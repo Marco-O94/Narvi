@@ -13,6 +13,7 @@ import {
     setProps,
 } from '@/components/builder/document';
 import type { PageDocument } from '@/components/builder/document';
+import { shownOf } from '@/components/builder/elements';
 import type { Elements } from '@/components/builder/elements';
 import type { Change } from '@/components/builder/use-builder';
 import type { Writing } from '@/components/builder/writing';
@@ -144,14 +145,15 @@ export function useWriting({
                     places.toSpliced(index + 1, 0, -1),
                     t('Add to the list'),
                 );
-                const text = elements
-                    .of(id)
-                    .map((element) =>
-                        element.querySelector<HTMLElement>(
-                            `[data-text="${holder.path}/${index + 1}"]`,
-                        ),
-                    )
-                    .find(Boolean);
+                const text = shownOf(
+                    elements
+                        .of(id)
+                        .flatMap((element) => [
+                            ...element.querySelectorAll<HTMLElement>(
+                                `[data-text="${holder.path}/${index + 1}"]`,
+                            ),
+                        ]),
+                );
 
                 if (text) {
                     writing.open(text, id);

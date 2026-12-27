@@ -206,7 +206,7 @@ Nobody writes the links. The source `core/languages`, which is `App\LanguageLink
 - The current language is there too, with `aria-current="true"`. Each link has `lang` and `hreflang`, and a code is read with the name of the language.
 - A language has its own name, from `schemas/language-own-names.json`. The name of the group, for screen readers, is in the language of the page: it is `languages` in `lang/<language>/site.php`.
 - There is no cookie, no storage in the browser and no redirect: the address alone decides the language.
-- The menu is a `<details>`, which opens without JavaScript. It closes with Escape, and when the focus goes to something outside it.
+- The menu is a `<details>`, which opens without JavaScript. It closes with Escape, when a link in it is pressed, and when the focus goes to something outside it.
 - `noindex` does not count: it says what search engines may list, and not where a visitor goes.
 - Another primitive can name the same source, for a look of its own, with the `data.schema` of this block.
 
@@ -255,13 +255,13 @@ Rules:
 Five primitives have no design of their own. A composite made of them can have nearly any design with no code, so a site gets a new one at
 runtime, also [in the call that saves the page](mcp.md#composites-with-a-page). Every choice is a word of a closed list, and colours, fonts and corners follow the [theme](site.md#theme):
 
-| Block              | What it does                                                                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/box`         | A surface: background, border, corners, shadow, padding, width, how many columns and rows of a grid it takes, and an anchor for links                                |
-| `core/stack`       | Blocks one after the other, in a column or in a row: gap, alignment, which of them grow, and whether a row becomes a column on a small screen                        |
-| `core/grid`        | Blocks in columns: two to six equal ones, or two unequal ones, with other numbers on a tablet and on a phone                                                         |
-| `core/styled-text` | One short text with its own size, weight, tone, font and letter spacing. With a `level` it is a title, whose size does not depend on it. With an `href` it is a link |
-| `core/badge`       | A word or two in a small pill                                                                                                                                        |
+| Block              | What it does                                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/box`         | A surface: background, also a [photo](#a-photo-behind-the-content), border, corners, shadow, padding, width, how many columns and rows of a grid it takes, and an anchor for links                                                                                                |
+| `core/stack`       | Blocks one after the other, in a column or in a row: gap, alignment, which of them grow, and whether a row becomes a column on a small screen                                                                                                                                     |
+| `core/grid`        | Blocks in columns: two to six equal ones, or two unequal ones, with other numbers on a tablet and on a phone                                                                                                                                                                      |
+| `core/styled-text` | One short text with its own size, weight, tone, font and letter spacing. With a `level` it is a title, whose size does not depend on it. With an `href` it is a link. The size `5xl` grows with the width of the page, and `direction` writes a few characters from top to bottom |
+| `core/badge`       | A word or two in a small pill                                                                                                                                                                                                                                                     |
 
 - `core/section`, `core/columns` and `core/card` come first: use these five for what they cannot do, such as a wide and a narrow column, tiles,
   a price beside its period or a panel in the middle of the page.
@@ -319,9 +319,26 @@ What they cannot do yet:
 - **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
 - **A tile that is one link.** Put a `core/button`, or a `core/styled-text` with an `href`, inside it.
 - **Another image in the dark theme.**
-- **Text over an image.** Its contrast cannot be checked.
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
 - **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive: code, which enters through the repository.
+
+### A photo behind the content
+
+`core/section` and `core/box` take a `backgroundImage`. Text over it can be read because of the `overlay`, a veil between the two:
+
+| `overlay`           | What it is                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `dark`, the default | 70% of black, with white text                                                                                         |
+| `light`             | 70% of white, with dark text                                                                                          |
+| `primary`           | 90% of the band colour of the [theme](site.md#theme), with its text                                                   |
+| `none`              | No veil, and the text colour of `background`. Nothing says that a text can be read: put it in a box with a background |
+
+- A veil takes the place of `background`, and changes the colours of everything inside it, as `band` does: cards, buttons and fields too. They are the classes `veil-*` of `resources/css/app.css`. `light` and `dark` are the same in both themes of the
+  site, and every text on them has a contrast of 4.5:1 over a white and over a black photo. The brand colour as text would not, so `highlight` is there the colour of the text.
+- With `primary` that also holds for the default band. A band of a middle shade, near the limit that the theme allows, can fall to about 3.5:1 for its small muted texts over a white photo.
+- The photo is a decoration: it has no alternative text, screen readers skip it, and it is not in the Markdown of the page. One that says something is a `core/image`.
+- It is loaded as every image: lazily, with its smaller copies, and at once when it is [at the top of the page](media.md#smaller-copies).
+- `minHeight` gives the block a part of the height of the window, and `contentPosition` says where its content stands in it.
 
 ## Blocks with behaviour
 
@@ -329,15 +346,22 @@ What they cannot do yet:
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `core/tabs`      | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost. They are matched by position alone: move or remove a child with its label |
 | `core/carousel`  | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                                                                                                      |
+| `core/dialog`    | A button that opens a window with its child blocks. Escape and a button close it, and the focus stays inside while it is open                                                                                |
 | `core/gallery`   | Up to 24 images in equal columns, which can open larger in a window                                                                                                                                          |
 | `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                                                                                            |
 | `core/map`       | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
 | `core/countdown` | The time left until a date, and a sentence after it                                                                                                                                                          |
+| `core/nav`       | Links to pages. With `fold` they go behind a menu button where the page is narrower than 42rem                                                                                                               |
 | `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
-- What is hidden, in a closed tab or in a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
+- What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
+- The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
+- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder that is the window of the panel, also when the page is as wide as a phone.
+- The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
+  The links are in the HTML twice, and the width of the page around the block shows one of the two. In the builder choose the phone to see the button.
+- `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there, and it is off for visitors who asked for less movement.
 - The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.
-- The public site downloads the code of these blocks, except the spacer, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
+- The public site downloads the code of these blocks, except the spacer and the navigation, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
 
 ### The map
 
@@ -513,7 +537,7 @@ export default function Heading({ text, level = 2 }: Props) {
 
 - **It follows the width of the page around it, not of the window.** The public site and the previews of the panel set a
   [container](https://tailwindcss.com/docs/responsive-design#container-queries), and a preview can be narrower than the window. Use
-  `@2xl:` (from 42rem) and `@5xl:` (from 64rem), never `sm:`, `md:` or `lg:`, and no `@container` in a block.
+  `@2xl:` (from 42rem) and `@5xl:` (from 64rem), never `sm:`, `md:` or `lg:`, and no `@container` in a block, but in a window that opens over the page, as in `core/dialog`.
 - **It uses the colours of `resources/css/app.css` by name**, such as `bg-card`, `text-muted-foreground` or `border`, so it works in the
   light and in the dark theme. `bg-primary` is for what a visitor presses. It is not readable as text on a light background: for text in the brand colour use
   `text-highlight`. The theme of the site gives these names their values, so a block never holds a colour, a font or a radius of its own. `font-heading` is the font of the titles, which `h1` to `h6` already have.

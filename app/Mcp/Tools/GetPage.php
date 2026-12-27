@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_page')]
-#[Description('Read one page, by id or by path: give exactly one. The answer has its language, layout, seo_title, description, share image, noindex and blocks, "versions": the same page in the other languages of the site, and "proposal": the version that waits for a person to accept it, or null. When "outdated" is true in it, the page has changed since, and it cannot be accepted any more. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
+#[Description('Read one page, by id or by path: give exactly one. The answer has its language, layout, appearance, seo_title, description, share image, noindex and blocks, "versions": the same page in the other languages of the site, and "proposal": the version that waits for a person to accept it, or null. When "outdated" is true in it, the page has changed since, and it cannot be accepted any more. Read a page before you change it, because save_page replaces its whole list of blocks and needs the revision given here.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

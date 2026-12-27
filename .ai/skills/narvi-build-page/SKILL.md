@@ -61,15 +61,19 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 
 ## Set the look
 
-Colours, fonts, corners and spacing belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
+Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
 site, or when the user asks for another look, set the theme **before** you design the pages.
 
 1. Call `get_theme`. `theme` is the current one, and `options` lists the values of each choice with what each one means.
-2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius` and `density`.
+2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius`, `density` and `texture`.
    A colour is an object with both `light` and `dark`, six digits each. For the dark theme choose a lighter shade of the main colour. If the user has a brand colour, ask for its code: do not guess it.
+   `texture: "paper"` puts a fine grain behind every page: for a brand that is made by hand, printed or natural, and not for a technical one. A section with a background of its own covers it.
 3. Call `save_theme` with only what changes, the `revision` from `get_theme` and `dry_run: true`. For the rule `contrast`, use the shade that the message gives, or a
    darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user.
 4. Call it again without `dry_run`. There is no draft: visitors see the change at once, on every page. When the site is already public, ask first.
+
+A page follows the visitor, light or dark. Save it with `appearance: "light"` or `"dark"` only when it has `layout: "blank"` and a design of its own that works in one of the two, such as a landing page around night photos.
+Leave every other page on `auto`: one that differs from the rest of the site confuses.
 
 Do not promise a font or a colour that the theme cannot hold: say what is closest. What each field does is in [docs/site.md](../../../docs/site.md#theme).
 
@@ -110,10 +114,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For an image call `list_media` and use the `src` of one that fits, also in any other prop with
       `"format": "image"`. Write an `alt` for the page: the one in the library is only a default. When the library has none (`"alt": null`), look at the picture at its `url` and write
       what it shows with `describe_media`, which takes the `id` and the `alt` and changes nothing else. When you cannot see the picture, do not guess from the name of the file: ask the user. An image that
-      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. You cannot upload an
-      image: if none fits, ask the user to add it in the admin panel, under Media. Meanwhile make the page work without: a coloured `core/box` with facts beside
+      has a text keeps it, and the call is refused: send `replace: true` only when the user asks for another text, or when the one that is there is wrong for the picture. If none fits, add the
+      image that the user gave you or named with `upload_media`: `url` for an `https` address, `data` and `filename` for a file. Never take a picture from an address that you were not given, such as one found with a search. Send an `alt` only when you see the picture or the user says what it shows.
+      Without an image from the user, ask for it, and meanwhile make the page work without: a coloured `core/box` with facts beside
       the title, large figures, or the names of clients as `core/styled-text` in the font `heading` in place of their logos. Never leave a gap, and never use an address you have not seen.
       When `list_media` gives a `creator` or a `credit`, turn on `showCredit` of `core/image` and `core/gallery` for photos by others.
+      `hover: "zoom"` of `core/image` is for the photos of one group, such as three projects side by side. Leave it out for a single photo, a logo or a diagram.
     - A quotation in `core/quote` has only real words. When they are published somewhere, put that address in `source`.
     - To link to a part of a page, put the part in a `core/box` with an `anchor`, such as `prices`, and link to `/services#prices`.
     - An email address or a phone number is a `core/styled-text` with the `href` `mailto:info@example.com` or `tel:+441234567890`. A button takes neither.
@@ -129,8 +135,12 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For a design these cannot make, such as a wide and a narrow column, tiles of different sizes, a pricing table or a large figure, use `core/box`, `core/stack`,
       `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`. Do not rebuild a card or a hero with them. In a `core/grid` use
       a `core/box` for each tile, and in a group highlight only one: `background: "primary"` or `border: "highlight"`.
-    - For behaviour there are `core/tabs`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
-      everybody must read does not go in a closed tab or in the second slide.
+    - For a photo behind a text use `backgroundImage` of `core/section`, or of `core/box` for a tile. Use it for the opening of a page or for one strong moment, not for each section, and only with a photo that is still good with its edges cut and
+      words on it. Keep an `overlay`: `none` is only for a photo without text on it, or with the text in a `core/box` with a background. It has no `alt`, so a picture that says something goes in `core/image`. For an opening add `minHeight` `most` or `screen` and `contentPosition`.
+    - For a very large opening title of one to three short words use a `core/styled-text` with `level` 1 and the size `5xl`. Its `direction` `vertical` is for a few characters, such as two kanji: say what they mean in a text beside them.
+    - For behaviour there are `core/tabs`, `core/dialog`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
+      everybody must read does not go in a closed tab, in a window or in the second slide.
+        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it.
         - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
@@ -336,7 +346,7 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
 1. Call `get_site`. If `header` and `footer` do what the user wants, leave them. On a new site also check `name`,
    `description` and `language`: ask the user when you do not know them.
 2. Draft each as a list of blocks, as for a page: usually one `core/section` with a `core/nav`. Give each `core/nav` a
-   different `label`, and use no level 1 heading. Link only to published pages. On a site with more than one language
+   different `label`, and use no level 1 heading. In a header with more than two links set `fold: "phone"`, so that they go behind a menu button on a phone, and write its `menuLabel` on a site that is not in English. Link only to published pages. On a site with more than one language
    add a `core/language-switch`, and translate the texts: see [Translate a page](#translate-a-page).
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
@@ -350,7 +360,7 @@ When you publish a page that visitors should find, ask whether to add it to the 
 Before you say that a site is ready, go through the pages of `list_pages` and `get_site`:
 
 1. Every published page has a `description` of its own, and the site has one for the rest.
-2. The site has a `share_image`, an image of about 1200 x 630 pixels from `list_media`. If none fits, ask the user to upload one.
+2. The site has a `share_image`, an image of about 1200 x 630 pixels from `list_media`. If none fits, ask the user for one and add it with `upload_media`.
    It also has an `icon`, a square image of at least 180 x 180 pixels, best a PNG of 512 x 512.
 3. `noindex` is `true` only on pages that visitors should not find with a search, such as a thank-you page.
 4. `discourage_search` is `false`, if the user wants the site to be found. Ask first: from then on search engines may list it.

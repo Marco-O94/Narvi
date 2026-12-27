@@ -129,6 +129,7 @@ function open(published: boolean, isNew = false, languages = ['it']) {
                                   share_image: null,
                                   noindex: false,
                                   layout: 'template',
+                                  appearance: 'auto',
                                   blocks: [],
                                   published,
                                   revision: 3,

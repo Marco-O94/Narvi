@@ -38,6 +38,7 @@ import type { Point } from '@/components/builder/point-menu';
 import { nameOfRoot, useRoot } from '@/components/builder/root';
 import { EditableText } from '@/components/builder/text-editor';
 import type { Zoom } from '@/components/builder/view';
+import { DialogThemeContext } from '@/components/ui/dialog';
 import { BlockTextContext } from '@/lib/block-text';
 import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
@@ -838,26 +839,29 @@ export function Canvas({
                     >
                         <div
                             className={cn(
-                                'bg-background text-foreground',
+                                'bg-background [background-image:var(--texture)] text-foreground',
                                 !isPreview &&
-                                    "[&_[data-type='core/spacer']]:bg-current/5",
+                                    // A dialog of the page is drawn open, or nobody could write in it.
+                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-type='core/spacer']]:bg-current/5",
                             )}
                         >
-                            <Frame
-                                images={noImages}
-                                header={
-                                    root === 'header'
-                                        ? built
-                                        : (frame?.header ?? [])
-                                }
-                                footer={
-                                    root === 'footer'
-                                        ? built
-                                        : (frame?.footer ?? [])
-                                }
-                            >
-                                {root === 'page' ? built : <AnyPage />}
-                            </Frame>
+                            <DialogThemeContext value={theme}>
+                                <Frame
+                                    images={noImages}
+                                    header={
+                                        root === 'header'
+                                            ? built
+                                            : (frame?.header ?? [])
+                                    }
+                                    footer={
+                                        root === 'footer'
+                                            ? built
+                                            : (frame?.footer ?? [])
+                                    }
+                                >
+                                    {root === 'page' ? built : <AnyPage />}
+                                </Frame>
+                            </DialogThemeContext>
                         </div>
                     </div>
                     {!isPreview && (

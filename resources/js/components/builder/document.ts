@@ -35,6 +35,8 @@ export type PageDocument = {
     share_image: string;
     noindex: boolean;
     layout: 'template' | 'blank';
+    /** The colours that visitors see: as their device asks, or always the same. */
+    appearance: 'auto' | 'light' | 'dark';
     /** Only on a site with more than one language, and the path of a version in another one. */
     language?: string;
     translation_of?: string;

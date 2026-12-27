@@ -5,7 +5,7 @@ import type { actionIcon } from '@/components/action-icon';
 import { ButtonIconContext } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
+import { fixAppearance, initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -29,6 +29,15 @@ watchTravel();
 
 void createInertiaApp({
     resolve: async (name, page) => {
+        // Before anything is awaited: initializeTheme(), below, must find it.
+        if (typeof window !== 'undefined') {
+            fixAppearance(
+                isPublic(name)
+                    ? (page?.props.appearance as 'light' | 'dark' | undefined)
+                    : undefined,
+            );
+        }
+
         const [{ default: Page }] = await Promise.all([
             pages[`./pages/${name}.tsx`](),
             // English for the public site: the renderer of the server draws both, one after the other.

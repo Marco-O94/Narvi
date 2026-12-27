@@ -57,6 +57,8 @@ class SavePage extends NarviTool
                 ->description('true asks search engines to leave the page out, and takes it out of /sitemap.xml: for a page that only people with the link should find, such as a thank-you page. false for a new page. In an update, leave it out to keep the current value.'),
             'layout' => $schema->string()->enum(Page::LAYOUTS)
                 ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. A new page has "template". In an update, leave it out to keep the current one.'),
+            'appearance' => $schema->string()->enum(Page::APPEARANCES)
+                ->description('"auto" shows the page in light or dark colours, as the device of the visitor asks. "light" or "dark" always shows those colours: only for a page with the layout "blank" and a design of its own, because a page that differs from the rest of the site confuses. A new page has "auto". In an update, leave it out to keep the current one.'),
             'language' => $schema->string()->max(35)
                 ->description('The language the page is written in: that of the site, or one of the "languages" of get_site. A new page has that of the site. In an update, leave it out to keep the current one.'),
             'translation_of' => $schema->string()->nullable()->max(255)
@@ -104,6 +106,7 @@ class SavePage extends NarviTool
             'share_image' => ['nullable', new LibraryImage],
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
+            'appearance' => ['sometimes', 'required', Rule::in(Page::APPEARANCES)],
             'language' => ['sometimes', 'required', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
             'keep_redirect' => ['boolean:strict'],
@@ -150,7 +153,7 @@ class SavePage extends NarviTool
         };
         $owner = $page->exists ? "page $page->path" : 'page';
         $proposed = Proposal::owner($page->path ?? '');
-        $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout']));
+        $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance']));
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
         // Before the save, after which nothing is a change.
         $ofPath = PageWarnings::ofPath($page);

@@ -43,7 +43,7 @@ final readonly class Markdown
             }
 
             // The props of a block with a source are the question, and visitors see the answer.
-            array_push($parts, ...self::object($block->props, $definition->props, self::hasRoles($definition->props), $definition->data === null));
+            array_push($parts, ...self::object($block->props, $definition->props, self::hasRoles($definition->props), $definition->data === null, titleLevel: $block->type === 'core/dialog' ? 2 : 3));
 
             if (($block->data ?? null) !== null && $definition->data !== null) {
                 array_push($parts, ...self::object($block->data, $definition->data->schema, self::hasRoles($definition->data->schema)));
@@ -69,9 +69,10 @@ final readonly class Markdown
      * @param  bool  $hasRoles  the block says what its props are, so those without a role are left out
      * @param  bool  $guess  without roles, take the texts
      * @param  bool  $inList  the object is an item of a list, on one line
+     * @param  int  $titleLevel  of the titles of a block that has no prop for it
      * @return list<string>
      */
-    private static function object(stdClass $values, stdClass $schema, bool $hasRoles, bool $guess = true, bool $inList = false): array
+    private static function object(stdClass $values, stdClass $schema, bool $hasRoles, bool $guess = true, bool $inList = false, int $titleLevel = 3): array
     {
         $roles = [];
         $found = [];
@@ -93,7 +94,7 @@ final readonly class Markdown
         // The words of the link, of which only the first gets it.
         $linked = $link === null ? null : (isset($found['label']) ? 'label' : (isset($found['heading']) ? 'heading' : null));
         // A block whose titles have a level writes a sentence where it is left out.
-        $level = in_array('level', array_column($roles, 0), true) ? (int) ($found['level'] ?? 0) : 3;
+        $level = in_array('level', array_column($roles, 0), true) ? (int) ($found['level'] ?? 0) : $titleLevel;
         $parts = [];
 
         foreach ($roles as [$role, $value, $prop]) {
@@ -132,7 +133,7 @@ final readonly class Markdown
             // What the props inside are, they say themselves.
             foreach ($role === null ? (is_array($value) ? $value : [$value]) : [] as $item) {
                 if ($item instanceof stdClass) {
-                    array_push($parts, ...self::object($item, is_array($value) ? $prop->items : $prop, $hasRoles, $guess, $inList));
+                    array_push($parts, ...self::object($item, is_array($value) ? $prop->items : $prop, $hasRoles, $guess, $inList, $titleLevel));
                 }
             }
         }

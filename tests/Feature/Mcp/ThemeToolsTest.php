@@ -126,6 +126,33 @@ class ThemeToolsTest extends TestCase
         $this->assertEquals(Theme::defaults(), Site::current()->theme);
     }
 
+    public function test_a_theme_from_before_the_textures_stays_as_it_was(): void
+    {
+        Setting::write('site.theme', (object) array_diff_key(self::theme(['radius' => 'lg']), ['texture' => null]));
+        $theme = Site::current()->theme;
+        $this->assertSame(['lg', 'none'], [$theme->radius, $theme->texture]);
+
+        NarviServer::tool(SaveTheme::class, ['revision' => 0, 'texture' => 'paper'])->assertOk();
+        $state = Revision::query()->sole();
+        $state->update(['content' => [...(array) $state->content, 'theme' => array_diff_key((array) $state->content->theme, ['texture' => null])]]);
+
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 0, 'revision' => 1])->assertOk();
+        $this->assertEquals($theme, Site::current()->theme);
+    }
+
+    public function test_a_theme_without_a_texture_is_stored_as_the_version_before_the_textures_reads_it(): void
+    {
+        NarviServer::tool(SaveTheme::class, ['revision' => 0, 'radius' => 'lg'])->assertOk()->assertStructuredContentPath('theme.texture', 'none');
+        NarviServer::tool(SaveTheme::class, ['revision' => 1, 'texture' => 'paper'])->assertOk();
+
+        $this->assertSame('paper', Setting::query()->findOrFail('site.theme')->value->texture);
+        NarviServer::tool(SaveTheme::class, ['revision' => 2, 'texture' => 'none'])->assertOk();
+
+        $this->assertObjectNotHasProperty('texture', Setting::query()->findOrFail('site.theme')->value);
+        $this->assertSame([false, false, true], Revision::query()->orderBy('revision')->get()->map(fn (Revision $state): bool => isset($state->content->theme->texture))->all());
+        $this->assertSame(['lg', 'none'], [Site::current()->theme->radius, Site::current()->theme->texture]);
+    }
+
     public function test_a_stored_theme_that_is_no_longer_valid_is_logged_and_the_default_takes_its_place(): void
     {
         $log = Log::spy();
